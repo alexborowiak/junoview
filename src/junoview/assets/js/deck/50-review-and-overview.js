@@ -1571,7 +1571,9 @@
     /* a pending self-advance belongs to the slide that armed it */
     autoStop();
     cur=Math.max(0,Math.min(pres.slides.length-1,n));
-    if(cur===prev) return;   /* clamped no-op: keep build + selection state */
+    /* clamped no-op: keep build + selection state, and the slide's own time
+       starts again */
+    if(cur===prev){autoArm();return;}
     /* what a message said of the last slide does not follow the show */
     if(mode==='view') toastAway();
     /* presenting: where the show now stands in this slide's part */
@@ -3833,7 +3835,7 @@
   function newBlankPresentation(){
     tplWas='blank';
     var n2=1,name='presentation';
-    while(savedByName(name)||loadDraft(name)){
+    while(savedByName(name)||loadDraft(name)||draftUnread(name)){
       n2++;name='presentation-'+n2;}
     /* deliberately not persisted yet: a new presentation only starts
        saving (draft + autosave) once you actually edit it, so clicking
@@ -4591,6 +4593,8 @@
       wc.style.transform='scale('+kt.toFixed(5)+') translateY('
         +(-lo).toFixed(2)+'px)';
       for(var ch=wrap.firstElementChild;ch;ch=ch.nextElementSibling){
+        /* a table's line being dragged is not on the page */
+        if(/^lb-(col|row)line$/.test(ch.className)) continue;
         if(ch!==tx){wc.appendChild(ch.cloneNode(true));continue;}
         var tc=tx.cloneNode(false);
         if(j.gap>=0){
@@ -5214,9 +5218,10 @@
         else r.a[f]=(typeof src[f]==='object'&&src[f])
           ?deep(src[f]):src[f];
       });
-      /* a matched box is no longer anchored to whatever it was: the
-         position it was given is the position it keeps */
-      if(fields.indexOf('x')>=0) delete r.a.anch;
+      /* a matched box is no longer anchored to whatever it was, but to
+         what the position it was given is measured from */
+      if(fields.indexOf('x')>=0){
+        if(src.anch) r.a.anch=src.anch; else delete r.a.anch;}
       n++;
     });
     return n;
@@ -5343,13 +5348,25 @@
     });
     return sel;
   }
+  /* A box's place on the page, in per cent: one pinned to a corner is
+     stored as its distance from it. A text box's height is measured on the
+     slide on screen, and a guess off it. */
+  function dgBox(a){
+    var s=pres.slides[cur],i=(s&&s.annots||[]).indexOf(a),
+      l=i>=0&&stage?stage.querySelector('.annot-layer'):null,
+      b=l?annotBoxPct(l,s,i):null;
+    var h=b?b.b-b.t:(a.h!=null?a.h:wordsTall(a.text,a.w||30));
+    var p=anchorPos(a,a.w,h);
+    return {x:p.x,y:p.y,h:h};
+  }
   /* pt: the cell reads and writes points, the unit the ribbon's Text size
      box and the type screen use. A box that says nothing shows what it
      gets, greyed, rather than an empty cell. */
   function dgNum(r,key,step,pt){
     var inp=document.createElement('input');
     inp.type='number';inp.step=step||'0.5';inp.className='dgt-n';
-    var v0=r.a[key];
+    var v0=r.a[key],placed=!!r.a.anch&&(key==='x'||key==='y');
+    if(placed) v0=dgBox(r.a)[key];
     if(pt){
       inp.value=(v0!=null)?Math.round(sizePt(v0)):'';
       /* what an empty size is drawn at: the slide's default (fontPx), not
@@ -5372,10 +5389,13 @@
       /* an emptied size is the style's again; a box cannot be without a
          place or a width, so those fields go back to what they were */
       if(!isFinite(v)){if(pt) delete r.a[key];}
+      else if(placed){
+        var q=dgBox(r.a);
+        anchorSet(r.a,key==='x'?v:q.x,key==='y'?v:q.y,r.a.w,q.h);
+      }
       else r.a[key]=pt?Math.round(ptSize(v)*100)/100:Math.round(v*10)/10;
       if(isFinite(v)&&pt) r.a[key]=sizeClamp(r.a[key]);
       if(isFinite(v)&&key==='w'&&r.a.w<1) r.a.w=1;
-      if(key==='x'||key==='y') delete r.a.anch;
       markDirty();refresh();renderFilm();
       var ov=$('#deck-design'); if(ov){dgRail(ov);dgBodyKeep(ov);}
     });
@@ -5929,7 +5949,7 @@
      a pixel is in the same place for practical purposes. */
   function dgPlaceKey(a){
     function q(v){return Math.round((+v||0)/2)*2;}
-    return q(a.x)+','+q(a.y)+','+q(a.w);
+    return q(a.x)+','+q(a.y)+','+q(a.w)+(a.anch?','+a.anch:'');
   }
   /* which place the others are matched to. A group key, not a rectangle:
      the standard is one of your own slides. */
@@ -6338,6 +6358,7 @@
         /* An arrow has endpoints, not a box. Use the same bounding box the
            outline sheet draws its proxies from. */
         var gx=a.x||0,gy=a.y||0,gw=a.w||10,gh=a.h||6;
+        if(a.anch){var pb=dgBox(a);gx=pb.x;gy=pb.y;}
         if(a.k==='arrow'&&typeof arrowEnds==='function'){
           var ae=arrowEnds(null,e.sl,a,0);
           var axs=[ae.x1,ae.x2],ays=[ae.y1,ae.y2];
@@ -6914,9 +6935,9 @@
         if(dgPlaceKey(w.a)===tgt.key) return;
         w.a.x=tgt.a.x;w.a.y=tgt.a.y;
         if(tgt.a.w!=null) w.a.w=tgt.a.w;
-        /* an anchored box measures from its anchor, so a moved box has
-           to clear the anchor or it lands somewhere else */
-        delete w.a.anch;
+        /* an anchored box measures from its anchor, so a moved box takes
+           the one its new place has or it lands somewhere else */
+        if(tgt.a.anch) w.a.anch=tgt.a.anch; else delete w.a.anch;
         n++;
       });
       if(!n) return;
@@ -7585,6 +7606,7 @@
     var runs=sectionRuns(),r=null,i;
     for(i=0;i<runs.length;i++) if(runs[i].id===id) r=runs[i];
     if(!r) return;
+    var keep=pres.slides[cur];
     if(withSlides) pres.slides.splice(r.at,r.n);
     /* the slides merge upwards into whatever section is above — removing
        a divider must never delete work, which is why the destructive form
@@ -7598,6 +7620,6 @@
       }
     }
     if(pres.sections) delete pres.sections[id];
-    if(cur>=pres.slides.length) cur=Math.max(0,pres.slides.length-1);
+    slideStays(keep);
     normSections();markDirty();refresh();
   }

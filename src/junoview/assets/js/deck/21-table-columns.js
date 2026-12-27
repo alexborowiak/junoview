@@ -31,7 +31,21 @@
      trailing unit or per-cent, a minus sign that might be a hyphen or a
      real U+2212, and parentheses for negatives (which is how a lot of
      tabular output writes them). Anything else is text. */
-  var TBL_NUM_RE=/^[\s ]*\(?\s*([-−+]?)\s*[$£€]?\s*([0-9][0-9,  ]*(?:\.[0-9]+)?|\.[0-9]+)\s*(%|[a-zA-Z°µ/²³]{0,6})\s*\)?[\s ]*$/;
+  var TBL_NUM_RE=/^[\s ]*\(?\s*([-−+]?)\s*[$£€]?\s*([0-9][0-9, \u2009\u202f ]*(?:\.[0-9]+)?(?:[eE][-−+]?[0-9]{1,3})?|\.[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+,[0-9]+)\s*(%|[a-zA-Z°µ/²³]{0,6})\s*\)?[\s ]*$/;
+  /* The digits of a number with a point for its decimals. A lone comma is
+     the decimal mark ("1,5", "0,250"), unless it groups a thousand
+     ("1,234"); so is the one after points that group ("1.234,5"). */
+  function tblDigits(s){
+    s=s.replace(/\s/g,'');
+    /* 1.2e-03: its power goes on as it is */
+    var x=s.search(/[eE]/);
+    if(x>0) return tblDigits(s.slice(0,x))+s.slice(x).replace('−','-');
+    if(/^[0-9]{1,3}(?:\.[0-9]{3})+,[0-9]+$/.test(s))
+      return s.replace(/\./g,'').replace(',','.');
+    if(/^[0-9]+,[0-9]+$/.test(s)&&!/^[1-9][0-9]{0,2},[0-9]{3}$/.test(s))
+      return s.replace(',','.');
+    return s.replace(/,/g,'');
+  }
   function tableNum(v){
     if(v==null) return null;
     if(typeof v==='number') return isFinite(v)?v:null;
@@ -39,16 +53,21 @@
     if(!s.trim()) return null;
     var m=TBL_NUM_RE.exec(s);
     if(!m) return null;
-    var n=Number(m[2].replace(/[,  ]/g,''));
+    var n=Number(tblDigits(m[2]));
     if(!isFinite(n)) return null;
     if(m[1]==='-'||m[1]==='−') n=-n;
     else if(/^\s*\(/.test(s)&&/\)\s*$/.test(s)) n=-n;
     return n;
   }
+  /* typed with a power of ten, as a notebook prints a small number */
+  function tblPow(v){
+    return /[0-9][eE][-−+]?[0-9]/.test(String(v))&&tableNum(v)!=null;
+  }
   /* how many decimals a cell shows, for the "pad them all the same"
      rule that makes a column line up on its point */
   function tableDp(v){
-    var m=/\.([0-9]+)/.exec(String(v==null?'':v));
+    var q=TBL_NUM_RE.exec(String(v==null?'':v));
+    var m=q&&/\.([0-9]+)/.exec(tblDigits(q[2]));   /* (1.2e-03: one) */
     return m?m[1].length:0;
   }
   /* the rows a column's VALUES live in: every row but the header */
@@ -136,9 +155,12 @@
     /* a percentage reads the cell as a share: a cell typed "12%" is
        already one, and stays 12% */
     var pct=m.fmt==='pct'&&!/%\s*\)?\s*$/.test(String(v));
-    var s=(m.fmt==='sci')?tableSci(Math.abs(n),m.dp)
+    /* a cell typed 1.2e-03 stays scientific: at two decimals it is
+       1.20 × 10⁻³, not 0.00 */
+    var sci=m.fmt==='sci'||(!m.fmt&&tblPow(v));
+    var s=sci?tableSci(Math.abs(n),m.dp)
       :Math.abs(pct?n*100:n).toFixed(m.dp);
-    if(m.fmt!=='sci'){
+    if(!sci){
       if(m.thou) s=tableThou(s,m.sep);
       else if(m.sep==='.') s=s.replace('.',',');
     }
@@ -174,11 +196,12 @@
     return (metas||tableColMeta(a)).map(function(m,ci){
       var fn=(a.calc||[])[ci];
       if(!fn) return '';
-      var vals=[],mk=null;
+      var vals=[],mk=null,pow=false;
       for(var ri=from;ri<rows.length;ri++){
         var raw=(rows[ri]||[])[ci],num=tableNum(raw);
         if(num==null) continue;
         vals.push(num);
+        pow=pow||tblPow(raw);
         var own=tableMarks(raw);
         mk=!mk?own:{pre:mk.pre===own.pre?mk.pre:'',
           suf:mk.suf===own.suf?mk.suf:''};
@@ -189,6 +212,7 @@
       /* a computed number always reads at the column's decimals */
       var mm={};for(var k in m) mm[k]=m[k];
       mm.dpSet=true;
+      if(pow&&!mm.fmt) mm.fmt='sci';   /* as its cells are typed */
       if(!mm.pre) mm.pre=mk.pre;
       /* of cells typed 12% the result is a percentage already, not a
          share */
@@ -211,13 +235,21 @@
   var TBL_TEXT_RULES=[['','None'],['equals','Equals'],
     ['contains','Contains']];
   var TBL_RULE_FX=[['fill','Fill'],['ink','Text colour'],['bold','Bold']];
+  /* a rule's own number, read as a cell's is ("1,5"); "50%" is a half
+     where the cell holds a share */
+  function tblRuleNum(v,val){
+    var n=tableNum(v);
+    if(n==null) n=(v===''||v==null)?NaN:Number(v);
+    return /%\s*$/.test(String(v))&&!/%\s*\)?\s*$/.test(String(val))
+      ?n/100:n;
+  }
   /* does the cell meet its column's rule? (scales: everything numeric) */
   function tableRuleHit(r,val,n){
     if(!r) return false;
     if(r.kind==='equals'){
       var at=String(r.at==null?'':r.at).trim();
       if(!at) return false;
-      var an=tableNum(at);
+      var an=tableNum(at)==null?null:tblRuleNum(at,val);
       return (an!=null&&n!=null)?n===an
         :String(val==null?'':val).trim().toLowerCase()===at.toLowerCase();
     }
@@ -226,9 +258,9 @@
       return !!w&&String(val==null?'':val).toLowerCase().indexOf(w)>=0;
     }
     if(n==null) return false;
-    var lo=(r.at===''||r.at==null)?NaN:Number(r.at);
+    var lo=tblRuleNum(r.at,val);
     if(r.kind==='between'){
-      var hi=(r.to===''||r.to==null)?NaN:Number(r.to);
+      var hi=tblRuleNum(r.to,val);
       if(!isFinite(lo)||!isFinite(hi)) return false;
       return n>=Math.min(lo,hi)&&n<=Math.max(lo,hi);
     }
@@ -907,6 +939,29 @@
         t.rows[r][c]='';});
     return true;
   }
+  /* rows of cells as a spreadsheet's clipboard has them: tabs and lines */
+  function tblTsv(rows){
+    return rows.map(function(r){return r.map(function(v){
+      return /[\t\n"]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
+    }).join('\t');}).join('\n');
+  }
+  /* a whole table for the clipboard, its words as they read: {txt, html} */
+  function tblClip(a){
+    var cover=tableCover(a),rows=tableRows(a).map(function(r){
+      return r.map(function(v){
+        return figSubst(String(v==null?'':v),null);});});
+    return {txt:tblTsv(rows),
+      html:'<table style="border-collapse:collapse">'+rows.map(function(r,i){
+        var tag=a.thead&&!i?'th':'td';
+        return '<tr>'+r.map(function(v,j){
+          var m=cover[i][j];
+          if(m&&m.at) return '';
+          return '<'+tag+(m&&m.cs>1?' colspan="'+m.cs+'"':'')
+            +(m&&m.rs>1?' rowspan="'+m.rs+'"':'')
+            +' style="border:1px solid #999;padding:2px 5px">'
+            +esc(v).replace(/\n/g,'<br>')+'</'+tag+'>';
+        }).join('')+'</tr>';}).join('')+'</table>'};
+  }
   /* The cells on the clipboard as a spreadsheet's are, so that a paste into
      a table fills from the cell picked there and one into a spreadsheet is
      cells. Returns how many. */
@@ -916,9 +971,7 @@
     var rows=b.a.rows.slice(b.p.r0,b.p.r1+1).map(function(r){
       return r.slice(b.p.c0,b.p.c1+1).map(function(v){
         return String(v==null?'':v);});});
-    var txt=rows.map(function(r){return r.map(function(v){
-      return /[\t\n"]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;
-    }).join('\t');}).join('\n');
+    var txt=tblTsv(rows);
     var html='<table>'+rows.map(function(r){return '<tr>'+r.map(function(v){
       return '<td>'+esc(v)+'</td>';}).join('')+'</tr>';}).join('')+'</table>';
     /* the newest copy wins over an object or a slide copied before it */
@@ -1085,8 +1138,15 @@
   }
   function tablePaneWrite(fn){
     var a=tablePaneItem(); if(!a) return;
+    tablePaneNext().soon();
     fn(a);
-    markDirty();renderSlide();tablePaneSync();
+    markDirty();renderSlide();
+  }
+  var tablePaneAgain=null;
+  function tablePaneNext(){
+    if(!tablePaneAgain) tablePaneAgain=paneRebuild($('#tablepane-body'),
+      function(){tablePaneSync(true);});
+    return tablePaneAgain;
   }
   function tableSetCol(a,ci,key,val){
     a.ctype=a.ctype||[];
@@ -1105,12 +1165,14 @@
     return !!(p&&!p.hidden&&p.contains(document.activeElement)
       &&document.activeElement!==document.body);
   }
-  function tablePaneSync(){
+  function tablePaneSync(now){
     var p=$('#tablepane'); if(!p||p.hidden) return;
     var body=$('#tablepane-body'); if(!body) return;
     var a=tablePaneItem();
-    if(a&&a===tablePaneAt&&tablePaneBusy()) return;
+    if(now!==true&&(tablePaneNext().held()
+       ||(a&&a===tablePaneAt&&tablePaneBusy()))) return;
     tablePaneAt=a;
+    var down=body.scrollTop;
     body.innerHTML='';
     function lab(t,cls){
       var l=document.createElement('div');
@@ -1153,7 +1215,7 @@
         var head=(a.thead&&rows[0]&&rows[0][k])?String(rows[0][k]):'';
         btn(cr,head?head.slice(0,12):('Column '+(k+1)),
           k===tablePaneCol,function(){
-            tablePaneCol=k;tablePaneSync();},
+            tablePaneCol=k;tablePaneNext().soon();},
           'Set what column '+(k+1)+' holds');
       })(ci);
     }
@@ -1172,11 +1234,12 @@
       lab('The same number of decimals in every cell','tp-hint');
       var nr=row();
       field(nr,set.dp,String(m.dp),false,function(v){
-        tableSetCol(a,tablePaneCol,'dp',v===''?'':(v|0));});
+        tableSetCol(a,tablePaneCol,'dp',
+          v===''?'':Math.max(0,Math.min(9,parseInt(v,10)||0)));});
       btn(nr,'Thousands',!!m.thou,function(){
         tablePaneWrite(function(){
           tableSetCol(a,tablePaneCol,'thou',m.thou?'':1);});},
-        'A comma after every three digits');
+        'Group the digits in threes');
       /* which mark, and how the number reads */
       if(m.thou){
         lab('Thousands mark');
@@ -1255,6 +1318,7 @@
       });
     },'A row above the header spanning groups of columns');
     gr.appendChild(gAt);
+    body.scrollTop=down;
   }
   function tablePaneBoot(){
     var b=$('#fmt-table'),p=$('#tablepane');

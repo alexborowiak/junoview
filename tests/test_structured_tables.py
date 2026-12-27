@@ -37,7 +37,8 @@ function tableRows(a){
   return (Array.isArray(r)&&r.length)?r:[['']];
 }
 """
-_FNS = ("tableNum", "tableDp", "tableBodyFrom", "tableColMeta", "tableThou",
+_FNS = ("tblDigits", "tblRuleNum", "tableNum", "tableDp", "tblPow",
+        "tableBodyFrom", "tableColMeta", "tableThou",
         "tableMarks", "tableFmtCell", "tableCalcOne", "tableHasCalc",
         "tableCalcRow",
         "tableRuleOf", "tableColRange", "tableRuleFill", "tableGroups",
@@ -85,6 +86,57 @@ def test_a_number_survives_the_way_a_notebook_prints_it():
     """)
     assert got["n"] == [12, 12.5, -3, -3, -4.5, 1234, 1234,
                         99, 45, 12, 3.2, 7, None, None, None, None]
+
+
+def test_a_comma_can_be_the_decimal_mark():
+    """"1,5" is one and a half. "1,234" goes on being a thousand and more,
+    and so does anything grouped twice."""
+    got = _run("""
+      var cases=['1,5','2,50','0,250','-3,14','1 234,5','1.234,5',
+        '12.345.678,9','1,234','12,345','1,234,567','1,234.5','0,5 kg'];
+      console.log(JSON.stringify({n:cases.map(tableNum),
+        dp:['1,5','2,50','0,250','1.234,5','1,234'].map(tableDp),
+        foot:tableCalcRow({thead:1,rows:[['s'],['1,5'],['2,5'],['4,0']],
+          calc:['sum']})}));
+    """)
+    assert got["n"] == [1.5, 2.5, 0.25, -3.14, 1234.5, 1234.5,
+                        12345678.9, 1234, 12345, 1234567, 1234.5, 0.5]
+    assert got["dp"] == [1, 2, 3, 1, 0]
+    assert got["foot"] == ["8.0"]
+
+
+def test_a_number_with_a_power_of_ten_is_a_number():
+    """A notebook prints small numbers as 1.2e-03. They line up right, as
+    other numbers do, stay as typed, and give a footer in the same form."""
+    got = _run("""
+      var a={thead:1,rows:[['p'],['1.2e-03'],['3.4e-02'],['5E-4']],
+        calc:['sum']},m=tableColMeta(a);
+      console.log(JSON.stringify({
+        n:['1.2e-03','5E-4','1e10','1.5e\u22123','2e+5','1,5e2','e5','1e',
+          '3 eggs'].map(tableNum),
+        meta:[m[0].t,m[0].align],shown:tableFmtCell('1.2e-03',m[0]),
+        two:tableFmtCell('1.2e-03',{t:'num',dp:2,dpSet:true}),
+        foot:tableCalcRow(a)}));
+    """)
+    assert got["n"] == [0.0012, 0.0005, 1e10, 0.0015, 200000, 150, None,
+                        1, 3]
+    assert got["meta"] == ["num", "right"]
+    assert got["shown"] == "1.2e-03"
+    assert got["two"] == "1.20 \u00d7 10\u207b\u00b3"
+    assert got["foot"] == ["3.6 \u00d7 10\u207b\u00b2"]
+
+
+def test_a_rule_reads_the_numbers_a_person_types():
+    """The limit of a rule is typed as the cells are: "2,4" is between 2
+    and 3, and "50%" beside shares is a half."""
+    got = _run("""
+      function hit(cell,at){
+        return tableRuleHit({kind:'above',at:at},cell,tableNum(cell));}
+      console.log(JSON.stringify({r:[hit('2,5','2,4'),hit('2,3','2,4'),
+        hit('0.6','50%'),hit('0.4','50%'),hit('60%','50%'),
+        hit('40%','50%')]}));
+    """)
+    assert got["r"] == [True, False, True, False, True, False]
 
 
 def test_a_column_is_numeric_when_its_cells_are():
@@ -357,7 +409,7 @@ def test_the_doors(out):
         in out
     # the pane does not rebuild under the pointer
     assert "  function tablePaneBusy(){" in out
-    assert "if(a&&a===tablePaneAt&&tablePaneBusy()) return;" in out
+    assert "||(a&&a===tablePaneAt&&tablePaneBusy()))) return;" in out
     # ...and the renderer reads the columns
     draw = out.split("function drawTable(layer,s,a,i,editing,place){")[1].split(
         "\n  }")[0]

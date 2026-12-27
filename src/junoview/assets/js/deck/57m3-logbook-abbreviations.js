@@ -29,40 +29,78 @@
     });
     return home;
   }
+  /* a line of the list as it stands: {ab, says, hand: typed on a line of
+     its own (the list writes the short form in bold)}, null for a blank */
+  function lbAbbrLine(p){
+    var b=p.querySelector('b,strong'),
+      all=String(p.textContent||'').split(LB_WC_ZW).join('').trim(),
+      ab=b?String(b.textContent||'').split(LB_WC_ZW).join('').trim():'';
+    if(!all) return null;
+    if(!ab||all.indexOf(ab)!==0){b=null;ab=all.split(/[\s,:;=]/)[0];}
+    return {ab:ab,hand:!b,
+      says:all.slice(ab.length).replace(/^[\s,:;=]+/,'')};
+  }
   /* what was typed beside each abbreviation in the list as it stands */
   function lbAbbrTyped(tx){
     var out={};
     $$('p[data-st="abb"]',tx).forEach(function(p){
-      var b=p.querySelector('b');
-      if(!b) return;
-      var ab=String(b.textContent||'').trim(),all=String(p.textContent||'');
-      if(ab) out[ab]=all.slice(all.indexOf(ab)+ab.length)
-        .split(LB_WC_ZW).join('').trim();
+      var x=lbAbbrLine(p);
+      if(x&&!out[x.ab]) out[x.ab]=x.says;
     });
     return out;
   }
-  /* every abbreviation of the logbook: [{ab, full}], A to Z */
-  function lbAbbrLines(typed){
-    var by={},order=[],ok=lbProofOk();
-    lbProofAbbrScan(lbProofPrep(lbProofRead())).forEach(function(o){
-      if(!by[o.ab]){by[o.ab]={ab:o.ab,full:'',said:false};order.push(o.ab);}
-      if(o.full&&!by[o.ab].said){by[o.ab].full=o.full;by[o.ab].said=true;}
+  /* The list's other lines: `own` are the writer's (typed on a line of
+     their own, or of a short form the list would not find, such as pH) and
+     stay as they are; `gone` are ones the text does not use now. */
+  function lbAbbrRest(tx,lines){
+    var have={},own=[],gone=[];
+    lines.forEach(function(x){have[x.ab]=1;});
+    $$('p[data-st="abb"]',tx).forEach(function(p){
+      var x=lbAbbrLine(p);
+      if(!x||have[x.ab]) return;
+      if(x.hand||lbProofAbbrOf(x.ab)!==x.ab)
+        own.push({ab:x.ab,full:x.says||x.ab,own:p.outerHTML});
+      else gone.push(x.ab);
     });
-    return order.map(function(k){return by[k];}).filter(function(x){
-      if(!x.said&&(LB_PROOF_KNOWN.indexOf(' '+x.ab+' ')>=0
-         ||ok['abbr:never:'+x.ab])) return false;
-      if(typed&&typed[x.ab]) x.full=typed[x.ab];
-      else if(x.full) x.full=x.full.charAt(0).toUpperCase()+x.full.slice(1);
-      return true;
-    }).sort(function(x,y){
+    return {own:own,gone:gone};
+  }
+  /* the words beside the text: captions, text boxes and footnotes */
+  function lbAbbrBeside(){
+    var out=[];
+    function add(t){if(String(t||'').trim()) out.push({t:String(t),st:''});}
+    (pres.slides||[]).forEach(function(s){
+      ((s&&s.annots)||[]).forEach(function(a){
+        if(a&&!a.flow&&!a.hide) add(a.text);});});
+    Object.keys(pres.lbfn||{}).forEach(function(id){
+      add((pres.lbfn[id]||{}).t);});
+    return out;
+  }
+  function lbAbbrSort(lines){
+    return lines.sort(function(x,y){
       var a=x.ab.toLowerCase(),b=y.ab.toLowerCase();
       return a<b?-1:a>b?1:0;
     });
   }
+  /* every abbreviation of the logbook: [{ab, full}], A to Z */
+  function lbAbbrLines(typed){
+    var by={},order=[],ok=lbProofOk();
+    lbProofAbbrScan(lbProofPrep(lbProofRead().concat(lbAbbrBeside())))
+      .forEach(function(o){
+      if(!by[o.ab]){by[o.ab]={ab:o.ab,full:'',said:false};order.push(o.ab);}
+      if(o.full&&!by[o.ab].said){by[o.ab].full=o.full;by[o.ab].said=true;}
+    });
+    return lbAbbrSort(order.map(function(k){return by[k];}).filter(function(x){
+      if(!x.said&&!(typed&&typed[x.ab])&&(LB_PROOF_KNOWN.indexOf(' '+x.ab+' ')>=0
+         ||ok['abbr:never:'+x.ab])) return false;
+      if(typed&&typed[x.ab]) x.full=typed[x.ab];
+      else if(x.full) x.full=x.full.charAt(0).toUpperCase()+x.full.slice(1);
+      return true;
+    }));
+  }
   function lbAbbrHtml(lines){
     var out=['<p data-st="abbh">Abbreviations</p>'];
     lines.forEach(function(x){
-      out.push('<p data-st="abb"><b>'+esc(x.ab)+'</b> '+esc(x.full)+'</p>');});
+      out.push(x.own||'<p data-st="abb"><b>'+esc(x.ab)+'</b> '+esc(x.full)+'</p>');});
     return out.join('');
   }
   function lbAbbrInsert(){
@@ -73,8 +111,9 @@
     if(!tx) return;
     /* a new one goes where the caret is, as Contents does (57j) */
     var ps=paraEls(tx),spot=isNew?lbListSpot(tx,ps):null;
-    var lines=lbAbbrLines(lbAbbrTyped(tx)),
+    var lines=lbAbbrLines(lbAbbrTyped(tx)),rest=lbAbbrRest(tx,lines),
       old=lbListOld(ps,LB_ABBR_ST,/^abb$/);
+    lines=lbAbbrSort(lines.concat(rest.own));
     if(isNew&&!lines.length){
       toast('There are no abbreviations to list. Spell one out where it is '
         +'first used, as in “sea surface temperature (SST)”',7000);
@@ -97,7 +136,9 @@
     if(none) say+='. '+none+(none===1?' abbreviation is':' abbreviations are')
       +' never spelled out in the text: type what '
       +(none===1?'it stands':'they stand')+' for in the list';
-    toast(say,none?9000:5000);
+    if(rest.gone.length) say+='. Taken out, not used in the text now: '
+      +rest.gone.join(', ');
+    toast(say,none||rest.gone.length?9000:5000);
   }
   function lbAbbrBoot(){
     var b=$('#lb-abbr');

@@ -490,7 +490,7 @@
     c.x=f.x;c.w=Math.max(12,+f.w||0);
     c.y=slotRound(r.up?Math.max(1,f.y-tall)
       :f.y+(+f.h||0)+r.y);
-    delete c.slot;
+    delete c.slot;delete c.anch;
   }
   function applyLayout(s,layout){
     if(!s||!layout) return;
@@ -517,7 +517,12 @@
       worn.forEach(function(a){a.size=styleDef(a.style).size;});
     }
     var old=s.annots||[];
-    var cells=old.filter(function(a){return a.k==='cell';});
+    /* a locked object stays as it is and takes no slot (an empty one is
+       not content: see below) */
+    function stays(a){
+      return pinned(a)&&!a.ph&&(a.k!=='cell'||!!a.ref);}
+    var free=old.filter(function(a){return !stays(a);});
+    var cells=free.filter(function(a){return a.k==='cell';});
     /* A placeholder is not content, so it is not carried over. Only typed
        boxes are content; an untouched hint such as "Subtitle" or "Body
        text" is dropped, and every slot of the new layout is born fresh
@@ -527,8 +532,8 @@
        would stay at their old coordinates over the new panel. */
     /* a footer or a slide number is the layout's, not content */
     /* nor is a shape with words in it: it stays where it is */
-    var rides=capsRiding(old,layout.items);
-    var texts=old.filter(function(a){return a.k==='text'&&!a.ph&&!a.role
+    var rides=capsRiding(free,layout.items);
+    var texts=free.filter(function(a){return a.k==='text'&&!a.ph&&!a.role
       &&!isShapeText(a)&&!rides.some(function(r){return r.c===a;});});
     /* a caption goes to a caption box when the layout has one */
     function textFor(it){
@@ -541,14 +546,14 @@
       if(k<0&&cap) k=0;
       return k<0?null:texts.splice(k,1)[0]||null;
     }
-    var keep=old.filter(function(a){return a.k!=='cell'
+    var keep=old.filter(function(a){return stays(a)||a.k!=='cell'
       &&(a.k!=='text'||isShapeText(a));});
     /* ...and the slide's pictures, tables and charts, for the slots that
        want them, in the order they sit on the slide */
-    var pools={pic:old.filter(function(a){return a.k==='image';}),
-      table:old.filter(function(a){return a.k==='table';}),
-      chart:old.filter(function(a){return a.k==='chart';})};
-    var roles=old.filter(function(a){return a.k==='text'&&a.role;});
+    var pools={pic:free.filter(function(a){return a.k==='image';}),
+      table:free.filter(function(a){return a.k==='table';}),
+      chart:free.filter(function(a){return a.k==='chart';})};
+    var roles=free.filter(function(a){return a.k==='text'&&a.role;});
     var taken=new Set(),back=[];
     /* A figure panel takes what is left (a picture, a chart or a table the
        layout has no slot of its own for) once the notebook figures have
@@ -599,6 +604,7 @@
           if(!rb&&!taken.has(r)&&r.role===it.role&&!r.ph&&r.role==='footer')
             rb=r;});
         if(rb){taken.add(rb);rb.x=it.x;rb.y=it.y;rb.w=it.w;rb.slot=slot;
+          delete rb.anch;
           next.push(rb);}
         else next.push(layoutSlotBox(it,slot,layout));
         return;
@@ -614,10 +620,11 @@
         var c=cells[ci++]||{k:'cell',ref:null};
         c.k='cell';c.x=it.x;c.y=it.y;c.w=it.w;c.h=it.h;c.slot=slot;
         delete c.want;   /* a figure panel, whatever it was for */
+        delete c.anch;
         next.push(c);
       } else {
         var t=textFor(it);
-        if(t){t.x=it.x;t.y=it.y;t.w=it.w;t.slot=slot;
+        if(t){t.x=it.x;t.y=it.y;t.w=it.w;t.slot=slot;delete t.anch;
           /* a box that had nothing in it gets the slot's words as a
              placeholder, not as content, the same as a fresh one below.
              Without the flag the words would print. */
@@ -1526,6 +1533,7 @@
     /* and its words' colour, which a logbook's style gallery wears */
     if(typeof tokVal==='function')
       deckEl.style.setProperty('--page-ink',tokVal('@ink')||'');
+    if(typeof lbLitWords==='function') lbLitWords();
     /* A class on the deck would reach every picture under it: each
        thumbnail in the strip would be lit for the slide you stand on.
        Every page is lit for itself instead: the live page and each picture
@@ -1807,10 +1815,14 @@
       /* a logbook's text being typed in is kept over the redraw, its caret
          with it (57h lbKeeping): zooming rebuilds the column, and what was
          typed next would otherwise go nowhere */
-      if(mode==='edit'&&typeof lbKeeping==='function'
-         &&typeof isLogbook==='function'&&isLogbook())
-        lbKeeping(function(){renderAnnots(l0,s0);});
-      else renderAnnots(l0,s0);
+      /* ...and so is a box or a title being typed in (30 keepTyping) */
+      var redraw=function(){renderAnnots(l0,s0);},
+        typed=mode==='edit'&&typeof liveTextEditable==='function'
+          &&typeof keepTyping==='function'?liveTextEditable():null;
+      if(typed&&!typed.classList.contains('lb-tx')) keepTyping(redraw);
+      else if(mode==='edit'&&typeof lbKeeping==='function'
+         &&typeof isLogbook==='function'&&isLogbook()) lbKeeping(redraw);
+      else redraw();
       if(mode==='edit') paintSel(l0);
     }
     /* the furniture is sized in page percentages too, so it has to be

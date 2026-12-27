@@ -522,7 +522,8 @@
     var sh=A.active&&A.shells&&A.shells[A.active];
     if(!sh||!sh.el||sh.collection) return null;
     var stem=sh.trace?sh.source:A.active;
-    var cards=$$('.content .card',sh.el).filter(function(c){
+    /* (not a card of a cell's own HTML, inside its cell's) */
+    var cards=$$('.content .card:not(.card .card)',sh.el).filter(function(c){
       return c.getClientRects().length&&!c.classList.contains('is-hidden');});
     return {stem:stem,cards:cards};
   }
@@ -3381,6 +3382,7 @@
       source='draft';
       deckChanged();
       draftSet(pres.name||'untitled',JSON.stringify(pres));
+      deckMetaSet(pres.name||'untitled',{edited:Date.now()});
       status();scheduleAutosave();
     }
     if(cv&&cv.model===pres&&canvas===colIsCanvas(pres)&&!sh.el.hidden

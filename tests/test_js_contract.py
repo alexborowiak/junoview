@@ -100,6 +100,7 @@ RUNTIME_IDS = {
     "jv-cvd-defs",   # the colour-blind filters, made on first use
     "jv-tstyles",   # the word/paragraph styles sheet (15 tstylesApply)
     "lb-menu",   # a logbook's right-click menu (57h lbMenu)
+    "lb-lit",    # dark words' lighter shades on a dark page (15 lbLitWords)
     "pfp-pop",   # a picture's details on All images (57w projImgPop)
     "pjt-nbpick",   # Figures from notebooks (57y projNbPick), made when opened
     # Move into project, beside Copy into project (57d binderAddDialog); a
@@ -649,31 +650,21 @@ def test_no_name_is_declared_twice_at_the_top_of_the_one_iife():
         f"silently wins): { {k: v for k, v in sorted(dupes.items())} }")
 
 
-def test_eval_time_deck_work_finds_its_stores_already_declared():
-    """The boot-order trap, pinned at its one known eval-time exception.
-
-    99-boot.js owns all load-time execution, except one initialiser that
-    cannot wait: ``var projectPres=...map(normPres)`` in 10-decks runs at
-    eval, and when a saved deck carries inline ``emb`` it walks normPres ->
-    embStore -> dropFrameCache -> Object.keys(frameNodeCache). If those
-    cache stores are declared after that initialiser, the names are
-    hoisted but unassigned and the whole editor is silently gone at boot
-    for any project whose saved deck has embedded copies. ``node --check``
-    cannot see it and no substring can, so the order is the contract:
-    every store that eval-time path touches must be assigned before the
-    initialiser runs.
+def test_saved_files_are_read_once_every_part_is_there():
+    """The boot-order trap: 99-boot.js owns all load-time execution, and
+    reading the project's saved files is part of it. ``normPres`` asks later
+    parts what a named value, a word limit or a language is, and it stores
+    inline ``emb`` copies in caches; as its own part loads, their tables are
+    hoisted but unassigned. A saved file then opens without what it says of
+    itself, or the whole editor is silently gone at boot. ``node --check``
+    cannot see it, so the order is the contract.
     """
-    from junoview import assets
+    boot = (JS / "deck" / "99-boot.js").read_text(encoding="utf-8")
+    decks = (JS / "deck" / "10-decks.js").read_text(encoding="utf-8")
+    assert "  var projectPres=[];\n" in decks
+    assert boot.index("projectPresRead();") < boot.index(
+        "initShellRegistry();") < boot.index("initFirstPresentation();")
 
-    out = assets.deck_js()
-    # the fuller form, because a comment beside the store declarations
-    # quotes `var projectPres=` and .index would find the quote first
-    init = out.index("var projectPres=(APP.project")
-    for store in ("var EMBED={}", "var embItems={}",
-                  "var frameNodeCache={}", "var snapNodeCache=new Map()"):
-        assert out.index(store) < init, (
-            f"{store} is declared after the eval-time projectPres "
-            "initialiser that can reach it -- the boot-death shape")
 
 def test_no_template_emits_a_duplicate_id():
     """One id, one element. $() is querySelector, so leftovers from a

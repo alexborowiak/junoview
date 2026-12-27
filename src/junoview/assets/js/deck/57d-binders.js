@@ -184,7 +184,7 @@
   /* a free name for something new: base, "base 2", ... */
   function binderFreeName(base){
     var nm=base,k=1;
-    while(savedByName(nm)||draftGet(nm)){k++;nm=base+' '+k;}
+    while(savedByName(nm)||draftGet(nm)||draftUnread(nm)){k++;nm=base+' '+k;}
     return nm;
   }
   /* The order of a binder's tabs as data, pure: one per member, with the
@@ -306,9 +306,10 @@
         if(at<0) return false;
         x.gone=(x.gone||[]).filter(function(g){return g!==tw&&g!==m.deck;});
         if(newer){
-          var mo={deck:tw,own:1};if(x.members[at].ro) mo.ro=1;
-          x.members[at]=mo;x.gone.push(m.deck);
+          x.members[at]=Object.assign({},x.members[at],{deck:tw,own:1});
+          x.gone.push(m.deck);
           if(x.at===m.deck) x.at=tw;
+          binderRunsTo(x,m.deck,tw);
         } else x.gone.push(tw);
       });
       kept[tw]=1;
@@ -942,6 +943,11 @@
     return d;
   }
   /* a linked member becomes a copy kept in the binder */
+  /* the custom shows of `b` play `neu` where they played `old` */
+  function binderRunsTo(b,old,neu){
+    (b.shows||[]).forEach(function(s){s.runs.forEach(function(r){
+      if(r.deck===old) r.deck=neu;});});
+  }
   function binderOwnIt(nm,deck){
     var c=binderCopyOf(nm,deck);
     if(!c) return;
@@ -949,8 +955,9 @@
       /* src records what the copy was copied from, so Linked takes the
          folder back to the original */
       b.members=b.members.map(function(m){
-        return m.deck===deck?{deck:c,own:1,src:deck}:m;});
+        return m.deck===deck?Object.assign({},m,{deck:c,own:1,src:deck}):m;});
       if(b.at===deck) b.at=c;
+      binderRunsTo(b,deck,c);
     });
     if(binderAt(nm)===deck) binderAtSet(nm,c);
     if(pres&&pres.name===deck) binderShow(c,cur);
@@ -987,7 +994,9 @@
     var m=b&&b.members.filter(function(x){return x.deck===deck;})[0];
     if(!m) return;
     function out(){
-      var next=b.members.filter(function(x){return x.deck!==deck;});
+      /* the ones that can be shown: a linked file may be gone */
+      var next=b.members.filter(function(x){
+        return x.deck!==deck&&binderMemberHere(x.deck);});
       binderEdit(nm,function(r){
         r.members=r.members.filter(function(x){return x.deck!==deck;});
         if(r.at===deck) r.at=(next[0]&&next[0].deck)||'';
@@ -1066,17 +1075,22 @@
     });
     /* in the file every member is the file's own: it opens as a binder
        of the copies the file carries */
-    var locOf={},roOf={};
+    var locOf={},roOf={},hideOf={};
     b.members.forEach(function(m){
       if(m.loc) locOf[m.deck]=m.loc;
       if(m.own&&m.ro) roOf[m.deck]=1;
+      if(m.hide) hideOf[m.deck]=1;
     });
     var rec={name:b.name,kind:'binder',slides:[],play:b.play,at:b.at,
+      one:b.one?1:undefined,
       members:decks.map(function(d){
         var o={deck:d.name,own:1};
         if(locOf[d.name]) o.loc=locOf[d.name];
         if(roOf[d.name]) o.ro=1;   /* Read only comes back ticked */
+        if(hideOf[d.name]) o.hide=1;
         return o;})};
+    if(b.shows&&b.shows.length) rec.shows=deep(b.shows);
+    if(b.kit) rec.kit=b.kit;   /* what its new files start with */
     /* the project's folders, and its files with their bytes, so the one
        file opens as the whole project */
     if(b.dirs&&b.dirs.length) rec.dirs=b.dirs.slice();
@@ -1197,17 +1211,17 @@
     var add=((binderRec(nm)||{}).files||[]).map(function(f){
       return '“'+f.path.split('/').pop()+'”';}),na=add.length;
     askYes({title:'Delete the project “'+nm+'”?',
-      what:'Its '+files+': '
+      what:(n?'Its '+files+': '
         +shown.slice(0,4).map(function(d){return '“'+d+'”';}).join(', ')
-        +(n>4?' and '+(n-4)+' more':'')+'. '
+        +(n>4?' and '+(n-4)+' more':'')+'. ':'')
         +(na?add.slice(0,3).join(', ')+(na>3?' and '+(na-3)+' more':'')
-          +(na===1?' is':' are')+' deleted either way. ':'')
+          +(na===1?' is':' are')+' deleted '+(n?'either way':'too')+'. ':'')
         +(((binderRec(nm)||{}).members||[]).length>n
           ?'Files it only links to are not touched. ':'')
         +(disk?'Its folder '+disk+' on your computer is not touched. ':'')
         +'This cannot be undone.',
-      ok:'Delete with its '+files,
-      alt:'Delete only the project',cancel:'Keep project',danger:true},
+      ok:n?'Delete with its '+files:'Delete project',
+      alt:n?'Delete only the project':null,cancel:'Keep project',danger:true},
       function(y){
         if(y!==true&&y!=='alt') return;
         go();
@@ -1220,7 +1234,8 @@
         binderAtSet(nm,'');
         renderPresTabs();
         if(!deckEl.hidden) renderFilm();
-        toast(y===true?('Deleted “'+nm+'” and its '+files)
+        toast(!n?'Deleted the project “'+nm+'”'
+          :y===true?('Deleted “'+nm+'” and its '+files)
           :('Deleted the project “'+nm+'”; its '+files
             +(n===1?' is':' are')+' among your files on Home'),7000);
         if(APP.homeLists) APP.homeLists();

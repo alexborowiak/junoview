@@ -138,7 +138,7 @@ def test_the_hooks_in_the_show():
     assert "if(v.n0>0) s.narr.n0=v.n0;" in keep
     # a slide recorded alone in a deck that presents itself
     one = lift_fn(js, "narrOneStop")
-    assert "if(runs&&!built) R.s.narr.clk=[];" in one
+    assert "if(runs&&!built) s.narr.clk=[];" in one
     assert "without clicks. Present › Narrate" in one
 
 
@@ -188,8 +188,8 @@ def test_the_pptx_items_take_the_time_their_click_came():
     src = lift_fn(js, "narrPptxTimes") + (
         "\nvar its=[{t:'text',animStep:0,animStop:0},"
         "{t:'rect',animStep:1,animStop:2},"           # a chart's stop between
-        "{t:'text',animStep:2,animStop:3,animBy:'para',paras:[{},{}],"
-        "animStopList:[0,2,3,4]},"
+        "{t:'text',animStep:2,animStop:3,animBy:'para',paras:[{},{},{}],"
+        "paraStops:[3,null,4]},"
         "{t:'image'},{t:'rect',animStep:5,animStop:9}];\n"
         "narrPptxTimes(its,{dur:12,clk:[[1,1],[2,2],[4,3],[5,4],[6,5]],"
         "n0:0});\n"
@@ -197,8 +197,9 @@ def test_the_pptx_items_take_the_time_their_click_came():
         "\n")
     out = _run(src)
     # step at stop 0 comes with the first click; stop 2 with the third;
-    # the paragraphs at stops 3 and 4; one never reached, as the voice ends
-    assert out == [1, 4, [5, 6], None, 12]
+    # the paragraphs at stops 3 and 4, an empty one between them; one never
+    # reached, as the voice ends
+    assert out == [1, 4, [5, None, 6], None, 12]
     began = _run(lift_fn(js, "narrPptxTimes") + (
         "\nvar its=[{animStep:0,animStop:0},{animStep:1,animStop:1}];"
         "narrPptxTimes(its,{dur:3,clk:[[2,2]],n0:1});"
@@ -281,7 +282,7 @@ def test_a_pptx_slide_with_no_narration_is_unchanged():
 def test_the_exported_page_plays_with_narration():
     js = assets.deck_js()
     exp = lift_fn(js, "exportDeckHtml")
-    assert "return htmlNarrTable().then(function(narr){" in exp
+    assert "return htmlNarrTable().then(asNow(function(narr){" in exp
     # and whether the show runs by itself
     assert ("JSON.stringify(narr),\n          pres.auto&&pres.auto.on"
             "?1:0,") in exp.replace("\r\n", "\n")

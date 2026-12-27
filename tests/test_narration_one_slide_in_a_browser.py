@@ -79,3 +79,61 @@ def test_the_narration_travels_into_the_pptx(open_deck):
     assert any(n.startswith("ppt/media/") and n.endswith(
         (".weba", ".m4a", ".ogg")) for n in names), names
     assert "audioFile" in z.read("ppt/slides/slide1.xml").decode("utf-8")
+
+
+def recording(pg):
+    pg.wait_for_function("document.getElementById('np-narr').textContent"
+                         ".indexOf('Recording')>=0", timeout=15000)
+
+
+def test_going_to_another_slide_keeps_the_recording(open_deck):
+    pg = open_deck(DECK)
+    pg.evaluate(TONE_MIC)
+    pg.evaluate("document.getElementById('hm-notes').click()")
+    pg.wait_for_selector("#np-narr button")
+    narr_button(pg, "Record this slide")
+    recording(pg)
+    pg.wait_for_timeout(2500)
+    x, y = pg.evaluate("""(()=>{const r=document.querySelectorAll('.film-row')
+      [1].getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];})()""")
+    pg.mouse.click(x, y)
+    pg.wait_for_timeout(1500)
+    s = pg.evaluate(SLIDES)
+    assert s[0].get("narr") and s[0]["narr"]["dur"] >= 2
+    assert "narr" not in s[1]
+    # and the slide now on the stage records its own
+    narr_button(pg, "Record this slide")
+    recording(pg)
+    pg.wait_for_timeout(2500)
+    narr_button(pg, "Stop and keep")
+    pg.wait_for_timeout(1500)
+    s2 = pg.evaluate(SLIDES)
+    assert s2[0]["narr"] == s[0]["narr"]
+    assert s2[1].get("narr") and s2[1]["narr"]["dur"] >= 2
+
+
+def test_two_quick_presses_open_one_microphone(open_deck):
+    pg = open_deck(DECK)
+    # a microphone that takes a moment, as a real one does
+    pg.evaluate("""()=>{window.__mics=[];
+      navigator.mediaDevices.getUserMedia=async function(){
+        await new Promise(r=>setTimeout(r,350));
+        const ac=new AudioContext(),o=ac.createOscillator(),
+          d=ac.createMediaStreamDestination();
+        o.connect(d);o.start();window.__mics.push(d.stream);
+        return d.stream;};}""")
+    pg.evaluate("document.getElementById('hm-notes').click()")
+    pg.wait_for_selector("#np-narr button")
+    x, y = pg.evaluate("""(()=>{const r=[...document.querySelectorAll(
+      '#np-narr button')].find(b=>/^Record/.test(b.textContent.trim()))
+      .getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];})()""")
+    pg.mouse.dblclick(x, y)
+    recording(pg)
+    pg.wait_for_timeout(2500)
+    mics = """window.__mics.map(s=>s.getTracks().map(t=>t.readyState)
+      .join())"""
+    assert pg.evaluate(mics) == ["live"]
+    narr_button(pg, "Stop and keep")
+    pg.wait_for_timeout(1500)
+    assert pg.evaluate(mics) == ["ended"]
+    assert pg.evaluate(SLIDES)[0].get("narr")

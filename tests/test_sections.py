@@ -57,6 +57,25 @@ def test_raw_html_headings_register_and_are_consumed():
     assert _lead_heading("# Plain")[1] == "Plain"
 
 
+def test_a_heading_underlined_or_under_a_comment_opens_a_section():
+    doc = parse_notebook({"cells": [
+        {"cell_type": "markdown", "source": s} for s in (
+            "Study\n=====\n\nwords", "Method\n------",
+            "<!-- hidden\n\nstill -->\n## Results")]})
+    assert [(s.level, s.title) for s in doc.sections] \
+        == [(1, "Study"), (2, "Method"), (2, "Results")]
+    assert doc.title == "Study"
+    # what a line of dashes does not make a heading of
+    for source in ("- a\n---", "> a\n---", "| a |\n---", "1. a\n===",
+                   "***\n---", "a\nb\n---", "```\n---"):
+        assert _lead_heading(source) is None, source
+    # code that opens a cell keeps the spaces that make it code
+    doc = parse_notebook({"cells": [
+        {"cell_type": "markdown", "source": "\n    # install\n    run\n"}]})
+    assert [(s.title, [i.caption for i in s.items]) for s in doc.sections] \
+        == [("Overview", ["    # install\n    run"])]
+
+
 def test_repeated_heading_titles_stay_positional():
     """Headings are positional: two sections sharing a title stay distinct and
     in order -- content is never merged across parents (regression guard)."""

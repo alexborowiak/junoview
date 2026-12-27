@@ -56,8 +56,8 @@ def test_the_chart_takes_the_pages_ink_not_the_editors(out):
     assert "    var ink=lk.chartInk,dim=lk.quiet,grid=lk.grid,axis=lk.axis;" \
         in out
     assert ("light:{ink:'#1b2733',heading:'#16222c',quiet:'#4a5b68',\n"
-            "      chartInk:'#0b141d',grid:'#4a5b6833'}") in out
-    assert "chartInk:'#dbe7ef',grid:'#8aa0b033'}" in out
+            "      chartInk:'#0b141d',grid:'#4a5b6833',") in out
+    assert "chartInk:'#dbe7ef',grid:'#8aa0b033'," in out
     # the literal trio is gone, and so is the deck-page guess
     assert "var ink='#dbe7ef',dim='#8aa0b0',grid='#8aa0b033';" not in out
     assert "&&pageIsLight(deckPageBg());" not in out

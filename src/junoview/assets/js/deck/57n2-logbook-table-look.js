@@ -166,11 +166,12 @@
   function lbTblTs(p){
     var w=paraTs(p.getAttribute?p.getAttribute('data-ts'):p).split(' '),o={id:''};
     w.forEach(function(x){
-      if(x==='band'||x==='first'||x==='once') o[x]=1; else o.id=x;});
+      if(/^(band|first|once|tight)$/.test(x)) o[x]=1; else o.id=x;});
     return o;
   }
   function lbTblTsStr(o){
-    return paraTs([o.id||'',o.band?'band':'',o.first?'first':'',o.once?'once':''].join(' '));
+    return paraTs([o.id||''].concat(['band','first','once','tight'].filter(
+      function(k){return o[k];})).join(' '));
   }
   /* borders said: {edge: [weight, colour]} */
   function lbTblBd(v){
@@ -557,6 +558,22 @@
     if(q&&q.el) lbTblCaretIn(q.el);
     return K;
   }
+  /* the cells noted by lbTblKeep highlighted again, or the caret in the one
+     cell. A place kept as so many letters into the row does not tell its
+     empty cells apart (32 fontRunKeep). */
+  function lbTblPickBack(m){
+    var tx=lbEditor(),p=tx&&m&&m.at>=0?paraEls(tx)[m.at]:null;
+    if(!p||!p.hasAttribute('data-tbl')) return;
+    if(JSON.stringify(lbTblKeep(lbTblPick()))===JSON.stringify(m)) return;
+    var G=lbTblGrid(lbTblRows(p));
+    if(m.r1>=G.nr||m.c1>=G.n) return;
+    var a=G.at[m.r0][m.c0],b=G.at[m.r1][m.c1];
+    if(!a||!b) return;
+    if(a.el===b.el){lbTblCaretIn(a.el);return;}
+    var r=document.createRange(),s=window.getSelection();
+    r.setStart(a.el,0);r.setEnd(b.el,b.el.childNodes.length);
+    s.removeAllRanges();s.addRange(r);
+  }
   /* ---- What is done to them ------------------------------------------- */
   /* one step of Ctrl+Z; the caret kept where it can be */
   function lbTblDo(K,fn,land){
@@ -687,7 +704,7 @@
         else q.el.setAttribute('data-va',v);});
     });
   }
-  /* Header row, Repeat header, Banded rows, First column */
+  /* Header row, Repeat header, Banded rows, First column, Tight rows */
   function lbTblSwitch(op){
     var K=lbTblPick();
     if(!K) return;
@@ -1035,7 +1052,9 @@
      ['repeat','Repeat the header row on every page',heads>0&&!ts.once,
        'Drawn again at the top of every page the table runs on to'],
      ['band','Banded rows',!!ts.band,'Every other row shaded, to follow a row across'],
-     ['first','First column',!!ts.first,'The first column bold']].forEach(function(o){
+     ['first','First column',!!ts.first,'The first column bold'],
+     ['tight','Tight rows',!!ts.tight,'No room over and under the words, as '
+       +'Word\u2019s tables have']].forEach(function(o){
       var lab=document.createElement('label');lab.className='tbl-opt';
       lab.title=o[3];
       var ck=document.createElement('input');ck.type='checkbox';ck.checked=o[2];
@@ -1104,9 +1123,10 @@
     var K=isLogbook()&&!deckEl.hidden?lbTblPick():null,at=K?null:lbTblAt(),
       on=!!(K||(isLogbook()&&at));
     /* (a ribbon menu that has the focus -- a colour typed -- is still the
-       table's) */
-    if(!on&&lbTblIn1&&overlayStack.some(function(o){
-      return o.menu.classList.contains('tbl-menu');})) return;
+       table's, and so is the search box, which runs the tab's commands) */
+    if(!on&&lbTblIn1&&(document.activeElement===$('#rbn-search-in')
+       ||overlayStack.some(function(o){
+         return o.menu.classList.contains('tbl-menu');}))) return;
     if(on!==lbTblIn1){
       lbTblIn1=on;
       $$('.lb-tbl-tool',deckEl).forEach(function(b){
@@ -1273,6 +1293,14 @@
         });
       });
     document.addEventListener('beforeinput',lbTblBefore,true);
+    /* a press on highlighted cells begins a new highlight. Left to the
+       browser it drags them, and the words are torn out of their cells. */
+    document.addEventListener('mousedown',function(e){
+      if(e.button||e.shiftKey||!isLogbook()) return;
+      var K=lbTblPick();
+      if(K&&!K.one&&K.tx.contains(e.target))
+        window.getSelection().removeAllRanges();
+    },true);
     document.addEventListener('paste',lbTblPasteOver,true);
     lbTblClipBoot();
   }

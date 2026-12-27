@@ -125,6 +125,110 @@
 - A pane made wide for its code no longer leaves the panes opened after it as
   wide.
 
+### Word and PowerPoint files, in and out
+
+- A Word file opens much closer to how Word shows it: the lists, numbered
+  headings, spacing and colours of its styles, row heights, headers and
+  footers, symbols, shapes and groups. Pictures keep their place, turn and
+  crop, inside tables too. Hidden words are left out, and it says so.
+- A logbook saved as a Word file keeps the room between paragraphs, the size
+  of a table's rows, each caption with its picture, how words go round a
+  picture, and the bold, colours, lists, links and border of a text box.
+- A photo taken with the phone on its side is the right way up in a Word or
+  PowerPoint file, and when one is opened.
+- A .pptx keeps a text box's margins, tabs and soft ground, a group's name and
+  turn, slide numbers, links on drawings and pictures as they were cropped.
+  Each bullet has its own click, and a flip book turns page by page.
+- An imported .pptx keeps see-through fills, the order of its animations, its
+  footers and slide numbers, and drawings that were mirrored.
+- The PDF file has its links, and the exported web page answers the arrow keys,
+  Space and Page Down.
+- An export is of the file it was started from, also when another is opened
+  while it is made.
+
+### Files stay as you left them
+
+- Opening a file to look at it never writes to it.
+- Discard, and Close without saving, leave a presentation that is kept as a
+  file where it is. A saved page opened in Junoview goes on saving to that
+  page.
+- Two project files with names alike keep their own contents, and a file
+  renamed only by its capitals goes on saving.
+- Reading a project's folder again keeps its hidden files, picture labels,
+  custom shows and brand kit.
+- Two windows with one file open tell each other when it is saved or renamed,
+  and what another computer wrote survives a rename.
+- A narration being recorded goes on through a change of slide or tab.
+
+### Slides, put right
+
+- Escape puts back what is being dragged: an object, its size, the end of a
+  line, the eraser.
+- A line joined at both ends stays joined, and says why it does not move. Its
+  length and angle, and equal gaps, go by where it is drawn.
+- Layout ideas, Spacing, Match slide, Change layout and Replace all leave
+  locked and pinned objects alone.
+- A crop drawn on a turned, mirrored or fitted picture is where the pointer
+  drew it. Looking at a crop and leaving it keeps Redo.
+- A picture or clip still loading goes on the slide it was meant for.
+- Alt text can be written for several pictures at once.
+- Edit numbers keeps what was typed when you go to another slide, and a
+  chart's clones follow it.
+- What was copied off a slide pastes among words as words: a table, a caption,
+  a citation, a box with its bold and lists.
+- A figure from a notebook that has run again says so, with **Use the new
+  version**. Updating one names the other files that show it.
+- Code boxes show progress bars, and a second one started waits its turn.
+- The wrong Undo steps are gone after a crop, a picture from the web, a drag of
+  a line's bend and a press on a handle that moved nothing.
+
+### Logbooks, put right
+
+- Words keep clear of whatever is drawn on the page: a turned picture, a line,
+  a code box, a box as it is typed in.
+- **Tight rows** in a table's style, for a table as close as Word's.
+- Join into one file brings every logbook's footnotes, sources, named values
+  and versions.
+- Find reads footnotes and accents, and Replace every column of a table.
+- Escape while a table's column or row line is dragged always puts it back.
+- Bold, italic, underline and the size shown follow the caret.
+- Track changes marks what is pasted into a table, a picture and a new line,
+  and Reject puts back a look.
+- Dark words can be read on the dark page. Named values and a word limit are
+  there when the app is opened again.
+
+### Notes, put right
+
+- An open note's type, date and fields are steps of their own for Undo, and
+  Escape puts back a name being changed.
+- Code in a note is left as it is written: `[[1, 2]]` is no link and `#todo` no
+  label.
+- Markdown files bring their code and pictures, and templates their fields,
+  checklist links and title.
+- A bar of the Timeline opens its note, and Dates and the calendar work by keys.
+- The table names an untitled note by its first words.
+
+### Notebooks, put right
+
+- Markdown is shown as Jupyter shows it: equations over several lines, code
+  under a numbered step, links, alert boxes and folded details.
+- Outputs of Keras, xarray, Bokeh and papermill are shown, and colours in
+  printed output.
+- Trace follows a cell that changes a name, and an underlined heading opens a
+  section.
+- The rows of Filters and View fold.
+
+### Guides, Search and small windows
+
+- A guide goes to the ribbon tab it speaks of, leaves the screen with its file,
+  and gives an open file back as it was.
+- Search keeps the words, caret or cells that were picked for the command it
+  runs, finds commands by everyday words, and knows a logbook's table commands.
+- A press on a button counts when it is also what ends typing in a box.
+- The rows behind More in the right-click menu end level.
+- Scroll bars match every colour scheme. In a narrow window the wheel moves the
+  ribbon's row, and an open menu stays with its button.
+
 ### Projects: one file by itself, previews and settings
 
 - A project's file opened from Home, or from anywhere outside its project,

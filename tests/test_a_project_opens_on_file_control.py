@@ -36,9 +36,10 @@ def test_file_control_stands_while_nothing_is_open():
     js = _deck()
     holds = lift_fn(js, "fdpHolds")
     assert "projPageKey==='empty'" in holds
-    # Escape and its own button leave it up
+    # Escape and its own button leave it up (Escape ends a guide there)
     key = lift_fn(js, "folderPageKey")
-    assert key.index("if(fdpHolds()) return;") < key.index(
+    assert key.index("if(fdpHolds()){if(typeof gdStop==='function') gdStop();"
+                     "return;}") < key.index(
         "folderPageClose();", key.index("if(e.key==='Escape'){"))
     # and its button pressed while it is up changes nothing
     assert "if($('#deck-folder')) return;" in lift_fn(js, "folderPage")

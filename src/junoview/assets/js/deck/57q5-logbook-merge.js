@@ -15,8 +15,9 @@
      changed differently is a conflict. A conflict shows both versions one
      after the other as tracked changes: this logbook's version deleted,
      the branch's put in, so Accept takes the branch's and Reject keeps
-     this one's (57q). Each section merges with the same section there; a
-     section only the branch has comes in whole, with its pages. Objects
+     this one's (57q). Each section merges with the same section there;
+     where the two divide the logbook differently, its words merge as one
+     list with the section breaks in it (lbMergeList). Objects
      on the pages merge by oid, comments by id, and the logbook's other
      keys (notes, versions, styles, sources) key by key. One Ctrl+Z takes
      the merge back. */
@@ -65,7 +66,7 @@
 
   /* the logbook's keys that merge key by key: each is in the undo
      snapshot (histState), so one Ctrl+Z puts them back with the words */
-  var LB_MERGE_KEYS=['lbfn','lbver','lbpn','lbm','lbeo','lbhy','lblang',
+  var LB_MERGE_KEYS=['lbfn','lbver','lbpn','lbsp','lbm','lbeo','lbhy','lblang',
     'lbln','eqno','lbhn','lbfont','lbok','lbwc','vals','sections','cite',
     'bib','styles','scale','types','tokens','tstyles','components',
     'masters','guides','head','foot','wmark','page'];
@@ -89,6 +90,123 @@
     var fl=key?(p.flows||{})[key]:p.flow;
     if(!fl||typeof fl!=='object') return [];
     return parasFrom(fl,fl.text||'',fl.html||'');
+  }
+  /* Where the branches divide the logbook differently, its words are merged
+     as one list, each section's start an entry of its own: {sec: id}. The
+     first section's start is left out unless another side has that section
+     (`known`): a logbook's beginning is given an id only once the logbook is
+     divided. `paras(id)` is a section's paragraphs. */
+  function lbMergeList(keys,known,paras){
+    var out=[];
+    keys.forEach(function(k,i){
+      if(i||(k&&known(k))) out.push({sec:k});
+      out=out.concat(paras(k)||[]);
+    });
+    return out;
+  }
+  function lbMergeLine(e){return e.sec!=null?'\u0001'+e.sec:mgParaLine(e);}
+  /* Three such lists merged as lbMerge3 merges lines: {out: [{p, c}], n}.
+     Only words are a conflict. In a place a side changed, its sections'
+     starts are put back among the merged words after as many of them as
+     they followed there. */
+  function lbMergeLists(O,A,B){
+    var out=[],n=0;
+    function same(x,y){
+      return x.map(lbMergeLine).join('\u0002')===y.map(lbMergeLine).join('\u0002');}
+    function put(l,c){return l.map(function(p){return {p:p,c:c};});}
+    function part(L,r){
+      var w=[],s=[];
+      L.slice(r[0],r[1]).forEach(function(e){
+        if(e.sec!=null) s.push([e,w.length]); else w.push(e);});
+      return {w:w,s:s};
+    }
+    mgDiff3(O?O.map(lbMergeLine):null,A.map(lbMergeLine),B.map(lbMergeLine))
+      .forEach(function(ch){
+        if(ch.st!=='both'&&ch.st!=='diff'){
+          out=out.concat(ch.st==='theirs'?put(B.slice(ch.b[0],ch.b[1]),'')
+            :put(A.slice(ch.a[0],ch.a[1]),''));
+          return;
+        }
+        var a=part(A,ch.a),b=part(B,ch.b),o=O&&part(O,ch.o),mine=o&&same(o.w,a.w),
+          clash=!mine&&!same(a.w,b.w)&&!(o&&same(o.w,b.w)),starts=[];
+        var w=clash?put(a.w,'a').concat(put(b.w,'b')):put(mine?b.w:a.w,'');
+        if(clash) n++;
+        [[a,0],[b,clash?a.w.length:0]].forEach(function(q){
+          q[0].s.forEach(function(s){
+            starts.push([s[0],!s[1]?0:s[1]===q[0].w.length?w.length
+              :Math.min(q[1]+s[1],w.length)]);});});
+        for(var i=0;i<=w.length;i++){
+          starts.forEach(function(s){if(s[1]===i) out.push({p:s[0],c:''});});
+          if(w[i]) out.push(w[i]);
+        }
+      });
+    return {out:out,n:n};
+  }
+  /* ...and the merged list cut into sections again: [{id, ps}]. `first` is
+     the id of the words before any start. A section starts once, and two
+     starts with no words between them are one. */
+  function lbMergeCut(list,first){
+    var out=[],starts={},used={};
+    list.forEach(function(e){if(e.sec!=null) starts[e.sec]=1;});
+    list.forEach(function(e){
+      var l=out[out.length-1];
+      if(e.sec!=null){
+        if(!used[e.sec]&&!(l&&!l.ps.length)){
+          used[e.sec]=1;out.push({id:e.sec,ps:[]});}
+        return;
+      }
+      if(!l) out.push(l={id:starts[first]?secId():first,ps:[]});
+      l.ps.push(e);
+    });
+    return out;
+  }
+  /* The sections of a merge put in this logbook, in order, each with its
+     words and its pages. A section only the branch has takes the pages it
+     has there: this logbook's own where they are the same page, else a copy
+     without what this logbook has already, or took away. The pages of a
+     section that is gone follow the section before it. */
+  function lbMergePut(base,theirs,secs){
+    var mine={},by={},all=[],host=secs[0].id,LS=[['annots','oid'],['comments','id']];
+    var have=LS.map(function(q){
+      return [lbMergeThings(pres,q[0],q[1]),lbMergeThings(base,q[0],q[1])];});
+    secs.forEach(function(r){by[r.id]=[];});
+    lbSecList().forEach(function(r){
+      if(by[r.id]) host=r.id;
+      pres.slides.slice(r.at,r.at+r.n).forEach(function(s){
+        by[host].push(s);
+        if(s.sid) mine[s.sid]=host;
+      });
+    });
+    secs.forEach(function(r){
+      if(by[r.id].length) return;
+      ((theirs&&theirs.slides)||[]).forEach(function(s){
+        if(!s||(s.sec||'')!==r.id) return;
+        var at=s.sid&&mine[s.sid],l=by[at];
+        if(l){
+          var i=l.map(function(x){return x.sid;}).indexOf(s.sid);
+          by[r.id].push(l.splice(i,1)[0]);
+          return;
+        }
+        s=deep(s);
+        LS.forEach(function(q,n){
+          if(Array.isArray(s[q[0]])) s[q[0]]=s[q[0]].filter(function(x){
+            return x&&(x.flow||!(have[n][0][x[q[1]]]||have[n][1][x[q[1]]]));});
+        });
+        by[r.id].push(s);
+      });
+    });
+    secs.forEach(function(r){
+      if(!by[r.id].length) by[r.id].push(lbPageNew(r.id));
+      by[r.id].forEach(function(s){
+        if(r.id) s.sec=r.id; else delete s.sec;
+        all.push(s);
+      });
+    });
+    pres.slides=all;
+    cur=Math.max(0,Math.min(cur,all.length-1));
+    Object.keys(pres.flows||{}).forEach(function(k){
+      if(!by[k]) delete pres.flows[k];});
+    secs.forEach(function(r){lbSecStore(r.id,r.ps);});
   }
   /* one version of a place both changed, as a tracked change: this
      logbook's deleted ('d'), the branch's put in ('i'). A table's row or a
@@ -139,6 +257,9 @@
     Object.keys(got).forEach(function(id){
       if(A[id]||!B[id]) return;
       var r=lbRunOf(B[id].sec),sl=pres.slides;
+      /* (the beginning may go by another id there) */
+      if(!r.n&&B[id].sec===lbMergeSecs(theirs)[0])
+        r=lbRunOf(lbMergeSecs(pres)[0]);
       var k=r.n?r.at+Math.min(B[id].at,r.n-1):sl.length-1,s=sl[k];
       if(!s) return;
       if(!Array.isArray(s[list])) s[list]=[];
@@ -154,51 +275,78 @@
     /* what is being typed is settled first, as a step of its own */
     var ours={};
     keys.forEach(function(k){ours[k]=lbSecParas(k);});
-    var conflicts=0,changed=0;
-    keys.forEach(function(k){
+    var conflicts=0,changed=0,there=lbMergeSecs(theirs),had=lbMergeSecs(base);
+    function put(p,c){
+      if(p.sec!=null) return p;
+      p=paraNew(p,p.h);
+      return c?lbMergeMark(p,c==='a'?'d':'i'):p;
+    }
+    var apart=keys.join(' ')!==there.join(' ');
+    if(apart){
+      var A1=lbMergeList(keys,function(k){
+          return there.indexOf(k)>=0||had.indexOf(k)>=0;},
+          function(k){return ours[k];}),
+        B1=lbMergeList(there,function(k){
+          return keys.indexOf(k)>=0||had.indexOf(k)>=0;},
+          function(k){return lbMergeParas(theirs,k);}),
+        O1=base?lbMergeList(had,function(k){
+          return keys.indexOf(k)>=0||there.indexOf(k)>=0;},
+          function(k){return lbMergeParas(base,k);}):null,
+        r1=lbMergeLists(O1,A1,B1);
+      if(r1.out.length!==A1.length||r1.out.some(function(e,i){
+        return e.c||e.p!==A1[i];})){
+        lbMergePut(base,theirs,lbMergeCut(r1.out.map(function(e){
+          return put(e.p,e.c);}),keys[0]));
+        conflicts+=r1.n;changed++;
+      }
+    } else keys.forEach(function(k){
       var B=lbMergeParas(theirs,k);
-      if(!B) return;                     /* not on the branch: kept */
       var A=ours[k],O=lbMergeParas(base,k);
       var r=lbMerge3(O?O.map(mgParaLine):null,A.map(mgParaLine),
         B.map(mgParaLine));
       var same=r.out.length===A.length&&r.out.every(function(e,i){
-        return e.s==='a'&&e.i===i;});
+        return e.s==='a'&&e.i===i&&!e.c;});
       if(same) return;
       lbSecStore(k,r.out.map(function(e){
-        var p=e.s==='a'?A[e.i]:B[e.i];
-        p=paraNew(p,p.h);
-        return e.c?lbMergeMark(p,e.c==='a'?'d':'i'):p;
-      }));
+        return put(e.s==='a'?A[e.i]:B[e.i],e.c);}));
       conflicts+=r.n;changed++;
-    });
-    /* a section only the branch has comes in whole, with its pages, after
-       the last; one taken away here (it was there when they parted) stays
-       away */
-    var had=lbMergeSecs(base);
-    lbMergeSecs(theirs).forEach(function(k){
-      if(!k||keys.indexOf(k)>=0||had.indexOf(k)>=0) return;
-      var pages=theirs.slides.filter(function(s){return s&&s.sec===k;});
-      if(!pages.length) return;
-      pages.forEach(function(s){pres.slides.push(deep(s));});
-      lbFlowOf(k);
-      pres.flows[k]=deep((theirs.flows||{})[k]||{k:'text',text:''});
-      changed++;
     });
     changed+=lbMergeThingsIn(base,theirs,'annots','oid');
     changed+=lbMergeThingsIn(base,theirs,'comments','id');
     /* the rest, key by key */
+    /* (what goes by section, for the beginning under this side's id for it) */
+    var now=lbMergeSecs(pres);
     function pick(p){
-      var o={};
+      var o={},f=p&&lbMergeSecs(p)[0];
       LB_MERGE_KEYS.forEach(function(k){if(p&&p[k]!=null) o[k]=p[k];});
+      if(p&&now.indexOf(f)<0) ['lbpn','lbsp'].forEach(function(k){
+        if(!o[k]||!o[k][f]||o[k][now[0]]) return;
+        o[k]=deep(o[k]);o[k][now[0]]=o[k][f];delete o[k][f];
+      });
       return o;
     }
     var got=lbMergeKeys(base?pick(base):null,pick(pres),pick(theirs));
+    /* (a section that stays keeps its name) */
+    now.forEach(function(k){
+      var nm=(pres.sections||{})[k];
+      if(!nm||(got.sections||{})[k]) return;
+      got.sections=got.sections||{};got.sections[k]=nm;
+    });
     LB_MERGE_KEYS.forEach(function(k){
       var has=Object.prototype.hasOwnProperty.call(got,k);
       if(has&&!mgSame(got[k],pres[k])){pres[k]=deep(got[k]);changed++;}
       else if(!has&&pres[k]!=null){delete pres[k];changed++;}
     });
-    if(changed) normSections();
+    if(changed){
+      now.forEach(function(k){lbObjGather(k,lbMergeParas(pres,k)||[]);});
+      ['lbpn','lbsp'].forEach(function(k){
+        Object.keys(pres[k]||{}).forEach(function(id){
+          if(now.indexOf(id)<0) delete pres[k][id];});});
+      normSections();
+      lbEnsure();
+      lbCache={};
+      lbRelayoutAll();
+    }
     return {changed:changed,conflicts:conflicts};
   }
   /* Review › Merge a branch: which branch, then the merge */

@@ -162,6 +162,7 @@
   window.SemAsk=askText;
   window.SemAskYes=askYes;
   window.SemAskTell=askTell;
+  projectPresRead();          /* the project's saved files */
   initShellRegistry();        /* every notebook the page carries */
   nbDoorsBoot();              /* the notebook buttons, with no notebook open */
   winSeedBoot();              /* a window opened for one file: its own tabs */

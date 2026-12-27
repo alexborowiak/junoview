@@ -119,9 +119,11 @@
       else {
         var a=bt+s.pt,z=bb-s.pb,q=s.lh?(z-a)/s.lh:0,nq=Math.round(q),
           pa=Math.floor((a+0.5)/pitch);
-        /* plain text on one page: its lines from its height */
+        /* plain text on one page with nothing across it: its lines from
+           its height */
         if(nq>=1&&Math.abs(q-nq)*s.lh<0.3&&!el.hasAttribute('data-dc')
-           &&pa===Math.floor((z-0.5)/pitch)&&z-pa*pitch<=c.bh+0.5){
+           &&pa===Math.floor((z-0.5)/pitch)&&z-pa*pitch<=c.bh+0.5
+           &&!(c.across||[]).some(function(e){return e.t<z-1&&e.b>a+1;})){
           lines=[];
           for(var k=0;k<nq;k++)
             lines.push({t:a+(z-a)*k/nq,b:a+(z-a)*(k+1)/nq});
@@ -133,10 +135,13 @@
             /* a line of text is as tall as its line spacing says */
             if(s.lh&&h<s.lh*1.5) half=s.lh/2;
             var up=rs[k2-1],dn=rs[k2+1],t=m-half,b=m+half;
-            if(up&&Math.floor((up.t+up.b)/2/pitch)===pg) t=(up.b+x.t)/2;
-            else if(!up&&Math.floor(a/pitch)===pg&&x.t-a<h) t=a;
-            if(dn&&Math.floor((dn.t+dn.b)/2/pitch)===pg) b=(x.b+dn.t)/2;
-            else if(!dn&&Math.floor(z/pitch)===pg&&z-x.b<h) b=z;
+            /* two lines meet half-way, but for what stands between them */
+            if(up&&Math.floor((up.t+up.b)/2/pitch)===pg){
+              if(x.t-up.b<h) t=(up.b+x.t)/2;
+            } else if(!up&&Math.floor(a/pitch)===pg&&x.t-a<h) t=a;
+            if(dn&&Math.floor((dn.t+dn.b)/2/pitch)===pg){
+              if(dn.t-x.b<h) b=(x.b+dn.t)/2;
+            } else if(!dn&&Math.floor(z/pitch)===pg&&z-x.b<h) b=z;
             return {t:t,b:b};
           });
           lines=lbDcLines(el,lines);
@@ -215,8 +220,8 @@
       var s=pres.slides[c.at0+Math.floor(j/(c.cols||1))],o='';
       ((s&&s.annots)||[]).forEach(function(a){
         var w=lbWrapOf(a);
-        if((w==='square'||w==='tb')&&a.w>0)
-          o+=[a.x,a.y,a.w,a.h,a.fh,w,a.wside,a.anch].join(',')+';';
+        if(w==='square'||w==='tb')
+          o+=JSON.stringify([lbClear(s,a),w,a.wside])+';';
       });
       if(o) out[j]=o;
     }

@@ -88,6 +88,7 @@
     slideEl.style.transform='translate('+sbX.toFixed(2)+'px,'
       +sbY.toFixed(2)+'px)';
     sbGrid(slideEl);
+    if(typeof lassoLay==='function') lassoLay();
   }
   function sbApplyPos(){
     var sl=stage.querySelector('.slide');
@@ -254,6 +255,7 @@
     var lay=stage.querySelector('.annot-layer');
     ((s&&s.annots)||[]).forEach(function(a,i){
       if(!a||a.hide||(a.priv&&!privShown())) return;
+      a=lineDrawn(lay&&mode==='edit'?lay:null,s,a,i);
       if(a.k==='arrow'||a.k==='line'){
         add(Math.min(a.x1,a.x2),Math.min(a.y1,a.y2),
           Math.max(a.x1,a.x2),Math.max(a.y1,a.y2));
@@ -573,6 +575,8 @@
        Done. */
     if(dlgOwnKey(e)||(e.target&&e.target.closest
        &&e.target.closest('[role="dialog"]'))) return;
+    /* nor is one pressed while a menu is open */
+    if((overlayNow&&!overlayNow.menu.hidden)||$('#canvas-menu')) return;
     /* Escape puts the Pan tool down, as it does any other tool */
     if(e.key==='Escape'&&sbPan&&mode==='edit'){sbPan=false;sbPanSync();}
     /* Space on a control reached by the keyboard presses it; a control

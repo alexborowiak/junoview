@@ -416,7 +416,7 @@ def test_deleting_asks_about_its_copies_and_the_rest_follow_it():
     assert "binderAskDelete(nm,bf.own,go);return;" in ask
     bd = lift_fn(deck, "binderAskDelete")
     # a group of files is called a project
-    assert "alt:'Delete only the project'" in bd
+    assert "alt:n?'Delete only the project':null" in bd
     assert "if(y===true) own.forEach(function(d){" in bd
     # a presentation a binder shows is noted as the binder, not a tab of
     # its own beside it

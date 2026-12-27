@@ -52,6 +52,10 @@
     if(k<=0||k>=ps.length+1) return '';
     var before=ps.slice(0,k),after=ps.slice(k);
     if(after[0]){delete after[0].pb;delete after[0].cont;}
+    /* a version of the page (57r) is one run of words, which stays with
+       those before the break */
+    after.forEach(function(p){
+      if(p.ver&&before.some(function(q){return q.ver===p.ver;})) delete p.ver;});
     var nid=secId();
     secMap()[nid]={name:lbSecFreeName(name)};
     /* numbered on in the format of the section it was part of */

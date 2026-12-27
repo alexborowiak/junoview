@@ -126,3 +126,26 @@ def test_the_stale_names_are_gone():
                   "file history", "animation pane,"):
         assert stale not in helptext, stale
     assert "so there are nine" in helptext
+
+
+def test_the_show_keys_and_two_names_are_the_real_ones():
+    text = re.sub(r"\s+", " ", assets.load("html/help.html"))
+    # F5 is from the first slide, Shift+F5 from this one, as on Present
+    row = text[text.index("<kbd>F5</kbd> / <kbd>Shift</kbd>+<kbd>F5</kbd>"):]
+    said = row[:200]
+    assert said.index("first") < said.index("this")
+    app = assets.deck_html() + assets.deck_js()
+    for name in ("Change the background too", "Text effects"):
+        assert name in text and name in app
+    assert "Change the slide background too" not in text
+
+
+def test_the_history_and_picture_lines_name_the_buttons_there_are():
+    text = re.sub(r"\s+", " ", assets.load("html/help.html"))
+    deck = assets.deck_js()
+    for gone, now in (("Put it back to this", "Revert"),
+                      ("This computer only", "From computer")):
+        assert gone not in text
+        assert gone not in deck
+        assert f"<b>{now}</b>" in text
+        assert f"'{now}'" in deck

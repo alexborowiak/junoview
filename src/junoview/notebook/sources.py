@@ -36,6 +36,7 @@ import json
 import posixpath
 import re
 import unicodedata
+import urllib.parse
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -45,12 +46,12 @@ from xml.etree import ElementTree as ET
 # the one crossing into render/ here: what a pipe table's cells are is
 # asked of the notes' own Markdown, so a table in a .md file and the same
 # table in a notebook have the same cells
-from ..render.markdown import md_words, table_cells
+from ..render.markdown import md_to_html, md_words, table_cells
 from .classify import _slug
 from .directives import HEADING_RE
 from .model import CodeStep, Document, Item, Section
-from .outputs import RenderedOutput
-from .parser import parse_notebook
+from .outputs import RenderedOutput, as_text
+from .parser import parse_notebook, upgrade_notebook
 
 __all__ = ["BINARY_SUFFIXES", "SOURCES", "SOURCE_SUFFIXES",
            "doc_from_bytes", "doc_from_text", "source_label"]
@@ -134,16 +135,21 @@ EMBED_CAP = 20 * 1024 * 1024
 _GRAPHIC_TRY = (".png", ".jpg", ".jpeg", ".pdf", ".svg", ".gif", ".webp")
 
 
-def _find_asset(src: str, base: Path | None) -> Path | None:
+def _find_asset(src: str, base: Path | str | None) -> Path | None:
     """The file a source's image reference points at, or None.
 
-    ``base`` is the directory the source file was read from, and is None
-    whenever there is no filesystem to look in -- the Pyodide build, a
-    dropped file, a URL. In that case nothing resolves and the reference
-    is left exactly as written, which is the old behaviour and still the
-    right one there.
+    ``base`` is the directory the source file was read from, its address
+    when it came from one, and None whenever there is neither: a file
+    dropped on the page. Only a directory has files to find; without one
+    the reference stays as written, or is worked out from the address
+    (:func:`_from_address`).
+
+    A path that names another computer (``\\\\host\\share``) is not followed:
+    only opening the file would then send this one's sign-in there.
     """
-    if not src or base is None or "://" in src or src.startswith("data:"):
+    if (not src or not isinstance(base, Path) or "://" in src
+            or src.startswith("data:")
+            or src.replace("\\", "/").startswith("//")):
         return None
     try:
         p = (base / src).resolve() if not Path(src).is_absolute() \
@@ -160,7 +166,66 @@ def _find_asset(src: str, base: Path | None) -> Path | None:
     return None
 
 
-def _img_body(src: str, alt: str, base: Path | None) -> str:
+def _from_address(src: str, base: Path | str | None) -> str:
+    """A picture's own address, when the file that names it by a path has
+    one (``base``); else ``src`` as written."""
+    if not isinstance(base, str) or _HAS_SCHEME_RE.match(src):
+        return src
+    return urllib.parse.urljoin(base, src)
+
+
+#: `https:`, `data:`, `attachment:`, `//host`, and a place in the page
+_HAS_SCHEME_RE = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*:|//|#|$")
+_IMG_SRC_RE = re.compile(r'<img\b[^>]*? src="([^"]+)"')
+
+
+def pictures_beside(source: str, base: Path | str | None) -> dict:
+    """The pictures some Markdown names by a path from where it lies
+    (``![](figures/map.png)``, ``<img src=...>``), by that path: each as a
+    cell keeps a picture pasted into it (``{mime: base64}``), so the page
+    has it wherever it is saved, or as its address when the Markdown came
+    from one. ``Item.attachments`` and a cell's own take them."""
+    if not base or ("![" not in source and "<img" not in source.lower()):
+        return {}
+    found: dict[str, Any] = {}
+    for src in set(_IMG_SRC_RE.findall(md_to_html(source))):
+        name = html.unescape(src)
+        if _HAS_SCHEME_RE.match(name):
+            continue
+        if isinstance(base, str):
+            found[name] = _from_address(name, base)
+            continue
+        path = re.split(r"[?#]", name)[0]
+        p = (_find_asset(urllib.parse.unquote(path), base)
+             or _find_asset(path, base))
+        mime = IMG_MIME.get(p.suffix.lower()) if p else None
+        try:
+            if p and mime and p.stat().st_size <= EMBED_CAP:
+                found[name] = {
+                    mime: base64.b64encode(p.read_bytes()).decode("ascii")}
+        except OSError:
+            continue
+    return found
+
+
+def with_pictures(nb: dict, base: Path | str | None) -> dict:
+    """``nb`` with the pictures that lie beside it among its cells' own
+    (:func:`pictures_beside`). For drawing, never for writing back."""
+    nb = upgrade_notebook(nb)
+    if not base:
+        return nb
+    cells = []
+    for cell in nb.get("cells") or []:
+        if isinstance(cell, dict) and cell.get("cell_type") == "markdown":
+            found = pictures_beside(as_text(cell.get("source", "")), base)
+            if found:
+                cell = {**cell, "attachments": {
+                    **found, **(cell.get("attachments") or {})}}
+        cells.append(cell)
+    return {**nb, "cells": cells}
+
+
+def _img_body(src: str, alt: str, base: Path | str | None) -> str:
     """The markup for one referenced image.
 
     Three outcomes, and the point of the task is that they are three
@@ -171,7 +236,7 @@ def _img_body(src: str, alt: str, base: Path | None) -> str:
     instead of drawing a broken-image icon. Anything that does not
     resolve keeps the path exactly as written, because a relative path is
     right when the page sits beside its figures and a guess is wrong in a
-    way that is harder to see.
+    way that is harder to see. One in a file with an address has its own.
     """
     esc_alt = html.escape(alt, quote=True)
     if not src.strip():
@@ -205,12 +270,13 @@ def _img_body(src: str, alt: str, base: Path | None) -> str:
         kind = NOT_AN_IMAGE[Path(src).suffix.lower()]
         return (f'<div class="src-nofig">{name} is a {kind} figure, '
                 "which a browser cannot draw.</div>")
+    src = _from_address(src, base)
     return (f'<img src="{html.escape(src, quote=True)}" '
             f'alt="{esc_alt}" loading="lazy">')
 
 
 def _img_item(doc: Document, st: dict, src: str, alt: str,
-              caption: str = "", base: Path | None = None) -> Item:
+              caption: str = "", base: Path | str | None = None) -> Item:
     """A figure card for an image the source file referred to.
 
     The payload is wrapped in ``.figframe``, which is how the deck editor
@@ -309,7 +375,7 @@ def _md_table_rows(lines: list[str], i: int) -> tuple[list[list[str]], int]:
 
 
 def parse_markdown(text: str, title: str | None = None,
-                   base: Path | None = None) -> Document:
+                   base: Path | str | None = None) -> Document:
     """Markdown (and Quarto) into cards.
 
     A heading opens a section (``#``/``##``) or a subsection (``###`` and
@@ -662,7 +728,7 @@ def _tex_env_body(text: str, start: int, name: str) -> tuple[str, int]:
 
 
 def parse_latex(text: str, title: str | None = None,
-                base: Path | None = None) -> Document:
+                base: Path | str | None = None) -> Document:
     """A ``.tex`` file into cards."""
     src = str(text).replace("\r\n", "\n").replace("\r", "\n")
     m = _TEX_TITLE.search(src)
@@ -1137,15 +1203,13 @@ def parse_workbook(data: bytes, title: str | None = None,
 # ---------------------------------------------------------------------------
 
 def _from_notebook(text: str, title: str | None = None,
-                   base: Path | None = None) -> Document:
-    # `base` is accepted and ignored: a notebook carries its
-    # outputs inside itself, so it has no files beside it to find.
-    # Every producer takes the same keyword so doc_from_text does
-    # not need to know which ones care.
+                   base: Path | str | None = None) -> Document:
+    # a notebook carries its outputs inside itself, but its Markdown may
+    # name a picture that lies beside it
     nb = json.loads(text)
     if not isinstance(nb, dict):
         raise ValueError("this is not a notebook")
-    return parse_notebook(nb, title=title)
+    return parse_notebook(with_pictures(nb, base), title=title)
 
 
 #: suffix -> (what to call it, producer). The one place that says which
@@ -1179,13 +1243,13 @@ def source_label(name: str | Path) -> str:
 
 def doc_from_text(name: str | Path, text: str,
                   title: str | None = None,
-                  base: Path | None = None) -> Document:
+                  base: Path | str | None = None) -> Document:
     """Dispatch on the filename's suffix. Unknown suffixes read as markdown.
 
     ``base`` is the directory the text was read from, when there is one. It
-    lets a figure beside the document be found and embedded; pass None (the
-    default) for text with no home on disk, which is every path through the
-    Pyodide build.
+    lets a figure beside the document be found and embedded. For text that
+    came from an address it is that address, and the figure gets its own.
+    None (the default) is for text with neither, such as a dropped file.
 
     Unknown suffixes fall back to markdown rather than being refused,
     because files that arrive without a known suffix are READMEs, notes and
@@ -1208,6 +1272,13 @@ def doc_from_text(name: str | Path, text: str,
                           delim="\t" if suffix == ".tsv" else None)
     else:
         doc = producer(text, title=title, base=base)
+    if base and producer is not _from_notebook:
+        # a picture in the middle of a paragraph; a paragraph that is one
+        # is a figure already (_img_item)
+        for sec in doc.sections:
+            for it in sec.items:
+                if it.is_note and not it.attachments:
+                    it.attachments = pictures_beside(it.caption, base)
     # the kind rides on the Document so every consumer (the shell, the
     # rail) can say what this file is instead of assuming "notebook". Set
     # here, in the one dispatch, so no producer needs to know its own name.
@@ -1229,7 +1300,7 @@ def _decoded(data: bytes) -> str:
 
 def doc_from_bytes(name: str | Path, data: bytes,
                    title: str | None = None,
-                   base: Path | None = None) -> Document:
+                   base: Path | str | None = None) -> Document:
     """Like doc_from_text, from the file's bytes.
 
     Every entry point goes through here: a binary suffix goes to its

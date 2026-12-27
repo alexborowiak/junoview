@@ -162,7 +162,15 @@
     'dsg-sets':'themes theme variants design',
     'dsg-tokens':'theme colours palette colors',
     'dsg-kit':'brand kit house style logo logos corporate identity fonts colours',
-    'dc-play':'slide show start presenting from beginning',
+    'dc-play':'slide show slideshow start presenting from beginning',
+    'dc-draw':'pen pencil ink highlighter eraser rubber freehand sketch '
+      +'scribble handwriting',
+    'fmt-font':'font typeface font family change font',
+    'vw-sorter':'overview map every slide as a tile reorder slides',
+    'lb-toc':'table of contents toc',
+    'lb-lof':'table of figures',
+    'ref-import':'zotero mendeley endnote references file',
+    'sb-fit':'fit whole board fit to window zoom to fit',
     /* the earlier words for these, and the words people ask with */
     'pl-here':'from this slide present play from here',
     'pr-here':'from this slide present play from here',
@@ -187,7 +195,7 @@
     /* (its words carry the browser's own spelling marks) */
     'dsg-alltext':'spell check spelling typos words proofread',
     'fmt-align-btn':'align distribute space evenly line up',
-    'hm-newslide':'insert new slide add slide',
+    'hm-newslide':'insert slide insert new slide add slide',
     'hm-dupslide':'duplicate slide copy slide',
     'hm-delslide':'delete slide remove slide',
     'et-image':'insert picture image photo',
@@ -247,7 +255,7 @@
     'jn-tpl-new':'template templates new from a template meeting daily',
     'jn-embed':'embed note transclude show a note in a note',
     'jn-goto':'go to note open a note quick switcher jump to note find a '
-      +'note by its name',
+      +'note by its name search',
     'mi-pptx':'export powerpoint pptx save as export pptx export to '
       +'powerpoint',
     /* The File rows have no verbs ("Open a presentation..." is
@@ -274,6 +282,10 @@
       +'rows evenly ',
     'lb-abbr':'list of abbreviations acronyms glossary nomenclature '
       +'abbreviation list definitions ',
+    'lb-tb-row-above':'insert a new row table ',
+    'lb-tb-row-below':'insert a new row table ',
+    'lb-tb-col-left':'insert a new column table ',
+    'lb-tb-col-right':'insert a new column table ',
     'lb-tb-total':'table total sum average count formula add up column '
       +'sum above autosum calculate smallest largest ',
     'lb-vals':'named values variables fields placeholders write once '
@@ -298,7 +310,7 @@
       +'image jpeg screenshot vector illustrator inkscape',
     'mi-pic-copy':'copy as picture copy slide as image screenshot '
       +'clipboard png',
-    'mi-dl':'download a copy save a copy junoview',
+    'mi-dl':'download a copy save a copy backup back up junoview',
     /* File size, by the words people ask with, and by none that name
        another command: "indent" with nothing selected would put File size
        above Indent, and Enter would open the dialog. */
@@ -324,6 +336,10 @@
     'mi-colupd':'update from collection sync refresh collection linked '
       +'boxes'
   };
+  /* what people call a command, as good as its own name: "picture" is
+     Image, before a flip book's greyed Picture */
+  var CMD_NAMES={'et-image':'picture photo','shape-all':'shape shapes',
+    'dc-draw':'pen pencil','dc-play':'slideshow','fmt-font':'font'};
   /* The right-click menu is searched too, and a command the selection does
      not allow says what to select. Turn into a chart, Paste with links,
      Pinned to, and a caption's tie and reference are right-click only, so
@@ -397,6 +413,7 @@
     ['Only me','private only me hidden audience who sees it presenter',
       'Select an object first',/only me$/]
   ];
+  var CMD_CTX_SLIDES=['Disappear on a click','All other slides'];
   function cmdCtxSame(e,lab){
     lab=lab.toLowerCase();
     return e[3]?e[3].test(lab):lab===e[0].toLowerCase();
@@ -404,14 +421,15 @@
   /* controls whose required selection is more than a kind say so */
   var CMD_NEED_BY_ID={'fmt-captie':'Select a picture and a text box first',
     'fmt-capnum':'Select a caption first','fmt-capuntie':'Select a caption first',
-    'fmt-capref':'Select a text box first','fmt-pin':'Select one object first'};
+    'fmt-capref':'Select a text box first','fmt-pin':'Select one object first',
+    'lb-tb-merge':'Select two or more cells first'};
   var CMD_NEED_GRPS='.rbn-anim,.rbn-point,.rbn-exit,.rbn-mop,.rbn-motion,.rbn-timing';
   /* the kind a hidden ribbon control is for, from showFmt's own table */
   function cmdNeedOf(b){
     if(typeof FMT_KINDS==='undefined') return '';
     if(CMD_NEED_BY_ID[b.id]){
       for(var h=b;h&&h.id!=='edit-tools';h=h.parentNode)
-        if(h.hidden) return CMD_NEED_BY_ID[b.id];
+        if(h.hidden||h.disabled) return CMD_NEED_BY_ID[b.id];
       return '';
     }
     /* an animation is greyed with nothing selected, and so is Paint style:
@@ -446,6 +464,12 @@
   function cmdOnSlide(){
     var k=kindHere();
     return k==='deck'||k==='starboard';
+  }
+  /* a logbook, a notes page and an empty project have no show: the top bar
+     has no Present there */
+  function cmdHasShow(){
+    var b=$('#dc-play'),g=b&&b.closest('.qat-playgrp');
+    return !!b&&!kindHides(b)&&!(g&&getComputedStyle(g).display==='none');
   }
   /* 5. the right-click menu for this selection, built and not shown */
   function cmdCtxIndex(out){
@@ -483,6 +507,8 @@
   function cmdCtxNeeds(out){
     if(!cmdOnSlide()) return;
     CMD_CTX.forEach(function(e){
+      /* (a starboard is one page, with no clicks to build it) */
+      if(isStarboard()&&CMD_CTX_SLIDES.indexOf(e[0])>=0) return;
       if(out.some(function(c){return cmdCtxSame(e,c.label);})) return;
       out.push({el:null,label:e[0],where:'Right-click',need:e[2],ctx:1,
         lab:e[0].toLowerCase(),
@@ -490,6 +516,8 @@
     });
   }
   function cmdLabel(b){
+    /* (a list's words are its choices; its tip is its name) */
+    if(b.tagName==='SELECT') return b.title;
     var c=b.cloneNode(true);
     $$('kbd,.rbn-foldval,.fx-val',c).forEach(function(n){n.remove();});
     var t=c.textContent.replace(/[▾▴]/g,' ').replace(/\s+/g,' ').trim();
@@ -581,14 +609,15 @@
         +(CMD_ALIASES[b.id]||'')+' '+((b.dataset&&b.dataset.find)||''))
         .toLowerCase();
       out.push({el:b,label:lab,where:where,tab:tab,g:g,hay:hay,
-        lab:lab.toLowerCase(),ic:ic});
+        lab:lab.toLowerCase(),ic:ic,also:(CMD_NAMES[b.id]||'').split(' ')});
     }
     /* File's rows say what is on screen as the menu opens */
     if(typeof kindMenuWords==='function') kindMenuWords();
     /* a page of the project's own: File control's ribbon, and no more */
     var up=projUp();
     var bar=up==='page'?null:$('#edit-tools');
-    if(bar) $$('button',bar).concat($$('#rbn-shelf button')).forEach(function(b){
+    if(bar) $$('button',bar).concat($$('#rbn-shelf button'))
+      .concat($$('#fmt-font',bar)).forEach(function(b){
       var c=b.classList;
       if(c.contains('strip-prev')||c.contains('strip-next')
          ||c.contains('strip-more')||c.contains('tx-caret')
@@ -606,12 +635,19 @@
       var where=(tb?tb.textContent.replace(/\s+/g,' ').trim()
         :pan?'Animation panel':'Ribbon')
         +(g?' › '+(cmdDoorOf(b)||rbnGroupName(g)):'');
-      if(!cmdLive(b)){
+      /* a tab only a selection brings out: with the caret in a logbook's
+         words, Duplicate and Lock position have nothing to act on */
+      var away=!!tb&&/^(object|style|lbtable)$/.test(tab)
+        &&getComputedStyle(tb).display==='none';
+      if(away||!cmdLive(b)){
         /* put away by the selection: greyed, saying what to select */
-        var nd=!cmdOnNotes()&&cmdNeedOf(b),nl=nd&&cmdLabel(b);
+        var nd=away&&tab==='lbtable'?'Click in a table first'
+            :!cmdOnNotes()&&(cmdNeedOf(b)||(away?'Select an object first':'')),
+          nl=nd&&cmdLabel(b);
         if(nl&&nl.length>1&&seen.indexOf(b)<0){
           seen.push(b);needs.push({el:b,label:nl,where:where,tab:tab,g:g,
             need:nd,lab:nl.toLowerCase(),
+            also:(CMD_NAMES[b.id]||'').split(' '),
             hay:(nl+' '+(b.title||'')+' '+where+' '+(CMD_ALIASES[b.id]||''))
               .toLowerCase()});
         }
@@ -622,13 +658,13 @@
     $$('#dc-menu .dc-mi').forEach(function(b){
       var h=cmdHeadOf(b);
       add(b,'File'+(h?' \u203a '+h:''),null,null);});
-    if(!up&&!cmdOnNotes()&&!kindHides($('#dc-play')))
+    if(!up&&cmdHasShow())
       $$('#play-menu .dc-mi').forEach(function(b){
         var h=cmdHeadOf(b);
         add(b,'Present ▾'+(h?' \u203a '+h:''),null,null);});
     ['#dc-save','#dc-play','#rbn-search-adv','#rbn-guides']
       .forEach(function(id){
-        if(id==='#dc-play'&&cmdOnNotes()) return;   /* notes have no show */
+        if(id==='#dc-play'&&!cmdHasShow()) return;
         add($(id),'Top bar',null,null);});
     ['#dc-undo','#dc-redo'].forEach(function(id){
       var b=$(id); if(!b) return;
@@ -739,13 +775,39 @@
       return !/^(a|an|the|to|my|of|how|i)$/.test(w);});
     if(said.length) words=said;
     var phrase=words.join(' ');
+    /* one thing by two words, or in the other spelling */
+    var SAME={color:'colour',colors:'colours',center:'centre',gray:'grey',
+      image:'picture',images:'pictures',photo:'picture',photos:'pictures',
+      picture:'image',pictures:'images','delete':'remove',remove:'delete'};
+    var ADDS=/^(add|make|create|insert)$/;
+    function same(w){
+      return Object.prototype.hasOwnProperty.call(SAME,w)?SAME[w]:w;}
     function says(c,w){
-      return c.hay.indexOf(w)>=0||(/^(add|make|create)$/.test(w)
-        &&/\b(insert|new)\b/.test(c.hay));}
+      return c.hay.indexOf(w)>=0||c.hay.indexOf(same(w))>=0
+        ||(ADDS.test(w)&&/\b(insert|new|add)\b/.test(c.hay));}
+    /* does a word of `s` start with `w`? ("pen" is no part of "Open") */
+    function starts(s,w){
+      for(var i=s.indexOf(w);i>=0;i=s.indexOf(w,i+1))
+        if(!i||!/[a-z0-9]/.test(s.charAt(i-1))) return true;
+      return false;
+    }
     var hits=idx.filter(function(c){
       return words.every(function(w){return says(c,w);});});
-    /* a typo, when the words as typed find little */
-    if(hits.length<4){
+    /* none has them all: the name without the words around it ("add page
+       numbers", "change slide size", "full screen mode") */
+    if(!hits.length){
+      var around=new RegExp('^(add|make|create|insert|put|change|set|turn|use'
+        +'|do|can|show|start|go|in|on|off|into|at|for|with|and|from|this|it|is'
+        +'|mode|button)$');
+      var core=words.filter(function(w){return !around.test(w);});
+      if(core.length&&core.length<words.length)
+        return cmdMatch(core.join(' '),idx);
+    }
+    var q1=q.toLowerCase().trim(),q2=q1.split(/\s+/).map(same).join(' ');
+    function named(c){
+      return c.lab===q1||c.lab===q2||(c.also||[]).indexOf(q1)>=0;}
+    /* a typo, when the words as typed find little and name no command */
+    if(hits.length<4&&!hits.some(named)){
       idx.forEach(function(c){
         if(hits.indexOf(c)>=0) return;
         if(words.every(function(w){return cmdFuzzy(w,c.hay);})){
@@ -753,12 +815,19 @@
       });
     }
     function score(c){
-      var s=0,q0=q.toLowerCase().trim();
+      var s=0,q0=c.lab.indexOf(q1)<0&&c.lab.indexOf(q2)>=0?q2:q1;
       if(c.lab===q0) s+=100;
       if(c.lab.indexOf(q0)===0) s+=60;
-      else if(c.lab.indexOf(q0)>=0) s+=40;
-      words.forEach(function(w){
-        if(c.lab.indexOf(w)>=0) s+=10;
+      else if(starts(c.lab,q0)) s+=40;
+      else if(c.lab.indexOf(q0)>=0) s+=5;
+      words.forEach(function(w0){
+        var w=c.hay.indexOf(w0)<0?same(w0):w0;
+        if(ADDS.test(w0)&&/^(add|insert|new)\b/.test(c.lab)
+           &&words.every(function(o){return ADDS.test(o)||starts(c.lab,o)
+             ||starts(c.lab,same(o));})) s+=10;
+        if(starts(c.lab,w)) s+=10;
+        else if(c.lab.indexOf(w)>=0) s+=2;
+        if(starts(c.hay,w)) s+=8;
         if(c.where.toLowerCase().indexOf(w)>=0) s+=2;});
       /* its own words, side by side as typed: "copy slide" */
       if(words.length>1&&c.hay.indexOf(phrase)>=0) s+=15;
@@ -767,15 +836,23 @@
     }
     /* the one with that very name first, greyed or not: no live command
        has the name of a greyed one */
-    var q1=q.toLowerCase().trim();
     hits.sort(function(a,b){
-      return (b.lab===q1?1:0)-(a.lab===q1?1:0)
+      return (named(b)?1:0)-(named(a)?1:0)
         ||(a.need?1:0)-(b.need?1:0)||score(b)-score(a);});
-    var live=hits.filter(function(c){return !c.need;}).slice(0,12);
-    var dim=hits.filter(function(c){return c.need;})
+    /* a word met only inside another ("row" in "arrow"), or guessed at,
+       comes last, under the greyed ones that do say the word */
+    function whole(c){
+      return !c.fuzzy&&words.every(function(w){
+        return ADDS.test(w)||starts(c.hay,w)||starts(c.hay,same(w));});
+    }
+    var sure=hits.filter(whole);
+    var live=sure.filter(function(c){return !c.need;}).slice(0,12);
+    var dim=sure.filter(function(c){return c.need;})
       .slice(0,Math.max(2,Math.min(4,12-live.length)));
-    return dim.length&&dim[0].lab===q1
-      ?[dim[0]].concat(live,dim.slice(1)):live.concat(dim);
+    var rest=hits.filter(function(c){return !whole(c);})
+      .slice(0,Math.max(0,12-live.length-dim.length));
+    return (dim.length&&named(dim[0])&&!(live.length&&named(live[0]))
+      ?[dim[0]].concat(live,dim.slice(1)):live.concat(dim)).concat(rest);
   }
   /* the tab it is on, a folded door opened, the control pressed and
      outlined for a moment */
@@ -787,6 +864,7 @@
       toast(c.plain?c.need:c.need+(c.ctx?' — then right-click it: '+c.label
         :' — '+c.label+' is '
           +(c.where.indexOf('Animation panel')?'on ':'in the ')+c.where));
+      cmdKeptPut();
       return;
     }
     if(c.ctx){
@@ -802,9 +880,13 @@
       if(door) door.click();
     }
     setTimeout(function(){
-      /* the paragraphs you were in, for this one command only */
+      /* the words or the paragraphs you were in, for this one command only */
+      cmdKeptPut();
       paraHint=cmdHint;cmdHint=null;
-      b.click();
+      if(b.tagName==='SELECT'){
+        b.focus();
+        try{b.showPicker();}catch(e){}   /* (its list, where that opens) */
+      } else b.click();
       paraHint=null;
       if(b.getClientRects().length){
         b.classList.add('cmd-found');
@@ -813,6 +895,16 @@
     },40);
   }
   var cmdHits=[],cmdAt=0;
+  /* the row the arrow keys are on: a command, the words in this file, or a
+     file of the project */
+  function cmdMark(){
+    var list=$('#rbn-search-list');
+    $$('.rbn-search-row',list).forEach(function(r,i){
+      r.classList.toggle('on',i===cmdAt);
+      r.setAttribute('aria-selected',(i===cmdAt).toString());
+      if(i===cmdAt) r.scrollIntoView({block:'nearest'});
+    });
+  }
   function cmdPaint(){
     var list=$('#rbn-search-list'),inp=$('#rbn-search-in');
     if(!list||!inp) return;
@@ -833,6 +925,7 @@
         list.appendChild(cmdFindRow(q));
         cmdProjRows(list,q);
         cmdPlace(list,inp);
+        cmdMark();
       } else list.hidden=true;
       inp.setAttribute('aria-expanded',(!list.hidden).toString());
       return;
@@ -1015,8 +1108,21 @@
     list.style.left=Math.round(Math.max(8,
       Math.min(rr.left,window.innerWidth-list.offsetWidth-8)))+'px';
   }
-  var cmdHint=null;
+  /* The words highlighted as the search opened, or the caret in a
+     logbook's or a note's text: put back before a command runs, so that
+     Bold is of those words and a footnote comes at the caret, and on Esc. */
+  var cmdHint=null,cmdKept=null;
+  function cmdKeptPut(){
+    var k=cmdKept;cmdKept=null;
+    if(!k) return;
+    fontRunPut(k);
+    if(k.cells) lbTblPickBack(k.cells);
+  }
   function paraHintNote(){
+    /* (a press in the box while it is open: what was noted stays) */
+    if(document.activeElement===$('#rbn-search-in')) return;
+    cmdKept=fontRunKeep(true);
+    if(cmdKept&&isLogbook()) cmdKept.cells=lbTblKeep(lbTblPick());
     var ed=activeTextEditable();
     if(!ed){cmdHint=null;return;}
     var all=paraEls(ed),s0=pres.slides[cur],a0=annotByIdx(s0,selAnnot);
@@ -1029,6 +1135,7 @@
     if(list) list.hidden=true;
     if(inp){inp.value='';inp.setAttribute('aria-expanded','false');inp.blur();}
     cmdHits=[];cmdAt=0;
+    keptUnmark();
   }
   function cmdSearchBoot(){
     var inp=$('#rbn-search-in'),list=$('#rbn-search-list');
@@ -1058,14 +1165,16 @@
       }
       if(e.key==='ArrowDown'||e.key==='ArrowUp'){
         e.preventDefault();
-        if(!cmdHits.length) return;
-        cmdAt=(cmdAt+(e.key==='ArrowDown'?1:-1)+cmdHits.length)%cmdHits.length;
-        cmdPaint();
+        var rn=list.hidden?0:$$('.rbn-search-row',list).length;
+        if(!rn) return;
+        cmdAt=(cmdAt+(e.key==='ArrowDown'?1:-1)+rn)%rn;
+        cmdMark();
       } else if(e.key==='Enter'){
         e.preventDefault();
-        var c=cmdHits[cmdAt]; cmdClose(); if(c) cmdRun(c);
+        var row=list.hidden?null:$$('.rbn-search-row',list)[cmdAt];
+        if(row) row.click(); else cmdClose();
       } else if(e.key==='Escape'){
-        e.preventDefault();cmdClose();
+        e.preventDefault();cmdClose();cmdKeptPut();
       }
     });
     inp.addEventListener('blur',function(){

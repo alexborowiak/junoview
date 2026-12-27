@@ -594,6 +594,7 @@
       return it.cwIn!=null||it.cwOut!=null||it.tied;})) return;
     items.forEach(function(it){
       if(it.animStep!=null&&it.animStop!=null) it.animStep=it.animStop;
+      if(it.paraStops) it.paraSteps=it.paraStops;
       if(it.cwIn!=null){
         it.animStep=it.animStop=it.cwIn;it.animType='appear';
         delete it.after;delete it.animBy;delete it.casc;

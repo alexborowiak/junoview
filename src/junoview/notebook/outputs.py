@@ -27,18 +27,38 @@ def _strip_ansi(text: str) -> str:
     return _ANSI_RE.sub("", text)
 
 
-def _overprint(text: str) -> str:
-    """Printed text as a terminal leaves it: what follows a carriage return
-    is written over the start of its line, so a progress bar is the one line
-    it ended as and not one for every step."""
-    if "\r" not in text:
-        return text
+#: what goes back along a line that is being printed: a carriage return, on
+#: its own or with the line cleared, and a backspace
+_LINE_BACK_RE = re.compile(r"(\x1b\[2K\r|\r(?:\x1b\[[02]?K)?|\x08)")
+
+
+def _printed(text: str) -> str:
+    """Printed text as a terminal leaves it, less its colours: what follows
+    a carriage return is written over the start of its line, and a
+    backspace takes out what is before it, as in Jupyter. So a progress bar
+    is the one line it ended as and not one for every step."""
+    if "\r" not in text and "\x08" not in text:
+        return _strip_ansi(text)
     lines = []
     for line in text.replace("\r\n", "\n").split("\n"):
-        shown = ""
-        for part in line.split("\r"):
-            shown = part + shown[len(part):]
-        lines.append(shown.rstrip() if "\r" in line else shown)
+        shown: list[str] = []
+        at = 0
+        parts = _LINE_BACK_RE.split(line)
+        for i, part in enumerate(parts):
+            if i % 2 == 0:
+                words = _strip_ansi(part)
+                shown[at:at + len(words)] = words
+                at += len(words)
+            elif part == "\x08":
+                if at == len(shown):
+                    del shown[at - 1:]
+                at = max(0, at - 1)
+            else:
+                at = 0
+                if "K" in part:
+                    shown = []
+        whole = "".join(shown)
+        lines.append(whole.rstrip() if len(parts) > 1 else whole)
     return "\n".join(lines)
 
 
@@ -56,13 +76,21 @@ def as_text(value: Any) -> str:
     return "".join(value) if isinstance(value, list) else (value or "")
 
 
-def _looks_like_xarray(htmltext: str) -> bool:
-    return ("xr-" in htmltext) or ("xarray" in htmltext.lower())
+#: xarray's own marks: the classes of its HTML, or its repr in a <pre>
+_XR_CLASS_RE = re.compile(r"""class\s*=\s*["']?[^"'<>]*\bxr-""", re.I)
+_XR_REPR_RE = re.compile(r"(?:&lt;|<)xarray\.\w+", re.I)
 
 
 def _looks_like_dataframe(htmltext: str) -> bool:
     # pandas styles its HTML table with class="dataframe"
     return 'class="dataframe"' in htmltext or "class='dataframe'" in htmltext
+
+
+def _looks_like_xarray(htmltext: str) -> bool:
+    """...and not a table with the word in one of its cells."""
+    return bool(_XR_CLASS_RE.search(htmltext)
+                or (_XR_REPR_RE.search(htmltext)
+                    and not _looks_like_dataframe(htmltext)))
 
 
 @dataclass
@@ -100,16 +128,29 @@ _SCRIPT_OPEN_RE = re.compile(r"<script\b([^>]*)>", re.I)
 
 _TYPE_ATTR_RE = re.compile(r"""\s*type\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)""", re.I)
 
+#: a script's type when a browser runs it: none, or one of JavaScript's.
+#: Any other names data the script beside it reads (application/json).
+_JS_TYPE_RE = re.compile(
+    r"(?:(?:text|application)/(?:x-)?(?:java|ecma)script\b.*|module|"
+    r"importmap|)$", re.I)
+
 
 def _defuse_scripts(fragment: str) -> tuple[str, bool]:
     """Rewrite <script ...> to an inert type the browser won't auto-run.
-    Returns (html, had_script). The client re-activates them on mount."""
+    Returns (html, had_script). The client re-activates them on mount, a
+    module as a module. A block of data runs nowhere and stays as it is."""
     had = False
 
     def repl(m: re.Match) -> str:
         nonlocal had
         had = True
+        said = _TYPE_ATTR_RE.search(m.group(1))
+        kind = said.group(1).strip("\"'").strip().lower() if said else ""
+        if not _JS_TYPE_RE.match(kind):
+            return m.group(0)
         attrs = _TYPE_ATTR_RE.sub("", m.group(1))
+        if kind in ("module", "importmap"):
+            attrs += f' data-jvtype="{kind}"'
         return f'<script type="text/plotline-embed"{attrs}>'
 
     return _SCRIPT_OPEN_RE.sub(repl, fragment), had
@@ -432,6 +473,49 @@ def _repr_kind(text: str) -> str:
     return "value"
 
 
+#: Bokeh's and HoloViews' JavaScript, which they store apart from the empty
+#: box it draws in (the output before it): it loads their library, or draws
+_JS_FIGURE_RE = re.compile(
+    r"application/vnd\.(?:bokehjs|holoviews)_(load|exec)\.v\d+\+json")
+#: ...and that box, or the banner their library's loading fills in
+_JS_BOX_RE = re.compile(r"data-root-id=|\bbk-|\bBokehJS\b")
+
+
+def _whole_outputs(outputs: list[dict]) -> list[dict]:
+    """The outputs as Jupyter draws them, where one is stored in parts. The
+    pieces of a stream that follow each other are one: a program that runs
+    notebooks saves each print, and each step of a progress bar, apart. A
+    Bokeh figure's script goes with its box."""
+    whole: list[dict] = []
+    for out in outputs or []:
+        last = whole[-1] if whole else {}
+        data = out.get("data")
+        if out.get("output_type") == "stream":
+            text = as_text(out.get("text", ""))
+            if (last.get("output_type") == "stream"
+                    and last.get("name") == out.get("name")):
+                last["text"].append(text)
+                continue
+            out = {**out, "text": [text]}
+        elif isinstance(data, dict) and "application/javascript" in data:
+            does = next((m.group(1) for m in map(_JS_FIGURE_RE.fullmatch,
+                                                 data) if m), "")
+            if does:
+                script = as_text(data["application/javascript"]).replace(
+                    "</script", "<\\/script")
+                drawn = as_text(data.get("text/html", ""))
+                box = as_text((last.get("data") or {}).get("text/html", ""))
+                if not drawn and _JS_BOX_RE.search(box) \
+                        and does == last.get("jv_js", does):
+                    drawn = box
+                    whole.pop()
+                if not _LIVE_TAG_RE.search(drawn):
+                    drawn += f"<script>{script}</script>"
+                out = {**out, "jv_js": does, "data": {"text/html": drawn}}
+        whole.append(out)
+    return whole
+
+
 def render_outputs(outputs: list[dict],
                    key: str = "") -> list[RenderedOutput]:
     """Convert nbformat output dicts into ready-to-embed HTML fragments.
@@ -443,10 +527,10 @@ def render_outputs(outputs: list[dict],
     .render_raw`). Without ``key`` the fragments are unstamped, as before.
     """
     rendered: list[RenderedOutput] = []
-    for out in outputs or []:
+    for out in _whole_outputs(outputs):
         otype = out.get("output_type")
         if otype == "stream":
-            text = _overprint(_strip_ansi(as_text(out.get("text", ""))))
+            text = _printed(as_text(out.get("text", "")))
             if text.strip():
                 # the error stream carries warnings and tracebacks a library
                 # wrote, not what the cell printed
@@ -518,6 +602,8 @@ def render_outputs(outputs: list[dict],
                     has_image=True, pt="matplotlib"))
             elif "text/html" in data:
                 htmltext = as_text(data["text/html"])
+                if not htmltext.strip():
+                    continue            # HTML(""): a box with nothing in it
                 # an output with a script or a frame of its own is a live
                 # embed, whatever else it holds or mentions (a plot titled
                 # "xarray") -- but not Colab's tables, whose script only
@@ -545,7 +631,18 @@ def render_outputs(outputs: list[dict],
                     safe, had = (_defuse_scripts(htmltext) if embed
                                  else (_inert(htmltext), False))
                     live = had or _looks_interactive(htmltext)
-                    if live:
+                    if out.get("jv_js") == "load":
+                        # a library's own script: no figure, but the ones
+                        # after it need it. Alone it has nothing to show
+                        lib = _plot_lib(htmltext)
+                        drawn = (_held(lib, htmltext, safe) if _HELD.get()
+                                 else f'<div class="rich ot-result">{safe}'
+                                      "</div>")
+                        if htmltext.lstrip().startswith("<script"):
+                            drawn = drawn.replace("<div", "<div hidden", 1)
+                        rendered.append(RenderedOutput(
+                            "html", drawn, ot="result"))
+                    elif live:
                         # a live embed is a PLOT (bokeh/vega/folium/… — it
                         # joins the card's plot part and the Plot-types filter)
                         lib = _plot_lib(htmltext)
@@ -575,7 +672,7 @@ def render_outputs(outputs: list[dict],
                     f'<div class="rich ot-result">{html.escape(tex)}</div>',
                     ot="result"))
             elif "text/plain" in data:
-                text = as_text(data["text/plain"])
+                text = _strip_ansi(as_text(data["text/plain"]))
                 if text.strip():
                     # classify the repr so the Output-types filter can offer
                     # numeric / string / list / dict / … not just "print"

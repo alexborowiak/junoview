@@ -206,8 +206,9 @@ def test_the_presenter_window_and_the_show_memory():
     # every slide change presenting notes where the show stands (go(n);
     # "function go(" is several functions' name in the deck's one scope)
     g = deck.index("cur=Math.max(0,Math.min(pres.slides.length-1,n));")
-    go = deck[g:g + 400]
-    assert go.index("if(cur===prev) return;") < go.index("partShowNote();")
+    go = deck[g:g + 500]
+    assert (go.index("if(cur===prev){autoArm();return;}")
+            < go.index("partShowNote();"))
     # a show's start forgets the last show's places
     run = lift_fn(deck, "setUIModeRun")
     s = run.index("if(startingTalk){")

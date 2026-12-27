@@ -153,8 +153,11 @@
     };
     /* the notes, laid out: kept places, and new ones settled among them */
     V.draw=function(again){
-      var list=o.list();
+      var list=o.list(),on=V.G&&V.G.nodes[V.key];
       V.G=jnGraphOf(list);
+      /* (its places in the list are not what they were) */
+      V.hot=-1;tip.hidden=true;
+      V.key=on?V.G.nodes.map(function(nd){return nd.id;}).indexOf(on.id):-1;
       var keep={};
       V.G.nodes.forEach(function(nd){
         if(V.places[nd.id]) keep[nd.id]=V.places[nd.id];});
@@ -348,7 +351,15 @@
       } else if(!o.small&&(k==='+'||k==='=')){e.preventDefault();V.zoom(V.z*1.25);}
       else if(!o.small&&k==='-'){e.preventDefault();V.zoom(V.z/1.25);}
     });
-    cv.addEventListener('blur',function(){V.key=-1;paint();});
+    /* (a redraw takes the canvas out of the page and gives it the keys back:
+       the note they are on is let go only when they went elsewhere) */
+    cv.addEventListener('blur',function(){
+      setTimeout(function(){
+        if(document.activeElement===cv) return;
+        V.key=-1;
+        if(wrap.isConnected) paint();
+      },0);
+    });
     if(typeof ResizeObserver==='function'){
       var ro=new ResizeObserver(function(){
         if(!wrap.isConnected){ro.disconnect();return;}

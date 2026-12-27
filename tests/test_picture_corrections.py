@@ -63,7 +63,8 @@ def test_the_export_says_a_saturation_stays_here():
     # picture is counted too
     assert ("if(a.pfx.s!=null&&a.pfx.s!==0&&a.pfx.s!==100) note.sat=(note.sat|0)+1;"
             in js)
-    body = js.split("  function pptxBuildAndSave(orig){")[1].split("\n  }\n")[0]
+    body = js.split("  function pptxSave(spec,note,fitted,pg){")[1] \
+        .split("\n  }\n")[0]
     assert ("    if(note.sat) tail.push(note.sat+' picture'\n"
             "      +(note.sat===1?'\\u2019s':'s\\u2019')+' saturation not kept');"
             ) in body

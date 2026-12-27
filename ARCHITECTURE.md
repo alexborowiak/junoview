@@ -66,6 +66,9 @@ src/junoview/
 │   │                      files (ast, nothing run; the caller reads them)
 │   ├── variables.py       the variables index the sidebar's Variables view lists
 │   ├── presentations.py   reading saved decks off a notebook
+│   ├── pptx_read.py       a .pptx read into what the deck's import draws
+│   ├── symbol_fonts.py    Symbol and Wingdings letters as the characters
+│   │                      they look like
 │   ├── notes_page.py      a notes page's notes, checked
 │   ├── deck_api.py         live, lossless views for editing and saving deck JSON
 │   ├── deck_pack.py       a saved file's long strings written once: the

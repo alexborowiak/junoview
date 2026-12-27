@@ -92,7 +92,9 @@ function r2(v){return Math.round(v*100)/100;}
 """
 
 _BOX = ["annotMeasured", "annotRectPct", "annotBoxPct", "turnOf",
-        "turnedBounds"]
+        "turnedBounds", "annotTurnedPct", "lineDrawn"]
+# which lines go only where what they are attached to goes
+_HELD = ["arrowMids", "endHeld", "bothHeld", "lineHeld"]
 
 
 def test_a_turned_text_box_is_measured_by_its_own_box():
@@ -122,7 +124,8 @@ console.log(JSON.stringify({
     assert r["same"] is True
 
 
-_UNITS = ["selRectIdxs", "selRects", "arrangeFullGroups", "arrangeUnits",
+_UNITS = _HELD + ["placedByJoins", "selRectIdxs", "selRects",
+                  "arrangeFullGroups", "arrangeUnits",
           "arrangeRects", "arrangeRectCount", "placeAt"]
 _ALIGN = _BOX + _UNITS + ["selBBox", "alignFrame", "alignSel", "capOfFig"]
 _ALIGN_SETUP = _PAGE + """
@@ -426,8 +429,38 @@ console.log(JSON.stringify(out));
     assert r["flip"] == [90, 80, 10, 30, -5]
 
 
+def test_a_line_attached_at_one_end_turns_about_what_holds_it():
+    """Its other end swings: turned about its middle, or lengthened from
+    its loose end, it would leave the box it is attached to."""
+    body = """
+var s={annots:[{k:'rect',x:0,y:40,w:10,h:20},{k:'rect',x:80,y:40,w:10,h:20},
+  {k:'arrow',x1:10,y1:50,x2:40,y2:50,c1:{i:0}},
+  {k:'arrow',x1:10,y1:50,x2:80,y2:50,c1:{i:0},c2:{i:1}},
+  {k:'arrow',x1:10,y1:50,x2:80,y2:50,c1:{i:0},c2:{i:1},mid:[[40,20]]}]};
+var a=s.annots[2],out={};
+out.held=[2,3,4].map(function(i){var x=s.annots[i];
+  return [endHeld(s,x,1),endHeld(s,x,2),lineHeld(s,x)];});
+s.annots[1].hide=1;out.hidden=lineHeld(s,s.annots[3]);
+turnLine(a,90,{x:5,y:50});
+/* 5% of 339 mm is 16.95: straight down from the middle of the box */
+out.end=[r2(a.x1),r2(pctMm(a.y1-50,false)),r2(a.x2)];
+var b={k:'arrow',x1:10,y1:50,x2:40,y2:50};
+setLineLength(b,50,2);out.keeps=[b.x2,b.y2,r2(lineLength(b))];
+console.log(JSON.stringify(out));
+"""
+    r = _run(_LINE + _HELD[1:] + ["pctMm"], _LINE_SETUP, body)
+    assert r["held"] == [[True, False, False], [True, True, True],
+                         [True, True, False]]
+    assert r["hidden"] is False
+    assert r["end"] == [5, 16.95, 5]
+    assert r["keeps"] == [40, 50, 50]
+
+
 def test_rotate_turns_a_line_and_straighten_lays_it_level():
     setup = _LINE_SETUP + """
+var pres={slides:[{annots:[]}]},cur=0;
+var stage={querySelector:function(){return null;}};
+function selIdxs(){return [];}
 var sel=[],toasts=[];
 function fmtApply(fn){sel.forEach(fn);}
 function pinned(a){return !!a.lock;}
@@ -445,7 +478,9 @@ turnSel(90);out.locked=lineAngle(locked);
 out.toasts=toasts;
 console.log(JSON.stringify(out));
 """
-    r = _run(_LINE + ["turnSel"], setup, body)
+    r = _run(_LINE + _HELD[1:] + ["lineSettle", "lineHold", "capsHeld",
+                                  "turnSel"],
+             setup, body)
     assert r["line"] == 90 and r["lineRot"] is False
     assert r["box"] == 90
     assert r["level"] == 0
@@ -461,6 +496,7 @@ function pinned(a){return !!a.lock;}
 function noneToMove(){toasts.push('locked');}
 function toast(t){toasts.push(t);}
 function selBBox(){return {l:0,r:100,t:0,b:100};}
+function placedByJoins(){return false;}
 function placeAt(){} function rerenderSel(){}
 """
     body = """

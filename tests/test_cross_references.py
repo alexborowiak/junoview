@@ -505,6 +505,47 @@ console.log('@'+JSON.stringify([lbls(a),lbls(b),b.label,b.annots[0].cap,
     assert got[2] == "v2" and got[3] == "f1" and got[4] is True
 
 
+def test_a_copied_slides_figures_are_named_again():
+    """A figure's name another slide holds is minted again in a copy, with
+    its caption's tie; one nothing else holds (a slide cut and pasted)
+    stays"""
+    one, two, alone = _run_fns(("capsOfCopy", "figId"), r"""
+function sl(a,b){return {annots:[{k:'image',cap:a},{k:'text',capOf:a},
+  {k:'chart',cap:b},{k:'text',capOf:b},{k:'text'}]};}
+function names(s){return s.annots.map(function(a){return a.cap||a.capOf||'';});}
+var one=sl('f1','f2'),two=sl('f1','f9'),alone=sl('f7','f8');
+capsOfCopy(two,[one,two]);capsOfCopy(alone,[one,two]);
+console.log('@'+JSON.stringify([one,two,alone].map(names)));
+""")
+    assert one == ["f1", "f1", "f2", "f2", ""]
+    assert two[0] == two[1] != "f1" and two[2:] == ["f9", "f9", ""]
+    assert alone == ["f7", "f7", "f8", "f8", ""]
+
+
+def test_a_version_of_a_slide_has_the_slides_figure_numbers():
+    """Versions are numbered from where their slide began, and the next
+    slide from where the slide itself ended; a figure a version shares
+    with the slide keeps the slide's entry"""
+    got = _run_fns(("figNumbersOf", "slideIsAltOf", "altRunOf"), r"""
+function figNumbered(s){var o={};s.annots.forEach(function(a){o[a.cap]=1;});
+  return o;}
+function orderedIdx(s){return s.annots.map(function(a,i){return i;});}
+function capTarget(a){return true;}
+function capKind(a){return a.k==='table'?'table':'figure';}
+function pic(c){return {k:'image',cap:c};}
+var d={slides:[{annots:[pic('a')]},
+  {alt:'g',annots:[pic('b'),{k:'table',cap:'t'}]},
+  {alt:'g',annots:[pic('b'),pic('b2'),pic('b3')]},
+  {alt:'g',annots:[pic('b4')]},{annots:[pic('c'),{k:'table',cap:'u'}]}]};
+var m=figNumbersOf(d);
+console.log('@'+JSON.stringify(Object.keys(m).map(function(k){
+  return [k,m[k].n,m[k].si];})));
+""")
+    assert sorted(got) == [
+        ["a", 1, 0], ["b", 2, 1], ["b2", 3, 2], ["b3", 4, 2], ["b4", 2, 3],
+        ["c", 3, 4], ["t", 1, 1], ["u", 2, 4]]
+
+
 def test_a_label_minted_in_a_closed_file_is_read_again():
     """S2/R1: in the desktop app a closed member with no draft is changed
     in place (closedDeckEdit), so the object its walk is memoised on stays
@@ -612,7 +653,7 @@ def test_a_move_between_closed_files_is_read_again():
     run the web build, where closedDeckEdit writes a draft string."""
     got = _run_fns(
         ("refIndex", "refForget", "refStripLabels", "refStripEq", "refIsEq",
-         "folderMint", "folderMoveSlides"),
+         "folderMint", "capsOfCopy", "figId", "folderMoveSlides"),
         FOLDER_MOVE_STAND_INS + r"""
 var I0=refIndex(),r=[at(I0,'fig:ridges')];
 folderMoveSlides('Methods',['m2'],'Results',null,false);

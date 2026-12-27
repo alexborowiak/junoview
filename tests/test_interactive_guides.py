@@ -336,3 +336,15 @@ def test_a_practice_file_becomes_a_file_only_when_changed_after():
     assert got["kept"] is True and got["noted"] == ["Layers guide"]
     assert got["stored"] == {}
     assert got["gone"] is True and got["other"] is False
+
+
+def test_a_practice_slide_is_never_saved_into_the_file():
+    """the file on disk is not written while its practice slide is in it,
+    and a file renamed or left has its guide ended first"""
+    out = assets.load("js/deck/60-saving-and-export.js")
+    auto = lift_fn(out, "scheduleAutosave")
+    assert "if(typeof gdPracticeOn==='function'&&gdPracticeOn()){" in auto
+    for fn, then in (("renamePresentation", "flushTextEdits();"),
+                     ("deckLeaving", "deckLeft=")):
+        body = lift_fn(out, fn)
+        assert body.index("gdLeaving();") < body.index(then), fn

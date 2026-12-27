@@ -16,7 +16,7 @@ def test_a_page_leaves_the_box_and_stays_tied_to_it(out):
     assert "    if(!a.fid) a.fid=flipId();" in out
     assert ("    var o={x:a.x,y:a.y,w:a.w||40,h:a.h||32,"
             "fb:a.fid,fbf:i,fbm:'only'};") in out
-    assert "    if(f.src){o.k='image';o.src=f.src;if(f.okey) o.okey=f.okey;}" in out
+    assert "    if(f.src){o.k='image';flipPicTake(o,f);}" in out
     assert "      o.k='cell';o.ref=f.ref;" in out
     # the leaf keeps the page's place in the book
     assert "    var leaf={own:1};" in out
@@ -29,7 +29,7 @@ def test_a_page_leaves_the_box_and_stays_tied_to_it(out):
 def test_put_back_is_the_reverse(out):
     assert "  function flipRelink(a,i){" in out
     assert "  function flipOwnObj(s,a,i){" in out
-    assert "    if(o.k==='image'){back.src=o.src;if(o.okey) back.okey=o.okey;}" in out
+    assert "    if(o.k==='image') flipPicTake(back,o);" in out
     assert "    fr[i]=back;a.frames=fr;a.at=i;" in out
     # arrows tied past the page follow it out (retieAfter)
     assert ("    if(at>=0){\n"

@@ -148,7 +148,45 @@ def test_each_picture_has_notes_in_tabs_in_all_images(page):
     assert pg.evaluate("""()=>[...document.querySelectorAll(
       '.pfp-pop-side .pn-tab')].map(t=>t.textContent)""") == [
         "Notes", "Journal caption"]
+    # words added there are on the card behind it, which goes on from them
+    click(pg, ".pfp-pop-side .pn-text")
+    pg.keyboard.press("Control+End")
+    pg.keyboard.type(" Checked.")
+    time.sleep(0.8)
     pg.keyboard.press("Escape")
+    time.sleep(0.6)
+    click(pg, "#deck-pfile .pn-card .pn-text", 0)
+    pg.keyboard.press("Control+End")
+    pg.keyboard.type(" Sent.")
+    time.sleep(0.8)
+    said = [n["text"] for n in pg.evaluate("SemApp.projNotes()")["f:fimg1"]]
+    assert any(s.endswith(" Checked. Sent.") for s in said), said
+
+
+def test_a_picture_whose_file_is_gone_is_tied_to_the_new_one(page):
+    """A picture naming a project file that is no longer there is saved as
+    a file again, and is then one picture of that file, not two."""
+    pg = page
+    _show(pg, "d:Climate - Results")
+    pg.wait_for_function("SemApp.deckState().name==='Climate - Results'",
+                         timeout=8000)
+    pg.evaluate("""()=>{SemApp.deckPres().slides[0].annots.forEach(a=>{
+      if(a.k==='image') a.pf='gone';});}""")
+    _show(pg, "g:images")
+    _notes_view(pg)
+    assert [c[0] for c in pg.evaluate(CARDS)] == [
+        "map.png", "A picture in “Results”"]
+    pg.evaluate("""()=>document.querySelectorAll(
+      '#deck-pfile .pn-card .pn-pic img')[1].click()""")
+    pg.wait_for_function("!!document.querySelector('.pfp-pop-side .pn-ed')",
+                         timeout=5000)
+    click(pg, ".pfp-pop .dbtn", 0, "Save as file")
+    pg.wait_for_function("""()=>{const a=SemApp.deckPres().slides[0].annots
+      .find(x=>x.k==='image');return a&&a.pf&&a.pf!=='gone';}""",
+                         timeout=8000)
+    time.sleep(0.8)
+    names = [c[0] for c in pg.evaluate(CARDS)]
+    assert len(names) == 2 and "A picture in “Results”" not in names, names
 
 
 def test_a_photo_album_holds_pictures_that_stay_in_all_images(page):

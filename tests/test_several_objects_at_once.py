@@ -66,8 +66,9 @@ def _run(names: tuple[str, ...], script: str, consts: tuple[str, ...] = ()):
     return json.loads(r.stdout.strip().splitlines()[-1])
 
 
-FITS = ("fmtFits", "fmtApplyTo", "wordsTake", "selWord", "selHave")
-KINDS = ("FMT_KINDS", "WORD_KEYS")
+FITS = ("fmtFits", "fmtApplyTo", "wordsTake", "selWord", "selHave",
+        "wordsAll", "wordMarked", "textPages")
+KINDS = ("FMT_KINDS", "WORD_KEYS", "WORD_MARK")
 
 
 def test_a_control_leaves_the_objects_it_does_not_fit_alone():
@@ -167,7 +168,8 @@ say(o);""")
 
 def test_a_whole_chart_option_reaches_every_selected_chart():
     got = _run(("chartPaneItem", "chartPaneOthers", "chartPaneWrite"), """
-function $(){return null;} function chartPaneSync(){}
+function $(){return null;} function chartPaneNext(){
+  return {soon:function(){}};}
 /* a chart with no steps is what the pane writes on itself */
 function chsView(a){return a;} function chsWrite(){}
 var s=slide([{k:'chart',ct:'bar'},{k:'chart',ct:'pie'},{k:'image'},
@@ -227,7 +229,7 @@ say({log:log,left:Object.keys(on),locked:press({i:1,ctrlKey:true})});""")
 
 
 CELLS = ("tblPick", "tblGrow", "tblBlock", "tblBlockClear", "tblBlockCopy",
-         "tblBlockCut", "tableRows", "tableMerges", "tableMergeAt")
+         "tblBlockCut", "tableRows", "tableMerges", "tableMergeAt", "tblTsv")
 CELL_STUBS = """
 var tblSel=null,kept=[],clipBuf=[1],clipGrpMeta={},cellClip=1,slideClip=1,
   clipSig='x',clipMarked=true;
@@ -302,6 +304,40 @@ def test_a_drag_takes_a_lines_corners_and_a_figures_caption_along():
             "            return [q[0]+dx,q[1]+dy];});") in move
     # on the screen while it is dragged, not only when it is let go
     assert "          slideTo(cc.me,dx,dy);" in move
+
+
+def test_the_arrow_keys_move_what_a_drag_would():
+    got = _run(("capOfFig", "dropTiedCaptions", "shiftAnnot", "nudgeSel"), """
+var _capMoving=0;
+function pinned(a){return !!a.lock;} function paintSel(){}
+function lineHeld(){return false;} function endHeld(){return false;}
+function go(fig,cap,sel){
+  var s=slide([{k:'image',x:20,y:20,cap:'c',lock:fig},
+    {k:'text',x:20,y:51,capOf:'c',lock:cap}],sel);
+  nudgeSel(1,0);
+  return [s.annots[0].x,s.annots[1].x,steps];}
+say([go(0,0,[0]),go(0,'pos',[0]),go(0,'pos',[0,1]),go('pos',0,[0,1]),
+  go('pos','pos',[0,1])]);""")
+    # a caption goes with its figure, one locked in place stays, one beside
+    # a locked figure goes on its own; nothing moved is no step
+    assert got == [[21, 21, 1], [21, 20, 1], [21, 20, 1], [20, 21, 1],
+                   [20, 20, 0]]
+
+
+def test_what_cannot_be_moved_says_why():
+    got = _run(("arrowMids", "endHeld", "bothHeld", "lineHeld",
+                "placedByJoins", "noneToMove"), """
+var LINE_HELD='attached';
+function pinned(a){return !!a.lock;}
+function go(lock,sel){
+  slide([{k:'rect'},{k:'rect',lock:'pos'},
+    {k:'arrow',x1:0,y1:0,x2:1,y2:1,c1:{i:0},c2:{i:1},lock:lock}],sel);
+  noneToMove();return said[0].split('.')[0];}
+say([go(0,[2]),go('pos',[2]),go(1,[2]),go(0,[1,2]),go(0,[])]);""")
+    # a line attached at both ends is not locked, so it is not told to
+    # unlock; one that is locked as well is
+    assert got == ["attached", "Locked in place", "Fully locked",
+                   "Locked in place", "Select something first"]
 
 
 def test_highlight_marks_every_selected_box_in_one_step():

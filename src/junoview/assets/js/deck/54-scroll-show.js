@@ -375,6 +375,10 @@
         else keep.push(e);});
       ents=keep;
     }
+    /* every slide hidden, or not in this show: no page to scroll */
+    if(!ents.length){
+      root.remove();scrollShowFrames={};
+      toast('Every slide is hidden');return;}
     root.classList.add('scroll-root');
     var ov=document.createElement('div');
     ov.className='deck-scroll';ov.id='deck-scroll';

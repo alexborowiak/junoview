@@ -172,8 +172,15 @@
     });
     return key;
   }
+  /* A line attached at both ends goes where those two go: it is not one of
+     the things put in a row, evened out or lined up. */
+  function placedByJoins(i){
+    var s=pres.slides[cur];
+    return lineHeld(s,(s.annots||[])[i]);
+  }
   function arrangeRects(){
-    var items=selRects(),units=[],by={};
+    var items=selRects().filter(function(x){return !placedByJoins(x.i);}),
+      units=[],by={};
     var key=arrangeUnits(items.map(function(x){return x.i;}));
     items.forEach(function(x,n){
       var k=key[n];
@@ -191,7 +198,8 @@
   }
   function arrangeRectCount(){
     var seen={};
-    return arrangeUnits(selRectIdxs()).filter(function(k){
+    return arrangeUnits(selRectIdxs().filter(function(i){
+      return !placedByJoins(i);})).filter(function(k){
       if(!k) return true;
       if(seen[k]) return false;
       return (seen[k]=true);
@@ -304,7 +312,8 @@
     if(!ref) ref=items[items.length-1];  /* the reference was an arrow */
     items.forEach(function(x){
       if(x===ref) return;
-      if(x.a.k==='cell'){x.a.x=x.r.l;x.a.y=x.r.t;}
+      /* (a pinned one is stored as its distance from its corner) */
+      if(x.a.k==='cell') anchorSet(x.a,x.r.l,x.r.t,x.w,x.h);
       if(mode!=='h') x.a.w=ref.w;
       if(mode==='w') return;
       /* a text box is as tall as its words until it is given a height to
@@ -329,7 +338,7 @@
      selection moves as one, so the arrangement inside it is
      preserved. */
   function centreOnPage(how){
-    var items=selRects();
+    var items=selRects().filter(function(x){return !placedByJoins(x.i);});
     if(!items.length){noneToMove();return;}
     var bb=selBBox(items);
     /* a board has no page: the middle of what the window shows */
@@ -388,13 +397,24 @@
        nothing */
     if(!items.concat(held).some(function(x){return canFlip(x.a);})){
       toast('Text boxes, tables and charts cannot be flipped');return;}
+    /* nor does a line held at both ends, unless its bow has a side */
+    if(items.concat(held).every(function(x){
+      return placedByJoins(x.i)&&!x.a.curve;})){toast(LINE_HELD);return;}
     var bb=selBBox(items),horiz=(axis==='h');
     items.concat(held).forEach(function(x){
       var a=x.a;
       /* a line's points are its geometry: mirrored about the middle of
          the selection, which puts it in its mirrored place too */
       if(a.k==='arrow'){
-        flipLine(a,horiz,horiz?(bb.l+bb.r)/2:(bb.t+bb.b)/2);
+        var s0=pres.slides[cur],by=lineHold(s0,a),
+          at=horiz?(bb.l+bb.r)/2:(bb.t+bb.b)/2;
+        lineSettle(s0,a);
+        /* one end on a thing that is not flipped too: it leaves that thing
+           on the other side */
+        if(by&&!items.some(function(y){return y.i===by.i;}))
+          at=horiz?by.x:by.y;
+        flipLine(a,horiz,at);
+        lineSettle(s0,a);
         return;
       }
       if(held.indexOf(x)>=0){/* stays */}
@@ -465,10 +485,12 @@
     return [(Math.min.apply(null,xs)+Math.max.apply(null,xs))/2/100*W,
             (Math.min.apply(null,ys)+Math.max.apply(null,ys))/2/100*H];
   }
-  /* turned `deg` clockwise about its middle */
-  function turnLine(a,deg){
+  /* turned `deg` clockwise about its middle, or about `at` (page percent):
+     what holds one of its ends */
+  function turnLine(a,deg,at){
     deg=+deg||0; if(!deg) return;
-    var c0=lineMidMm(a),t=deg*Math.PI/180,c=Math.cos(t),sn=Math.sin(t);
+    var c0=at?[pctMm(at.x,true),pctMm(at.y,false)]:lineMidMm(a);
+    var t=deg*Math.PI/180,c=Math.cos(t),sn=Math.sin(t);
     lineMapMm(a,function(x,y){
       var dx=x-c0[0],dy=y-c0[1];
       return [c0[0]+dx*c-dy*sn,c0[1]+dx*sn+dy*c];
@@ -495,11 +517,11 @@
     if(!dx&&!dy) return 0;
     return Math.atan2(dy,dx)*180/Math.PI;
   }
-  function setLineAngle(a,deg){
+  function setLineAngle(a,deg,at){
     var v=+deg; if(!isFinite(v)) return;
     var d=v-lineAngle(a);
     d=((d%360)+540)%360-180;
-    if(Math.abs(d)>1e-9) turnLine(a,d);
+    if(Math.abs(d)>1e-9) turnLine(a,d,at);
   }
   /* end to end, in millimetres */
   function lineLength(a){
@@ -507,36 +529,57 @@
     var dx=(a.x2-a.x1)/100*W,dy=(a.y2-a.y1)/100*H;
     return Math.sqrt(dx*dx+dy*dy);
   }
-  /* made `mm` long end to end, its start where it is: every point is
-     scaled about the start, so a bent line keeps its shape */
-  function setLineLength(a,mm){
+  /* made `mm` long end to end, its start where it is (or its other end,
+     `n` 2, when that is the one held): every point is scaled about it, so a
+     bent line keeps its shape */
+  function setLineLength(a,mm,n){
     var L=lineLength(a),v=+mm;
     if(!(L>0)||!(v>0)) return false;
     var k=v/L,pg=pageOf(),W=pg.mm[0]||1,H=pg.mm[1]||1;
-    var x0=a.x1/100*W,y0=a.y1/100*H;
+    n=n||1;
+    var x0=a['x'+n]/100*W,y0=a['y'+n]/100*H;
     lineMapMm(a,function(x,y){return [x0+(x-x0)*k,y0+(y-y0)*k];});
     return true;
   }
   /* ---- quarter turns and straighten ----------------------------------- */
+  /* the captions of the figures among `ix` that are not selected with them:
+     a figure turned stands taller or lower, and its caption keeps its place
+     under (or over) it (25 capsFollow) */
+  function capsHeld(layer,s,ix){
+    return !layer?[]:ix.map(function(i){
+      return capHold(layer,s,i,ix);}).filter(Boolean);
+  }
   function turnSel(deg){
-    var n=0;
+    var n=0,s=pres.slides[cur],an=(s&&s.annots)||[];
+    var ix=selIdxs();
+    if(ix.length&&ix.every(function(i){
+      return an[i]&&an[i].k==='arrow'&&bothHeld(s,an[i]);})){
+      toast(LINE_HELD);return;}
+    var layer=stage.querySelector('.annot-layer');
+    var caps=capsHeld(layer,s,ix);
+    if(caps.length) histSettle();
     fmtApply(function(a){
-      /* a line turns its points; one locked in place is not moved */
+      /* a line turns its points; one locked in place is not moved, nor one
+         that stands on what it is joined to */
       if(a.k==='arrow'){
-        if(pinned(a)) return;
+        if(pinned(a)||bothHeld(s,a)) return;
+        lineSettle(s,a);
+        var by=lineHold(s,a);
         n++;
         /* Straighten lays a line level or upright, whichever it is
            nearer: it has no angle of its own to take back to 0 */
-        if(!deg){var g=lineAngle(a);turnLine(a,Math.round(g/90)*90-g);}
-        else turnLine(a,deg);
+        if(!deg){var g=lineAngle(a);turnLine(a,Math.round(g/90)*90-g,by);}
+        else turnLine(a,deg,by);
         return;
       }
       n++;
       if(!deg){delete a.rot;return;}
       a.rot=(((+a.rot||0)+deg)%360+360)%360;
       if(!a.rot) delete a.rot;
-    });
+    },caps.length>0);
     if(!n) return;
+    if(caps.length){
+      capsFollow(layer,s,caps);markDirty();paintSel(layer);}
     toast(!deg?'Straightened':(deg>0?'Turned right':'Turned left'));
   }
   /* ---- align / distribute --------------------------------------------
@@ -560,6 +603,8 @@
     toast(!ix.length?'Select something first'
       :ix.some(function(i){return lockedAll(an[i]);})
       ?'Fully locked. Unlock from the right-click menu or Layers pane'
+      :ix.every(function(i){return placedByJoins(i)&&!pinned(an[i]);})
+      ?LINE_HELD
       :'Locked in place. Turn off Lock position on the Object tab first');
   }
   /* The Arrange menu contains both one-object actions and multi-selection
@@ -974,8 +1019,10 @@
      name items on the other slide, and arrowEnds places an attached end
      from the tie); `pts` (a freehand stroke's points are its content);
      `shape` and `crop` (what a thing is, not how it is laid out); and
-     `anim`, which is behaviour rather than layout. */
-  var MATCH_PROPS=['x','y','w','h','rot','size','b','i','u','strike',
+     `anim`, which is behaviour rather than layout.
+     `anch`, the corner an object is pinned to, goes with x and y, which
+     are measured from it, and goes before them. */
+  var MATCH_PROPS=['anch','x','y','w','h','rot','size','b','i','u','strike',
     'align','font','color','bg','bgc','bgop','txop','op','blend','style','sw','fill','fillc','fp',
     'grad','ts','txcol','bgcol','arc','list','thead','grid','cols',
     'lh','pspace','paft','ind',
@@ -994,6 +1041,13 @@
      model with no style name leaves the target's alone. Three loops share
      this. */
   function matchProp(from,to,p){
+    /* one of the two alone, measured from another corner: the place it has
+       on the page */
+    if((p==='x'||p==='y')&&(from.anch||'')!==(to.anch||'')){
+      var fp=anchorPos(from,from.w,from.h),tp=anchorPos(to,to.w,to.h);
+      anchorSet(to,p==='x'?fp.x:tp.x,p==='y'?fp.y:tp.y,to.w,to.h);
+      return;
+    }
     /* a shape with words keeps its height as its fit line */
     if(p==='h'&&isShapeText(to)){
       var sh=from&&(from.fh>0&&from.k==='text'?from.fh:from.h);
@@ -1118,6 +1172,7 @@
       if(!pick[r[0]]||!applyRowFits(r,kind)) return;
       r[4].forEach(function(f){out[f]=1;});
     });
+    if(out.x&&out.y) out.anch=1;
     /* a shape with words: Line style is its outline's, and its `style` is
        the name of a text style, which has a row of its own */
     if(kind==='text rect'){
@@ -1239,7 +1294,7 @@
     var pid=(typeof partOfSlide==='function')?partOfSlide(sl):'';
     return !!(pid&&!(typeof partEditable==='function'&&partEditable(pid)));
   }
-  var MATCH_GEOM={x:1,y:1,w:1,h:1,rot:1,x1:1,y1:1,x2:1,y2:1};
+  var MATCH_GEOM={anch:1,x:1,y:1,w:1,h:1,rot:1,x1:1,y1:1,x2:1,y2:1};
   function matchSlide(fromIdx,toIdx){
     var src=pres.slides[fromIdx],dst=pres.slides[toIdx];
     if(!src||!dst) return null;
@@ -1251,11 +1306,12 @@
     /* buckets by kind, in reading order down the page then across */
     function bucket(sl){
       var m={},keyOf=slideRoleKey(sl);
-      (sl.annots||[]).map(function(a,i){return {a:a,i:i};})
+      (sl.annots||[]).map(function(a,i){
+        return {a:a,i:i,at:a&&anchorPos(a,a.w,a.h)};})
         .filter(function(p2){return p2.a&&!p2.a.hide;})
         .sort(function(p2,q2){
-          var dy=(p2.a.y||0)-(q2.a.y||0);
-          return Math.abs(dy)>4?dy:((p2.a.x||0)-(q2.a.x||0));})
+          var dy=p2.at.y-q2.at.y;
+          return Math.abs(dy)>4?dy:(p2.at.x-q2.at.x);})
         .forEach(function(p2){
           var k=keyOf(p2.a,p2.i);
           (m[k]=m[k]||[]).push(p2);});
@@ -1400,8 +1456,9 @@
     annots.forEach(function(a,i){
       if(!a||a.hide) return;
       /* a logbook's running words are laid out by its pages, never moved,
-         and a mark goes where what it is on goes */
-      if(a.flow||mkOf(a)) return;
+         a mark goes where what it is on goes, and a locked object stays
+         where it is */
+      if(a.flow||mkOf(a)||pinned(a)) return;
       if(a.k==='arrow'){arrows.push(i);return;}
       var r=rects[i]; if(!r) return;
       if(a.k==='text'&&!isShapeText(a)){texts.push(i);return;}
@@ -1605,15 +1662,19 @@
     });
     /* ---- write it ---- */
     var moved=0;
+    /* (one pinned to a corner is kept as its distance from it) */
+    function goes(i,x,y){
+      var a=annots[i],h=a.k==='text'?rects[i].b-rects[i].t:a.h;
+      anchorSet(a,Math.round(x*10)/10,Math.round(y*10)/10,a.w,h);
+    }
     Object.keys(put).forEach(function(k){
       var i=+k,a=annots[i],b=put[i];
       if(!a) return;
-      a.x=Math.round(b.x*10)/10;
-      a.y=Math.round(b.y*10)/10;
       a.w=Math.round(b.w*10)/10;
       /* a text box auto-heights: writing a height on one would fix it at
          a size its words do not need (the rule MATCH_PROPS keeps too) */
       if(b.h!=null&&a.k!=='text') a.h=Math.round(b.h*10)/10;
+      goes(i,b.x,b.y);
       moved++;
     });
     /* ---- and put the marks back where they were, relative ---- */
@@ -1626,10 +1687,9 @@
     ride.forEach(function(e){
       var h=newRect(e.host),a=annots[e.i];
       var hw=(h.r-h.l),hh=(h.b-h.t);
-      a.x=Math.round((h.l+e.f.x*hw)*10)/10;
-      a.y=Math.round((h.t+e.f.y*hh)*10)/10;
       a.w=Math.round(e.f.w*hw*10)/10;
       a.h=Math.round(e.f.h*hh*10)/10;
+      goes(e.i,h.l+e.f.x*hw,h.t+e.f.y*hh);
       moved++;
     });
     tips.forEach(function(e){
@@ -2156,7 +2216,7 @@
     fill:['bg','bgc','bgcol','fill','fillc','grad','fp','op','blend','sw','dash','head',
       'tail','nohead','hsz','bdc','bw','bds','shadow','pfx'],
     size:['w','h'],
-    place:['x','y','x1','y1','x2','y2','mid','curve','bend'],
+    place:['anch','x','y','x1','y1','x2','y2','mid','curve','bend'],
     turn:['rot']};
   var MATCH_LAST_KEY='jv-match-last';
   /* the clone's words as Link's rows, for ticks remembered before Match
@@ -2352,14 +2412,19 @@
     /* 'to' pushes one look outwards, so it takes the primary selection —
        three models and one target is a question with no answer. 'from'
        genuinely wants the lot: several objects can all take one model. */
-    if(dir==='to') idxs=[(typeof selAnnot==='number')?selAnnot:idxs[0]];
+    if(dir==='to'&&idxs.length>1){
+      idxs=[(typeof selAnnot==='number')?selAnnot:idxs[0]];
+      /* and it alone stays outlined, so the slide shows which one it is */
+      var lay=stage.querySelector('.annot-layer');
+      if(lay) selectMany(lay,idxs);
+    }
     if(dir==='layout'&&idxs.length<2){
       toast('Select the objects you want laid out — two or more');
       return;
     }
     var name=idxs.length?matchLabelOf(s,idxs[0]):'';
     if(idxs.length>1) name=idxs.length+' objects';
-    matchArm={dir:dir,slide:cur,idxs:idxs,n:0,name:name,
+    matchArm={dir:dir,slide:cur,idxs:idxs,ids:matchIds(s,idxs),n:0,name:name,
       multi:dir!=='layout'&&(typeof opts.multi==='boolean'?opts.multi
         :matchLast().multi),
       what:opts.what||null,keys:opts.what?null:matchLast().keys};
@@ -2376,6 +2441,29 @@
     else if(dir==='from')
       toast('Click the object “'+name+'” should look like '
         +'— on this slide or another',6000);
+  }
+  /* What Match holds, by its own ids: slides and objects are numbered, and
+     the numbers change as others are added, deleted or brought forward
+     before the next click. matchFind puts the numbers right, and is false
+     when one of them has gone. */
+  function matchIds(s,idxs){
+    /* (a copied slide's objects have the ids of the first one's) */
+    ensureSids();
+    var o=idxs.map(function(i){return ((s&&s.annots||[])[i]||{}).oid;});
+    return o.length&&o.every(Boolean)?{sid:s.sid,o:o}:null;
+  }
+  function matchFind(){
+    var h=matchArm.ids; if(!h) return true;
+    return pres.slides.some(function(sl,si){
+      if(!sl||sl.sid!==h.sid) return false;
+      var at=h.o.map(function(o){
+        for(var i=0;i<(sl.annots||[]).length;i++)
+          if(sl.annots[i]&&sl.annots[i].oid===o) return i;
+        return -1;});
+      if(at.indexOf(-1)>=0) return false;
+      matchArm.slide=si;matchArm.idxs=at;
+      return true;
+    });
   }
   function cancelMatch(){
     if(!matchArm) return;
@@ -2405,10 +2493,20 @@
       toast('Add another slide first \u2014 there is nothing to match');
       return;
     }
-    slideArm={dir:dir,slide:cur,n:0};
+    ensureSids();
+    slideArm={dir:dir,slide:cur,sid:pres.slides[cur].sid,n:0};
     deckEl.classList.add('matching','slide-matching');
     syncMatchBar();
     renderFilm();
+  }
+  /* the slide it started from, by its own id: numbers change as slides are
+     moved, added or deleted. False when that slide has gone. */
+  function slideArmFind(){
+    return pres.slides.some(function(s,k){
+      if(!s||s.sid!==slideArm.sid) return false;
+      slideArm.slide=k;
+      return true;
+    });
   }
   function cancelSlideMatch(){
     if(!slideArm) return;
@@ -2441,6 +2539,12 @@
      which is what stops the strip from also navigating to that slide. */
   function slideMatchHit(i){
     if(!slideArm) return false;
+    if(!slideArmFind()){
+      cancelSlideMatch();
+      toast('The slide to match is not in this file any more. '
+        +'Open another and press Match slide');
+      return true;
+    }
     var from=(slideArm.dir==='from')?i:slideArm.slide;
     var to=(slideArm.dir==='from')?slideArm.slide:i;
     if(from===to){
@@ -2483,6 +2587,13 @@
   }
   function matchHit(idx){
     if(!matchArm) return;
+    if(!matchFind()){
+      var lost=matchArm.name;
+      cancelMatch();
+      toast('“'+lost+'” is not in this file any more. '
+        +'Select another object and press Match');
+      return;
+    }
     var s=pres.slides[cur];
     var hit=(s&&s.annots||[])[idx];
     var src=pres.slides[matchArm.slide];
@@ -2511,18 +2622,18 @@
       if(!n){toast('Nothing to lay out');return;}
       matchArm.n+=n;
       markDirty();refresh();
+      cancelMatch();
       toast(n+' laid out like the '+pat.n+' you clicked \u2014 '
         +(pat.horiz?'across':'down')+', '
         +(pat.align==='mid'?'centres':pat.align==='near'
           ?(pat.horiz?'top edges':'left edges')
           :(pat.horiz?'bottom edges':'right edges'))
         +' agreeing, '+gapMm(pat.gap,pat.horiz)+' apart');
-      cancelMatch();
       return;
     }
     /* armed with nothing selected, this is the model */
     if(!matchArm.idxs.length){
-      matchArm.idxs=[idx];matchArm.slide=cur;
+      matchArm.idxs=[idx];matchArm.slide=cur;matchArm.ids=matchIds(s,[idx]);
       matchArm.name=matchLabelOf(s,idx);
       var lay0=stage.querySelector('.annot-layer');
       if(lay0) selectMany(lay0,[idx]);
@@ -2643,11 +2754,12 @@
   }
   function applyPattern(layer,s,idxs,pat){
     var rs=[];
-    dropTiedCaptions(s,idxs).forEach(function(i){
-      var a=(s.annots||[])[i];
-      /* a pinned object is not moved by anything else on the canvas and
-         is not moved by this either (T3) */
-      if(!a||pinned(a)) return;
+    /* a pinned object is not moved by anything else on the canvas and is
+       not moved by this either; nor is a line held at both ends */
+    dropTiedCaptions(s,idxs.filter(function(i){
+      var b=(s.annots||[])[i];
+      return b&&!pinned(b)&&!lineHeld(s,b);})).forEach(function(i){
+      var a=s.annots[i];
       var r=annotRectPct(layer,s,i);
       if(r) rs.push({i:i,a:a,r:r});
     });
@@ -2719,6 +2831,7 @@
        shows that one is waiting */
     bar.hidden=!(matchArm&&matchArm.dir==='layout')&&!slideArm;
     if(slideArm){
+      slideArmFind();
       var w0=$('#match-what');
       if(w0) w0.innerHTML=(slideArm.dir==='to')
         ? (bic('swap')+' Click the thumbnails that should be laid out '
@@ -3514,6 +3627,34 @@
         +(files.length===1?'the file':'the files')
       :'the notebook as Junoview last read '+nm)+'.'+keep;
   }
+  /* A cell has one kept copy for every file in this browser, so a new
+     version of it is a new version in each: their names, for the question
+     asked first. A draft is searched as the text it is. */
+  function figAlsoIn(refs){
+    var out=[],here=pres.name,want=refs.map(function(r){
+      return JSON.stringify(normRef(r)||r);});
+    draftNames().forEach(function(nm){
+      var raw=nm===here?'':String(draftGet(nm)||'');
+      if(raw&&want.some(function(w){return raw.indexOf(w)>=0;})) out.push(nm);
+    });
+    projectPres.forEach(function(p){
+      if(!p||p.name===here||out.indexOf(p.name)>=0) return;
+      if(embRefsOf(p).some(function(r){
+        return want.indexOf(JSON.stringify(normRef(r)||r))>=0;}))
+        out.push(p.name);
+    });
+    return out;
+  }
+  function figAlsoSays(names,n){
+    if(!names.length) return '';
+    var q=names.slice(0,3).map(function(x){return '\u201c'+x+'\u201d';}),
+      more=names.length-q.length,many=names.length>1;
+    if(more) q.push(more+' more');
+    return ' '+(q.length>1?q.slice(0,-1).join(', ')+' and '+q[q.length-1]
+      :q[0])+(many?' show ':' shows ')+(n===1?'this figure':'these figures')
+      +' too and '+(many?'change':'changes')+' with '
+      +(n===1?'the new version.':'the new versions.');
+  }
   /* `unread` (Update): tab -> file, for each source that could not be read
      again. Its column is the tab as Junoview last read the file, never
      "Source now". */
@@ -3575,6 +3716,10 @@
       intro.textContent=figReviewNote(rows.map(function(r){
         var pr=splitRef(r.p.ref||'');return pr[0]?nbTabOf(pr[0]):'';}),
         stale);
+      var shared=rows.filter(function(r){return !r.chart;}).map(function(r){
+        return r.p.ref;});
+      if(shared.length&&typeof draftNames==='function')
+        intro.textContent+=figAlsoSays(figAlsoIn(shared),shared.length);
       dlg.appendChild(intro);
       var body=document.createElement('div');body.className='fig-review-list';
       function frame(label,node,empty){
@@ -4022,6 +4167,20 @@
     });
     return n;
   }
+  /* A figure placed after its notebook was run again shows the copy kept
+     before, as every slide that has it does: that is said, with the way to
+     the new version. */
+  function figPlacedOld(a){
+    if(!a||a.k!=='cell'||!a.ref||refIsLive(a.ref)
+       ||provState(provOf(a))!=='stale') return false;
+    toastUndo('This figure is the copy kept before its notebook was run '
+      +'again.','Use the new version',function(){
+        reviewOneFigure(a).then(function(r){
+          figOneDone(r,a,null,typeof imgPaneRefresh==='function'
+            ?imgPaneRefresh:null);});
+      },12000);
+    return true;
+  }
   function resyncFigure(a,ref){
     /* A chart is not its table. provRef returns the source table card's
        ref, so this would store a snapshot of the table and report an update
@@ -4203,17 +4362,24 @@
   /* the angle as the selection has it (-180..180): a box's rotation, or
      the way a line points; and a line's length end to end, in mm */
   function geoTurnSync(a,rotEl,lenEl){
-    var ln=a?null:lineSubject(),o=a||ln;
+    var ln=a?null:lineSubject(),o=a||ln,s=pres.slides[cur];
+    /* measured as it is drawn; between two things it is joined to, its
+       length and angle are theirs to give */
+    var stuck=!!ln&&(pinned(ln)||bothHeld(s,ln));
+    if(ln) ln=lineDrawn(stage.querySelector('.annot-layer'),s,ln);
     if(rotEl){
       var ro=!o?0:(ln?lineAngle(ln):(+o.rot||0));
       ro=((ro%360)+360)%360;
-      geoSet(rotEl,'disabled',!o||lockedAll(o)||(!!ln&&pinned(ln)));
+      geoSet(rotEl,'disabled',!o||lockedAll(o)||stuck);
+      /* and the - and + beside it */
+      $$('.geo-step',rotEl.closest('.rbn-geom')||rotEl).forEach(function(b){
+        geoSet(b,'disabled',rotEl.disabled);});
       if(document.activeElement!==rotEl)
         geoSet(rotEl,'value',o?String(Math.round((ro>180?ro-360:ro)*10)/10)
           :'');
     }
     if(lenEl){
-      geoSet(lenEl,'disabled',!ln||lockedAll(ln)||pinned(ln));
+      geoSet(lenEl,'disabled',!ln||lockedAll(ln)||stuck);
       if(document.activeElement!==lenEl)
         geoSet(lenEl,'value',ln?String(Math.round(lineLength(ln)*10)/10):'');
     }
@@ -4353,17 +4519,23 @@
       });
       rot.addEventListener('input',function(){
         var v=parseFloat(rot.value); if(!isFinite(v)) return;
-        var any=false;
+        var any=false,s0=pres.slides[cur];
+        var l0=stage.querySelector('.annot-layer');
+        var caps=capsHeld(l0,s0,selIdxs());
         fmtApply(function(a){
           if(lockedAll(a)) return;
           if(a.k==='arrow'){
-            if(!pinned(a)){setLineAngle(a,v);any=true;}
+            var s=pres.slides[cur];
+            if(pinned(a)||bothHeld(s,a)) return;
+            lineSettle(s,a);
+            setLineAngle(a,v,lineHold(s,a));any=true;
             return;
           }
           var w=((v%360)+360)%360;
           if(w) a.rot=w; else delete a.rot;
           any=true;
         },true);
+        if(any&&caps.length){capsFollow(l0,s0,caps);paintSel(l0);}
         if(any){geoWrote=true;markDirty(true);}
       });
     }
@@ -4373,9 +4545,11 @@
       geoKeys(len);
       len.addEventListener('input',function(){
         var a=lineSubject(),v=parseFloat(len.value);
-        if(!a||pinned(a)||!(v>0)||!setLineLength(a,v)) return;
-        geoWrote=true;markDirty(true);
         var layer=stage.querySelector('.annot-layer'),s=pres.slides[cur];
+        if(!a||pinned(a)||!(v>0)||bothHeld(s,a)) return;
+        lineSettle(s,a);
+        if(!setLineLength(a,v,(lineHold(s,a)||{}).n)) return;
+        geoWrote=true;markDirty(true);
         if(layer&&s){renderAnnots(layer,s);paintSel(layer);}
       });
     }
@@ -4455,8 +4629,19 @@
   function figNumbersOf(d,mint,live){
     var map={},n=0,nt=0,nl=0;   /* listings counted on their own */
     var tabs=[];                /* a logbook's tables: [cap, section] */
+    var from=[0,0,0],to=null;
     ((d&&d.slides)||[]).forEach(function(sl,si){
       if(!sl) return;
+      /* a slide's versions are numbered from where the slide began, and
+         the next slide from where the slide ended (as equations are) */
+      var isAlt=!!sl.alt&&slideIsAltOf(d,si);
+      if(isAlt){
+        if(!to) to=[n,nt,nl];
+        n=from[0];nt=from[1];nl=from[2];
+      } else {
+        if(to){n=to[0];nt=to[1];nl=to[2];}
+        to=null;from=[n,nt,nl];
+      }
       var on=figNumbered(sl);
       orderedIdx(sl).forEach(function(i){
         var a=(sl.annots||[])[i];
@@ -4469,6 +4654,8 @@
         if(!on[a.cap]) return;
         var ck=capKind(a);
         if(ck==='table') nt++; else if(ck==='listing') nl++; else n++;
+        /* (a version's own copy of a figure has the slide's number) */
+        if(isAlt&&map[a.cap]) return;
         map[a.cap]={n:ck==='table'?nt:ck==='listing'?nl:n,si:si,kind:ck};
         if(ck==='table') tabs.push({k:a.cap,oid:a.oid||'',sec:sl.sec||''});
       });
@@ -4597,6 +4784,8 @@
     var pgw=isLogbook()?'page ':'slide ';
     el('oi-sub',(own?kind+', '+pgw:pgw.charAt(0).toUpperCase()+pgw.slice(1))
       +slideNo(cur)+' of '+N);
+    if(selIdxs().length>1) el('oi-sub','The last picked of '
+      +selIdxs().length+' selected objects');
     var tb=el('oi-rows');
     function row(k,v){
       if(v==null||v==='') return;
@@ -4605,7 +4794,8 @@
     }
     function mm(v,horiz){return Math.round(pctMm(v,horiz));}
     if(a.k==='arrow'){
-      var ax=pctMm(a.x2-a.x1,true),ay=pctMm(a.y2-a.y1,false);
+      var ln=lineDrawn(stage.querySelector('.annot-layer'),s,a);
+      var ax=pctMm(ln.x2-ln.x1,true),ay=pctMm(ln.y2-ln.y1,false);
       row('Length',Math.round(Math.sqrt(ax*ax+ay*ay))+' mm');
     } else {
       var r=sizeRect(a);

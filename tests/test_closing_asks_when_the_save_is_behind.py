@@ -37,12 +37,18 @@ def test_the_tab_and_the_rail_both_ask(out):
     assert "    var w=deckUnsavedWhere();" in fn
     # the editor's own question, with verbs on its buttons
     assert ("      askYes({title:'Save \\u201c'+nm+'\\u201d before closing?',\n"
-            "        what:'It has changes not yet saved to '+w+'.',\n"
+            "        what:'It has changes not yet saved to '+w+'.'\n"
+            # (and that nothing else holds it, when nothing does)
+            "          +(fileHandles[pres.name]||savedByName(pres.name)?''\n"
+            "            :' Closing without saving removes it from this "
+            "browser.'),\n"
             "        ok:'Save and close',cancel:'Keep it open',\n"
             "        alt:'Close without saving'}") in fn
     # ...and a third button that closes and lets the changes go: the
-    # draft, and anything still to be written from it
-    assert "      if(y==='alt'){closeDropChanges();return true;}" in fn
+    # draft, and anything still to be written from it (what is here after
+    # it: test_work_stays_where_it_is_kept.py)
+    assert ("      if(y==='alt') return closeDropChanges().then("
+            "function(){return true;});") in fn
     drop = out.split("  function closeDropChanges(){")[1].split("\n  }")[0]
     for said in ("cancelDraftWrite();cancelAutosave();", "draftDel(nm);",
                  "delete editedDecks[nm];", "editsThisVisit=false;"):

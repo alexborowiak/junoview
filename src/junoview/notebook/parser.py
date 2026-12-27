@@ -30,6 +30,7 @@ from .directives import (
     _DISPLAY_TYPES,
     _lead_heading,
     anchors_in,
+    cell_words,
     is_directive_line,
     split_directives,
 )
@@ -299,7 +300,7 @@ def parse_notebook(nb: dict, title: str | None = None,
         if ctype == "markdown":
             handled_heading = False
             md_anchor = f"cell:{cell.get('id')}" if cell.get("id") else ""
-            stripped = source.strip()
+            stripped = cell_words(source)
             lead = _lead_heading(source)
             if not lead:
                 names, bare = anchors_in(stripped)

@@ -84,14 +84,16 @@
   function folderSidsOf(d){
     return ((d&&d.slides)||[]).map(function(s){return (s&&s.sid)||'';});
   }
-  /* name every slide that has none (ensureSids' rule, on any deck);
-     true when one was named. Pure on its argument. */
-  function folderMint(slides){
+  /* name every slide that has none (ensureSids' rule, on any deck; `look`:
+     by the name it has when its file is only looked at); true when one was
+     named. Pure on its argument. */
+  function folderMint(slides,look){
     var seen={},hit=false;
-    (slides||[]).forEach(function(sl){
+    (slides||[]).forEach(function(sl,i){
       if(!sl) return;
       if(!sl.sid||seen[sl.sid]){
-        sl.sid='s'+Math.random().toString(36).slice(2,8);hit=true;}
+        sl.sid=look?sidLooked(sl,i):'s'+Math.random().toString(36).slice(2,8);
+        hit=true;}
       seen[sl.sid]=1;
     });
     return hit;
@@ -133,7 +135,7 @@
     var d=folderDeck(name);
     if(!d) return [];
     if(folderMint(deep(d.slides||[]))){
-      closedDeckEdit(name,function(x){return folderMint(x.slides);});
+      closedDeckEdit(name,function(x){return folderMint(x.slides,true);});
       folderOweDeck(name);
       d=folderDeck(name);
     }
@@ -656,7 +658,7 @@
       var at=bi<0?list.length:bi;
       var sec=at>0?list[at-1].sec:(list[0]&&list[0].sec);
       var add=deep(moving);
-      add.forEach(function(s){if(sec) s.sec=sec;});
+      add.forEach(function(s){if(sec) s.sec=sec;capsOfCopy(s,list);});
       d.slides=list.slice(0,at).concat(add,list.slice(at));
       return true;
     }
@@ -694,6 +696,109 @@
   }
   /* ---- Files into one ----
      Join into one file makes one file from a folder, a heading per file. */
+  /* every piece of words in `v` through `fn`, given the words and their
+     key; pictures and figures are left as they are */
+  function folderWords(v,fn){
+    Object.keys(v).forEach(function(k){
+      if(k==='src'||k==='emb'||k==='media') return;
+      if(typeof v[k]==='string') v[k]=fn(v[k],k);
+      else if(v[k]&&typeof v[k]==='object') folderWords(v[k],fn);
+    });
+    return v;
+  }
+  /* the labels and bookmarks in a file: {lbl: {name: 1}, bm: {name: 1}} */
+  function folderMarks(d){
+    var got={lbl:{},bm:{}};
+    folderWords(d,function(t,k){
+      if(k==='lbl') refNames(t).forEach(function(n){got.lbl[n]=1;});
+      else if(t.indexOf('data-')>=0||t.indexOf('\\label')>=0){
+        t.replace(/\bdata-(lbl|bm)="([^"]*)"/g,function(all,at,v){
+          v.split(/\s+/).forEach(function(n){if(n) got[at][n]=1;});});
+        t.replace(new RegExp(LABEL_RE.source,'g'),function(all,n){
+          got.lbl[n]=1;});
+      }
+      return t;
+    });
+    return got;
+  }
+  /* What the words of `d` name goes into `out`, the file `d` is joined
+     onto: footnotes, page versions, values, sources and text styles. A name
+     both files have for different things is changed in the words of `d`, and
+     so is a label or a bookmark both have, so each mark still finds its
+     own. Returns the copy of `d` to join. */
+  function folderJoinTake(out,d){
+    d=deep(d);
+    var to={},mine=folderMarks(d),held=folderMarks(out),vals={},old={};
+    function has(m,k){return !!m&&Object.prototype.hasOwnProperty.call(m,k);}
+    function put(k,n){return has(to[k],n)?to[k][n]:n;}
+    function clash(k,a,b,most,same,sep){
+      var m=to[k]={},used={};
+      Object.keys(a||{}).forEach(function(n){
+        if(!has(b,n)||(same&&same(a[n],b[n]))) return;
+        var i=2,t;
+        do t=n.slice(0,most-4)+(sep||'-')+(i++);
+        while(has(a,t)||has(b,t)||has(used,t));
+        used[t]=1;m[n]=t;
+      });
+    }
+    function say(e,f){
+      return String((e||{})[f]||'').toLowerCase().replace(/[^a-z0-9]+/g,'');}
+    (d.vals||[]).forEach(function(x){vals[x.n]=x.v;});
+    (out.vals||[]).forEach(function(x){old[x.n]=x.v;});
+    clash('lbfn',d.lbfn,out.lbfn,40);
+    clash('lbver',d.lbver,out.lbver,24);
+    clash('vals',vals,old,32,function(a,b){return a===b;});
+    clash('bib',d.bib,out.bib,120,function(a,b){
+      return say(a,'doi')&&say(b,'doi')?say(a,'doi')===say(b,'doi')
+        :say(a,'title')===say(b,'title');});
+    clash('lbl',mine.lbl,held.lbl,64);
+    clash('bm',mine.bm,held.bm,40,null,'_');
+    var AT={fn:'lbfn',ver:'lbver',lbl:'lbl',bm:'bm'},
+      TOK=new RegExp('\\\\(?:label|'+REF_CMDS+')\\*?\\x7b[^\\x7d]*\\x7d','g');
+    folderWords(d,function(t,k){
+      if(k==='lbl') return refNames(t).map(function(n){
+        return put('lbl',n);}).join(' ')||t;
+      if(t.indexOf('data-')>=0)
+        t=t.replace(/\bdata-(fn|ver|lbl|bm|to)="([^"]*)"/g,function(all,at,v){
+          if(at==='to') v=v.slice(0,2)+put(v.charAt(0)==='b'?'bm':'lbl',v.slice(2));
+          else v=v.split(' ').map(function(n){return put(AT[at],n);}).join(' ');
+          return 'data-'+at+'="'+v+'"';});
+      if(t.indexOf('\\')>=0) t=t.replace(TOK,function(all){
+        var i=all.indexOf('\x7b');
+        return all.slice(0,i)+all.slice(i).replace(new RegExp(REF_LBL,'g'),
+          function(n){return put('lbl',n);});});
+      if(t.indexOf('[@')>=0||t.indexOf('\\cite')>=0)
+        t=t.replace(new RegExp(CITE_RE.source,'g'),function(all){
+          var i=all.indexOf(all.charAt(0)==='['?'@':'\x7b')+1;
+          return all.slice(0,i)+all.slice(i).replace(/[^\s;,\]@\x7b\x7d]+/g,
+            function(n){return put('bib',n);});});
+      if(t.indexOf(VAL_OPEN)>=0){
+        var rs=refMathsRanges(t);
+        t=t.replace(new RegExp(VAL_RE.source,'g'),function(all,n,off){
+          return !has(to.vals,n)||rs.some(function(r){
+            return off>=r[0]&&off<r[1];})?all:valTok(to.vals[n]);});
+      }
+      return t;
+    });
+    ['lbfn','lbver','bib'].forEach(function(k){
+      Object.keys(d[k]||{}).forEach(function(n){
+        if(!out[k]||typeof out[k]!=='object') out[k]={};
+        if(!has(out[k],put(k,n))) out[k][put(k,n)]=d[k][n];
+      });
+    });
+    var more=(d.vals||[]).filter(function(x){
+      return !has(old,x.n)||has(to.vals,x.n);}).map(function(x){
+        return {n:put('vals',x.n),v:x.v};});
+    if(more.length) out.vals=(out.vals||[]).concat(more).slice(0,VAL_MOST);
+    (Array.isArray(d.types)?d.types:[]).forEach(function(t){
+      if(!t||!t.id||(out.types||[]).some(function(x){
+        return x&&x.id===t.id;})) return;
+      out.types=(out.types||[]).concat([t]);
+      if(d.styles&&d.styles[t.id]){
+        out.styles=out.styles||{};out.styles[t.id]=d.styles[t.id];}
+    });
+    return d;
+  }
   /* The files Join into one would join: those ticked in File control, else
      every file of the project, notes left out (they stay notes) */
   function folderJoinable(nm){
@@ -735,8 +840,12 @@
       if(k==='logbook') out.flows={};
       var firstSec='';
       got.forEach(function(x,gi){
-        var d=x.d,short=binderShort(nm,x.m),secs=d.sections||{},map={};
-        var slides=(d.slides||[]).map(function(s){
+        var d=gi?folderJoinTake(out,x.d):x.d;
+        var short=binderShort(nm,x.m),secs=d.sections||{},map={};
+        /* (a logbook not yet laid out has words and no page) */
+        var pgs=d.slides||[];
+        if(k==='logbook'&&!pgs.length&&d.flow) pgs=[emptySlide()];
+        var slides=pgs.map(function(s){
           var c=deep(s),old=c.sec||'';
           if(!map[old]){
             var id=secId();
@@ -799,7 +908,7 @@
         +'Its files are saved inside it.',
       check:function(v){
         v=String(v||'').trim();
-        return v&&presentationByName(v)
+        return v&&(presentationByName(v)||draftUnread(v))
           ?'There is already something called “'+v+'”':'';}},
     function(v){
       v=(v==null)?'':String(v).trim();
@@ -1088,25 +1197,72 @@
     return s?deviceSafe(s):'file';
   }
   /* what each member is called on disk: its name in the folder, made safe
-     and told apart. Pure. */
-  function folderFileNames(b,isFolder){
+     and told apart. `had`: the file each has there now (folderHad), kept
+     while it still fits the name, so that a file taken out or moved never
+     hands its own to another. Pure. */
+  function folderFileNames(b,isFolder,had){
     var used={},out={};
+    function take(m,nm,tail){
+      used[nm.toLowerCase()]=1;
+      out[m.deck]=projJoin(projPathNorm(m.loc||''),nm+tail);
+    }
+    /* a folder kept in it is a directory inside its directory */
+    function tailOf(m){
+      return !m.own?'.link.json'
+        :(isFolder&&isFolder(m.deck))?'.junoview':'.junoview.html';
+    }
+    function baseOf(m){return folderSafe(binderShortDisk(b.name,m));}
+    if(had) b.members.forEach(function(m){
+      var at=had[m.deck]||'',tail=tailOf(m),cut=at.lastIndexOf('/')+1;
+      if(at.slice(-tail.length)!==tail
+         ||at.slice(0,cut)!==projJoin(projPathNorm(m.loc||''),'x')
+           .slice(0,-1)) return;
+      var nm=at.slice(cut,-tail.length),base=baseOf(m).toLowerCase(),
+        low=nm.toLowerCase();
+      if(!used[low]&&low!=='group'&&(low===base||(low.indexOf(base+' ')===0
+         &&/^\d+$/.test(low.slice(base.length+1))))) take(m,nm,tail);
+    });
     b.members.forEach(function(m){
-      var base=folderSafe(binderShortDisk(b.name,m)),nm=base,k=1;
+      if(out[m.deck]) return;
+      var base=baseOf(m),nm=base,k=1;
       while(used[nm.toLowerCase()]||nm.toLowerCase()==='group'){
         k++;nm=base+' '+k;}
-      used[nm.toLowerCase()]=1;
-      /* a folder kept in it is a directory inside its directory */
-      var file=!m.own?nm+'.link.json'
-        :(isFolder&&isFolder(m.deck))?nm+'.junoview':nm+'.junoview.html';
-      out[m.deck]=projJoin(projPathNorm(m.loc||''),file);
+      take(m,nm,tailOf(m));
     });
     return out;
   }
+  /* {file here: its path in the folder now}: as the folder's project file
+     names it (`before`, folderNamedIn). A file whose name changed only in
+     capitals is found too, under the capitals its own file has. */
+  function folderHad(b,before){
+    var out={},here={};
+    b.members.forEach(function(m){here[m.deck]=1;});
+    b.members.forEach(function(m){
+      var x=before.filter(function(y){return y.deck===m.deck;})[0]
+        ||before.filter(function(y){return !here[y.deck]
+          &&String(y.deck).toLowerCase()===m.deck.toLowerCase();})[0];
+      var at=(x&&(x.file||x.dir))||'',h=fileHandles[m.deck];
+      if(at&&h&&h.name!==projBase(at)
+         &&h.name.toLowerCase()===projBase(at).toLowerCase())
+        at=projJoin(projParent(at),h.name);
+      if(at) out[m.deck]=at;
+    });
+    return out;
+  }
+  /* `was` and `now` are one path but for the capitals: are they two files
+     in the folder? A disk that takes capitals for the same has one, and
+     gives it for either name. */
+  function folderTwo(dh,was,now){
+    var a=was.split('/'),z=now.split('/'),i=0;
+    while(i<a.length-1&&a[i]===z[i]) i++;
+    return projDirAt(dh,a.slice(0,i).join('/'),false).then(folderEntries)
+      .then(function(es){return !!es[a[i]]&&!!es[z[i]];},
+        function(){return false;});
+  }
   /* the record as group.junoview.html holds it: each member with the
      file it is in the folder. Pure. */
-  function folderGroupRec(b,isFolder){
-    var files=folderFileNames(b,isFolder);
+  function folderGroupRec(b,isFolder,had){
+    var files=folderFileNames(b,isFolder,had);
     var rec={name:b.name,kind:'binder',slides:[],at:b.at,play:b.play,
       one:b.one?1:undefined,
       members:b.members.map(function(m){
@@ -1115,6 +1271,7 @@
           :m.own?{deck:m.deck,own:1,file:files[m.deck]}
           :{deck:m.deck,link:files[m.deck]};
         if(m.own&&m.ro) o.ro=1;
+        if(m.hide) o.hide=1;
         /* the project folder the member sits in */
         if(m.loc) o.loc=m.loc;
         return o;
@@ -1129,7 +1286,7 @@
     if(b.albums&&b.albums.length) rec.albums=deep(b.albums);
     if(b.files&&b.files.length) rec.files=b.files.map(function(f){
       var o={id:f.id,path:f.path,type:f.type};
-      ['size','w','h'].forEach(function(k){if(f[k]!=null) o[k]=f[k];});
+      ['size','w','h','lbl'].forEach(function(k){if(f[k]!=null) o[k]=f[k];});
       /* where it was taken from, so Refresh from source still works once
          the project is opened from its folder */
       if(f.from) o.from=deep(f.from);
@@ -1217,9 +1374,22 @@
      wrote it. A presentation whose own file that was stops saving to it
      and is kept in this browser until it is saved elsewhere. */
   function folderSweep(dh,before,rec,skip){
-    var now={};
+    var now={},low={};
     rec.members.forEach(function(m){now[m.file||m.link]=1;});
     rec.members.forEach(function(m){if(m.dir) now[m.dir]=1;});
+    Object.keys(now).concat((rec.files||[]).map(function(f){return f.path;}),
+      rec.dirs||[]).forEach(function(p){low[String(p).toLowerCase()]=p;});
+    /* removed -- unless only its capitals changed and the disk has the one
+       file for both names */
+    function drop(path){
+      var as=low[path.toLowerCase()];
+      return (as?folderTwo(dh,path,as):Promise.resolve(true))
+        .then(function(two){
+          return two&&projDirAt(dh,projParent(path),false)
+            .then(function(parent){
+              return parent.removeEntry(projBase(path));});
+        }).catch(function(){});
+    }
     var gone=before.filter(function(x){
       return x.file&&!now[x.file]&&projPathNorm(x.file)===x.file
         &&/\.(junoview\.html|junoview|link\.json)$/i.test(x.file);});
@@ -1239,12 +1409,9 @@
         idbDel(HKEYD+x.deck).catch(function(){});
         deckMetaSet(x.deck,{home:'browser',file:null});
       }
-      return projDirAt(dh,projParent(x.file),false).then(function(parent){
-        return parent.removeEntry(projBase(x.file));}).catch(function(){});
+      return drop(x.file);
     });
-    assets.forEach(function(f){removals.push(
-      projDirAt(dh,projParent(f.path),false).then(function(parent){
-        return parent.removeEntry(projBase(f.path));}).catch(function(){}));});
+    assets.forEach(function(f){removals.push(drop(f.path));});
     /* Only remove directories recorded by the project, and only when
        empty; untracked user files must never be removed. */
     var keep={};
@@ -1259,9 +1426,7 @@
     }).sort(function(a,b){return b.split('/').length-a.split('/').length;});
     return Promise.all(removals).then(function(){
       return dirs.reduce(function(chain,d){return chain.then(function(){
-        return projDirAt(dh,projParent(d),false).then(function(parent){
-          return parent.removeEntry(projBase(d));}).catch(function(){});
-      });},Promise.resolve());
+        return drop(d);});},Promise.resolve());
     }).then(function(){return removals.length;});
     /* (a folder taken out of this one keeps its directory: a whole
        directory is never deleted on the folder's say-so) */
@@ -1405,24 +1570,26 @@
     }).catch(function(){});
   }
   /* every file of the folder written into `dh`; the number written */
-  /* (`taken`: what somebody else put in the folder is in the record) */
-  function folderWriteAll(nm,dh,onlyGroup,depth,withFiles,taken){
+  /* (`before`: what somebody else put in the folder is in the record, and
+     this is what its project file names now) */
+  function folderWriteAll(nm,dh,onlyGroup,depth,withFiles,before){
     var b=binderRec(nm);
     if(!b||(depth||0)>8) return Promise.resolve(0);
-    if(!taken) return folderTakeIn(nm,dh).then(function(){
-      return folderWriteAll(nm,dh,onlyGroup,depth,withFiles,true);});
-    var rec=folderGroupRec(b,folderIsOne),n=0,chain=folderNamedIn(dh),
-      before=[],out={skip:{},stamps:{}};
+    if(!before) return folderTakeIn(nm,dh).then(function(){
+      return folderNamedIn(dh);
+    }).then(function(x){
+      return folderWriteAll(nm,dh,onlyGroup,depth,withFiles,x);});
+    var rec=folderGroupRec(b,folderIsOne,folderHad(b,before)),n=0,
+      chain=Promise.resolve(),out={skip:{},stamps:{}};
     /* read the project's pictures first, so each file names them (57w
        projMemberSwap compares with what is read) */
     if(!onlyGroup&&typeof projPrefetch==='function')
-      chain=chain.then(function(x){
+      chain=chain.then(function(){
         return projPrefetch(nm,b.members.map(function(m){return m.deck;}))
-          .then(function(){return x;},function(){return x;});
+          .catch(function(){});
       });
     /* the settings every file below is written with */
     var form=folderFormNow();
-    chain=chain.then(function(x){before=x;});
     /* stamp each file written (time:size), so a later look at the folder
        can tell it from a change made outside */
     function stamp(path,fh){
@@ -1450,7 +1617,7 @@
         var d=m.own?folderDeck(m.deck):null;
         if(m.own&&!d) return null;
         var tracked=before.some(function(x){
-          return x.file===fname;});
+          return String(x.file).toLowerCase()===fname.toLowerCase();});
         /* the file names the project's pictures, kept once in the folder
            (57w projMemberSwap) */
         var body=m.own?junoviewFileHtml(d,projBase(fname),{member:nm})
@@ -1723,8 +1890,9 @@
             if(!ok){toast('Allow access to the project folder to save changes',8000);
               return null;}
             /* a member new to the folder gets its file too */
-            var b=binderRec(n),files=b?folderFileNames(b,folderIsOne):{};
+            var b=binderRec(n);
             return folderNamedIn(h).then(function(before){
+              var files=b?folderFileNames(b,folderIsOne,folderHad(b,before)):{};
               var fresh=b&&b.members.some(function(m){
                 var old=before.filter(function(x){return x.deck===m.deck;})[0];
                 var handle=fileHandles[m.deck];
@@ -1849,7 +2017,9 @@
     lsSet(FOLDER_STAMP_KEY,JSON.stringify(o),true);
   }
   /* every file under `dh` by its path: "time:size" -- metadata only */
-  function folderStampsNow(dh){
+  /* `was`: the stamps kept. A disk that takes capitals for the same lists
+     a file as it was first named: it is given under the name kept. */
+  function folderStampsNow(dh,was){
     var out={};
     function walk(d,pre,depth){
       return folderEntries(d).then(function(es){
@@ -1863,7 +2033,16 @@
         }));
       });
     }
-    return walk(dh,'',0).then(function(){return out;});
+    return walk(dh,'',0).then(function(){
+      var low={};
+      Object.keys(out).forEach(function(p){low[p.toLowerCase()]=p;});
+      Object.keys(was||{}).forEach(function(p){
+        var as=low[p.toLowerCase()];
+        if(!as||out[p]||was[as]) return;
+        out[p]=out[as];delete out[as];
+      });
+      return out;
+    });
   }
   /* the paths whose stamp differs (added, gone or changed). Pure. */
   function folderStampsDiff(was,now){
@@ -1987,7 +2166,7 @@
      is (its edits here are not overwritten) and named. */
   function folderRecheck(nm,dh){
     var was=folderStampsAll()[nm];
-    return folderStampsNow(dh).then(function(now){
+    return folderStampsNow(dh,was).then(function(now){
       var changed=folderStampsDiff(was,now);
       if(was&&!Object.keys(changed).length){
         folderImagesSoon(nm,dh,null).then(function(ids){
@@ -2048,7 +2227,7 @@
     var b=binderRec(nm);
     if(!b||!dh) return Promise.resolve(0);
     var all=folderStampsAll(),was=all[nm]||{};
-    return folderStampsNow(dh).then(function(now){
+    return folderStampsNow(dh,was).then(function(now){
       var mine={},dirty=folderFilesDirty[nm]||{};
       (b.files||[]).forEach(function(f){mine[f.path]=f;});
       /* `held`: text changed on disk and here, not yet written. It is
@@ -2382,6 +2561,11 @@
     var nm=String(rec.name||'Folder');
     if(presentationByName(nm)&&!folderIsOne(nm)) nm=binderFreeName(nm);
     var members=[];
+    /* what only this browser's record of it holds: the file each copy was
+       taken from, and where the project is on Home */
+    var was=folderIsOne(nm)?binderRec(nm):null,srcOf={};
+    ((was&&was.members)||[]).forEach(function(m){
+      if(m.src) srcOf[m.deck]=m.src;});
     /* A file id that another project in this browser already has (the
        same folder opened under two names, or a copy of it) gets a new id.
        Bytes and source handles are stored by id, so they are copied, and
@@ -2426,11 +2610,14 @@
       var mo=m.own?(m.ro?{deck:m.deck,own:1,ro:1}:{deck:m.deck,own:1})
         :{deck:m.deck};
       if(typeof m.loc==='string'&&m.loc) mo.loc=m.loc;
+      if(m.hide) mo.hide=1;
+      if(srcOf[m.deck]) mo.src=srcOf[m.deck];
       members.push(mo);
     });
     var r=binderNorm({name:nm,kind:'binder',members:members,at:rec.at,
       play:rec.play,shows:rec.shows,one:rec.one,dirs:rec.dirs,
-      files:files,kit:rec.kit,pnotes:pnotes,albums:albums});
+      files:files,kit:rec.kit,pnotes:pnotes,albums:albums,
+      folder:was&&was.folder,gone:was&&was.gone});
     var have=loadDraft(nm)||savedByName(nm);
     if(!(have&&JSON.stringify(binderNorm(have))===JSON.stringify(r))){
       draftSet(nm,JSON.stringify(r),true);
@@ -2703,7 +2890,8 @@
       e.preventDefault();e.stopPropagation();
       if(fdpDrag){fdpDragEnd();return;}
       if(fdpPick){fdpPick=null;folderPageDraw();return;}
-      if(fdpHolds()) return;
+      /* (with nothing here to leave, Escape is a running guide's: 67) */
+      if(fdpHolds()){if(typeof gdStop==='function') gdStop();return;}
       folderPageClose();
     } else if(!ov.contains(e.target)
               &&!(e.target.closest&&e.target.closest('#fsh-dlg'))){
@@ -5116,7 +5304,8 @@
       out.push({name:n,files:ms.length,pinned:pins.indexOf(n)>=0,
         at:Math.max(+mt.opened||0,+mt.edited||0),
         words:(ms.length+other)+' file'+(ms.length+other===1?'':'s')+', '
-          +(disk?'saved in '+disk:'in this browser')});
+          +(disk?'saved in '+disk:deckWhere(n).kind==='project'
+            ?deckWhere(n).text:'in this browser')});
     });
     /* pinned first, then by name */
     return out.sort(function(a,b){

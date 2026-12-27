@@ -345,13 +345,13 @@
     var dims=tvDims(ents[0],o.long||1920),held=true;
     spBusy=true;    /* the pages are drawn in the one print root */
     xpSay('Making the video',cancel);
-    return tvVoices(ents,ac).then(function(v){
+    return tvVoices(ents,ac).then(asNow(function(v){
       lost=v.lost;run.voices=v.map;
       return tvPictures(ents,dims,run,function(i){
         if(!run.stop) xpSay(n>1?'Drawing '+unit+' '+i+' of '+n
           :'Drawing the '+unit,cancel);
       });
-    }).then(function(r){
+    })).then(asNow(function(r){
       if(held){spBusy=false;held=false;}
       if(!r) return null;
       note=r.note;
@@ -364,18 +364,17 @@
         xpSay('Recording the video: '+mediaClock(t)+' of '+mediaClock(total)
           +(n>1?', '+unit+' '+(i+1)+' of '+n:''),cancel);
       });
-    }).then(function(rec){
+    })).then(asNow(function(rec){
       if(tvRun===run) tvRun=null;
       if(!rec){
         tvShut(ac);
         toast('Video cancelled');return null;
       }
-      var webm=/webm/.test(mime);
+      var webm=/webm/.test(mime),name=spBase()+(webm?'.webm':'.mp4');
       return (webm?rec.blob.arrayBuffer().then(function(ab){
         return new Blob([tvWebmLength(new Uint8Array(ab),
           Math.round(rec.secs*1000))],{type:'video/webm'});
       }):Promise.resolve(rec.blob)).then(function(b){
-        var name=spBase()+(webm?'.webm':'.mp4');
         if(!o.keep) pptxDownload(b,name);
         var said=spNote(note||{})+(lost?'. '+lost+' narration'
           +(lost===1?'':'s')+' could not be read in this browser, so '
@@ -384,7 +383,7 @@
         return {name:name,blob:b,secs:rec.secs,plan:run.plan.map(function(p){
           return [p.at,p.dur,!!p.voice];}),dims:dims,mime:mime};
       });
-    }).catch(function(err){
+    })).catch(function(err){
       if(held){spBusy=false;held=false;}
       if(tvRun===run) tvRun=null;
       tvShut(ac);

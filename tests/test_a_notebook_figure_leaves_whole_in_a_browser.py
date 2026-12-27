@@ -42,8 +42,15 @@ def _project(root: Path) -> None:
              "ref": f"{stem}::clim_map", "part": "output",
              "anim": {"type": "fade", "order": 1}, "flipH": 1,
              "shadow": "soft"}]}]}
+    fig = {"k": "cell", "y": 5, "w": 40, "h": 40,
+           "ref": f"{stem}::clim_map", "part": "output"}
+    crops = {"name": "crops", "slides": [{"layout": "blank", "sid": "a",
+        "annots": [
+            dict(fig, x=2, crop={"l": 10, "t": 20, "r": 30, "b": 0}),
+            dict(fig, x=50, crop={"shape": "ellipse", "l": 0, "t": 0,
+                                  "r": 0, "b": 0})]}]}
     (root / _PROJECT_FILE).write_text(json.dumps(
-        {"presentations": as_presentations([deck]), "open": [str(nb)],
+        {"presentations": as_presentations([deck, crops]), "open": [str(nb)],
          "recent": [str(nb)]}, indent=1, ensure_ascii=False) + "\n",
         encoding="utf-8")
 
@@ -81,5 +88,44 @@ def test_a_figure_keeps_its_build_and_its_flip(app):
     assert f'spid="{spid}"' in timing.group(0)
     # ...and its shadow, which rode on the same post-pass
     assert "<a:outerShdw " in flipped[0]
+    assert not errs, errs
+    ctx.close()
+
+
+def test_a_cropped_figure_leaves_cropped(app):
+    """What the crop shows on the slide is what the .pptx shows: the figure
+    fills its box, and the crop is of that."""
+    ctx, pg, errs = _page(app, "dark")
+    _open(pg, "crops")
+    pg.wait_for_function(
+        "[0,1].every(i=>!!document.querySelector('.annot-layer "
+        ".an-item[data-idx=\"'+i+'\"] img[src^=\"data:\"]'))",
+        timeout=20000)
+    nw, nh = pg.evaluate("(()=>{const m=document.querySelector('.annot-layer "
+                         "img');return [m.naturalWidth,m.naturalHeight];})()")
+    z = _pptx(ctx, pg)
+    xml = z.read("ppt/slides/slide1.xml").decode("utf-8")
+    w, h = map(int, re.search(r'sldSz cx="(\d+)" cy="(\d+)"', z.read(
+        "ppt/presentation.xml").decode("utf-8")).groups())
+    square, oval = re.findall(r"<p:pic>.*?</p:pic>", xml, re.S)
+    at = [int(v) for v in re.search(
+        r'<a:off x="(\d+)" y="(\d+)"/><a:ext cx="(\d+)" cy="(\d+)"/>',
+        square).groups()]
+    assert [round(at[0] / w * 100), round(at[1] / h * 100),
+            round(at[2] / w * 100), round(at[3] / h * 100)] == [6, 13, 24, 32]
+    # the box is narrower than the figure, whose sides run over its edges
+    shown = (w / h) / (nw / nh)
+    assert shown < 0.95
+    side = (1 - shown) / 2
+
+    def cut(pic):
+        return [int(v) / 1000 for v in re.search(
+            r'<a:srcRect l="(\d+)" t="(\d+)" r="(\d+)" b="(\d+)"/>',
+            pic).groups()]
+    assert cut(square) == pytest.approx(
+        [100 * (side + 0.1 * shown), 20, 100 * (side + 0.3 * shown), 0],
+        abs=0.1)
+    assert cut(oval) == pytest.approx([100 * side, 0, 100 * side, 0], abs=0.1)
+    assert 'prst="ellipse"' in oval
     assert not errs, errs
     ctx.close()

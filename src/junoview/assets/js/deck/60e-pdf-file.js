@@ -8,16 +8,18 @@
      pages every export is drawn from, each build shown) at 200 or 300 dots
      to the inch, kept as a JPEG, and put on a page of its own size. The
      file's title is the presentation's name, and the speaker notes are not
-     on the pages. The writer is the least a PDF needs: a catalogue, the
-     pages, a picture and one line of drawing for each, the table of where
-     each object starts, and the trailer. */
+     on the pages. The links are, each an area over its place in the
+     picture. The writer is the least a PDF needs: a catalogue, the pages,
+     a picture and one line of drawing for each, the table of where each
+     object starts, and the trailer. */
   var PDF_KEY='jv-pdf-file';
   var PDF_Q=0.92;            /* JPEG quality: words stay sharp at 200 dpi */
   /* ---- the writer -------------------------------------------------------
-     pdfBytes(pages, info): `pages` are [{w, h, iw, ih, jpg}], a page's
-     size in points (72 to the inch) and its picture, `iw` by `ih` pixels,
-     as JPEG bytes. `info` is {title, date}, the date a Date or none. The
-     whole file, as a Uint8Array. */
+     pdfBytes(pages, info): `pages` are [{w, h, iw, ih, jpg, links}], a
+     page's size in points (72 to the inch), its picture, `iw` by `ih`
+     pixels, as JPEG bytes, and what pdfLinks found on it. `info` is
+     {title, date}, the date a Date or none. The whole file, as a
+     Uint8Array. */
   function pdfNum(v){return String(Math.round(v*100)/100);}
   /* words as a PDF string in UTF-16, which holds any character */
   function pdfHex16(t){
@@ -31,6 +33,19 @@
     function two(n){return (n<10?'0':'')+n;}
     return '(D:'+d.getUTCFullYear()+two(d.getUTCMonth()+1)+two(d.getUTCDate())
       +two(d.getUTCHours())+two(d.getUTCMinutes())+two(d.getUTCSeconds())+'Z)';
+  }
+  /* a page's links: an area of the page (measured from its foot) that opens
+     an address or goes to another page */
+  function pdfAnnots(p,pages){
+    var out=(p.links||[]).map(function(l){
+      var to=pages[l.page];
+      return '<< /Type /Annot /Subtype /Link /Rect ['+[l.x,p.h-l.y-l.h,
+        l.x+l.w,p.h-l.y].map(pdfNum).join(' ')+'] /Border [0 0 0] '
+        +(to?'/Dest ['+(4+3*l.page)+' 0 R /XYZ 0 '+pdfNum(to.h)+' null]'
+          :'/A << /S /URI /URI ('+l.uri.replace(/[\\()]/g,'\\$&')+') >>')
+        +' >>';
+    });
+    return out.length?' /Annots ['+out.join('\n')+']':'';
   }
   function pdfBytes(pages,info){
     info=info||{};
@@ -62,7 +77,8 @@
       var draw='q '+w+' 0 0 '+h+' 0 0 cm /Im0 Do Q';
       obj(o,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+w+' '+h+']'
         +' /Resources << /XObject << /Im0 '+(o+1)+' 0 R >>'
-        +' /ProcSet [/PDF /ImageC] >> /Contents '+(o+2)+' 0 R >>');
+        +' /ProcSet [/PDF /ImageC] >> /Contents '+(o+2)+' 0 R'
+        +pdfAnnots(p,pages)+' >>');
       obj(o+1,'<< /Type /XObject /Subtype /Image /Width '+p.iw+' /Height '+p.ih
         +' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode'
         +' /Length '+p.jpg.length+' >>',p.jpg);
@@ -116,6 +132,30 @@
     if(p&&p.id!=='16x9'&&p.mm) return [p.mm[0]/25.4*72,p.mm[1]/25.4*72];
     return [el.offsetWidth*0.75,el.offsetHeight*0.75];
   }
+  /* Where the links of a page are, in points from its top left corner: an
+     area for each line of a link's words, or for its whole object. Each has
+     `uri`, an address, or `page`, which of `pages` it goes to. */
+  function pdfLinks(el,pages,pt){
+    var at=el.getBoundingClientRect(),out=[],
+      kx=pt[0]/at.width,ky=pt[1]/at.height;
+    $$('a[href]',el).forEach(function(a){
+      var h=a.getAttribute('href'),to={};
+      if(h.charAt(0)==='#'){
+        pages.forEach(function(p,i){if(p.id&&'#'+p.id===h) to.page=i;});
+        if(to.page==null) return;
+      } else {
+        if(!/^(https?|mailto|tel):/i.test(h)) return;
+        try{to.uri=new URL(h).href;}catch(e){return;}
+      }
+      [].forEach.call(a.getClientRects(),function(r){
+        var x=Math.max(r.left,at.left),y=Math.max(r.top,at.top),
+          w=Math.min(r.right,at.right)-x,b=Math.min(r.bottom,at.bottom)-y;
+        if(w>1&&b>1) out.push(Object.assign({x:(x-at.left)*kx,
+          y:(y-at.top)*ky,w:w*kx,h:b*ky},to));
+      });
+    });
+    return out;
+  }
   function pdfJpeg(cv){
     return new Promise(function(res,rej){
       cv.toBlob(function(b){
@@ -141,26 +181,26 @@
         :'Making the PDF',cancel);
     }
     say(1);
-    return spBuild(ents,'all').then(function(b){
-      var pages=[],i=0;
-      function next(){
+    return spBuild(ents,'all',1).then(asNow(function(b){
+      var pages=[],i=0,next=asNow(function(){
         if(run.stop) return null;
         if(i>=b.pages.length) return pages;
         var e=ents[i],el=b.pages[i];i++;
         say(i);
-        var pt=pdfPagePt(e.s,el);
+        var pt=pdfPagePt(e.s,el),links=pdfLinks(el,b.pages,pt);
         /* a JPEG has no see-through: what a page leaves clear is paper */
         return spDraw(el,css,{k:k,fill:'#ffffff'}).then(function(d){
           return pdfJpeg(d.cv).then(function(u){
-            pages.push({w:pt[0],h:pt[1],iw:d.cv.width,ih:d.cv.height,jpg:u});
+            pages.push({w:pt[0],h:pt[1],iw:d.cv.width,ih:d.cv.height,jpg:u,
+              links:links});
             d.cv.width=d.cv.height=0;   /* its memory back now */
           });
         }).then(xpBreath).then(next);
-      }
+      });
       return spCssText().then(function(t){css=t;return next();})
         .then(function(r){spDrop(b.root);return {pages:r,note:b.note};},
           function(err){spDrop(b.root);throw err;});
-    }).then(function(r){
+    })).then(asNow(function(r){
       spBusy=false;
       if(!r.pages){toast('PDF cancelled');return null;}
       var bytes=pdfBytes(r.pages,{title:pres.name||'',date:new Date()});
@@ -168,7 +208,7 @@
       if(!(o&&o.keep)) pptxDownload(blob,name);
       toast('Saved '+name+spNote(r.note),spNote(r.note)?10000:5000);
       return {name:name,blob:blob,note:r.note,pages:r.pages.length};
-    }).catch(function(err){
+    })).catch(function(err){
       spBusy=false;
       if(window.console&&console.error)
         console.error('Junoview: the PDF could not be made',err);

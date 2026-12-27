@@ -188,7 +188,8 @@ outline</span>
 </div>
 <p>In the presentation / poster editor:</p>
 <div class="help-keys">
-<span><kbd>F5</kbd></span><span>Present from the current slide</span>
+<span><kbd>F5</kbd> / <kbd>Shift</kbd>+<kbd>F5</kbd></span>
+<span>Present from the first slide / from this slide</span>
 <span><kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd></span>
 <span>Undo / redo</span>
 <span><kbd>Ctrl</kbd>+<kbd>D</kbd></span><span>Duplicate the
@@ -226,9 +227,9 @@ editor)</span>
 one below that, and round to the top again</span>
 <span><kbd>Shift</kbd>/<kbd>Ctrl</kbd>+click</span>
 <span>Add an object to the selection, or take it out</span>
-<span>Double-click a group / <kbd>Esc</kbd></span>
-<span>Step inside it to pick one of its objects / step back out, the
-whole group still selected</span>
+<span>Click a group in Layers</span>
+<span>Select all its objects, to move them together. On the slide, a click
+picks one of them</span>
 <span><kbd>Ctrl</kbd>+<kbd>B</kbd> <kbd>I</kbd> <kbd>U</kbd></span>
 <span>Bold, italic, underline &mdash; the selected words, or the whole
 selected box</span>
@@ -534,8 +535,8 @@ they mean: <code>#</code> and a space is Heading 1, <code>##</code> and
 <code>###</code> the two under it, and <code>&gt;</code> a quotation, as
 <code>-</code> is a bullet and <code>1.</code> a number.</li>
 <li><b>Crop</b> an image <i>or</i> a notebook cell (figure, markdown or code)
-to a shape; <b>group</b> items (shift-click, then Ctrl+G) so they move as
-one; animate an item so it appears on click
+to a shape; <b>group</b> items (shift-click, then Ctrl+G), and a click on
+the group in Layers selects them all, to move together; animate an item so it appears on click
 (<b><i data-ic="play"></i> Animation panel</b>, on the Animation tab); and
 switch on
 <b>slide numbers</b> from <i>Design &rsaquo; Header &amp; footer &rsaquo; Page
@@ -654,7 +655,8 @@ can borrow it too, by the presentation&rsquo;s name under <b>Add
 animations</b>. In the slide sorter, pick slides and press
 <b>Animate</b>. One Ctrl+Z undoes it.</li>
 <li><b>Text effects.</b> With a text box selected, <i>Text box &rsaquo;
-Effects &#9662;</i> has character spacing (very tight to very loose, or a number), and
+Text effects &#9662;</i> has character spacing (very tight to very loose, or
+a number), and
 the words&rsquo; own outline, shadow and glow, each with a colour and numbers
 of its own. Highlight some words first and the effects are those
 words&rsquo; alone; the panel says which. A .pptx has them as
@@ -1484,8 +1486,8 @@ each with what the text spells it out as: &ldquo;sea surface temperature
 (SST)&rdquo; or &ldquo;SST (sea surface temperature)&rdquo;. Press
 <b>Abbreviations</b> again to bring the list up to date. An abbreviation the
 text never spells out is listed on its own: type what it stands for beside
-it. The words beside an abbreviation stay as you leave them, so a line can
-be put right by hand. A Word file has the list in two columns.</li>
+it. The words beside an abbreviation stay as you leave them, and so does a
+line you type yourself. A Word file has the list in two columns.</li>
 <li><b>Values: write it once.</b> A number or a few words the logbook says in
 several places (a sample size, a date, the name of a site) can be written
 once. Highlight the words, press <i>References &rsaquo; Values</i>, give them a
@@ -1537,8 +1539,9 @@ tick <b>Pattern</b> and the words to find are a regular expression:
 of kilometres, and <code>^</code> and <code>$</code> are the start and the
 end of a paragraph. In <i>Replace with</i>, <code>$1</code> is what the first
 brackets found. A match never runs from one paragraph into the next.</li>
-<li><b>Proofread.</b> <i>Review &rsaquo; Proofread</i> reads the whole logbook
-and lists what it found: notes to yourself still in the text (TODO, ???), a
+<li><b>Proofread.</b> <i>Review &rsaquo; Proofread</i> reads the text of the
+whole logbook (not its captions or footnotes) and lists what it found: notes
+to yourself still in the text (TODO, ???), a
 word twice in a row, a term written two ways (data set and dataset, colour and
 color, Fig. 3 and Figure 4, 5 km and 5km), an abbreviation never spelled out
 or spelled out twice, long sentences, wordy phrases and vague words. The words
@@ -1605,9 +1608,9 @@ original is left as it is) or <b>Move into project</b> (the original goes,
 and only the project's copy is left). <b>Insert &rsaquo;
 Project image</b> puts one of the project's pictures on the slide, linked
 to its file. <b>All images</b> lists each picture, its size, where it is used,
-its path, and <b>Refresh</b>. In a project, <b>Image</b> opens the
-project's pictures too (<b>This computer only</b> keeps a picture in the
-presentation alone). <b>Copy</b> on a picture of the project &mdash; in that
+its path, and <b>Refresh</b>. In a project, under <b>Image</b>,
+<b>From files</b> shows the project's pictures and <b>From computer</b> keeps
+a new picture in its images folder. <b>Copy</b> on a picture of the project &mdash; in that
 picker, on All images, or on the picture's right-click in the list &mdash;
 and <b>Ctrl+V</b> in any file of the project puts the picture on the slide
 linked to the same file, so the picture is kept once in the project; a
@@ -1947,7 +1950,7 @@ everything wearing it changes, because nothing kept a copy. A style set
 can bring its own palette with it, and a <b>colour theme</b>
 (<i>Text &rsaquo; Style sets &rsaquo; Colour themes</i>) is exactly
 that. Untick
-<i>Change the slide background too</i> above the themes to keep the
+<i>Change the background too</i> above the themes to keep the
 background your slides have and take only the theme's other colours.</li>
 <li><b>A brand kit.</b> <i>Design &rsaquo;</i> <i data-ic="brandkit"></i>
 <i>Brand kit</i> is named colours, fonts with what stands in for each where
@@ -1997,8 +2000,8 @@ you from one presentation to the next. <i>Put the ribbon back to
 normal</i> undoes the lot.</li>
 <li><b>History of this object</b> (right-click it) lists every state it
 has been through that undo still remembers, newest first, each saying
-what changed &mdash; moved, resized, colour, typeface. <b>Put it back to
-this</b> writes that state onto the object as it stands now: it is an
+what changed &mdash; moved, resized, colour, typeface. <b>Revert</b>
+writes that state onto the object as it stands now: it is an
 ordinary edit, so <kbd>Ctrl+Z</kbd> undoes the putting-back itself and
 nothing else on the page moves.</li>
 <li><b><i data-ic="align"></i> Tidy page</b> on <i>Design</i> is the

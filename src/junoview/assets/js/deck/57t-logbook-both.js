@@ -28,7 +28,7 @@
      puts the gaps back as they were with the words they were for.
      A paragraph holding a gap is set ragged (left-aligned) while it does:
      a centred or justified line would move its gap away from the picture.
-     A table row or a picture's own line is not split. */
+     A table row or a picture's own line is not split: it goes on below. */
   var LB_GAP_EPS=0.75;            /* px: a gap within this is already right */
   /* the gaps' own steps in the box's undo: into the open step, or the
      last one (see above); nothing to undo before them, nothing kept */
@@ -121,28 +121,42 @@
       if(!st.moved) return;
     }
   }
-  /* A picture's own line is not split: one that would sit across a band
-     goes on below it, as it would below a Top and bottom picture, and is
-     not drawn over the picture beside the words. The room is a margin on
-     the line (drawing, like a gap: the model reads a paragraph's
-     attributes by name, never its style). `bands` empty clears them. */
+  /* A picture's own line is not split, nor is a table's row: one that
+     would sit across a band goes on below it, as it would below a Top and
+     bottom picture, and the two are not drawn over each other. Rows that
+     share a cell go together. The room is a margin on the line (drawing,
+     like a gap: the model reads a paragraph's attributes by name, never
+     its style). `bands` empty clears them. */
   function lbGapObjLines(tx,c,bands,f,st){
-    $$('p[data-obj]',tx).forEach(function(p){
-      var was=p.__lbBandM||0;
-      var pr=lbGapBox(p.getBoundingClientRect(),f);
-      var t0=pr.t-was,h=pr.b-pr.t,t=t0;
-      var got=bands.length?lbObjFind(p.getAttribute('data-obj'),c.key):null;
-      if(got){
-        var w=Math.min(c.bw,(got.a.w||20)/100*c.W);
-        var al=p.getAttribute('data-al')||'';
-        var l=pr.l+Math.max(0,al==='c'?(c.bw-w)/2:al==='r'?(c.bw-w):0);
-        bands.forEach(function(B){
-          if(l<B.r-0.5&&l+w>B.l+0.5&&t<B.b-0.5&&t+h>B.t+0.5) t=B.b;});
+    var ps=$$('p[data-obj],p[data-tbl]',tx);
+    function box(p){return lbGapBox(p.getBoundingClientRect(),f);}
+    ps.forEach(function(p,i){
+      var was=p.__lbBandM||0,row=p.hasAttribute('data-tbl'),last=i,l=0,w=0,
+        held=row&&i>0&&ps[i-1].__tj===true&&ps[i-1].nextElementSibling===p;
+      /* Measured without the room it was given: a line the page's foot
+         sent on to the next page is not at its place plus the room. */
+      if(was) p.style.setProperty('margin-top','');
+      var pr=box(p),t0=pr.t,h=pr.b-pr.t,t=t0;
+      if(bands.length&&row&&!held&&!p.hasAttribute('data-rsp')){
+        while(ps[last].__tj===true&&ps[last+1]) last++;
+        if(last>i) h=box(ps[last]).b-pr.t;
+        l=pr.l;w=pr.r-pr.l;
+      } else if(bands.length&&!row){
+        var got=lbObjFind(p.getAttribute('data-obj'),c.key);
+        if(got){
+          w=Math.min(c.bw,(got.a.w||20)/100*c.W);
+          var al=p.getAttribute('data-al')||'';
+          l=pr.l+Math.max(0,al==='c'?(c.bw-w)/2:al==='r'?(c.bw-w):0);
+        }
       }
+      if(w) bands.forEach(function(B){
+        if(l<B.r-0.5&&l+w>B.l+0.5&&t<B.b-0.5&&t+h>B.t+0.5) t=B.b;});
       var m=Math.round((t-t0)*100)/100;
-      if(Math.abs(m-was)<0.5) return;
-      if(m>0) p.style.setProperty('margin-top',m+'px','important');
-      else p.style.setProperty('margin-top','');
+      if(Math.abs(m-was)<0.5) m=was;
+      /* (over the room a table's first row has anyway) */
+      if(m>0) p.style.setProperty('margin-top',
+        m+(parseFloat(getComputedStyle(p).marginTop)||0)+'px','important');
+      if(m===was) return;
       p.__lbBandM=m>0?m:0;
       st.moved++;
     });
@@ -275,7 +289,8 @@
     if(!c||!tx||!d2.isConnected) return;
     var both=d2._lbBoth||[];
     if(!both.length){
-      var bm=$$('p[data-obj]',tx).some(function(p){return p.__lbBandM;});
+      var bm=$$('p[data-obj],p[data-tbl]',tx).some(function(p){
+        return p.__lbBandM;});
       if(bm||tx.querySelector('lb-gap,p[data-gapp]')) lbGapQuiet(tx,function(){
         var f=lbGapFrame(tx,c);
         if(f) lbGapObjLines(tx,c,[],f,{moved:0});

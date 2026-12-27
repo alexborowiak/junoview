@@ -75,6 +75,8 @@
       if(!s.classList.contains('lb-enref')) s.classList.add('lb-enref');
       s.classList.toggle('lb-enown',own);
       var t=own?(n?'Endnote '+lab+'. Double-click to go back to its mark'
+        :lbVerHtml().indexOf('data-en="'+id+'"')>=0
+          ?'Its mark is in another version of a page'
         :'Its mark was deleted: the next Insert endnote clears this note away')
         :'Endnote '+lab+'. Double-click to go to its note';
       if(s.title!==t) s.title=t;
@@ -125,20 +127,24 @@
     var head=ps.filter(function(p){return p.getAttribute('data-st')==='enh';})[0]||null;
     var note=null;
     edOp(t2,function(){
-      /* notes whose mark has gone, cleared away */
+      /* notes whose mark has gone, cleared away (one in a version of a page
+         that is not on show has not) */
+      var waits=lbVerHtml();
       ps.forEach(function(p){
         if(!lbEnIsNote(p.getAttribute('data-st')||'')) return;
         var m=p.querySelector('sup[data-en]'),k=m&&m.getAttribute('data-en');
-        if(!k||!map[k]) p.remove();
+        if(!k||(!map[k]&&waits.indexOf('data-en="'+k+'"')<0)) p.remove();
       });
       if(!head){
         head=document.createElement('p');
         head.setAttribute('data-st','enh');
         head.textContent='Notes';
+        if(lbTrackOn()) head.setAttribute('data-rc',lbTrkStamp('i'));
         t2.appendChild(head);
       }
       note=document.createElement('p');
       note.setAttribute('data-st','en');
+      if(lbTrackOn()) note.setAttribute('data-rc',lbTrkStamp('i'));
       var mk=document.createElement('sup');
       mk.setAttribute('data-en',id);
       mk.setAttribute('contenteditable','false');

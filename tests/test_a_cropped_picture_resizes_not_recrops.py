@@ -15,8 +15,11 @@ def test_a_corner_or_the_switch_holds_a_pictures_shape(out):
     # not a box of words, whose shape is its words'
     assert "var atCorner=!axisX&&!axisY&&!autoTall(a)&&a.k!=='table';" \
         in rs
-    # a picture stretches only when the drag was a free one
-    assert "if(movedAny&&picFree&&wentFree) a.stretch=1;" in rs
+    # a picture stretches only when the drag was a free one, and went
+    # somewhere
+    end = rs.split("    function mu(){")[1]
+    assert end.index("if(!movedAny){histAdoptIds();return;}") \
+        < end.index("if(picFree&&wentFree) a.stretch=1;")
     assert "figRatio" not in rs and "cropHold" not in rs
 
 

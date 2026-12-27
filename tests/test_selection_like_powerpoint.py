@@ -61,4 +61,5 @@ def test_the_help_lists_the_gestures():
     html = assets.load("html/help.html")
     assert "<span>Click again</span>" in html
     assert "<span><kbd>Shift</kbd>/<kbd>Ctrl</kbd>+click</span>" in html
-    assert "Double-click a group / <kbd>Esc</kbd>" in html
+    # a group is one row of Layers; on the slide its objects stay apart
+    assert "<span>Click a group in Layers</span>" in html

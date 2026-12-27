@@ -299,7 +299,7 @@ def test_the_app_sends_it_to_the_server_and_the_browser_explains(out):
     help_ = out.split("  function pptxProtectedHelp(app){")[1] \
         .split("\n  }\n")[0]
     assert "Trusted Locations" in help_ and "Unblock" in help_
-    save = out.split("  function pptxBuildAndSave(orig){")[1] \
+    save = out.split("  function pptxSave(spec,note,fitted,pg){")[1] \
         .split("\n  }\n")[0]
     assert "    pptxDeliver(out.blob,fname,msg);" in save
     assert "a.download=" not in save

@@ -75,7 +75,8 @@ def test_the_doors_are_beside_the_exports_they_stand_with():
 
 def _pdf(pages, title):
     fns = "\n".join(lift_fn(DECK, f) for f in
-                    ("pdfNum", "pdfHex16", "pdfDate", "pdfBytes"))
+                    ("pdfNum", "pdfHex16", "pdfDate", "pdfAnnots",
+                     "pdfBytes"))
     return base64.b64decode(_run(
         fns + "\nconst pages=" + json.dumps(pages)
         + ".map(p=>Object.assign(p,{jpg:new Uint8Array(p.jpg)}));\n"
@@ -129,6 +130,21 @@ def test_the_pdf_is_a_file_a_reader_can_walk():
         assert im[s + len(jpg):].startswith(b"\nendstream")
         draw = f"q {w} 0 0 {h} 0 0 cm /Im0 Do Q".encode()
         assert b"/Length %d >>\nstream\n" % len(draw) + draw in obj(page + 2)
+
+
+def test_a_link_is_an_area_of_its_page():
+    page = {"w": 960, "h": 540, "iw": 2, "ih": 1, "jpg": [1, 2]}
+    area = {"x": 96, "y": 54, "w": 192, "h": 108}
+    b = _pdf([dict(page, links=[
+        dict(area, uri="https://example.org/a(1)\\b"), dict(area, page=1)]),
+        dict(page, w=595, h=842)], "t")
+    first = b[b.index(b"\n4 0 obj"):b.index(b"\n5 0 obj")].decode()
+    assert first.count("/Subtype /Link /Rect [96 378 288 486]") == 2
+    assert r"/A << /S /URI /URI (https://example.org/a\(1\)\\b) >>" in first
+    # to the head of the other page, at the size the reader has it
+    assert "/Dest [7 0 R /XYZ 0 842 null]" in first
+    # a page with no links has no list of them
+    assert b.count(b"/Annots") == 1
 
 
 def _ebml(eid: bytes, body: bytes, size: bytes | None = None) -> bytes:

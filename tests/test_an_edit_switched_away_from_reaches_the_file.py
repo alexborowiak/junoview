@@ -28,7 +28,7 @@ from helpers_js import js_engine, lift_fn, lift_var
 FNS = ("deckLeaving", "deckArriving", "fileOwe", "fileOwedSoon",
        "fileOwedWrite", "fileDropFresh", "owedElsewhere", "unsavedWhere",
        "deckUnsavedWhere", "textSum", "fileNoted", "fileTheirs",
-       "fileElsewhere",
+       "fileAsLeft", "fileDeckOf", "fileElsewhere",
        "stillSaved", "projectSaved", "cpsColStored", "cpsColItemsSig",
        "cpsColPaid", "cpsColSoon", "cpsColIdle", "cpsColCopiesSoon",
        "cpsLeaving", "cpsColOwedName", "cpsColWrite", "cpsColsInto",
@@ -66,6 +66,7 @@ function renderPresTabs(){}
 function docToastOnce(){}
 function toast(){}
 function adoptUnknownPresentations(){}
+function projCopyOf(){}
 function deckEdited(){return !!(pres&&editedDecks[pres.name]);}
 function deckMeta(n){return meta[n]||{};}
 function deckMetaSet(n,p){meta[n]=Object.assign(meta[n]||{},p);}

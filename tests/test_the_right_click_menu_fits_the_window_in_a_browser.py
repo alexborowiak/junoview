@@ -84,3 +84,36 @@ def test_the_menu_is_whole_and_on_screen(open_deck, height):
         if opened:
             pg.wait_for_timeout(300)
             whole_and_on_screen(pg.evaluate(MEAS))
+
+
+ENDS = """(()=>{const out=[];
+ for(const g of document.querySelectorAll('#canvas-menu,#canvas-menu .cm-more')){
+  const rows=new Map(), edge=g.getBoundingClientRect().left+g.clientLeft
+    +g.clientWidth-parseFloat(getComputedStyle(g).paddingRight);
+  for(const k of g.children){
+   if(k.matches('.hd-lab,.cm-more')||!k.offsetHeight) continue;
+   const r=k.getBoundingClientRect(), t=Math.round(r.top);
+   if(!rows.has(t)||rows.get(t).right<r.right)
+    rows.set(t,{right:r.right,words:k.textContent.trim()});
+   if(k.scrollWidth>k.clientWidth+1) out.push(['cut',k.textContent.trim()]);
+  }
+  for(const q of rows.values())
+   if(Math.abs(q.right-edge)>1.5) out.push([q.words,q.right-edge]);
+ }
+ return out;})()"""
+
+
+@pytest.mark.parametrize("width", [1300, 390])
+def test_every_row_ends_level_behind_more_too(open_deck, width):
+    pg = open_deck(DECK)
+    pg.set_viewport_size({"width": width, "height": 820})
+    pg.wait_for_timeout(500)
+    for name, (sel, fy) in WHAT.items():
+        pg.evaluate("(()=>{const m=document.getElementById('canvas-menu');"
+                    "if(m)m.remove();})()")
+        right_click(pg, sel, fy)
+        assert pg.evaluate("(()=>{const b=document.querySelector("
+                           "'#canvas-menu .cm-moret');"
+                           "if(b)b.click();return !!b;})()"), name
+        pg.wait_for_timeout(200)
+        assert pg.evaluate(ENDS) == [], name

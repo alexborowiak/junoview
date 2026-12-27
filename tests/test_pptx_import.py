@@ -616,7 +616,8 @@ var SW_REF_H=720;
 function chartPalette(){return CHART_PALETTE;}
 """
 _FNS = ("pptFontId", "pptPagePreset", "pptEsc", "pptRunHtml",
-        "pptMaths", "pptTextAnnot", "pptSw", "pptAnnot", "specToPres",
+        "pptMaths", "pptTextAnnot", "pptSw", "pptCropped", "pptAnnot",
+        "specToPres",
         "pptCodeOf",
         # a box is its paragraphs, each with its level and marker
         "listKind", "listIsOrdered", "paraNew", "paraRing", "paraBaseKind",
@@ -636,7 +637,9 @@ _FNS = ("pptFontId", "pptPagePreset", "pptEsc", "pptRunHtml",
         # a picture or a pattern as a fill, a picture's filters
         "fpNorm", "pfxTidy",
         # a shape with an outline of its own, a group's name
-        "pptRings", "shbRingsNorm", "grpMeta")
+        "pptRings", "shbRingsNorm", "grpMeta",
+        # bullets with clicks of their own
+        "pptParts", "pptPartsTidy")
 _VARS = ("LIST_KINDS", "PARA_LVL_MAX", "PARA_RINGS", "PARA_LC", "PPT_LH",
          "PARA_PF",
          "PAGE_OWN", "PAGE_OWN_MIN", "PAGE_OWN_MAX", "CHART_GALLERY",
@@ -790,7 +793,9 @@ def test_every_other_kind_maps_onto_the_deck_model():
     assert line["tail"] == "oval" and line["hsz"] == "sm"
     assert line["curve"] == 1 and line["style"] == "lgdash"
     assert img["k"] == "image" and img["alt"] == "pic" and img["op"] == 0.5
-    assert img["crop"] == {"l": 1, "t": 2, "r": 3, "b": 4}
+    # its box is what is seen of it, a window onto the picture
+    assert img["win"] == {"x": 1, "y": 2, "w": 96, "h": 94}
+    assert [img[f] for f in "xywh"] == [1, 1, 2, 2] and "crop" not in img
     assert tbl["k"] == "table" and tbl["thead"] == 1 and tbl["cols"] == [30, 70]
     assert tbl["color"] == "#eeeeee" and tbl["size"] == 1.5
     assert chart["k"] == "chart" and chart["ct"] == "pie"

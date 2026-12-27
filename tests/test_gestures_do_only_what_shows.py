@@ -347,7 +347,8 @@ console.log(JSON.stringify(bad));
 """
     # selRects reads a turned box's own box and outline, and counts a
     # line, which has its points to measure
-    r = _run(_deck(), ["annotMeasured", "annotRectPct", "annotBoxPct",
+    r = _run(_deck(), ["annotMeasured", "lineDrawn", "annotRectPct",
+                       "annotBoxPct",
                        "turnOf", "turnedBounds", "selRectIdxs", "selRects",
                        "selRectCount"], setup,
              body)

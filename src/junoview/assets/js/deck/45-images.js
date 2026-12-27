@@ -316,8 +316,9 @@
   /* ---- All images ----
      Every picture and figure across the deck in one list: the slide, the
      kind, where it came from (a picture's file, a figure's notebook), and
-     its lock, toggled from the row. Rendered on open and on the reload
-     button, never from markDirty, because the survey walks every slide. */
+     its lock, toggled from the row. The full-screen list is rendered on
+     open, never from markDirty, because that survey walks every slide; the
+     pane lists one slide and follows its edits (imgPaneKeep). */
   /* one slide's pictures and figures, in slide order */
   function imgSurvey(si){
     var s=pres.slides[si],rows=[];
@@ -593,11 +594,25 @@
     });
     return row;
   }
+  /* The rows name their objects by place, so after an edit the pane is
+     drawn again if its list is no longer the slide's. */
+  var imgPaneSig='';
+  function imgPaneSigOf(rows){
+    return JSON.stringify([cur,rows.map(function(r){
+      return [r.ai,r.a.oid,r.fi,r.kind,r.ref,r.from,r.pic,lockMode(r.a),
+        String(r.a.src||'').length,!!(r.ref&&refIsLive(r.ref))];})]);
+  }
+  function imgPaneKeep(){
+    var p=$('#imgpane');
+    if(p&&!p.hidden&&imgPaneSigOf(imgSurvey(cur))!==imgPaneSig)
+      renderImgPane();
+  }
   /* The pane lists this slide's images only. */
   function renderImgPane(){
     var list=$('#imgpane-list'); if(!list) return;
     list.innerHTML='';
     var rows=imgSurvey(cur);
+    imgPaneSig=imgPaneSigOf(rows);
     if(!rows.length){
       list.innerHTML='<div class="selpane-empty">None on this '
         +(isStarboard()?'board':'slide')+'.</div>';
@@ -763,7 +778,9 @@
     if(on){
       if(picState(a)==='link') return Promise.resolve(true);
       a.src=addr;delete a.psrc;
-      if(a.okey){try{idbDel(a.okey);}catch(e){}delete a.okey;}
+      /* the original's bytes stay in the store: a duplicate names them
+         too, and undoing this puts the name back */
+      delete a.okey;
       markDirty();refresh();imgPaneRefresh();
       toast('Linked only. The picture will be missing when '+midElide(addr,40)
         +' is offline',9000);
@@ -780,26 +797,71 @@
       return ok;
     });
   }
+  /* ---- Where a picture on its way goes ----
+     A web address or a large clip takes seconds to read, and by then
+     another slide or file may be open. The slide is noted when the picture
+     is asked for, with the empty frame that asked, if one did. */
+  function placeAsk(){
+    ensureSids();
+    var s=pres.slides[cur],f=objInto>=0&&s?(s.annots||[])[objInto]:null;
+    objInto=-1;
+    return {p:pres,deck:pres.name,nm:nameOnScreen(),sid:s?s.sid:'',
+      f:f?f.oid:''};
+  }
+  /* that slide as it is now: null when it is gone, or its file is not the
+     one open. The pages of a logbook move as it is written. */
+  function placeSlide(ask){
+    if(!ask) return pres.slides[cur]||null;
+    if(!pres||(pres!==ask.p&&pres.name!==ask.deck)) return null;
+    return (pres.slides||[]).filter(function(s){return s.sid===ask.sid;})[0]
+      ||(isLogbook()&&pres.slides[cur])||null;
+  }
+  function placeFrame(ask,s){
+    return ask.f&&(s.annots||[]).filter(function(a){
+      return a&&a.oid===ask.f&&a.k==='cell'&&!a.ref;})[0]||null;
+  }
+  /* Said once it has arrived: `words` for the slide on screen, else which
+     slide has it, or why none does. `a`: what was placed. */
+  function placeSaid(ask,a,what,words,ms){
+    var s=a?placeSlide(ask):null;
+    if(!s) toast(what+' was not placed: '+(pres&&(pres===ask.p
+      ||pres.name===ask.deck)?'the slide was deleted'
+      :'\u201c'+ask.nm+'\u201d is not open'),8000);
+    else if(s!==pres.slides[cur]) toast(what+' is on '
+      +(isLogbook()?'page ':'slide ')+slideNo(pres.slides.indexOf(s)),7000);
+    else if(words) toast(words,ms);
+  }
+  /* height over width of a loaded picture, 0 when it has no size */
+  function picShape(im){
+    return im&&im.naturalWidth?im.naturalHeight/im.naturalWidth:0;}
   function placeFromAddress(addr){
     var isUrl=/^https?:\/\//i.test(addr);
     if(isUrl){
       /* read and kept, with the address beside it; only a site that
          refuses the read leaves a link, and that is reported */
+      var ask=placeAsk();
       toast('Reading '+midElide(addr,40)+'\u2026');
       fetchDataUrl(addr).then(function(full){
-        return shrinkDataUrl(full).then(function(small){
-          placeImage(small,0,null,full!==small?full:null);
-          var s=pres.slides[cur],a=s&&(s.annots||[])[selAnnot];
-          /* the address lands after placeImage selected the picture,
-             so the Object tab is re-judged with it */
-          if(a&&a.k==='image'){a.psrc=addr;markDirty();showFmt();}
-          toast('Saved in this file. Refresh reads it again from '
-            +midElide(addr,40));
-          imgPaneRefresh();
+        return picSmallLoad(full).then(function(im){
+          if(!im) throw new Error('not a picture');
+          return shrinkDataUrl(full).then(function(small){
+            placeSaid(ask,placeImage(small,picShape(im),{psrc:addr},
+              full!==small?full:null,ask),'The picture',
+              'Saved in this file. Refresh reads it again from '
+              +midElide(addr,40));
+            imgPaneRefresh();
+          });
         });
       }).catch(function(){
-        placeImage(addr,0);
-        toast('Placed as a link to '+midElide(addr,40),9000);
+        /* a page may be refused what a picture tag is given, so the
+           address is tried as a picture: only one that loads is linked */
+        return picSmallLoad(addr).then(function(im){
+          if(!im){
+            toast('No picture could be read from '+midElide(addr,40),8000);
+            return;}
+          placeSaid(ask,placeImage(addr,picShape(im),null,null,ask),
+            'The picture','Placed as a link to '+midElide(addr,40),9000);
+        });
       });
       return;
     }
@@ -808,21 +870,18 @@
       placeImage(addr,0);
       return;
     }
+    var ask2=placeAsk();
     toast('Reading '+addr+'\u2026');
     APP.api('/api/readimage',{path:addr}).then(function(r){
       if(!r||!r.src) throw new Error('no picture came back');
-      return shrinkDataUrl(r.src).then(function(small){
-        placeImage(small,0,null,r.src!==small?r.src:null);
-        /* the address rides on the annotation, so the row can show it
-           and Refresh can go back to it */
-        var s=pres.slides[cur],a=s&&(s.annots||[])[selAnnot];
-        if(a&&a.k==='image'){
-          a.psrc=addr;
-          if(r.path) a.ppath=r.path;
-          if(r.name) a.fname=r.name;
-          markDirty();showFmt();   /* the tab sees the address */
-        }
-        toast('Saved in this file. Refresh reads it again from '
+      return Promise.all([shrinkDataUrl(r.src),picSmallLoad(r.src)])
+        .then(function(got){
+        /* the address rides on the picture, so the row can show it and
+           Refresh can go back to it */
+        placeSaid(ask2,placeImage(got[0],picShape(got[1]),
+          {psrc:addr,ppath:r.path||'',name:r.name||''},
+          r.src!==got[0]?r.src:null,ask2),'The picture',
+          'Saved in this file. Refresh reads it again from '
           +(r.name||addr));
         imgPaneRefresh();
       });
@@ -848,17 +907,20 @@
       slotFit(into,slotRect,s);
     }
   }
-  function placeImage(src,ar,link,full){
-    var s=pres.slides[cur]; if(!s) return;
-    var l=stage.querySelector('.annot-layer');
+  /* `ask`: where it was asked for (placeAsk), else the slide on screen.
+     Returns the picture placed, null with nowhere to put it. */
+  function placeImage(src,ar,link,full,ask){
+    var s=placeSlide(ask); if(!s) return null;
+    var here=s===pres.slides[cur],pg=pageOf(s).mm;
+    var l=here?stage.querySelector('.annot-layer'):null;
     var lr=l?l.getBoundingClientRect():null;
     /* Into a frame, when one asked for this picture: an object frame
        waiting on a source is filled in place and keeps its rect, rather
        than the picture landing centred at a size of its own. objInto is
        cleared by takeObjInto either way. */
-    var into=takeObjInto();
+    var into=ask?placeFrame(ask,s):takeObjInto();
     if(!into&&!(link&&link.kp)){
-      into=panelWaiting('picture');
+      into=panelWaiting('picture',s);
       /* the picture's own shape, as large as the panel holds */
       if(into&&!into.want) into.want='picture';
     }
@@ -870,18 +932,21 @@
       if(link&&link.kp){into.kp=link.kp;into.fname=link.name||'';}
       /* the label given before it was placed comes with it */
       if(link&&link.pf&&typeof refPfLabelTake==='function') refPfLabelTake(into);
+      placeSource(into,link);
       if(full&&full!==src) keepOriginal(into,full);
       markDirty();
+      if(!here){renderFilm();return into;}
       setTool('select');
       if(l){renderAnnots(l,s);
         selectAnnot(l,(s.annots||[]).indexOf(into));}
-      return;
+      return into;
     }
     var w=40,h=32;
-    if(ar&&lr&&lr.height){h=w*(lr.width/lr.height)*ar;}
+    if(ar) h=w*(lr&&lr.height?lr.width/lr.height:pg[0]/pg[1])*ar;
     h=Math.max(8,Math.min(86,h));
     s.annots=s.annots||[];
-    var at=(typeof sbDropTake==='function'&&sbDropTake(w,h))||roomSpot(w,h);
+    var at=!here?{x:50-w/2,y:Math.max(2,50-h/2),w:w,h:h}
+      :(typeof sbDropTake==='function'&&sbDropTake(w,h))||roomSpot(w,h);
     var img={k:'image',x:at.x,y:at.y,w:at.w,h:at.h,src:src};
     /* the link, when the browser gave us a real handle to keep */
     if(link&&link.key){img.fkey=link.key;img.fname=link.name||'';}
@@ -889,14 +954,25 @@
     if(link&&link.kp){img.kp=link.kp;img.fname=link.name||'';}
     /* the label given before it was placed comes with it */
     if(link&&link.pf&&typeof refPfLabelTake==='function') refPfLabelTake(img);
+    placeSource(img,link);
     s.annots.push(img);
     /* only when it really is bigger: otherwise the display copy is the
        original and a second copy of it would be pure waste */
     if(full&&full!==src) keepOriginal(img,full);
     markDirty();
-    setTool('select');
-    if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
-    picSmallNew(img);
+    if(here){
+      setTool('select');
+      if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
+    } else renderFilm();
+    picSmallNew(img,s);
+    return img;
+  }
+  /* the address a picture was read from, on it before the undo step */
+  function placeSource(a,link){
+    if(!link||!link.psrc) return;
+    a.psrc=link.psrc;
+    if(link.ppath) a.ppath=link.ppath;
+    if(link.name) a.fname=link.name;
   }
   /* ---- The frames pane ----
      A flip book is a little deck inside a slide, so its frames are listed
@@ -1217,13 +1293,19 @@
     });
     return hit;
   }
+  /* a page's picture between the book and an object of its own, with its
+     original and the project's file it is */
+  function flipPicTake(to,from){
+    ['src','okey','pf'].forEach(function(k){
+      if(from[k]) to[k]=from[k];});
+  }
   function flipUnlink(a,i){
     var s=pres.slides[cur]; if(!s||!a) return null;
     var fr=flipFrames(a).slice(),f=fr[i];
     if(!f||f.own) return null;
     if(!a.fid) a.fid=flipId();
     var o={x:a.x,y:a.y,w:a.w||40,h:a.h||32,fb:a.fid,fbf:i,fbm:'only'};
-    if(f.src){o.k='image';o.src=f.src;if(f.okey) o.okey=f.okey;}
+    if(f.src){o.k='image';flipPicTake(o,f);}
     else if(f.ref){
       o.k='cell';o.ref=f.ref;
       if(f.part) o.part=f.part;
@@ -1273,7 +1355,7 @@
     var o=flipOwnObj(s,a,i);
     if(!o){toast('Its object is no longer on this slide');return false;}
     var back={};
-    if(o.k==='image'){back.src=o.src;if(o.okey) back.okey=o.okey;}
+    if(o.k==='image') flipPicTake(back,o);
     else {
       back.ref=o.ref;
       if(o.part) back.part=o.part;
@@ -1526,10 +1608,10 @@
   /* The empty panel something new goes into when no frame asked for it:
      the one selected, or else the first of the slide's layout that has
      room for `kind`. A brand kit's logo is not put in one. */
-  function panelWaiting(kind){
-    var s=pres.slides[cur],an=(s&&s.annots)||[];
+  function panelWaiting(kind,sl){
+    var s=sl||pres.slides[cur],an=(s&&s.annots)||[];
     function ok(a){return !!a&&a.k==='cell'&&!a.ref&&!a.hide;}
-    var on=typeof selAnnot==='number'?an[selAnnot]:null;
+    var on=s===pres.slides[cur]&&typeof selAnnot==='number'?an[selAnnot]:null;
     if(ok(on)) return on;
     return an.filter(function(a){
       return ok(a)&&a.slot&&(!a.want||a.want===kind);})[0]||null;
@@ -1663,9 +1745,13 @@
     if(e) e.stopPropagation();
     picSrcOpen(etImage);
   });
-  /* a picture from this computer, kept in the presentation */
+  /* A picture from this computer, kept in the presentation. The frame that
+     asked, if one did, is noted first, so a file window closed with Cancel
+     leaves none waiting. */
+  var imgAsk=null;
   function imgPickComputer(){
     if(!imgFile) return;
+    var ask=imgAsk=placeAsk();
     /* showOpenFilePicker returns a handle, which lets the picture be
        re-read from disk later; the <input> only gives the bytes. It is
        tried first, and the input is the fallback. */
@@ -1683,26 +1769,32 @@
             return readAsDataURL(f).then(function(src){
               var probe=new Image();
               probe.onload=function(){
-                placeImage(shrinkImage(probe,src,IMG_VIEW_EDGE),
+                placeSaid(ask,placeImage(shrinkImage(probe,src,IMG_VIEW_EDGE),
                   (probe.naturalHeight||3)/(probe.naturalWidth||4),
-                  {key:key,name:h.name||f.name||''},src);};
+                  {key:key,name:h.name||f.name||''},src,ask),'The picture');};
               probe.onerror=function(){
-                placeImage(src,0,{key:key,name:h.name||''});};
+                placeImage(src,0,{key:key,name:h.name||''},null,ask);};
               probe.src=src;
             });
           });
-      }).catch(function(){});
+      }).catch(function(e){
+        if(e&&e.name==='AbortError') return;   /* Cancel */
+        toast('Could not read the picture: '+((e&&e.message)||e),7000);
+      });
   }
   if(imgFile) imgFile.addEventListener('change',function(){
-    var f=this.files&&this.files[0]; if(!f) return;
+    var f=this.files&&this.files[0],ask=imgAsk; imgAsk=null;
+    if(!f) return;
     var rd=new FileReader();
     rd.onload=function(){
       var src=rd.result;
       var probe=new Image();
       probe.onload=function(){
-        placeImage(shrinkImage(probe,src,IMG_VIEW_EDGE),
-          (probe.naturalHeight||3)/(probe.naturalWidth||4),null,src);};
-      probe.onerror=function(){placeImage(src,0);};
+        placeSaid(ask||placeAsk(),placeImage(
+          shrinkImage(probe,src,IMG_VIEW_EDGE),
+          (probe.naturalHeight||3)/(probe.naturalWidth||4),null,src,ask),
+          'The picture');};
+      probe.onerror=function(){placeImage(src,0,null,null,ask);};
       probe.src=src;
     };
     rd.readAsDataURL(f);
@@ -1711,6 +1803,8 @@
      absolute dropdown — so the Crop / Animate menus float with position:fixed,
      positioned under their button each time they open */
   function floatMenu(btn,menu){
+    menu._floatBtn=btn;menu._underRibbon=false;
+    if(floated.indexOf(menu)<0) floated.push(menu);
     /* A previous tall open may have left an inline clamp behind. Measure
        this opening from the menu's own CSS again. */
     menu.style.maxHeight='';menu.style.overflowY='';
@@ -1748,6 +1842,7 @@
   function floatBelowRibbon(menu){
     var rb=$('#edit-tools');
     if(!menu||!rb||!rb.getClientRects().length) return;
+    menu._underRibbon=true;
     var b=rb.getBoundingClientRect().bottom;
     if(menu.getBoundingClientRect().top>=b+4) return;
     menu.style.top=(b+4)+'px';
@@ -1756,6 +1851,36 @@
       menu.style.maxHeight=Math.max(120,Math.floor(room))+'px';
       menu.style.overflowY='auto';
     }
+  }
+  /* The window changes size with a menu open: the menu goes along with its
+     button, or keeps its place inside the window when it was opened at the
+     pointer or its button has been folded away. Two frames on, when the
+     ribbon has been fitted at the new width. */
+  var floated=[],floatsFrame=null;
+  function floatsSoon(){
+    if(floatsFrame!=null||!floated.length) return;
+    floatsFrame=requestAnimationFrame(function(){
+      floatsFrame=requestAnimationFrame(function(){
+        floatsFrame=null;floatsRefit();});
+    });
+  }
+  function floatsRefit(){
+    floated=floated.filter(function(m){return m.isConnected&&!m.hidden;});
+    floated.slice().forEach(function(m){
+      if(!m.getClientRects().length) return;
+      var b=m._floatBtn,low=m._underRibbon,at=m.scrollTop;
+      if(b&&b.getClientRects&&b.getClientRects().length){
+        floatMenu(b,m);
+        if(low) floatBelowRibbon(m);
+      } else {
+        var w=m.offsetWidth,vw=document.documentElement.clientWidth
+          ||window.innerWidth;
+        if(m.getBoundingClientRect().right>vw-8)
+          m.style.left=Math.max(8,vw-8-w)+'px';
+        menuFitUp(m);
+      }
+      m.scrollTop=at;
+    });
   }
   /* ---- The overlay owner ----
      At most one transient menu shows. Showing a second closes the first,
@@ -1936,6 +2061,7 @@
       if(e.target&&e.target.nodeType===1&&!document.contains(e.target)) return;
       overlayShut(overlayOutsideOf(e.target));
     });
+    window.addEventListener('resize',floatsSoon);
     pressBoot();
     /* Capture, and stopped there. An open menu is the innermost state, so
        Escape closes it and does nothing else; otherwise the ladder in
@@ -2236,8 +2362,9 @@
       nat:(im&&im.naturalWidth&&im.naturalHeight)
         ?[im.naturalWidth,im.naturalHeight]:null,
       ar:(lr&&lr.width&&lr.height)?lr.width/lr.height:0,
-      /* where undo stood: a whole trim, however many drags, is one step */
-      depth:undoStack.length,snap:histSnap};
+      /* where undo and redo stood: a whole trim, however many drags, is one
+         step, and one with nothing trimmed is none */
+      depth:undoStack.length,snap:histSnap,redo:redoStack.slice()};
     cropUnbake(a);
     cropOn.trim=JSON.stringify(a.crop||null);
   }
@@ -2265,7 +2392,21 @@
     if(none) histSnap=c.snap;
     else if(c.snap!==histSnap) undoStack.push(c.snap);
     redoStack.length=0;
+    if(none) redoStack.push.apply(redoStack,c.redo);
     updateUndoBtns();
+  }
+  /* Undo or Redo inside a trim: it goes on with the picture as it came
+     back, whole under its handles. Undone past its own start, or with the
+     picture gone, the trim is over. */
+  function cropAfterUndo(){
+    if(!cropMode||!cropOn) return;
+    var s=pres.slides[cur],a=typeof selAnnot==='number'&&s
+      ?(s.annots||[])[selAnnot]:null;
+    if(!a||a.k!=='image'||a.oid!==cropOn.a.oid
+       ||undoStack.length<cropOn.depth){
+      cropOn=null;cropMode=false;cropLook();return;}
+    cropOn.s=s;cropOn.a=a;
+    cropUnbake(a);
   }
   function cropRound(v){return Math.round(v*1e4)/1e4;}
   /* the window back into a whole-picture frame with insets over it */
@@ -2662,6 +2803,154 @@
     return !!(+c.t||+c.r||+c.b||+c.l
       ||(w&&(+w.x>0.01||+w.y>0.01||+w.w<99.99||+w.h<99.99)));
   }
+  /* A picture as its slide shows it: the part its crop keeps, with its
+     flips and corrections, for a place that has none of them of its own. A
+     promise of its data URL, '' for a picture shown whole and as it is. */
+  function picAsShown(a,s){
+    var cc=cropCss(a),fx=pfxCss(a),hv=pfxHeavy(a.pfx),w=a.win;
+    var src=String(picSrc(a,s)||'');
+    if(src.lastIndexOf('data:image/',0)!==0
+       ||!(cc||fx||hv||w||a.flipH||a.flipV)) return Promise.resolve('');
+    var pg=pageOf(s).mm,ar=(a.w||30)*pg[0]/((a.h||24)*pg[1]);
+    function box(x,y,wd,ht,fit){
+      return 'position:absolute;max-width:none;left:'+x+'%;top:'+y
+        +'%;width:'+wd+'%;height:'+ht+'%;object-fit:'+fit+';';}
+    return (hv?pfxDraw(src,a.pfx,pfxWide(a,s),true):Promise.resolve(src))
+      .then(function(pic){return spLoad(pic).then(function(im){
+        /* as many pixels as the part shown has */
+        var W=Math.max(1,Math.round(Math.min(4096,
+          (im.naturalWidth||1200)*(w?w.w/100:1))));
+        var H=Math.max(1,Math.round(W/ar));
+        var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+W
+          +'" height="'+H+'"><foreignObject width="'+W+'" height="'+H
+          +'"><div xmlns="http://www.w3.org/1999/xhtml" style="position:'
+          +'relative;width:'+W+'px;height:'+H+'px;overflow:hidden;transform:'
+          +'scale('+(a.flipH?-1:1)+','+(a.flipV?-1:1)+');'
+          +(cc&&w?'clip-path:'+cc+';':'')+'"><img src="'+esc(pic)+'" style="'
+          +(w?box(-(w.x||0)*100/w.w,-(w.y||0)*100/w.h,1e4/w.w,1e4/w.h,'fill')
+            :box(0,0,100,100,a.crop?'cover':a.stretch?'fill':'contain')
+              +(cc?'clip-path:'+cc+';':''))
+          +(fx?'filter:'+fx+';':'')+'"/></div></foreignObject></svg>';
+        return spLoad('data:image/svg+xml;charset=utf-8,'
+          +encodeURIComponent(svg)).then(function(sh){
+          return (sh.decode?sh.decode():Promise.resolve()).catch(function(){})
+            .then(function(){
+              var cv=document.createElement('canvas');
+              cv.width=W;cv.height=H;
+              cv.getContext('2d').drawImage(sh,0,0,W,H);
+              /* a photograph stays one, unless its outline leaves parts
+                 of it see-through */
+              return /^data:image\/jpe?g/i.test(src)&&!cc
+                ?picSmallEncode(cv,src):cv.toDataURL('image/png');
+            });
+        });
+      });});
+  }
+  /* ---- Which way up a photo is ----
+     A phone keeps a photo as its sensor saw it, with a note of the turn
+     that makes it upright (the EXIF orientation of a JPEG). A browser
+     follows the note. PowerPoint and Word do not: they show the picture
+     as it is kept, and turn its frame. So a photo with a note is drawn
+     upright before it leaves for either, and one that comes from Word
+     follows the turn of its frame (dxuPhoto). */
+  /* where a JPEG's bytes keep the note, {at, le, v}; null with none */
+  function exifNote(b){
+    if(!b||b[0]!==0xFF||b[1]!==0xD8) return null;
+    for(var i=2;i+12<b.length&&b[i]===0xFF;){
+      var t=b[i+1];
+      if(t===0xFF){i++;continue;}
+      if(t===0xDA||t===0xD9) return null;     /* the picture itself */
+      if(t===0xE1&&b[i+4]===0x45&&b[i+5]===0x78&&b[i+6]===0x69
+         &&b[i+7]===0x66) return exifNoteIn(b,i+10);
+      i+=2+((b[i+2]<<8)|b[i+3]);
+    }
+    return null;
+  }
+  function exifNoteIn(b,o){
+    var le=b[o]===0x49;
+    function n(p,c){
+      var v=0;
+      for(var k=0;k<c;k++) v=v*256+(b[p+(le?c-1-k:k)]||0);
+      return v;}
+    var d=o+n(o+4,4),many=n(d,2);
+    for(var j=0;j<many;j++){
+      var e=d+2+12*j;
+      if(e+12>b.length) return null;
+      if(n(e,2)===0x0112) return {at:e+8,le:le,v:n(e+8,2)};
+    }
+    return null;
+  }
+  /* the first bytes of the picture in a data address, null for no such */
+  function picHead(src,many){
+    var m=/^data:image\/[^,;]*;base64,/i.exec(String(src||'').slice(0,60));
+    if(!m) return null;
+    var s=src.slice(m[0].length,m[0].length+many);
+    try{
+      var t=atob(s.slice(0,s.length-s.length%4)),b=new Uint8Array(t.length);
+      for(var i=0;i<t.length;i++) b[i]=t.charCodeAt(i);
+      return b;
+    }catch(e){return null;}
+  }
+  /* a data address's note, 1 (as it is kept) for a picture with none; the
+     note is within the first 64 kB of a JPEG */
+  function picNote(src){
+    var e=/^data:image\/jp/i.test(String(src||'').slice(0,16))
+      ?exifNote(picHead(src,92000)):null;
+    return e&&e.v>1&&e.v<9?e.v:1;
+  }
+  /* A picture's width and height as a browser shows it, read from its
+     first bytes: a PNG, a GIF or a JPEG. [0,0] when they do not say. */
+  function picSizeIn(b){
+    function n(i,le){return le?b[i]|(b[i+1]<<8):(b[i]<<8)|b[i+1];}
+    if(!b||b.length<24) return [0,0];
+    if(b[0]===0x89&&b[1]===0x50)
+      return [n(16)*65536+n(18),n(20)*65536+n(22)];
+    if(b[0]===0x47&&b[1]===0x49) return [n(6,1),n(8,1)];
+    for(var i=2;b[0]===0xFF&&b[1]===0xD8&&i+9<b.length&&b[i]===0xFF;){
+      var t=b[i+1];
+      if(t===0xFF){i++;continue;}
+      if(t>=0xC0&&t<=0xCF&&t!==0xC4&&t!==0xC8&&t!==0xCC){
+        var e=exifNote(b),side=e&&e.v>4&&e.v<9;
+        return side?[n(i+5),n(i+7)]:[n(i+7),n(i+5)];
+      }
+      i+=2+n(i+2);
+    }
+    return [0,0];
+  }
+  /* a photo drawn the way up a browser shows it; any other picture as it
+     is. A promise of its data address. */
+  function picUpright(src){
+    if(picNote(src)===1) return Promise.resolve(src);
+    return spLoad(src).then(function(im){
+      var cv=document.createElement('canvas');
+      cv.width=im.naturalWidth;cv.height=im.naturalHeight;
+      cv.getContext('2d').drawImage(im,0,0);
+      return cv.toDataURL('image/jpeg',0.92);
+    }).catch(function(){return src;});
+  }
+  /* every such photo in what is about to be written (nested lists and
+     objects), one after another: a photo is large while it is drawn. null
+     when there is none, else a promise. */
+  function picsUpright(what){
+    var hits=[],made=new Map(),been=new Set();
+    (function walk(o){
+      if(!o||typeof o!=='object'||o.nodeType||been.has(o)) return;
+      been.add(o);
+      Object.keys(o).forEach(function(k){
+        var v=o[k];
+        if(typeof v!=='string') walk(v);
+        else if(v.slice(0,13)==='data:image/jp'){
+          if(!made.has(v)) made.set(v,picNote(v)>1?'':v);
+          if(!made.get(v)) hits.push({o:o,k:k,v:v});
+        }
+      });
+    })(what);
+    if(!hits.length) return null;
+    return hits.reduce(function(p,h){
+      return p.then(function(){return made.get(h.v)||picUpright(h.v);})
+        .then(function(u){made.set(h.v,u);h.o[h.k]=u;});
+    },Promise.resolve());
+  }
   function picCropCutDeck(){
     return picSmallList(pres).filter(function(it){
       return picCropHides(it.a)&&picCuttable(it.a);});
@@ -2719,15 +3008,15 @@
   /* A new picture made smaller as it is added (File size's switch, off by
      default): resolution fitted to its box and WebP at 90%, never its
      crop, which a new picture does not have yet. */
-  function picSmallNew(a){
+  function picSmallNew(a,s){
     if(typeof fszSmallNew!=='function'||!fszSmallNew()||!picSmallable(a))
       return;
-    var pg=pageOf();
+    var pg=pageOf(s);
     picSmallOne(a,{crop:false,fit:true,webp:'near'},pg).then(function(r){
       if(!r||a.src.length!==r.before) return;
       picSmallPut(a,r);
       markDirty(true);
-      if(!deckEl.hidden) renderSlide();
+      if(!deckEl.hidden&&(!s||s===pres.slides[cur])) renderSlide();
     });
   }
   /* ---- Free crop: draw the outline ----
@@ -2742,7 +3031,59 @@
      thinned by a fixed minimum spacing, which is enough at clip-path
      sizes. */
   var freeArm=null;
+  /* a pointer as percent of an object's own box (`r` and `lr`: the box and
+     the slide on screen), its turn undone about the box's centre */
+  function boxPoint(a,r,lr,ev){
+    var bw=((a.w||30)/100*lr.width)||1,bh=((a.h||24)/100*lr.height)||1;
+    var th=-(+a.rot||0)*Math.PI/180;
+    var dx=ev.clientX-r.left-r.width/2,dy=ev.clientY-r.top-r.height/2;
+    return [(dx*Math.cos(th)-dy*Math.sin(th)+bw/2)/bw*100,
+      (dx*Math.sin(th)+dy*Math.cos(th)+bh/2)/bh*100];
+  }
+  /* ...and as percent of the picture in the box, which its flips mirror (a
+     notebook figure is cut before its picture is flipped) */
+  function boxMirror(a,p){
+    var m=a.k==='image';
+    return [m&&a.flipH?100-p[0]:p[0],m&&a.flipV?100-p[1]:p[1]];
+  }
+  /* is the selected picture cut to an outline drawn by hand? It has no edge
+     to drag, so Crop draws the outline again. */
+  function cropDrawn(){
+    var s=pres.slides[cur],a=typeof selAnnot==='number'&&s
+      ?(s.annots||[])[selAnnot]:null;
+    return !!(a&&a.crop&&a.crop.path);
+  }
+  /* a trim takes a drawn outline's place: the trim begins, on the whole
+     picture */
+  function cropOutlineOff(){
+    if(!cropDrawn()) return;
+    fmtApply(function(a){
+      if(!a.crop) return;
+      delete a.crop.path;
+      if(!Object.keys(a.crop).length) delete a.crop;
+    });
+    setCropMode(true);
+  }
+  /* What takes the drag, for a drawn outline and for the callout's box: a
+     dim sheet over the slide, with its hint. A picture on a board may stand
+     anywhere, so there the sheet lies over what is in view, and sbPlace
+     lays it again as the view moves. */
+  function lassoSheet(ov,says){
+    var sh=document.createElement('div');sh.className='cl-sheet';
+    var hint=document.createElement('div');hint.className='cl-hint';
+    hint.textContent=says;
+    sh.appendChild(hint);ov.appendChild(sh);
+  }
+  function lassoLay(){
+    var sh=stage.querySelector('.crop-lasso>.cl-sheet');
+    if(!sh||!isStarboard()) return;
+    var v=sbViewRect();
+    sh.style.left=v.x+'%';sh.style.top=v.y+'%';
+    sh.style.width=v.w+'%';sh.style.height=v.h+'%';
+  }
   function armFreeCrop(){
+    /* a trim in hand ends first: the outline is on the frame it leaves */
+    if(cropMode) setCropMode(false);
     var s=pres.slides[cur];
     var idx=(typeof selAnnot==='number')?selAnnot:null;
     var a=(idx!=null)&&(s&&s.annots||[])[idx];
@@ -2762,38 +3103,39 @@
     svg.setAttribute('viewBox','0 0 100 100');
     var path=document.createElementNS(SVGNS,'polygon');
     path.setAttribute('class','cl-poly');
-    svg.appendChild(path);ov.appendChild(svg);
-    var hint=document.createElement('div');
-    hint.className='cl-hint';
-    hint.textContent='Drag around what you want to keep \u2014 Esc to '
-      +'stop';
-    ov.appendChild(hint);
+    svg.appendChild(path);
+    lassoSheet(ov,'Drag around what you want to keep \u2014 Esc to stop');
+    ov.appendChild(svg);
     layer.appendChild(ov);
-    freeArm={idx:idx,ov:ov,poly:path,pts:[],host:host,layer:layer};
-    var box=host.getBoundingClientRect();
-    function at(ev){
-      return [((ev.clientX-box.left)/(box.width||1))*100,
-              ((ev.clientY-box.top)/(box.height||1))*100];
-    }
-    function push(p){
+    lassoLay();
+    /* the whole picture shows while an outline is drawn again */
+    host.classList.add('an-outlining');
+    freeArm={idx:idx,ov:ov,poly:path,pts:[],ink:[],host:host,layer:layer};
+    var box=host.getBoundingClientRect(),page=layer.getBoundingClientRect();
+    function push(ev){
+      var p=boxMirror(a,boxPoint(a,box,page,ev));
       var pts=freeArm.pts,last=pts[pts.length-1];
       if(last&&Math.abs(last[0]-p[0])<1.2&&Math.abs(last[1]-p[1])<1.2)
         return;
       pts.push([Math.max(-5,Math.min(105,p[0])),
                 Math.max(-5,Math.min(105,p[1]))]);
-      freeArm.poly.setAttribute('points',pts.map(function(q){
-        return q[0].toFixed(2)+','+q[1].toFixed(2);}).join(' '));
+      /* the line itself is drawn over the slide, under the pointer */
+      freeArm.ink.push(
+        ((ev.clientX-page.left)/(page.width||1)*100).toFixed(2)+','
+        +((ev.clientY-page.top)/(page.height||1)*100).toFixed(2));
+      freeArm.poly.setAttribute('points',freeArm.ink.join(' '));
     }
     ov.addEventListener('pointerdown',function(ev){
+      if(ev.button) return;
       ev.preventDefault();ev.stopPropagation();
-      box=host.getBoundingClientRect();
-      freeArm.pts=[];freeArm.drawing=1;
+      box=host.getBoundingClientRect();page=layer.getBoundingClientRect();
+      freeArm.pts=[];freeArm.ink=[];freeArm.drawing=1;
       try{ov.setPointerCapture(ev.pointerId);}catch(e){}
-      push(at(ev));
+      push(ev);
     });
     ov.addEventListener('pointermove',function(ev){
       if(!freeArm||!freeArm.drawing) return;
-      ev.preventDefault();push(at(ev));
+      ev.preventDefault();push(ev);
     });
     ov.addEventListener('pointerup',function(ev){
       if(!freeArm||!freeArm.drawing) return;
@@ -2807,6 +3149,7 @@
     if(!freeArm) return;
     var f=freeArm; freeArm=null;
     if(f.ov&&f.ov.parentNode) f.ov.parentNode.removeChild(f.ov);
+    if(f.host) f.host.classList.remove('an-outlining');
     if(!commit) return;
     if(f.pts.length<3){
       toast('Outline too small to crop');
@@ -2841,39 +3184,45 @@
     var ov=document.createElement('div');
     ov.className='crop-lasso';
     var box=document.createElement('div');box.className='zc-box';
-    box.hidden=true;ov.appendChild(box);
-    var hint=document.createElement('div');
-    hint.className='cl-hint';
-    hint.textContent='Drag a box over the part to enlarge \u2014 Esc to '
-      +'stop';
-    ov.appendChild(hint);
+    box.hidden=true;
+    lassoSheet(ov,'Drag a box over the part to enlarge \u2014 Esc to stop');
+    ov.appendChild(box);
     layer.appendChild(ov);
+    lassoLay();
     zcArm={idx:idx,ov:ov,box:box,host:host,layer:layer,p0:null,p1:null};
-    var hr=host.getBoundingClientRect();
+    var hr=host.getBoundingClientRect(),lr=layer.getBoundingClientRect();
     function at(ev){
-      return [Math.max(0,Math.min(100,((ev.clientX-hr.left)/(hr.width||1))*100)),
-              Math.max(0,Math.min(100,((ev.clientY-hr.top)/(hr.height||1))*100))];
+      return boxPoint(a,hr,lr,ev).map(function(v){
+        return Math.max(0,Math.min(100,v));});
     }
     function paint(){
-      var r=zcRegion(); if(!r){box.hidden=true;return;}
-      var lr=layer.getBoundingClientRect();
+      var r=zcRegion(); if(!r||!r.w||!r.h){box.hidden=true;return;}
+      var aw=a.w||30,ah=a.h||24,p=anchorPos(a,aw,ah);
       box.hidden=false;
-      box.style.left=((hr.left-lr.left+r.x/100*hr.width)/lr.width*100)+'%';
-      box.style.top=((hr.top-lr.top+r.y/100*hr.height)/lr.height*100)+'%';
-      box.style.width=(r.w/100*hr.width/lr.width*100)+'%';
-      box.style.height=(r.h/100*hr.height/lr.height*100)+'%';
+      box.style.left=(p.x+aw*r.x/100)+'%';
+      box.style.top=(p.y+ah*r.y/100)+'%';
+      box.style.width=(aw*r.w/100)+'%';
+      box.style.height=(ah*r.h/100)+'%';
+      /* turned with the picture, about the picture's centre */
+      box.style.transform=a.rot?'rotate('+(+a.rot)+'deg)':'';
+      box.style.transformOrigin=((50-r.x)/r.w*100)+'% '
+        +((50-r.y)/r.h*100)+'%';
     }
-    ov.addEventListener('mousedown',function(ev){
+    /* held to the end of the drag, which may be past the slide's edge */
+    ov.addEventListener('pointerdown',function(ev){
+      if(ev.button) return;
       ev.preventDefault();ev.stopPropagation();
+      hr=host.getBoundingClientRect();lr=layer.getBoundingClientRect();
+      try{ov.setPointerCapture(ev.pointerId);}catch(e){}
       zcArm.p0=at(ev);zcArm.p1=zcArm.p0;paint();
     });
-    ov.addEventListener('mousemove',function(ev){
+    ov.addEventListener('pointermove',function(ev){
       if(!zcArm||!zcArm.p0) return;
       zcArm.p1=at(ev);paint();
     });
-    ov.addEventListener('mouseup',function(ev){
-      ev.preventDefault();ev.stopPropagation();
+    ov.addEventListener('pointerup',function(ev){
       if(!zcArm||!zcArm.p0) return;
+      ev.preventDefault();ev.stopPropagation();
       zcArm.p1=at(ev);endZoomCall(true);
     });
     document.addEventListener('keydown',zcKey,true);
@@ -2885,6 +3234,9 @@
     return {x:x,y:y,w:w,h:h};
   }
   function zcKey(e){
+    /* the slide was drawn again, or left, with the box still to draw */
+    if(!zcArm||!zcArm.ov.isConnected){
+      zcArm=null;document.removeEventListener('keydown',zcKey,true);return;}
     if(e.key==='Escape'){e.preventDefault();e.stopPropagation();endZoomCall(false);}
   }
   function endZoomCall(commit){
@@ -2898,7 +3250,29 @@
       toast('That box was too small to enlarge \u2014 nothing changed');
       return;
     }
-    makeZoomCallout(z.idx,r);
+    /* kept to the picture, which may stand in a wider or taller frame */
+    var s=pres.slides[cur],a=s&&(s.annots||[])[z.idx];
+    var lie=picInBox(a,z.host.querySelector('.an-imgel'));
+    var x=Math.max(r.x,lie.x),y=Math.max(r.y,lie.y);
+    r={x:x,y:y,w:Math.min(r.x+r.w,lie.x+lie.w)-x,
+      h:Math.min(r.y+r.h,lie.y+lie.h)-y};
+    if(!(r.w>0&&r.h>0)){
+      toast('That box is beside the picture. Nothing changed');
+      return;
+    }
+    makeZoomCallout(z.idx,r,lie);
+  }
+  /* where the picture stands in its box, in percent of the box: all of it,
+     or less where the two are not the same shape */
+  function picInBox(a,im){
+    var fit=!a||a.win?'fill':(im&&getComputedStyle(im).objectFit)||'contain';
+    var nw=im&&im.naturalWidth,nh=im&&im.naturalHeight;
+    if(!/^(contain|cover)$/.test(fit)||!nw||!nh)
+      return {x:0,y:0,w:100,h:100};
+    var pg=pageOf().mm,k=(nw/nh)/((a.w||30)*pg[0]/((a.h||24)*pg[1]));
+    var wide=(fit==='contain')===(k>1);
+    var w=wide?100:k*100,h=wide?100/k:100;
+    return {x:(100-w)/2,y:(100-h)/2,w:w,h:h};
   }
   function zcRegionOf(z){
     var x=Math.min(z.p0[0],z.p1[0]),y=Math.min(z.p0[1],z.p1[1]);
@@ -2906,43 +3280,70 @@
       w:Math.round(Math.abs(z.p1[0]-z.p0[0])*10)/10,
       h:Math.round(Math.abs(z.p1[1]-z.p0[1])*10)/10};
   }
-  function makeZoomCallout(idx,win){
+  /* `win`: the part boxed, in percent of the frame as it is seen; `lie`:
+     where the picture stands in the frame (picInBox) */
+  function makeZoomCallout(idx,win,lie){
     var s=pres.slides[cur],a=s&&s.annots&&s.annots[idx];
     if(!a) return;
+    lie=lie||{x:0,y:0,w:100,h:100};
     var page=pageOf(),pw=page.mm[0],ph=page.mm[1];
-    var ax=a.x||0,ay=a.y||0,aw=a.w||30,ah=a.h||24;
+    var aw=a.w||30,ah=a.h||24,ap=anchorPos(a,aw,ah);
+    /* The picture's centre. Of a box turned as the picture is: half the
+       room it takes, and how far its edge is straight across (ex) and
+       straight down (ey) from its centre. */
+    var acx=ap.x+aw/2,acy=ap.y+ah/2,q=(+a.rot||0)*Math.PI/180;
+    function half(w,h){
+      var c=Math.abs(Math.cos(q)),n=Math.abs(Math.sin(q));
+      var u=h*ph/pw,v=w*pw/ph;
+      return {x:(w*c+u*n)/2,y:(h*c+v*n)/2,
+        ex:Math.min(w/c,u/n)/2,ey:Math.min(h/c,v/n)/2};
+    }
     /* the window's shape in millimetres, so the callout's box has the
        same shape and the picture is not stretched into it */
     var wmm=aw/100*pw*win.w/100,hmm=ah/100*ph*win.h/100;
     var wc=Math.max(12,Math.min(34,aw*0.6));
     var hc=(wc/100*pw*(hmm/wmm))/ph*100;
     if(hc>60){hc=60;wc=(hc/100*ph*(wmm/hmm))/pw*100;}
-    var gap=2,x,y,side;
-    if(isStarboard()||ax+aw+gap+wc<=100){x=ax+aw+gap;side='right';}
-    else if(ax-gap-wc>=0){x=ax-gap-wc;side='left';}
-    else {x=Math.max(0,Math.min(100-wc,ax));side='below';}
-    y=(side==='below')?Math.min(100-hc,ay+ah+gap)
-      :pageKeep(ay+ah/2-hc/2,0,100-hc);
-    var rx=ax+aw*win.x/100,ry=ay+ah*win.y/100,rw=aw*win.w/100,rh=ah*win.h/100;
+    var P=half(aw,ah),K=half(wc,hc),gap=2,cx,cy,side;
+    if(isStarboard()||acx+P.x+gap+2*K.x<=100){
+      cx=acx+P.x+gap+K.x;side='right';}
+    else if(acx-P.x-gap-2*K.x>=0){cx=acx-P.x-gap-K.x;side='left';}
+    else {cx=Math.max(0,Math.min(100-2*K.x,acx-P.x))+K.x;side='below';}
+    cy=(side==='below')?Math.min(100-2*K.y,acy+P.y+gap)+K.y
+      :pageKeep(acy-K.y,0,100-2*K.y)+K.y;
+    var rw=aw*win.w/100,rh=ah*win.h/100,R=half(rw,rh);
+    var d=cropTurn({rot:a.rot},aw*(win.x+win.w/2-50)/100,
+      ah*(win.y+win.h/2-50)/100,pw/ph),rx=acx+d.x,ry=acy+d.y;
     var col='#39a9c0';
-    var outline={k:'rect',x:rx,y:ry,w:rw,h:rh,color:col};
+    var outline={k:'rect',x:rx-rw/2,y:ry-rh/2,w:rw,h:rh,color:col};
     outline.sw=SW_DEFAULT;
-    /* the box dragged is in percent of the frame; a cropped picture is
-       itself a window onto its source, so the callout's window is that
-       part of the part it already shows */
+    /* The box dragged is in percent of the frame; the window is in percent
+       of the picture, mirrored with its flips. A cropped picture is itself
+       a window onto its source, so the callout's window is that part of
+       the part it already shows. */
+    var cwin={x:(win.x-lie.x)/lie.w*100,y:(win.y-lie.y)/lie.h*100,
+      w:win.w/lie.w*100,h:win.h/lie.h*100};
+    if(a.flipH) cwin.x=100-cwin.x-cwin.w;
+    if(a.flipV) cwin.y=100-cwin.y-cwin.h;
     var sw0=a.win&&a.win.w>0&&a.win.h>0?a.win:null;
-    var cwin=sw0?{x:(sw0.x||0)+win.x*sw0.w/100,y:(sw0.y||0)+win.y*sw0.h/100,
-      w:win.w*sw0.w/100,h:win.h*sw0.h/100}:win;
-    var call={k:'image',x:x,y:y,w:wc,h:hc,src:picSrc(a,s),
-      win:{x:cwin.x,y:cwin.y,w:cwin.w,h:cwin.h},
+    if(sw0) cwin={x:(sw0.x||0)+cwin.x*sw0.w/100,
+      y:(sw0.y||0)+cwin.y*sw0.h/100,
+      w:cwin.w*sw0.w/100,h:cwin.h*sw0.h/100};
+    var call={k:'image',x:cx-wc/2,y:cy-hc/2,w:wc,h:hc,src:picSrc(a,s),
+      win:{x:cropRound(cwin.x),y:cropRound(cwin.y),w:cropRound(cwin.w),
+        h:cropRound(cwin.h)},
       anim:{type:'zoom',order:nextAnimOrder(s)}};
-    if(a.okey) call.okey=a.okey;
-    if(a.alt) call.alt=a.alt;
+    /* the same picture: its corrections, its flips, and where it came
+       from, so a Refresh reaches both */
+    ['okey','alt','pfx','flipH','flipV','pf','fkey','fname','psrc','ppath']
+      .forEach(function(k){
+        if(a[k]!=null) call[k]=typeof a[k]==='object'?deep(a[k]):a[k];});
+    if(a.rot) outline.rot=call.rot=a.rot;
     var line=(side==='right')
-      ?{k:'arrow',x1:rx+rw,y1:ry+rh/2,x2:x,y2:y+hc/2}
+      ?{k:'arrow',x1:rx+R.ex,y1:ry,x2:cx-K.ex,y2:cy}
       :(side==='left')
-      ?{k:'arrow',x1:rx,y1:ry+rh/2,x2:x+wc,y2:y+hc/2}
-      :{k:'arrow',x1:rx+rw/2,y1:ry+rh,x2:x+wc/2,y2:y};
+      ?{k:'arrow',x1:rx-R.ex,y1:ry,x2:cx+K.ex,y2:cy}
+      :{k:'arrow',x1:rx,y1:ry+R.ey,x2:cx,y2:cy-K.ey};
     line.nohead=1;line.color=col;line.sw=SW_DEFAULT;
     var gid=nextGrp(s);
     outline.grp=gid;line.grp=gid;call.grp=gid;
@@ -3096,6 +3497,7 @@
     CROP_SHAPES,'shape',function(shape){
       fmtApply(function(a){
         a.crop=a.crop||{};
+        delete a.crop.path;   /* the shape picked takes a drawn one's place */
         if(shape==='rect'){
           delete a.crop.shape;
           if(!(a.crop.t||a.crop.r||a.crop.b||a.crop.l)) delete a.crop;
@@ -3113,6 +3515,7 @@
     if(cb) cb.addEventListener('click',function(e){
       e.stopPropagation();
       overlayHide(menu);
+      if(!cropMode&&cropDrawn()){armFreeCrop();return;}
       setCropMode(!cropMode);
     });
     /* Draw the outline by hand: the shape gallery's presets cannot follow
@@ -3146,6 +3549,8 @@
       inp.addEventListener('click',function(e){e.stopPropagation();});
       inp.addEventListener('input',function(){
         var v0=Math.max(0,parseFloat(inp.value)||0);
+        if(cropDrawn()&&!v0) return;
+        cropOutlineOff();
         fmtApply(function(a){
           a.crop=a.crop||{};
           var v=Math.min(v0,cropRoom(a,p[0]));
@@ -3203,6 +3608,7 @@
         b.title='Trim the edges so the frame is '+pr[0];
         b.addEventListener('click',function(e){
           e.stopPropagation();
+          cropOutlineOff();
           var page=pageOf();
           fmtApply(function(a){
             var R=((a.w||30)/100*page.mm[0])/((a.h||24)/100*page.mm[1]);
@@ -3211,7 +3617,7 @@
             if(R>pr[1]){c.l=c.r=Math.round((1-pr[1]/R)/2*1000)/10;}
             else {c.t=c.b=Math.round((1-R/pr[1])/2*1000)/10;}
             ['t','r','b','l'].forEach(function(k){
-              if(c[k]!=null) c[k]=Math.min(45,c[k]);});
+              if(c[k]!=null) c[k]=Math.min((100-CROP_KEEP)/2,c[k]);});
             a.crop=c;
           });
           sync();
@@ -3246,7 +3652,8 @@
        and the handles are one trim) */
     btn.addEventListener('click',function(){
       var s=pres.slides[cur]; if(!s) return;
-      if(!cropMode&&typeof selAnnot==='number') setCropMode(true);
+      if(!cropMode&&typeof selAnnot==='number'&&!cropDrawn())
+        setCropMode(true);
       sync();
     });
   })();
@@ -5061,7 +5468,7 @@
   }
   /* the whole deck as it stands, in the form a save would write */
   function histText(){
-    ensureSids();
+    ensureSids(true);
     return JSON.stringify(normPres(pres));
   }
   /* Capture synchronously. No delayed IndexedDB callback is allowed to

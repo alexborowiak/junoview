@@ -55,8 +55,18 @@
     var s=window.getSelection();
     if(!s||!s.rangeCount||!tx.contains(s.getRangeAt(0).startContainer)) return null;
     if(s.isCollapsed){
+      /* the word the caret is in or just after; at a word's first letter,
+         that word */
+      var r0=s.getRangeAt(0),p0=paraAt(tx,r0.startContainer,r0.startOffset),
+        wd=/[\p{L}\p{N}\p{M}_\u2019'-]/u,by=['',''];
+      if(p0) [0,1].forEach(function(k){
+        var q0=document.createRange();q0.selectNodeContents(p0);
+        q0[k?'setStart':'setEnd'](r0.startContainer,r0.startOffset);
+        var t0=q0.toString().replace(/\u200b/g,'');
+        by[k]=k?t0.charAt(0):t0.charAt(t0.length-1);
+      });
       try{
-        s.modify('move','backward','word');
+        if(wd.test(by[0])||!wd.test(by[1])) s.modify('move','backward','word');
         s.modify('extend','forward','word');
       }catch(e){}
     }
@@ -443,6 +453,32 @@
   var lbTrackSaid=false;
   /* a run command marking its own change of look (richSelectionEdit) */
   var lbFcBusy=false;
+  /* a line break put in at the caret, an insertion like any words */
+  function lbTrackBreak(tx){
+    edOp(tx,function(){
+      var s=window.getSelection();
+      if(!s||!s.rangeCount) return;
+      var r=s.getRangeAt(0),b=document.createElement('br'),
+        z=document.createRange();
+      r.insertNode(b);
+      lbTrackNew(tx,b);
+      /* a break at the end of its block shows only with another after it */
+      var blk=b.closest('span[data-tp],span[data-td],p');
+      z.setStartAfter(b);z.setEnd(blk,blk.childNodes.length);
+      if(!z.toString()&&!z.cloneContents().querySelector('br,img'))
+        blk.appendChild(document.createElement('br'));
+      z.setStartAfter(b);z.collapse(true);
+      s.removeAllRanges();s.addRange(z);
+    });
+    lbTracked(tx,'ins');
+  }
+  /* pasted lines in one cell: a row cannot hold a new paragraph */
+  function lbTrackLines(tx,ls){
+    ls.forEach(function(l,i){
+      if(i) lbTrackBreak(tx);
+      if(l) lbTrackInsert(tx,l);
+    });
+  }
   function lbTrackWire(tx){
     if(tx._lbTrackWired) return;
     tx._lbTrackWired=true;
@@ -457,12 +493,19 @@
       } else if(/^delete/.test(t)&&t!=='deleteByCut'){
         e.preventDefault();
         lbTrackDelete(tx,t);
-      } else if((t==='insertParagraph'||t==='insertLineBreak')
-                &&!window.getSelection().isCollapsed){
-        /* Enter over words highlighted: they stay, struck through */
+      } else if(t==='insertLineBreak'){
         e.preventDefault();
         edOneStep(tx,function(){
-          lbTrackDelete(tx,'deleteContentForward');
+          if(!window.getSelection().isCollapsed)
+            lbTrackDelete(tx,'deleteContentForward');
+          lbTrackBreak(tx);
+        });
+      } else if(t==='insertParagraph'&&!window.getSelection().isCollapsed){
+        /* Enter over words highlighted: they stay, struck through, after
+           the new line, which is then a line of the first one's kind */
+        e.preventDefault();
+        edOneStep(tx,function(){
+          lbTrackDelete(tx,'deleteContentBackward');
           document.execCommand(t,false,null);
         });
       }
@@ -491,12 +534,26 @@
       lbTrackSaid=true;
       toast('Track changes did not mark this change of format',6000);
     });
-    /* a paste goes in as an insertion, its words only, a paragraph a line */
+    /* A paste goes in as an insertion, its words only, a paragraph a line; in
+       a table's cell its lines stay in the cell, and copied cells fill the
+       cells from there. A picture or a notebook's figure goes on the page
+       (30), as it does with changes not tracked. */
     tx.addEventListener('paste',function(e){
       if(!lbTrackOn()) return;
-      var text=(e.clipboardData&&e.clipboardData.getData('text/plain'))||'';
+      var cd=e.clipboardData,text='',html='';
+      try{text=(cd&&cd.getData('text/plain'))||'';
+        html=(cd&&cd.getData('text/html'))||'';}catch(x){}
+      var fig=cellClipOf(cd);
+      if((fig&&cellRefHere(fig))||(!text.trim()&&clipboardImage(e))) return;
       e.preventDefault();e.stopImmediatePropagation();
       if(!text) return;
+      var K=lbTblPick();
+      if(K){
+        if(!lbTblPasteTrk(K,html,text)) edOneStep(tx,function(){
+          lbTrackLines(tx,text.replace(/\r/g,'').replace(/\n+$/,'').split('\n'));
+        });
+        return;
+      }
       var ls=text.split(/\r?\n/).filter(function(l){return l.trim();});
       edOneStep(tx,function(){
         ls.forEach(function(l,i){
@@ -640,16 +697,82 @@
   function lbPfOn(el){
     return !!el&&el.classList.contains('lb-tx')&&lbTrackOn();
   }
+  /* The words of a change of format as they are now, in the look they had:
+     the letters they still share with what they were (`was`) at either end
+     come from there, and what has been typed or struck out since stays, less
+     the new look. */
+  function lbFcBack(ch,was){
+    var w=document.createTreeWalker(ch,NodeFilter.SHOW_TEXT),n,now=[],
+      old=was.textContent,L=old.length,a=0,b=0;
+    function mark(x){
+      var m=x.parentNode.closest('ins,del');
+      return m&&ch.contains(m)?m:null;
+    }
+    while((n=w.nextNode())){
+      if(n.parentNode.closest('.an-eqat-v')) continue;
+      for(var i=0;i<n.data.length;i++)
+        now.push({n:n,i:i,c:n.data.charAt(i),m:mark(n)});
+    }
+    var N=now.length;
+    while(a<N&&a<L&&!now[a].m&&now[a].c===old.charAt(a)) a++;
+    while(b<N-a&&b<L-a&&!now[N-1-b].m&&now[N-1-b].c===old.charAt(L-1-b)) b++;
+    function part(from,to){
+      var r=document.createRange(),at=0,t,go=document.createTreeWalker(was,
+        NodeFilter.SHOW_TEXT),set=false;
+      r.setStart(was,0);r.setEnd(was,was.childNodes.length);
+      while((t=go.nextNode())){
+        var e=at+t.data.length;
+        if(from&&!set&&from<e){r.setStart(t,from-at);set=true;}
+        if(to<L&&to<=e){r.setEnd(t,to-at);break;}
+        at=e;
+      }
+      return r.cloneContents();
+    }
+    if(a===L&&a===N) return was;
+    var out=document.createDocumentFragment();
+    if(a) out.appendChild(part(0,a));
+    if(N-b>a){
+      var x=now[a],y=now[N-1-b],r=document.createRange();
+      if(x.m) r.setStartBefore(x.m); else r.setStart(x.n,x.i);
+      if(y.m) r.setEndAfter(y.m); else r.setEnd(y.n,y.i+1);
+      var f=r.cloneContents();
+      $$('b,strong,i,em,u,s,strike,font,sub,sup,span',f).forEach(function(e){
+        e.removeAttribute('style');e.removeAttribute('class');
+        if(e.attributes.length) return;
+        while(e.firstChild) e.parentNode.insertBefore(e.firstChild,e);
+        e.parentNode.removeChild(e);
+      });
+      out.appendChild(f);
+    }
+    if(b) out.appendChild(part(L-b,L));
+    return out;
+  }
+  /* A change over words of several looks is stored a piece to each look,
+     every piece with the whole of the old words. Its pieces as one again. */
+  function lbFcWhole(ch){
+    function piece(n){
+      return !!n&&n.nodeType===1&&n.tagName==='SPAN'
+        &&n.getAttribute('data-fc')===ch.getAttribute('data-fc')
+        &&n.getAttribute('data-was')===ch.getAttribute('data-was');}
+    while(piece(ch.previousSibling)) ch=ch.previousSibling;
+    while(piece(ch.nextSibling)){
+      var x=ch.nextSibling;
+      while(x.firstChild) ch.appendChild(x.firstChild);
+      x.parentNode.removeChild(x);
+    }
+    return ch;
+  }
   /* settled: Accept keeps the new look, Reject puts the first one back */
   function lbFcSettle(ch,accept){
     if(ch.tagName==='SPAN'){
       if(!ch.parentNode) return;
+      ch=lbFcWhole(ch);
       if(accept){
         while(ch.firstChild) ch.parentNode.insertBefore(ch.firstChild,ch);
       } else {
         var t=document.createElement('template');
         t.innerHTML=sanitizeRich(ch.getAttribute('data-was')||'').html;
-        ch.parentNode.insertBefore(t.content,ch);
+        ch.parentNode.insertBefore(lbFcBack(ch,t.content),ch);
       }
       ch.parentNode.removeChild(ch);
       return;

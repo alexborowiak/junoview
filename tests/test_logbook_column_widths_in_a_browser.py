@@ -150,6 +150,47 @@ def test_escape_puts_the_line_back_and_a_press_changes_nothing(page):
     assert abs(sum(now) - sum(was[0])) < 2
 
 
+@pytest.mark.parametrize("line", ["column", "row"])
+def test_a_thumbnail_drawn_during_a_drag_keeps_nothing_of_it(page, line):
+    """The pages in the strip are copies of the page, and one may be made while
+    a line is held (a letter is typed here, so that one is). Escape puts the
+    line back all the same."""
+    pg, _ctx, _errors = page
+    _start(pg)
+
+    def look():
+        return pg.evaluate("""() => {const p=document.querySelector(
+          '.lb-live .lb-tx p[data-tbl]');
+          return [p.getBoundingClientRect().height].concat([...p.children]
+            .map(s=>s.getBoundingClientRect().width));}""")
+
+    was = look()
+    at = _line(pg, 0, 1)
+    if line == "row":
+        at = pg.evaluate("""() => {const r=document.querySelector(
+          '.lb-live .lb-tx p[data-tbl]').getBoundingClientRect();
+          return [r.left+r.width*0.2,r.bottom];}""")
+    pg.mouse.move(at[0] - 12, at[1] - 8)
+    pg.mouse.move(at[0], at[1], steps=2)
+    time.sleep(0.15)
+    pg.mouse.down()
+    pg.mouse.move(at[0] - 70, at[1] + 40, steps=5)
+    time.sleep(0.2)
+    assert not _near(look(), was)
+    pg.keyboard.type("0")
+    pg.wait_for_function("[...document.querySelectorAll('.mini-lb .lb-body "
+                         ".lb-tx')].some(t=>/2400/.test(t.textContent))",
+                         timeout=8000)
+    pg.keyboard.press("Escape")
+    time.sleep(0.3)
+    assert _near(look(), was), (look(), was)
+    assert pg.evaluate("document.querySelectorAll('.mini-lb style,.mini-lb "
+                       ".lb-colline,.mini-lb .lb-rowline').length") == 0
+    pg.mouse.up()
+    time.sleep(0.3)
+    assert _near(look(), was)
+
+
 def test_a_line_is_dragged_with_no_caret_in_the_text(page):
     pg, _ctx, _errors = page
     _start(pg)

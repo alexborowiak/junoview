@@ -1280,6 +1280,14 @@
     p.remove();
     if(typeof undoPreview==='function') undoPreview();
   }
+  /* The numbers stand beside the slide their chart is on. Another slide,
+     the show, Home or another file: what was typed is kept, as the chart
+     already draws it, and the window goes. */
+  function chartDlgLeave(){
+    var p=$('#chart-data'); if(!p) return;
+    if(p._typed&&p._typed()) p._apply();
+    chartDlgClose();
+  }
   /* The numbers as a grid: a cell per number, the category down the left,
      a series per column with its name at the head, + Row and + Series, a
      cell's x to take its row or column out, Tab and the arrow keys
@@ -1299,7 +1307,7 @@
     /* the numbers are of its step on the slide (47c) */
     var kth=chsCur(own),a=chsView(own,kth);
     var snap={series:deep(a.series||[]),bins:a.bins,binw:a.binw};
-    var snap0=histSnap;
+    var snap0=histSnap,read0=chartParse(a);
     var rows=chartRowsOf(a),asText=false,previewT=0;
     /* what the grid is for, per type */
     var ct=chartKind(a),raw=chartRaw(ct),steps=ct==='waterfall';
@@ -1606,11 +1614,13 @@
     var rowb=document.createElement('div');rowb.className='chart-btns';
     var ok=document.createElement('button');
     ok.className='dbtn primary';ok.textContent='Apply';
-    ok.addEventListener('click',function(e){
-      e.stopPropagation();
-      clearTimeout(previewT);
-      var data=chartFromRows(rows.filter(function(r){
+    function typed(){
+      return chartFromRows(rows.filter(function(r){
         return r.join('')!=='';}),ct);
+    }
+    function apply(){
+      clearTimeout(previewT);
+      var data=typed();
       if(!data){toast('Could not read that — a row of series names plus '
         +'at least one row of numbers');return;}
       var on=holder();
@@ -1634,17 +1644,34 @@
       if(!kth) (s.annots||[]).forEach(function(x){
         if(!x||!x.tie||x.tie.to!=='series'||x.tie.id!==a.oid) return;
         if(old[x.tie.at]!==undefined&&!nowNm[x.tie.at]) orph++;});
-      a.cats=data.cats;a.series=data.series;
       /* hand-edited numbers are yours now, not the table's */
-      delete a.ref;
+      if(chartSourceSig(read0.cats,read0.series)
+         !==chartSourceSig(data.cats,data.series)) delete a.ref;
+      a.cats=data.cats;a.series=data.series;
       chsWrite(a);
       chsGrow(own,kth,had);
       p._putBack=null;   /* applied: nothing to put back */
       chartTrial=null;
+      /* its clones and links, whatever is selected by now */
+      if(typeof lnkFollowOne==='function')
+        lnkFollowOne(pres.slides.indexOf(s),own);
       markDirty();refresh();chartDlgClose();
       toast('Chart updated'+(orph?(' \u2014 '+orph+' animation'
         +(orph===1?' now always shows':'s now always show')):''));
-    });
+    }
+    ok.addEventListener('click',function(e){e.stopPropagation();apply();});
+    p._apply=apply;
+    /* the grid's words, less the blanks at the end of a line */
+    function said(){
+      return rows.map(chartCsvLine).join('\n').replace(/[,\s]+$/gm,'');}
+    var said0=said();
+    p._typed=function(){
+      return !!typed()&&!!holder()&&(said()!==said0
+        ||a.bins!==snap.bins||a.binw!==snap.binw);
+    };
+    p._off=function(){
+      var h=holder();
+      return !!h&&h!==pres.slides[cur]&&!isLogbook();};
     var no=document.createElement('button');
     no.className='dbtn';no.textContent='Cancel';
     no.addEventListener('click',function(e){
@@ -1944,15 +1971,18 @@
   function chartPaneWrite(fn,key,fits){
     var a=chartPaneItem(); if(!a) return;
     a=chsView(a);
+    chartPaneNext().soon(key);
     fn(a);
     chsWrite(a);
     if(fits) chartPaneOthers().filter(fits).forEach(function(x){
       fn(x);chsWrite(x);});
     markDirty();renderSlide();
-    if(key==null){chartPaneSync();return;}
-    chartPaneSync(true);
-    var p=$('#chartpane'),el=p&&p.querySelector('[data-ck="'+key+'"]');
-    if(el) el.focus();
+  }
+  var chartPaneAgain=null;
+  function chartPaneNext(){
+    if(!chartPaneAgain) chartPaneAgain=paneRebuild($('#chartpane-body'),
+      function(){chartPaneSync(true);});
+    return chartPaneAgain;
   }
   /* ---- One bar in a colour of its own ----
      The one a slide is about, picked out of the rest: in the pane, and by a
@@ -2146,11 +2176,16 @@
     var nd=$('#chart-data');
     if(nd&&nd._gone&&nd._gone()){
       nd._putBack=null;chartTrial=null;chartDlgClose();}
+    /* another slide is in front: once this drawing is done */
+    else if(nd&&nd._off&&nd._off()) setTimeout(function(){
+      if(mode==='edit'&&nd===$('#chart-data')&&nd._off()) chartDlgLeave();
+    },0);
     var p=$('#chartpane'); if(!p||p.hidden) return;
     var body=$('#chartpane-body'); if(!body) return;
     var own=chartPaneItem(),box=body.querySelector('.chs-box');
-    if(now!==true&&own&&own===chartPaneAt&&chartPaneBusy()){
-      if(box) chsBox(box,own);
+    if(now!==true&&(chartPaneNext().held()
+       ||(own&&own===chartPaneAt&&chartPaneBusy()))){
+      if(box&&own&&own===chartPaneAt) chsBox(box,own);
       return;
     }
     chartPaneAt=own;

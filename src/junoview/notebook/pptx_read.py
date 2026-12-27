@@ -35,6 +35,7 @@ from collections.abc import Iterator
 from typing import Any
 
 from .sources import EMBED_CAP, IMG_MIME, sheet_rows
+from .symbol_fonts import is_symbol_font, symbol, symbol_words
 
 __all__ = ["PPTX_CAP", "PPTX_SUFFIXES", "is_pptx_name", "read_pptx",
            "read_pptx_b64"]
@@ -368,6 +369,8 @@ class _Pkg:
         #: part -> the data URI of the picture in it: a logo on every
         #: slide is unpacked, and held, once
         self.uris: dict[str, str] = {}
+        #: part -> the turn a photo's note asks for, in degrees (_photo)
+        self.photos: dict[str, int] = {}
 
     def has(self, name: str) -> bool:
         return name in self.names
@@ -506,23 +509,36 @@ def _rgb_hex(r: float, g: float, b: float) -> str:
         f"{max(0, min(255, round(c * 255))):02x}" for c in (r, g, b))
 
 
+def _light(c: float) -> float:
+    """A colour channel (0..1) as the amount of light it stands for."""
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def _channel(v: float) -> float:
+    """The channel that stands for that much light."""
+    return v * 12.92 if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055
+
+
 def _mod_color(hexcol: str, ch: ET.Element) -> str:
-    """Apply lumMod/lumOff/tint/shade the way PowerPoint's colour picker
-    does when it says 'Accent 1, lighter 40%'."""
+    """Apply lumMod/lumOff/satMod/tint/shade the way PowerPoint's colour
+    picker does when it says 'Accent 1, lighter 40%'."""
     if not hexcol:
         return hexcol
     r, g, b = (int(hexcol[i:i + 2], 16) / 255 for i in (1, 3, 5))
     for m in ch:
         k = _local(m.tag)
         v = _int(m.get("val")) / 100000
-        if k == "lumMod" or k == "lumOff":
+        if k in ("lumMod", "lumOff", "satMod"):
             h, lum, s = colorsys.rgb_to_hls(r, g, b)
-            lum = lum * v if k == "lumMod" else lum + v
+            if k == "satMod":
+                s = min(1, s * v)
+            else:
+                lum = lum * v if k == "lumMod" else lum + v
             r, g, b = colorsys.hls_to_rgb(h, max(0, min(1, lum)), s)
-        elif k == "tint":
-            r, g, b = (c * v + (1 - v) for c in (r, g, b))
-        elif k == "shade":
-            r, g, b = (c * v for c in (r, g, b))
+        elif k in ("tint", "shade"):
+            # mixed with white or black as light, not as numbers
+            white = 1 - v if k == "tint" else 0
+            r, g, b = (_channel(_light(c) * v + white) for c in (r, g, b))
     return _rgb_hex(r, g, b)
 
 
@@ -670,27 +686,14 @@ _CROP_SHAPE = {"ellipse": "ellipse", "roundRect": "round",
                "star5": "star", "rightArrow": "arrow"}
 
 
-def _shadow_crops(item: dict) -> bool:
-    """Whether the import crops this picture, as pptAnnot decides it:
-    a side cut in (a negative srcRect places the picture out past its
-    frame, which is no crop), and something left to see."""
-    c = item.get("crop") or {}
-    if c.get("shape"):
-        return True
-    lft, top, rgt, bot = (max(0.0, float(c.get(k) or 0))
-                          for k in ("l", "t", "r", "b"))
-    return (lft + rgt < 100 and top + bot < 100
-            and (lft > 0 or top > 0 or rgt > 0 or bot > 0))
-
-
 def _shadow_mirrors(item: dict) -> bool:
     """shadowMirrors in 20-notes-and-tables.js, on the reader's item: the
-    canvas mirrors a shadow drawn on the flipped element itself -- an
-    uncropped picture and a drawn shape (not a plain rectangle or
-    ellipse, whose shadow is the box's)."""
+    canvas mirrors a shadow drawn on the flipped element itself -- a
+    picture not cropped to a shape and a drawn shape (not a plain
+    rectangle or ellipse, whose shadow is the box's)."""
     t = item.get("t")
     if t == "image":
-        return not _shadow_crops(item)
+        return not (item.get("crop") or {}).get("shape")
     if t == "rect" or (t == "text" and item.get("shape")):
         shape = item.get("shape") or ""
         return bool(shape) and shape not in ("rect", "ellipse")
@@ -773,8 +776,8 @@ def _route(prst: str, adj: dict[str, int]) -> list[tuple[float, float]]:
         "5": [(a, 0), (a, b), (c, b), (c, 1)]}
     curved: dict[str, list[tuple[float, float]]] = {
         "2": [(0.6875, 0.3125)],
-        "3": [(0.6875 * a, 0.15625), (a, 0.5),
-              (0.6875 * a + 0.3125, 0.84375)],
+        "3": [(0.437 * a, 0.061), (0.914 * a, 0.316), (a, 0.5),
+              (0.086 + 0.914 * a, 0.684), (0.563 + 0.437 * a, 0.939)],
         "4": [(a, b / 2), ((1 + 3 * a) / 4, b)],
         "5": [(a, b / 2), ((a + c) / 2, b), (c, (1 + b) / 2)]}
     if prst.startswith("bentConnector"):
@@ -803,18 +806,24 @@ def _bezier(p: list[tuple[float, float]]) -> list[tuple[float, float]]:
 
 def _arc(at: tuple[float, float], seg: ET.Element, w: float,
          h: float) -> list[tuple[float, float]]:
-    """The same for an arcTo, from the point it starts at."""
-    rx, ry = _int(seg.get("wR")) / w, _int(seg.get("hR")) / h
+    """The same for an arcTo, from the point it starts at. Its angles are
+    seen from the middle; the steps are even in the circle its ellipse is
+    made from."""
+    rx, ry = _int(seg.get("wR")), _int(seg.get("hR"))
     st, sw = (math.radians(_int(seg.get(k)) / 60000)
               for k in ("stAng", "swAng"))
 
-    def on(a: float) -> tuple[float, float]:
-        k = math.atan2(rx * w * math.sin(a), ry * h * math.cos(a))
-        return rx * math.cos(k), ry * math.sin(k)
-    ox, oy = on(st)
-    n = max(2, min(36, math.ceil(abs(math.degrees(sw)) / 10)))
+    def turn(a: float) -> float:
+        k = math.atan2(rx * math.sin(a), ry * math.cos(a))
+        return k + math.tau * round((a - k) / math.tau)
+
+    def on(k: float) -> tuple[float, float]:
+        return rx / w * math.cos(k), ry / h * math.sin(k)
+    a, b = turn(st), turn(st + sw)
+    ox, oy = on(a)
+    n = max(2, min(48, math.ceil(math.degrees(abs(b - a)) / 7.5)))
     return [(at[0] - ox + x, at[1] - oy + y)
-            for x, y in (on(st + sw * i / n) for i in range(1, n + 1))]
+            for x, y in (on(a + (b - a) * i / n) for i in range(1, n + 1))]
 
 
 def _outline(cust: ET.Element, g: dict) -> list[dict]:
@@ -907,6 +916,49 @@ _PH_KIND = {"title": "title", "ctrTitle": "title", "subTitle": "body",
             "dgm": "body", "media": "body", "pic": "body", "clipArt": "body",
             "dt": "furniture", "ftr": "furniture", "sldNum": "furniture",
             "hdr": "furniture", "sldImg": "furniture"}
+
+
+#: what Junoview's own writer calls a deck's header, footer and numbers,
+#: which leave as a text box on every slide
+_EDGE_NAMES = {"Header": "head", "Footer": "foot", "Slide number": "num"}
+
+
+def _edges(slides: list[dict]) -> dict:
+    """What every slide has along its edges, as the deck's own: ``foot`` and
+    ``head`` (their words, size, colour and side, ``skipFirst`` when the
+    first slide has none) and ``nums``. Words that are not the same on every
+    slide stay the text boxes they were read as."""
+    out: dict[str, Any] = {}
+    for key in ("foot", "head", "num"):
+        had = [[it for it in s["items"] if it.get("edge") == key]
+               for s in slides]
+        have = [bool(h) or (key == "num" and bool(s.pop("num", False)))
+                for h, s in zip(had, slides, strict=True)]
+        rest = have[1:] or have
+        first = next((h[0] for h in had if h), None)
+        if key == "num":
+            if 2 * sum(have) < len(have):
+                continue
+            out["nums"] = True
+        elif not all(rest) or first is None or len(
+                {h[0]["text"] for h in had if h}) > 1:
+            continue
+        else:
+            foot = {"text": " ".join(first["text"].split()),
+                    "size": round(float(first["sizePct"]), 2)}
+            if first["color"]:
+                foot["color"] = first["color"]
+            if first["align"] in ("center", "right"):
+                foot["align"] = first["align"]
+            if not have[0]:
+                foot["skipFirst"] = 1
+            out[key] = foot
+        for s in slides:
+            s["items"] = [it for it in s["items"] if it.get("edge") != key]
+    for s in slides:
+        for it in s["items"]:
+            it.pop("edge", None)
+    return out
 
 
 def _ph(sp: ET.Element) -> tuple[str, str] | None:
@@ -1040,6 +1092,12 @@ def _first_attr(chain: list[ET.Element], path: str, attr: str) -> str:
 def _run_text(r: ET.Element) -> str:
     t = r.find("a:t", NS)
     return (t.text or "") if t is not None else ""
+
+
+def _face(props: list[ET.Element], tag: str) -> str:
+    """The typeface the first of ``props`` that says one names."""
+    el = _first(props, tag)
+    return (el.get("typeface") or "") if el is not None else ""
 
 
 class _TextReader:
@@ -1227,14 +1285,16 @@ class _TextReader:
                  "arabicParenBoth": "paren", "alphaLcPeriod": "alpha",
                  "alphaUcPeriod": "alpha-upper",
                  "romanLcPeriod": "roman", "romanUcPeriod": "roman-upper"}
-    _CHAR_KIND = {"\u2022": "bullet", "\u25e6": "circle", "o": "circle",
-                  "\u25aa": "square", "\u25a0": "square",
-                  "\u00a7": "square", "\u2013": "dash", "-": "dash",
-                  "\u25b8": "arrow", "\u27a2": "arrow", "\u00d8": "arrow",
-                  "\u2713": "check", "\u00fc": "check"}
+    _CHAR_KIND = {
+        **dict.fromkeys("\u25e6\u25cbo", "circle"),
+        **dict.fromkeys("\u25aa\u25a0\u25a1\u25fb\u25fc\u2751\u2752\u00a7", "square"),
+        **dict.fromkeys("\u2010\u2011\u2012\u2013\u2014\u2212-", "dash"),
+        **dict.fromkeys("\u25b8\u25b6\u25ba\u2192\u2794\u27a2\u00d8", "arrow"),
+        **dict.fromkeys("\u2713\u2714\u2611\u00fc", "check")}
 
     def _bullet_style(self, chain: list[ET.Element]) -> dict:
         out: dict = {}
+        face = _face(chain, "a:buFont")
         for el in chain:
             for ch in el:
                 t = _local(ch.tag)
@@ -1253,8 +1313,10 @@ class _TextReader:
                     if start > 1:
                         out["lstart"] = start
                 elif t == "buChar" and "lkind" not in out:
-                    out["lkind"] = self._CHAR_KIND.get(ch.get("char", ""),
-                                                       "bullet")
+                    mark = ch.get("char") or ""
+                    if len(mark) == 1 and is_symbol_font(face):
+                        mark = symbol(face, ord(mark)) or mark
+                    out["lkind"] = self._CHAR_KIND.get(mark, "bullet")
             if "lkind" in out:
                 break
         return out
@@ -1304,7 +1366,11 @@ class _TextReader:
         else:
             if fref_col is not None:
                 color, alpha, ink = fref_col
-        font = self.ctx.font(_first(srcs, "a:latin"))
+        # a symbol is the character it looks like, in the words' own font
+        text = symbol_words(text, _face(srcs, "a:latin"), _face(srcs, "a:sym"))
+        font = next((f for f in (self.ctx.font(s.find("a:latin", NS))
+                                 for s in srcs)
+                     if f and not is_symbol_font(f)), "")
         href, jump = "", -1
         if rpr is not None:
             hl = rpr.find("a:hlinkClick", NS)
@@ -1670,16 +1736,47 @@ def _trans_kind(k: str, way: str, orient: str, black: bool) -> str:
     return base if side == own else f"{base}:{side}"
 
 
-def _pic_size(uri: str) -> tuple[int, int]:
-    """A picture's size in pixels, read from its first bytes (PNG, GIF, BMP
-    or JPEG); 100 by 100 for anything else."""
+def _photo_note(data: bytes) -> tuple[int, str, int]:
+    """Where a JPEG keeps its note of which way up it is (the EXIF
+    orientation), the order of its two bytes, and the note: 3, 6 and 8 are
+    a half turn and a quarter turn either way. ``(0, "", 1)`` with none."""
+    order: Any = "big"
+
+    def num(at: int, n: int) -> int:
+        return int.from_bytes(data[at:at + n], order)
+    i = 2
+    while data[:2] == b"\xff\xd8" and data[i:i + 1] == b"\xff":
+        kind = data[i + 1:i + 2]
+        if kind in (b"\xda", b"\xd9", b""):
+            break
+        if kind == b"\xe1" and data[i + 4:i + 8] == b"Exif":
+            o = i + 10
+            order = "little" if data[o:o + 1] == b"I" else "big"
+            d = o + num(o + 4, 4)
+            for e in range(d + 2, d + 2 + 12 * min(num(d, 2), 400), 12):
+                if num(e, 2) == 0x0112 and e + 10 <= len(data):
+                    return e + 8, order, num(e + 8, 2)
+            break
+        i += 1 if kind == b"\xff" else 2 + int.from_bytes(
+            data[i + 2:i + 4], "big")
+    return 0, "", 1
+
+
+#: the quarter turns, clockwise, a photo's note asks for
+_PHOTO_TURN = {3: 180, 6: 90, 8: 270}
+
+
+def _pic_size(uri: str, no: int = 100) -> tuple[int, int]:
+    """A picture's size in pixels as a browser shows it, read from its
+    first bytes (PNG, GIF, BMP or JPEG); ``no`` by ``no`` for anything
+    else."""
     m = re.match(r"data:[^,;]*;base64,", uri)
     if not m:
-        return 100, 100
+        return no, no
     try:
         head = base64.b64decode(uri[m.end():m.end() + 400000])
     except (ValueError, TypeError):
-        return 100, 100
+        return no, no
     w = h = 0
     if head[:8] == b"\x89PNG\r\n\x1a\n" and len(head) > 24:
         w, h = int.from_bytes(head[16:20], "big"), int.from_bytes(
@@ -1698,8 +1795,11 @@ def _pic_size(uri: str) -> tuple[int, int]:
                 h = int.from_bytes(head[i + 5:i + 7], "big")
                 w = int.from_bytes(head[i + 7:i + 9], "big")
                 break
-            i += 2 + int.from_bytes(head[i + 2:i + 4], "big")
-    return (w, h) if 0 < w <= 30000 and 0 < h <= 30000 else (100, 100)
+            i += 1 if mark == 0xFF else 2 + int.from_bytes(
+                head[i + 2:i + 4], "big")
+        if _photo_note(head)[2] in (5, 6, 7, 8):       # lying on its side
+            w, h = h, w
+    return (w, h) if 0 < w <= 30000 and 0 < h <= 30000 else (no, no)
 
 
 class _SlideReader:
@@ -1716,6 +1816,7 @@ class _SlideReader:
         self.items: list[dict] = []
         self.spids: dict[int, list[int]] = {}      # cNvPr id -> item idxs
         self.groups: dict[int, str] = {}           # a group's number -> name
+        self.num = False                           # it shows its number
         self.in_group = False
         # the seconds its clicks take when they have times, and the wait
         # between them
@@ -1752,6 +1853,8 @@ class _SlideReader:
                                "name": name}
         if self.groups:
             out["groups"] = self.groups
+        if self.num:
+            out["num"] = True
         if tdur:
             out["tdur"] = tdur
         out.update(self._advance(root))
@@ -1905,6 +2008,8 @@ class _SlideReader:
             item["hoh"] = how
         if item.get("t") == "text":
             item.update(_jv_code(cnv))      # a code box of ours
+            if item.get("name") in _EDGE_NAMES:
+                item["edge"] = _EDGE_NAMES[item["name"]]
         # an outer shadow: its own numbers and colour, or a preset's name
         # when they are a preset's; the item's rot, flips, crop and shape
         # are on it by now (_box and callers)
@@ -1951,7 +2056,8 @@ class _SlideReader:
         if ph:
             kind = _PH_KIND.get(ph[0], "body")
             if kind == "furniture":
-                return                      # dates, footers, numbers
+                self._edge_words(el, xf, ph)
+                return
         box, chain = self._geo(el, xf, ph)
         if box is None:
             return
@@ -2041,8 +2147,26 @@ class _SlideReader:
                             painted)
             if paint and self.items:
                 self.items[-1]["fp"] = paint
-                if falpha < 1:
-                    self.items[-1]["bgop"] = round(falpha, 3)
+            if (fill or paint) and falpha < 1 and self.items:
+                self.items[-1]["bgop"] = round(falpha, 3)
+
+    def _edge_words(self, el: ET.Element, xf: _Xf, ph: tuple[str, str]) -> None:
+        """A slide's footer, date or number. The words are read as a text
+        box where they are, marked (``edge``) for ``_edges`` to make them the
+        deck's own; the number is only noted. A date that writes itself is
+        left."""
+        if ph[0] == "sldNum":
+            self.num = True
+        if ph[0] not in ("ftr", "dt") or (
+                el.find(".//a:fld", NS) is not None):
+            return
+        box, chain = self._geo(el, xf, ph)
+        text = self.text.read(el, "other", chain)
+        if box is None or not text:
+            return
+        self._text_item(el, box, text, "other", ph, "", "ctr", False)
+        if ph[0] == "ftr":
+            self.items[-1]["edge"] = "foot"
 
     def _text_item(self, el: ET.Element, box: dict, text: dict, kind: str,
                    ph: tuple[str, str] | None, bgc: str, anchor_default: str,
@@ -2282,6 +2406,12 @@ class _SlideReader:
                  for k in ("l", "t", "r", "b")}
             if any(c.values()):
                 item["crop"] = c
+        if item["t"] == "image":
+            self._photo(item, rid)
+            w, h = _pic_size(item["src"], 0)
+            tall, wide = w * item["h"] * self.ctx.h, h * item["w"] * self.ctx.w
+            if "crop" not in item and w and abs(tall - wide) > 0.015 * wide:
+                item["stretch"] = 1             # drawn in another shape
         # Crop to Shape
         geom = el.find("./p:spPr/a:prstGeom", NS)
         prst = (geom.get("prst") or "rect") if geom is not None else "rect"
@@ -2337,6 +2467,33 @@ class _SlideReader:
             if word and fx.tag.startswith(f"{{{_A}}}"):
                 self.lost.add("piceffect", word)
         self._push(el, item)
+
+    def _photo(self, item: dict, rid: str) -> None:
+        """A photo from a phone, which PowerPoint turns the frame of by
+        what the photo's own note asks for. A browser follows the note, so
+        with both the same turn the photo keeps its note and its frame is
+        not turned. (_media has taken the note off the picture.)"""
+        tgt = self.pkg.rels(self.part)[rid][1]
+        turn = self.pkg.photos.get(tgt, 0)
+        if (not turn or round(item.get("rot") or 0) % 360 != turn
+                or item.get("flipH") or item.get("flipV")):
+            return
+        if tgt + "#" not in self.pkg.uris:
+            self.pkg.uris[tgt + "#"] = "data:image/jpeg;base64," + (
+                base64.b64encode(self.pkg.read(tgt)).decode("ascii"))
+        item["src"] = self.pkg.uris[tgt + "#"]
+        del item["rot"]
+        if turn != 180:
+            w, h = item["w"], item["h"]
+            k = self.ctx.w / self.ctx.h
+            item.update({"x": item["x"] + (w - h / k) / 2, "w": h / k,
+                         "y": item["y"] + (h - w * k) / 2, "h": w * k})
+        c = item.get("crop")
+        if c:
+            # the photo's left side, as it is kept, is its top when upright
+            item["crop"] = dict(zip({90: "trbl", 180: "rblt",
+                                     270: "bltr"}[turn],
+                                    (c[k] for k in "ltrb"), strict=True))
 
     def _clip(self, el: ET.Element, audio: bool) -> dict | None:
         """The bytes of a video or audio clip, or None with the reason
@@ -2404,7 +2561,8 @@ class _SlideReader:
             if tile is not None:
                 s = _int(tile.get("sx"), 100000) / 1000
                 fp["t"] = 1
-                fp["s"] = round(s)
+                # (as the writer scales it: by the page's height)
+                fp["s"] = round(s / (self.ctx.hpt / 540))
                 for k, at, px in (("x", "tx", w), ("y", "ty", h)):
                     step = px * 9525 * s / 100
                     fp[k] = round((_int(tile.get(at)) / step) * 100) if (
@@ -2463,6 +2621,13 @@ class _SlideReader:
             except (ET.ParseError, ValueError):
                 self.lost.add("picbad")
                 return ""
+        if mime == "image/jpeg":
+            # drawn as it is kept, as Office does
+            at, order, note = _photo_note(data)
+            if note != 1:
+                self.pkg.photos[tgt] = _PHOTO_TURN.get(note, 0)
+                data = data[:at] + (b"\1\0" if order == "little"
+                                    else b"\0\1") + data[at + 2:]
         uri = f"data:{mime};base64," + base64.b64encode(data).decode("ascii")
         self.pkg.uris[tgt] = uri
         return uri
@@ -3348,8 +3513,11 @@ class _SlideReader:
         out = []
         for b in bodies:
             for p in b.findall("./p:txBody/a:p", NS):
-                out.append("".join(_run_text(r) for r in p
-                                   if _local(r.tag) in ("r", "fld")))
+                out.append("".join(
+                    "\n" if _local(r.tag) == "br" else symbol_words(
+                        _run_text(r), *(_face(r.findall("a:rPr", NS), t)
+                                        for t in ("a:latin", "a:sym")))
+                    for r in p if _local(r.tag) in ("r", "fld", "br")))
         return "\n".join(out).strip()
 
     # -- timing: which click each shape arrives on ----------------------------
@@ -3382,13 +3550,6 @@ class _SlideReader:
             if step < 0 and self._starts_with_slide(ctn, effects):
                 step = self._timed_group(effects, started)
                 continue
-
-            def cont(e: dict) -> bool:
-                # a paragraph continuation of a shape already building is
-                # the same build in the editor's model (by:'para'), and
-                # it claims no click of its own
-                return e["para"] >= 0 and e["spid"] in started
-
             # an afterEffect inside a click is a stop of its own that runs by
             # itself (PowerPoint's After previous). The click's first stop is
             # what comes before the first of them.
@@ -3397,10 +3558,7 @@ class _SlideReader:
                 if e["node"] == "afterEffect" and head:
                     break
                 head.append(e)
-            fresh = [e for e in head if not cont(e)]
-            if ntype == "withGroup" and step >= 0:
-                pass
-            elif fresh or step < 0:
+            if ntype != "withGroup" or step < 0:
                 step += 1
             # tenths of a second, as the editor keeps them. A group with a
             # delay of its own is how older files wrote After previous.
@@ -3408,8 +3566,7 @@ class _SlideReader:
             if delay not in ("", "indefinite") and ntype != "withGroup":
                 after = _after_s(delay)
             for k, e in enumerate(effects):
-                if (k >= len(head) and e["node"] == "afterEffect"
-                        and not cont(e)):
+                if k >= len(head) and e["node"] == "afterEffect":
                     step += 1
                     after = _after_s(e["delay"]) or 0.1
                 for idx in self.spids.get(e["spid"], []):
@@ -3422,14 +3579,12 @@ class _SlideReader:
                         continue
                     if e["cls"] != "entr":
                         continue
+                    if e["para"] >= 0:
+                        it.setdefault("_paras", {}).setdefault(e["para"], step)
                     if e["spid"] in started:
-                        if e["para"] >= 0:
-                            it["animBy"] = "para"
                         continue
                     it["animStep"] = step
                     _arrive(it, e)
-                    if e["para"] >= 0:
-                        it["animBy"] = "para"
                     if after and step > 0:
                         it["after"] = after
                     # Animate text by word / by letter
@@ -3438,6 +3593,20 @@ class _SlideReader:
                         it["cascGap"] = e["gap"]
                 if e["cls"] != "path":
                     started.add(e["spid"])
+        self._para_clicks()
+
+    def _para_clicks(self) -> None:
+        """A box whose paragraphs arrive on more than one click builds by
+        paragraph (``animBy``), and ``animParas`` is the click of each, None
+        for one that has no entrance. Paragraphs that all come on one click
+        (PowerPoint's All at once) are the box arriving whole."""
+        for it in self.items:
+            at = it.pop("_paras", None)
+            if not at or it["t"] != "text" or "animStep" not in it:
+                continue
+            if len(set(at.values())) > 1:
+                it["animBy"] = "para"
+                it["animParas"] = [at.get(i) for i in range(len(it["paras"]))]
 
     def _starts_with_slide(self, ctn: ET.Element,
                            effects: list[dict]) -> bool:
@@ -3479,7 +3648,7 @@ class _SlideReader:
                 if e["cls"] != "entr":
                     continue
                 if e["para"] >= 0:
-                    it["animBy"] = "para"
+                    it.setdefault("_paras", {}).setdefault(e["para"], step)
                 if e["spid"] in started:
                     continue
                 it["animStep"] = step
@@ -3491,6 +3660,7 @@ class _SlideReader:
                     it["cascGap"] = e["gap"]
             if e["cls"] != "path":
                 started.add(e["spid"])
+        self._para_clicks()
         return len(at) - 1
 
     def _effects(self, ctn: ET.Element) -> list[dict]:
@@ -3905,8 +4075,8 @@ def _iterate(ctn: ET.Element) -> tuple[str, float]:
     """PowerPoint's Animate text (``<p:iterate type="wd|lt">`` on an
     effect) as the editor's ``casc`` and the seconds between one word (or
     letter) and the next. ``tmAbs`` is milliseconds; ``tmPct`` is
-    thousandths of a percent of the effect's own length (its longest
-    behaviour, 0.5 s when it names none)."""
+    thousandths of a percent of the effect's own length (0.5 s when it names
+    none)."""
     it = ctn.find("p:iterate", NS)
     if it is None:
         return "", 0.0
@@ -3919,12 +4089,7 @@ def _iterate(ctn: ET.Element) -> tuple[str, float]:
     if ab is not None:
         gap = _int(ab.get("val")) / 1000
     elif pc is not None:
-        dur = 0
-        for sub in ctn.iter(f"{{{_P}}}cTn"):
-            d = sub.get("dur") or ""
-            if d.isdigit() and int(d) > dur:
-                dur = int(d)
-        gap = _int(pc.get("val")) / 100000 * (dur or 500) / 1000
+        gap = _int(pc.get("val")) / 100000 * (_effect_secs(ctn) or 0.5)
     if gap <= 0:
         gap = 0.12 if casc == "word" else 0.04
     return casc, min(1.0, max(0.02, round(gap, 2)))
@@ -4302,6 +4467,7 @@ def read_pptx(data: bytes, name: str = "") -> dict:
     spec = {"title": stem, "widthMm": round(w / EMU_PER_MM, 1),
             "heightMm": round(h / EMU_PER_MM, 1),
             "bg": deck_bg or "#ffffff", "slides": slides}
+    spec.update(_edges(slides))
     if furniture:
         spec["masters"] = furniture
     # Set Up Slide Show: a kiosk, or a loop whose slides all have their

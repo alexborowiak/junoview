@@ -191,6 +191,12 @@ window.JunoPptx = (function () {
     return alphaOf(color) * (op == null ? 1 : op);
   }
 
+  /* an object's opacity times that of one part of it (its ground, its
+     words) */
+  function opTimes(op, part) {
+    return part != null && part < 1 ? (op == null ? 1 : op) * part : op;
+  }
+
   function solidFill(color, op, fallback) {
     return '<a:solidFill><a:srgbClr val="' + hex(color, fallback) + '">'
       + alpha(combinedAlpha(color, op)) + '</a:srgbClr></a:solidFill>';
@@ -233,8 +239,7 @@ window.JunoPptx = (function () {
   /* the paint for a shape: gradient wins, then a solid colour, else none */
   function shapeFillXml(item) {
     /* the fill can be more see-through than the whole shape */
-    var op = item.bgop != null && item.bgop < 1
-      ? (item.op == null ? 1 : item.op) * item.bgop : item.op;
+    var op = opTimes(item.op, item.bgop);
     if (item.grad) return gradFill(item.grad, op);
     if (item.fp) return paintFill(item.fp, op) || solidFill(item.fill, op);
     if (item.fill) return solidFill(item.fill, op);
@@ -389,7 +394,7 @@ window.JunoPptx = (function () {
     var body = fx.ln ? '<a:ln w="' + Math.max(1, Math.round(fx.ln.w
       * page.hPt * 12700)) + '">' + solidFill(fx.ln.color, null, '000000')
       + '</a:ln>' : '';
-    body += solidFill(item.color, item.op, 'FFFFFF');
+    body += solidFill(item.color, opTimes(item.op, item.txop), 'FFFFFF');
     if (fx.gl || fx.sh) body += '<a:effectLst>'
       + (fx.gl ? '<a:glow rad="' + Math.round(fx.gl.rad * page.hPt * 12700)
         + '"><a:srgbClr val="' + hex(fx.gl.color, 'FFFFFF')
@@ -467,7 +472,8 @@ window.JunoPptx = (function () {
     function rp(s) {
       return '<a:rPr lang="en-US" sz="' + Math.round(pt * 100) + '"'
         + (s.b ? ' b="1"' : ' b="0"') + ' i="' + (s.i ? 1 : 0) + '">'
-        + solidFill(s.col ? '#' + s.col : r.color, item.op, 'FFFFFF')
+        + solidFill(s.col ? '#' + s.col : r.color,
+          opTimes(item.op, item.txop), 'FFFFFF')
         + '<a:latin typeface="Cambria Math" panose="02040503050406030204"'
         + ' pitchFamily="18" charset="0"/></a:rPr>';
     }
@@ -561,6 +567,9 @@ window.JunoPptx = (function () {
     var pt = Math.max(1, (item.sizePct || 2.6) / 100 * page.hPt);
     function emu(em) { return Math.round(em * pt * 12700); }
     var boxInd = +item.indEm || 0;
+    /* its tab stops, in percent of the page height */
+    var tab = +item.tabPct > 0 ? ' defTabSz="'
+      + Math.round(+item.tabPct * page.hPt * 127) + '"' : '';
     /* the box's line spacing and the space after each paragraph, in the
        order a:pPr wants them (lnSpc, spcBef, spcAft). `lh` is a multiple
        of the type size, as CSS states it; PowerPoint's 100% is its own
@@ -579,11 +588,13 @@ window.JunoPptx = (function () {
         /* where the slide puts the words: its margin for the level, plus
            the box indent, and the marker hanging in front. A paragraph
            that does not say gets the old fixed step. */
-        var mar = pa.marEm != null ? emu(pa.marEm + boxInd)
-          : 228600 * (lvl + 1);
-        var hang = pa.hangEm != null ? emu(pa.hangEm) : 228600;
-        var props = '<a:pPr algn="' + align + '"'
-          + (listed ? ' indent="-' + hang + '" marL="' + mar + '"'
+        var mar = pa.marPct != null
+          ? Math.round(pa.marPct * page.hPt * 127) + emu(boxInd)
+          : pa.marEm != null ? emu(pa.marEm + boxInd) : 228600 * (lvl + 1);
+        var ind = pa.indPct != null ? Math.round(pa.indPct * page.hPt * 127)
+          : -(pa.hangEm != null ? emu(pa.hangEm) : 228600);
+        var props = '<a:pPr algn="' + align + '"' + tab
+          + (listed ? ' indent="' + ind + '" marL="' + mar + '"'
             : (pa.marEm != null && mar > 0 ? ' marL="' + mar + '"' : ''))
           + (lvl ? ' lvl="' + lvl + '"' : '') + '>'
           + lnXml
@@ -612,15 +623,19 @@ window.JunoPptx = (function () {
     }
     var lines = String(item.text == null ? '' : item.text).split('\n');
     return lines.map(function (line) {
-      var props = '<a:pPr algn="' + align + '"'
+      var props = '<a:pPr algn="' + align + '"' + tab
         + (item.bullets ? ' indent="-228600" marL="228600"' : '') + '>'
         + lnXml + aftXml
         + (item.bullets ? buXml(item, !!BU_NUM[item.lkind]) : '<a:buNone/>')
         + '</a:pPr>';
       if (!line)
         return '<a:p>' + props + runProps(item, page, 'endParaRPr') + '</a:p>';
-      return '<a:p>' + props + '<a:r>' + runProps(item, page, 'rPr')
-        + '<a:t>' + esc(line) + '</a:t></a:r></a:p>';
+      /* a slide's number is PowerPoint's field, which counts for itself */
+      var run = item.num ? 'fld' : 'r';
+      return '<a:p>' + props + '<a:' + run + (item.num
+        ? ' id="{5D1C0A7E-3B52-4C1B-9A0E-2F6D8E4B7C31}" type="slidenum"' : '')
+        + '>' + runProps(item, page, 'rPr')
+        + '<a:t>' + esc(line) + '</a:t></a:' + run + '></a:p>';
     }).join('');
   }
 
@@ -660,9 +675,9 @@ window.JunoPptx = (function () {
       geo.y = (item.y || 0) - geo.h / 2;
     }
     if (item.geom) return wordsShape(item, id, page, geo);
-    var fill = item.bgc ? solidFill(item.bgc, item.op) : '<a:noFill/>';
-    if (item.fp) fill = paintFill(item.fp, item.bgop != null && item.bgop < 1
-      ? (item.op == null ? 1 : item.op) * item.bgop : item.op) || fill;
+    var fop = opTimes(item.op, item.bgop);
+    var fill = item.bgc ? solidFill(item.bgc, fop) : '<a:noFill/>';
+    if (item.fp) fill = paintFill(item.fp, fop) || fill;
     /* the box's own edge colour (a text style's, or a diagram step's
        accent edge): a hairline, as the canvas draws it. A box with none
        says nothing and PowerPoint draws none. */
@@ -716,7 +731,8 @@ window.JunoPptx = (function () {
           ? ' fontScale="' + Math.round(fs * 100000) + '"' : '') + '/>'
       : (item.va || item.fit === 'fixed') ? '<a:noAutofit/>'
       : '<a:spAutoFit/>';
-    var bodyPr = '<a:bodyPr wrap="square"' + cols + ' anchor="' + anchor
+    var bodyPr = '<a:bodyPr wrap="' + (item.nowrap ? 'none' : 'square') + '"'
+      + (item.ins ? insXml(item.ins, page) : '') + cols + ' anchor="' + anchor
       + '">' + warp + autofit + '</a:bodyPr>';
     return '<p:sp>'
       + nvSp(id, item.name || ('Text ' + id), ' txBox="1"', item._link,
@@ -726,6 +742,15 @@ window.JunoPptx = (function () {
       + shadowXml(item, page) + '</p:spPr>'
       + '<p:txBody>' + bodyPr
       + '<a:lstStyle/>' + paragraphs(item, page) + '</p:txBody></p:sp>';
+  }
+
+  /* the room between a box and its words, [left, top, right, bottom] in
+     percent of the page height */
+  function insXml(ins, page) {
+    var emu = page.hPt * 12700 / 100;
+    return ['lIns', 'tIns', 'rIns', 'bIns'].map(function (k, i) {
+      return ' ' + k + '="' + Math.round((+(ins || [])[i] || 0) * emu) + '"';
+    }).join('');
   }
 
   /* A shape with words in it is one shape of PowerPoint's: the preset,
@@ -740,11 +765,7 @@ window.JunoPptx = (function () {
         + solidFill(item.line.color, item.op, 'FF6B57')
         + dashXml(item.line.dash) + joinXml(item) + '</a:ln>'
       : '<a:ln><a:noFill/></a:ln>';
-    var emu = page.hPt * 12700 / 100;
-    var ins = ['lIns', 'tIns', 'rIns', 'bIns'].map(function (k, i) {
-      return ' ' + k + '="' + Math.round((+(item.ins || [])[i] || 0) * emu)
-        + '"';
-    }).join('');
+    var ins = insXml(item.ins, page);
     var fs = +item.fontScale;
     var fit = item.fit === 'grow' ? '<a:spAutoFit/>'
       : item.fit === 'shrink'
@@ -1039,8 +1060,9 @@ window.JunoPptx = (function () {
      `win` is the part of the picture the box shows, and the box is already
      that part's size. srcRect is what both leave out. A circle is as wide
      as the box's shorter side, where PowerPoint's ellipse would fill the
-     box. */
-  function picShape(item, id, rid, page) {
+     box. Returns the box that is left (geo) and what goes inside the
+     picture's blipFill and spPr, which Word writes as well. */
+  function picParts(item, rid, page) {
     var c = cropRect(item) || { l: 0, r: 0, t: 0, b: 0 }, geo = item,
       src = '', v = item.win || { x: 0, y: 0, w: 100, h: 100 };
     if (item.cropShape === 'circle') {
@@ -1054,12 +1076,19 @@ window.JunoPptx = (function () {
         c.t += dy; c.b += dy;
       }
     }
-    if (c.l || c.r || c.t || c.b)
-      geo = { x: (item.x || 0) + (item.w || 0) * c.l / 100,
-        y: (item.y || 0) + (item.h || 0) * c.t / 100,
-        w: (item.w || 0) * (100 - c.l - c.r) / 100,
-        h: (item.h || 0) * (100 - c.t - c.b) / 100,
-        rot: item.rot, flipH: item.flipH, flipV: item.flipV };
+    if (c.l || c.r || c.t || c.b) {
+      var bx = item.x || 0, by = item.y || 0, fw = item.w || 0,
+        fh = item.h || 0, ar = page.wEmu / page.hEmu,
+        t = (+item.rot || 0) * Math.PI / 180,
+        /* the middle of what is left, from the middle of the box: mirrored
+           with the picture, and turned with the box */
+        mx = fw * (c.l - c.r) / 200 * (item.flipH ? -1 : 1) * ar,
+        my = fh * (c.t - c.b) / 200 * (item.flipV ? -1 : 1),
+        w = fw * (100 - c.l - c.r) / 100, h = fh * (100 - c.t - c.b) / 100;
+      geo = { w: w, h: h, rot: item.rot, flipH: item.flipH, flipV: item.flipV,
+        x: bx + (fw - w) / 2 + (mx * Math.cos(t) - my * Math.sin(t)) / ar,
+        y: by + (fh - h) / 2 + mx * Math.sin(t) + my * Math.cos(t) };
+    }
     var out = { l: v.x + v.w * c.l / 100, t: v.y + v.h * c.t / 100,
       r: 100 - v.x - v.w + v.w * c.r / 100,
       b: 100 - v.y - v.h + v.h * c.b / 100 };
@@ -1069,11 +1098,7 @@ window.JunoPptx = (function () {
       src = '<a:srcRect l="' + out.l + '" t="' + out.t + '" r="' + out.r
         + '" b="' + out.b + '"/>';
     var geom = SHAPE_GEOM[item.cropShape] || 'rect';
-    return '<p:pic><p:nvPicPr><p:cNvPr id="' + id + '" name="'
-      + esc(item.name || ('Picture ' + id)) + '"' + descrAttr(item)
-      + (item._link ? '>' + item._link + '</p:cNvPr>' : '/>')
-      + '<p:cNvPicPr/><p:nvPr/>'
-      + '</p:nvPicPr><p:blipFill><a:blip r:embed="' + rid + '">'
+    return { geo: geo, fill: '<a:blip r:embed="' + rid + '">'
       + (item.op != null && item.op < 1
         ? '<a:alphaModFix amt="' + Math.round(item.op * 100000) + '"/>' : '')
       + pfxXml(item.pfx)
@@ -1082,11 +1107,18 @@ window.JunoPptx = (function () {
         + '37D633B846F1}"><asvg:svgBlip xmlns:asvg="http://schemas.microsoft'
         + '.com/office/drawing/2016/SVG/main" r:embed="' + item._svg
         + '"/></a:ext></a:extLst>' : '')
-      + '</a:blip>' + src + '<a:stretch><a:fillRect/></a:stretch>'
-      + '</p:blipFill>'
-      + '<p:spPr>' + xfrm(geo, page)
+      + '</a:blip>' + src + '<a:stretch><a:fillRect/></a:stretch>',
+      sp: xfrm(geo, page)
       + '<a:prstGeom prst="' + geom + '"><a:avLst/></a:prstGeom>'
-      + shadowXml(item, page) + '</p:spPr></p:pic>';
+      + shadowXml(item, page) };
+  }
+  function picShape(item, id, rid, page) {
+    var p = picParts(item, rid, page);
+    return '<p:pic><p:nvPicPr><p:cNvPr id="' + id + '" name="'
+      + esc(item.name || ('Picture ' + id)) + '"' + descrAttr(item)
+      + (item._link ? '>' + item._link + '</p:cNvPr>' : '/>')
+      + '<p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill>' + p.fill
+      + '</p:blipFill><p:spPr>' + p.sp + '</p:spPr></p:pic>';
   }
 
   /* A video or audio clip: PowerPoint's own media picture. The poster
@@ -1226,9 +1258,7 @@ window.JunoPptx = (function () {
      curve the slide draws through a pen stroke's points (drawSegC) */
   function freeformGeom(pts, smooth) {
     var path = '<a:path w="' + FREE_N + '" h="' + FREE_N + '">';
-    var P = pts.map(function (q) {
-      return [Math.max(0, Math.min(1, q[0])), Math.max(0, Math.min(1, q[1]))];
-    });
+    var P = pts;
     function pt(x, y) {
       return '<a:pt x="' + Math.round(x * FREE_N) + '" y="'
         + Math.round(y * FREE_N) + '"/>';
@@ -1258,8 +1288,7 @@ window.JunoPptx = (function () {
     rings.forEach(function (r) {
       if (!r || r.length < 3) return;
       r.forEach(function (q, i) {
-        var x = Math.round(Math.max(0, Math.min(1, q[0])) * FREE_N);
-        var y = Math.round(Math.max(0, Math.min(1, q[1])) * FREE_N);
+        var x = Math.round(q[0] * FREE_N), y = Math.round(q[1] * FREE_N);
         var pt = '<a:pt x="' + x + '" y="' + y + '"/>';
         path += i === 0 ? '<a:moveTo>' + pt + '</a:moveTo>'
           : '<a:lnTo>' + pt + '</a:lnTo>';
@@ -1291,8 +1320,8 @@ window.JunoPptx = (function () {
       var ln2 = '<a:ln w="' + lineWidthEmu(item, page, 0.41667)
         + '" cap="rnd">' + solidFill(item.color, item.op, '8AA0B0')
         + dashXml(item.dash) + '<a:round/></a:ln>';
-      return '<p:sp>' + nvSp(id, item.name || ('Drawing ' + id))
-        + '<p:spPr>' + xfrm(item, page) + freeformGeomAll(many, item.smooth)
+      return '<p:sp>' + nvSp(id, item.name || ('Drawing ' + id), '',
+        item._link) + '<p:spPr>' + xfrm(item, page) + freeformGeomAll(many, item.smooth)
         + '<a:noFill/>' + ln2 + '</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/>'
         + '<a:p/></p:txBody></p:sp>';
     }
@@ -1301,8 +1330,8 @@ window.JunoPptx = (function () {
       + '" cap="rnd">'
       + solidFill(item.color, item.op, '8AA0B0')
       + dashXml(item.dash) + '<a:round/></a:ln>';
-    return '<p:sp>' + nvSp(id, item.name || ('Drawing ' + id))
-      + '<p:spPr>' + xfrm(item, page)
+    return '<p:sp>' + nvSp(id, item.name || ('Drawing ' + id), '',
+      item._link) + '<p:spPr>' + xfrm(item, page)
       + freeformGeom(pts, item.smooth) + '<a:noFill/>'
       + stroke + '</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p/>'
       + '</p:txBody></p:sp>';
@@ -1366,6 +1395,22 @@ window.JunoPptx = (function () {
       + off + '</a:xfrm><a:prstGeom prst="' + geom
       + '"><a:avLst/></a:prstGeom>'
       + ln + '</p:spPr></p:cxnSp>';
+  }
+
+  /* How a shape, a line, a drawing or a box of words looks, for Word, whose
+     own shapes have the same properties: its box (EMU), and spPr's inside
+     with the corner of that box at 0,0 (`xfrm`) and the outline, fill,
+     line and shadow (`look`). null for what is none of them. */
+  function shapeParts(item, page) {
+    var make = { rect: rectShape, line: lineShape, draw: drawShape,
+        text: textShape1 }[item.t],
+      m = make && /<p:spPr>(<a:xfrm[\s\S]*?<\/a:xfrm>)([\s\S]*?)<\/p:spPr>/
+        .exec(make(item, 1, page)),
+      at = m && /<a:off x="(-?\d+)" y="(-?\d+)"\/><a:ext cx="(\d+)" cy="(\d+)"/
+        .exec(m[1]);
+    return at && { x: +at[1], y: +at[2], w: +at[3], h: +at[4],
+      xfrm: m[1].replace(/<a:off [^>]*>/, '<a:off x="0" y="0"/>'),
+      look: m[2] };
   }
 
   /* --------------------------------------------------------------- parts */
@@ -2564,20 +2609,26 @@ window.JunoPptx = (function () {
     anims.forEach(function (an) {
       /* a path, or a shape going on a click of its own */
       if (an.path || an.gone) { put(an.step, an); return; }
-      /* A paragraph build occupies several clicks, one per paragraph,
-         starting at the step Junoview gave the shape. This is the same
-         arithmetic slideBuildSteps does, so the numbers in the Timeline
-         pane and the clicks in PowerPoint match. */
+      /* A paragraph build occupies several clicks, one per paragraph:
+         the steps Junoview gave them (`steps`, null for an empty one,
+         which has none), or one after another from the shape's own. The
+         numbers in the Timeline pane and the clicks in PowerPoint match. */
       if (an.by === 'para' && an.paras > 1) {
-        for (var p = 0; p < an.paras; p++)
-          put(an.step + p, { spid: an.spid, type: an.type, dir: an.dir,
-                    para: p,
-                    /* the wait rides along, or the group loop below reads
-                       nothing and the delay is silently dropped */
-                    after: +an.after || 0, dur: an.dur || 0,
+        var led = false;
+        for (var p = 0; p < an.paras; p++) {
+          var pst = an.steps ? an.steps[p] : an.step + p;
+          if (pst == null) continue;
+          put(pst, { spid: an.spid, type: an.type, dir: an.dir, para: p,
+                    /* the wait rides along with the first paragraph, or
+                       the group loop below reads nothing and the delay is
+                       silently dropped. The others are clicks, as in the
+                       show. */
+                    after: led ? 0 : +an.after || 0, dur: an.dur || 0,
                     casc: an.casc || '', gap: an.gap || 0,
                     units: (an.paraUnits || [])[p] || 0,
                     narrT: Array.isArray(an.narrT) ? an.narrT[p] : an.narrT });
+          led = true;
+        }
       } else {
         put(an.step, { spid: an.spid, type: an.type, dir: an.dir, para: -1,
             after: +an.after || 0, dur: an.dur || 0, narrT: an.narrT,
@@ -3046,6 +3097,60 @@ window.JunoPptx = (function () {
       ox: Math.round((file.wEmu - wEmu) / 2),
       oy: Math.round((file.hEmu - hEmu) / 2) };
   }
+  /* ---- Groups ----
+     The slide's objects, each group of them as PowerPoint's own (p:grpSp).
+     Its box is the one round them, and inside it they are measured as on
+     the slide, so each stays where it is. `landed` is {grp, id, at, to,
+     loose} for each object in `body`, in order. A group is left as loose
+     objects when one of them cannot be in a group (a table, a clip) or
+     is animated on its own, or when something else lies between them. */
+  function inGroups(body, landed, names, id) {
+    var out = '', i = 0;
+    while (i < landed.length) {
+      var g = landed[i].grp, j = i + 1;
+      while (g != null && j < landed.length && landed[j].grp === g) j++;
+      var run = landed.slice(i, j);
+      var xml = body.slice(run[0].at, run[run.length - 1].to);
+      var box = g != null && run.length > 1
+        && !run.some(function (o) { return o.loose; })
+        && landed.filter(function (o) { return o.grp === g; }).length
+          === run.length && roundThem(body, run);
+      if (box) {
+        id++;
+        out += '<p:grpSp><p:nvGrpSpPr><p:cNvPr id="' + id + '" name="'
+          + esc((names || {})[g] || 'Group ' + id) + '"/><p:cNvGrpSpPr/>'
+          + '<p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm>' + box
+          + '</a:xfrm></p:grpSpPr>' + xml + '</p:grpSp>';
+      } else out += xml;
+      i = j;
+    }
+    return out;
+  }
+  /* the box round some objects, each as it is turned: the group's place on
+     the slide and the same again for what is in it. '' when one of them
+     does not say where it is. */
+  function roundThem(body, run) {
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    var all = run.every(function (o) {
+      var m = /<[ap]:xfrm([^>]*)><a:off x="(-?\d+)" y="(-?\d+)"\/><a:ext cx="(\d+)" cy="(\d+)"\/>/
+        .exec(body.slice(o.at, o.to));
+      if (!m) return false;
+      var r = +(/ rot="(-?\d+)"/.exec(m[1]) || [0, 0])[1] / 60000 * Math.PI / 180;
+      var w = +m[4], h = +m[5], cx = +m[2] + w / 2, cy = +m[3] + h / 2;
+      var hw = (Math.abs(w * Math.cos(r)) + Math.abs(h * Math.sin(r))) / 2;
+      var hh = (Math.abs(w * Math.sin(r)) + Math.abs(h * Math.cos(r))) / 2;
+      x0 = Math.min(x0, cx - hw); x1 = Math.max(x1, cx + hw);
+      y0 = Math.min(y0, cy - hh); y1 = Math.max(y1, cy + hh);
+      return true;
+    });
+    if (!all) return '';
+    var at = 'x="' + Math.round(x0) + '" y="' + Math.round(y0) + '"/>';
+    var ext = 'cx="' + Math.max(1, Math.round(x1 - x0)) + '" cy="'
+      + Math.max(1, Math.round(y1 - y0)) + '"/>';
+    return '<a:off ' + at + '<a:ext ' + ext + '<a:chOff ' + at
+      + '<a:chExt ' + ext;
+  }
+
   function build(spec) {
     var widthMm = spec.widthMm || 339, heightMm = spec.heightMm || 191;
     var emu = pageEmu(widthMm, heightMm);
@@ -3066,7 +3171,7 @@ window.JunoPptx = (function () {
     var filePage = page;
     var slideXml = slides.map(function (slide) {
       var page = fitPage(filePage, slide.pageMm);
-      var rels = [], id = 1, body = '', anims = [];
+      var rels = [], id = 1, body = '', anims = [], landed = [];
       var narrSpid = 0;   /* the slide's narration, once it lands */
       function paintRel(fp) {
         if (!fp || fp.k !== 'pic') return;
@@ -3218,6 +3323,11 @@ window.JunoPptx = (function () {
         if ((item.hoh || item.jvd || item.jvStep) && body.length > emitted)
           body = body.slice(0, emitted)
             + objOn(body.slice(emitted), objExt(item));
+        if (body.length > emitted) landed.push({ grp: item.grp, id: id,
+          at: emitted, to: body.length,
+          loose: item.t === 'table' || item.t === 'video'
+            || item.animStep != null || item.exitStep != null
+            || !!(item.mops || []).length });
         /* only a shape that actually landed can be animated */
         if (body.length > emitted && item.animStep != null) {
           anims.push({ spid: id, step: item.animStep,
@@ -3225,6 +3335,7 @@ window.JunoPptx = (function () {
             /* a bullet-by-bullet build, one click per paragraph */
             by: item.animBy || '',
             paras: (item.paras || []).length,
+            steps: item.paraSteps || null,
             /* the wait travels with the build, or the writer below has
                nothing to read and the delay is silently dropped */
             after: +item.after || 0,
@@ -3259,6 +3370,7 @@ window.JunoPptx = (function () {
           if (m.narrT != null) anims[anims.length - 1].narrT = m.narrT;
         });
       });
+      body = inGroups(body, landed, slide.groups, id);
       /* or a picture repeated over it (a starboard's grid): its size and
          its first corner in shares of the page's width */
       var tile = slide.tile && dataUri(slide.tile.src), tf = '';
@@ -3557,6 +3669,6 @@ window.JunoPptx = (function () {
     return { blob: zip.blob(), skipped: skipped, slides: slides.length };
   }
 
-  return { build: build, _zip: Zip, _hex: hex, _crc32: crc32,
-    _chart: chartParts };
+  return { build: build, _zip: Zip, _pic: picParts, _shape: shapeParts,
+    _hex: hex, _crc32: crc32, _chart: chartParts };
 })();

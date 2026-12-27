@@ -61,6 +61,7 @@ from ..notebook.sources import (
     SOURCE_SUFFIXES,
     doc_from_bytes,
     doc_from_text,
+    with_pictures,
 )
 from ..render.highlight import highlight_trace
 from ..render.items import render_item
@@ -820,8 +821,10 @@ def _make_handler(state: _AppState):
             have = str(body.get("have") or "")
             note = None
             if have and have == cur.ver and new.ver:
-                note = note_in_place(old, parse_notebook(nb, render_raw=False),
-                                     cell_id, idx, nb)
+                shown = with_pictures(nb, f.parent)
+                note = note_in_place(old,
+                                     parse_notebook(shown, render_raw=False),
+                                     cell_id, idx, shown)
             if note:
                 warm_local(new)
                 return {**out, "ver": new.ver, "note": note}

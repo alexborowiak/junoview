@@ -23,7 +23,8 @@
   var PPT_HEADS={triangle:'triangle',stealth:'stealth',arrow:'open',
     diamond:'diamond',oval:'oval',none:'none'};
   var PPT_DASH={solid:'solid',dash:'dash',sysDot:'dot',dashDot:'dashdot',
-    lgDash:'lgdash'};
+    lgDash:'lgdash',dot:'dot',sysDash:'dash',sysDashDot:'dashdot',
+    sysDashDotDot:'dashdot',lgDashDot:'dashdot',lgDashDotDot:'dashdot'};
   /* PowerPoint's typeface names back onto the picker's ids. A name the
      picker does not know is used as typed, which a.font already allows.
      Calibri stays Calibri: it is what the deck's sans exports as, but the
@@ -170,8 +171,8 @@
     else a.bg=0;
     if(it.fp&&!it.shape&&fpNorm(it.fp)){
       a.bg=1;a.fp=fpNorm(it.fp);delete a.bgc;
-      if(it.bgop<1) a.bgop=it.bgop;
     }
+    if(a.bg&&it.bgop<1) a.bgop=it.bgop;
     var ins=pptIns(it.ins);
     if(ins) a.ins=ins;
     if(it.nowrap) a.nowrap=1;
@@ -319,6 +320,60 @@
     if(r){a.shape='free';a.rings=r;}
     else if(a.shape==='free') a.shape='rect';
   }
+  /* The click of each piece of a box that arrives by paragraph, from its
+     paragraphs' (`animParas`). One with no entrance in PowerPoint comes
+     with the one before it, and a paragraph with a line break in it is two
+     pieces here. */
+  function pptParts(a,it){
+    var at=it.animParas,ks=[],now=null;
+    if(!Array.isArray(at)) return;
+    at.forEach(function(v){if(now==null&&v!=null) now=v;});
+    if(now==null) return;
+    (it.paras||[]).forEach(function(p,i){
+      if(at[i]!=null) now=at[i];
+      p.runs.map(function(r){return String(r.t||'');}).join('').split('\n')
+        .forEach(function(w){if(w.trim()) ks.push(now);});
+    });
+    if(ks.length<2) return;
+    a.anim.order=Math.min.apply(null,ks);a.anim.parts=ks;
+  }
+  /* Bullets that come one after another with nothing among them are a plain
+     bullet by bullet box, which has no clicks of its own to keep. */
+  function pptPartsTidy(annots){
+    function on(b){
+      var o=(b.paths||[]).map(function(q){return q.at;});
+      if(b.anim) o=o.concat(b.anim.parts||[],b.anim.order);
+      return b.out!=null?o.concat(b.out):o;
+    }
+    annots.forEach(function(a){
+      var ks=a.anim&&a.anim.parts;
+      if(!ks||!ks.every(function(k,j){return k===ks[0]+j;})) return;
+      if(annots.some(function(b){
+        return (b===a?[a.out]:on(b)).some(function(k){
+          return k>ks[0]&&ks.indexOf(k)>0;});})) return;
+      delete a.anim.parts;
+    });
+  }
+  /* Office's box is the part of a picture you see, filled with what its
+     crop leaves, which is a window onto the picture here (a.win). A side
+     cut by less than nothing puts the picture inside its box, with room
+     round it: the box is then the picture's own. */
+  function pptCropped(a,c){
+    function cut(k){return Math.max(-900,Math.min(100,+c[k]||0));}
+    var l=cut('l'),t=cut('t'),r=cut('r'),b=cut('b'),
+      w=100-l-r,h=100-t-b;
+    if(w>0&&h>0&&(l||t||r||b)){
+      var L=Math.max(0,l),T=Math.max(0,t),R=Math.max(0,r),B=Math.max(0,b),
+        W=100-L-R,H=100-T-B,ar=a.w,ah=a.h;
+      if(W>0&&H>0){
+        if(W!==w||H!==h){
+          a.x+=(L-l)/w*ar;a.y+=(T-t)/h*ah;a.w=ar*W/w;a.h=ah*H/h;
+        }
+        if(L||T||R||B) a.win={x:L,y:T,w:W,h:H};
+      }
+    }
+    if(c.shape) a.crop={shape:c.shape};
+  }
   function pptAnnot(it,sids){
     if(!it||!it.t) return null;
     var a=null,st;
@@ -360,20 +415,8 @@
       if(!it.src) return null;
       a={k:'image',x:it.x,y:it.y,w:it.w,h:it.h,src:it.src};
       if(it.alt) a.alt=String(it.alt);
-      /* PowerPoint's box is the part you see, stretched from what is left
-         of the picture, while the deck's crop is a mask on the whole
-         picture's box (pptx.js cropRect writes the one from the other). So
-         the box grows back to the whole picture before the mask goes on. */
-      if(it.crop){
-        var cl=Math.max(0,+it.crop.l||0),ct=Math.max(0,+it.crop.t||0),
-          cr=Math.max(0,+it.crop.r||0),cb=Math.max(0,+it.crop.b||0);
-        if(cl+cr<100&&ct+cb<100&&(cl||ct||cr||cb)){
-          var fw=it.w/(1-(cl+cr)/100),fh=it.h/(1-(ct+cb)/100);
-          a.x=it.x-fw*cl/100;a.y=it.y-fh*ct/100;a.w=fw;a.h=fh;
-          a.crop={l:cl,t:ct,r:cr,b:cb};
-        }
-        if(it.crop.shape) (a.crop=a.crop||{}).shape=it.crop.shape;
-      }
+      if(it.crop) pptCropped(a,it.crop);
+      if(it.stretch) a.stretch=1;
     } else if(it.t==='line'){
       a={k:'arrow',x1:it.x1,y1:it.y1,x2:it.x2,y2:it.y2,
         color:it.color||'#000000',sw:pptSw(it.swPct),
@@ -390,9 +433,13 @@
       if(st&&st!=='solid') a.style=st;
     } else if(it.t==='draw'){
       if(!it.pts||it.pts.length<2) return null;
-      a={k:'draw',x:it.x,y:it.y,w:it.w,h:it.h,pts:it.pts,
+      /* a drawing has no mirror of its own: its points are mirrored */
+      var over=function(v,on){return on?Math.round((1-v)*1e5)/1e5:v;},
+        way=function(p){return p.map(function(q){
+          return [over(q[0],it.flipH),over(q[1],it.flipV)];});};
+      a={k:'draw',x:it.x,y:it.y,w:it.w,h:it.h,pts:way(it.pts),
         color:it.color||'#000000',sw:pptSw(it.swPct)};
-      if(it.more) a.more=it.more.map(function(p){return {pts:p};});
+      if(it.more) a.more=it.more.map(function(p){return {pts:way(p)};});
       if(it.sharp) a.sharp=1;
       st=PPT_DASH[it.dash];
       if(st&&st!=='solid') a.style=st;
@@ -469,7 +516,8 @@
     if(it.animStep!=null){
       a.anim=fxRead(a,{type:'fade',order:it.animStep},it.animType,
         it.animDir,it.animDur);
-      if(it.animBy==='para'&&a.k==='text') a.anim.by='para';
+      if(it.animBy==='para'&&a.k==='text'){
+        a.anim.by='para';pptParts(a,it);}
       if(it.after) a.anim.after=animAfterSec(it.after);
       /* Animate text by word or by letter */
       if((it.casc==='word'||it.casc==='letter')&&a.k==='text'){
@@ -647,9 +695,14 @@
       Object.keys(sl.groups||{}).forEach(function(g){
         if(sl.groups[g]) grpMeta(s,g).name=String(sl.groups[g]);});
       pptStackArrows(s.annots);
+      pptPartsTidy(s.annots);
       pr.slides.push(s);
     });
     if(nsec) pr.sections=secs;
+    /* the header, footer and numbers every slide has */
+    ['head','foot'].forEach(function(k){
+      if(spec[k]&&spec[k].text) pr[k]=spec[k];});
+    if(spec.nums) pr.showNums=1;
     if(spec.loop) pr.auto={on:1};
     return pr;
   }

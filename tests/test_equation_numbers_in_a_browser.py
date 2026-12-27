@@ -94,8 +94,8 @@ CAUGHT = """(()=>{const f=window.fetch;window.__exp=[];
 def open_file(browser, tmp_path):  # noqa: F811
     made: list = []
 
-    def go(deck, width=1300):
-        decks = as_presentations([{"name": "talk", **deck}])
+    def go(deck, width=1300, more=()):
+        decks = as_presentations([{"name": "talk", **deck}, *more])
         (tmp_path / _PROJECT_FILE).write_text(json.dumps(
             {"presentations": decks, "open": [], "recent": []}),
             encoding="utf-8")

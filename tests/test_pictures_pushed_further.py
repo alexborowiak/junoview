@@ -34,7 +34,7 @@ def test_the_zoom_callout_is_three_grouped_things(out):
     assert 'id="fmt-zoomcall"' in out
     assert "    '#fmt-zoomcall':'image'," in out
     assert "  function armZoomCall(){" in out
-    assert "  function makeZoomCallout(idx,win){" in out
+    assert "  function makeZoomCallout(idx,win,lie){" in out
     # the callout's box has the window's shape, so nothing is stretched
     assert "    var wmm=aw/100*pw*win.w/100,hmm=ah/100*ph*win.h/100;" in out
     # outline + line + callout, one group, the callout on a build of its own

@@ -71,7 +71,12 @@
       return !!y.lid&&(x.lnk||[]).some(function(l){return l.of===y.lid;});}
     return !!(a&&b&&(to(a.a,b.a)||to(b.a,a.a)));
   }
-  function gdOnTab(t){return activeTab()===t;}
+  /* the tab is showing with its tools. In another arrangement of the
+     ribbon (07) the tab may not be there, or hold something else: gdExpand
+     asks for the tab the control is on */
+  function gdOnTab(t){
+    return rbnCurrentId()!=='default'
+      ||(activeTab()===t&&!ribbonFolded());}
   function gdShown(sel){
     var e=$(sel);
     if(!e||e.hidden||e.closest('[hidden]')) return false;
@@ -178,6 +183,17 @@
     return r?{left:r.left,top:r.top,width:r.right-r.left,
       height:r.bottom-r.top}:null;
   }
+  /* The tab that brings a ribbon control out: another tab is showing, or
+     the tools are folded away or on auto-hide. null while the control is
+     out, and for one that is not on the ribbon. */
+  function gdTabBtn(sel){
+    var el=$(sel),g=el&&el.closest('#edit-tools .rbn-grp[data-tab]');
+    if(!g) return null;
+    if(g.dataset.tab===activeTab()&&!ribbonFolded()
+       &&(!rbnAuto||deckEl.classList.contains('rbn-peek'))) return null;
+    var b=$('#rbn-tab-'+g.dataset.tab),r=b&&b.getBoundingClientRect();
+    return (r&&r.width>0)?b:null;
+  }
   /* A control in a ribbon group folded for want of room is in the group's
      menu: its fold button, while that menu is shut */
   function gdFoldBtn(sel){
@@ -191,22 +207,32 @@
     var b=gdFoldBtn(sel),t=b&&b.querySelector('span');
     return t?t.textContent.replace(/[ \s]*▾\s*$/,'').trim():'';
   }
-  /* a guide as it runs: before a step whose control may be folded away,
-     a step that opens the fold (passed over when nothing is folded) */
+  /* a guide as it runs: before a step whose control may be put away, a
+     step that opens its tab and one that opens its fold (each passed over
+     when there is nothing to open) */
   function gdExpand(g){
     var out=[];
     g.steps.forEach(function(st){
       if(typeof st.at==='string'&&st.at.indexOf('#rbn-tab-')!==0){
-        var sel=st.at,need=st.needs;
+        var sel=st.at;
+        /* over once the control is out where it can be pressed; while it
+           is not on the page at all there is nothing to open. Never over
+           while what the step needs is missing: a step that is over sends
+           the guide on, not back to where the missing thing is asked for */
+        var ok=function(m){return !st.needs||st.needs(m);};
+        out.push({say:function(){
+            var b=gdTabBtn(sel);return 'Click '+(b?b.textContent.trim():'');},
+          opt:1,at:function(){return gdTabBtn(sel);},needs:st.needs,
+          done:function(m){return (ok(m)&&!!$(sel)&&!gdTabBtn(sel))
+            ||gdDone(st,m);}});
+        var out1=function(m){return ok(m)&&!gdTabBtn(sel);};
         out.push({say:function(){return 'Click '+gdFoldName(sel);},opt:1,
-          at:function(){return gdFoldBtn(sel);},needs:need,
-          /* over once the control is out where it can be pressed; while
-             it is not on the page at all there is nothing to open */
-          done:function(m){return (!!$(sel)&&!gdFoldBtn(sel))
+          at:function(){return gdFoldBtn(sel);},needs:out1,
+          done:function(m){return (out1(m)&&!!$(sel)&&!gdFoldBtn(sel))
             ||gdDone(st,m);}});
         var w={};
         Object.keys(st).forEach(function(k){w[k]=st[k];});
-        w.needs=function(m){return (!need||need(m))&&!gdFoldBtn(sel);};
+        w.needs=function(m){return out1(m)&&!gdFoldBtn(sel);};
         out.push(w);
       } else out.push(st);
     });
@@ -516,8 +542,7 @@
          var o=gdObj('Middle');return !!(o&&lockMode(o.a));}}]},
     {id:'clone',kind:'pres',name:'Clones',
      end:'Change one and every clone follows',
-     /* the box sits left of the middle: its clone, which lands on top of
-        it, has room to be dragged off to the right */
+     /* the box sits left of the middle: its clone has room beside it */
      practice:function(){
        return [gdTitle('One box, used again'),
          gdTile(10,34,30,22,'Our project','Logo','#3c7a89')];
@@ -529,7 +554,7 @@
       /* then one is changed, to see the other follow. A set that keeps
          one spot puts its clones on the other slides: nothing here to
          move, and these two steps are passed over. */
-      {say:'Drag the clone off the first one',
+      {say:'Drag the clone off the first one',opt:1,
        at:function(){return gdCloneEl('Logo');},
        needs:function(){var o=gdObj('Logo');return !!(o&&o.a.cmp);},
        done:function(){
@@ -662,10 +687,9 @@
       {say:'Type a few words in the text',sub:'They are marked as new',
        at:'#deck-stage',side:'right',next:1,
        needs:function(){return lbTrackOn();}},
-      {say:'Click Accept all',at:'#lb-accall',click:1,
-       needs:function(){return gdOnTab('lbreview');}}]},
+      {say:'Click Accept all',at:'#lb-accall',click:1}]},
     {id:'contents',kind:'log',name:'Contents',own:1,
-     end:'The contents follow the headings',
+     end:'Press Contents again for new headings',
      steps:[
       {say:'Click in the text where it goes',at:'#deck-stage',
        side:'right',next:1},
@@ -940,19 +964,27 @@
     b.addEventListener('click',function(e){e.stopPropagation();fn();});
     return b;
   }
+  /* what the step points at has been off the screen for a while: not on
+     its way, but put away or gone */
+  function gdLost(run){return !!run.gone&&Date.now()-run.gone>1500;}
   /* the sign for this step, where the target is now. fresh draws it in;
      otherwise it is only moved */
   function gdDraw(fresh){
     var run=gdRun,step=run.guide.steps[run.i],layer=gdLayer();
     if(fresh&&step.at) gdBring(step);
     var r=step.at?gdRectOf(step):null;
+    if(!step.at||r) run.gone=0;
+    else {
+      if(!run.gone) run.gone=Date.now();
+      /* a target not on screen yet: nothing is drawn until it is. One that
+         does not come leaves the sign over the page, with no arrow: a
+         guide that is on can always be read and stopped */
+      if(!gdLost(run)){if(fresh){run.key='';gdClear();} return;}
+    }
     var key=r?[gdF(r.left),gdF(r.top),gdF(r.width),gdF(r.height),
       window.innerWidth,window.innerHeight].join()
-      :step.at?'none':'page'+window.innerWidth+'x'+window.innerHeight;
+      :'page'+window.innerWidth+'x'+window.innerHeight;
     if(!fresh&&key===run.key) return;
-    /* a target not on screen yet: nothing is drawn until it is */
-    if(step.at&&!r&&fresh){run.key='';gdClear();return;}
-    if(step.at&&!r) return;
     var first=fresh||!run.sign;
     run.key=key;
     gdClear();
@@ -1077,13 +1109,17 @@
      name -> 'guide' while its guide runs, 'done' after. A practice file is
      written nowhere but this browser's drafts, is on no list and closes
      without asking. Changed after its guide, it is a file like any other.
-     Kept in localStorage so a reload still knows it. */
+     Kept in localStorage so a reload still knows it; no guide runs on over
+     a reload, so every guide read here is over. */
   var GD_SCRATCH_KEY='junoview:guide-practice';
   var gdScratch=(function(){
+    var out={};
     try{
       var o=JSON.parse(localStorage.getItem(GD_SCRATCH_KEY)||'{}');
-      return (o&&typeof o==='object'&&!Array.isArray(o))?o:{};
-    }catch(e){return {};}
+      if(o&&typeof o==='object'&&!Array.isArray(o))
+        Object.keys(o).forEach(function(n){out[n]='done';});
+    }catch(e){}
+    return out;
   })();
   function gdScratchSave(){
     try{localStorage.setItem(GD_SCRATCH_KEY,JSON.stringify(gdScratch));}
@@ -1139,7 +1175,18 @@
     pres=d;tplWas='blank';
     source='auto';cur=0;activePane=-1;selAnnot=null;selSet=[];
     openDeck('edit');
+    gdScratchClear(name);
     return name;
+  }
+  /* the practice files of guides that are over, never changed since: one
+     more guide does not leave one more tab */
+  function gdScratchClear(but){
+    Object.keys(gdScratch).forEach(function(n){
+      if(n===but||gdScratch[n]!=='done') return;
+      if(typeof draftDel==='function') draftDel(n);
+      closeOpenPresentation(n);
+    });
+    renderPresTabs();
   }
   /* ---- a practice slide leaves nothing behind ----
      A guide on a practice slide may change more than the slide: a style
@@ -1149,13 +1196,20 @@
      after a reload in the middle of a guide (the copy waits in IndexedDB
      under GD_BEFORE_KEY, its file's name in localStorage). */
   var GD_BEFORE_KEY='junoview:guide-before',gdBefore=null;
-  function gdBeforeTake(){
-    gdBefore={name:pres.name,deck:JSON.stringify(pres),cur:cur,
+  /* where the practice slide (by its sid) is in the file on screen, with
+     the versions made of it: {at,n}, or null */
+  function gdPracticeAt(sid){
+    for(var i=0,sl=(pres&&pres.slides)||[];sid&&i<sl.length;i++)
+      if(sl[i]&&sl[i].sid===sid) return altRun(i)||{at:i,n:1};
+    return null;
+  }
+  function gdBeforeTake(sid){
+    gdBefore={name:pres.name,sid:sid,deck:JSON.stringify(pres),
       u:undoStack.slice(),r:redoStack.slice(),h:histSnap,
       m:histHeadMarks.slice()};
     try{localStorage.setItem(GD_BEFORE_KEY,pres.name);}catch(e){}
     if(typeof idbPut==='function')
-      idbPut(GD_BEFORE_KEY,{name:gdBefore.name,deck:gdBefore.deck})
+      idbPut(GD_BEFORE_KEY,{name:gdBefore.name,sid:sid,deck:gdBefore.deck})
         .catch(function(){});
     return gdBefore;
   }
@@ -1168,20 +1222,25 @@
      its undo steps; otherwise its browser copy */
   function gdBeforeBack(b){
     if(!b) return;
+    var p=gdPracticeAt(b.sid);
+    gdBeforeForget();   /* first: the file may be saved again (gdPracticeOn) */
     if(pres&&pres.name===b.name){
       pres=JSON.parse(b.deck);
       if(b.u){undoStack=b.u;redoStack=b.r;histSnap=b.h;histHeadMarks=b.m;}
-      cur=Math.max(0,Math.min(b.cur||0,pres.slides.length-1));
+      /* on the slide gone to since, or the one the practice slide follows */
+      if(p&&cur>=p.at) cur=cur<p.at+p.n?p.at-1:cur-p.n;
+      cur=Math.max(0,Math.min(cur,pres.slides.length-1));
       activePane=-1;selAnnot=null;selSet=[];
       normSections();markDirty(true);refresh();
     } else if(typeof draftSet==='function') draftSet(b.name,b.deck,true);
-    gdBeforeForget();
   }
-  /* a practice slide is on screen while its guide runs: no versions of it */
+  /* a guide's practice slide is in the file on screen: no versions of the
+     file are kept, and it is written nowhere but the drafts */
   function gdPracticeOn(){
-    return !!(gdRun&&gdRun.practice&&pres&&pres.name===gdRun.name);
+    return !!(gdBefore&&pres&&pres.name===gdBefore.name);
   }
-  /* the file is being left (deckLeaving): its guide ends first */
+  /* the file is being left (deckLeaving) or named (renamePresentation):
+     its guide ends first */
   function gdLeaving(){if(gdPracticeOn()) gdStop();}
   /* a file opened after a reload in the middle of its guide (deckArriving) */
   function gdArriving(){
@@ -1189,17 +1248,19 @@
     try{nm=localStorage.getItem(GD_BEFORE_KEY);}catch(e){nm=null;}
     if(!nm||gdRun||!pres||pres.name!==nm||typeof idbGet!=='function') return;
     idbGet(GD_BEFORE_KEY).then(function(rec){
-      if(gdRun) return;
-      if(!rec||rec.name!==nm){gdBeforeForget();return;}
-      gdBeforeBack({name:rec.name,deck:rec.deck,cur:cur});
+      if(gdRun||!pres||pres.name!==nm) return;
+      /* no practice slide in it: a newer copy of the file, not to be
+         written over with an older one */
+      if(!rec||rec.name!==nm||!gdPracticeAt(rec.sid)){gdBeforeForget();return;}
+      gdBeforeBack({name:rec.name,sid:rec.sid,deck:rec.deck});
     }).catch(function(){});
   }
   /* a presentation's practice slide, after the one on screen */
   function gdPracticeAdd(g){
-    gdBeforeTake();
     var s=emptySlide();
     s.annots=g.practice();
     s.sid='gd'+mintOid();
+    gdBeforeTake(s.sid);
     var here=pres.slides[cur];
     if(here&&here.sec) s.sec=here.sec;
     pres.slides.splice(cur+1,0,s);
@@ -1229,12 +1290,27 @@
   function gdProjPractice(){
     return !!gdRun&&!gdRun.ended&&gdRun.guide.id==='project'&&!gdRun.proj;
   }
+  /* the run's practice project, for this window: a reload in the middle of
+     the guide puts it away as the drafts are back (gdBoot) */
+  var GD_PROJ_KEY='junoview:guide-project';
+  function gdProjNote(run){
+    ssSet(GD_PROJ_KEY,run
+      ?JSON.stringify({proj:run.proj,made:run.made,deck:run.deck}):'');
+  }
+  function gdProjLeft(){
+    var rec=null;
+    try{rec=JSON.parse(ssGet(GD_PROJ_KEY)||'null');}catch(e){}
+    if(!rec||gdRun) return;
+    gdProjNote(null);gdProjAway(rec);
+  }
   function gdProjMade(bn){
-    if(gdProjPractice()){gdRun.proj=bn;gdRun.made=[];}
+    if(gdProjPractice()){gdRun.proj=bn;gdRun.made=[];gdProjNote(gdRun);}
   }
   /* a file made in a project (57w projNewMake, 59c's notes page) */
   function gdProjFile(bn,name){
-    if(gdRun&&gdRun.proj&&gdRun.proj===bn) gdRun.made.push(name);
+    if(gdRun&&gdRun.proj&&gdRun.proj===bn){
+      gdRun.made.push(name);gdProjNote(gdRun);
+    }
   }
   function gdProjAway(run){
     var bn=run.proj;
@@ -1264,10 +1340,15 @@
   }
 
   /* ---- running ---- */
-  /* the file the guide runs in is on screen, or (`here`) where it goes on */
+  /* the file the guide runs in is on screen, or (`here`) where it goes on;
+     on a practice slide, that slide. Gone to a slide of the person's own,
+     the guide is over before anything there can be changed: what is changed
+     while a guide runs goes when the file is put back */
   function gdHere(run){
+    var p=run.practice?gdPracticeAt(run.practice):null;
     return !deckEl.hidden&&mode==='edit'&&!!pres
-      &&(pres.name===run.name||!!(run.guide.here&&run.guide.here(run)));
+      &&(pres.name===run.name||!!(run.guide.here&&run.guide.here(run)))
+      &&(!run.practice||(!!p&&cur>=p.at&&cur<p.at+p.n));
   }
   /* the pointer, while a guide runs: a step about a drag waits for the
      button to come up, and one about a control that is redrawn as it is
@@ -1298,21 +1379,28 @@
   }
   function gdEnter(i){
     var run=gdRun,step=run.guide.steps[i];
-    run.i=i;run.m={};run.key='';run.hit=null;
+    run.i=i;run.m={};run.key='';run.hit=null;run.gone=0;
     if(step.enter) step.enter(run.m);
     gdDraw(true);
   }
   function gdTick(){
     var run=gdRun;
     if(!run) return;
-    if(run.ended) return;
+    /* the last sign goes with the file too, and waits out a show */
+    if(run.ended){
+      var show=!deckEl.hidden&&mode!=='edit';
+      if(!show&&!gdHere(run)) gdStop();
+      else gdLayer().hidden=show;
+      return;
+    }
     /* left the file, or the editor: the guide is over */
     if(!gdHere(run)){gdStop();return;}
     /* Help or a tour is over the editor: the sign waits under it */
     var hd=$('#helpdlg'),tr=$('#tour');
     if((hd&&!hd.hidden)||(tr&&!tr.hidden)){gdClear();run.key='';return;}
     var steps=run.guide.steps,step=steps[run.i];
-    if(gdDone(step,run.m)){
+    /* the basics pass over a part of the window that is put away */
+    if(gdDone(step,run.m)||(run.guide.tour&&step.next&&gdLost(run))){
       if(run.i+1>=steps.length){gdEnd();return;}
       gdEnter(run.i+1);
       return;
@@ -1374,7 +1462,8 @@
     return {story:typeof storyOpen==='function'&&storyOpen(),
       sel:gdShown('#selpane'),proof:gdShown('#proofpane'),
       sv:typeof svOn!=='undefined'&&!!svOn,hist:!!$('#deck-history'),
-      focus:gdFocusOn(),jnv:typeof jnPref==='function'?jnPref('view','grid'):''};
+      focus:gdFocusOn(),fold:ribbonFolded(),
+      jnv:typeof jnPref==='function'?jnPref('view','grid'):''};
   }
   /* A guide leaves the editor as it found it: what it opened is shut
      again as it ends, so the next guide starts on the same page */
@@ -1388,6 +1477,7 @@
     if(now.proof&&!was.proof&&typeof paneHide==='function')
       paneHide('proofpane');
     if(now.sv&&!was.sv&&typeof svToggle==='function') svToggle();
+    if(was.fold&&!now.fold) setRibbonFold(true);
     /* Focus is kept for every logbook: one the guide turned on goes off */
     if(now.focus&&!was.focus&&typeof LB_FOCUS_KEY!=='undefined'
        &&typeof lbFocusSync==='function'){
@@ -1402,6 +1492,8 @@
   function gdKey(e){
     if(e.key!=='Escape'||!gdRun||e.defaultPrevented) return;
     if(overlayNow||$('#deck-history,#deck-design')) return;
+    /* the Escape that ends a show is the show's (gdTick hides the sign) */
+    if(gdLayerEl&&gdLayerEl.hidden) return;
     var t=e.target;
     if(t&&t.nodeType===1&&(t.isContentEditable
        ||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
@@ -1422,7 +1514,8 @@
     gdLayerEl=null;
     gdPutBack(run.was);
     if(run.practice&&!run.keep) gdPracticeDrop(run);
-    else if(run.before) gdBeforeForget();
+    else if(run.before){gdBeforeForget();scheduleAutosave();}
+    if(run.proj) gdProjNote(null);
     if(run.proj&&!run.keep) gdProjAway(run);
     if(gdScratch[run.name]==='guide'){
       gdScratch[run.name]='done';gdScratchSave();
@@ -1461,10 +1554,7 @@
     var practice='';
     if(here&&gdScratchHeld()&&g.practice){
       /* another guide's practice file: this guide's takes its place */
-      var old=pres.name;
       gdScratchOpen(g);
-      if(old!==pres.name){
-        draftDel(old);closeOpenPresentation(old);renderPresTabs();}
     } else if(here){
       if(g.practice&&!gdScratchHeld()) practice=gdPracticeAdd(g);
       /* a guide that changes a logbook or a board runs on a practice
@@ -1528,6 +1618,7 @@
         practice:!!gdRun.practice};
     };
     window.SemApp.guidePractice=function(name){return gdScratchIs(name);};
+    draftsReady().then(gdProjLeft);
     /* Interactive guides, beside Search: the list of this kind's guides */
     var b=$('#rbn-guides');
     if(b) b.addEventListener('click',function(e){

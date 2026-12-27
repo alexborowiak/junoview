@@ -73,7 +73,7 @@ def _run(fns, variables, stub, script):
 # ------------------------------------------------- one presentation's file
 
 FILE_FNS = ("textSum", "fileNoted", "fileStale", "fileUntouched",
-            "fileTheirs", "fileElsewhere", "fileGiveWay")
+            "fileTheirs", "fileDeckOf", "fileElsewhere", "fileGiveWay")
 FILE_STUB = """
 var meta={},DR={},pres=null,source='saved',editedDecks={},fileOwed={};
 var kept=[],adopted=[];

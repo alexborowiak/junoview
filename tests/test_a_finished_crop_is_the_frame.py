@@ -40,8 +40,8 @@ def test_every_way_out_of_trim_mode_finishes_it(out):
 
 
 def test_the_crop_menu_is_the_same_trim(out):
-    assert "      if(!cropMode&&typeof selAnnot==='number') setCropMode(true);" \
-        in out
+    assert ("      if(!cropMode&&typeof selAnnot==='number'&&!cropDrawn())\n"
+            "        setCropMode(true);") in out
     # Reset clears the window too
     assert "        if(a.k==='image') cropUnbake(a);" in out
 
@@ -58,4 +58,4 @@ def test_a_window_clips_inside_the_frame_not_the_frame(out):
 
 def test_the_thumbnail_and_a_callout_follow_the_window(out):
     assert "bx.classList.add('is-win');" in out
-    assert "var cwin=sw0?{x:(sw0.x||0)+win.x*sw0.w/100," in out
+    assert "    if(sw0) cwin={x:(sw0.x||0)+cwin.x*sw0.w/100," in out

@@ -507,7 +507,13 @@
     var t=e.target,words=!!(e.button===0&&t&&t.closest
       &&(t.closest('.lb-body.lb-live')
          ||(typeof lbMarginPress==='function'&&lbMarginPress(e))));
+    var back=lbHfOpen.back;
     lbHfClose(false);
+    /* the ribbon works on the text: the caret goes back there first */
+    if(lbOnRibbon(e)&&lbEnsureEditor()){
+      if(back) lbCaretPut(back);
+      lbRibbonHold(e);
+    }
     if(!words||typeof lbCaretAtPoint!=='function') return;
     var tx=lbCaretAtPoint(e.clientX,e.clientY,false);
     if(!tx) return;

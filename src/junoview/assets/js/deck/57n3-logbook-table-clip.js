@@ -152,6 +152,42 @@
     return txt.replace(/\n+$/,'').split('\n').map(function(l){
       return l.split('\t').map(function(x){return esc(x.replace(/^"([^]*)"$/,'$1'));});});
   }
+  /* ...with changes tracked: each cell's words struck through and the new
+     ones put in beside them, the rows it needs marked as put in. False when
+     what is pasted is no block of cells. */
+  function lbTblPasteTrk(K,html,txt){
+    var M=lbTblMatrix(html,txt),tx=K.tx,s=window.getSelection(),land=null;
+    if(!M||(M.length<2&&M[0].length<2)) return false;
+    edOneStep(tx,function(){
+      var G=K.G,rows=K.rows;
+      if(G.nr<K.r0+M.length) edOp(tx,function(){
+        while(G.nr<K.r0+M.length){
+          lbTblInsRow(G,G.nr,G.nr-1).setAttribute('data-rc',lbTrkStamp('i'));
+          rows=lbTblRows(rows[0]);G=lbTblGrid(lbTblFixed(rows));
+        }
+        lbTblNorm(tx);
+      });
+      M.forEach(function(line,i){
+        line.forEach(function(h,j){
+          var q=G.at[K.r0+i]&&G.at[K.r0+i][K.c0+j];
+          if(!q||!q.el||q.r!==K.r0+i||q.c!==K.c0+j) return;
+          var r=document.createRange(),t=paraPlain(h).split('\n');
+          r.selectNodeContents(q.el);
+          if(lbTblEmpty(q.el)) r.collapse(true);
+          s.removeAllRanges();s.addRange(r);
+          if(!paraPlain(h).trim()){
+            if(!r.collapsed) lbTrackDelete(tx,'deleteContentBackward');
+          } else lbTrackLines(tx,t);
+          land=q.el;
+        });
+      });
+    });
+    if(land) lbTblCaretIn(land);
+    lbTblDone(tx);
+    if(M.some(function(l){return K.c0+l.length>K.G.n;}))
+      toast('The table has no room for every column: add columns and paste again',5000);
+    return true;
+  }
   /* A paste into a logbook's text. True when it was taken here; markup with
      its tables as rows of ours, to be pasted as paragraphs; or null */
   function lbTblPaste(tx,html,txt,plainOnly,e){

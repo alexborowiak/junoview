@@ -166,10 +166,11 @@ def test_copy_cut_paste_including_images_from_the_clipboard(out):
     assert "delete cp.grp;" not in out
     # typing into a text box must still paste text, not an annotation. A
     # picture pasted while typing goes on the slide, so the caret case
-    # returns only when there is no picture
+    # returns only when there is no picture; the words typed so far are
+    # their own Undo step
     assert "    if(e.target.isContentEditable){" in out
     assert ("      if(!pic) return;\n      e.preventDefault();\n"
-            "      try{e.target.blur();}") in out
+            "      histSettle();\n      try{e.target.blur();}") in out
 
 
 def test_emptying_a_poster_warns_and_has_an_exact_undo_snapshot(out):

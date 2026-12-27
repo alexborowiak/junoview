@@ -252,6 +252,8 @@ def test_fill_none_keeps_a_chosen_edge_in_the_pptx_too():
            "function mathsPlain(t){return t;}\n"
            "function tfxHas(){return false;}\n"
            "function fpOf(){return null;}\n"
+           "function isShapeText(){return false;}\n"
+           "function boxIns(){return null;}\n"
            + lift_fn(js, "pptxTextItem") + "\n"
            "var a={k:'text',x:1,y:1,w:9,text:'x',bdc:'@accent'};\n"
            "var on=pptxTextItem(a,false,'#fff');\n"

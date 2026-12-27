@@ -126,7 +126,8 @@ def note_in_place(old: Document, new: Document, cell_id: str, idx: int,
     renames = [[a, b] for a, b in zip(old_notes, new_notes, strict=True)
                if a != b]
     cells = nb.get("cells", [])
-    md_src = cells[idx].get("source", "") if idx < len(cells) else ""
+    cell = cells[idx] if idx < len(cells) else {}
+    md_src = cell.get("source", "")
     if isinstance(md_src, list):
         md_src = "".join(md_src)
     # the raw view renders the markdown and code cells, in order
@@ -141,7 +142,7 @@ def note_in_place(old: Document, new: Document, cell_id: str, idx: int,
         "card": icons(render_item(item, sec.section_id, sec.title)),
         "nav": icons(render_navitem(item)),
         "item": payload_item(sec, item),
-        "raw": icons(render_raw_md(str(md_src))),
+        "raw": icons(render_raw_md(str(md_src), cell.get("attachments"))),
         "rawpos": rawpos,
         "rawcount": rawcount,
         "renames": renames,

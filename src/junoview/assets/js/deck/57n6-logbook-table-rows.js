@@ -50,7 +50,7 @@
       was=lbRowRh(row),h0=row.getBoundingClientRect().height/k,now=h0,
       raf=0,moved=false;
     ln.className='lb-rowline';
-    wrap.appendChild(st);wrap.appendChild(ln);
+    document.head.appendChild(st);wrap.appendChild(ln);   /* as 57n5's is */
     d2.classList.add('lb-rowres');
     function lay(){
       raf=0;
@@ -634,6 +634,12 @@
       var v=paraTc(el.getAttribute('data-rc'));
       if(!v) return;
       if((v.charAt(0)==='i')===!!accept){el.removeAttribute('data-rc');return;}
+      /* an endnote put in (its own number is in it), or the heading made
+         for the first one, goes whole: it was never part of the line
+         before */
+      var st=el.getAttribute('data-st')||'';
+      if(v.charAt(0)==='i'&&(st==='enh'
+         ||(st==='en'&&el.querySelector('sup[data-en]')))){el.remove();return;}
       /* a paragraph put in and rejected, or a join accepted: it becomes
          part of the one before (57q) */
       if(!el.hasAttribute('data-tbl')){lbJoinPara(el);return;}

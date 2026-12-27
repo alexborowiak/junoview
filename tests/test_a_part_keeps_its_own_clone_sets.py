@@ -38,6 +38,7 @@ function nextAnimOrder(){return 1;}function refStripEq(){}
 function retieAfter(){}function cmpRepaint(){}
 function markDirty(){}function refresh(){}function lnkApply(){}
 function deep(o){return JSON.parse(JSON.stringify(o));}
+function lineDrawn(layer,s,a){return a;}
 function partLink(){return LINK;}
 function partSource(){return METHODS;}
 function partReaches(){return false;}

@@ -306,7 +306,7 @@
     }
     var y=C.mon[0],m=C.mon[1];
     var ae=document.activeElement,fd=ae&&el.contains(ae)&&ae.dataset
-      ?ae.dataset.day||'':'';
+      ?ae.dataset.day||'':'',kk=fd?null:jnKeysOn(el);
     el.innerHTML='';
     /* the month, and This month while another month or day is shown */
     var top=jnEl('div','jn-cal-top');
@@ -337,21 +337,33 @@
       else if(open==='begin'){jnDayOpen(pages,mine,d);opened();return;}
       C.draw();
     }
-    jnCalDays(y,m).forEach(function(d){
+    /* (the day the keys go to: the one chosen, else the month's first) */
+    var days=jnCalDays(y,m),kd=days.indexOf(sel)>=0?sel:days.filter(function(d){
+      return /-01$/.test(d);})[0];
+    days.forEach(function(d){
       var f=F[d]||{note:null,due:[],made:[]},dd=new Date(jnDayMs(d));
       var b=jnEl('button','jn-cal-d'+(dd.getMonth()!==m?' out':'')
         +(d===today?' is-today':'')+(f.note?' has-note':'')
         +(f.due.length?' has-due':'')+(d===sel?' on':''),String(dd.getDate()));
       b.type='button';b.dataset.day=d;
-      b.tabIndex=d===sel?0:-1;
+      b.tabIndex=d===kd?0:-1;
       var say=jnDayTitle(d)+(d===today?', today':'')
         +(f.note?', its daily note':'')
         +(f.due.length?', '+f.due.length+' note'+(f.due.length===1?'':'s')+' due':'');
       b.setAttribute('aria-label',say);b.title=say;
       b.setAttribute('aria-pressed',String(d===sel));
-      b.addEventListener('click',function(e){e.stopPropagation();choose(d,true);});
+      /* a double-click is on the day its first press was on: that press may
+         have drawn another month under the pointer */
+      b.addEventListener('click',function(e){
+        e.stopPropagation();
+        if(e.detail>1&&C.first) return;
+        C.first=d;choose(d,true);
+      });
       b.addEventListener('dblclick',function(e){
-        e.stopPropagation();if(!F[d]||!F[d].note) choose(d,'begin');});
+        e.stopPropagation();
+        var d1=C.first||d;
+        if(!F[d1]||!F[d1].note) choose(d1,'begin');
+      });
       g.appendChild(b);
     });
     /* the arrows walk the days, a week up and down; Enter opens */
@@ -449,6 +461,7 @@
         ||el.querySelector('.jn-cal-d[tabindex="0"]');
       if(back) try{back.focus({preventScroll:true});}catch(x){}
     }
+    jnKeysBack(el,kk);
   }
   /* the ribbon's two (59c jnBoot) */
   function jnDaysBoot(){
@@ -490,12 +503,12 @@
      the one it goes to] and, when there is none yet, how one is made */
   function jnQuickPages(){
     var bn=(typeof projOn==='function'&&projOn())||jnProjHere();
-    var mine=bn?jnProjPages(bn):[];
+    var mine=(bn?jnProjPages(bn):[]).filter(function(p){return !jnRo(p);});
     var all=jnPages().filter(function(p){return !jnRo(p);});
     var to=jnQuickTo();
     var first=to?to.page
       :(pres&&isNotesPage()&&!jnRo(pres.name))?pres.name
-      :(mine.filter(function(p){return !jnRo(p);})[0]
+      :(mine[0]
         ||(!bn&&jnQuickLast()&&all.indexOf(jnQuickLast())>=0?jnQuickLast():'')
         ||(!bn?all[0]:'')||'');
     var list=first?[first]:[];

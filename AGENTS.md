@@ -132,6 +132,19 @@ with a `validate()` beside it in `notebook/deck_schema.py`.
   you.
 - `ruff check .` and `mypy` are clean; CI runs both.
 
+## Commits
+
+- **One to three commits for a session's work, grouped by area**, never one
+  for each feature or fix. Work in the tree and commit at the end. What
+  corrects something not yet in `main` is folded into its commit.
+- **The maintainer's name and address are on every commit**, as author and
+  committer: `git log -1 --author=Alexander` shows them. Set `user.name` and
+  `user.email` before the first commit in a fresh clone. No co-author line and
+  no "Generated with" line, in a commit or in a pull request.
+- A branch with more commits than that is folded before it is merged. A squash
+  on GitHub is not enough: it names every commit's author as a co-author.
+- The message says what changed, plainly: no ticket numbers, no dates.
+
 ## Tests
 
 - `pytest` from the repo root runs everything except the opt-in browser

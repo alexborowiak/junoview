@@ -162,7 +162,10 @@ def test_a_field_counts_once_it_is_on_the_note_or_its_type():
 
 
 PRACTICE = """
-var gdRun=null,got={};
+var GD_PROJ_KEY='k',store={},away=[],gdRun=null,got={};
+function ssSet(k,v){store[k]=v;}
+function ssGet(k){return store[k]==null?null:store[k];}
+function gdProjAway(rec){away.push(rec.proj,rec.made);}
 got.idle=gdProjPractice();
 gdRun={guide:{id:'project'},ended:false,proj:'',made:[]};
 got.waits=gdProjPractice();
@@ -173,6 +176,8 @@ got.proj=gdRun.proj;got.after=gdProjPractice();
 gdProjFile('Project','Project - Presentation');
 gdProjFile('Other','Other - Logbook');
 got.made=gdRun.made;
+gdProjLeft();got.running=away.length;
+gdRun=null;gdProjLeft();gdProjLeft();got.away=away;
 gdRun={guide:{id:'notes'},ended:false,proj:'',made:[]};
 got.other=gdProjPractice();
 console.log(JSON.stringify(got));
@@ -182,7 +187,13 @@ console.log(JSON.stringify(got));
 def test_only_the_projects_guide_makes_a_practice_project():
     part = _part()
     got = _run("\n".join(lift_fn(part, f) for f in (
-        "gdProjPractice", "gdProjMade", "gdProjFile")) + PRACTICE)
+        "gdProjPractice", "gdProjNote", "gdProjLeft", "gdProjMade",
+        "gdProjFile")) + PRACTICE)
     assert got == {"idle": False, "waits": True, "before": 0,
                    "proj": "Project", "after": False,
-                   "made": ["Project - Presentation"], "other": False}
+                   "made": ["Project - Presentation"], "other": False,
+                   # reloaded in the middle of the guide: put away, once
+                   "running": 0,
+                   "away": ["Project", ["Project - Presentation"]]}
+    boot = lift_fn(part, "gdBoot")
+    assert "draftsReady().then(gdProjLeft);" in boot

@@ -77,3 +77,14 @@ def test_a_page_plays_once(open_deck):
     pg.wait_for_timeout(300)
     got = pg.evaluate(SAMPLE)
     assert got["parts"] == [True, True] and got["leaves"] is False, got
+
+
+def test_a_talk_with_every_slide_hidden_says_so(open_deck):
+    pg = open_deck([dict(DECK[0], hide=1)])
+    pg.evaluate("document.getElementById('pl-scroll').click()")
+    pg.wait_for_timeout(600)
+    said = pg.evaluate("""[...document.querySelectorAll(
+      '#deck-toast,.doc-toast,.toast,[role=status]')].map(e=>e.innerText)
+      .join(' ')""")
+    assert "Every slide is hidden" in said
+    assert not pg.evaluate("!!document.getElementById('deck-scroll')")

@@ -27,7 +27,7 @@ from pathlib import Path
 from . import assets
 from ._write import write_text
 from .branding import LOGO_SVG
-from .notebook.loader import stem_for
+from .notebook.loader import normalize_nb_url, stem_for
 from .notebook.outputs import held_key, held_outputs
 from .notebook.parser import parse_notebook
 from .notebook.pptx_read import read_pptx_b64
@@ -50,8 +50,14 @@ def _web_held(held: str, data: bytes | str) -> str:
     address, or a hash of a dropped file), or "" (not held)."""
     if not held:
         return ""
-    return held if held.startswith(("http://", "https://")) \
-        else held_key(data)
+    return held if _web_base(held) else held_key(data)
+
+
+def _web_base(held: str) -> str | None:
+    """The address the file came from, which the pictures it names by a
+    path are worked out from; None for one that has none."""
+    return (normalize_nb_url(held)
+            if held.startswith(("http://", "https://")) else None)
 
 
 def web_parse(name: str, text: str, taken_json: str = "[]",
@@ -63,7 +69,7 @@ def web_parse(name: str, text: str, taken_json: str = "[]",
     locally, with no JavaScript parser to keep in step.
     """
     with held_outputs() if held else nullcontext():
-        doc = doc_from_text(name, text)
+        doc = doc_from_text(name, text, base=_web_base(held))
     doc.held = _web_held(held, text)
     return _web_finish(doc, name, taken_json)
 

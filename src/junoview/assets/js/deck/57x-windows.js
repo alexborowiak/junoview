@@ -235,6 +235,18 @@
     if(typeof refOtherChanged==='function') refOtherChanged(m.name);
     winRedrawSoon();
   }
+  /* another window gave a presentation its file (or let it go), or chose
+     the default folder: the same here, or this window, taking the
+     presentation over, would write it somewhere else */
+  function winFileIn(m){
+    if(m.dir){deckDir=m.dir;deckDirName=m.dir.name||deckDirName;}
+    else if(m.name){
+      if(m.h) fileHandles[m.name]=m.h; else delete fileHandles[m.name];
+      if(fileFor===m.name||(pres&&pres.name===m.name)){
+        fileFor='';fileSync();}
+    }
+    renderTargetBtn();renderSaveBtn();status();
+  }
   function winDelIn(name){
     if(!name) return;
     var had=DRAFTS[name];
@@ -279,8 +291,12 @@
     if(typeof projRenamed==='function') projRenamed(old,nm);
     if(typeof renameOpenPresentation==='function') renameOpenPresentation(old,nm);
     if(lsGet(PFX+'last')===old) lsSet(PFX+'last',nm,true);
+    /* its file goes with it, unless winFileIn has named the new one */
+    if(fileHandles[old]!==undefined&&fileHandles[nm]===undefined)
+      fileHandles[nm]=fileHandles[old];
+    delete fileHandles[old];
     if(pres&&pres.name===old){
-      pres.name=nm;
+      pres.name=nm;fileSync();
       if(winHold===old) winHold=nm;
       if(winWatch===old) winWatch=nm;
       if(winTaking===old) winTaking=nm;
@@ -343,6 +359,7 @@
     } else if(m.t==='draft') winDraftIn(m.name,m.json);
     else if(m.t==='del') winDelIn(m.name);
     else if(m.t==='saved') winSavedIn(m);
+    else if(m.t==='file') winFileIn(m);
     else if(m.t==='blob'){
       if(typeof projBlobs!=='undefined') delete projBlobs[m.id];
       winPageSig='';winRedrawSoon();

@@ -79,13 +79,14 @@
         function(){clearTimeout(t);res(v);});
     });
   }
-  function spBuild(ents,board){
+  function spBuild(ents,board,links){
     var note={web:0,frame:0,img:0,clip:0};
     var root=onPaper(function(){
-      return buildPrintRoot({ents:ents,noCrop:1,board:board});});
+      return buildPrintRoot({ents:ents,noCrop:1,board:board,links:links});});
     root.classList.add('jv-pics');
+    root._jvOf=pres;
     return new Promise(function(res){afterTypeset(root,res);})
-      .then(function(){return spSettle(root,note);})
+      .then(asNow(function(){return spSettle(root,note);}))
       .then(function(){return {root:root,note:note,
         pages:[].slice.call(root.querySelectorAll(':scope>.print-page'))};},
       function(e){spDrop(root);throw e;});
@@ -94,7 +95,9 @@
   /* the object an element of a page is part of: {s, a} */
   function spAnnotOf(el){
     var it=el.closest('.an-item[data-idx]'),pg=el.closest('.print-page');
-    var s=pg&&pres.slides[+pg.getAttribute('data-jv-s')];
+    /* (its page's own presentation, whichever is open by now) */
+    var of=(pg&&pg.parentNode&&pg.parentNode._jvOf)||pres;
+    var s=pg&&of.slides[+pg.getAttribute('data-jv-s')];
     var a=s&&it?(s.annots||[])[+it.getAttribute('data-idx')]:null;
     return a?{s:s,a:a}:null;
   }
@@ -621,8 +624,10 @@
   function spFileName(e,ents,ext,inZip){
     if(isStarboard()) return spBase()+'.'+ext;
     var many=ents.filter(function(x){return x.i===e.i;});
-    var w=spWord(),n=String(e.i+1);
-    if(inZip) while(n.length<String((pres.slides||[]).length).length) n='0'+n;
+    var w=spWord(),n=String(slideNo(e.i)),of=String(slideCount());
+    if(inZip) while(n.length<of.length) n='0'+n;
+    /* a version has its slide's number, and which version it is */
+    if(slideIsAlt(e.i)) n+=' version '+(e.i-altRunOf(pres,e.i).at+1);
     if(many.length>1) n+='-'+(many.indexOf(e)+1);
     return inZip?(w.charAt(0).toUpperCase()+w.slice(1)+' '+n+'.'+ext)
       :(spBase()+' '+w+' '+n+'.'+ext);
@@ -632,9 +637,8 @@
      `o`: as, k, clear, board */
   function spMake(ents,o,says){
     var css=null;
-    return spBuild(ents,o.board).then(function(b){
-      var out=[],i=0;
-      function next(){
+    return spBuild(ents,o.board).then(asNow(function(b){
+      var out=[],i=0,next=asNow(function(){
         if(i>=b.pages.length) return out;
         var e=ents[i],pg=b.pages[i];i++;
         if(says&&b.pages.length>1) says(i,b.pages.length);
@@ -647,11 +651,11 @@
             mc.port1.onmessage=function(){r();};mc.port2.postMessage(0);
           });})
           .then(next);
-      }
+      });
       return spCssText().then(function(t){css=t;return next();})
         .then(function(r){spDrop(b.root);return {list:r,note:b.note};},
           function(err){spDrop(b.root);throw err;});
-    });
+    }));
   }
   function spFail(err){
     spBusy=false;
@@ -710,7 +714,7 @@
     toast('Drawing the picture',60000);
     return spMake(ents,o,function(i,n){
       toast('Drawing picture '+i+' of '+n,60000);
-    }).then(function(r){
+    }).then(asNow(function(r){
       spBusy=false;
       var ext=o.as==='svg'?'svg':'png',name,blob;
       if(r.list.length===1){
@@ -724,14 +728,14 @@
           toast('Saved '+name+spNote(r.note),spNote(r.note)?10000:5000);
           return {name:name,blob:b,list:r.list,note:r.note};
         });
-    }).catch(function(e){spFail(e);return null;});
+    })).catch(function(e){spFail(e);return null;});
   }
   function spZip(list,ents,ext){
     var z=new JunoPptx._zip();
-    return list.reduce(function(p,x){
+    var names=list.map(function(x){return spFileName(x.e,ents,ext,true);});
+    return list.reduce(function(p,x,i){
       return p.then(function(){return x.blob.arrayBuffer();})
-        .then(function(ab){
-          z.add(spFileName(x.e,ents,ext,true),new Uint8Array(ab));});
+        .then(function(ab){z.add(names[i],new Uint8Array(ab));});
     },Promise.resolve()).then(function(){return z.blob('application/zip');});
   }
   /* ---- the dialog --------------------------------------------------------

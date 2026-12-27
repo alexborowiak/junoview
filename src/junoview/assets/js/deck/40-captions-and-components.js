@@ -27,6 +27,20 @@
   function figId(){
     return 'f'+Math.random().toString(36).slice(2,8);
   }
+  /* A slide copied: each figure one of `slides` still holds is named
+     again, with its caption's tie, so the copy has a number of its own and
+     what refers to the first one still finds it. (A slide cut and pasted
+     keeps its names, which the references hold.) */
+  function capsOfCopy(sl,slides){
+    var has={},now={};
+    (slides||[]).forEach(function(s){
+      if(s&&s!==sl) (s.annots||[]).forEach(function(a){
+        if(a&&a.cap) has[a.cap]=1;});});
+    (sl.annots||[]).forEach(function(a){
+      if(a&&a.cap&&has[a.cap]) a.cap=now[a.cap]=now[a.cap]||figId();});
+    (sl.annots||[]).forEach(function(a){
+      if(a&&a.capOf&&now[a.capOf]) a.capOf=now[a.capOf];});
+  }
   function capOfFig(s,a){
     if(!a||!a.cap) return -1;
     var hit=-1;
@@ -315,7 +329,7 @@
   /* the props a definition keeps: MATCH_PROPS minus the geometry, which
      is stored relatively instead. Content is not in MATCH_PROPS at all,
      which is the whole point (see the note above). */
-  var CMP_SKIP={x:1,y:1,w:1,h:1,x1:1,y1:1,x2:1,y2:1,mid:1};
+  var CMP_SKIP={anch:1,x:1,y:1,w:1,h:1,x1:1,y1:1,x2:1,y2:1,mid:1};
   /* What the clones share, one switch at a time. The three kinds (look,
      place, both) are fixed bundles of these switches, so "the same colour,
      each its own words" or "the same rotation, each its own size" could
@@ -609,7 +623,7 @@
       bb.r=Math.max(bb.r,x.r.r);bb.b=Math.max(bb.b,x.r.b);});
     var W=Math.max(0.01,bb.r-bb.l),H=Math.max(0.01,bb.b-bb.t);
     var items=boxes.map(function(x){
-      var a=s2.annots[x.i];
+      var a=lineDrawn(layer,s2,s2.annots[x.i],x.i);
       var it={k:a.k,props:cmpLookOf(a)};
       if(a.k==='arrow'){
         it.rel={x1:(a.x1-bb.l)/W,y1:(a.y1-bb.t)/H,
@@ -2386,7 +2400,7 @@
     def.w=W;def.h=H;
     if(cmpHasPlace(def)){def.x=bb.l;def.y=bb.t;}   /* the spot */
     def.items=mine.map(function(x){
-      var a=x.a,it={k:a.k,props:cmpLookOf(a)};
+      var a=lineDrawn(layer,sl,x.a,x.i),it={k:a.k,props:cmpLookOf(a)};
       if(a.k==='arrow'){
         it.rel={x1:(a.x1-bb.l)/W,y1:(a.y1-bb.t)/H,
                 x2:(a.x2-bb.l)/W,y2:(a.y2-bb.t)/H};
@@ -3521,7 +3535,11 @@
           rep=setInterval(function(){step(big,fine);},70);},380);
         document.addEventListener('mouseup',stop,true);
       });
-      b.addEventListener('click',function(e){e.stopPropagation();});
+      /* (the mouse has stepped already; Enter and Space come here) */
+      b.addEventListener('click',function(e){
+        e.stopPropagation();
+        if(e.detail===0){step(e.shiftKey,e.altKey);stop();}
+      });
     });
   }
   var capBtn=$('#fmt-caption');

@@ -529,8 +529,9 @@
     if(!quiet){
       var one=add.length===1?projFile(bn,add[0]):null;
       toast(n?((one?'“'+projBase(one.path)+'” is':n+' pictures are')
-        +' in the photo album “'+a.name+'” now'):'Those pictures are in “'
-        +a.name+'” already',5000);
+        +' in the photo album “'+a.name+'” now')
+        :((ids||[]).length===1?'That picture is':'Those pictures are')+' in “'
+          +a.name+'” already',5000);
     }
     albPicDraw();
     return n;

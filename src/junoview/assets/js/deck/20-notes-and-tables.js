@@ -1018,7 +1018,7 @@
     w.forEach(function(x){
       if(/^(plain|rows|lines|head|soft)$/.test(x)&&!look) look=x;});
     if(look) out.push(look);
-    ['band','first','once'].forEach(function(x){
+    ['band','first','once','tight'].forEach(function(x){
       if(w.indexOf(x)>=0) out.push(x);});
     return out.join(' ');
   }
@@ -1558,6 +1558,13 @@
       h=h.replace(/<\/span>(?=<span data-tp)/g,'</span>\n');
     return plainOf(h.replace(/<br\s*\/?>/gi,'\n'));
   }
+  /* is `e` a cell, or a line of a cell, after another? paraPlain says a tab
+     or a line break between the two, which is nowhere in the markup */
+  function paraCellGap(e){
+    return e.nodeName==='SPAN'
+      &&(e.hasAttribute('data-td')||e.hasAttribute('data-tp'))
+      &&!!e.previousSibling&&e.previousSibling.nodeName==='SPAN';
+  }
   function parasText(ps){
     return ps.map(function(p){return paraPlain(p.h);}).join('\n');
   }
@@ -2000,11 +2007,13 @@
   }
   /* Replaces a run of words and keeps their look. Characters
      start..start+len of page n's plain text (as parasText counts them, a
-     <br> being one "\n") are found across the paragraph's text nodes. The
+     <br> being one "\n", the edge between two cells a tab, words tracked as
+     deleted none) are found across the paragraph's text nodes. The
      replacement goes into the node holding the first of them, so it wears
      that word's look as in Word, and the rest of the run is removed from
      the nodes after it. A match that crosses a paragraph, or a replacement
-     containing a line break, falls back to a plain-text rebuild. */
+     containing a line break, falls back to a plain-text rebuild; one that
+     crosses into another cell is left alone. */
   function paraReplaceRange(a,n,start,len,rep){
     n=n||0;rep=String(rep==null?'':rep);
     var pg=textPage(a,n),t=pg.t;
@@ -2023,13 +2032,28 @@
     }
     if(i>=ps.length) return plainly();
     var tpl=document.createElement('template');tpl.innerHTML=ps[i].h;
-    var s0=start-off,e0=s0+len,pos=0,done=false,nodes=[];
+    var s0=start-off,e0=s0+len,pos=0,done=false,nodes=[],cut=false;
     var w=document.createTreeWalker(tpl.content,
       NodeFilter.SHOW_TEXT|NodeFilter.SHOW_ELEMENT);
     while(w.nextNode()) nodes.push(w.currentNode);
+    function gone(nd){
+      var e=nd.parentNode;
+      return !!(e&&e.closest&&e.closest('del'));
+    }
+    /* where the edge between two cells is, before anything is written */
+    nodes.forEach(function(nd){
+      if(nd.nodeType===1&&paraCellGap(nd)){
+        if(pos>=s0&&pos<e0) cut=true;
+        pos++;
+      } else if((nd.nodeType===3||nd.tagName==='BR')&&!gone(nd))
+        pos+=nd.nodeType===3?nd.data.length:1;
+    });
+    if(cut) return;
+    pos=0;
     nodes.forEach(function(nd){
       var br=nd.nodeType===1&&nd.tagName==='BR';
-      if(nd.nodeType===1&&!br) return;
+      if(nd.nodeType===1&&!br){if(paraCellGap(nd)) pos++;return;}
+      if(gone(nd)) return;
       var L=br?1:nd.data.length,a0=pos,b0=pos+L;pos=b0;
       if(b0<=s0||a0>=e0) return;
       if(br){
@@ -2046,7 +2070,8 @@
     /* a run emptied by the replacement leaves no empty <b></b> behind */
     [].slice.call(tpl.content.querySelectorAll('*')).reverse().forEach(
       function(el){
-        if(el.tagName==='BR'||el.tagName==='IMG') return;
+        if(el.tagName==='BR'||el.tagName==='IMG'
+           ||el.hasAttribute('data-td')) return;
         if(!el.textContent&&!el.querySelector('br,img'))
           el.parentNode.removeChild(el);
       });
@@ -2099,14 +2124,26 @@
      Called with what is to go, `r`, before that; what it returns, called
      after, takes off every look neither line's words had. And where whole
      lines are deleted (`del`), the line they ran up to stays what it was:
-     the browser would give a heading the style of the line above it. */
+     the browser would give a heading the style of the line above it. So
+     does one line whose every word goes, which the browser makes anew from
+     the line above when it ends in an atom (a note's mark, a citation). */
   function paraJoinLook(el,r,del){
     if(!r||r.collapsed) return null;
     var a=paraAt(el,r.startContainer,r.startOffset),
       b=paraAt(el,r.endContainer,r.endOffset),had={},stays=null;
-    if(!a||!b||a===b) return null;
+    if(!a||!b) return null;
+    if(a===b){
+      if(a.hasAttribute('data-tbl')||a.hasAttribute('data-obj')
+         ||!paraAtStart(a,r.startContainer,r.startOffset)
+         ||!paraAtEnd(a,r.endContainer,r.endOffset)) return null;
+      stays=paraAttrs(a);
+    }
+    /* the marks the one line has none of: the browser would keep a
+       heading's weight as bold on the words that take its place */
+    var plain=a===b?['b,strong','i,em','u','s,strike','font'].filter(
+      function(q){return !a.querySelector(q);}).join(','):'';
     var before=a.previousElementSibling,after=b.nextElementSibling;
-    if(del&&paraAtStart(a,r.startContainer,r.startOffset)
+    if(a!==b&&del&&paraAtStart(a,r.startContainer,r.startOffset)
        &&!/ data-(tbl|obj|nt)=/.test(b.cloneNode(false).outerHTML)){
       stays=paraAttrs(b);
       /* (a page broken before the lines is still broken there) */
@@ -2121,9 +2158,19 @@
     }
     [a,b].forEach(function(p){each(p,function(n,k,v){had[v]=1;});});
     return function(){
+      /* (a line taken away whole leaves the words typed over it bare) */
+      if(a===b){
+        if(a.parentNode===el) return;
+        paraNormalize(el);
+      }
       var p=before?before.nextElementSibling:el.firstElementChild;
-      if(stays&&p&&p.nextElementSibling===after&&!paraEmpty(p)
-         &&!p.hasAttribute('data-tbl')) paraAttrsSet(p,stays);
+      if(stays&&p&&p.tagName==='P'&&p.nextElementSibling===after
+         &&(a===b||!paraEmpty(p))&&!p.hasAttribute('data-tbl'))
+        paraAttrsSet(p,stays);
+      if(p&&p!==after&&plain) $$(plain,p).forEach(function(n){
+        while(n.firstChild) n.parentNode.insertBefore(n.firstChild,n);
+        n.parentNode.removeChild(n);
+      });
       for(;p&&p!==after;p=p.nextElementSibling)
         each(p,function(n,k,v){
           if(had[v]) return;
@@ -2170,6 +2217,17 @@
     var r=document.createRange();
     try{r.setStart(p,0);r.setEnd(n,off);}catch(e){return false;}
     return r.toString().replace(/\u200b/g,'')==='';
+  }
+  /* nothing but empty markup, or a line's placeholder, after (n,off) */
+  function paraAtEnd(p,n,off){
+    var r=document.createRange();
+    try{r.setStart(n,off);r.setEnd(p,p.childNodes.length);}
+    catch(e){return false;}
+    /* (an atom the place is inside of comes with it as an empty shell) */
+    return r.toString().replace(/\u200b/g,'')===''
+      &&![].some.call(r.cloneContents().querySelectorAll(
+        'img,[contenteditable="false"]'),function(e){
+          return e.nodeName==='IMG'||!!e.textContent;});
   }
   function paraEmpty(p){
     return !String(p.textContent||'').replace(/\u200b/g,'');
@@ -2635,12 +2693,23 @@
       /* a table's rows pasted into a logbook's text are a table */
       var rowsIn=el.classList.contains('lb-tx')&&!p0.hasAttribute('data-tbl')
         &&ps.some(function(q){return q.tbl;});
+      /* A version of a page (57r) is one run of paragraphs: what is pasted
+         is in the run the caret is in, or in none. A whole version that was
+         cut, which nothing holds any more, is pasted as one. */
+      var cutVer={};
+      function verOf(q){
+        var v=q.ver||'';
+        if(v&&!(v in cutVer)) cutVer[v]=el.classList.contains('lb-tx')
+          &&!!(pres.lbver||{})[v]&&!lbVerRun(v);
+        return v&&cutVer[v]?v:(at0.ver||'');
+      }
+      ps.forEach(function(q){verOf(q);});
       ps.forEach(function(q,i){
         var e=p0;
         if(rowsIn&&q.tbl){
           if(!ids[q.tbl]) ids[q.tbl]=lbTblId()+Object.keys(ids).length;
           e=document.createElement('p');
-          var qt=paraNew(q,'');qt.tbl=ids[q.tbl];
+          var qt=paraNew(q,'');qt.tbl=ids[q.tbl];qt.ver=verOf(q);
           paraAttrsSet(e,qt);
           e.innerHTML=q.h;
           el.insertBefore(e,last.nextSibling);
@@ -2656,6 +2725,7 @@
         if(q.list&&(i||empty0)){
           var at=paraNew(q,'');
           at.lvl=Math.min(PARA_LVL_MAX,(at0.lvl||0)+(q.lvl||0));
+          at.ver=verOf(q);
           paraAttrsSet(e,at);
         }
         else if(ownSt&&(i||empty0)){
@@ -2663,6 +2733,7 @@
           else e.removeAttribute('data-st');
           if(q.al) e.setAttribute('data-al',q.al);
           else e.removeAttribute('data-al');
+          if(verOf(q)) e.setAttribute('data-ver',verOf(q));
         }
         var tp=document.createElement('template');tp.innerHTML=q.h;
         e.appendChild(tp.content);
@@ -3039,6 +3110,7 @@
     if(!top){
       /* before the first words there is the file */
       if(el.classList.contains('lb-tx')) lbHistOn(back);
+      else if(!txOwnA(el)) edHistOn(el,back);
       return;
     }
     /* the records name the lines as typed: every equation is its code
@@ -3080,6 +3152,20 @@
     /* a step that comes to nothing (a Delete with nothing after it) is no
        step: the press goes on to the one before */
     if(idle&&el.isConnected) edHistory(el,back);
+  }
+  /* A slide's box with nothing of its own left to take back (or bring back):
+     the box is left and the press is the file's, as in PowerPoint. Words
+     typed here and taken back stay ahead of it, for Ctrl+Y. */
+  function edHistOn(el,back){
+    var j=el.__jvJ,top=undoStack[undoStack.length-1];
+    if(!j||!(back?undoStack:redoStack).length||(!back&&j.st.length)) return;
+    if(back){
+      j.re=j.re.filter(function(r){return r.recs.length||r.put;});
+      for(var n=j.re.length;n>0&&j.re.length;n--) edHistory(el,false);
+    }
+    el.blur();
+    if(back&&undoStack[undoStack.length-1]!==top) undo();
+    if(back) undo(); else redo();
   }
   /* One change to some of the editor's paragraphs: fn(p, i, element) on
      each one's attributes. `loud` is a ribbon command -- a step of the
@@ -4883,8 +4969,10 @@
        commit: a pause in the typing has stored the words already. */
     var openStored=null;
     function storedNow(){
+      /* (a picture's line reads back with a zero-width space in it) */
       try{return JSON.stringify([getVal(),getHtml?getHtml():null,
-        getParas?getParas():null]);}catch(e){return null;}
+        getParas?getParas():null]).split(String.fromCharCode(8203)).join('');
+      }catch(e){return null;}
     }
     /* The editor's words, read once: the sanitised markup, its paragraphs
        and their plain lines. A commit that read the box three or four times
@@ -5229,14 +5317,22 @@
         el.blur();return;}
       /* ...and its [[ list's Enter and arrows are the list's */
       if(txOwnA(el)&&e.defaultPrevented) return;
+      if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing
+         &&typeof idx==='number'){
+        var sW=pres.slides[cur],aW=sW&&annotByIdx(sW,idx);
+        if(paraOn) edOp(el,function(){acEnter(el,aW);});
+        else acEnter(el,aW);
+      }
       /* ``` and a language, typed as the whole of a text box, then Enter:
          the box becomes a code box in that language. Never in a Markdown
          box, where ``` is the box's own code block. */
       if(e.key==='Enter'&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey
          &&typeof idx==='number'){
         var sF=pres.slides[cur],aF=sF&&annotByIdx(sF,idx);
-        /* (never a logbook's running text: there it starts a code block) */
-        var lgF=(aF&&aF.k==='text'&&!aF.flow&&!aF.md&&!aF.maths&&!aF.bib)
+        /* (never a logbook's running text: there it starts a code block;
+           nor a shape, which would lose its outline and its fill) */
+        var lgF=(aF&&aF.k==='text'&&!aF.flow&&!aF.md&&!aF.maths&&!aF.bib
+            &&!isShapeText(aF))
           ?cbFenceTyped(editorText(el)):null;
         if(lgF){
           e.preventDefault();e.stopPropagation();
@@ -5513,11 +5609,12 @@
       if(!plainOnly){try{html=cd.getData('text/html')||'';}catch(err){}}
       /* words copied out of a box of ours carry only the colours put on
          them, not the white they were drawn in, so they keep them */
-      var mine=!plainOnly&&lastTextCopy&&lastTextCopy.ps
-        &&lastTextCopy.txt===txt.trim();
-      var need=mine?lastTextCopy.need:needsRead(html),
+      var mem=plainOnly?null:(lastTextCopy&&lastTextCopy.ps
+          &&lastTextCopy.txt===txt.trim())?lastTextCopy
+        :typeof clipParas==='function'?clipParas(txt):null,mine=!!mem;
+      var need=mine?mem.need:needsRead(html),
         inLb=paraOn&&el.classList.contains('lb-tx'),
-        brought=needsPut(need),mps=mine?deep(lastTextCopy.ps):null;
+        brought=needsPut(need),mps=mine?deep(mem.ps):null;
       if(need&&mps&&inLb) needsNotes(need,mps);
       function step(){
         if(brought) edAlso(el,function(back){brought(!back);});
@@ -5604,6 +5701,9 @@
          like any others */
       var cc5=cellClipOf(cd);
       if(cc5&&cellRefHere(cc5)) return;
+      /* and so do objects copied off a slide (the same) */
+      if(!txOwnA(el)&&stage.contains(el)&&typeof clipThings==='function'
+         &&clipThings(cd)) return;
       var txt='';
       try{txt=cd.getData('text/plain')||'';}catch(err){return;}
       var s5=pres.slides[cur],a5=s5&&annotByIdx(s5,idx);
@@ -5611,7 +5711,8 @@
          none of them is a thing to turn into a code block */
       /* ...and not a markdown box: a fenced paste is markdown's own code
          block, which notesHtml colours in the fence's language */
-      var code5=!!txt&&!!a5&&a5.k==='text'&&!a5.md&&!boxHasList(a5)
+      var code5=!!txt&&!!a5&&a5.k==='text'&&!a5.md&&!isShapeText(a5)
+        &&!boxHasList(a5)
         &&!paraEls(el).some(function(q){return q.hasAttribute('data-list');})
         &&!String(el.innerText||'').trim()&&looksLikeCode(txt);
       var f5=code5?codeFence(txt):null;
@@ -6374,8 +6475,17 @@
       writeCell();markDirty(true);
     }
     td.__jvFlush=flushCell;
+    /* The browser's own undo takes back what was typed in the cell. `own`:
+       there is something of it to take back, `ahead`: words taken back that
+       Ctrl+Y brings again, `last`: those words. */
+    var cellIs=td.innerText,own=false,ahead=false,last='';
     var cellT=null;
     td.addEventListener('input',function(e){
+      if(e.inputType==='historyUndo'){ahead=true;own=td.innerText!==cellIs;}
+      else {
+        own=true;
+        if(e.inputType!=='historyRedo'){ahead=false;last=td.innerText;}
+      }
       clearTimeout(cellT);
       cellT=setTimeout(flushCell,900);
       autoCorrect(td,e,a);
@@ -6403,6 +6513,17 @@
       if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='s'||e.key==='S')) return;
       if(pptTextKey(e)){e.preventDefault();e.stopPropagation();return;}
       e.stopPropagation();
+      /* with nothing typed in the cell, Ctrl+Z and Ctrl+Y are the file's */
+      if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[zy]$/i.test(e.key)){
+        var bk=/z/i.test(e.key)&&!e.shiftKey;
+        if(own||(ahead&&!bk)) return;
+        e.preventDefault();
+        if(ahead) td.textContent=last;
+        tblHistOn(td,a,idx,bk);
+        return;
+      }
+      /* Enter and Tab end the word before the caret, as a space does */
+      if((e.key==='Enter'||e.key==='Tab')&&!e.isComposing) acLeave(td,a);
       /* Tab along, Enter down - the two moves that make a table usable
          without reaching for the mouse between every cell */
       var nr=ri,nc=ci;
@@ -6458,6 +6579,29 @@
       if(nxt) startTableEdit(layer,s,a,idx,nxt,nr,nc);
     });
   }
+  /* Ctrl+Z (`back`) or Ctrl+Y from a cell with nothing of its own to take
+     back: the cell is left, the file takes a step, and the keys go to the
+     cell whose words it changed. Words typed in the cell and taken back
+     (`td` holds them again) stay ahead of the step. */
+  function tblHistOn(td,a,idx,back){
+    if(!(back?undoStack:redoStack).length) return;
+    var top=undoStack[undoStack.length-1],oid=a.oid;
+    td.blur();
+    if(back&&undoStack[undoStack.length-1]!==top) undo();
+    var s=pres.slides[cur],b=s&&(s.annots||[])[idx];
+    var was=b&&b.oid===oid?JSON.stringify(b.rows):'';
+    if(back) undo(); else redo();
+    var s2=pres.slides[cur],a2=s2&&(s2.annots||[])[idx],at=null;
+    if(!was||!a2||a2.oid!==oid||a2.k!=='table') return;
+    JSON.parse(was).forEach(function(row,r){row.forEach(function(v,c){
+      if(!at&&a2.rows[r]&&c<a2.rows[r].length&&a2.rows[r][c]!==v) at=[r,c];});});
+    var layer=stage.querySelector('.annot-layer'),td2=at&&layer
+      &&layer.querySelector('.an-item[data-idx="'+idx+'"] [data-r="'+at[0]
+        +'"][data-c="'+at[1]+'"]');
+    if(!td2) return;
+    selectAnnot(layer,idx);
+    startTableEdit(layer,s2,a2,idx,td2,at[0],at[1]);
+  }
   /* The caret in the selected table's picked cell, or in its first: a new
      table is ready for its words, and a character typed with a table
      selected goes in it (55 typeIntoSelected). The caret is after what the
@@ -6480,7 +6624,7 @@
     var cols=tableCols(a).slice();
     var lr=layer.getBoundingClientRect();
     var tw=(a.w||40)/100*lr.width;
-    var x0=ev0.clientX,a0=cols[at],b0=cols[at+1],went=false;
+    var x0=ev0.clientX,a0=cols[at],b0=cols[at+1],went=false,was=deep(a);
     function mm(ev){
       if(!went&&Math.abs(ev.clientX-x0)<3) return;
       went=true;
@@ -6490,13 +6634,9 @@
       a.cols=cols.slice();
       renderAnnots(layer,s);selectAnnot(layer,idx);
     }
-    function mu(){
-      document.removeEventListener('mousemove',mm);
-      document.removeEventListener('mouseup',mu);
-      if(went) markDirty();
-    }
-    document.addEventListener('mousemove',mm);
-    document.addEventListener('mouseup',mu);
+    function mu(){if(went) markDirty();}
+    dragHold(mm,mu,function(){
+      if(went){dragPut(a,was);dragUndone(layer,s);}});
   }
   /* add / remove rows and columns, relative to nothing in particular -
      the ribbon buttons act on the END, which is what you want 90% of the

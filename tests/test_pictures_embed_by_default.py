@@ -20,9 +20,12 @@ def test_every_door_reads_the_picture_in(out):
     assert "  function fetchDataUrl(url){" in out
     fn = out.split("  function placeFromAddress(addr){")[1].split("\n  }")[0]
     assert "      fetchDataUrl(addr).then(function(full){" in fn
-    assert "          if(a&&a.k==='image'){a.psrc=addr;markDirty();showFmt();}" \
-        in fn
-    assert "        placeImage(addr,0);\n        toast('Placed as a link to '" in fn
+    # the address goes on with the picture, in its one undo step
+    assert ("            placeSaid(ask,placeImage(small,picShape(im),"
+            "{psrc:addr},") in fn
+    assert ("          placeSaid(ask,placeImage(addr,picShape(im),"
+            "null,null,ask),\n"
+            "            'The picture','Placed as a link to '") in fn
     # the paste doors go through the same door
     assert "    placeFromAddress(pic.src);\n    return true;" in out
     assert "        .then(function(b){flipAddFiles(bk,[b],said);})" in out

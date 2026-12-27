@@ -14,7 +14,7 @@ import re
 from collections.abc import Callable, Iterator
 
 from ..notebook.directives import HEADING_RE
-from .sanitize import _sanitize_html, _url_ok
+from .sanitize import _HtmlSanitizer, _sanitize_html, _url_ok
 
 #: A run of backticks, what it holds, and a run of the same length.
 _MD_CODE_RE = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)", re.S)
@@ -48,11 +48,16 @@ _MD_RULE_RE = re.compile(r"^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
 _MD_UNDER_RE = re.compile(r"^ {0,3}(=+|-{2,})[ \t]*$")
 _MD_QUOTE_RE = re.compile(r"^ {0,3}>[ ]?(.*)$")
 _MD_TASK_RE = re.compile(r"^\[([ xX])\][ \t]+(?=\S)")
+_MD_BREAK_RE = re.compile(r"(?<!\\)((?:\\\\)*)\\$")
 
 
 #: A line that opens a fenced code block: the run, then what it says
 #: (```python). A ` in what it says makes it ```inline code```.
 _MD_FENCE_RE = re.compile(r"^ {0,3}(`{3,}(?=[^`]*$)|~{3,})\s*(\S*).*$")
+#: ...and one in a list item, which stands as far in as the item's words
+_MD_ITEM_FENCE_RE = re.compile(r"^[ \t]*(`{3,}(?=[^`]*$)|~{3,})")
+#: A line four columns in, which is code where nothing runs on into it
+_MD_INDENTED_RE = re.compile(r"^(?: {4}| {0,3}\t)[ \t]*\S")
 #: A language's name, as far as it goes into a class
 _MD_LANG_RE = re.compile(r"[A-Za-z0-9_+-]+$")
 
@@ -60,6 +65,33 @@ _MD_LANG_RE = re.compile(r"[A-Za-z0-9_+-]+$")
 #: A list item: `-`, `*` or `+`, or a number and `.` or `)`, then its
 #: text. Groups: indent, bullet, number, text.
 _MD_ITEM_RE = re.compile(r"^([ \t]*)(?:([-*+])|(\d{1,9})[.)])[ \t]+(.*)$")
+
+
+def _indent(line: str) -> int:
+    """The column a line begins at. A tab goes to the next fourth one."""
+    return len(line[:len(line) - len(line.lstrip(" \t"))].expandtabs(4))
+
+
+def _outdent(line: str, by: int) -> str:
+    """``line`` moved out by up to ``by`` columns."""
+    if not by:
+        return line
+    return " " * (_indent(line) - by) + line.lstrip(" \t")
+
+
+def _item(line: str) -> re.Match | None:
+    """``line`` as a list item. `- - -` is a rule."""
+    return None if _MD_RULE_RE.match(line) else _MD_ITEM_RE.match(line)
+
+
+def _words_at(item: re.Match) -> int:
+    """The column a list item's words begin at, which is where the blocks
+    it holds begin too: one space from the marker when the words are
+    further off than four."""
+    before = item.string[:item.start(4)]
+    marker = len(before.rstrip().expandtabs(4))
+    at = len(before.expandtabs(4))
+    return at if item.group(4) and at - marker <= 4 else marker + 1
 
 
 def _opens_list(line: str, interrupting: bool) -> bool:
@@ -113,10 +145,99 @@ def _list_html(lines: list[str], inline: Callable[[str], str]) -> str:
     return "".join(out)
 
 
+def _ends_words(line: str) -> bool:
+    """Whether a line is a block of its own straight under a line of words,
+    and so not more of the list item above it."""
+    return bool(_MD_RULE_RE.match(line) or _MD_QUOTE_RE.match(line)
+                or HEADING_RE.match(line)
+                or (_MD_HTMLBLOCK_RE.match(line)
+                    and not _MD_DRESS_RE.match(line)))
+
+
+def _list_run(lines: list[str], i: int) -> tuple[int, bool]:
+    """Where the list that opens at ``lines[i]`` ends, and whether it is
+    one for :func:`_deep_list_html`: an item of it holds a fence, or
+    something that stands under it after a blank line, or its items stand
+    apart and their numbers do not count on (`1.` before each)."""
+    top = words = count = 0
+    fence = ""
+    deep = False
+    end = k = i
+    while k < len(lines):
+        ln = lines[k]
+        k += 1
+        if fence:
+            end = k
+            if _fence_closes(ln, fence):
+                fence = ""
+            continue
+        if not ln.strip():
+            continue
+        gap = k - 1 > end                # a blank line above this one
+        at = _indent(ln)
+        item = _item(ln)
+        opens = _MD_ITEM_FENCE_RE.match(item.group(4) if item else ln)
+        if item and (end == i or at < top + 2):
+            top, words = at, _words_at(item)
+            number = int(item.group(3) or 0)
+            count = count + 1 if count and number else number
+            deep = deep or (gap and number != count)
+        elif at >= (top + 2 if item or opens else min(words, top + 4)):
+            deep = deep or gap
+        elif gap or opens or _ends_words(ln):
+            break
+        if opens:
+            fence, deep = opens.group(1), True
+        end = k
+    return end, deep
+
+
+def _deep_list_html(lines: list[str]) -> str:
+    """A list whose items hold more than their words: code, a second
+    paragraph, a list after a blank line. An item's lines, moved out to
+    the margin, are Markdown of their own."""
+    items: list[tuple[str, int, list[str]]] = []
+    top = words = 0
+    fence = ""
+    for ln in lines:
+        item = None if fence else _item(ln)
+        if item and (not items or _indent(ln) < top + 2):
+            top, words = _indent(ln), _words_at(item)
+            items.append(("ul" if item.group(2) else "ol",
+                          int(item.group(3) or 1), [item.group(4)]))
+        else:
+            items[-1][2].append(_outdent(ln, words))
+        opens = _MD_ITEM_FENCE_RE.match(item.group(4) if item else ln)
+        if not fence and opens:
+            fence = opens.group(1)
+        elif fence and _fence_closes(ln, fence):
+            fence = ""
+    out: list[str] = []
+    last = ""
+    for tag, first, own in items:
+        if tag == last:
+            out.append("</li><li>")
+        else:
+            start = f' start="{first}"' if first != 1 else ""
+            out.append((f"</li></{last}>" if last else "")
+                       + f"<{tag}{start}><li>")
+            last = tag
+        task = _MD_TASK_RE.match(own[0])
+        if task:
+            out.append("\u2610 " if task.group(1) == " " else "\u2611 ")
+            own[0] = own[0][task.end():]
+        body = md_to_html("\n".join(own))
+        if body.startswith("<p>"):       # its first words, by the marker
+            body = body[3:].replace("</p>", "", 1)
+        out.append(body)
+    return "".join(out) + f"</li></{last}>"
+
+
 #: Inline `![alt](src)` and `[text](url)`. The image rule has to go first:
 #: a link rule would otherwise eat the `[...](...)` and leave a stray `!`.
 #: Both run after html.escape, so `"` is already `&quot;` and cannot close
-#: the attribute they are written into. No NUL in an address: that is
+#: the attribute they are written into. The words may hold a pair of square
+#: brackets, as `[[1]](address)` does. No NUL in an address: that is
 #: `code` set aside (below), and code in it makes it no address, as in
 #: CommonMark. An address may hold a pair of brackets, stand in <...> with
 #: spaces in it, and be followed by a title in quotes. Groups after the
@@ -124,8 +245,9 @@ def _list_html(lines: list[str], inline: Callable[[str], str]) -> str:
 _MD_DEST = (r"\(\s*(?:&lt;([^\x00]*?)&gt;|"
             r"((?:[^()\s\x00]|\([^()\s\x00]*\))+))"
             r"(?:\s+(?:&quot;|&#x27;)([^\x00]*?)(?:&quot;|&#x27;))?\s*\)")
-_MD_IMG_RE = re.compile(r"!\[([^\]]*)\]" + _MD_DEST)
-_MD_LINK_RE = re.compile(r"\[([^\]]+)\]" + _MD_DEST)
+_MD_IN_BRACKETS = r"(?:[^\[\]]|\[[^\[\]]*\])"
+_MD_IMG_RE = re.compile(rf"!\[({_MD_IN_BRACKETS}*)\]" + _MD_DEST)
+_MD_LINK_RE = re.compile(rf"\[({_MD_IN_BRACKETS}+)\]" + _MD_DEST)
 
 
 #: An address on its own: in <...>, or bare in the words. What ends a
@@ -140,16 +262,24 @@ _MD_BARE_END_RE = re.compile(r"(?:&(?:quot|gt|lt|#x27);.*|[.,;:!?*_~'\]]+)$")
 #: through the sanitiser, and a pair is kept only when both ends are there.
 _MD_BR_RE = re.compile(r"&lt;br\s*/?&gt;", re.I)
 _MD_WORDTAG_RE = re.compile(
-    r"&lt;(sub|sup|b|i|u|s|em|strong|mark|small|kbd|del|ins|code|span|a|font)"
+    r"&lt;(sub|sup|b|i|u|s|em|strong|mark|small|kbd|del|ins|code|span|a|font|"
+    r"abbr|samp|var|cite|big|tt|strike|center)"
     r"((?:\s(?:(?!&lt;|&gt;)[^\x00])*)?)&gt;"
     r"((?:(?!&lt;\1\b).)*?)&lt;/\1&gt;", re.I | re.S)
+#: ...its pictures, which have no end tag, and its comments, which are not
+#: shown
+_MD_IMGTAG_RE = re.compile(
+    r"&lt;img\b((?:(?!&lt;|&gt;)[^\x00])*)&gt;", re.I)
+_MD_COMMENT_RE = re.compile(r"&lt;!--.*?--&gt;", re.S)
 
 
 #: `[1]: https://...`, an address kept apart from the words that use it.
 _MD_REF_DEF_RE = re.compile(
     r"^ {0,3}\[(?!\^)([^\]]+)\]:\s+<?([^\s<>]+)>?"
     r"(?:\s+[\"'(].*[\"')])?\s*$")
-_MD_REF_USE_RE = re.compile(r"\[([^\[\]]+)\]\[([^\[\]]*)\]")
+#: `[words][1]`, `[words][]`, and `[words]` alone where that has an address
+_MD_REF_USE_RE = re.compile(
+    rf"(?<!\\)\[({_MD_IN_BRACKETS}+)\](?:\[([^\[\]]*)\]|(?![\[(]))")
 
 
 #: Where finished markup stands in a line while the rules after it run:
@@ -166,9 +296,11 @@ _MD_TAG_RE = re.compile(r"<[^>]*>")
 #: the formula (pandoc's rule) or what is between them reads as TeX (a
 #: command, a power or a subscript), and never with a digit after it, so
 #: prices are still text. This is the rule the page gives MathJax
-#: (assets/html/mathjax.html jvTexInline).
+#: (assets/html/mathjax.html jvTexInline). Jupyter's own marks, `\\\\( \\\\)`
+#: and `\\\\[ \\\\]`, have two backslashes, of which the page gets one.
 _MD_MATH_RE = re.compile(
     r"(?<!\\)\$\$[^$\x00]+\$\$"
+    r"|\\\\\([^\x00]+?\\\\\)|\\\\\[[^\x00]+?\\\\\]"
     r"|(?<![\\$])\$(?!\$)(?=[^$\x00]*(?:\\[A-Za-z]|[\^_]))[^$\x00]+"
     r"(?<!\\)\$(?![\d$])"
     r"|(?<![\\$])\$(?![\s$])[^$\x00]*(?<![\s\\])\$(?![\d$])"
@@ -247,6 +379,63 @@ def _table_html(head: list[str], aligns: list[str], rows: list[list[str]],
             f"{f'<tbody>{body}</tbody>' if body else ''}</table></div>")
 
 
+#: What opens or closes a display formula: `$$`, `\\[ \\]`, an environment
+_MD_TEX_RE = re.compile(
+    r"(?<![\\$])\$\$(?!\$)|\\{1,2}[\[\]]|\\(begin|end)\{(\w+\*?)\}")
+
+
+def _open_formula(line: str) -> tuple[str, int]:
+    """What closes the display formula that ``line`` leaves open, and where
+    it was opened; ("", 0) for a line that leaves none."""
+    want, at = "", 0
+    for m in _MD_TEX_RE.finditer(
+            _MD_CODE_RE.sub(lambda c: " " * len(c.group(0)), line)):
+        mark = m.group(0)
+        if want:
+            want = "" if mark == want else want
+        elif mark == "$$" or mark[-1] == "[" or m.group(1) == "begin":
+            want = {"$": "$$", "[": mark[:-1] + "]"}.get(
+                mark[-1], f"\\end{{{m.group(2)}}}")
+            at = m.start()
+    return (want, at) if want else ("", 0)
+
+
+def _whole_formulas(lines: list[str]) -> list[str]:
+    """``lines`` with each display formula on one: a line of it may begin
+    with `+`, `-`, `=`, `#` or `>`, which are signs there and not Markdown.
+    One with a blank line in it is no formula, as in Jupyter. Its comments
+    go, since they ran to the end of a line."""
+    if not any(_MD_TEX_RE.search(ln) for ln in lines):
+        return lines
+    out: list[str] = []
+    fence = ""
+    i = 0
+    while i < len(lines):
+        ln = lines[i]
+        i += 1
+        opens = _MD_ITEM_FENCE_RE.match(ln)
+        if fence:
+            fence = "" if _fence_closes(ln, fence) else fence
+        elif opens:
+            fence = opens.group(1)
+        elif not _MD_QUOTE_RE.match(ln):
+            want, at = _open_formula(ln)
+            k = i
+            while want and k < len(lines) and lines[k].strip():
+                k += 1
+                if want not in lines[k - 1]:
+                    continue
+                rest = [re.sub(r"(?<!\\)%.*", "", x)
+                        for x in (ln[at:], *lines[i:k - 1])]
+                ln = " ".join([ln[:at] + rest[0].rstrip(),
+                               *(x.strip() for x in rest[1:]),
+                               lines[k - 1].strip()])
+                i = k
+                want, at = _open_formula(ln)
+        out.append(ln)
+    return out
+
+
 def _heading_html(level: int, words: str) -> str:
     """A heading inside a cell: one step down, since the cell's own section
     heads the page above it."""
@@ -295,7 +484,7 @@ def _inline(s: str) -> str:
         url = m.group(2) or m.group(3)
         if not url or not _url_ok(url):
             return m.group(0)
-        # an address that is the words of a link is not a second one
+        # an address that is the words of a link is not a second link
         words = _MD_BARE_RE.sub(lambda u: keep(u.group(0)), m.group(1))
         return keep(f'<a href="{url}"{titled(m)}>') + words + keep("</a>")
 
@@ -314,22 +503,30 @@ def _inline(s: str) -> str:
         whole = f"&{m.group(1)};"
         return keep(whole) if html.unescape(whole) != whole else m.group(0)
 
+    def tag_of(name: str, attrs: str) -> str:
+        return _sanitize_html(
+            f"<{name}{html.unescape(attrs.replace('<br>', ' '))}>")
+
     def wordtag(m: re.Match) -> str:
-        tag = m.group(1).lower()
-        attrs = html.unescape(m.group(2))
-        if tag == "font":
-            hue = _MD_FONT_RE.search(attrs)
-            tag = "span"
-            attrs = f' style="color:{hue.group(1)}"' if hue else ""
-        whole = _sanitize_html(f"<{tag}{attrs}>")
-        end = f"</{tag}>"
-        return (keep(whole.removesuffix(end)) + m.group(3) + keep(end))
+        whole = tag_of(m.group(1), m.group(2))
+        end = whole.rindex("</")
+        # a line that is only the tag is no line of the words
+        words = m.group(3).removeprefix("<br>").removesuffix("<br>")
+        return keep(whole[:end]) + words + keep(whole[end:])
+
+    def tex(m: re.Match) -> str:
+        words = m.group(0)
+        if words.startswith("\\\\"):     # \\\\( .. \\\\)
+            words = words[1:-3] + words[-2:]
+        return keep(words)
 
     s = _MD_CODE_RE.sub(code, s)
+    s = _MD_COMMENT_RE.sub("", s)
     s = _MD_IMG_RE.sub(img, s)
+    s = _MD_IMGTAG_RE.sub(lambda m: keep(tag_of("img", m.group(1))), s)
     s = _MD_LINK_RE.sub(link, s)
     s = _MD_AUTO_RE.sub(auto, s)
-    s = _MD_MATH_RE.sub(lambda m: keep(m.group(0)), s)
+    s = _MD_MATH_RE.sub(tex, s)
     s = _MD_BR_RE.sub(lambda m: keep("<br>"), s)
     was = ""
     while was != s:                      # a pair inside a pair
@@ -371,9 +568,19 @@ def _fence_html(lang: str, code: list[str]) -> str:
             f"{html.escape(chr(10).join(code))}</code></pre>")
 
 
+def _outside(kept: re.Pattern, change: Callable[[str], str],
+             text: str) -> str:
+    """``text`` with ``change`` made to what is not a match of ``kept``."""
+    out, at = "", 0
+    for m in kept.finditer(text):
+        out += change(text[at:m.start()]) + m.group(0)
+        at = m.end()
+    return out + change(text[at:])
+
+
 def _resolve_link_refs(text: str) -> str:
     """`[words][1]` with its `[1]: address` line, as `[words](address)`.
-    Only an id that has such a line is touched, and never fenced code."""
+    Only an id that has such a line is touched, and never code or maths."""
     if "]:" not in text:
         return text
     lines = text.splitlines()
@@ -386,7 +593,7 @@ def _resolve_link_refs(text: str) -> str:
             if _fence_closes(ln, fence):
                 fence = ""
             continue
-        opens = _MD_FENCE_RE.match(ln)
+        opens = _MD_ITEM_FENCE_RE.match(ln)
         if opens:
             fence = opens.group(1)
         m = None if opens else _MD_REF_DEF_RE.match(ln)
@@ -401,46 +608,108 @@ def _resolve_link_refs(text: str) -> str:
         url = refs.get((m.group(2) or m.group(1)).lower())
         return f"[{m.group(1)}](<{url}>)" if url else m.group(0)
 
-    return "\n".join(ln if code else _MD_REF_USE_RE.sub(use, ln)
+    def words(ln: str) -> str:
+        return _outside(_MD_MATH_RE,
+                        lambda t: _MD_REF_USE_RE.sub(use, t), ln)
+
+    return "\n".join(ln if code else _outside(_MD_CODE_RE, words, ln)
                      for code, ln in kept)
+
+
+#: HTML that ends at its own end and not at a blank line: a comment, and
+#: the elements whose lines are kept as they are
+_MD_RAW_RE = re.compile(r"^ {0,3}<(!--|(?:pre|style|script|textarea)\b)",
+                        re.I)
+
+
+def _raw_run(lines: list[str], i: int) -> int:
+    """Where such HTML that opens at ``lines[i]`` and goes on past that
+    line ends; 0 for any other line."""
+    m = _MD_RAW_RE.match(lines[i])
+    if not m:
+        return 0
+    end = "-->" if m.group(1) == "!--" else f"</{m.group(1).lower()}"
+    if end in lines[i].lower():
+        return 0
+    return next((k + 1 for k in range(i + 1, len(lines))
+                 if end in lines[k].lower()), 0)
 
 
 def md_to_html(text: str) -> str:
     # NUL is ours while a line is read; one in the text is not text
     # (CommonMark's own replacement for it)
     text = _resolve_link_refs(text.replace("\x00", "\ufffd"))
-    # fenced code is its lines as they are, not prose with its backticks
-    # taken for inline code. One that is never closed runs to the end, as
-    # in CommonMark.
+    lines = _whole_formulas(text.splitlines())
+    cell = _HtmlSanitizer()              # one: its HTML may hold Markdown
     parts: list[str] = []
-    prose_lines: list[str] = []
-    lines = text.splitlines()
+    prose: list[str] = []
+
+    def flush() -> None:
+        parts.append(_prose_html("\n".join(prose), cell))
+        prose.clear()
+
+    def block(markup: str) -> None:
+        cell.leave_p()
+        parts.append(markup)
+
     i = 0
     while i < len(lines):
-        m = _MD_FENCE_RE.match(lines[i])
-        if not m:
-            prose_lines.append(lines[i])
+        ln = lines[i]
+        apart = not (prose and prose[-1].strip())  # no words run on into it
+        # fenced code is its lines as they are, not prose with its backticks
+        # taken for inline code. One that is never closed runs to the end,
+        # as in CommonMark.
+        fence = _MD_FENCE_RE.match(ln)
+        if fence:
+            flush()
             i += 1
+            code: list[str] = []
+            while i < len(lines) and not _fence_closes(lines[i],
+                                                       fence.group(1)):
+                code.append(_outdent(lines[i], min(_indent(ln),
+                                                   _indent(lines[i]))))
+                i += 1
+            i += 1                       # step over the closing fence
+            block(_fence_html(fence.group(2), code))
             continue
-        parts.append(_prose_html("\n".join(prose_lines)))
-        prose_lines = []
+        end = _raw_run(lines, i)
+        if end:
+            flush()
+            parts.append(cell.block("\n".join(lines[i:end])))
+            i = end
+            continue
+        if apart and _MD_INDENTED_RE.match(ln):
+            flush()
+            # a tag set in under the one it stands in is HTML
+            if not (cell.open and ln.lstrip().startswith("<")):
+                code = []
+                while i < len(lines) and (not lines[i].strip()
+                                          or _MD_INDENTED_RE.match(lines[i])):
+                    code.append(_outdent(lines[i], min(4, _indent(lines[i]))))
+                    i += 1
+                block(_fence_html("", "\n".join(code).rstrip().split("\n")))
+                continue
+        if _item(ln) and _opens_list(ln, not apart):
+            end, deep = _list_run(lines, i)
+            if deep:
+                flush()
+                block(_deep_list_html(lines[i:end]))
+            else:
+                prose += lines[i:end]
+            i = end
+            continue
+        prose.append(ln)
         i += 1
-        code: list[str] = []
-        while i < len(lines) and not _fence_closes(lines[i], m.group(1)):
-            code.append(lines[i])
-            i += 1
-        i += 1                           # step over the closing fence
-        parts.append(_fence_html(m.group(2), code))
-    if not parts:
-        return _prose_html(text)
-    parts.append(_prose_html("\n".join(prose_lines)))
+    flush()
+    parts.append(cell.end())
     return "".join(parts)
 
 
-_MD_FONT_RE = re.compile(r"\bcolor\s*=\s*[\"']?([#\w]+)", re.I)
 _MD_DRESS_RE = re.compile(
     r"^\s*<(sub|sup|b|i|u|s|em|strong|mark|small|kbd|del|ins|code|span|a|"
-    r"font)\b[^<>]*>", re.I)
+    r"font|abbr|samp|var|cite|big|tt|strike)\b[^<>]*>", re.I)
+#: A line that is a comment and nothing else
+_MD_COMMENT_LINE_RE = re.compile(r"^\s*(?:<!--(?:(?!-->).)*-->\s*)+$")
 
 
 def _is_html(lines: list[str]) -> bool:
@@ -463,7 +732,8 @@ def _blocks(text: str) -> Iterator[list[str] | str]:
     need no blank line round them."""
     for block in re.split(r"\n\s*\n", text):
         run: list[str] = []
-        lines = [ln.rstrip() for ln in block.splitlines() if ln.strip()]
+        lines = [ln.rstrip() for ln in block.splitlines()
+                 if ln.strip() and not _MD_COMMENT_LINE_RE.match(ln)]
         k = 0
         while k < len(lines):
             ln = lines[k]
@@ -472,7 +742,7 @@ def _blocks(text: str) -> Iterator[list[str] | str]:
                 run.append(ln)           # html runs to the blank line
                 continue
             done = ""
-            head = HEADING_RE.match(ln.strip())
+            head = HEADING_RE.match(ln.strip()) if _indent(ln) < 4 else None
             quote = _MD_QUOTE_RE.match(ln)
             if head:
                 done = _heading_html(len(head.group(1)), head.group(2))
@@ -501,10 +771,13 @@ def _blocks(text: str) -> Iterator[list[str] | str]:
             yield run
 
 
-def _prose_html(text: str) -> str:
-    """Markdown with no fenced code in it."""
+def _prose_html(text: str, cell: _HtmlSanitizer) -> str:
+    """Markdown with no fenced code in it. ``cell`` writes its HTML, and
+    knows what an HTML block before it left open."""
 
     def paragraph(lines: list[str]) -> str:
+        # a backslash at the end of a line is a line break, as the end is
+        lines = [_MD_BREAK_RE.sub(r"\1", ln) for ln in lines]
         return f"<p>{_inline('<br>'.join(lines))}</p>" if lines else ""
 
     def prose(lines: list[str]) -> str:
@@ -516,9 +789,15 @@ def _prose_html(text: str) -> str:
         return paragraph(lines)
 
     out: list[str] = []
+
+    def block(markup: str) -> None:
+        if markup:
+            cell.leave_p()
+            out.append(markup)
+
     for raw_lines in _blocks(text):
         if isinstance(raw_lines, str):
-            out.append(raw_lines)
+            block(raw_lines)
             continue
         # blocks that are html render as html (like Jupyter), sanitized —
         # but `- ` and `1. ` list lines inside the block still become a
@@ -533,14 +812,14 @@ def _prose_html(text: str) -> str:
                            and _MD_ITEM_RE.match(raw_lines[k])):
                         run.append(raw_lines[k])
                         k += 1
-                    out.append(_list_html(
+                    block(_list_html(
                         [html.escape(ln) for ln in run], _inline))
                 else:
                     while (k < len(raw_lines)
                            and not _MD_ITEM_RE.match(raw_lines[k])):
                         run.append(raw_lines[k])
                         k += 1
-                    out.append(_sanitize_html("\n".join(run)))
+                    out.append(cell.block("\n".join(run)))
             continue
         lines = [html.escape(ln) for ln in raw_lines]
         # a table may follow prose with no blank line between (the line
@@ -554,13 +833,13 @@ def _prose_html(text: str) -> str:
                 para.append(lines[k])
                 k += 1
                 continue
-            out.append(prose(para))
+            block(prose(para))
             para = []
             k += 2
             rows: list[list[str]] = []
             while k < len(lines) and not _opens_list(lines[k], True):
                 rows.append(table_cells(lines[k]))
                 k += 1
-            out.append(_table_html(*table, rows, _inline))
-        out.append(prose(para))
+            block(_table_html(*table, rows, _inline))
+        block(prose(para))
     return "".join(out)

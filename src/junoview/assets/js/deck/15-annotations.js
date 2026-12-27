@@ -1033,8 +1033,11 @@
       var ip=$('#imgpane'); if(ip&&!ip.hidden) renderImgPane();}
     /* Slide navigation clears the selection and reaches renderSlide
        without passing through showFmt. Open selection inspectors still
-       have to drop the previous slide's subject. */
-    syncInspectorPanes();
+       have to drop the previous slide's subject, and so does the ribbon:
+       its Object tab, Paint style and the sizes shown were about what was
+       selected there. */
+    if(mode==='edit'&&fmtSelSig&&selAnnot===null&&!selSet.length) showFmt();
+    else syncInspectorPanes();
     if(window.SemDeckFindSync) window.SemDeckFindSync();
     /* playback: the code trace flows beneath the slide — scroll (or
        ArrowDown) between them; steps expand in place */
@@ -1122,10 +1125,17 @@
     if(!v) return 'the default typeface';
     return FONTLAB[v]||String(v);
   }
-  /* an unrecognised value is a typed family name: use it as-is */
+  /* An unrecognised value is a family's name, typed or a file's. A device
+     that has no such font (Aptos, Word's own, is on few) shows one of its
+     kind, not the browser's Times. */
   function fontCss(v){
     if(!v) return '';
-    return FONTMAP[v]||('"'+String(v).replace(/"/g,'')+'"');
+    if(FONTMAP[v]) return FONTMAP[v];
+    var n=String(v).replace(/"/g,'');
+    return '"'+n+'",'+(/mono|code|consol|courier|typewriter/i.test(n)
+      ?'Consolas,monospace'
+      :!/sans|gothic/i.test(n)&&/serif|roman|times|georgia|garamond|cambria|palatino|book|century|constantia|baskerville|didot|bodoni|caslon|minion|charter|cmu|libertin/i.test(n)
+      ?'Georgia,serif':'"Segoe UI",system-ui,sans-serif');
   }
   function fontPpt(v){
     if(!v) return '';
@@ -1669,6 +1679,26 @@
     if(!b) return [];
     if(b.k==='flip') return flipWalk(s,b);
     return textPages(b).map(function(_,j){return {k:0,j:j};});
+  }
+  /* Page f of the slide's book as a slide of its own: the clicks that are
+     made while it is up, [from, to), counted in the show's stops. The click
+     that turns to the next page is on neither. Null when the slide has no
+     book that turns. */
+  function bookPageClicks(s,f){
+    var b=slideBook(s),i=((s&&s.annots)||[]).indexOf(b),n=bookWalk(s).length;
+    if(f==null||i<0||n<2) return null;
+    var plan=flipPlan(s),hits=plan.syncStops[i];
+    if(hits) hits=hits.filter(function(x){return x!=null;})
+      .sort(function(x,y){return x-y;});
+    else if(plan.base[i]==null) return null;
+    function at(k){
+      if(k<=0) return 0;
+      if(k>=n) return Infinity;
+      if(hits) return k<hits.length?hits[k]+1:Infinity;
+      return plan.base[i]+k;
+    }
+    var a=at(f);
+    return [a===Infinity?plan.count:a,at(f+1)-1];
   }
   function flipAtNow(s,a){
     var fr=flipFrames(a),last=Math.max(0,fr.length-1);
@@ -3371,6 +3401,45 @@
     }).observe(document.body,{attributes:true,attributeFilter:['class']});
     was=JSON.stringify(appPaper());
   }
+  /* ---- Dark words on the app's dark paper ----
+     Words given a dark colour (a Word file's navy) are lost on a dark
+     theme's page, so there they are drawn in a lighter shade of it: a rule
+     for each such colour, for a page that is dark. The file, what is copied
+     and what is written out have the colour chosen. Words on a highlight or
+     in a filled cell stay as they are. */
+  var lbLitWas=null;
+  function lbLitWords(){
+    var on=lbPageFollowsApp()&&deckIsDark(),page=on?tokens().c.page:'',
+      words=!on?[]:[pres.flow].concat(Object.keys(pres.flows||{})
+        .map(function(k){return pres.flows[k];}))
+        .map(function(f){return (f&&f.html)||'';});
+    if(lbLitWas&&lbLitWas.page===page&&lbLitWas.words.length===words.length
+       &&words.every(function(w,i){return w===lbLitWas.words[i];})) return;
+    lbLitWas={page:page,words:words};
+    var css={};
+    words.forEach(function(w){
+      (w.match(/[^-]color: ?(#[0-9a-f]{6}|rgb\([\d ,]+\))/gi)||[])
+        .forEach(function(m){
+          var c=rgbOf(m.slice(7)),hex=c&&tokShade('rgb('+c.join()+')','l0');
+          if(!hex||css[hex]!=null) return;
+          css[hex]='';
+          for(var n=0,lit=hex;contrast(lit,page)<4.5&&n<90;)
+            lit=tokShade(hex,'l'+(n+=5));
+          if(lit===hex) return;
+          css[hex]=':is(.slide,.mini-diagram):not(.page-light) .lb-tx '
+            +'[style*="color: rgb('+c.join(', ')+')"]'
+            +':not([style*="background"],.lb-tx [style*="background"] *)'
+            +'{color:'+lit+'!important}';
+        });});
+    var el=$('#lb-lit');
+    css=Object.keys(css).map(function(k){return css[k];}).join('');
+    if(!el&&!css) return;
+    if(!el){
+      el=document.createElement('style');el.id='lb-lit';
+      deckEl.appendChild(el);
+    }
+    el.textContent=css;
+  }
   function tokens(){
     var t=(pres&&pres.tokens)||{};
     var out={c:{},rad:TOKENS_DEFAULT.rad,gap:TOKENS_DEFAULT.gap};
@@ -3493,6 +3562,21 @@
       });
   }
   /* the face a named style gives its words, or '' for the default */
+  /* the room between a text box and its words as it is drawn: [left, top,
+     right, bottom] in percent of the page's height (.an-text and
+     .an-inset, deck.css) */
+  function boxIns(a){
+    if(Array.isArray(a.ins)&&a.ins.length===4) return a.ins;
+    var em=+a.size||2.6,x=em*0.55,t=em*0.35,b=t;
+    if(a.bg===0&&(!a.bdc||a.bdc==='none')){
+      x=pageOf().poster?0.5:1;
+      if(a.va!=='m'){
+        t=x*0.6;b=Math.max(0,em*0.7-t);
+        if(a.va==='b') t=[b,b=t][0];
+      }
+    }
+    return [x,t,x,b];
+  }
   function deckFace(id){
     var d=(typeof styleDef==='function')?styleDef(id):null;
     return (d&&d.font)||'';
@@ -3525,9 +3609,9 @@
      the CSS fallbacks say, page by page. */
   var LOOK_LIT={
     dark:{ink:'#ffffff',heading:'#f0f6fa',quiet:'#8aa0b0',
-      chartInk:'#dbe7ef',grid:'#8aa0b033'},
+      chartInk:'#dbe7ef',grid:'#8aa0b033',box:'#0e1926',edge:'#ffffff2e'},
     light:{ink:'#1b2733',heading:'#16222c',quiet:'#4a5b68',
-      chartInk:'#0b141d',grid:'#4a5b6833'}};
+      chartInk:'#0b141d',grid:'#4a5b6833',box:'#ffffff',edge:'#00000024'}};
   function slideLook(s){
     var page=s?pageBgOf(s):deckPageBg(),light=pageIsLight(page);
     var lit=LOOK_LIT[light?'light':'dark'];
@@ -3538,6 +3622,8 @@
       chartInk:ink||lit.chartInk,quiet:tokOwn('quiet')||lit.quiet,
       grid:line?(/^#[0-9a-f]{6}$/i.test(line)?line+'33':line):lit.grid,
       axis:line||tokOwn('quiet')||lit.quiet,
+      /* the ground and hairline of a text box with none of its own */
+      box:tokOwn('surface')||lit.box,edge:line||lit.edge,
       font:deckFace('body')};
   }
   /* What a stroke with no colour of its own is drawn in, asked by every
@@ -5510,15 +5596,27 @@
     try{lsSet(rehKey(),JSON.stringify(runs.slice(-REH_KEEP)));}
     catch(e){}
   }
+  /* A stored file may only be looked at (`look`: the version taken as it
+     opens). A slide in it with no name is then given one made from what is
+     on it, the same at every opening, and that is no change to save. It is
+     written with the first change there is, or when something asks for the
+     names to keep them. */
+  var sidsOwed=null;       /* the file last named that way */
+  function sidLooked(sl,i){      /* PURE */
+    return 's'+chcHash(i+JSON.stringify(sl,function(k,v){
+      return k==='sid'||k==='oid'?undefined
+        :typeof v==='string'&&v.length>999?v.length+v.slice(-99):v;}));
+  }
   /* deck-wide de-duplication, which makes a duplicated slide a new slide
      here, whereas oids make a duplicated object the same object */
-  function ensureSids(){
+  function ensureSids(look){
     var seen={},minted=[];
+    look=!!look&&source==='saved'&&!deckEdited();
     (pres.slides||[]).forEach(function(sl,i){
       if(!sl) return;
       if(!sl.sid||seen[sl.sid]){
         var was=sl.sid;
-        sl.sid='s'+Math.random().toString(36).slice(2,8);
+        sl.sid=look?sidLooked(sl,i):'s'+Math.random().toString(36).slice(2,8);
         minted.push({i:i,was:was,sid:sl.sid});
       }
       seen[sl.sid]=1;
@@ -5532,7 +5630,11 @@
        and the deck is marked changed quietly: written by the next save,
        with no step and not counted as an edit toward "save after every n
        edits". */
-    if(minted.length){histAdoptSids(minted);markDirty(true);}
+    if(minted.length) histAdoptSids(minted);
+    if(look){
+      if(minted.length){sidsOwed=pres;markDirty('laid');}
+    } else if(minted.length||sidsOwed===pres&&!deckEdited()){
+      sidsOwed=null;markDirty(true);}
   }
   var rehOn=false,rehAt=0,rehSpent=null,rehSid='',rehSeen=0;
   function rehMark(){

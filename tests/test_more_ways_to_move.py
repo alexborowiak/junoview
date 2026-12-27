@@ -458,7 +458,7 @@ def test_the_small_ends_of_the_second_pass(out):
     # (the page's CSS is read as text first -- linked sheets included,
     # since the app serves its stylesheets as files)
     assert ("      pageCssText(document.head).then(inlineFontUrls)"
-            ".then(function(fo){") in out
+            ".then(asNow(function(fo){") in out
     assert "        if(f.status==='loaded'||f.status==='loading'){" in out
     assert "?'HTML saved \\u2014 equations need a network the first time'" in out
 

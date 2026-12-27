@@ -34,7 +34,22 @@
       +lbTblDxEdge('bottom',L.b)+lbTblDxEdge('right',L.r)
       +lbTblDxEdge('insideH',L.h)+lbTblDxEdge('insideV',L.v)+'</w:tblBorders>';
   }
-  function lbTblDxStyles(){
+  /* the room round a cell's words at the text's size (deck.css), in twips:
+     over them, at the sides, and under them less the line `h` between two
+     rows, which Word counts in a row's height */
+  function lbTblDxPad(base,h){
+    var t=Math.round(base*0.21*20),ln=h?(h[0]<0?0.5:h[0]||0):0;
+    return [t,Math.round(base*0.43*20),Math.max(0,t-Math.round(ln*20))];
+  }
+  /* What Word adds to the height a row says, in twips: the room over and
+     under its words, or under them alone where the height is exact. Here a
+     row is as tall as it says. [at least, exact] for a table of ours in the
+     look `id`. */
+  function lbTblDxMore(id,base,tight){
+    var p=lbTblDxPad(base,(LB_TBL_LOOKS[id]||{}).h);
+    return tight?[p[0]-p[2],0]:[2*p[0],p[2]];
+  }
+  function lbTblDxStyles(base){
     var out='<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name '
       +'w:val="Normal Table"/><w:uiPriority w:val="99"/><w:semiHidden/><w:tblPr>'
       +'<w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/>'
@@ -44,10 +59,13 @@
       var K=LB_TBL_LOOKS[d[0]],L={};
       ['t','r','b','l','h','v'].forEach(function(k){L[k]=K[k]||[0];});
       var hd=lbTblFillHex(K.hd),ink=K.hd&&K.hd.n>=100&&lbTblInk(hd)==='#ffffff';
+      var pad=lbTblDxPad(base||11,L.h);
       out+='<w:style w:type="table" w:customStyle="1" w:styleId="'+d[1]+'"><w:name '
         +'w:val="'+d[2]+'"/><w:basedOn w:val="TableNormal"/><w:uiPriority w:val="40"/>'
         +'<w:qFormat/><w:tblPr><w:tblStyleRowBandSize w:val="1"/>'+lbTblDxBorders(L)
-        +'</w:tblPr><w:tblStylePr w:type="firstRow"><w:rPr><w:b/>'
+        +'<w:tblCellMar>'+[['top',0],['left',1],['bottom',2],['right',1]].map(
+          function(e){return '<w:'+e[0]+' w:w="'+pad[e[1]]+'" w:type="dxa"/>';}).join('')
+        +'</w:tblCellMar></w:tblPr><w:tblStylePr w:type="firstRow"><w:rPr><w:b/>'
         +(ink?'<w:color w:val="FFFFFF"/>':'')+'</w:rPr><w:tcPr>'
         +(K.u?'<w:tcBorders>'+lbTblDxEdge('bottom',K.u)+'</w:tcBorders>':'')
         +lbTblDxShd(hd)+'</w:tcPr></w:tblStylePr><w:tblStylePr w:type="firstCol">'
@@ -87,9 +105,16 @@
       tb=rows[0].hasAttribute('data-tb'),
       each=tb||!!host.querySelector('span[data-bd]'),sty='JvTableGrid';
     LB_TBL_DX.forEach(function(d){if(d[0]===ts.id) sty=d[1];});
+    var more=lbTblDxMore(ts.id,o.base||11,ts.tight);
     var look=(heads?0x20:0)|(ts.first?0x80:0)|(ts.band?0:0x200)|0x400;
-    var x='<w:tbl><w:tblPr><w:tblStyle w:val="'+sty+'"/><w:tblW w:w="5000" w:type="pct"/>'
-      +(tb?lbTblDxBorders(L):'')+'<w:tblLayout w:type="fixed"/><w:tblLook w:val="'
+    /* (Word lines up the words of the first cells with the text; here it is
+       the table's edge) */
+    var x='<w:tbl><w:tblPr><w:tblStyle w:val="'+sty+'"/><w:tblW w:w="'
+      +ws.reduce(function(a,b){return a+b;},0)+'" w:type="dxa"/><w:tblInd w:w="'
+      +lbTblDxPad(o.base||11)[1]+'" w:type="dxa"/>'
+      +(tb?lbTblDxBorders(L):'')+'<w:tblLayout w:type="fixed"/>'
+      +(ts.tight?'<w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:bottom w:w="0" '
+        +'w:type="dxa"/></w:tblCellMar>':'')+'<w:tblLook w:val="'
       +('000'+look.toString(16).toUpperCase()).slice(-4)+'" w:firstRow="'+(heads?1:0)
       +'" w:lastRow="0" w:firstColumn="'+(ts.first?1:0)+'" w:lastColumn="0" w:noHBand="'
       +(ts.band?0:1)+'" w:noVBand="1"/></w:tblPr><w:tblGrid>';
@@ -100,9 +125,11 @@
         return G.at[r+1][c]===q;}));
       /* (a row here is never cut by the end of a page) */
       /* its height, and a change tracked on it */
-      var rh=paraRh(p.getAttribute('data-rh')),rc=p.getAttribute('data-rc');
+      var rh=paraRh(p.getAttribute('data-rh')),rc=p.getAttribute('data-rc'),
+        exact=rh.charAt(0)==='x';
       x+='<w:tr><w:trPr><w:cantSplit/>'+(rh?'<w:trHeight w:val="'
-        +Math.round(+rh.slice(1)*20)+'" w:hRule="'+(rh.charAt(0)==='x'?'exact':'atLeast')
+        +Math.max(20,Math.round(+rh.slice(1)*20)-more[exact?1:0])
+        +'" w:hRule="'+(exact?'exact':'atLeast')
         +'"/>':'')+(r<heads&&!ts.once?'<w:tblHeader/>':'')
         +(paraTc(rc)?lbTblDxTc(rc,paraTc(rc).charAt(0)==='i'?'ins':'del',o.cx):'')
         +'</w:trPr>';
@@ -184,16 +211,31 @@
     var s=dxiKid(tcPr,'shd'),f=s&&dxiA(s,'fill');
     return f&&/^[0-9a-f]{6}$/i.test(f)&&!/^ffffff$/i.test(f)?'#'+f.toLowerCase():'';
   }
-  /* a table style of the file, with the ones it is based on: its borders
-     and what it says of the first row, the first column and the bands */
+  /* the room over and under a cell's words, as a table says: {t, b} in
+     points */
+  function lbTblDxMar(tblPr){
+    var m=dxiKid(tblPr,'tblCellMar'),o={};
+    [['top','t'],['bottom','b']].forEach(function(e){
+      var v=dxiA(dxiKid(m,e[0]),'w');
+      if(v!=null) o[e[1]]=(+v||0)/20;});
+    return o;
+  }
+  /* a table style of the file, with the ones it is based on: its borders,
+     the room in its cells and what it says of the first row, the first
+     column and the bands */
   function lbTblDxStyle(doc,id){
-    var out={bd:{},cond:{}},byId={},g=0;
+    var out={bd:{},cond:{},mar:{},sp:{}},byId={},g=0;
     if(!doc||!id) return out;
     Array.prototype.forEach.call(doc.getElementsByTagNameNS(DXI_W,'style'),function(s){
       if(dxiA(s,'type')==='table') byId[dxiA(s,'styleId')]=s;});
     for(;id&&byId[id]&&g<8;g++){
       var s=byId[id],e=lbTblDxReadEdges(dxiKid(dxiKid(s,'tblPr'),'tblBorders')),k;
       for(k in e) if(!out.bd[k]) out.bd[k]=e[k];
+      out.mar=Object.assign(lbTblDxMar(dxiKid(s,'tblPr')),out.mar);
+      var sp=dxiKid(dxiKid(s,'pPr'),'spacing');
+      ['before','after'].forEach(function(n){
+        var v=dxiA(sp,n);
+        if(v!=null&&out.sp[n]==null) out.sp[n]=(+v||0)/20;});
       dxiKids(s,'tblStylePr').forEach(function(c){
         var t=dxiA(c,'type'),tc=dxiKid(c,'tcPr'),rp=dxiKid(c,'rPr'),
           o=out.cond[t]=out.cond[t]||{bd:{}},be=lbTblDxReadEdges(dxiKid(tc,'tcBorders'));
@@ -244,13 +286,69 @@
     });
     return tb;
   }
-  /* a Word table as rows: env = {z, id, paragraph, lose, memo} (57s) */
+  /* Pictures in a table's cells. A cell here holds words, so each picture
+     lies over its cell, in a row tall enough for it, and the cell's words
+     are under it or over it as they were. `rows` the table's, `cw` its
+     columns' shares; env.cell(picture, its place) is told where each goes
+     (lbDxPlace, 57u). */
+  function lbTblDxPics(rows,cw,env){
+    var sum=cw.reduce(function(a,b){return a+b;},0)||1;
+    rows.forEach(function(r,ri){r.c.forEach(function(x,ci){
+      if(!x||!x.pics) return;
+      var w=cw.slice(ci,ci+x.cs).reduce(function(a,b){return a+b;},0)
+          /sum*env.w-2*LB_TD_PAD,
+        up=x.pics.filter(function(q){return !q.after;}),
+        lines=[],h=0,pt=env.pt*0.3528;
+      /* side by side while they fit */
+      x.pics.forEach(function(q){
+        var a=q.a,m=[a.w*env.pw/100,a.h*env.ph/100],f=Math.min(1,w/m[0]),
+          l=lines[lines.length-1];
+        a.w*=f;a.h*=f;m[0]*=f;m[1]*=f;
+        if(!l||l.w+m[0]>w+0.1||l.al!==q.al||l.after!==q.after)
+          lines.push(l={w:0,h:0,al:q.al,after:q.after,it:[]});
+        l.it.push({a:a,x:l.w,h:m[1]});
+        l.w+=m[0]+1;l.h=Math.max(l.h,m[1]);
+      });
+      lines.forEach(function(l){l.y=h;h+=l.h+1;});
+      /* the cell's words, at about half their size a letter */
+      var words=x.h?x.h.split(/<br>|<\/span>/).reduce(function(n,t){
+        return n+Math.ceil(paraPlain(t).length*pt*0.5/w);},0)*pt*1.4+1:0;
+      if(words&&up.length) x.look['data-va']='b';
+      lines.forEach(function(l){l.it.forEach(function(e){
+        e.a.wrap='front';
+        env.cell(e.a,{row:ri,cell:ci,h:e.h,
+          x:e.x+(l.al==='c'?(w-l.w+1)/2:l.al==='r'?w-l.w+1:0),
+          y:words&&!up.length?l.y-h:l.y});});});
+      /* its row's height. Of the rows a cell is joined down, the last one
+         has what the others leave, as in Word. */
+      var need=(h+words+2*LB_TD_PAD)/0.3528,k=ri,z=Math.min(rows.length,ri+x.rs)-1;
+      for(;k<z;k++) need-=lbTblDxLow(rows[k],cw,sum,env);
+      if(rows[z].rh.charAt(0)!=='x'&&need>0&&!(+rows[z].rh.slice(1)>=need))
+        rows[z].rh=paraRh('a'+Math.round(need*10)/10);
+    });});
+  }
+  /* the least a row's own words make it, in points */
+  function lbTblDxLow(r,cw,sum,env){
+    var rh=+r.rh.slice(1)||0;
+    if(r.rh.charAt(0)==='x') return rh;
+    return r.c.reduce(function(most,x,ci){
+      if(!x||x.rs>1) return most;
+      var w=(cw.slice(ci,ci+x.cs).reduce(function(a,b){return a+b;},0)/sum*env.w
+          -2*LB_TD_PAD)/0.3528;
+      return Math.max(most,String(x.h||'').split(/<br>|<\/span>/).reduce(function(n,t){
+        return n+Math.ceil(paraPlain(t).length*env.pt*0.4/w);},0)*env.pt*1.2);
+    },Math.max(rh,env.pt*1.2));
+  }
+  /* the room round a cell's words, in mm */
+  var LB_TD_PAD=1;
+  /* a Word table as rows: env = {z, id, paragraph, lose, memo} (57s), and
+     for its pictures {obj, cell, w, pw, ph, pt} (lbTblDxPics) */
   function lbTblDxIn(tb,env){
     var pr=dxiKid(tb,'tblPr'),sid=dxiA(dxiKid(pr,'tblStyle'),'val')||'',
       look=lbTblDxLook(pr),mine=null,direct=lbTblDxReadEdges(dxiKid(pr,'tblBorders'));
     LB_TBL_DX.forEach(function(d){if(d[1]===sid) mine=d[0];});
     if(env.memo.tsd===undefined) env.memo.tsd=dxiXml(env.z,'word/styles.xml');
-    var sty=mine==null?lbTblDxStyle(env.memo.tsd,sid):{bd:{},cond:{}};
+    var sty=mine==null?lbTblDxStyle(env.memo.tsd,sid):{bd:{},cond:{}},airs=[];
     var grid=dxiKids(dxiKid(tb,'tblGrid'),'gridCol').map(function(g){return +dxiA(g,'w')||1;});
     var rows=[],down=[],n=0;
     function blank(){return {h:'',cs:1,rs:1,look:{}};}
@@ -293,7 +391,7 @@
       gap('gridBefore');
       dxiKids(tr,'tc').forEach(function(tc){
         var tp=dxiKid(tc,'tcPr'),span=Math.max(1,+dxiA(dxiKid(tp,'gridSpan'),'val')||1),
-          vm=dxiKid(tp,'vMerge'),parts=[],al='',qs=[];
+          vm=dxiKid(tp,'vMerge'),parts=[],al='',qs=[],pics=[];
         var cIns=dxiKid(tp,'cellIns'),cDel=dxiKid(tp,'cellDel'),
           cc=cIns?stamp(cIns,true):cDel?stamp(cDel,false):'';
         dxiKids(tc).forEach(function(x){
@@ -303,7 +401,17 @@
               /* (the words of a row or a cell put in or deleted are the
                  row's change, not their own) */
               if(rc||cc) q.h=bare(q.h);
-              if(!q.obj){parts.push(q.h);qs.push(q);}if(q.kn) kn=1;});
+              var pic=q.obj&&env.obj(q.obj);
+              if(pic) pics.push({a:pic,al:q.al||'',after:parts.some(Boolean)});
+              if(!q.obj){
+                parts.push(q.h);qs.push(q);
+                /* (the document's room for a paragraph gives way to the
+                   table style's) */
+                var rm=env.room(q),s2=sty.sp||{};
+                if(rm) airs.push((rm.db&&s2.before!=null?s2.before:rm.b||0)
+                  +(rm.da&&s2.after!=null?s2.after:rm.a||0));
+              }
+              if(q.kn) kn=1;});
           } else if(x.localName==='tbl'){
             env.lose('table inside a table (its words come in)');
             Array.prototype.forEach.call(x.getElementsByTagNameNS(DXI_W,'t'),
@@ -313,6 +421,7 @@
         var up=down[c];
         if(vm&&(dxiA(vm,'val')||'continue')==='continue'&&up&&up.row!==ri){
           up.cell.rs++;
+          if(pics.length) up.cell.pics=(up.cell.pics||[]).concat(pics);
           var more=cellHtml(qs,{look:{}});
           if(more&&(/data-tp=/.test(more)||/data-tp=/.test(up.cell.h)))
             up.cell.h=asTp(up.cell.h)+asTp(more);
@@ -332,6 +441,7 @@
         else if(va==='bottom') cell.look['data-va']='b';
         if(al) cell.look['data-ca']=al;
         cell.h=cellHtml(qs,cell);
+        if(pics.length) cell.pics=pics;
         if(cc) cell.cc=cc;
         for(k=0;k<span;k++){
           row[c+k]=k?null:cell;
@@ -392,10 +502,24 @@
         });
       }
     }
+    /* rows as tight as Word's: its cells have no room over and under their
+       words but what is said */
+    var air=Object.assign({},sty.mar,lbTblDxMar(pr));
+    airs.sort(function(a,b){return a-b;});
+    if((mine==null&&ts.id)||air.t!=null)
+      if((air.t||0)+(air.b||0)+(airs[airs.length>>1]||0)<env.pt*0.21) ts.tight=1;
+    /* a row's height, all of it */
+    var more=mine!=null&&(air.t==null||ts.tight)
+      ?lbTblDxMore(mine,env.pt,ts.tight).map(function(v){return v/20;})
+      :[(air.t||0)+(air.b||0)+Math.max(0,(t.h&&t.h[0])||0),air.b||0];
+    rows.forEach(function(r){
+      if(r.rh) r.rh=paraRh(r.rh.charAt(0)+Math.round((+r.rh.slice(1)
+        +more[r.rh.charAt(0)==='x'?1:0])*10)/10);});
     var tot=grid.reduce(function(a,b){return a+b;},0)||1;
     var cw=(grid.length===n?grid.map(function(w){
       return Math.max(0.1,Math.round(w/tot*1000)/10);}):new Array(n).join('1,').concat('1')
       .split(',')).join(',');
+    lbTblDxPics(rows,cw.split(',').map(Number),env);
     var host=document.createElement('div');
     rows.forEach(function(r,ri){
       var p=document.createElement('p');

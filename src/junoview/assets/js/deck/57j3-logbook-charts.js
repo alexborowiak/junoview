@@ -213,24 +213,7 @@
        lighter or darker), and for a series that says none: Word draws
        those in the theme's accents, in turn */
     var theme=(cx&&cx.z&&typeof dxiFxTheme==='function')?dxiFxTheme(cx.z):{};
-    function themed(el){
-      if(!el) return '';
-      var f=dxuNs(el,DXU_A,'solidFill')[0];
-      var k=f&&dxuNs(f,DXU_A,'schemeClr')[0];
-      if(!k) return dxuColour(el);
-      var v=String(k.getAttribute('val')||''),
-        c=theme[{bg1:'lt1',tx1:'dk1',bg2:'lt2',tx2:'dk2'}[v]||v]||'';
-      if(!c) return dxuColour(el);
-      /* lighter or darker, as Word's gallery says one */
-      function num(n){var q=dxuNs(k,DXU_A,n)[0];
-        return q?(+q.getAttribute('val')||0)/100000:null;}
-      var sh=num('shade'),ti=num('tint'),lm=num('lumMod'),lo=num('lumOff');
-      if(sh!=null) c=tblMix('#000000',c,1-sh);
-      if(ti!=null) c=tblMix('#ffffff',c,1-ti);
-      if(lm!=null&&lm<1) c=tblMix('#000000',c,1-lm);
-      if(lo!=null&&lo>0) c=tblMix('#ffffff',c,lo);
-      return c;
-    }
+    function themed(el){return dxuColour(el,theme);}
     dxuKids(plot).forEach(function(g){
       var k=KIND[g.localName];
       if(!k) return;
@@ -364,7 +347,8 @@
   }
   /* Word 2016's charts: a histogram, a box plot, a waterfall; null for any
      other (a treemap, a map), which is left to the one beside it */
-  function dxcEx(doc){
+  function dxcEx(doc,cx){
+    var theme=(cx&&cx.theme)||{};
     var root=doc.documentElement,
       region=dxcOne(root,'chart/plotArea/plotAreaRegion');
     if(!region) return null;
@@ -404,7 +388,7 @@
       if(!got||!got.y.some(function(v){return v!=null;})) return;
       var tx=dxcOne(s,'tx'),v=tx&&dxuNs(tx,DXC_CX,'v')[0],
         name=String((v&&v.textContent)||dxcWords(tx)||('Series '+(n+1))).trim(),
-        col=dxuColour(dxcOne(s,'spPr')),vis=dxcOne(s,'dataLabels/visibility'),
+        col=dxuColour(dxcOne(s,'spPr'),theme),vis=dxcOne(s,'dataLabels/visibility'),
         lay=dxcOne(s,'layoutPr'),ys=got.y.slice();
       if(dxcOne(s,'dataLabels')&&(!vis||!/^(0|false)$/.test(vis.getAttribute('value')||'')))
         it.labels=true;
@@ -429,7 +413,7 @@
         it.series.push({name:name,ys:out,tot:tot});
         var wfc={};
         dxuKids(s,'dataPt').forEach(function(p){
-          var i=+p.getAttribute('idx'),c=dxuColour(dxcOne(p,'spPr'));
+          var i=+p.getAttribute('idx'),c=dxuColour(dxcOne(p,'spPr'),theme);
           if(!(i>=0&&i<ys.length)||!c) return;
           var k=tot[i]?'tot':(ys[i]||0)<0?'down':'up';
           if(!wfc[k]) wfc[k]=c;

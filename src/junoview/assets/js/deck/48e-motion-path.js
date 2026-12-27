@@ -704,14 +704,23 @@
   }
   /* an object's paths for the .pptx writer: each with the step it is on (a
      slide's, bsteps) and its place from the object's own. A move goes as
-     what it does from moment to moment. */
-  function mopPptxList(a,bsteps,bstop){
+     what it does from moment to moment. What was made on a click before
+     `from` is over: `left` is how that left the object, {x, y, turn, sx, sy,
+     op}, and what comes after goes on from there. */
+  function mopPptxList(a,bsteps,bstop,from){
     var base=[0,0],was=mopTrThen(MOP_TR,MOP_TR),list=[];
     animPaths(a).forEach(function(o){
       var st=bsteps[o.p.at],v=mopOpt(o.p),code=o.p.k==='code',
-        keys=code?mopPptxKeys(o.p,base,was):null;
+        stop=st!=null&&bstop&&bstop[st]!=null?bstop[st]:st,r=mopRest(o.p);
+      if(stop!=null&&stop<(from||0)){
+        var l=list.left||Object.assign({x:0,y:0},MOP_TR);
+        list.left=Object.assign({x:l.x+r[0],y:l.y+r[1]},
+          mopTrThen(l,mopTrRest(o.p)));
+        return;
+      }
+      var keys=code?mopPptxKeys(o.p,base,was):null;
       if(st!=null&&(!code||keys)){
-        list.push({step:st,stop:bstop&&bstop[st]!=null?bstop[st]:st,
+        list.push({step:st,stop:stop,
           k:o.p.k,d:code?'':mopPptx(o.p,base),dur:v.dur,
           ease:code?'linear':v.ease,back:v.back?1:0,rep:v.rep,
           dl:v.dl,after:v.after});
@@ -720,7 +729,6 @@
           list[list.length-1].eg=o.p.eg||'';
         }
       }
-      var r=mopRest(o.p);
       base=[base[0]+r[0],base[1]+r[1]];
       was=mopTrThen(was,mopTrRest(o.p));
     });

@@ -18,6 +18,7 @@ import pytest
 
 import test_logbook_word_features_in_a_browser as _word
 from test_logbook_letters_in_a_browser import _import
+from test_logbook_page_ends_in_a_browser import BODY as FLOW
 from test_logbook_page_ends_in_a_browser import _open
 
 site = _word.site
@@ -100,7 +101,7 @@ def _docx(body=BODY, styles=STYLES):
 
 
 BOX = """() => {const a=SemApp.deckPres().slides[0].annots[0];
-  return [a.font||'',a.size||1.31,a.lh||1.3,a.paft==null?0.55:a.paft]}"""
+  return [a.font||'',a.size||1.31,a.lh||1.3,a.paft||0]}"""
 HTML = "SemApp.deckPres().flow.html"
 PARAS = """() => [...document.querySelectorAll('.lb-live .lb-tx>p')].map(p=>({
   t:p.textContent,h:p.innerHTML,lh:p.getAttribute('data-lh'),
@@ -120,7 +121,8 @@ def test_the_files_own_font_size_and_spacing(page):
     # another style's, where that is not the ordinary paragraph's
     wide = ps["A wide paragraph"]
     assert wide["lh"] and abs(float(wide["lh"]) - 2) < 0.1
-    assert float(wide["sb"]) == 10 and 'data-font="verdana"' in wide["h"]
+    # (Word has the larger of 6 pt after and 10 before; a page adds them up)
+    assert float(wide["sb"]) == 4 and 'data-font="verdana"' in wide["h"]
     # a heading wears the logbook's own
     head = ps["Results"]
     assert head["st"] == "h1" and not head["lh"] and "data-font" not in head["h"]
@@ -175,12 +177,16 @@ def test_a_link_made_with_a_field(page):
     assert not errors, errors
 
 
-def test_a_logbook_comes_back_as_it_was(page, tmp_path):
+@pytest.mark.parametrize("own", [{"lh": 1.3, "paft": 0.55}, {}],
+                         ids=["as one starts", "with no spacing of its own"])
+def test_a_logbook_comes_back_as_it_was(page, tmp_path, own):
     """one made here, in the fonts, sizes and spacing it starts with"""
     pg, _, errors = page
     _open(pg, tmp_path, "<p>Words in the text.</p><p data-st=\"h1\">Heading</p>"
-          "<p>More of the words.</p>")
+          "<p>More of the words.</p>", extra={"slides": [
+              {"layout": "blank", "panes": [], "annots": [{**FLOW, **own}]}]})
     was = pg.evaluate(BOX)
+    assert was[3] == own.get("paft", 0)
     with pg.expect_download() as dl:
         pg.evaluate("document.getElementById('mi-docx').click()")
     f = tmp_path / "own.docx"

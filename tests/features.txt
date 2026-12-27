@@ -2778,3 +2778,5 @@ id pto-colours
 id pto-pop
 id pto-what
 id ptobar
+door play: Preview
+id lb-lit

@@ -546,8 +546,9 @@ def test_a_scroll_lays_a_sheet_over_the_feed_until_the_mouse_moves(two):
                 "?1:0)},{passive:true})")
     pg.mouse.wheel(0, 500)
     pg.wait_for_function("window.__on===1", timeout=3000)
-    pg.wait_for_timeout(500)
-    assert not pg.evaluate(on)
+    # it goes by itself, some frames after the last scroll (which take
+    # longer on a busy computer)
+    pg.wait_for_function("!" + on[2:], timeout=5000)
     pg.mouse.wheel(0, 300)
     pg.wait_for_function(on, timeout=3000)
     pg.mouse.move(690, 410)

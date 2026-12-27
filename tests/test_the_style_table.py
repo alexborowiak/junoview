@@ -44,7 +44,9 @@ def test_the_table_is_the_real_annots(out):
     # tenths
     assert ("      else r.a[key]=pt?Math.round(ptSize(v)*100)/100"
             ":Math.round(v*10)/10;") in out
-    assert "      if(key==='x'||key==='y') delete r.a.anch;" in out
+    # one pinned to a corner is shown, and moved, by its place on the page
+    assert "    if(placed) v0=dgBox(r.a)[key];" in out
+    assert "anchorSet(r.a,key==='x'?v:q.x,key==='y'?v:q.y,r.a.w,q.h);" in out
     assert "      markDirty();refresh();renderFilm();" in out
     # the columns (the first column is the words, and editable)
     assert "    var heads=['','Slide','Contents',' X',' Y',' Width'];" in out
@@ -76,7 +78,7 @@ def test_match_style_of_and_what_travels(out):
     assert "    if(dgMatchWhat!=='all') return DG_MATCH[dgMatchWhat]||[];" in out
     assert "  function dgMatchTo(src,rows){" in out
     assert "        if(src[f]===undefined) delete r.a[f];" in out
-    assert "      if(fields.indexOf('x')>=0) delete r.a.anch;" in out
+    assert "        if(src.anch) r.a.anch=src.anch; else delete r.a.anch;}" in out
     # the chooser
     assert "    [['all','everything'],['pos','only where it sits']," in out
     assert "     ['size','only how big it is'],['colour','only its colours']," in out

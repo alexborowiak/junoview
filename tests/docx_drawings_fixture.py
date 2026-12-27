@@ -76,7 +76,8 @@ def _wsp(prst: str, fill: str, text: str = "") -> str:
             if text else '')
     return (
         '<a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/'
-        'word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr/><wps:spPr>'
+        'word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr'
+        f'{" txBox=" + chr(34) + "1" + chr(34) if text else ""}/><wps:spPr>'
         f'<a:prstGeom prst="{prst}"><a:avLst/></a:prstGeom>'
         f'<a:solidFill><a:srgbClr val="{fill}"/></a:solidFill>'
         '<a:ln w="12700"><a:solidFill><a:srgbClr val="1F3864"/></a:solidFill>'

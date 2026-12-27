@@ -162,8 +162,11 @@
     }
     /* a note as a page has the keys (59f2) */
     if(typeof jnPgOwns==='function'&&jnPgOwns(e)) return;
-    if(t.closest('input,textarea,select,[contenteditable="true"],[contenteditable=""]')
-       ||t.closest('.jn-ed')) return;      /* the note being taken's own keys */
+    /* the note being taken's own keys, and a field's; a list or a tick has
+       no words of its own to undo */
+    if(t.closest('.jn-ed')||(t.closest('input,textarea,select,'
+       +'[contenteditable="true"],[contenteditable=""]')
+       &&!(jnUndoKey(e)&&t.matches('select,[type=checkbox]')))) return;
     /* (a ribbon button just pressed leaves the keys to the notes, unless a
        note is being written) */
     var rbn=!!t.closest('#edit-tools,.edit-tabs')&&!jnOnCard();
@@ -477,25 +480,57 @@
     else n.text=lines.join('\n').replace(/\s+$/,'');
     return n;
   }
+  /* A line of Markdown that begins a fenced piece of code, or ends the one
+     whose marks are `open`: {mk, its marks, lang, the language it says};
+     null for any other line. Pure. */
+  function jnMdFence(l,open){
+    var m=/^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)[^`]*$/.exec(l);
+    if(!m||(open&&(m[2]||m[1].charAt(0)!==open.charAt(0)
+      ||m[1].length<open.length))) return null;
+    return {mk:m[1],lang:m[2]};
+  }
+  /* A Markdown file without its pictures, and the pictures: {text, src:
+     [{u: a picture's data, or nm: the file brought in with it, alt}]}.
+     `file` says which file a path names, or ''. A picture on the web stays
+     the link it is, and a fenced line stays code. Pure. */
+  function jnMdPics(txt,file){
+    var fence='',src=[];
+    var ls=String(txt||'').replace(/\r/g,'').split('\n').map(function(l){
+      var f=jnMdFence(l,fence),n=src.length;
+      if(f){fence=fence?'':f.mk;return l;}
+      if(fence||l.indexOf('![')<0) return l;
+      l=l.replace(/!\[([^\]]*)\]\(\s*<?(data:image\/[^\s)>]+|[^()<>]+?)>?(?:\s+"[^"]*")?\s*\)|!\[\[([^\[\]|]+)(?:\|[^\[\]]*)?\]\]/g,
+        function(x,alt,u,ob){
+          var d=/^data:/i.test(u||''),
+            nm=d||/^[a-z][a-z0-9+.-]+:/i.test(u||'')?'':file(u||ob);
+          if(!d&&!nm) return x;
+          src.push(d?{u:u,alt:alt}:{nm:nm,alt:alt||''});
+          return '';
+        });
+      return src.length>n&&!l.trim()?null:l;
+    }).filter(function(l){return l!==null;});
+    return {text:ls.join('\n'),src:src};
+  }
   /* A Markdown file's lines as a note's paragraphs: headings, quotes,
-     lists and task boxes, with bold, italic, strikethrough and web links
-     in the words. ([[a note]] is linked on the page, jnMdLinks.) */
+     lists, task boxes and fenced code, with bold, italic, strikethrough and
+     web links in the words. ([[a note]] is linked on the page, jnMdLinks.) */
   function jnMdParas(lines){
+    var fence='',cb='',out=[];
     function inl(w){
       /* a mark with a backslash before it (as lbMdEsc writes one) is only
          itself: held out of the way until the marks are read */
-      return esc(w.replace(/\\([!-\/:-@[-`{-~])/g,function(x,c){
+      return esc(w.replace(/\\([!-\/:-@[-`{-}~])/g,function(x,c){
         return String.fromCharCode(0xe000+c.charCodeAt(0));}))
         .replace(/\*\*([^*]+)\*\*|__([^_]+)__/g,function(x,a,b){
         return '<b>'+(a||b)+'</b>';})
         .replace(/(^|[^*\w])\*([^*\s][^*]*?)\*(?![*\w])/g,'$1<i>$2</i>')
         .replace(/(^|[^_\w])_([^_\s][^_]*?)_(?![_\w])/g,'$1<i>$2</i>')
         .replace(/~~([^~]+)~~/g,'<s>$1</s>')
-        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)"]+)\)/g,'<a href="$2">$1</a>')
+        .replace(/!?\[([^\]]+)\]\((https?:\/\/[^\s)"]+)\)/g,'<a href="$2">$1</a>')
         .replace(/[\ue021-\ue07e]/g,function(c){
           return esc(String.fromCharCode(c.charCodeAt(0)-0xe000));});
     }
-    return lines.map(function(l){
+    function para(l){
       var m;
       if((m=/^(#{1,3})\s+(.*)$/.exec(l))) return paraNew({st:'h'+m[1].length},inl(m[2]));
       if((m=/^>\s?(.*)$/.exec(l))) return paraNew({st:'quote'},inl(m[1]));
@@ -506,22 +541,44 @@
       if((m=/^(\s*)\d+[.)]\s+(.*)$/.exec(l)))
         return paraNew({list:'number',lvl:Math.min(8,m[1].length>>1)},inl(m[2]));
       return paraNew({},inl(l));
+    }
+    lines.forEach(function(l){
+      var f=jnMdFence(l,fence);
+      if(f){
+        cb=fence||typeof cbLangId!=='function'?'':cbLangId(f.lang);
+        fence=fence?'':f.mk;
+      } else out.push(fence?paraNew({st:'pre',cb:cb&&cb+',,'},esc(l)):para(l));
     });
+    return out;
   }
-  /* [[a name]] in Markdown brought in: a link to the note of that name on
-     the page, or among the notes brought in with it */
+  /* [[a name]] in Markdown brought in, outside its code: a link to the note
+     of that name on the page (not in the bin, nor a template), or among the
+     notes brought in with it; ![[a name]] alone on its line shows the note
+     there. */
   function jnMdLinks(notes,page){
     var by={};
     jnNotesOf(page).concat(notes).forEach(function(n){
-      var k=jnName(n).trim().toLowerCase();
+      var k=n.bin||n.tpl?'':jnName(n).trim().toLowerCase();
       if(k&&!by[k]) by[k]=n.id;
     });
     notes.forEach(function(n){
       if(!n.html||n.html.indexOf('[[')<0||typeof jnLinkHtml!=='function') return;
-      n.html=n.html.replace(/\[\[([^\[\]]+)\]\]/g,function(x,nm){
-        var id=by[nm.replace(/&amp;/g,'&').trim().toLowerCase()];
-        return id&&id!==n.id?jnLinkHtml(id,nm.replace(/&amp;/g,'&')):x;
+      var ps=parasFrom({k:'text'},n.text||'',n.html),any=false;
+      ps.forEach(function(p){
+        if(p.st==='pre') return;
+        var em=/^\s*!\[\[[^\[\]]+\]\]\s*$/.test(p.h);
+        p.h=p.h.replace(/(!?)\[\[([^\[\]]+)\]\]/g,function(x,b,nm){
+          nm=nm.replace(/&amp;/g,'&').trim();
+          var id=by[nm.toLowerCase()],a;
+          if(!id||id===n.id) return x;
+          any=true;
+          a=jnLinkHtml(id,nm);
+          return em?a.replace(/^<a /,'<a data-em="1" '):a;
+        });
+        if(em) p.h=p.h.trim();
       });
+      /* (its plain words say what its links say) */
+      if(any){n.html=parasHtml(ps);n.text=parasText(ps);}
     });
   }
   /* files picked or dropped: {name, text} for each note in them */
@@ -538,6 +595,8 @@
         var dec=new TextDecoder();
         return Promise.all(Object.keys(z).map(function(nm){
           var base=nm.split('/').pop(),x=(/\.([a-z]+)$/i.exec(base)||[])[1]||'';
+          /* (what a Mac puts in a .zip beside each file is not a file) */
+          if(/^\._/.test(base)||/(^|\/)__MACOSX\//.test(nm)) return null;
           if(MIME[x.toLowerCase()])
             return pic(base,new Blob([z[nm]],{type:MIME[x.toLowerCase()]}));
           if(/\.(json|txt|md|markdown)$/i.test(base)
@@ -550,12 +609,34 @@
       return APP.fileText(f).then(function(t){parts.push({name:f.name,text:t});},
         function(){bad.push(f.name);});
     })).then(function(){
+      /* a Markdown file's pictures are its note's pictures */
+      return Promise.all(parts.map(function(p){
+        if(!/\.(md|markdown)$/i.test(p.name)) return null;
+        var m=jnMdPics(p.text,function(u){
+          var nm=String(u||'').split(/[?#]/)[0].split(/[\/\\]/).pop();
+          try{nm=decodeURIComponent(nm);}catch(e){}
+          return pics[nm]?nm:'';
+        });
+        p.text=m.text;
+        return Promise.all(m.src.map(function(s){
+          return s.nm?pics[s.nm]:jnPicFromSrc(s.u).catch(function(){return null;});
+        })).then(function(l){
+          p.pics=l.map(function(q,i){
+            var a=m.src[i].alt;
+            q=q&&Object.assign({},q,{id:jnId()});
+            if(q&&a&&a!=='picture') q.alt=a;
+            return q;
+          }).filter(Boolean);
+        });
+      }));
+    }).then(function(){
       var notes=[];
       parts.forEach(function(p){
         var n=null;
         if(/\.json$/i.test(p.name)){
           try{n=jnFromKeep(JSON.parse(p.text),pics);}catch(e){n=null;}
         } else n=jnFromText(p.name,p.text);
+        if(n&&p.pics&&p.pics.length) n.pics=p.pics;
         /* Markdown's marks read as what they mark, not kept as letters */
         if(n&&n.text&&!n.items&&/\.(md|markdown)$/i.test(p.name)){
           var mps=jnMdParas(n.text.split('\n'));
@@ -649,7 +730,15 @@
       /* a notes list as the notes it lists now (59j) */
       if(typeof jnNqExpand==='function'&&String(n.html||'').indexOf('data-nq=')>=0)
         ps=jnNqExpand(ps,page,n.id);
-      ps.forEach(function(p){
+      ps.forEach(function(p,i){
+        if(p.st==='pre'){
+          /* a run of code lines: one piece of code, in its language */
+          if(i&&ps[i-1].st==='pre') return;
+          for(var k=i,src=[];ps[k]&&ps[k].st==='pre';k++) src.push(paraPlain(ps[k].h));
+          lines.push(mdFenced(typeof jnCbParse==='function'?jnCbParse(p.cb).lang:'',
+            src.join('\n')));
+          return;
+        }
         var w=jnMdWords(p.h),hd=/^h([123])$/.exec(p.st||'');
         if(hd) w=new Array(+hd[1]+3).join('#')+' '+w;
         else if(p.st==='quote') w='> '+w;
@@ -659,7 +748,8 @@
       if(lines.length) out.push(lines.join('\n'));
     }
     /* its pictures and drawings, in the file */
-    (n.pics||[]).forEach(function(p){if(p.src) out.push('![picture]('+p.src+')');});
+    (n.pics||[]).forEach(function(p){if(p.src) out.push('!['
+      +(String(p.alt||'').replace(/[\[\]\n]+/g,' ').trim()||'picture')+']('+p.src+')');});
     if(n.labels) out.push(n.labels.map(function(l){
       return '#'+l.replace(/\s+/g,'-');}).join(' '));
     return out.join('\n\n');

@@ -383,6 +383,19 @@ def test_a_later_path_is_written_from_where_it_starts():
     assert [p["pts"] for p in back] == [[[0, 0], [30, 10]], [[0, 0], [30, 10]]]
 
 
+def test_a_page_that_starts_later_has_the_object_where_a_move_left_it():
+    """A flip book's page is a slide of its own: a path from before it is
+    over, the object stands there, and the next goes on from its new place."""
+    a = {"k": "rect", "paths": [LINE, {**LINE, "at": 1}, {**LINE, "at": 2}]}
+    steps = "{0:0,1:1,2:2},[0,1,2]"
+    got = _say(f"[mopPptxList({json.dumps(a)},{steps},1),"
+               f"mopPptxList({json.dumps(a)},{steps},1).left]")
+    assert [(g["step"], g["d"]) for g in got[0]] == [
+        (1, "M 0 0 L 0.3 0.1 E"), (2, "M 0.3 0.1 L 0.6 0.2 E")]
+    assert got[1] == {"x": 30, "y": 10, "turn": 0, "sx": 1, "sy": 1, "op": 1}
+    assert _say(f"mopPptxList({json.dumps(a)},{steps},0).left||0") == 0
+
+
 # --------------------------------------------------------------------------
 # where else it is
 

@@ -271,6 +271,8 @@
   }
   function seqKeyDown(e){
     if(!seqArm||seqInField(e)) return;
+    /* Ctrl+S, Ctrl+F and the like are the file's */
+    if(e.ctrlKey||e.metaKey||e.altKey) return;
     /* A key the mode takes is taken. It prevents the default and stops
        the event, so the editor's own handler does not see it too (G would
        toggle the grid, and B would arm the guide-box tool, which then
@@ -377,6 +379,8 @@
     /* the chosen effect, not a hardcoded fade. An object that already has
        one keeps its own only when the mode has not been told otherwise:
        picking an effect is an instruction. */
+    /* for Undo the last one: a move may go with its entrance (animGoes) */
+    var had=deep({anim:a.anim,paths:a.paths});
     /* pointing at a box says "this arrives now", as a block; any clicks
        its pieces had of their own were about another order */
     if(a.anim){a.anim.order=ord;fxChange(a.anim,seqType);delete a.anim.parts;}
@@ -395,7 +399,7 @@
           if(delay) x.anim.after=delay; else delete x.anim.after;
         }});
     }
-    seqArm.hits.push({i:i,o:ord});
+    seqArm.hits.push({i:i,o:ord,had:had});
     repaintAnimation();
     seqSync();
   }
@@ -403,7 +407,9 @@
     if(!seqArm||!seqArm.hits.length) return;
     var h=seqArm.hits.pop();
     var s=pres.slides[seqArm.slide],a=(s&&s.annots||[])[h.i];
-    if(a&&a.anim) animGoes(a);
+    /* as it was before that click */
+    if(a) ['anim','paths'].forEach(function(k){
+      if(h.had[k]) a[k]=h.had[k]; else delete a[k];});
     /* only step the counter back when that click had taken a NEW stop --
        a shift-click shared one and never advanced it */
     var still=seqArm.hits.some(function(x){return x.o===h.o;});

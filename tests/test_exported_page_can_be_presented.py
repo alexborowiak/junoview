@@ -90,3 +90,43 @@ def test_a_page_wider_than_the_window_is_zoomed_down_to_it():
     # fits, follows the window, and a browser zoom is left alone
     got = run_fn(js, "go", [[1600, []], [664, [[1304, 1], [652, 2]]]])
     assert got is None or got == [[""], ["0.5000", "", ""]]
+
+
+def test_a_key_is_a_page_in_the_exported_page():
+    """Each key goes one page on from the page in view, also when it is
+    pressed again before the window has arrived, and also at the foot, where
+    the last pages cannot reach the top of the window."""
+    js = "function go(height,gap,keys){" + lift_fn(
+        assets.deck_js(), "htmlPageKeys") + """
+      var y=0,goal=0,now=0,hear=null,H=760,all=4*height;
+      function page(i){return {
+        getBoundingClientRect:function(){
+          return {top:i*height-y,bottom:(i+1)*height-y};},
+        scrollIntoView:function(){
+          goal=Math.min(i*height,Math.max(0,all-H));}};}
+      var ps=[0,1,2,3].map(page);
+      var W={innerHeight:H,performance:{now:function(){return now;}},
+        document:{documentElement:{scrollHeight:all},
+          querySelectorAll:function(){return ps;},
+          addEventListener:function(k,f){hear=f;}}};
+      Object.defineProperty(W,'pageYOffset',{get:function(){return y;}});
+      htmlPageKeys(W);
+      return keys.map(function(k){
+        var took=false; now+=gap; if(gap>900) y=goal;
+        hear({key:k.replace('Alt+',''),altKey:/^Alt/.test(k),
+          preventDefault:function(){took=true;}});
+        return [took,goal];});
+    }"""
+    right, left = "ArrowRight", "ArrowLeft"
+    walk, quick, foot, tall = run_fn(js, "go", [
+        [800, 2000, [right, " ", left, "Alt+" + left, right, right, right]],
+        [800, 60, [right, right, right]],
+        [300, 2000, [right, right, right, right, left, left, left]],
+        [2000, 2000, ["PageDown", " ", right]]])
+    assert walk == [[True, 800], [True, 1600], [True, 800], [False, 800],
+                    [True, 1600], [True, 2400], [True, 2400]]
+    assert quick == [[True, 800], [True, 1600], [True, 2400]]
+    assert [g for _, g in foot] == [300, 440, 440, 440, 440, 300, 0]
+    # a page much taller than the window is read through first, by the
+    # browser's own Page down; an arrow is always a page
+    assert tall == [[False, 0], [False, 0], [True, 2000]]

@@ -335,7 +335,7 @@ def deck_slides() -> tuple[list[dict], int]:
                   "Update from the collection later keeps your edits"])))
 
     # --- animation
-    fx = [("appear", "Appear"), ("fade", "Fade"), ("rise", "Float up"),
+    fx = [("appear", "Appear"), ("fade", "Fade"), ("rise", "Float in"),
           ("zoom", "Grow"), ("slide", "Fly in"), ("turn", "Page turn"),
           ("type", "Typewriter")]
     tiles = [tile(5 + i * 13, 30, 12, 15, lab, size=2.4,
@@ -388,7 +388,7 @@ def deck_slides() -> tuple[list[dict], int]:
         focus.append(text(x, 77, 28, f"Click {i + 1}: {lab}", "small",
                           align="center"))
     add(slide("anim", "Focus on one thing",
-              "Animation panel › Configure › Focus",
+              "Animation › Point out",
               *focus))
     moves = [("ic-star", "wobble", "Wobble"), ("ic-cloud", "bob", "Float"),
              ("ic-heart", "pulse", "Pulse"), ("ic-leaf", "sway", "Sway"),
@@ -431,16 +431,16 @@ def deck_slides() -> tuple[list[dict], int]:
                "frames": [{"ref": ref("clim_map")}, {"ref": ref("block_comp")},
                           {"ref": ref("zonal_hov")}], "at": 0, "oid": oid()}))
     add(slide("anim", "One picture replaces another",
-              "Animation › Disappear ▾ › on the click "
-              "something else arrives",
+              "Animation › Disappear ▾ › When › When The composite "
+              "arrives",
               cell("clim_map", 22, 23, 56, 64, out=1, name="The mean field"),
               cell("block_comp", 22, 23, 56, 64,
                    anim={"type": "fade", "order": 1}, name="The composite"),
               text(5, 89, 90, "Click: the composite takes the mean field’s "
                    "place on the same click.", "caption", align="center")))
     add(slide("anim", "Quick animate, and one rule for every slide",
-              "Animation › Quick animate; Animation › Apply "
-              "to slides",
+              "Animation › Quick animate; Animation › Animate "
+              "slides",
               screenshot("anim-rule", 40, 22, 55,
                          "The Apply to slides dialog: how each kind of thing "
                          "arrives"),
@@ -1236,7 +1236,7 @@ def animation_deck() -> dict:
     d.add(d.note(6, 6, 88, "Animation › Motion keeps things moving",
                  size=3.6),
           *mo)
-    fx = [("appear", "Appear"), ("fade", "Fade"), ("rise", "Float up"),
+    fx = [("appear", "Appear"), ("fade", "Fade"), ("rise", "Float in"),
           ("zoom", "Grow"), ("slide", "Fly in"), ("turn", "Page turn"),
           ("type", "Typewriter")]
     tiles = [tile(5 + i * 13, 40, 12, 16, lab, size=2.6,

@@ -81,11 +81,7 @@
     if(!c) return null;
     /* lighter or darker, as Word's gallery says one */
     function num(n){var q=dxiFxKid(k,n);return q?(+dxiFxA(q,'val')||0)/100000:null;}
-    var sh=num('shade'),ti=num('tint'),lm=num('lumMod'),lo=num('lumOff');
-    if(sh!=null) c=tblMix('#000000',c,1-sh);
-    if(ti!=null) c=tblMix('#ffffff',c,1-ti);
-    if(lm!=null&&lm<1) c=tblMix('#000000',c,1-lm);
-    if(lo!=null&&lo>0) c=tblMix('#ffffff',c,lo);
+    c=dxuShade(c,num);
     var al=num('alpha');
     return {c:c,a:al==null?1:Math.max(0,Math.min(1,1-al))};
   }

@@ -22,6 +22,15 @@
     if(!pres.lbver||typeof pres.lbver!=='object') pres.lbver={};
     return pres.lbver;
   }
+  /* the words of the versions that are not on show, as markup: a note whose
+     mark is in one of them is still in use */
+  function lbVerHtml(){
+    var st=pres.lbver||{};
+    return Object.keys(st).map(function(id){
+      var g=st[id]||{};
+      return (g.v||[]).map(function(v,n){
+        return n===g.on?'':String((v&&v.html)||'');}).join('');}).join('');
+  }
   function lbVerId(){
     return 'v'+Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36);
   }
@@ -76,6 +85,27 @@
     });
     return hit;
   }
+  /* Paragraphs moved in the column (a heading's part) join the version of a
+     page they land in, and leave one whose other paragraphs stayed behind:
+     a version is one run, and a switch takes all between its ends. */
+  function lbVerMoved(tx,mv){
+    function ver(p){return (p&&p.getAttribute('data-ver'))||'';}
+    var pv=ver(mv[0].previousElementSibling),
+      nx=ver(mv[mv.length-1].nextElementSibling),stayed={};
+    paraEls(tx).forEach(function(p){
+      if(ver(p)&&mv.indexOf(p)<0) stayed[ver(p)]=1;});
+    mv.forEach(function(p){
+      var k=ver(p);
+      if(k&&stayed[k]&&k!==pv&&k!==nx){p.removeAttribute('data-ver');k='';}
+      if(!k&&pv&&pv===nx) p.setAttribute('data-ver',pv);
+    });
+  }
+  /* a version's name when it is made: the first number not in use */
+  function lbVerName(g){
+    var n=g.v.length+1;
+    while(g.v.some(function(v){return v.name==='Version '+n;})) n++;
+    return 'Version '+n;
+  }
   /* Add a version of the words on page k */
   function lbVerAdd(k){
     var s=pres.slides[k];
@@ -95,7 +125,7 @@
       if(run){i0=run.i0;i1=run.i1;}
       var g=st[gid];
       g.v[g.on].html=parasHtml(ps.slice(i0,i1));
-      g.v.push({name:'Version '+(g.v.length+1),html:g.v[g.on].html});
+      g.v.push({name:lbVerName(g),html:g.v[g.on].html});
       g.on=g.v.length-1;
     } else {
       gid=lbVerId();
@@ -106,7 +136,7 @@
     lbSecStore(key,ps);
     markDirty();
     refresh();
-    toast('Version '+(st[gid].on+1)+' of this page: change its words; the page’s thumbnail switches between versions',7000);
+    toast(st[gid].v[st[gid].on].name+' of this page: change its words; the page’s thumbnail switches between versions',7000);
   }
   /* Switch group `gid` to version `n` */
   function lbVerSwitch(gid,n){

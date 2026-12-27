@@ -21,8 +21,26 @@ _ALLOWED_TAGS = {
     "h5", "h6", "ul", "ol", "li", "dl", "dt", "dd", "a", "img", "sub",
     "sup", "small", "mark", "abbr", "kbd", "samp", "var", "table",
     "thead", "tbody", "tfoot", "tr", "td", "th", "caption", "colgroup",
-    "col", "figure", "figcaption",
+    "col", "figure", "figcaption", "details", "summary",
 }
+
+
+#: tags out of use, or that only group what is in them, written as one that
+#: looks the same: the tag, and the style that makes it look so
+_WRITTEN_AS = {
+    "center": ("div", "text-align:center;text-align:-webkit-center"),
+    "font": ("span", ""), "big": ("span", "font-size:larger"),
+    "strike": ("s", ""), "tt": ("code", ""), "cite": ("em", ""),
+    "section": ("div", ""), "article": ("div", ""), "header": ("div", ""),
+    "footer": ("div", ""), "main": ("div", ""), "aside": ("div", ""),
+    "nav": ("div", ""), "address": ("div", ""),
+}
+
+
+#: `<font size="1">` to 7, and the same said from where the words are
+_FONT_SIZES = {str(n): size for n, size in enumerate((
+    "x-small", "small", "medium", "large", "x-large", "xx-large",
+    "xxx-large"), 1)}
 
 
 _VOID_TAGS = {"br", "hr", "img", "col"}
@@ -40,13 +58,21 @@ _SELF_ENDING_TAGS = {"p", "li", "dt", "dd", "tr", "td", "th", "thead",
                      "tbody", "tfoot", "colgroup"}
 
 
+#: tags that may stay open from one block of a cell to the next, which is
+#: how Markdown is written inside HTML: `<details>`, a blank line, the
+#: Markdown, a blank line, `</details>`. The others end with their block.
+_HOLDS_BLOCKS = {"div", "details", "blockquote", "figure", "span", "p",
+                 "ul", "ol", "li", "dl", "dt", "dd", "table", "thead",
+                 "tbody", "tfoot", "tr", "td", "th", "figcaption"}
+
+
 _URL_ATTRS = {"href", "src"}
 
 
 _ALLOWED_ATTRS = {
     "class", "style", "title", "alt", "align", "width", "height",
     "colspan", "rowspan", "scope", "href", "src", "start", "type",
-    "lang", "dir",
+    "lang", "dir", "open",
 }
 
 
@@ -69,6 +95,28 @@ def _url_ok(val: str) -> bool:
     if scheme in ("http", "https", "mailto", "tel", "attachment"):
         return True
     return v.lower().startswith("data:image/")
+
+
+def _written_as(tag, attrs):
+    """A tag and its attributes as they are written: see _WRITTEN_AS."""
+    tag, style = _WRITTEN_AS.get(tag, (tag, ""))
+    if not style and tag != "span":
+        return tag, attrs
+    said = {k.lower(): v or "" for k, v in attrs}
+    styles = [style] if style else []
+    if re.fullmatch(r"#?\w+", said.get("color", "")):
+        styles.append(f"color:{said['color']}")
+    size = said.get("size", "").strip()
+    if size[:1] in ("+", "-"):
+        size = "larger" if size[0] == "+" else "smaller"
+    size = _FONT_SIZES.get(size, size)
+    if size in _FONT_SIZES.values() or size in ("larger", "smaller"):
+        styles.append(f"font-size:{size}")
+    if styles:
+        own = said.get("style", "")
+        attrs = [(k, v) for k, v in attrs if k.lower() != "style"]
+        attrs.append(("style", ";".join([*styles, *([own] if own else [])])))
+    return tag, attrs
 
 
 class _HtmlSanitizer(html.parser.HTMLParser):
@@ -113,7 +161,7 @@ class _HtmlSanitizer(html.parser.HTMLParser):
         self.out.append(f"<{tag}{''.join(kept)}{slash}>")
 
     def handle_starttag(self, tag, attrs):
-        tag = tag.lower()
+        tag, attrs = _written_as(tag.lower(), attrs)
         if tag in _DROP_CONTENT_TAGS:
             self.skip += 1
             return
@@ -124,7 +172,7 @@ class _HtmlSanitizer(html.parser.HTMLParser):
             self.open.append(tag)
 
     def handle_startendtag(self, tag, attrs):
-        tag = tag.lower()
+        tag, attrs = _written_as(tag.lower(), attrs)
         if tag in _DROP_CONTENT_TAGS or self.skip or tag not in _ALLOWED_TAGS:
             return
         if tag in _VOID_TAGS:
@@ -135,7 +183,7 @@ class _HtmlSanitizer(html.parser.HTMLParser):
         self.out.append(f"</{tag}>")
 
     def handle_endtag(self, tag):
-        tag = tag.lower()
+        tag = _written_as(tag.lower(), [])[0]
         if tag in _DROP_CONTENT_TAGS:
             if self.skip:
                 self.skip -= 1
@@ -152,6 +200,32 @@ class _HtmlSanitizer(html.parser.HTMLParser):
     def handle_data(self, data):
         if not self.skip:
             self.out.append(html.escape(data))
+
+    def block(self, fragment: str) -> str:
+        """One block of HTML of a cell that has more. What may hold the
+        blocks after it (_HOLDS_BLOCKS) stays open for them; ``end`` closes
+        what still is when the cell is over."""
+        self.reset()
+        self.feed(fragment)
+        self.close()
+        self.skip = 0
+        self._close_to(next((i for i, tag in enumerate(self.open)
+                             if tag not in _HOLDS_BLOCKS), len(self.open)))
+        return self._written()
+
+    def leave_p(self) -> None:
+        """A block that is not HTML comes next: a browser ends a ``<p>``
+        there, and its own end tag would only make an empty one."""
+        while self.open and self.open[-1] == "p":
+            self.open.pop()
+
+    def end(self) -> str:
+        self._close_to(0)
+        return self._written()
+
+    def _written(self) -> str:
+        done, self.out = "".join(self.out), []
+        return done
 
 
 def sanitize_html(fragment: str) -> str:

@@ -218,7 +218,7 @@ def test_every_slide_goes_out(out):
     # (each page by its slide's own place, ent.i)
     assert "ents.forEach(function(ent){" in out
     # the ents list is hoisted to map slide-jump targets first
-    assert "slides:ents.map(function(ent){" in out
+    assert "slides:ents.map(function(ent,oi){" in out
     assert "var ents=outputSlides();" in out
     assert "function outputNote(){" not in out
 
@@ -499,7 +499,8 @@ def test_powerpoint_export_survives_a_line_on_the_page(out):
     # the third argument is the slide's look (slideLook), not one ink for
     # the deck
     assert "function pptxItems(s,note,look,layer){" in out
-    assert "var lay=(ent.i===cur)?stage.querySelector('.annot-layer'):null;" in out
+    assert ("var lay=(ent.i===cur&&!presAway)\n"
+            "          ?stage.querySelector('.annot-layer'):null;") in out
     assert "pptxItems(ent.s,note,look,lay)" in out
     # ...and the layer is genuinely optional, since only the slide on
     # screen has one
@@ -984,7 +985,8 @@ def test_renaming_is_one_committed_action(out):
     copies, with a collision guard in front.
     """
     assert "function renamePresentation(nm,quiet){" in out
-    assert "if(taken.indexOf(nm)>=0){" in out
+    # (nor a name whose file the browser has not answered for yet)
+    assert "if(taken.indexOf(nm)>=0||draftUnread(nm)){" in out
     # The new draft must be durable before the only old copy is removed.
     rename = out[out.index("function renamePresentation(nm,quiet){"):
                  out.index("menuAction('#mi-del'")]
@@ -1344,7 +1346,7 @@ def test_lines_can_be_bent_through_corners(out):
     into a curve through the new corner.
     """
     assert "function arrowMids(a){" in out
-    assert "function startMidPoint(layer,s,idx,mi,ev0){" in out
+    assert "function startMidPoint(layer,s,idx,mi,ev0,was){" in out
     assert "ad.setAttribute('data-addat',sgi);" in out
     assert "h.setAttribute('data-mid',mi);" in out
     # the corners travel with the line
@@ -1522,13 +1524,13 @@ def test_a_rename_or_delete_does_not_strip_the_embedded_figures(out):
     """
     # one saveProject() helper owns the embedAssets save; rename and delete
     # (File menu and rail bins alike) go through it
-    assert out.count(
-        "    var whole=embedAssets(projectPres.map(shallowDeck),{project:1});"
-    ) == 1
+    assert out.count("    var whole=embedAssets(") == 1
+    assert "    var list=projectPres.map(shallowDeck);" in out
     # the conflict retry must not re-post projectPres either: it posts the
     # server's list with this window's change re-applied, because the
     # server's copy is the embedded form and projectPres is not
-    assert "        var merged=projectApply(e.data.presentations,change);" in out
+    assert ("          return projectApply(list,change);},"
+            "e.data.presentations);") in out
     assert "        return APP.api('/api/save',{presentations:merged," in out
     assert "function saveProject(change){" in out
     # Every writer of projectPres goes through the one helper, and none
@@ -1688,11 +1690,12 @@ def test_an_alt_click_that_never_moved_is_not_a_copy(out):
     assert "if(cloning&&!movedAny&&cloneIdx&&cloneIdx.length){" in out
     # spliced from the back, or the second index is wrong by one
     assert ("cloneIdx.slice().sort(function(p,q){return q-p;})\n"
-            "          .forEach(function(ci){ann.splice(ci,1);});") in out
+            "        .forEach(function(ci){ann.splice(ci,1);});") in out
     # the selection you had, back; and nothing to undo, because the
     # clone was made quietly in the first place
     assert "if(selWas.length) selectMany(layer,selWas);" in out
-    assert "markDirty(true);\n        return;" in out
+    assert ("if(cloning&&!movedAny&&cloneIdx&&cloneIdx.length)"
+            "{noCopy();return;}") in out
 
 
 def test_speaker_notes_cost_one_undo_entry_not_one_per_keystroke(out):

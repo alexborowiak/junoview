@@ -251,15 +251,17 @@ def test_a_slide_gets_a_durable_name_before_it_can_be_timed(out):
     first sight rather than at creation, so a deck that is never rehearsed
     never grows the field.
     """
-    assert "function ensureSids(){" in out
-    assert "sl.sid='s'+Math.random().toString(36).slice(2,8)" in out
+    assert "function ensureSids(look){" in out
+    # (a stored file that is only looked at has them made from its slides)
+    assert ("sl.sid=look?sidLooked(sl,i)"
+            ":'s'+Math.random().toString(36).slice(2,8);" in out)
     assert "ensureSids();" in out
     # minting is a change to the deck: a name that is not written down is
     # minted again next session, orphaning every run against it. It is
     # marked quietly and taken into the undo baseline, because it is not an
     # edit (behaviour is run in tests/test_naming_slides_is_no_undo_step.py)
-    assert ("if(minted.length){histAdoptSids(minted);markDirty(true);}"
-            in out)
+    assert "if(minted.length) histAdoptSids(minted);" in out
+    assert "sidsOwed=null;markDirty(true);}" in out
     assert "if(typeof s.sid==='string'&&s.sid) o.sid=s.sid;" in out
 
 
@@ -273,7 +275,7 @@ def test_sids_and_oids_de_duplicate_at_opposite_scopes(out):
     """
     js = out
     a = js.index("function ensureOids(s){")
-    b = js.index("function ensureSids(){")
+    b = js.index("function ensureSids(look){")
     # oid: the seen-set is per slide, built inside the function that
     # takes one slide
     assert "function ensureOids(s){" in js

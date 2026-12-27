@@ -62,7 +62,8 @@ def test_the_doors_are_where_exports_and_slides_are():
 
 def test_a_picture_is_drawn_from_the_pages_every_export_is():
     body = lift_fn(DECK, "spBuild")
-    assert "buildPrintRoot({ents:ents,noCrop:1,board:board})" in body
+    assert ("buildPrintRoot({ents:ents,noCrop:1,board:board,links:links})"
+            in body)
     assert "afterTypeset(root,res)" in body
     # the dialog's keys stop at the dialog
     assert "#pic-dlg," in DECK[DECK.index("var DLG_KEYED="):][:700]

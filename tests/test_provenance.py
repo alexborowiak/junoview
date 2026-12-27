@@ -95,6 +95,24 @@ def test_a_local_name_links_no_cards():
     assert got["cell:c1"] == got["cell:c2"] == []
 
 
+def test_a_cell_that_changes_a_name_is_in_its_trace():
+    """`df["b"] = ...`, `inplace=True`, `.fit()` and a line drawn on `ax`
+    each make what the next cell reads"""
+    got = _chains("df = 1", 'df["b"] = df["a"] * 2', "df['b'].plot()")
+    assert got["cell:c2"] == ["cell:c0", "cell:c1"]
+    for change in ("df.loc[0, 'a'] = 1", "df.columns = ['a']",
+                   "df.dropna(inplace=True)", "del df['a']", "df.fit(x)"):
+        got = _chains("df = 1", change, "print(df)")
+        assert got["cell:c2"] == ["cell:c0", "cell:c1"], change
+    got = _chains("fig, ax = f()", "ax.plot(1)", "ax.legend()")
+    assert got["cell:c2"] == ["cell:c0", "cell:c1"]
+    # reading a name changes nothing, nor does a function's own
+    for read in ("print(df['a'])", "df.head()", "y = df.fit",
+                 "def f():\n    df = {}\n    df['a'] = 1"):
+        got = _chains("df = 1", read, "print(df)")
+        assert got["cell:c2"] == ["cell:c0"], read
+
+
 def test_a_dependency_cycle_makes_no_card_its_own_ancestor():
     """Each card's trace is what feeds it, not itself."""
     two = _chains("#| id: a\n#| depends: b\n1", "#| id: b\n#| depends: a\n2")

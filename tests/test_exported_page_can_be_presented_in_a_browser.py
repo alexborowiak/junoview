@@ -594,3 +594,29 @@ def test_a_mouse_and_a_keyboard_bring_up_no_buttons(
     p2.wait_for_timeout(300)
     assert not p2.evaluate(SHOWN)
     ctx.close()
+
+
+def test_the_keys_go_from_page_to_page(open_deck):
+    pg = open_deck([
+        {"layout": "blank", "sid": f"k{n}", "annots": [
+            {"k": "text", "x": 8, "y": 8, "w": 60, "text": f"Page {n}"},
+            {"k": "image", "x": 75, "y": 50, "w": 15, "h": 27,
+             "src": SQUARE}]} for n in range(4)])
+    with pg.expect_download() as dl:
+        pg.evaluate("document.getElementById('mi-html').click()")
+    dst = Path(os.environ.get("TMP", ".")) / "jv-keys-export.html"
+    dst.write_bytes(Path(dl.value.path()).read_bytes())
+    p2 = pg.context.new_page()
+    p2.set_viewport_size({"width": 1300, "height": 760})
+    p2.goto(dst.as_uri())
+    p2.wait_for_timeout(1200)
+    tops = """[...document.querySelectorAll('#print-root>.print-page')]
+      .map(e=>Math.round(e.getBoundingClientRect().top))"""
+    at = []
+    for k in ("ArrowRight", " ", "ArrowLeft"):
+        p2.keyboard.press(k)
+        p2.wait_for_timeout(1100)
+        got = p2.evaluate(tops)
+        at.append([i for i, t in enumerate(got) if abs(t) <= 24])
+    assert at == [[1], [2], [1]], got
+    p2.close()

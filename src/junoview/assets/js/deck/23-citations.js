@@ -70,11 +70,13 @@
   }
   /* A value without its braces. `names` (an author or editor field): a name
      of several words in braces of its own is one name (an organisation),
-     and keeps them, which is how the styles know. */
-  function bibUnbrace(s,names){
+     and keeps them, which is how the styles know. `addr` (an address): a ~
+     is part of it, and is TeX's space anywhere else. */
+  function bibUnbrace(s,names,addr){
     var t=String(s||'').trim();
+    if(addr) t=t.replace(/\\(?:textasciitilde(?![A-Za-z])|~)(?:\s*\{\s*\})?/g,'~');
     function bare(x){
-      return x.replace(/[{}]/g,'').replace(/~/g,' ').replace(/\s+/g,' ').trim();}
+      return x.replace(/[{}]/g,'').replace(/~/g,addr?'~':' ').replace(/\s+/g,' ').trim();}
     if(names){
       if(/^\{[\s\S]*\}$/.test(t)||/^"[\s\S]*"$/.test(t)) t=t.slice(1,-1);
       return bibNamesCut(bibTex(t)).map(function(one){
@@ -103,19 +105,19 @@
   function bibParse(text){
     var src=String(text||''),out={},bad=0,i=0,macro={};
     /* a field's value: pieces joined by #, a bare word being a @string */
-    function value(v,names){
+    function value(v,names,addr){
       v=String(v||'').trim();
       if(/^[A-Za-z][\w:.-]*$/.test(v)) return macro[v.toLowerCase()]||v;
       /* quoted or braced, and not joined by # (the braces spelled as
          escapes: see BIB_OPEN) */
       if(/^["\u007b]/.test(v)&&!/["\u007d]\s*#|#\s*["\u007b]/.test(v))
-        return bibUnbrace(v,names);
-      if(v.indexOf('#')<0) return bibUnbrace(v,names);
+        return bibUnbrace(v,names,addr);
+      if(v.indexOf('#')<0) return bibUnbrace(v,names,addr);
       return v.split(/\s*#\s*/).map(function(x){
         if(/^[A-Za-z][\w:.-]*$/.test(x)) return macro[x.toLowerCase()]||x;
         /* the space a piece ends or begins with joins it to the next */
         var t=x.slice(1,-1);
-        return (/^\s/.test(t)?' ':'')+bibUnbrace(x,names)+(/\s$/.test(t)?' ':'');
+        return (/^\s/.test(t)?' ':'')+bibUnbrace(x,names,addr)+(/\s$/.test(t)?' ':'');
       }).join('').trim();
     }
     while(i<src.length){
@@ -170,7 +172,8 @@
         if(eq<0) return;
         var name=p.slice(0,eq).trim().toLowerCase();
         if(!/^[a-z]+$/.test(name)) return;
-        ent[name]=value(p.slice(eq+1),name==='author'||name==='editor');
+        ent[name]=value(p.slice(eq+1),name==='author'||name==='editor',
+          name==='url'||name==='doi'||name==='howpublished');
       });
       out[key]=ent;
     }

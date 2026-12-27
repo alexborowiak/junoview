@@ -13,6 +13,13 @@ from __future__ import annotations
 
 import re
 
+import pytest
+
+from helpers_js import js_engine, lift_fn, lift_var, run_fn
+from junoview import assets
+
+DECK = assets.deck_js()
+
 
 def test_an_entrance_is_the_animation_tabs_job(out):
     """The Object tab has no copy of the effect buttons or the by-bullet
@@ -130,3 +137,58 @@ def test_the_order_panel_opens_on_the_right(out):
     open the panel on the left over the slide. Pop-ups belong on the right,
     over nothing."""
     assert ".rd-order{position:fixed;left:auto;right:16px;top:110px;" in out
+
+
+def _click_in_order(body):
+    return ("function deep(o){return JSON.parse(JSON.stringify(o));}"
+            "function repaintAnimation(){} function seqSync(){}"
+            "function seqApplyBy(){} function seqInField(){return false;}"
+            + "var mopAt={};"
+            + "".join(lift_var(DECK, v) for v in (
+                "FX_IN", "FX", "SEQ_FX", "SEQ_BY"))
+            + "".join(lift_fn(DECK, f) for f in (
+                "fxDef", "fxChange", "animGoes", "seqHit", "seqUndoOne",
+                "seqKeyDown"))
+            + "var seqType='fade',seqBy='',seqDigit=0,"
+            "seqArm={slide:0,base:3,n:0,hits:[]};" + body)
+
+
+@pytest.mark.skipif(js_engine() is None, reason="no JS engine")
+def test_undo_the_last_one_gives_back_the_animation_there_was():
+    src = "function go(had){" + _click_in_order(
+        "var pres={slides:[{annots:[{anim:had},{}]}]},"
+        "as=pres.slides[0].annots;seqHit(0);seqHit(1);var on=deep(as);"
+        "seqUndoOne();seqUndoOne();return [on,as,seqArm.n];}")
+    had = {"type": "zoom", "order": 0, "dur": 2, "parts": [0, 2]}
+    on, after, n = run_fn(src, "go", [[had]])[0]
+    assert on == [{"anim": {"type": "fade", "order": 3, "dur": 2}},
+                  {"anim": {"type": "fade", "order": 4}}]
+    assert after == [{"anim": had}, {}] and n == 0
+
+
+@pytest.mark.skipif(js_engine() is None, reason="no JS engine")
+def test_undo_the_last_one_gives_back_a_move_that_went_with_its_entrance():
+    """With the effect set to None an object loses the move that brings it
+    in; the other one it has stays, and both are back after Undo."""
+    src = "function go(was){" + _click_in_order(
+        "var pres={slides:[{annots:[was]}]},as=pres.slides[0].annots;"
+        "seqType='none';seqHit(0);var on=deep(as);"
+        "seqUndoOne();return [on,as];}")
+    went, stays = {"k": "code", "at": 0, "in": 1}, {"k": "line", "at": 2}
+    was = {"oid": "a", "anim": {"type": "appear", "order": 0},
+           "paths": [went, stays]}
+    on, after = run_fn(src, "go", [[was]])[0]
+    assert on == [{"oid": "a", "paths": [stays]}] and after == [was]
+
+
+@pytest.mark.skipif(js_engine() is None, reason="no JS engine")
+def test_click_in_order_takes_a_letter_and_leaves_ctrl_and_a_letter():
+    src = "function go(key,how){" + _click_in_order(
+        "var took=0,e={key:key,preventDefault:function(){took=1;},"
+        "stopImmediatePropagation:function(){}};if(how) e[how]=true;"
+        "seqKeyDown(e);return [took,seqType,seqBy];}")
+    assert run_fn(src, "go", [
+        ["g", ""], ["s", ""], ["s", "ctrlKey"], ["s", "metaKey"],
+        ["f", "altKey"]]) == [
+        [1, "zoom", ""], [1, "fade", "sent"], [0, "fade", ""],
+        [0, "fade", ""], [0, "fade", ""]]

@@ -13,8 +13,10 @@ from pathlib import Path
 
 import pytest
 
+from junoview.notebook.parser import parse_notebook
 from junoview.notebook.sources import (
     SOURCES,
+    _find_asset,
     doc_from_text,
     parse_latex,
     parse_markdown,
@@ -359,6 +361,37 @@ def test_no_producer_raises_on_ugly_input(junk):
 # ---------------------------------------------------------------------------
 # end to end
 # ---------------------------------------------------------------------------
+
+def test_a_picture_that_lies_beside_a_notebook_is_in_the_page(tmp_path: Path):
+    from junoview.notebook.loader import load_doc, url_notebook
+    from junoview.render.page import render_html
+
+    (tmp_path / "figures").mkdir()
+    (tmp_path / "figures" / "my map.png").write_bytes(b"map")
+    nb = {"cells": [{"cell_type": "markdown", "metadata": {}, "source": (
+        "![m](<figures/my map.png>) and <img src='figures/my%20map.png'>, "
+        "![far](https://a.b/c.png), ![none](gone.png)")}]}
+    f = tmp_path / "a.ipynb"
+    f.write_text(json.dumps(nb), encoding="utf-8")
+    page = render_html(load_doc(f))
+    assert page.count('src="data:image/png;base64,bWFw"') == 4  # and the raw
+    assert 'src="https://a.b/c.png"' in page and 'src="gone.png"' in page
+    # from an address, the picture has its own
+    got = url_notebook("https://github.com/o/r/blob/main/n/a.ipynb",
+                       json.dumps(nb).encode())
+    page = render_html(parse_notebook(got))
+    assert ('src="https://raw.githubusercontent.com/o/r/main/n/figures/'
+            'my%20map.png"') in page.replace("my map.png", "my%20map.png")
+
+
+def test_a_picture_path_never_leaves_for_another_computer(
+        tmp_path: Path, monkeypatch):
+    # as if every path asked for were there
+    monkeypatch.setattr(Path, "is_file", lambda self: True)
+    for src in (r"\\\\host\\share\\a.png", "//host/share/a.png",
+                "/\\\\host/share/a.png"):
+        assert _find_asset(src, tmp_path) is None
+
 
 def test_a_tex_file_renders_a_whole_page(tmp_path: Path):
     """The point of the whole task: nothing downstream needed changing."""

@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers_js import build_pptx, js_engine, lift_fn
+from helpers_js import build_pptx, js_engine, lift_fn, run_fn
 from junoview import assets
 from junoview.notebook.pptx_read import read_pptx
 from junoview.notebook.presentations import _adv_sec, _auto, as_presentations
@@ -242,3 +242,13 @@ def test_the_exported_page_has_the_times():
     assert pl.startswith("function htmlPlayer(W,IMGS,NARR,LOOP,")
     assert "</script" not in pl           # it is written inside one
     assert "timeSet();" in pl and "if(!LOOP) return false;" in pl
+
+
+def test_a_press_that_stays_on_the_slide_starts_its_time_again():
+    """Left on the first slide goes nowhere, and the show still runs on."""
+    body = DECK.split("  function go(n){", 1)[1].split("\n  }\n", 1)[0]
+    src = ("function go(at,n){var cur=at,armed=1,mode='view',"
+           "pres={slides:[{},{}]};"
+           "function autoStop(){armed=0;} function autoArm(){armed=1;}"
+           "function move(n){" + body + "\n}\nmove(n);return [cur,armed];}")
+    assert run_fn(src, "go", [[0, -1], [1, 5]]) == [[0, 1], [1, 1]]

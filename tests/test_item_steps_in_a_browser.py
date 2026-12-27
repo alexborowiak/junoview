@@ -845,7 +845,7 @@ def test_nothing_goes_missing_when_it_begins_or_when_it_is_over(
     # a few at an edge are the browser's own smoothing. (The last object is
     # the picture every slide here has.)
     assert not {k: n for k, n in zip([*AT_REST, "the picture"], _ends(
-        pg, len(boxes), area), strict=True) if max(n) > 200}
+        pg, len(boxes), area), strict=True) if max(n) > 150}
     assert where == "the show" or not errs
 
 

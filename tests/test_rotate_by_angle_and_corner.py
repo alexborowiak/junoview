@@ -17,10 +17,10 @@ def test_a_corner_turns_it_from_where_you_took_hold():
       var el={getBoundingClientRect:function(){return box;}};
       var layer={querySelector:function(){return el;}};
       var H={};
-      var document={addEventListener:function(k,f){H[k]=f;},
-        removeEventListener:function(){}};
       function annotByIdx(){return a;}
       function renderAnnots(){} function paintSel(){} function markDirty(){}
+      function capHold(){return null;} function capsFollow(){}
+      function dragHold(mm,mu){H.mousemove=mm;H.mouseup=mu;}
       var ev=function(x,y,sh){return {clientX:x,clientY:y,shiftKey:!!sh,
         preventDefault:function(){},stopPropagation:function(){}};};
       /* from the right of the centre to below it: a quarter turn on */
@@ -55,7 +55,7 @@ def test_the_zones_and_the_typed_angles_are_wired():
     assert "fmtApply(function(){});   /* the press is one undo entry */" in rd
     # a line takes the angle by its points; it has no a.rot for drawArrow
     # to read
-    assert "if(!pinned(a)){setLineAngle(a,v);any=true;}" in out
+    assert "setLineAngle(a,v,lineHold(s,a));any=true;" in out
     # the angle is on the Object tab's row, beside X Y W H, not in a Size &
     # position pane
     html = assets.deck_html()

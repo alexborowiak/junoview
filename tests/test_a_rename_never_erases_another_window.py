@@ -19,9 +19,9 @@ def test_the_helper_sends_the_revision_and_says_what_it_is_for(out):
     assert "    if(APP.mode!=='app') return Promise.resolve(false);" in out
     # the copies ride on shallow copies, so projectPres stays lean; the
     # revision goes with them
-    assert ("    var whole=embedAssets(projectPres.map(shallowDeck),"
-            "{project:1});") in out
-    assert "      {presentations:whole,rev:projectRev})" in out
+    assert "    var list=projectPres.map(shallowDeck);" in out
+    assert "    var whole=embedAssets(" in out
+    assert "      {presentations:list,rev:projectRev})" in out
     assert "        if(j&&typeof j.rev==='number') projectRev=j.rev;" in out
     # the two intents, one per writer
     assert "  function projectApply(list,change){" in out
@@ -38,7 +38,8 @@ def test_the_conflict_retry_writes_their_list_not_ours(out):
     projectPres again would strip every embedded figure."""
     assert "        if(!(e&&e.status===409&&e.data&&Array.isArray(" in out
     assert "        projectRev=e.data.rev;" in out
-    assert "        var merged=projectApply(e.data.presentations,change);" in out
+    assert ("          return projectApply(list,change);},"
+            "e.data.presentations);") in out
     assert "        return APP.api('/api/save',{presentations:merged," in out
 
 

@@ -108,6 +108,9 @@
   }
   /* "had had" and "that that" are English */
   var LB_PROOF_TWICE={had:1,that:1};
+  /* only spaces between two words: a tab is the edge between two cells, and
+     a line break another line */
+  var LB_PROOF_SP=/^[^\S\t\n]+$/;
   function lbProofRep(t){
     var toks=lbProofToks(t),out=[];
     for(var i=1;i<toks.length;i++){
@@ -115,12 +118,12 @@
       /* "a a" counts; other single letters are labels (x and y, a b c) */
       if((q.w.length<2&&lo!=='a')||p.w.toLowerCase()!==lo
          ||LB_PROOF_TWICE[lo]) continue;
-      if(!/^\s+$/.test(t.slice(p.b,q.a))) continue;
+      if(!LB_PROOF_SP.test(t.slice(p.b,q.a))) continue;
       /* three or more in a row are one finding, as two of them would share
          a word */
       var n=2;
       while(toks[i+1]&&toks[i+1].w.toLowerCase()===lo
-            &&/^\s+$/.test(t.slice(q.b,toks[i+1].a))){q=toks[++i];n++;}
+            &&LB_PROOF_SP.test(t.slice(q.b,toks[i+1].a))){q=toks[++i];n++;}
       out.push({k:'rep',a:p.a,b:q.b,
         say:n>2?n+' times in a row':'Twice in a row',fix:p.w});
     }
@@ -170,9 +173,10 @@
         w:'a space before “'+m[1]+'” and none after',
         say:'After “'+lbProofNear(t,m.index+1,-1)+'”',fix:m[1]+' ',
         key:'space:wrongside'});
-    /* "5 %" (French sets the space) */
+    /* "5 %" (French, German, Spanish and others set the space) */
+    var gap=/^(fr|de|sv|nb|nn|no|da|fi|cs|sk|sl|es|ca|ru|uk|lt|lv)\b/i.test(lang);
     re=/\d( )%/g;
-    while(!fr&&(m=re.exec(t)))
+    while(!gap&&(m=re.exec(t)))
       out.push({k:'space',a:m.index+1,b:m.index+2,w:'a space before “%”',
         say:'After “'+lbProofNear(t,m.index+1,-1)+'”',fix:'',
         key:'space:percent'});
@@ -195,10 +199,13 @@
   /* Small slips, in English: "a" or "an" before the wrong sound, a
      sentence that starts with a small letter, "e.g" or "i.e" without its
      last full stop. The sound is judged by the spelling, so the words
-     that break the rule (an hour, a university, a one-off) are listed,
-     and a word in capitals (an MRI, a NASA) is left alone. */
-  var LB_PROOF_AN=/^(hour|honest|honou?r|heir|herb)/;
-  var LB_PROOF_A=/^(uni|use|usu|uti|ura|ure|eu|ewe|one|once|ubiq)/;
+     that break the rule (an hour, a university, a one-off, but an
+     unidentified, an onerous) are listed, and a word in capitals (an MRI, a
+     NASA) is left alone, as is "herb", said both ways. */
+  var LB_PROOF_AN=/^(hour|honest|honou?r|heir)/;
+  var LB_PROOF_A=new RegExp('^(uni(?!n(?!uc|om)|mp|mag|mm|de|dio|ro|rr|ss)'
+    +'|una(?:nim[io]|ry)|us[aeu]|ut[ei]|utop|ur[aeio]|uv[aeu]|ug[ao]|uk[ru]'
+    +'|ubi|eu|ewe|one(?!r|i)|once)');
   function lbProofSlip(t){
     var out=[],m,re=/(^|[^A-Za-z])(a|an|A|An)\s+([A-Za-z][a-z]+)/g;
     while((m=re.exec(t))){
@@ -208,6 +215,7 @@
         var pre=t.slice(0,m.index+m[1].length).replace(/\s+$/,'');
         if(pre&&!/[.!?:"“(\[]$/.test(pre)) continue;
       }
+      if(/^herb/.test(lo)) continue;
       var vow=/^[aeiou]/.test(lo);
       var wantAn=(vow&&!LB_PROOF_A.test(lo))||LB_PROOF_AN.test(lo);
       if((art==='an')===wantAn) continue;
@@ -540,7 +548,7 @@
       if(!q||k.w.length<3||q.w.length<3||!/^[a-zà-ÿ]+$/.test(k.lo)
          ||!/^[a-zà-ÿ]+$/.test(q.lo)||(k.lo+q.lo).length<7
          ||small.indexOf(' '+k.lo+' ')>=0||small.indexOf(' '+q.lo+' ')>=0
-         ||!/^\s+$/.test(t.slice(k.b,q.a))) return '';
+         ||!LB_PROOF_SP.test(t.slice(k.b,q.a))) return '';
       return k.lo+q.lo;
     }
     paras.forEach(function(p,i){
@@ -691,12 +699,17 @@
      its own, more often than it goes without: Arctic, Bayesian, Python.
      A capital that belongs to a name of several words (North Atlantic) or
      to a label (Section 3) says nothing about the word alone. */
+  /* two words each, one with a capital and one without */
+  var LB_PROOF_TWO=' may march august will mark bill rose grant frank grace'
+    +' hope joy art jack dean sue drew miles china turkey polish reading bath'
+    +' nice job earth ';
   function lbProofCaps(t,toks,starts,see){
     var B=LB_PROOF_BLANK;
     function capd(k){return !!k&&/^[A-ZÀ-Þ]/.test(k.w);}
     toks.forEach(function(k,n){
       if(k.w.length<3||!/^[A-Za-zÀ-ÿ]+$/.test(k.w)) return;
       var lo=k.lo;
+      if(LB_PROOF_TWO.indexOf(' '+lo+' ')>=0) return;
       if(k.w===lo){see('cap:'+lo,'low',k.a,k.b);return;}
       if(k.w!==k.w.charAt(0)+lo.slice(1)) return;
       if(starts[k.a]) return;

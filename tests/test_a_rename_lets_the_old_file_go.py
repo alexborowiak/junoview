@@ -18,8 +18,8 @@ def test_the_old_file_is_let_go(out):
     fn = out.split("  function fileRename(old,nm){")[1].split("\n  }")[0]
     assert "    function say(){\n      fileHandles[nm]=null;" in fn
     # the on-screen deck's file state changes only when it is the deck
-    # renamed (`mine`), because the library renames others too
-    assert "      if(mine){fileHandle=null;fileName='';}" in fn
-    assert "      if(mine&&saveTarget==='file') fileWaits='pick';" in fn
+    # renamed (`mine()`), because the library renames others too
+    assert "      if(mine()){fileHandle=null;fileName='';}" in fn
+    assert "      if(mine()&&saveTarget==='file') fileWaits='pick';" in fn
     assert "      toast('Renamed \\u2014 the next Save asks where',10000);" in fn
     assert "Still writing " not in out

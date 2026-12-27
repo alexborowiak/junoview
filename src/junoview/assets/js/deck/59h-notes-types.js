@@ -360,7 +360,7 @@
       }
       var g=jnEl('div','jn-props');
       all.forEach(function(f){
-        var p=f.p;
+        var p=f.p,typed=false;
         var lab=jnEl('label','jn-prop-n',p.name);
         var id='jnp-'+p.id+'-'+n.id;
         lab.htmlFor=id;
@@ -369,6 +369,9 @@
         cell.appendChild(jnPropInput(p,(n.props||{})[p.id],{id:id,ro:x.ro,
           page:page,self:n.id,tpl:!!n.tpl,
           set:function(v,typing){
+            /* what is typed in a field is one step of the note's */
+            if(typing&&!typed) x.step();
+            typed=!!typing;
             var pr=Object.assign({},x.note().props||{});
             if(v==null||v===''||(Array.isArray(v)&&!v.length)) delete pr[p.id];
             else pr[p.id]=v;
@@ -384,13 +387,12 @@
           xb.setAttribute('aria-label',xb.title);
           xb.addEventListener('click',function(e){
             e.stopPropagation();
-            var nn=x.note();
-            if(nn.props){
-              delete nn.props[p.id];
-              if(!Object.keys(nn.props).length) delete nn.props;
-            }
-            var l=jnPropDefsNorm(nn.fields).filter(function(q){return q.id!==p.id;});
-            x.set('fields',l.length?l:null);
+            var pr=Object.assign({},x.note().props||{}),
+              l=jnPropDefsNorm(x.note().fields).filter(function(q){
+                return q.id!==p.id;});
+            delete pr[p.id];
+            x.sets({props:Object.keys(pr).length?pr:null,
+              fields:l.length?l:null});
             draw();
           });
           cell.appendChild(xb);
@@ -745,8 +747,16 @@
     empty();
     el.addEventListener('input',empty);el.addEventListener('change',empty);
     el.addEventListener('keydown',function(e){
-      if(e.key!=='Escape') e.stopPropagation();});
+      /* a list or a tick has no words to undo: Ctrl+Z on one goes on to
+         the open note, or the page */
+      if(e.key==='Escape'||(jnUndoKey(e)&&(el.tagName==='SELECT'
+         ||el.type==='checkbox'))) return;
+      e.stopPropagation();
+    });
     return el;
+  }
+  function jnUndoKey(e){
+    return (e.ctrlKey||e.metaKey)&&!e.altKey&&/^[zy]$/i.test(e.key);
   }
   /* a note to link: the notes of the page (and the project's), searched */
   function jnLinkPick(btn,page,not,fn){
@@ -1318,6 +1328,16 @@
       $$('th',hr).forEach(function(th){
         th.style.width=th.getBoundingClientRect().width+'px';});
     }
+    /* Ctrl+Z in a cell with nothing typed in it is the page's, as in a
+       sheet */
+    function undoIn(el){
+      var was=el.value;
+      el.addEventListener('keydown',function(e){
+        if(!jnUndoKey(e)||el.value!==was) return;
+        e.preventDefault();
+        if(e.shiftKey||/y/i.test(e.key)) redo(); else undo();
+      });
+    }
     function rows(){
       body.innerHTML='';
       var rs=jnTableRows(items,t,st,page);
@@ -1341,22 +1361,33 @@
           var td=jnEl('td','jn-tbl-'+c.k);
           if(c.k==='title'){
             var tw=jnEl('div','jn-tbl-tw');
+            /* a note with no title goes by its first words, as its card
+               does; typed over, they are its title */
+            var tn=String(x.note.title||'')
+              ||(jnWords(x.note).trim()?jnName(x.note):'');
             var ti=jnEl('input','jn-tbl-ti');ti.type='text';
-            ti.value=String(x.note.title||'');
+            ti.value=tn;
             ti.setAttribute('aria-label','The title of “'+jnName(x.note)+'”');
             ti.dataset.row=x.note.id;ti.dataset.col='title';ti.disabled=ro;
             ti.addEventListener('keydown',function(e){
-              if(e.key==='Enter'){e.preventDefault();ti.blur();}
-              else if(e.key==='Escape'&&ti.value!==String(x.note.title||'')){
+              if(e.key==='Enter'){
+                /* kept, and the keys still in the cell */
+                e.preventDefault();ti.blur();
+                var ag=scroll.querySelector('.jn-tbl-ti[data-row="'
+                  +x.note.id+'"]')||B.host.querySelector(
+                  '.jn-tbl-ti[data-row="'+x.note.id+'"]');
+                if(ag) ag.focus({preventScroll:true});
+              } else if(e.key==='Escape'&&ti.value!==tn){
                 e.preventDefault();e.stopPropagation();
-                ti.value=String(x.note.title||'');return;}
+                ti.value=tn;return;}
               if(e.key!=='Escape') e.stopPropagation();
             });
             ti.addEventListener('change',function(){
               var v=String(ti.value||'').slice(0,2000);
-              if(v!==String(x.note.title||''))
+              if(v!==tn)
                 jnDo(x.page,[{k:'set',ids:[x.note.id],f:{title:v,at:Date.now()}}]);
             });
+            undoIn(ti);
             tw.appendChild(ti);
             var ob=jnEl('button','jn-tbl-open');ob.type='button';
             ob.innerHTML=bic('open');ob.appendChild(jnEl('span','','Open'));
@@ -1374,6 +1405,7 @@
             var el=jnPropInput(c,(x.note.props||{})[c.id],{ro:ro,page:x.page,
               self:x.note.id,set:function(v,typing){if(!typing) set(x,c.id,v);}});
             el.dataset.row=x.note.id;el.dataset.col=c.id;
+            if(el.classList.contains('jn-prop-in')) undoIn(el);
             td.appendChild(el);
           }
           tr.appendChild(td);
@@ -1616,7 +1648,8 @@
         });
       });
       r.appendChild(sw);
-      var inp=jnEl('input','jn-type-chn');inp.type='text';inp.value=w;
+      var inp=jnEl('input','jn-type-chn');inp.type='text';
+      inp.value=inp.dataset.was=w;
       inp.setAttribute('aria-label','The choice \u201c'+w+'\u201d of '+p.name);
       inp.dataset.k='ch:'+p.id+':'+k;inp.disabled=ro;
       inp.addEventListener('keydown',function(e){
@@ -1703,7 +1736,8 @@
         },'jn-types-new'));
       right.innerHTML='';
       if(!t) return;
-      var nm=jnEl('input','jn-type-name');nm.type='text';nm.value=t.name;
+      var nm=jnEl('input','jn-type-name');nm.type='text';
+      nm.value=nm.dataset.was=t.name;
       nm.setAttribute('aria-label','The type’s name');nm.dataset.k='name';
       nm.disabled=ro;
       nm.addEventListener('change',function(){
@@ -1777,7 +1811,8 @@
           document.addEventListener('pointerup',up,true);
         });
         row.appendChild(gr);
-        var pn=jnEl('input','jn-type-pn');pn.type='text';pn.value=p.name;
+        var pn=jnEl('input','jn-type-pn');pn.type='text';
+        pn.value=pn.dataset.was=p.name;
         pn.setAttribute('aria-label','The field’s name');
         pn.dataset.k='pn:'+p.id;pn.disabled=ro;
         pn.addEventListener('keydown',function(e){
@@ -1887,7 +1922,8 @@
     function shut(){sh.remove();if(jnTypesDlg===sh) jnTypesDlg=null;jnBoardsDraw();}
     sh.addEventListener('keydown',function(e){
       e.stopPropagation();
-      if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();shut();}});
+      if(e.defaultPrevented||jnNameBack(e)) return;
+      if(e.key==='Escape'){e.preventDefault();shut();}});
     sh.addEventListener('mousedown',function(e){if(e.target===sh) shut();});
     sh.addEventListener('click',function(e){e.stopPropagation();});
     sh.appendChild(box);
@@ -1956,12 +1992,16 @@
     var o=deep(n);
     day=day||n.day||jnDueStr(now||Date.now(),false);
     var t=jnTplWords(tpl.title||'',day,now).trim();
-    if(t) o.title=t;
+    if(t){
+      o.title=t;
+      if(tpl.th) o.th=jnTplWords(tpl.th,day,now); else delete o.th;
+    }
     if(Array.isArray(tpl.items)){
       o.items=tpl.items.map(function(i){
         var it={id:jnId(),t:jnTplWords(i.t,day,now)};
         if(i.c) it.c=1;
         if(i.l) it.l=1;
+        if(i.h) it.h=jnTplWords(i.h,day,now);   /* (its links to notes) */
         return it;
       });
       delete o.text;delete o.html;
@@ -1975,6 +2015,10 @@
     if(tpl.color) o.color=tpl.color;
     if((tpl.labels||[]).length) o.labels=tpl.labels.slice();
     if(tpl.type&&!o.type) o.type=tpl.type;
+    /* the fields of its own that hold what is copied below */
+    var fd=(tpl.fields||[]).filter(function(f){
+      return !(o.fields||[]).some(function(x){return x.id===f.id;});});
+    if(fd.length) o.fields=(o.fields||[]).concat(deep(fd));
     if(tpl.props){
       var pr=Object.assign({},o.props||{});
       Object.keys(tpl.props).forEach(function(k){

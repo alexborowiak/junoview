@@ -30,7 +30,10 @@ def test_matching_pairs_items_by_role_then_reading_order(out):
     assert "var k=keyOf(p2.a,p2.i);" in body
     # reading order: down the page, then across, with a 4% tolerance band
     # so two things on the same line are ordered left to right
-    assert "return Math.abs(dy)>4?dy:((p2.a.x||0)-(q2.a.x||0));" in body
+    # (by where they are on the page: one pinned to a corner is stored as its
+    # distance from it)
+    assert "return {a:a,i:i,at:a&&anchorPos(a,a.w,a.h)};})" in body
+    assert "return Math.abs(dy)>4?dy:(p2.at.x-q2.at.x);})" in body
     # more destinations than models: the last model is reused rather than
     # the extras being left alone
     assert "var m=from[Math.min(n,from.length-1)].a;" in body
@@ -109,7 +112,8 @@ def test_an_object_match_can_be_armed_in_both_directions(out):
     assert "if(!matchArm.multi) cancelMatch();" in out
     # 'to' takes the primary selection only: three models and one target is
     # a question with no answer
-    assert "if(dir==='to') idxs=[(typeof selAnnot==='number')?selAnnot:idxs[0]];" in out
+    assert "    if(dir==='to'&&idxs.length>1){\n      idxs=[(typeof selAnnot===" \
+        "'number')?selAnnot:idxs[0]];\n" in out
 
 
 def test_the_armed_canvas_is_a_picker_not_an_editor(out):
@@ -212,7 +216,8 @@ def test_the_property_picker_is_the_same_vocabulary_as_apply(out):
     assert "if(keys) lnkApply({si:msi,i:mi,a:M},{si:tsi,i:ti,a:T},keys);" \
         in out
     assert "else matchCopy(M,T,matchFieldsFor(T.k));" in out
-    assert "place:['x','y','x1','y1','x2','y2','mid','curve','bend']," in out
+    assert "place:['anch','x','y','x1','y1','x2','y2','mid','curve','bend']," \
+        in out
     # and the Apply dialog starts with the look alone too
     assert "var applyPick=applyPickLook();" in out
 

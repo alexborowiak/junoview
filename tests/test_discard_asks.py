@@ -31,8 +31,12 @@ def test_the_careful_rows_are_last_in_their_own_section():
 def test_discard_always_asks_and_says_what_it_goes_back_to():
     body = _discard()
     # nothing changed: nothing to ask
-    assert "if(source==='saved'||saveKind==='manual'){" in body
-    assert "Nothing to discard" in body
+    assert "if(saveKind==='manual'||(source==='saved'&&!sp)){" in body
+    # (an autosave in this browser is no Save: the last one made by hand is
+    # what it is compared with)
+    assert "if(sameDeck(JSON.stringify(Object.assign({},then,{name:nm})),pres)" \
+        in body
+    assert body.count("'Nothing to discard'") == 2
     # a file, this browser, a saved copy, no copy -- four questions
     assert body.count("askYes({") == 4
     assert body.count("ok:'Discard changes',cancel:'Keep editing'") == 3

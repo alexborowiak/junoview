@@ -309,6 +309,7 @@
       lbObjGc();
       lbObjAdopt();
     }finally{lbBusy=false;}
+    lbLitWords();
     lbSettleSoon(30);
   }
   /* ---- the layout --------------------------------------------------- */
@@ -324,25 +325,92 @@
     if(o.k==='text'||o.k==='arrow'||o.k==='line') return 'front';
     return 'square';
   }
-  /* the box (page percent) of the caption tied to a picture, when it sits
-     against it (above or below, within 6% of the page); its height is its
-     words', measured on the page in sight, otherwise a line of them */
+  /* ---- The room an object takes ----
+     It is the room of what is drawn, which its box does not always say: a
+     text box or a code box is as tall as its words, a line has two ends, a
+     picture turned on its side is as wide as it was tall. A box is measured
+     drawn at the paper's size, out of sight, as the column is (lbMeasure),
+     so a page is laid out the same on screen and off it, and the measure is
+     kept until the box changes. */
+  /* a layer the size of the paper, out of sight */
+  function lbHost(pg){
+    var host=document.createElement('div');
+    host.className='annot-layer lb-measure';
+    host.style.cssText='position:absolute;left:-40000px;top:0;width:'
+      +(pg.mm[0]/25.4*96).toFixed(1)+'px;height:'+(pg.mm[1]/25.4*96).toFixed(1)
+      +'px;visibility:hidden;pointer-events:none;contain:layout style;';
+    deckEl.appendChild(host);
+    return host;
+  }
+  var lbDrawnOf=new WeakMap();
+  /* its width and height in percent of the page, before it is turned */
+  function lbDrawn(s,a){
+    if(a.w>0&&a.h>0&&!autoTall(a)) return [+a.w,+a.h];
+    var as=Object.assign({},a,{x:0,y:0,anch:'',rot:0,anim:null,oid:''}),
+      own=JSON.stringify([pageOf(s).mm,as]),had=lbDrawnOf.get(a);
+    if(had&&had.own===own&&had.gen===deckGen&&had.of===pres) return had.wh;
+    /* (what its references, values and citations say is in its words) */
+    var say=a.k!=='text'?'':a.bib?bibBoxText(a,false)
+      :figSubst(String(a.html||a.text||''),a);
+    if(!had||had.own!==own||had.say!==say){
+      as.oid=a.oid;
+      had={own:own,say:say,wh:lbDrawnNow(s,as)};
+      if(!had.wh) return [+a.w||30,+a.fh||+a.h||(+a.size||1.8)*1.4];
+      lbDrawnOf.set(a,had);
+    }
+    had.gen=deckGen;had.of=pres;
+    return had.wh;
+  }
+  function lbDrawnNow(s,a){
+    if(!deckEl) return null;
+    var pg=pageOf(s),host=lbHost(pg),was=[mode,selAnnot,selSet,paintSlide],
+      out=null;
+    mode='view';selAnnot=null;selSet=[];paintSlide=s;
+    try{
+      renderAnnots(host,Object.assign({},s,{annots:[a]}));
+      var e=host.querySelector('.an-item');
+      if(e&&e.offsetHeight) out=[e.offsetWidth/pg.mm[0]*25.4/96*100,
+        e.offsetHeight/pg.mm[1]*25.4/96*100];
+    }catch(e2){
+      if(window.console&&console.error) console.error('Junoview: a box',e2);
+    }finally{
+      mode=was[0];selAnnot=was[1];selSet=was[2];paintSlide=was[3];
+      host.remove();
+    }
+    return out;
+  }
+  /* its outline on its page, in percent: {l, r, t, b} */
+  function lbOutline(s,a){
+    if(a.k==='arrow'){
+      var X=[+a.x1||0,+a.x2||0],Y=[+a.y1||0,+a.y2||0],mm=pageOf(s).mm;
+      arrowMids(a).forEach(function(m){X.push(+m[0]||0);Y.push(+m[1]||0);});
+      if(X.length<3&&!a.bend&&+a.curve){   /* how far it bows */
+        var dx=(X[1]-X[0])*mm[0],dy=(Y[1]-Y[0])*mm[1],
+          n=(+a.curve/2)*Math.min(mm[0],mm[1])/(Math.sqrt(dx*dx+dy*dy)||1);
+        X.push((X[0]+X[1])/2-dy*n/mm[0]);Y.push((Y[0]+Y[1])/2+dx*n/mm[1]);
+      }
+      return {l:Math.min.apply(null,X),r:Math.max.apply(null,X),
+        t:Math.min.apply(null,Y),b:Math.max.apply(null,Y)};
+    }
+    var d=lbDrawn(s,a),p=anchorPos(a,d[0],d[1]);
+    return turnedBounds({l:p.x,r:p.x+d[0],t:p.y,b:p.y+d[1]},turnOf(a),pageOf(s));
+  }
+  /* the outline of the caption tied to a picture, when it sits against it
+     (above or below, within 6% of the page) */
   function lbCapBox(s,o,y0,y1){
     if(!o.cap||typeof capOfFig!=='function') return null;
     var ci=capOfFig(s,o);
     var cp=ci>=0?s.annots[ci]:null;
-    if(!cp||cp.hide||!(cp.w>0)) return null;
-    var h=cp.h>0?cp.h:0;
-    if(!h&&s===pres.slides[cur]){
-      var L=stage.querySelector('.annot-layer'),
-        e=L&&L.querySelector('.an-item[data-idx="'+ci+'"]'),
-        lr=L&&L.getBoundingClientRect();
-      if(e&&lr&&lr.height) h=e.getBoundingClientRect().height/lr.height*100;
-    }
-    if(!(h>0)) h=(cp.size||1.8)*1.4;
-    var ap=anchorPos(cp,cp.w,h);
-    if(ap.y>y1+6||ap.y+h<y0-6) return null;
-    return {x:ap.x,y:ap.y,w:cp.w,h:h};
+    if(!cp||cp.hide) return null;
+    var q=lbOutline(s,cp);
+    return q.t>y1+6||q.b<y0-6?null:q;
+  }
+  /* what the words round an object keep clear of: its outline, with the
+     caption tied to it */
+  function lbClear(s,o){
+    var q=lbOutline(s,o),cb=lbCapBox(s,o,q.t,q.b);
+    return cb?{l:Math.min(q.l,cb.l),r:Math.max(q.r,cb.r),t:Math.min(q.t,cb.t),
+      b:Math.max(q.b,cb.b)}:q;
   }
   /* the rectangles text keeps out of, in the column's px from its top
      left: c = {W, H, bx, by, bw, bh, pitch, n} -- the page's size, the
@@ -361,22 +429,15 @@
       (s.annots||[]).forEach(function(o){
         var wm=lbWrapOf(o);
         if(wm!=='square'&&wm!=='tb') return;
-        if(!(o.w>0)) return;
-        var h=o.h>0?o.h:(o.k==='text'&&o.fh>0?o.fh:0);
-        if(!(h>0)) return;
-        var ap=anchorPos(o,o.w,h);
-        var x0=ap.x,x1=ap.x+o.w,y0=ap.y,y1=ap.y+h;
-        /* a caption tied to it is kept clear with it */
-        var cb=lbCapBox(s,o,y0,y1);
-        if(cb){x0=Math.min(x0,cb.x);x1=Math.max(x1,cb.x+cb.w);
-          y0=Math.min(y0,cb.y);y1=Math.max(y1,cb.y+cb.h);}
-        var l=x0/100*c.W-c.bx-cx-gap,r=x1/100*c.W-c.bx-cx+gap;
-        var t=y0/100*c.H-c.by-gap+oy,b=y1/100*c.H-c.by+gap+oy;
+        var q=lbClear(s,o);
+        var l=q.l/100*c.W-c.bx-cx-gap,r=q.r/100*c.W-c.bx-cx+gap;
+        var t=q.t/100*c.H-c.by-gap+oy,b=q.b/100*c.H-c.by+gap+oy;
         t=Math.max(t,oy);b=Math.min(b,oy+c.bh);
         if(b<=t||r<=0||l>=c.bw) return;
         l=Math.max(0,l);r=Math.min(c.bw,r);
         var room=Math.max(2.2*c.font,c.bw*0.12);
-        if(wm==='tb'){ex.push({t:t,b:b,s:'F'});return;}
+        /* `o`: a band across the column that something on the page makes */
+        if(wm==='tb'){ex.push({t:t,b:b,s:'F',o:1});return;}
         var big=(l>=c.bw-r)?'l':'r';
         var side=o.wside==='l'?'l':o.wside==='r'?'r':o.wside==='big'?big:'b';
         /* both sides (as Word does by default) where each side has room to
@@ -388,10 +449,10 @@
         /* the text on the left: the picture and everything right of it
            is kept clear; a sliver too narrow to read goes too */
         if(side==='l'){
-          if(l<room) ex.push({t:t,b:b,s:'F'});
+          if(l<room) ex.push({t:t,b:b,s:'F',o:1});
           else ex.push({t:t,b:b,s:'R',l:l});
         } else {
-          if(c.bw-r<room) ex.push({t:t,b:b,s:'F'});
+          if(c.bw-r<room) ex.push({t:t,b:b,s:'F',o:1});
           else ex.push({t:t,b:b,s:'L',r:r});
         }
       });
@@ -505,8 +566,7 @@
         if(!a) return;
         if(a.flow){o.push(LB_STYLE.map(function(k){return a[k];}));return;}
         var w=lbWrapOf(a);
-        if(w==='square'||w==='tb')
-          o.push([a.x,a.y,a.w,a.h,a.fh,w,a.wside||'',a.anch||'']);
+        if(w==='square'||w==='tb') o.push([lbClear(s,a),w,a.wside||'']);
       });
     }
     return JSON.stringify(o);
@@ -537,18 +597,27 @@
     for(var i=0;i<v.length;i++) h=((h<<5)+h+v.charCodeAt(i))|0;
     return h+':'+v.length;
   }
-  function lbMeasure(key){
+  /* the room over each paragraph in points, as a page adds it up: what the
+     one before leaves under it, and its own */
+  function lbRooms(tx){
+    var was=null;
+    return paraEls(tx).map(function(el){
+      var c=getComputedStyle(el),v=[c.marginTop,c.paddingTop,c.paddingBottom,
+        c.marginBottom].map(function(x){return (parseFloat(x)||0)*0.75;}),
+        g=v[1]+(was?was[2]+Math.max(was[3],v[0]):v[0]);
+      was=v;
+      return g;
+    });
+  }
+  /* `rows` asks for its lines too: {pg, t, b, i, last}, the page, its top
+     and foot in mm from the top of the page, its paragraph and whether it
+     is that paragraph's last. And for its `rooms` (lbRooms). */
+  function lbMeasure(key,rows){
     var run=lbRunOf(key),out={forced:[],n:Math.max(1,run.n),pp:[]};
     var s=pres.slides[run.at],a=s&&lbBodyOf(s);
     if(!a||!deckEl) return out;
-    var pg=pageOf(s),H0=pg.mm[1]/25.4*96,W0=pg.mm[0]/25.4*96;
-    var host=document.createElement('div');
-    host.className='annot-layer lb-measure';
-    host.style.cssText='position:absolute;left:-40000px;top:0;width:'
-      +W0.toFixed(1)+'px;height:'+H0.toFixed(1)+'px;visibility:hidden;'
-      +'pointer-events:none;contain:layout style;';
-    host._hPass={h:H0};
-    deckEl.appendChild(host);
+    var pg=pageOf(s),host=lbHost(pg);
+    host._hPass={h:pg.mm[1]/25.4*96};
     lbMeasuring={key:key,forced:out.forced};
     var ps=paintSlide;
     try{
@@ -557,6 +626,12 @@
       if(d2&&d2._lb){
         var r=lbSettleCore(d2);
         out.n=r.n;out.pp=r.pp;out.fnp=r.fnp;out.lns=r.lns;
+        if(rows) out.rooms=lbRooms(d2.querySelector('.lb-tx'));
+        if(rows) out.rows=r.M.U.map(function(u){
+          var c=d2._lb;
+          function mm(v){return (v-u.pg*c.pitch+c.by)/c.H*pg.mm[1];}
+          return {pg:u.pg,t:mm(u.t),b:mm(u.b),i:u.i,last:u.k===r.M.P[u.i].n-1};
+        });
       }
     }catch(e){
       if(window.console&&console.error) console.error('Junoview: section layout',e);
@@ -571,6 +646,7 @@
     var c=d2._lb,wrap=d2.firstElementChild;
     if(!c||!wrap) return;
     var x=lbExclusions(c);
+    c.across=x.ex.filter(function(e){return e.o;});
     /* columns: the floats a hair narrower than a column, which the
        browser's own division of the width may make a 64th of a px less
        than the column's sum (the right half would drop below the left) */
@@ -884,6 +960,10 @@
     var c=d2._lb;
     if(!c) return;
     var was=JSON.stringify(c.forced||[]);
+    /* the room of what is on the pages now: a box may have grown */
+    var tx0=d2.querySelector('.lb-tx');
+    if(tx0) lbObjDecorate(tx0,c);
+    lbFloat(d2);
     /* every band's gaps, including the ones typing left for later */
     lbGaps(d2);
     var r=lbSettleCore(d2);
@@ -1002,7 +1082,7 @@
       n=Math.ceil(n/nc);
       pp=pp.map(function(v){return Math.floor(v/nc);});
     }
-    return {n:Math.max(1,n),pp:pp,fnp:fnp,
+    return {n:Math.max(1,n),pp:pp,fnp:fnp,M:M,
       lns:lbLnOn()&&M?lbLnLines(M,c):null};
   }
   function svPaintSoonLb(){
@@ -1094,6 +1174,8 @@
       var at=run.at+run.n,keep=cur;cur=at-1;
       var pgNew;
       try{pgNew=lbPageNew(key);}finally{cur=keep;}
+      /* its id with it: given one later, the file would count as changed */
+      pgNew.sid='s'+Math.random().toString(36).slice(2,8);
       sl.splice(at,0,pgNew);
       if(cur>=at) cur++;
       run.n++;ch=true;
@@ -1108,7 +1190,7 @@
     }
     if(cur>sl.length-1) cur=sl.length-1;
     if(ch&&!quiet){
-      markDirty(true);
+      markDirty('laid');
       if(typeof renderFilm==='function') renderFilm();
     }
     if(ch&&adopt) histSnap=histState();
@@ -1128,7 +1210,7 @@
       if(lbPageCount(L.n,r.id,true)) any=true;
     });
     if(any){
-      markDirty(true);
+      markDirty('laid');
       if(typeof renderFilm==='function') renderFilm();
     }
     return any;
@@ -1200,7 +1282,9 @@
     var ps=paraEls(tx);
     if(!ps.length) return true;
     var pa=ps[Math.min(c.a,ps.length-1)],pb=ps[Math.min(c.b,ps.length-1)];
-    var A=lbPoint(pa,c.ao),B=lbPoint(pb,c.bo);
+    /* (`plain`: places in the plain words, as Find counts them) */
+    var A=c.plain?lbDrawnAt(pa,c.ao,c.a===c.b&&c.ao===c.bo):lbPoint(pa,c.ao),
+      B=c.plain?lbDrawnAt(pb,c.bo,true):lbPoint(pb,c.bo);
     /* back into the very cell */
     var cA=c.ca!=null&&lbTblCells(pa)[c.ca],cB=c.cb!=null&&lbTblCells(pb)[c.cb];
     if(cA) A=lbPoint(cA,c.cao||0);
@@ -1392,8 +1476,24 @@
     if(typeof svIgnoreUntil==='number') svIgnoreUntil=performance.now()+250;
     stage.scrollTop+=dy;
   }
+  /* The caret in a box on the page (a caption, a text box), as a function
+     that puts it back once the page is drawn again: the pictures under a
+     caption move as it grows by a line. Null with no box being typed in. */
+  function lbBoxCaret(){
+    var el=activeTextEditable(),sel=window.getSelection(),
+      it=el&&!el.classList.contains('lb-tx')?el.closest('.an-item[data-idx]'):null,
+      a=it&&((pres.slides[cur]||{}).annots||[])[+it.getAttribute('data-idx')];
+    if(!a||!sel||!sel.rangeCount) return null;
+    var r=sel.getRangeAt(0);
+    if(!el.contains(r.startContainer)||!el.contains(r.endContainer)) return null;
+    var o=runOffsets(el,r);
+    return function(){
+      var i=((pres.slides[cur]||{}).annots||[]).indexOf(a);
+      if(i>=0) fontRunPut({idx:String(i),o:o});
+    };
+  }
   function lbRerender(reveal){
-    var c=lbCaretGet(),t=lbTx(),j=t&&t.__jvJ;
+    var c=lbCaretGet(),t=lbTx(),j=t&&t.__jvJ,box=c?null:lbBoxCaret();
     /* Called again from inside a redraw (the settle after it moved a
        picture), the element is still the one being moved, with the
        caret lifted out of it for the moment. It is kept again, or the
@@ -1407,6 +1507,7 @@
     if(t&&!inner) delete t.__lbMoving;
     if(c){lbCaretPut(c);if(!(t&&t.__lbDead)) lbJournalBack(lbTx(),j);}
     if(c&&reveal) lbCaretReveal();
+    if(box) box();
   }
   /* a redraw of the page's layer (a zoom), with the column being typed in
      kept over it: the same element, its caret and its undo, as lbRerender
@@ -2351,6 +2452,7 @@
     x.addEventListener('click',function(){lbNavToggle(false);});
     h.appendChild(x);
     var list=document.createElement('div');list.className='lb-nav-list';
+    lbNavFootWire(el);   /* the pane: the blank space under the rows too */
     /* the Headings tab's own tick: each paragraph's first sentence */
     var opt=document.createElement('label');opt.className='lb-nav-opt';
     opt.title='List the first sentence of each paragraph under its heading';
@@ -2531,17 +2633,29 @@
   /* ---- A heading moves its part ----
      A heading dragged in the Headings list onto another moves with
      everything under it (its words and lower headings) to before that one;
-     dropped on the list's foot it goes to the end. Alt+Up and Alt+Down on
-     a heading's row move it past the part before or after. Within one
-     section's words; one step of Undo. */
+     dropped on the last one's lower half, or on the list's foot, it goes to
+     the end. Alt+Up and Alt+Down on a heading's row move it past the part
+     before or after. The notes and the references a logbook ends with are
+     under no heading, so they stay where they are. Within one section's
+     words; one step of Undo. */
   var LB_HLV={title:0,subtitle:1,h1:1,h2:2,h3:3},lbNavDrag=null;
+  var LB_END_ST=/^(bibh|bib|enh|en)$/;
+  /* where a part goes when it is put last: before those lists */
+  function lbPartsEnd(ps){
+    var k=ps.length;
+    for(var j=k-1;j>=0;j--){
+      if(LB_END_ST.test(ps[j].getAttribute('data-st')||'')) k=j;
+      else if(!paraEmpty(ps[j])||ps[j].hasAttribute('data-obj')) break;
+    }
+    return k;
+  }
   function lbPartEnd(ps,i){
     var lv=LB_HLV[ps[i].getAttribute('data-st')||''];
     if(lv==null) return i+1;
     var e=i+1;
     while(e<ps.length){
       var s=ps[e].getAttribute('data-st')||'';
-      if(LB_HEADS[s]&&LB_HLV[s]<=lv) break;
+      if((LB_HEADS[s]&&LB_HLV[s]<=lv)||LB_END_ST.test(s)) break;
       e++;
     }
     return e;
@@ -2563,10 +2677,12 @@
     lbCaretTo(i,0);
     edOp(tx,function(){
       var frag=document.createDocumentFragment();
-      ps.slice(i,e).forEach(function(p){frag.appendChild(p);});
+      var mv=ps.slice(i,e);
+      mv.forEach(function(p){frag.appendChild(p);});
       var before=ps[to]||null;
       if(before) tx.insertBefore(frag,before);
       else tx.appendChild(frag);
+      lbVerMoved(tx,mv);
       lbCaretTo(at,0);
     });
     paraDecorate(tx);
@@ -2585,6 +2701,7 @@
     var lv=LB_HLV[ps[i].getAttribute('data-st')||''];
     if(dir>0){
       var e=lbPartEnd(ps,i);
+      while(e<ps.length&&LB_END_ST.test(ps[e].getAttribute('data-st')||'')) e++;
       if(e>=ps.length) return;
       var s=ps[e].getAttribute('data-st')||'';
       if(LB_HLV[s]!==lv) return;
@@ -2599,6 +2716,39 @@
       }
     }
   }
+  /* is the pointer past the last heading of the words being moved: on its
+     row's lower half, or below the rows */
+  function lbNavLast(list,e){
+    var bs=$$('.lb-nav-i[data-i]',list).filter(function(b){
+      return lbNavDrag&&(b.dataset.key||'')===lbNavDrag.key;});
+    var b=bs[bs.length-1],r=b&&b.getBoundingClientRect();
+    return b&&b===$$('.lb-nav-i[data-i]',list).pop()
+      &&e.clientY>r.top+r.height/2?b:null;
+  }
+  function lbNavFootWire(list){
+    function mark(b){
+      $$('.lb-nav-last',list).forEach(function(x){
+        if(x!==b) x.classList.remove('lb-nav-last');});
+      if(b){b.classList.remove('lb-nav-drop');b.classList.add('lb-nav-last');}
+    }
+    /* (asked before the rows' own, which put a part before theirs) */
+    list.addEventListener('dragover',function(e){
+      var b=lbNavDrag&&lbNavLast(list,e);
+      mark(b);
+      if(b){e.preventDefault();e.stopPropagation();}
+    },true);
+    list.addEventListener('dragleave',function(e){
+      if(!list.contains(e.relatedTarget)) mark(null);});
+    list.addEventListener('drop',function(e){
+      var b=lbNavDrag&&lbNavLast(list,e);
+      mark(null);
+      if(!b) return;
+      e.preventDefault();e.stopPropagation();
+      var d=lbNavDrag;lbNavDrag=null;
+      if(!lbEnterSection(d.key)) return;
+      lbMovePart(d.key,d.i,lbPartsEnd(paraEls(lbTx())));
+    },true);
+  }
   function lbNavDragWire(b,hd){
     b.draggable=true;
     b.addEventListener('dragstart',function(e){
@@ -2609,7 +2759,8 @@
     });
     b.addEventListener('dragend',function(){
       lbNavDrag=null;b.classList.remove('lb-nav-dragging');
-      $$('.lb-nav-drop').forEach(function(x){x.classList.remove('lb-nav-drop');});
+      $$('.lb-nav-drop,.lb-nav-last').forEach(function(x){
+        x.classList.remove('lb-nav-drop','lb-nav-last');});
     });
     b.addEventListener('dragover',function(e){
       if(!lbNavDrag||lbNavDrag.key!==(hd.key||'')) return;
@@ -2713,25 +2864,50 @@
   }
   /* Find lands on words in the running text: `start` and `len` in the
      plain text, where paragraphs are joined by "\n" */
-  /* a place `o` letters into the plain words of paragraph `i`, which leave
-     tracked deletions out, as a place in what is drawn, which has them. An
-     `end` is the near side of a deletion there, a start the far one. */
-  function lbDrawnAt(tx,i,o,end){
-    var p=paraEls(tx)[i];
-    if(!p||!p.querySelector('del')) return o;
-    var w=document.createTreeWalker(p,NodeFilter.SHOW_TEXT),n,raw=0,seen=0,hit=o;
-    while((n=w.nextNode())){
-      var L=n.nodeValue.length;
-      if(!n.parentNode.closest('del')){
-        if(seen+L>=o){
-          hit=raw+o-seen;
-          if(end||seen+L>o) return hit;
-        }
-        seen+=L;
-      }
-      raw+=L;
+  /* A place `o` letters into the plain words of paragraph `p` (paraPlain: a
+     tracked deletion is left out, a line break and the edge between two
+     cells are a letter each, an equation is its code) as a place in what is
+     drawn: [node, offset]. Where something stands between two letters an
+     `end` is its near side and a start its far one. */
+  function lbDrawnAt(p,o,end){
+    var seen=0,hit=null,done=false;
+    function piece(L,at){
+      if(done) return;
+      if(end?o<=seen+L:o<seen+L){hit=at(Math.max(0,o-seen));done=true;}
+      else if(o===seen+L) hit=at(L);
+      seen+=L;
     }
-    return hit;
+    function beside(n){
+      var par=n.parentNode,ix=[].indexOf.call(par.childNodes,n);
+      return function(k){return [par,ix+(k>0?1:0)];};
+    }
+    (function walk(e){
+      for(var c=e.firstChild;c&&!done;c=c.nextSibling){
+        if(c.nodeType===3){
+          piece(c.nodeValue.length,(function(t){
+            return function(k){return [t,k];};})(c));
+          continue;
+        }
+        if(c.nodeType!==1||c.nodeName==='DEL') continue;
+        if(c.nodeName==='BR'){
+          /* (a block's last <br> is the browser's placeholder) */
+          if(c.nextSibling||!(e===p||e.hasAttribute('data-td')
+             ||e.hasAttribute('data-tp'))) piece(1,beside(c));
+          continue;
+        }
+        if(paraCellGap(c)) piece(1,(function(a,b){
+          return function(k){return k?[b,0]:[a,a.childNodes.length];};
+        })(c.previousSibling,c));
+        /* an atom is stepped over whole */
+        if(c.getAttribute('contenteditable')==='false'){
+          var raw=c.querySelector('.lb-ref-raw');
+          piece((raw||c).textContent.length,beside(c));
+          continue;
+        }
+        walk(c);
+      }
+    })(p);
+    return hit||[p,0];
   }
   function lbRevealText(start,len,key){
     if(!lbEnterSection(key)) return;
@@ -2747,8 +2923,7 @@
     }
     if(!a) return;
     b=b||a;
-    lbCaretPut({a:a.p,ao:lbDrawnAt(tx,a.p,a.o,!len),
-      b:b.p,bo:lbDrawnAt(tx,b.p,b.o,true)});
+    lbCaretPut({a:a.p,ao:a.o,b:b.p,bo:b.o,plain:1});
     var s=window.getSelection();
     if(s&&s.rangeCount){
       var rr=s.getRangeAt(0).getBoundingClientRect(),sr=stage.getBoundingClientRect();
@@ -2804,7 +2979,9 @@
         at+=lens[i];
       });
     }
-    return from<0?[]:ps.slice(from,to);
+    /* (a named value as what it says) */
+    return from<0?[]:ps.slice(from,to).map(function(p){
+      return valHas(p.h)?Object.assign({},p,{h:valSubst(p.h,true)}):p;});
   }
   /* an undo or a redo is about to put other words in the model (10-decks
      histRestore): the live column, drawn again from them, must not write

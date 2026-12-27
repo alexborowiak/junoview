@@ -109,7 +109,7 @@ console.log(JSON.stringify([knew,pres.slides[0].annots[0]]));""")
 def test_a_paste_comes_to_what_is_on_screen():
     """a copy made out of sight on a board, or off the page it is pasted on,
     lands in the middle of what shows; one that can be seen stays put"""
-    out = _run(("clipBox", "pasteInView"), """
+    out = _run(("anchorPos", "clipBox", "pasteInView"), """
 var board=true,view={x:500,y:300,w:100,h:100},clipDeck='A',pres={name:'A'};
 function isStarboard(){return board;} function sbViewRect(){return view;}
 function at(x,y){return pasteInView(clipBox([{k:'rect',x:x,y:y,w:10,h:20}]));}

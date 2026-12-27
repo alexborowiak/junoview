@@ -2146,18 +2146,31 @@
       over:finOver,check:ctx.guessed>0});
     return true;
   }
-  /* a row that slides (.rbn-slides) follows the wheel, and starts from
-     its beginning on every tab */
+  /* A row that slides follows the wheel: the ribbon (.rbn-slides), the
+     tab row (.rt-scroll) and the title row (.qat-scroll). The ribbon
+     starts from its beginning on every tab, and the tab row keeps the open
+     tab in sight. */
   function ribbonSlideBoot(){
-    var bar=$('#edit-tools'); if(!bar) return;
-    bar.addEventListener('wheel',function(e){
-      if(!bar.classList.contains('rbn-slides')||e.ctrlKey
-         ||Math.abs(e.deltaX)>Math.abs(e.deltaY)
-         ||(e.target.closest&&e.target.closest('.sh-menu'))) return;
-      e.preventDefault();
-      bar.scrollLeft+=e.deltaMode===1?e.deltaY*30:e.deltaY;
-    },{passive:false});
-    document.addEventListener('sem:ribbon-tab',function(){bar.scrollLeft=0;});
+    [['#edit-tools','rbn-slides'],['#rbn-tabs','rt-scroll'],
+     ['#deck-qat','qat-scroll']].forEach(function(x){
+      var row=$(x[0]); if(!row) return;
+      row.addEventListener('wheel',function(e){
+        /* (the open files' own strip has taken it) */
+        if(e.defaultPrevented||!row.classList.contains(x[1])||e.ctrlKey
+           ||Math.abs(e.deltaX)>Math.abs(e.deltaY)
+           ||(e.target.closest&&e.target.closest('.sh-menu,.dc-menu')))
+          return;
+        e.preventDefault();
+        row.scrollLeft+=e.deltaMode===1?e.deltaY*30:e.deltaY;
+      },{passive:false});
+    });
+    var bar=$('#edit-tools'),strip=$('#rbn-tabs');
+    document.addEventListener('sem:ribbon-tab',function(){
+      if(bar) bar.scrollLeft=0;
+      if(!strip||!strip.classList.contains('rt-scroll')) return;
+      var t=strip.querySelector('.rbn-tab[aria-selected="true"]');
+      if(t) t.scrollIntoView({block:'nearest',inline:'nearest'});
+    });
   }
   function ribbonFitDecideR(r,W){
     if(r>=W+2.5) return true;
@@ -2772,7 +2785,8 @@
     fitTabStrip();
     var bar=$('#deck-qat');
     if(!bar||bar.hidden) return;
-    var cl=bar.classList;
+    /* (a row slid along stays there: the fit takes its scroll box away) */
+    var cl=bar.classList,at=bar.scrollLeft;
     cl.remove('qat-c1');cl.remove('qat-c2');cl.remove('qat-scroll');
     qatAlign(bar,false);
     /* a hidden or zero-width bar is not a real fit — leave it relaxed */
@@ -2786,6 +2800,7 @@
     if(bar.scrollWidth>bar.clientWidth+1) cl.add('qat-c1');
     if(bar.scrollWidth>bar.clientWidth+1) cl.add('qat-c2');
     if(bar.scrollWidth>bar.clientWidth+1) cl.add('qat-scroll');
+    if(at) bar.scrollLeft=at;
   }
   /* The title row's right end lines up with the tab row under it, as two
      columns: Search over Autosave and Present, Interactive guides over
@@ -2848,7 +2863,7 @@
   function fitTabStrip(){
     var s=$('#rbn-tabs');
     if(!s||s.hidden) return;
-    var cl=s.classList;
+    var cl=s.classList,at=s.scrollLeft;
     cl.remove('rt-nohint');
     cl.remove('rt-c1');cl.remove('rt-c2');cl.remove('rt-c3');
     cl.remove('rt-scroll');
@@ -2871,6 +2886,7 @@
     if(over()) cl.add('rt-c2');
     if(over()) cl.add('rt-c3');
     if(over()) cl.add('rt-scroll');
+    if(at) s.scrollLeft=at;
   }
   function syncViewBtns(){
     var r=$('#vw-rulers'),g=$('#vw-grid'),f=$('#vw-full'),sd=$('#vw-side');
@@ -3947,6 +3963,54 @@
        &&/^[sfh]$/i.test(e.key))) return;
     e.stopPropagation();
   }
+  /* A pane that builds its controls again after each change. It waits for
+     the press or the key that made the change to be over: a button pressed
+     to leave a box would be gone before its click, and so would the box
+     that Tab goes to. Then the control in hand has the keyboard again: the
+     one named `key` (its data-ck), else the one of the same words.
+     held(): a build is waiting or a press is on, so no other door may
+     build the pane now. */
+  function paneRebuild(body,build){
+    var down=false,due=0,want=null;
+    function named(){
+      var n={};
+      return $$('button,input,select,textarea',body).map(function(e){
+        var k=e.tagName+'|'+(e.dataset.ck||e.title||e.placeholder
+          ||e.textContent);
+        n[k]=(n[k]||0)+1;
+        return {k:k+'|'+n[k],e:e};});
+    }
+    function run(){
+      if(down) return;
+      due=0;
+      var at=document.activeElement,was=null,pos=null,to=null,key=want;
+      want=null;
+      named().forEach(function(x){if(x.e===at) was=x.k;});
+      if(was&&at.type==='text') pos=[at.selectionStart,at.selectionEnd];
+      build();
+      named().forEach(function(x){
+        if(was?x.k===was:key!=null&&x.e.dataset.ck===key) to=x.e;});
+      if(!to||to===document.activeElement) return;
+      to.focus({preventScroll:true});
+      if(pos) to.setSelectionRange(pos[0],pos[1]);
+    }
+    function soon(key){
+      if(key!=null) want=key;
+      clearTimeout(due);due=setTimeout(run,0);
+    }
+    body.addEventListener('pointerdown',function(){
+      if(down) return;
+      down=true;
+      function up(){
+        document.removeEventListener('pointerup',up,true);
+        document.removeEventListener('pointercancel',up,true);
+        down=false;if(due) soon();
+      }
+      document.addEventListener('pointerup',up,true);
+      document.addEventListener('pointercancel',up,true);
+    },true);
+    return {soon:soon,held:function(){return down||!!due;}};
+  }
   function paneShow(id){
     /* a folded group's pop-up that opened the pane would lie over it */
     $$('.rbn-foldmenu',deckEl).forEach(function(m){
@@ -4242,10 +4306,12 @@
     function toggleFlag(i,flag){
       var a2=liveAnnot(i);
       if(!a2){renderSelPane();return;}
-      var was=a2[flag];
-      (flag==='hide'?mkWith(pres.slides[cur],[i]):[i]).forEach(function(j){
-        var x=pres.slides[cur].annots[j];
+      var s2=pres.slides[cur],was=a2[flag],
+        ends=flag==='hide'?tiedEnds(s2):null;
+      (flag==='hide'?mkWith(s2,[i]):[i]).forEach(function(j){
+        var x=s2.annots[j];
         if(was) delete x[flag]; else x[flag]=1;});
+      if(ends) tiesStay(s2,ends);
       markDirty();
       var l=stage.querySelector('.annot-layer');
       /* a hidden thing is not selected: otherwise the contextual bar stays
@@ -4631,8 +4697,10 @@
       eye.setAttribute('aria-label',allHidden?'Show group':'Hide group');
       eye.addEventListener('click',function(e){
         e.stopPropagation();
+        var ends=tiedEnds(s);
         mkWith(s,members).forEach(function(i2){
           if(allHidden) delete ann[i2].hide; else ann[i2].hide=1;});
+        tiesStay(s,ends);
         if(!allHidden){selSet=selSet.filter(function(i2){
           return members.indexOf(i2)<0;});
           selAnnot=selSet.length?selSet[selSet.length-1]:null;}
@@ -4903,7 +4971,7 @@
      reach locked items, and refusing would leave no way at all. */
   function dupAnnots(idxs){
     var s=pres.slides[cur]; if(!s||!s.annots) return;
-    var added=cloneAnnots(idxs,2,2);
+    var added=cloneAnnots(mkWith(s,idxs),2,2);
     if(!added.length) return;
     markDirty();
     var l=stage.querySelector('.annot-layer');

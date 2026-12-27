@@ -390,7 +390,7 @@
     }
     var geo0=shpGeoOf(a.shape,a),p0=geo0.hands[hi],g0=local(ev0);
     var off=[p0[0]/geo0.W-g0[0],p0[1]/geo0.H-g0[1]];
-    var was=JSON.stringify(a.adj||null),moved=false;
+    var was=JSON.stringify(a.adj||null),moved=false,was0=deep(a);
     function mm(ev){
       var q=local(ev),b=shpBoxOf(a);
       var n=shpAdjNorm(a.shape,shpDrag(a.shape,a.adj,b.W,b.H,hi,
@@ -401,14 +401,13 @@
       shpAdjSync(a);
     }
     function mu(){
-      document.removeEventListener('mousemove',mm);
-      document.removeEventListener('mouseup',mu);
       if(!moved||JSON.stringify(a.adj||null)===was) return;
       markDirty();
       renderAnnots(layer,s);selectAnnot(layer,i);
     }
-    document.addEventListener('mousemove',mm);
-    document.addEventListener('mouseup',mu);
+    dragHold(mm,mu,function(){
+      if(!moved) return;
+      dragPut(a,was0);dragUndone(layer,s);shpAdjSync(a);});
   }
   /* ---- The numbers, on the Object tab ----
      Corners: the corner radius of a shape that has one, beside the fill and
@@ -473,6 +472,11 @@
         e.stopPropagation();
         if(e.key==='Enter'){e.preventDefault();inp.blur();}
         if(e.key==='Escape'){e.preventDefault();inp.value='';inp.blur();}
+      });
+      /* emptied, or left with Escape, it says the corner there is */
+      inp.addEventListener('blur',function(){
+        var a=annotByIdx(pres.slides[cur],selAnnot);
+        if(a&&isShp(a)) shpAdjSync(a);
       });
       inp.addEventListener('change',function(){
         var n=parseFloat(inp.value);

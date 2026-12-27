@@ -9,6 +9,10 @@ next Save would name the slides again as a new step and empty Redo, and a
 deck opened from a file whose slides had no names would have Undo lit before
 anything was done to it.
 
+A stored file that is only looked at is not changed by it either: its slides
+get names made from what is on them, the same at every opening, and they are
+written with its first change or when something asks to keep them.
+
 Objects are named (``oid``) in every snapshot too, by histState itself, so
 that the step Ctrl+Z goes back to holds them named.
 
@@ -33,9 +37,10 @@ from helpers_js import js_engine, lift_fn, lift_var
 
 FNS = ("histState", "histJson", "histHasBig", "histBigRep", "histParse",
        "histPush", "histMarksShift", "histBigPrune", "undo", "redo",
-       "markDirty", "deckChanged", "ensureSids", "histAdoptSids",
+       "markDirty", "deckChanged", "deckEdited", "ensureSids", "sidLooked",
+       "chcHash", "histAdoptSids",
        "histAdoptIds", "histNoIds", "ensureOids", "mintOid")
-VARS = ("HIST_BIG", "histBigLast", "oidSeq")
+VARS = ("HIST_BIG", "histBigLast", "oidSeq", "sidsOwed")
 
 PRELUDE = """
 var undoStack=[],redoStack=[],histSnap=null,histHeadMarks=[];
@@ -247,3 +252,44 @@ out.d=depth();
     assert all(got["named"]) and len(set(got["named"])) == 2
     assert got["back"] == got["named"]
     assert got["d"] == [1, 1]
+
+
+def test_a_stored_file_only_looked_at_is_named_but_not_changed():
+    got = _run("""
+var FILE=JSON.stringify({name:'t',slides:[
+  {sid:'sone',layout:'blank',panes:[],annots:[{k:'text',text:'A'}]},
+  {layout:'blank',panes:[],annots:[{k:'text',text:'B'}]},
+  {layout:'blank',panes:[],annots:[]},
+  {layout:'blank',panes:[],annots:[]}]});
+function look(){reset(JSON.parse(FILE));source='saved';editedDecks={};
+  ensureSids(true);return sids();}
+out.one=look();out.two=look();
+out.after=[source,deckEdited(),autosaves,edits].concat(depth());
+/* a rehearsal, a link or a folder's show keeps them: written now, once */
+ensureSids();
+out.kept=[source,deckEdited(),autosaves,edits].concat(depth());
+out.names=sids();
+ensureSids();out.again=autosaves;
+/* the next change writes them */
+look();pres.slides[1].annots[0].text='C';markDirty();
+out.edited=sids();out.step=depth();
+ensureSids();out.saves=autosaves;
+/* one with changes of its own is no longer only looked at, nor is one
+   that is not stored */
+look();editedDecks.t=1;delete pres.slides[1].sid;ensureSids(true);
+out.own=[sids()[1]!==out.one[1],autosaves];
+look();source='auto';editedDecks={};delete pres.slides[1].sid;ensureSids(true);
+out.fresh=[sids()[1]!==out.one[1],autosaves];
+""")
+    assert got["one"] == got["two"]
+    assert got["one"][0] == "sone"
+    # two slides alike have names of their own
+    assert all(got["one"]) and len(set(got["one"])) == 4
+    assert got["after"] == ["saved", False, 0, 0, 0, 0]
+    assert got["kept"] == ["draft", True, 1, 0, 0, 0]
+    assert got["names"] == got["one"] and got["again"] == 1
+    assert got["edited"] == got["one"] and got["step"] == [1, 0]
+    # (the save of that change is the only one)
+    assert got["saves"] == 1
+    assert got["own"] == [True, 1]
+    assert got["fresh"] == [True, 1]

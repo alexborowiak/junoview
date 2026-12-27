@@ -25,7 +25,7 @@ from .deck_pack import UNPACKED_CAP
 from .model import Document
 from .parser import parse_notebook
 from .presentations import as_presentations, deck_json
-from .sources import SOURCE_SUFFIXES, doc_from_bytes
+from .sources import SOURCE_SUFFIXES, doc_from_bytes, with_pictures
 
 
 def load_doc(path: Path, title: str | None = None,
@@ -182,14 +182,15 @@ def fetch_url_bytes(url: str) -> tuple[str, bytes]:
 
 
 def url_notebook(url: str, data: bytes) -> dict:
-    """Downloaded bytes as notebook JSON, or ValueError if they are not."""
+    """Downloaded bytes as notebook JSON, or ValueError if they are not.
+    The pictures its Markdown names by a path have their own addresses."""
     nb = json.loads(data.decode("utf-8-sig"))   # tolerates a byte-order mark
     # an old Jupyter's notebook (format 3) keeps its cells in worksheets
     if not isinstance(nb, dict) or ("cells" not in nb
                                     and "worksheets" not in nb):
         raise ValueError(f"{normalize_nb_url(url)} does not look like a "
                          "notebook")
-    return nb
+    return with_pictures(nb, normalize_nb_url(url))
 
 
 def url_stem(name: str) -> str:

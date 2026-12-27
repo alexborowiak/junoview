@@ -1051,10 +1051,11 @@ def test_a_path_picture_is_read_and_kept(out):
     assert "    APP.api('/api/readimage',{path:addr}).then(function(r){" in out
     # the bytes go through the same funnel the file picker uses, or the
     # draft this lands in outgrows localStorage
-    assert "      return shrinkDataUrl(r.src).then(function(small){" in out
-    assert "        placeImage(small,0,null,r.src!==small?r.src:null);" in out
+    assert ("      return Promise.all([shrinkDataUrl(r.src),"
+            "picSmallLoad(r.src)])") in out
+    assert "          r.src!==got[0]?r.src:null,ask2),'The picture'," in out
     # ...and the address rides on the annotation so Refresh can go back
-    assert "          a.psrc=addr;" in out
+    assert "          {psrc:addr,ppath:r.path||'',name:r.name||''}," in out
 
 
 def test_a_web_address_is_read_in_too(out):
@@ -1064,8 +1065,11 @@ def test_a_web_address_is_read_in_too(out):
     fn = out.split("  function placeFromAddress(addr){")[1].split("\n  }")[0]
     assert "    if(isUrl){" in fn
     assert "      fetchDataUrl(addr).then(function(full){" in fn
-    assert "        toast('Placed as a link to '+midElide(addr,40),9000);" \
-        in fn
+    assert ("            'The picture','Placed as a link to '"
+            "+midElide(addr,40),9000);") in fn
+    # an address that is no picture places nothing, and says so
+    assert ("            toast('No picture could be read from '"
+            "+midElide(addr,40),8000);\n            return;}") in fn
     # a local path still needs the app to read it
     assert "    if(!picCanEmbed()){" in fn
 

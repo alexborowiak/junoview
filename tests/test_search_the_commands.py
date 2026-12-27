@@ -103,7 +103,7 @@ def test_a_control_of_another_kind_of_file_is_no_command():
     # asked of every ribbon control before it is listed
     idx = js.split("  function cmdIndex(){")[1].split("\n  }\n")[0]
     assert idx.index("var g=cmdGroupOf(b);") < idx.index(
-        "if(cmdOtherKind(b,g)) return;") < idx.index("if(!cmdLive(b)){")
+        "if(cmdOtherKind(b,g)) return;") < idx.index("||!cmdLive(b)){")
 
 
 def _run(names, body):
@@ -174,6 +174,33 @@ def test_what_people_type_finds_the_command():
     assert got[4][0] == "Undo"
     # a small word alone is still looked for
     assert "The page" in got[5]
+
+
+def test_other_words_for_the_same_thing_find_it():
+    """The other spelling, the other verb and a name said in full find the
+    command; a word met only inside another comes last; a command named
+    exactly brings no guesses."""
+    got = _run(["cmdNear", "cmdFuzzy", "cmdMatch"], """
+      function c(lab,where,words,need,also){return {label:lab,
+        lab:lab.toLowerCase(),where:where,need:need||'',also:also||[],
+        hay:(lab+' '+where+' '+(words||'')).toLowerCase()};}
+      var idx=[c('Image','Insert','','',['picture','photo']),
+        c('Picture','Object','','Select a flip book first'),
+        c('Text colour','Home'),c('Page numbers','Design'),
+        c('Draw','Insert','pen pencil','',['pen','pencil']),
+        c('Open','File'),c('Right arrow','Insert'),
+        c('Add row','Object','','Select an object first'),
+        c('Remove row','Object','','Select an object first'),
+        c('Insert caption','References','picture')];
+      console.log(JSON.stringify(['picture','insert picture','text color',
+        'add page numbers','pen','insert row','delete row'].map(function(q){
+          return cmdMatch(q,idx).map(function(h){return h.label;});})));""")
+    assert got[0][0] == got[1][0] == "Image"
+    assert got[2][0] == "Text colour"
+    assert got[3] == ["Page numbers"]
+    assert got[4] == ["Draw", "Open"]
+    assert got[5].index("Add row") < got[5].index("Right arrow")
+    assert got[6] == ["Remove row"]
 
 
 def test_every_search_word_belongs_to_a_control_that_exists():

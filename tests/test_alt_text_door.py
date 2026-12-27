@@ -42,7 +42,9 @@ def test_it_is_drawn_and_exported_for_the_new_kinds():
     # a chart's is in chartSpecItem
     assert "alt:a.alt,dec:a.dec};" in assets.load(
         "js/deck/47b-chart-types.js")
-    assert "alt:a.alt||img.alt||'',dec:a.dec});" in ex
+    # a figure's own words when the object has none
+    assert "alt:a.alt||alt||'',dec:a.dec," in ex
+    assert "put(img.src,img.alt);" in ex
     assert "name:(fsel&&fsel.label)||'Figure',alt:a.alt,dec:a.dec});" in ex
 
 

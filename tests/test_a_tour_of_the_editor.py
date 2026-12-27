@@ -79,10 +79,15 @@ def test_take_a_tour_tours_what_is_open():
     assert ("    var ed=which==='editor'||(which!=='notebook'\n"
             "      &&document.body.classList.contains('slide-editing'));") in js
     # and Home's while Home is up (test_home_has_its_own_tour.py); in the
-    # editor, a notes page has its own short one, and a logbook or a
-    # starboard tours as its own interactive basics
-    assert ("    tourSteps=notes?NOTES_TOUR_STEPS:ed?EDITOR_TOUR_STEPS\n"
-            "      :home?HOME_TOUR_STEPS:TOUR_STEPS;") in js
+    # editor, a notes page and a project's File control have short ones, and
+    # a logbook or a starboard tours as its own interactive basics
+    assert ("    tourSteps=ed?({notes:NOTES_TOUR_STEPS,proj:PROJECT_TOUR_STEPS}"
+            "[kind]\n      ||EDITOR_TOUR_STEPS):home?HOME_TOUR_STEPS:"
+            "TOUR_STEPS;") in js
+    # the kinds the editor gives (67 gdKindOf), so neither list is unreachable
+    kinds = assets.load("js/deck/67-interactive-guides.js")
+    assert "k==='notes'?'notes'" in kinds
+    assert "projUp()?'proj':gdKindOf(pres)" in kinds
     assert ("    if(ed&&(kind==='log'||kind==='star')&&APP.guideStart\n"
             "       &&APP.guideStart('tour-'+kind)) return;") in js
     # each tour is shown once, under its own flag; the notebook's keeps the

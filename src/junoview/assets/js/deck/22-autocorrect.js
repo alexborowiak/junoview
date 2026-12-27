@@ -106,8 +106,9 @@
      the caret is in (never the whole box, which a long logbook would make
      slow); `end` is the character that ended it */
   function acSpace(el,node,off,end){
-    if(off<2) return false;
-    var txt=node.nodeValue.slice(0,off-1);
+    var fin=off-(end?1:0);   /* where the word ends */
+    if(fin<1) return false;
+    var txt=node.nodeValue.slice(0,fin);
     if(acGuarded(txt)) return false;
     var hit=acWord(txt,acMine(),end); if(!hit) return false;
     var sel=window.getSelection(),rg=document.createRange();
@@ -115,7 +116,8 @@
       /* never an address already inside a link */
       if(node.parentNode&&node.parentNode.closest
          &&node.parentNode.closest('a')) return false;
-      var st=off-1-hit.len;
+      if(!end) return false;   /* (Enter leaves an address as typed) */
+      var st=fin-hit.len;
       rg.setStart(node,st);rg.setEnd(node,st+hit.text.length);
       sel.removeAllRanges();sel.addRange(rg);
       try{document.execCommand('createLink',false,hit.url);}
@@ -133,7 +135,7 @@
       return true;
     }
     var was=txt.slice(-hit.len);
-    rg.setStart(node,off-1-hit.len);rg.setEnd(node,off);
+    rg.setStart(node,fin-hit.len);rg.setEnd(node,off);
     sel.removeAllRanges();sel.addRange(rg);
     try{document.execCommand('insertText',false,hit.fix+end);}
     catch(err){return false;}
@@ -219,6 +221,29 @@
     catch(err){return false;}
     acTell(was,hit[1]);
     return true;
+  }
+  /* Enter ends a word as a space does, and is not typed yet: the word
+     before the caret is put right, then the line begins. */
+  function acEnter(el,a){
+    if(!acOn()||(el.classList&&el.classList.contains('an-md'))) return false;
+    if(a&&(a.md||a.maths||a.font==='mono')) return false;
+    var sel=window.getSelection();
+    if(!sel||!sel.rangeCount||!sel.isCollapsed) return false;
+    var node=sel.focusNode;
+    if(!node||node.nodeType!==3||!el.contains(node)) return false;
+    var up=node.parentNode;
+    if(typeof paraIsCode==='function'&&paraIsCode(up.closest('p'))) return false;
+    if(up.closest('code')) return false;
+    return acSpace(el,node,sel.focusOffset,'');
+  }
+  /* Enter or Tab leaving a table's cell, whose words stay whole: only a word
+     that ends where the caret is. */
+  function acLeave(el,a){
+    var sel=window.getSelection(),n=sel&&sel.focusNode;
+    if(!n||n.nodeType!==3
+      ||/[A-Za-z0-9_\u00C0-\u024F]/.test(n.data.charAt(sel.focusOffset)))
+      return false;
+    return acEnter(el,a);
   }
   function acTell(was,now){
     try{

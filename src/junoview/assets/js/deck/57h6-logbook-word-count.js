@@ -67,6 +67,13 @@
     if(t.indexOf(LB_WC_ZW)>=0) t=t.split(LB_WC_ZW).join('');
     return (t.match(/[^\s]+/g)||[]).length;
   }
+  /* an equation is a word, drawn or as its code */
+  function lbWcMaths(t){
+    var fs=t.indexOf('$')<0&&t.indexOf('\\')<0?[]:texFind(t);
+    for(var i=fs.length-1;i>=0;i--)
+      t=t.slice(0,fs[i].at)+' x '+t.slice(fs[i].end);
+    return t;
+  }
   /* ---- reading the paragraphs -------------------------------------------- */
   /* citations taken out of a paragraph's words, each kept as it reads;
      `map` is asked for only when there is one */
@@ -93,7 +100,8 @@
         if(tg==='SUP'&&c.hasAttribute('data-fn')){
           o.fns.push(c.getAttribute('data-fn'));continue;}
         if(tg==='SUP'&&c.hasAttribute('data-en')) continue;
-        if(tg==='MJX-CONTAINER'){o.t+=' x ';continue;}
+        if(tg==='MJX-CONTAINER'||c.classList.contains('an-eqat')){
+          o.t+=' x ';continue;}
         if(c.classList.contains('lb-val')){
           o.t+=c.getAttribute('data-show')||'';continue;}
         if(c.classList.contains('lb-cite')){
@@ -102,12 +110,14 @@
         walk(c);
       }
     })(e);
+    /* (the line being typed in has its equations as code) */
+    o.t=lbWcMaths(o.t);
     return lbWcCites(o,map);
   }
   /* ...and one as it is stored */
   function lbWcStored(p,map){
     var h=String(p.h||''),o={st:p.st||'',tb:!!p.tbl,
-      t:valSubst(paraPlain(h)),cites:[],
+      t:lbWcMaths(valSubst(paraPlain(h))),cites:[],
       fns:[]},m,re=/<sup[^>]*data-fn="([^"]+)"/g;
     while((m=re.exec(h))) o.fns.push(m[1]);
     return lbWcCites(o,map);

@@ -326,17 +326,14 @@ def test_only_powerpoint_s_page_height_allows_the_millimetre():
     assert read(hpt, 20.05 * hpt / 720, 9 * hpt / 720) == "lift"
 
 
-def test_a_picture_is_cropped_for_the_shadow_as_the_import_crops_it():
-    """Review of 62B: the reader keeps any non-zero srcRect, negatives
-    (a picture placed out past its frame) included, but pptAnnot crops
-    only by a side that cuts in. A flipped picture with only negative
-    values is uncropped on the canvas, which mirrors its shadow, so the
-    reader must undo that mirror too."""
+def test_a_mirrored_picture_s_shadow_comes_in_as_the_page_draws_it():
+    """The page mirrors the shadow of a flipped picture, one cropped by its
+    sides included (a window onto it), and not that of a picture cropped to
+    a shape. The reader undoes just that mirror."""
     _need_js()
     from junoview.notebook.pptx_read import (
         ET,
         _Ctx,
-        _shadow_crops,
         _shadow_mirrors,
         _shadow_of,
     )
@@ -344,15 +341,14 @@ def test_a_picture_is_cropped_for_the_shadow_as_the_import_crops_it():
              {"l": -5, "t": 0, "r": -5, "b": 0},
              {"l": -3, "t": 2, "r": 0, "b": 0},
              {"l": 60, "t": 0, "r": 50, "b": 0},
-             {"l": 0, "t": 0, "r": 0, "b": 0}]
+             {"l": 0, "t": 0, "r": 0, "b": 0},
+             {"shape": "ellipse"}, {"l": 5, "t": 0, "r": 0, "b": 0,
+                                    "shape": "ellipse"}]
     pics = [{"t": "image", "x": 10, "y": 10, "w": 20, "h": 20,
              "src": _png_uri(), **({"crop": c} if c else {})} for c in crops]
     annots = _import(pics)
-    assert [_shadow_crops(p) for p in pics] == [
-        "crop" in a for a in annots] == [False, True, False, True, False,
-                                         False]
     assert [_shadow_mirrors(p) for p in pics] == [
-        True, False, True, False, True, True]
+        "crop" not in a for a in annots] == [True] * 6 + [False] * 2
 
     class _T:
         colors: dict = {}
@@ -365,10 +361,11 @@ def test_a_picture_is_cropped_for_the_shadow_as_the_import_crops_it():
         'drawingml/2006/main" blurRad="25400" dist="50800" dir="8100000" '
         'algn="tl" rotWithShape="0"><a:srgbClr val="FF0000"><a:alpha '
         'val="50000"/></a:srgbClr></a:outerShdw>')
-    out = {"t": "image", "flipH": 1, "crop": crops[2]}
-    assert _shadow_of(ctx, sh, out)["ang"] == 45.0      # 180 - 135
-    cut = {"t": "image", "flipH": 1, "crop": crops[1]}
-    assert _shadow_of(ctx, sh, cut)["ang"] == 135.0     # drawn on the box
+    for c in crops[1:3]:
+        cut = {"t": "image", "flipH": 1, "crop": c}
+        assert _shadow_of(ctx, sh, cut)["ang"] == 45.0      # 180 - 135
+    oval = {"t": "image", "flipH": 1, "crop": crops[6]}
+    assert _shadow_of(ctx, sh, oval)["ang"] == 135.0        # drawn on the box
 
 
 def test_a_clip_s_shadow_leaves():

@@ -182,7 +182,7 @@ def test_from_a_template_and_a_quick_note_have_their_doors():
     assert "if(jnQuickNow) jnQuickNow.commit(true);" in lift_fn(deck, "jnFlush")
     # a key on a button of the note being taken is the note's, not the
     # page's (Esc went back to Notes and left the note open)
-    assert "||t.closest('.jn-ed')) return;" in lift_fn(deck, "jnPageKey")
+    assert "if(t.closest('.jn-ed')||(" in lift_fn(deck, "jnPageKey")
     # a door's pop-up shuts once what a press in it opened is open
     assert "jnFoldShut(t);" in lift_fn(deck, "jnDaysBoot")
     assert "jnFoldShut(b);" in lift_fn(deck, "jnTypesBoot")

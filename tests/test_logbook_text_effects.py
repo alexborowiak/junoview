@@ -73,9 +73,20 @@ def test_where_word_has_them_in_a_run():
     # the spacing before the size, the effects last of all
     assert rpr.index("dxFxSpacing(f.tfx") < rpr.index("<w:sz w:val=")
     assert rpr.index("<w:vertAlign") < rpr.index("x+=dxFxRun(f.tfx);")
-    # a heading's words are a heading's size
+    # a heading's words are a heading's size, and one with a size of its own
+    # is so many times that: every style is as big in Word as on the page
     assert "cx.szk=dxStSize(p.st);" in DECK
-    assert lift_var(DECK, "DX_ST_SZ").count(":") == 6
+    assert "Math.round(base*(cx.szk||1)*f.em*2)" in rpr
+    said = dict(re.findall(r"(\w+):([\d.]+)", lift_var(DECK, "DX_ST_SZ")))
+    drawn = {}
+    for names, rule in re.findall(
+            r"^((?:\.an-p\[data-st=\w+\],?)+)\{([^}]*)\}", assets.deck_css(),
+            re.M):
+        size = re.search(r"font-size:([\d.]+)em", rule)
+        for name in re.findall(r"=(\w+)", names) if size else []:
+            drawn[name] = float(size.group(1))
+    assert len(drawn) > 10
+    assert {k: float(v) for k, v in said.items()} == drawn
     # a reader without them is told it may read past them, and Word is given
     # a file of the kind that has its Text Effects
     assert 'mc:Ignorable="w14"' in DECK

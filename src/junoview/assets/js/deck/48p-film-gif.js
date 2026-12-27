@@ -244,12 +244,13 @@
         var src=picSrc(a,s);
         if(!src||out[src]) return;
         out[src]=null;
-        /* one after another: each fills the memory it needs */
-        line=line.then(function(){
+        /* one after another: each fills the memory it needs. In the colours
+           of the file it is in, whatever is open by then (asNow). */
+        line=line.then(asNow(function(){
           return flmGif(a,s,{wide:Math.max(240,Math.min(860,
             Math.round(1280*(a.w||30)/100))),most:110,
             clear:flmBehind(a,s,i)});
-        }).then(function(b){
+        })).then(function(b){
           if(!b) return;
           var t='';
           for(var j=0;j<b.length;j+=8192)

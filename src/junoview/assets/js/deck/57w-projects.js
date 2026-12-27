@@ -40,10 +40,16 @@
   function projPathNorm(p){
     if(typeof p!=='string') return '';
     var out=[];
+    /* eighty characters at most: a long name keeps its ending, which says
+       what the file is */
+    function cut(s){
+      var m=s.length>80&&/\.[A-Za-z0-9]{1,8}$/.exec(s),e=m?m[0]:'';
+      return s.slice(0,80-e.length)+e;
+    }
     p.replace(/\\/g,'/').split('/').forEach(function(seg){
       var s=seg.replace(/[\u0000-\u001f<>:"|?*]/g,'').trim();
       if(!s||s==='.'||s==='..') return;
-      out.push(deviceSafe(s.slice(0,80)).slice(0,80));
+      out.push(cut(deviceSafe(cut(s))));
     });
     return out.slice(0,12).join('/');
   }
@@ -234,10 +240,18 @@
     (b.files||[]).forEach(function(f){
       if(f.id!==except) taken[f.path.toLowerCase()]=1;});
     (b.dirs||[]).forEach(function(d){taken[d.toLowerCase()]=1;});
-    if(!taken[path.toLowerCase()]) return path;
     var dir=projParent(path),base=projBase(path),e=projExt(base),
       stem=e?base.slice(0,-(e.length+1)):base,k=2,nm;
-    do{nm=projJoin(dir,stem+' '+k+(e?'.'+e:''));k++;}
+    /* the number and the ending fit in the eighty characters a name has
+       (projPathNorm): cut off again, two files would share one path and
+       the record would keep one */
+    function at(n){
+      var end=n+(e?'.'+e:'');
+      return projJoin(dir,stem.slice(0,80-end.length)+end);
+    }
+    if(base.length>80) path=at('');
+    if(!taken[path.toLowerCase()]) return path;
+    do{nm=at(' '+k);k++;}
     while(taken[nm.toLowerCase()]);
     return nm;
   }
@@ -370,7 +384,8 @@
     var fs=(b&&b.files)||[];
     return Promise.all(fs.map(function(f){
       var o={id:f.id,path:f.path,type:f.type};
-      ['size','w','h','text'].forEach(function(k){if(f[k]!=null) o[k]=f[k];});
+      ['size','w','h','text','lbl'].forEach(function(k){
+        if(f[k]!=null) o[k]=f[k];});
       if(f.from) o.from=deep(f.from);
       if(projKindOf(f)!=='image') return Promise.resolve(o);
       return projBlobGet(f.id).then(function(d){if(d) o.data=d;return o;});
@@ -419,6 +434,14 @@
       tracked[o.path]=1;
       if(o.id) oldPath[o.id]=o.path;
     });
+    /* its own file on disk, under a name that differs only in capitals,
+       where the disk takes the two for the same */
+    function recased(f){
+      var was=oldPath[f.id];
+      if(!was||was===f.path||was.toLowerCase()!==f.path.toLowerCase())
+        return Promise.resolve(false);
+      return folderTwo(dh,was,f.path).then(function(two){return !two;});
+    }
     var taken={files:((b&&b.files)||[]).map(function(f){return {id:f.id,path:f.path};}),
       dirs:((b&&b.dirs)||[]).slice()};
     var said=[];
@@ -444,8 +467,9 @@
     }
     /* file `f` written at `path` (`fh`: what is there now) */
     function put(f,path,fh){
-      var go=fh&&stamps[path]?stampOf(fh).then(function(st){
-        if(!st||st===stamps[path]) return true;
+      var had=stamps[path]||(tracked[path]?'':stamps[oldPath[f.id]]);
+      var go=fh&&had?stampOf(fh).then(function(st){
+        if(!st||st===had) return true;
         /* changed on disk since: the disk copy is kept */
         out.stamps[path]=st;done[f.id]=1;
         return fh.getFile().then(function(file){
@@ -473,25 +497,8 @@
       return p.then(function(){
         return projDiskEntry(dh,f.path).then(function(fh){
           if(fh&&!dirty[f.id]) return;
-          if(fh&&!tracked[f.path]){
-            /* a file the project does not know has that name on disk: a
-               name free on disk and in the record */
-            return projDiskFree(taken,f.path,dh,null).then(function(at){
-              var to=at&&at.path;
-              if(!to||to.toLowerCase()===f.path.toLowerCase()){
-                out.skip[f.id]=1;again(f.id);done[f.id]=1;
-                said.push(f.path+' is already in the project’s folder on '
-                  +'disk and was not written over');
-                return;
-              }
-              taken.files.push({id:f.id,path:to});
-              out.moved[f.id]=to;
-              said.push(f.path+' was already on disk, so the project’s file was '
-                +'saved as '+to);
-              return put(f,to,null);
-            });
-          }
-          return put(f,f.path,fh);
+          return (fh&&!tracked[f.path]?recased(f):Promise.resolve(true))
+            .then(function(mine){return place(f,fh,mine);});
         });
       });
     },Promise.resolve()).then(function(){
@@ -511,6 +518,26 @@
       Object.keys(dirty).forEach(function(id){if(!done[id]) again(id);});
       throw e;
     });
+    /* `fh`: the file at its path now; `mine`: it is this very file */
+    function place(f,fh,mine){
+      if(!fh||mine) return put(f,f.path,fh);
+      /* a file the project does not know has that name on disk: a name
+         free on disk and in the record */
+      return projDiskFree(taken,f.path,dh,null).then(function(at){
+        var to=at&&at.path;
+        if(!to||to.toLowerCase()===f.path.toLowerCase()){
+          out.skip[f.id]=1;again(f.id);done[f.id]=1;
+          said.push(f.path+' is already in the project’s folder on '
+            +'disk and was not written over');
+          return;
+        }
+        taken.files.push({id:f.id,path:to});
+        out.moved[f.id]=to;
+        said.push(f.path+' was already on disk, so the project’s file was '
+          +'saved as '+to);
+        return put(f,to,null);
+      });
+    }
     /* the record names the free names taken (once) */
     function follow(){
       var mv=out.moved,ids=Object.keys(mv).filter(function(id){return done[id];});
@@ -2849,6 +2876,12 @@
     var bn=projPicProject();
     return !!(bn&&projFile(bn,id));
   }
+  /* Pictures brought from another file: a tie to a picture file this
+     project does not hold goes. `list`: slides, or objects. */
+  function projPicUntie(list){
+    projEachImage({slides:list},function(a){
+      if(a.pf&&!projPicTieHere(a.pf)) delete a.pf;});
+  }
   /* COPY: the picture of the project onto the clipboard */
   function projPicCopy(bn,id){
     var f=projFile(bn,id);
@@ -3514,7 +3547,14 @@
     var card=pfEl('div','pfp-pop-card');
     card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');
     card.setAttribute('aria-label',name);
-    function close(){if(typeof pnFlush==='function') pnFlush();bg.remove();}
+    /* the page behind may show the picture's notes too: drawn again when
+       they changed in here */
+    var notes0=JSON.stringify(pnTabsOf(bn,pnKeyOf(r)));
+    function close(){
+      pnFlush();bg.remove();
+      if($('#deck-pfile .pn-board')
+         &&JSON.stringify(pnTabsOf(bn,pnKeyOf(r)))!==notes0) albPicDraw();
+    }
     var hd=pfEl('div','pfp-pop-head');
     hd.appendChild(pfEl('span','pfp-pop-t',name));
     hd.appendChild(pfEl('span','deck-spring'));
@@ -3773,7 +3813,8 @@
           function tie(d){
             var k=0;
             projEachImage(d,function(a){
-              if(a.src===r.src&&!a.pf){a.pf=id;delete a.fkey;k++;}});
+              if(a.src!==r.src||(a.pf&&projFile(bn,a.pf))) return;
+              a.pf=id;delete a.fkey;k++;});
             return k;
           }
           if(pres&&pres.name===dn){if(tie(pres)) markDirty();}

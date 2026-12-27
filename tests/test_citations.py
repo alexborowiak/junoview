@@ -106,6 +106,20 @@ def test_bibtex_reads_what_a_slide_needs_and_counts_what_it_cannot():
     assert got["bad"] == 1
 
 
+def test_an_address_keeps_its_tilde():
+    """a ~ is TeX's space in a title, and a letter of a web address"""
+    bib = (r"@misc{a, title = {A home~page}, "
+           r"url = {http://x.org/~smith/a\_b.html}}"
+           "\n"
+           r"@misc{b, title = {B}, url = "
+           r"{http://x.org/\~{}jones/{\textasciitilde}x.html}}")
+    got = _run("var BIB=" + json.dumps(bib) + """;
+      var g=bibParse(BIB).entries;
+      console.log(JSON.stringify({t:g.a.title,a:g.a.url,b:g.b.url}));""")
+    assert got == {"t": "A home page", "a": "http://x.org/~smith/a_b.html",
+                   "b": "http://x.org/~jones/~x.html"}
+
+
 def test_a_reference_reads_as_a_reference():
     got = _run("var BIB=" + json.dumps(BIB) + """;
       var e=bibParse(BIB).entries;

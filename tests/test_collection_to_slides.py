@@ -29,7 +29,8 @@ PART = "js/deck/64b-collection-slides.js"
 
 CPS_FNS = (
     "cpsHash", "cpsPlain", "cpsNoteParts", "cpsTitle", "cpsEmpty", "cpsWant",
-    "cpsById", "cpsWanted", "cpsUnderNotes", "cpsSayOf", "cpsKnownIds", "cpsColSig",
+    "cpsById", "cpsWanted", "cpsUnderNotes", "cpsSayOf", "cpsNotesOf",
+    "cpsKnownIds", "cpsColSig",
     "cpsSlideItem", "cpsShows", "cpsTextHash", "cpsCtSet", "cpsEdited",
     "cpsGeom",
     "cpsPartsOf", "cpsPartsWant", "cpsMetrics", "cpsSection", "cpsCellKind",
@@ -42,7 +43,7 @@ CPS_FNS = (
     # text boxes, shapes and animations onto the slides, and back
     "cpsTransOf", "cpsFurnSlide", "cpsRideGeom", "cpsHostObj",
     "cpsRiderAnnot", "cpsRidersOnto", "cpsAnimSlides", "cpsRiderAnim",
-    "cpsFurnFrom", "cpsPageAr",
+    "cpsFurnFrom", "cpsPageAr", "cpsPicFrom",
 )
 #: what those ask of the collection's parts
 COL_FNS = ("colId", "colRefsOf", "colCellTitle", "colKey", "colIsFurn",
@@ -61,6 +62,7 @@ def _harness() -> str:
     decks = assets.load("js/deck/10-decks.js")
     tools = assets.load("js/deck/64d-presentation-tools.js")
     ann = assets.load("js/deck/15-annotations.js")
+    sel = assets.load("js/deck/25-selecting.js")
     out = [
         "var window={};",
         lift_fn(parts, "partHash"),
@@ -72,6 +74,9 @@ def _harness() -> str:
         "function tokVal(v){return v;}",
         "function defaultLine(){return '#ff6b57';}",
         lift_fn(ann, "animOut"),
+        # where an arrow's ends are drawn needs a page
+        "function tiedEnds(){return [];}",
+        lift_fn(sel, "tieAt"), lift_fn(sel, "retieAfter"),
         lift_var(auto, "AUTO_KINDS"),
         lift_fn(auto, "autoDeckBuild"),
         # the measured half needs a page; the builder's own estimate stands
@@ -167,7 +172,96 @@ console.log(JSON.stringify({a:byCi(d,'a').notes,c:byCi(d,'c').notes,
 """)
     assert out == {"a": "Say this first\n\nwhy it matters",
                    "c": "Only words", "none": "Say this first",
-                   "cs": None}
+                   "cs": out["cs"]}
+    # the slide remembers what it was given, so Update can keep it up
+    assert out["cs"]
+
+
+def test_speaker_notes_are_kept_up_wherever_the_linked_items_go():
+    # a deck whose linked items are slides of their own, or left out, takes
+    # a box's changed speaker notes, and gives an added box its own
+    out = _run(MODEL + """
+var got=['slides','none'].map(function(under){
+  var m=deep(model);m.items[0].say='one';
+  var d=make(m,['a'],{under:under,title:false});
+  d.col.known=['a','a1'];
+  m.items[0].say='one, changed';m.items[1].say='two';
+  var diff=cpsDiff(d,m);
+  cpsApply(d,m,diff,{add:true},build);
+  return [byCi(d,'a').notes,byCi(d,'b').notes,byCi(d,'c').notes||null];
+});
+console.log(JSON.stringify(got));
+""")
+    assert out == [["one, changed", "two", None]] * 2
+
+
+def test_an_arrow_stays_on_its_box_when_the_box_before_it_goes():
+    # an arrow names its box by its place on the slide, which moves up when
+    # the heading over the words is taken away
+    out = _run(MODEL + """
+var d=make(model,['b'],{under:'notes',title:false}),s=byCi(d,'b');
+var at=s.annots.indexOf(box(s,'text'));
+s.annots.push({k:'arrow',x1:1,y1:1,x2:2,y2:2,c1:{i:0},c2:{i:at}});
+var m=deep(model);m.items[1].md='Blocking highs stall the westerlies.';
+cpsApply(d,m,cpsDiff(d,m),{},build);
+var w=s.annots.filter(function(a){return a.k==='arrow';})[0];
+console.log(JSON.stringify({parts:s.annots.map(function(a){
+  return a.cr||a.k;}),c1:w.c1||null,c2:w.c2,
+  words:s.annots.indexOf(box(s,'text'))}));
+""")
+    assert "title" not in out["parts"]
+    assert out["c2"] == {"i": out["words"]}
+    # the end that was on the heading is free
+    assert out["c1"] is None
+
+
+def test_update_offers_a_new_order_when_nothing_else_changed():
+    """The order row is offered ticked when the collection was put in
+    another order since the last update. Slides in an order of your own,
+    with the collection as it was, are up to date."""
+    js = assets.load(PART)
+    out = _run(lift_fn(js, "cpsUpdateAsk") + MODEL + """
+var asked=null,said=[],now=model,cur=0;
+var d=make(model,cpsKnownIds(model,'notes'),{under:'notes',title:false}),
+  pres=d;
+pres.col.name='blocking';pres.col.sig=cpsColSig(model);
+pres.col.known=cpsKnownIds(model,'notes');
+function flushTextEdits(){}
+function stpBareFor(fn){return fn();}
+function colModel(){return now;}
+function colTitleOf(it){return it.id;}
+function slideTitle(){return '';}
+function slideNo(i){return i+1;}
+function markDirty(){}
+function toast(t){said.push(t);}
+function toastActs(t){said.push(t);}
+function askYes(o){asked=['yes'];}
+function askText(o){asked=o.rows.map(function(r){return [r.k,r.value];});}
+function ask(){asked=null;said=[];cpsUpdateAsk();return [asked,said];}
+var out=[ask()];
+pres.slides.reverse();out.push(ask());
+pres.slides.reverse();
+now=deep(model);now.items.reverse();out.push(ask());
+console.log(JSON.stringify(out));
+""")
+    fine = [None, ["Up to date with “blocking”"]]
+    assert out[0] == fine
+    assert out[1] == fine
+    assert out[2] == [[["order", True]], []]
+
+
+def test_a_picture_goes_into_a_collection_as_its_slide_shows_it():
+    out = _run("""
+function picSrc(a){return a.src;}
+var pic={k:'image',src:'data:image/png;base64,whole',x:10,y:10,w:40,h:40,
+  win:{x:0,y:0,w:50,h:100}},deck={slides:[{annots:[pic]}]};
+function srcs(seen){return cpsFromDeck(deck,function(){return {};},seen)
+  .items.map(function(i){return i.src;});}
+console.log(JSON.stringify([srcs(),
+  srcs(new Map([[pic,'data:image/png;base64,part']]))]));
+""")
+    assert out == [["data:image/png;base64,whole"],
+                   ["data:image/png;base64,part"]]
 
 
 def test_it_is_a_deck_part_right_after_collections():

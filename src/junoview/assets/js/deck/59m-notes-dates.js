@@ -169,7 +169,7 @@
     return c;
   }
   /* the notes with no date: under the month or the timeline */
-  function jnDtTray(wrap,B,src,items){
+  function jnDtTray(wrap,B,src,items,can){
     var none=items.filter(function(x){
       return jnDtCan(x.note,src)&&!jnDtOf(x.note,src);});
     var t=jnEl('div','jn-dt-tray');
@@ -178,7 +178,7 @@
     h.appendChild(jnEl('span','jn-sec-n',String(none.length)));
     t.appendChild(h);
     var l=jnEl('div','jn-dt-tray-l');
-    none.forEach(function(x){l.appendChild(jnDtChip(B,x,true));});
+    none.forEach(function(x){l.appendChild(jnDtChip(B,x,can));});
     if(!none.length) l.appendChild(jnEl('p','jn-none-s',src.ro?'':'Every note '
       +'shown has a date.'));
     t.appendChild(l);
@@ -191,9 +191,9 @@
     if(!/^\d{4}-\d\d$/.test(ym)) ym=jnDayToday().slice(0,7);
     var y=+ym.slice(0,4),m=+ym.slice(5,7)-1;
     function go(n){
-      var d=new Date(y,m+n,1);
-      jnPrefSet('dates-month',n===null?jnDayToday().slice(0,7)
-        :d.getFullYear()+'-'+jnPad(d.getMonth()+1));
+      var d=new Date(y,m+n,1),to=d.getFullYear()+'-'+jnPad(d.getMonth()+1);
+      /* (this month is kept as none chosen: next month it is that one) */
+      jnPrefSet('dates-month',n===null||to===jnDayToday().slice(0,7)?'':to);
       jnBoardsDraw();
     }
     top.appendChild(jnEl('span','jn-spring'));
@@ -245,7 +245,7 @@
       g.appendChild(c);
     }
     wrap.appendChild(g);
-    if(!src.ro) jnDtTray(wrap,B,src,items);
+    if(!src.ro) jnDtTray(wrap,B,src,items,!ro);
     /* (design pass 7: by keys as by the pointer, as the Board's Alt+arrows
        move a note: Alt+Left and Alt+Right a day, Alt+Up and Alt+Down a
        week) */
@@ -258,12 +258,10 @@
       var to=jnDayShift(d,k==='ArrowLeft'?-1:k==='ArrowRight'?1:k==='ArrowUp'?-7:7);
       if(to.slice(0,7)!==ym){
         jnPrefSet('dates-month',to.slice(0,7));}
+      /* (every note of the day it goes to is shown, so that the keys stay on
+         it: with nothing under them, Alt+Left is the browser's Back) */
+      B.dtOpenDay=to;
       jnDo(g.page,[jnDtSetOp(g.note,src,to)]);
-      var id=c.dataset.id;
-      setTimeout(function(){
-        var n=B.host.querySelector('.jn-dt-chip[data-id="'+id+'"]');
-        if(n) try{n.focus();}catch(x){}
-      },60);
     });
     if(!src.ro&&!ro) jnDtDrag(B,wrap,src,function(at){
       var c=at.closest&&at.closest('.jn-dt-cell');
@@ -395,7 +393,7 @@
         else jnOpen(r.x.page,r.x.note.id);});
       names.appendChild(nm);
       var lane=jnEl('div','jn-dt-lane');
-      var bar=jnEl('div','jn-dt-bar'+(ro?'':' can'));
+      var can=!ro&&!src.ro,bar=jnEl('div','jn-dt-bar'+(can?' can':''));
       bar.dataset.id=r.x.note.id;bar.dataset.page=r.x.page;
       bar.dataset.a=r.a;bar.dataset.b=r.b;
       jnPaint(bar,r.x.note.color||(src.type&&src.type.color)||'');
@@ -405,10 +403,11 @@
       bar.tabIndex=0;bar.setAttribute('role','button');
       bar.title=jnName(r.x.note)+': '+jnDayTitle(r.a,true)
         +(r.b!==r.a?' to '+jnDayTitle(r.b,true):'')
-        +(ro?'':'. Drag the bar to move the dates'+(to?', or an end of the bar '
+        +(!can?': press to open the note'
+          :'. Drag the bar to move the dates'+(to?', or an end of the bar '
           +'to change that date':'')+' (Alt+Left and Alt+Right'
           +(to?'; with Shift, the end':'')+')');
-      if(!ro&&to){
+      if(can&&to){
         bar.appendChild(jnEl('span','jn-dt-end l'));
         bar.appendChild(jnEl('span','jn-dt-end r'));
       }
@@ -423,7 +422,7 @@
     sc.appendChild(track);
     box.appendChild(names);box.appendChild(sc);
     wrap.appendChild(box);
-    if(!src.ro) jnDtTray(wrap,B,src,items);
+    if(!src.ro) jnDtTray(wrap,B,src,items,!ro);
     /* the day it was scrolled to (a drag redraws it: it stays where it
        was), else today a third of the way in */
     setTimeout(function(){
@@ -441,6 +440,14 @@
         B.dtLeft=jnDayShift(lo,Math.round(sc.scrollLeft/ppd));});
     },0);
     if(!ro&&!src.ro) jnDtLineDrag(B,wrap,track,src,to,ppd,lo);
+    /* a press on a bar that is not moved opens its note (one that can be
+       moved opens it as the press ends, below) */
+    else track.addEventListener('click',function(e){
+      var bar=jnDtUnder(e).closest('.jn-dt-bar');
+      if(!bar) return;
+      if(typeof jnOpenBest==='function') jnOpenBest(bar.dataset.page,bar.dataset.id);
+      else jnOpen(bar.dataset.page,bar.dataset.id);
+    });
     /* (design pass 7: a bar by keys -- Enter opens its note; Alt+Left and
        Alt+Right move both its dates a day, with Shift its end alone) */
     track.addEventListener('keydown',function(e){
@@ -448,7 +455,7 @@
       if(!bar) return;
       var g=jnFind(bar.dataset.id,bar.dataset.page);
       if(!g) return;
-      if(e.key==='Enter'&&!e.altKey){
+      if((e.key==='Enter'||e.key===' ')&&!e.altKey){
         e.preventDefault();e.stopPropagation();
         if(typeof jnOpenBest==='function') jnOpenBest(g.page,g.note.id);
         else jnOpen(g.page,g.note.id);
@@ -464,12 +471,13 @@
         jnDo(g.page,[jnDtSetOp(g.note,src,undefined,to,b)]);
       } else jnDo(g.page,[jnDtSetOp(g.note,src,jnDayShift(a,n),to,
         jnDtEnd(g.note,to)?jnDayShift(b,n):undefined)]);
-      var id=bar.dataset.id;
-      setTimeout(function(){
-        var x=B.host.querySelector('.jn-dt-bar[data-id="'+id+'"]');
-        if(x) try{x.focus({preventScroll:true});}catch(y){}
-      },60);
     });
+  }
+  /* what a press on the timeline is on: the line of today is over the bars,
+     and a press on it is on the bar under it */
+  function jnDtUnder(e){
+    return e.target.classList.contains('jn-dt-now')
+      &&document.elementsFromPoint(e.clientX,e.clientY)[1]||e.target;
   }
   /* a bar moved or stretched, or a note from the tray put on the timeline.
      A note with no end is moved without getting one; one put there with an
@@ -477,10 +485,7 @@
   function jnDtLineDrag(B,wrap,track,src,to,ppd,lo){
     wrap.addEventListener('pointerdown',function(e){
       if(e.button!==0) return;
-      /* (the line of today is over the bars: the bar under it) */
-      var t=e.target.classList.contains('jn-dt-now')
-        &&document.elementsFromPoint(e.clientX,e.clientY)[1]||e.target;
-      var bar=t.closest('.jn-dt-bar.can'),chip=t.closest('.jn-dt-chip.can');
+      var t=jnDtUnder(e),bar=t.closest('.jn-dt-bar.can'),chip=t.closest('.jn-dt-chip.can');
       if(!bar&&!chip) return;
       var el=bar||chip,x0=e.clientX,y0=e.clientY,on=false,ghost=null,
         how=bar?(t.classList.contains('l')?'l':t.classList.contains('r')

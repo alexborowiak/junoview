@@ -11,8 +11,8 @@ export slide by slide, these must be kept:
   inherit the box's first run's colour);
 - no frame and pale fill, which the editor puts on a new text box, on
   imported ones over the pictures under them;
-- a picture's crop (the visible box is grown back to the whole picture,
-  not masked again);
+- a picture's crop (PowerPoint's box is the part you see, a window onto
+  the picture);
 - a table's style (Medium Style 2: the accent header, white bold words,
   banded rows, white rules);
 - PowerPoint's insets, single line spacing (1.2 of the type), tab stops,
@@ -28,12 +28,13 @@ from __future__ import annotations
 
 import io
 import zipfile
+from xml.etree import ElementTree as ET
 
 import pytest
 
 import pptx_fixture as fx
 from junoview import assets
-from junoview.notebook.pptx_read import read_pptx
+from junoview.notebook.pptx_read import _mod_color, read_pptx
 from test_pptx_import import _to_pres
 
 THEME = (
@@ -356,21 +357,20 @@ def test_autofit_spacing_margins_and_blank_lines(got, pr):
     assert a["html"].endswith('Last one<br><br></p>')
 
 
-def test_a_cropped_picture_grows_back_to_its_whole(got, pr):
+def test_a_cropped_picture_is_a_window_onto_it(got, pr):
     it = _item(got, "Picture 5")
     assert it["crop"]["r"] == pytest.approx(27.37, abs=0.01)
     a = _annot(pr, "Picture 5")
-    # the deck's box is the whole picture, the crop a mask on it, so the
-    # visible part sits exactly where PowerPoint's box was
-    assert a["x"] == pytest.approx(it["x"], abs=1e-6)
-    assert a["w"] * (1 - 0.27368) == pytest.approx(it["w"], abs=1e-3)
-    assert a["crop"]["r"] == pytest.approx(27.37, abs=0.01)
+    # the box is PowerPoint's, and shows the part its crop leaves
+    assert [a[f] for f in "xywh"] == [it[f] for f in "xywh"]
+    assert a["win"]["w"] == pytest.approx(100 - 27.37, abs=0.01)
+    assert a["win"]["x"] == 0 and "crop" not in a
 
 
 def test_the_table_wears_its_style(got, pr):
     t = _item(got, "Table 3")
-    assert t["fills"] == [["#4f81bd", "#4f81bd"], ["#b9cde5", "#b9cde5"],
-                          ["#dce6f2", "#dce6f2"]]
+    assert t["fills"] == [["#4f81bd", "#4f81bd"], ["#d0d8e8", "#d0d8e8"],
+                          ["#e9edf4", "#e9edf4"]]
     assert t["inks"][0] == ["#ffffff", "#ffffff"]
     assert t["bolds"][0] == [1, 1] and t["bolds"][1] == [0, 0]
     assert t["line"] == "#ffffff"
@@ -398,6 +398,21 @@ def test_a_line_something_covers_keeps_its_place(pr):
          "sizePct": 2}]}]}
     line = _to_pres(spec)["pr"]["slides"][0]["annots"][0]
     assert "zk" not in line
+
+
+@pytest.mark.parametrize("colour, changes, drawn", [
+    # the outline of a new shape, the two bands of a new table and the
+    # picker's "lighter 60%", as PowerPoint draws them
+    ("#5b9bd5", {"shade": 50000}, "#41719c"),
+    ("#4472c4", {"tint": 40000}, "#cfd5ea"),
+    ("#4472c4", {"tint": 20000}, "#e9ebf5"),
+    ("#e97132", {"lumMod": 40000, "lumOff": 60000}, "#f6c6ad"),
+])
+def test_a_shade_of_a_theme_colour_is_powerpoints(colour, changes, drawn):
+    ch = ET.Element("schemeClr")
+    for name, much in changes.items():
+        ET.SubElement(ch, name, val=str(much))
+    assert _mod_color(colour, ch) == drawn
 
 
 def test_the_renderer_draws_each_new_field():

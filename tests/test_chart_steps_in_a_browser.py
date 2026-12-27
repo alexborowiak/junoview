@@ -87,7 +87,9 @@ def _ends(pg, n, area="#deck-stage"):
     """Of each object on the slide shown in `area`, how many dots are another
     colour in the first moment of its change than at rest before it, and in
     the last than at rest after it. `n` of them change, each on a click of
-    its own and for four seconds."""
+    its own and for four seconds. A dot counts with the eight round it:
+    edges are smoothed one way in a drawing and another at rest, and how
+    differs from one system to the next."""
     def shot():
         return base64.b64encode(pg.screenshot()).decode()
 
@@ -103,9 +105,14 @@ def _ends(pg, n, area="#deck-stage"):
             area+' .an-item[data-idx]')].map(e=>{
             const r=e.getBoundingClientRect(),q=[Math.floor(r.x-6),
               Math.floor(r.y-6),Math.ceil(r.width+12),Math.ceil(r.height+12)];
-            const [u,v]=got.map(c=>c.getImageData(...q).data);let n=0;
-            for(let i=0;i<u.length;i+=4) if(Math.abs(u[i]-v[i])
-              +Math.abs(u[i+1]-v[i+1])+Math.abs(u[i+2]-v[i+2])>40) n++;
+            const [u,v]=got.map(c=>c.getImageData(...q).data),[,,w,h]=q;
+            const by=(x,y,c)=>{let s=0;
+              for(let j=y-1;j<y+2;j++) for(let i=x-1;i<x+2;i++)
+                s+=u[(j*w+i)*4+c]-v[(j*w+i)*4+c];
+              return Math.abs(s/9);};
+            let n=0;
+            for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++)
+              if(by(x,y,0)+by(x,y,1)+by(x,y,2)>80) n++;
             return n;});}""", [a, b, area])
 
     def at(ms, changing):
@@ -748,7 +755,9 @@ def test_a_run_that_ends_while_numbers_are_typed(open_deck):
     take(pg, "turn")
     code(pg)
     type_code(pg, SLOW, wait=False)
-    # the chart's own are let be, and go in when they are applied
+    # the chart's own are let be, and go in when they are applied. (The
+    # steps just picked may still be playing: the chart itself is put back)
+    press(pg, "chs-0")
     _grid(pg)
     _put(pg, "25", "40")
     done(pg)

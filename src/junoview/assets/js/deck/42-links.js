@@ -549,6 +549,16 @@
     }finally{lnkFollowing=false;}
     lnkAlignSoon(starts);
   }
+  /* The same for one object that need not be the selection, nor on the
+     slide in front of you: the caller repaints and makes the step. */
+  function lnkFollowOne(si,a){
+    if(!a||!pres.slides[si]) return;
+    if(a.cmp&&a.cinst&&cmpStore()[a.cmp]) cmpPush(a.cmp,si,a.cinst,true);
+    var starts=lnkCloneMates(a);
+    if(lnkOnALink(a)) starts.push({si:si,a:a,
+      i:(pres.slides[si].annots||[]).indexOf(a)});
+    if(starts.length) lnkPushFrom(lnkScan(),starts,null);
+  }
   /* The edges that hang on what is drawn. A commit reaches here before the
      slide is drawn again, so a box that A+ just made taller was measured at
      its old height. These are carried once more when the drawing is done,

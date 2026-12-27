@@ -282,7 +282,8 @@ function look(n){return {open:n.bd.classList.contains('mdopen'),
 
 def test_find_opens_a_clamped_note_and_closes_it_again():
     got = _run(FIND_NOTE + _app("findGo", "findPieces", "findTurn",
-                                "findUnfoldSec", "findRestore", "mdSetOpen")
+                                "findUnfoldSec", "findRestore", "mdSetOpen",
+                                "findInTree")
                + r"""
 var out={};
 /* a long note not measured yet: decided, then opened */

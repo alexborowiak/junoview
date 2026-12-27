@@ -259,13 +259,14 @@
       el.src=src;
     });
   }
-  function placeMedia(key,info,kind,name){
-    var s=pres.slides[cur]; if(!s) return;
-    var l=stage.querySelector('.annot-layer');
-    var lr=l?l.getBoundingClientRect():null;
+  /* `ask`: the slide it was asked for (45 placeAsk), else the one on
+     screen. Returns the clip placed, null with nowhere to put it. */
+  function placeMedia(key,info,kind,name,ask){
+    var s=placeSlide(ask); if(!s) return null;
+    var here=s===pres.slides[cur],pg=pageOf(s).mm;
+    var l=here?stage.querySelector('.annot-layer'):null;
     var w=40,h=(kind==='audio')?10:22.5;
-    if(kind!=='audio'&&info.w&&info.h&&lr&&lr.height)
-      h=w*(lr.width/lr.height)*(info.h/info.w);
+    if(kind!=='audio'&&info.w&&info.h) h=w*(pg[0]/pg[1])*(info.h/info.w);
     h=Math.max(6,Math.min(86,h));
     var a={k:'video',x:Math.max(2,50-w/2),y:Math.max(2,50-h/2),w:w,h:h,
       vkey:key};
@@ -275,7 +276,7 @@
     if(name) a.name=String(name).replace(/\.[A-Za-z0-9]+$/,'');
     s.annots=s.annots||[];
     /* in an empty panel, as a picture is; else clear of what is there */
-    var p=isLogbook()?null:panelWaiting('picture'),
+    var p=isLogbook()?null:panelWaiting('picture',s),
       i=p?s.annots.indexOf(p):-1;
     if(i>=0&&(kind==='audio'||!info.w)) i=-1;
     if(i>=0){
@@ -285,12 +286,14 @@
       panelInto(a,p);
       s.annots[i]=a;
     } else {
-      var at=freeSpot(a.x,a.y,w,h);a.x=at.x;a.y=at.y;
+      var at=here?freeSpot(a.x,a.y,w,h):a;a.x=at.x;a.y=at.y;
       s.annots.push(a);i=s.annots.length-1;
     }
     markDirty();
+    if(!here){renderFilm();return a;}
     setTool('select');
     if(l){renderAnnots(l,s);selectAnnot(l,i);}
+    return a;
   }
   /* a file from the Insert button, a drop, or the pptx importer */
   function placeMediaFile(file){
@@ -301,14 +304,15 @@
         +'the '+(MEDIA_CAP/1048576)+' MB limit for a clip',6000);
       return true;
     }
+    var ask=placeAsk();
     toast('Reading '+(file.name||'the clip')+'…');
     readAsDataURL(file).then(function(src){
       return mediaProbe(src,kind).then(function(info){
         var key=mediaKeyNew();
         mediaPut(key,{src:src,mime:String(file.type||''),
           name:String(file.name||'')});
-        placeMedia(key,info,kind,file.name);
-        toast('Placed'+(info.dur?' — '+mediaClock(info.dur):'')
+        placeSaid(ask,placeMedia(key,info,kind,file.name,ask),'The clip',
+          'Placed'+(info.dur?' — '+mediaClock(info.dur):'')
           +(file.size>MEDIA_WARN
             ?'. At '+Math.round(file.size/1048576)+' MB this clip will '
               +'make the saved file large':''),

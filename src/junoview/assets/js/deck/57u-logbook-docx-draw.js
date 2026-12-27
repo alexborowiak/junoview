@@ -13,8 +13,12 @@
          section's first layout (lbDocxSettleAll).
        - A shape or text box drawn in Word (wps:wsp) becomes the editor's
          own: a rectangle, an ellipse and the other preset outlines as a
-         shape with its fill and line, a straight line or connector as a
-         line, a text box as a text box with its words, fill and wrap.
+         shape with its fill and line, a line or connector as a line, one
+         drawn by hand as a drawing or a shape with its outline, a text box
+         as a text box with its words, fill and wrap (57u2 reads how each
+         of them looks).
+       - A group, or a drawing canvas, is each thing in it, where it is in
+         the group, held together as the editor's own groups are (dxuGroup).
        - A chart becomes a native chart from the numbers Word keeps with it
          (57j3-logbook-charts.js).
        - An equation (Office Math, m:oMath) becomes LaTeX between $ signs
@@ -24,8 +28,8 @@
          Greek letters and operators by name.
        - A US Letter page comes in as Letter; any other size as the nearest
          of A4 and Letter, said in the question.
-     Still listed as left out: a group of shapes, SmartArt, old-style VML
-     drawings, a picture in a format a browser cannot show. */
+     Still listed as left out: SmartArt, old-style VML drawings, a picture
+     in a format a browser cannot show. */
   var DXU_WP='http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing';
   var DXU_A='http://schemas.openxmlformats.org/drawingml/2006/main';
   var DXU_WPS='http://schemas.microsoft.com/office/word/2010/wordprocessingShape';
@@ -61,12 +65,56 @@
       w:land?best[2]:best[1],h:land?best[1]:best[2],
       label:(best[0]==='lt'?'Letter':'A4')+(land?' landscape':' portrait')};
   }
-  /* a colour Word names (srgbClr, or a scheme colour it cannot resolve
-     here, which is left to the editor's own) */
-  function dxuColour(el){
-    var c=el&&dxuNs(el,DXU_A,'srgbClr')[0];
-    var v=c?String(c.getAttribute('val')||''):'';
-    return /^[0-9a-f]{6}$/i.test(v)?'#'+v.toLowerCase():'';
+  /* A colour Word names: its own, one of a few by name, or the theme's
+     (`theme` is dxiFxTheme's), lighter or darker as its gallery says one.
+     '' for none. */
+  var DXU_NAMED={black:'#000000',white:'#ffffff',red:'#ff0000',
+    green:'#008000',blue:'#0000ff',yellow:'#ffff00',orange:'#ffa500',
+    purple:'#800080',gray:'#808080'};
+  function dxuColour(el,theme){
+    var k=dxuNs(el,DXU_A,'*').filter(function(q){
+      return /^(srgb|scheme|sys|prst)Clr$/.test(q.localName);})[0];
+    if(!k) return '';
+    var n=k.localName,
+      v=String(k.getAttribute(n==='sysClr'?'lastClr':'val')||''),
+      c=n==='schemeClr'?(theme||{})[DXI_FX_SCH[v]||v]
+        :n==='prstClr'?DXU_NAMED[v]
+        :/^[0-9a-f]{6}$/i.test(v)?'#'+v.toLowerCase():'';
+    return c?dxuShade(c,function(m){
+      var q=dxuKid(k,DXU_A,m);
+      return q?(+q.getAttribute('val')||0)/100000:null;}):'';
+  }
+  /* A theme's colour lighter or darker, as Office works one out: lumMod and
+     lumOff change its lightness and leave its hue as strong, tint and shade
+     mix white and black into the light itself. change(name) is how much of
+     one, or null. */
+  function dxuShade(c,change){
+    var v=(rgbOf(c)||[0,0,0]).map(function(q){return q/255;}),
+      lm=change('lumMod'),lo=change('lumOff'),
+      ti=change('tint'),sh=change('shade');
+    if(lm!=null||lo!=null){
+      var l=(Math.max.apply(null,v)+Math.min.apply(null,v))/2,
+        to=Math.max(0,Math.min(1,l*(lm==null?1:lm)+(lo||0))),
+        room=1-Math.abs(2*l-1),k=room?(1-Math.abs(2*to-1))/room:0;
+      v=v.map(function(q){return to+(q-l)*k;});
+    }
+    if(ti!=null||sh!=null) v=v.map(function(q){
+      q=q<=0.04045?q/12.92:Math.pow((q+0.055)/1.055,2.4);
+      if(ti!=null) q=q*ti+1-ti;
+      if(sh!=null) q*=sh;
+      return q<=0.0031308?q*12.92:1.055*Math.pow(q,1/2.4)-0.055;});
+    return tblHex(v.map(function(q){return q*255;}));
+  }
+  /* how solid that colour is, 0 to 1 */
+  function dxuSolid(el){
+    var q=dxuNs(el,DXU_A,'alpha')[0];
+    return q?Math.max(0,Math.min(1,(+q.getAttribute('val')||0)/100000)):1;
+  }
+  /* the widths of the theme's three lines (EMU), for a shape that wears one */
+  function dxuThemeLines(z){
+    var th=dxiXml(z,'word/theme/theme1.xml');
+    return dxuKids(th&&dxuNs(th.documentElement,DXU_A,'lnStyleLst')[0],'ln')
+      .map(function(l){return +l.getAttribute('w')||0;});
   }
   /* ---- where a floating thing is: Word's anchor, read ------------------- */
   /* frames in mm: [start, end] of what an offset or alignment is from */
@@ -119,15 +167,22 @@
     return w;
   }
   /* a floating thing's box and wrap, on its section's first page for
-     now, and where its paragraph will put it (lbDxPend) */
+     now, and where its paragraph will put it (lbDxPend). `cx.at` is the
+     group it is in, and where in that: the group is what is placed. A
+     group in line with the words has no anchor, and is a floating thing
+     on its paragraph with the words above and below it. */
   function dxuPlace(a,anchor,wmm,hmm,cx){
-    var H=dxuPos(anchor,true,wmm,cx),V=dxuPos(anchor,false,hmm,cx);
-    var x=Math.max(0,Math.min(cx.pw-Math.min(wmm,cx.pw),H.mm));
-    var y=V.para?((cx.lbm&&cx.lbm.t)||25.4)+(V.off||0):V.mm;
-    y=Math.max(0,Math.min(cx.ph-Math.min(hmm,cx.ph),y));
+    var g=cx.at||{x:0,y:0,w:wmm,h:hmm,al:cx.al},m=cx.lbm||{},
+      l=m.l||25.4,r=cx.pw-(m.r||25.4)-g.w;
+    var H=anchor?dxuPos(anchor,true,g.w,cx)
+        :{mm:g.al==='c'?(l+r)/2:g.al==='r'?r:l},
+      V=anchor?dxuPos(anchor,false,g.h,cx):{para:true,off:0};
+    var x=Math.max(0,Math.min(cx.pw-Math.min(g.w,cx.pw),H.mm))+g.x;
+    var y=V.para?(m.t||25.4)+(V.off||0):V.mm;
+    y=Math.max(0,Math.min(cx.ph-Math.min(g.h,cx.ph),y))+g.y;
     a.x=Math.round(x/cx.pw*100*1000)/1000;
     a.y=Math.round(y/cx.ph*100*1000)/1000;
-    var w=dxuWrap(anchor);
+    var w=anchor?dxuWrap(anchor):{wrap:'tb'};
     a.wrap=w.wrap;
     if(w.wside) a.wside=w.wside;
     /* until it is on its page it moves no words: the page it belongs on
@@ -135,11 +190,103 @@
        wrapping words on the first page would have pushed that paragraph
        down (lbDxPlace gives the wrap back) */
     if(cx.pend){
-      cx.pend.push({oid:a.oid,sec:cx.sec(),pi:cx.pi(),v:V,hmm:hmm,
+      cx.pend.push({oid:a.oid,sec:cx.sec(),pi:cx.pi(),v:V,hmm:g.h,dy:g.y,y:a.y,
         wrap:w.wrap,wside:w.wside||''});
       a.wrap='front';delete a.wside;
     }
     return a;
+  }
+  /* ---- a group, or a drawing canvas -------------------------------------- */
+  /* What it holds: each shape, picture and chart with its box in millimetres
+     from the group's corner. A group has its own units inside, its own turn
+     and mirroring, and may hold groups; what those make of a thing's own
+     turn and mirroring is written into its xfrm, where the readers of a
+     shape and of a picture look. */
+  function dxuGroup(g,wmm,hmm){
+    var out=[];
+    function num(el,k){return (el&&+el.getAttribute(k))||0;}
+    function box(xf){
+      var o=dxuKid(xf,DXU_A,'off'),e=dxuKid(xf,DXU_A,'ext'),
+        co=dxuKid(xf,DXU_A,'chOff'),ce=dxuKid(xf,DXU_A,'chExt');
+      return {x:num(o,'x'),y:num(o,'y'),w:num(e,'cx'),h:num(e,'cy'),
+        rot:num(xf,'rot')/60000,fh:xf.getAttribute('flipH')==='1',
+        fv:xf.getAttribute('flipV')==='1',cx:num(co,'x'),cy:num(co,'y'),
+        cw:num(ce,'cx'),ch:num(ce,'cy')};
+    }
+    /* the whole of it is as big as the drawing says; a canvas has no units
+       of its own */
+    var xf0=g.localName==='wgp'&&g.getElementsByTagNameNS('*','xfrm')[0],
+      all=xf0?box(xf0):{rot:0,fh:false,fv:false,cx:0,cy:0,
+        cw:wmm*DX_EMU_MM,ch:hmm*DX_EMU_MM};
+    all.x=all.y=0;all.w=wmm;all.h=hmm;
+    /* a thing of the group G, as what holds G sees it */
+    function seen(b,G){
+      var sx=G.cw?G.w/G.cw:1,sy=G.ch?G.h/G.ch:1,w=b.w*sx,h=b.h*sy,
+        mx=(b.x-G.cx)*sx+(w-G.w)/2,my=(b.y-G.cy)*sy+(h-G.h)/2,
+        t=G.rot*Math.PI/180,rot=b.rot;
+      if(G.fh){mx=-mx;rot=-rot;}
+      if(G.fv){my=-my;rot=-rot;}
+      return {x:G.x+(G.w-w)/2+mx*Math.cos(t)-my*Math.sin(t),
+        y:G.y+(G.h-h)/2+mx*Math.sin(t)+my*Math.cos(t),
+        w:w,h:h,rot:rot+G.rot,fh:b.fh!==G.fh,fv:b.fv!==G.fv};
+    }
+    (function walk(g,held){
+      Array.prototype.forEach.call(g.childNodes,function(el){
+        var n=el.localName,grp=n==='grpSp'||n==='wgp';
+        if(!grp&&!/^(wsp|pic|graphicFrame)$/.test(n)) return;
+        var xf=el.getElementsByTagNameNS('*','xfrm')[0];
+        if(!xf) return;
+        var b=box(xf);
+        if(grp){walk(el,[b].concat(held));return;}
+        held.forEach(function(G){b=seen(b,G);});
+        xf.setAttribute('rot',Math.round(((b.rot%360+360)%360)*60000));
+        xf.setAttribute('flipH',b.fh?'1':'0');
+        xf.setAttribute('flipV',b.fv?'1':'0');
+        out.push({el:el,x:b.x,y:b.y,w:b.w,h:b.h});
+      });
+    })(g,[all]);
+    return out;
+  }
+  /* ---- a picture as Word shows it ---------------------------------------- */
+  /* Its turn, mirroring and crop, and a frame it is stretched to. A phone's
+     photo has a note of which way up it is, which a browser follows and
+     Word does not (45-images.js): when Word turns its frame by the same
+     turn, the photo keeps its note and its frame lies straight, else the
+     note goes. Returns the picture's bytes. */
+  function dxuPicture(a,el,bytes,cx){
+    var A=DXU_A,sp=dxuNs(el,'http://schemas.openxmlformats.org/drawingml/'
+        +'2006/picture','spPr')[0],xf=sp&&dxuKid(sp,A,'xfrm'),
+      sr=dxuNs(el,A,'srcRect')[0],c={},cut=false,note=exifNote(bytes);
+    var rot=(((xf&&+xf.getAttribute('rot')||0)/60000)%360+360)%360,
+      fh=!!xf&&xf.getAttribute('flipH')==='1',
+      fv=!!xf&&xf.getAttribute('flipV')==='1',turn=0;
+    ['l','t','r','b'].forEach(function(k){
+      c[k]=(sr&&+sr.getAttribute(k)||0)/1000;if(c[k]) cut=true;});
+    if(note&&note.v>1){
+      turn={3:180,6:90,8:270}[note.v]||0;
+      if(turn&&!fh&&!fv&&Math.round(rot)===turn){
+        rot=0;
+        var to={90:'trbl',180:'rblt',270:'bltr'}[turn],c0=c;
+        c={};
+        'ltrb'.split('').forEach(function(k,i){c[to.charAt(i)]=c0[k];});
+        if(turn!==180){
+          var w=a.h*cx.ph/cx.pw,h=a.w*cx.pw/cx.ph;
+          /* (one in line stays at the start of its line) */
+          if(a.wrap!=='inline'){a.x+=(a.w-w)/2;a.y+=(a.h-h)/2;}
+          a.w=w;a.h=h;
+        }
+      } else bytes=exifPlain(bytes);
+    }
+    if(rot) a.rot=Math.round(rot*100)/100;
+    if(fh) a.flipH=1;
+    if(fv) a.flipV=1;
+    dxuPicLook(a,sp,dxuNs(el,A,'blip')[0],cx);
+    if(cut) pptCropped(a,c);
+    else {
+      var d=picSizeIn(bytes),k=d[1]?d[0]/d[1]/(a.w*cx.pw/(a.h*cx.ph)):1;
+      if(Math.abs(k-1)>0.015) a.stretch=1;
+    }
+    return bytes;
   }
   /* ---- a shape or text box Word drew ------------------------------------ */
   /* Word's shapes are PowerPoint's presets, and so are the editor's
@@ -151,95 +298,278 @@
       if(m) out[String(g.getAttribute('name')||'')]=+m[1];});
     return out;
   }
-  /* a line's width in the editor's units (720 is a page's height) */
-  function dxuSw(ln,cx){
-    var w=ln?+ln.getAttribute('w')||0:0;
+  /* a line's width in the editor's units (720 is a page's height), or
+     `def` (EMU) where it says none */
+  function dxuSw(ln,cx,def){
+    var w=(ln&&+ln.getAttribute('w'))||def||0;
     var pt=w?w/12700:0.75;
     return Math.max(0.5,Math.round(pt/(cx.ph/25.4*72)*SW_REF_H*10)/10);
   }
+  /* How a box holds its words: the room round them, where they stand, and
+     its height, unless it grows with them */
+  function dxuBody(a,bp,cx){
+    a.ins=[['lIns',91440],['tIns',45720],['rIns',91440],['bIns',45720]]
+      .map(function(q){
+        var v=bp&&bp.getAttribute(q[0]);
+        v=v==null||v===''?q[1]:+v||0;
+        return Math.round(v/DX_EMU_MM/cx.ph*1e5)/1e3;});
+    if(bp&&bp.getAttribute('wrap')==='none') a.nowrap=1;
+    if(!(bp&&dxuKid(bp,DXU_A,'spAutoFit'))) a.fh=a.h;
+    delete a.h;
+    var va={ctr:'m',b:'b'}[(bp&&bp.getAttribute('anchor'))||''];
+    if(va&&a.fh) a.va=va;
+  }
+  /* Pictures in a text box: an editor's box holds only words, so each
+     stands on the box where its line was, and the words under it start as
+     far down as it is tall. The line below one that is its caption becomes a
+     real caption and leaves the words. `ps` are the box's paragraphs,
+     `inside` [{im, i: the paragraphs above it, al: its line's side}]. */
+  function dxuInBox(a,ps,inside,anchor,wmm,hmm,cx){
+    var out=[],pt=25.4/72,held=cx.at||{x:0,y:0,w:wmm,h:hmm},was=cx.at,
+      room=a.ins.map(function(v){return v/100*cx.ph;}),
+      wide=wmm-room[0]-room[2],gap=(a.paft||0)*cx.base*pt,
+      y=room[1],n=0,gone=0;
+    function pc(mm){return Math.round(mm/cx.ph*1e5)/1e3;}
+    /* a paragraph of words, about */
+    function tall(p){
+      return Math.max(1,Math.ceil(paraPlain(p.h).length*cx.base*pt/2/wide))
+        *(a.lh||1.35)*cx.base*pt+(p.sb||0)*pt+(p.sa!=null?p.sa*pt:gap);
+    }
+    function put(o,x,w,h){
+      cx.at={x:held.x+x,y:held.y+y,w:held.w,h:held.h,al:held.al};
+      out.push(dxuPlace(o,anchor,w,h,cx));
+    }
+    inside.forEach(function(q){
+      var im=q.im,w=im.w/100*cx.pw,h=im.h/100*cx.ph,i=q.i-gone,cap;
+      for(;n<i;n++) y+=tall(ps[n]);
+      put(im,room[0]+(q.al==='c'?(wide-w)/2:q.al==='r'?wide-w:0),w,h);
+      y+=h;
+      if(ps[i]&&ps[i].cpt&&(cap=dxiCaption(im,ps[i]))){
+        ps.splice(i,1);gone++;
+        cap.oid=im.oid+'c';
+        cap.w=Math.round(wide/cx.pw*1e5)/1e3;
+        var line=cx.base*pt*1.6;
+        put(cap,room[0],wide,line);
+        /* (its picture is what the page's words go round) */
+        delete cap.wrap;delete cap.wside;
+        if(cx.pend) cx.pend[cx.pend.length-1].wrap='';
+        y+=line;h+=line;
+      }
+      if(!i) a.ins[1]+=pc(h+gap);
+      else if(ps[i]) ps[i].sb=Math.round(((ps[i].sb||0)+(h+gap)/pt)*10)/10;
+      else a.ins[3]+=pc(h+gap);
+      /* (the room above a paragraph is counted with it) */
+      y+=i&&ps[i]?-h:gap;
+    });
+    cx.at=was;
+    return out;
+  }
+  /* (a box's pictures and captions come back in cx.more) */
   function dxuShape(wsp,anchor,wmm,hmm,cx){
     var sp=dxuKid(wsp,DXU_WPS,'spPr');
     var geom=sp&&dxuNs(sp,DXU_A,'prstGeom')[0];
     var prst=geom?String(geom.getAttribute('prst')||'rect'):'rect';
     var ln=sp&&dxuKid(sp,DXU_A,'ln');
+    var cust=!geom&&sp&&dxuKid(sp,DXU_A,'custGeom');   /* drawn by hand */
     var noLine=!!(ln&&dxuKid(ln,DXU_A,'noFill'));
-    var fillEl=sp&&dxuKid(sp,DXU_A,'solidFill');
-    var noFill=!!(sp&&dxuKid(sp,DXU_A,'noFill'));
-    var lineCol=ln?dxuColour(dxuKid(ln,DXU_A,'solidFill')):'';
-    /* the style's colours when the shape names none (Word's default
-       blue shape) */
+    var lineEl=ln&&dxuKid(ln,DXU_A,'solidFill');
+    var lineCol=lineEl?dxuColour(lineEl,cx.theme):'';
+    /* the style's, for what the shape does not say (Word's default blue
+       shape, its words white) */
     var style=dxuKid(wsp,DXU_WPS,'style');
-    var fillDef=style?dxuColour(dxuKid(style,DXU_A,'fillRef')):'';
-    var lineDef=style?dxuColour(dxuKid(style,DXU_A,'lnRef')):'';
+    function worn(n){
+      var r=style&&dxuKid(style,DXU_A,n);
+      return r&&r.getAttribute('idx')!=='0'?dxuColour(r,cx.theme):'';
+    }
+    var paint=dxuFill(sp,worn('fillRef'),cx),fill=paint.fill;
+    var lineDef=worn('lnRef'),wordDef=worn('fontRef');
+    if(wordDef===(cx.theme||{}).dk1) wordDef='';   /* the page's own ink */
+    var lineW=(cx.lines||[])[((style&&dxuKid(style,DXU_A,'lnRef'))
+      ?+dxuKid(style,DXU_A,'lnRef').getAttribute('idx')||0:0)-1]||0;
+    var dash=ln&&dxuKid(ln,DXU_A,'prstDash');
+    dash=PPT_DASH[(dash&&dash.getAttribute('val'))||'']||'';
+    if(dash==='solid') dash='';
+    if(!lineCol&&!lineDef) noLine=true;
+    /* an outline a colour shows through */
+    if(lineCol&&dxuSolid(lineEl)<1)
+      lineCol=shapeFill(lineCol,dxuSolid(lineEl));
     var oid='d'+Date.now().toString(36)+(cx.n());
-    /* a straight line or connector is a line */
-    if(/^(line|straightConnector1|bentConnector\d|curvedConnector\d)$/.test(prst)){
-      var xf=sp&&dxuKid(sp,DXU_A,'xfrm');
-      var fh=xf&&xf.getAttribute('flipH')==='1',fv=xf&&xf.getAttribute('flipV')==='1';
-      var box={oid:oid};
-      if(anchor) dxuPlace(box,anchor,wmm,hmm,cx);
-      else{box.x=((cx.lbm&&cx.lbm.l)||25.4)/cx.pw*100;box.y=((cx.lbm&&cx.lbm.t)||25.4)/cx.ph*100;}
-      var w=wmm/cx.pw*100,h=hmm/cx.ph*100;
-      var x1=fh?box.x+w:box.x,x2=fh?box.x:box.x+w;
-      var y1=fv?box.y+h:box.y,y2=fv?box.y:box.y+h;
-      var tail=ln&&dxuKid(ln,DXU_A,'tailEnd'),head=ln&&dxuKid(ln,DXU_A,'headEnd');
-      var HD={triangle:'triangle',stealth:'stealth',arrow:'open',diamond:'diamond',oval:'oval'};
-      var a1={k:'arrow',x1:x1,y1:y1,x2:x2,y2:y2,oid:oid,
-        color:lineCol||lineDef||'#000000',sw:dxuSw(ln,cx),
-        head:HD[tail&&tail.getAttribute('type')]||'none',
-        tail:HD[head&&head.getAttribute('type')]||'none',hsz:'md'};
-      if(/^curved/.test(prst)) a1.curve=1;
-      return a1;
+    /* its turn and mirroring */
+    var xf0=sp&&dxuKid(sp,DXU_A,'xfrm'),rot=dxuNum(xf0,'rot')/60000%360,
+      fh=dxuNum(xf0,'flipH')===1,fv=dxuNum(xf0,'flipV')===1;
+    /* a line from the first of `way` to the last (places in its box, 0 to
+       1), as the box is mirrored and turned; `sharp` with corners */
+    function lineOf(way,sharp){
+      var box=dxuPlace({oid:oid},anchor,wmm,hmm,cx),t=rot*Math.PI/180,
+        P=way.map(function(q){
+          var x=(q[0]-0.5)*wmm*(fh?-1:1),y=(q[1]-0.5)*hmm*(fv?-1:1);
+          return [box.x+(wmm/2+x*Math.cos(t)-y*Math.sin(t))/cx.pw*100,
+            box.y+(hmm/2+x*Math.sin(t)+y*Math.cos(t))/cx.ph*100];}),
+        z=P.length-1;
+      function end(n){return ln&&dxuKid(ln,DXU_A,n);}
+      function head(e){return PPT_HEADS[(e&&e.getAttribute('type'))||'']||'none';}
+      /* (Word's heads are as many times the line's width as PowerPoint's) */
+      var big=end('tailEnd')||end('headEnd');
+      big={sm:'sm',lg:'lg'}[(big&&big.getAttribute('w'))||'']||'md';
+      var l={k:'arrow',x1:P[0][0],y1:P[0][1],x2:P[z][0],y2:P[z][1],oid:oid,
+        color:lineCol||lineDef||'#000000',sw:dxuSw(ln,cx,lineW),
+        head:head(end('tailEnd')),tail:head(end('headEnd')),hsz:big,
+        hmul:{sm:2,md:3,lg:5}[big]};
+      if(z>1){l.mid=P.slice(1,z);if(sharp) l.sharp=1;}
+      if(dash) l.style=dash;
+      return l;
+    }
+    /* a line or connector: the editor's own elbow goes out sideways first,
+       or (one lying on its side in the file) up or down first */
+    if(/^(line|straightConnector1|(bent|curved)Connector\d)$/.test(prst)){
+      var way=dxuRoute(prst,dxuAdj(geom)),
+        own=prst==='bentConnector3'&&!(rot%90)&&way[0][0]===0.5,
+        l1=lineOf([[0,0]].concat(own?[]:way,[[1,1]]),/^bent/.test(prst));
+      if(own) l1.bend=rot%180?'v':'h';
+      return l1;
+    }
+    /* A freeform: with nothing in it a drawing, or a line when it is one
+       stroke with a head on it; a filled one a shape with an outline of its
+       own */
+    var strokes=cust?dxuOutline(cust,wmm*DX_EMU_MM,hmm*DX_EMU_MM):[],rings=null;
+    if(cust){
+      var full=fill||paint.grad||paint.fp;
+      rings=shbRingsNorm(strokes.filter(function(s){
+        return full&&s.filled&&s.pts.length>2;}).map(function(s){return s.pts;}));
+      if(!rings&&!dxuNs(wsp,DX_W,'txbxContent').length){
+        if(!strokes.length||noLine) return null;
+        var one=strokes[0],heads=['headEnd','tailEnd'].some(function(n){
+          var e=ln&&dxuKid(ln,DXU_A,n);
+          return e&&(e.getAttribute('type')||'none')!=='none';});
+        if(heads&&strokes.length===1&&!one.closed&&one.ends.length<40)
+          return lineOf(one.ends,one.pts.length===one.ends.length);
+        return dxuDrawn(strokes);
+      }
+    }
+    function dxuDrawn(ss){
+      var soft=ss.every(function(s){return s.smooth;}),
+        ways=ss.map(function(s){
+          return (soft?s.ends:s.pts).concat(s.closed?[s.pts[0]]:[])
+            .map(function(q){return [fh?1-q[0]:q[0],fv?1-q[1]:q[1]];});}),
+        d={k:'draw',oid:oid,w:dxuR(wmm/cx.pw*100,1e3),h:dxuR(hmm/cx.ph*100,1e3),
+          pts:ways[0],color:lineCol||lineDef,sw:dxuSw(ln,cx,lineW)};
+      if(ways.length>1) d.more=ways.slice(1).map(function(w){return {pts:w};});
+      if(!soft) d.sharp=1;
+      if(dash) d.style=dash;
+      if(rot) d.rot=dxuR((rot+360)%360,100);
+      placed(d);
+      cx.nObj++;
+      return d;
     }
     var a={oid:oid,w:Math.round(wmm/cx.pw*100*1000)/1000,
-      h:Math.round(hmm/cx.ph*100*1000)/1000};
-    if(anchor) dxuPlace(a,anchor,wmm,hmm,cx);
-    else{
-      a.x=((cx.lbm&&cx.lbm.l)||25.4)/cx.pw*100;
-      a.y=((cx.lbm&&cx.lbm.t)||25.4)/cx.ph*100;
-      a.wrap='front';
-      if(cx.pend) cx.pend.push({oid:oid,sec:cx.sec(),pi:cx.pi(),
-        v:{para:true,off:0},hmm:hmm,wrap:'square',wside:''});
-    }
-    var fill=noFill?'':(dxuColour(fillEl)||fillDef);
-    /* a text box: its words, its fill */
-    var tb=dxuKid(wsp,DXU_WPS,'txbx');
-    var tc=tb&&dxuNs(tb,DX_W,'txbxContent')[0];
+      h:Math.round(hmm/cx.ph*100*1000)/1000},was=cx.at;
+    /* A text box's words: its paragraphs, those in a field of a cover page
+       and the cells of a table too (a text box here holds lines), and the
+       pictures among them */
+    var tb=dxuKid(wsp,DXU_WPS,'txbx'),tc=tb&&dxuNs(tb,DX_W,'txbxContent')[0],
+      ps=[],inside=[];
     if(tc){
-      var ps=[];
-      dxuKids(tc,'p').forEach(function(p){
-        cx.paragraph(p).forEach(function(q){if(!q.obj) ps.push(q);});
+      if(dxuNs(tc,DX_W,'tbl').length) cx.lose('table in a text box, kept as lines');
+      var al0=cx.al;
+      cx.at=null;
+      dxuNs(tc,DX_W,'p').forEach(function(p){
+        var held=cx.held=[],qs=cx.paragraph(p,wordDef.slice(1));
+        cx.held=null;
+        held.forEach(function(im){inside.push({im:im,i:ps.length,al:cx.al});});
+        /* (a line that held only a picture is the picture's) */
+        if(held.length&&!parasText(qs).trim()) return;
+        ps=ps.concat(qs);
       });
+      cx.rooms(ps);
+      cx.at=was;cx.al=al0;
+      /* one in line with the page's words, with pictures on it */
+      if(inside.length&&!anchor&&!was)
+        cx.at={x:0,y:0,w:wmm,h:hmm,al:al0};
+    }
+    function placed(o){
+      if(anchor||cx.at) return dxuPlace(o,anchor,wmm,hmm,cx);
+      o.x=((cx.lbm&&cx.lbm.l)||25.4)/cx.pw*100;
+      o.y=((cx.lbm&&cx.lbm.t)||25.4)/cx.ph*100;
+      o.wrap='inline';
+      return o;
+    }
+    placed(a);
+    if(paint.op<1) a.bgop=dxuR(paint.op,100);
+    if(rot) a.rot=dxuR((rot+360)%360,100);
+    /* (a text box is not mirrored) */
+    function mirrored(){if(fh) a.flipH=1;if(fv) a.flipV=1;}
+    /* a shape's inside */
+    function filled(){
+      if(!fill&&!paint.grad&&!paint.fp) return;
+      a.fill=1;
+      if(paint.grad) a.grad=paint.grad;
+      else if(paint.fp) a.fp=paint.fp;
+      else a.fillc=fill;
+    }
+    /* a text box: its words, its fill */
+    if(tc){
+      var b={h:a.h},tall=a.h;
+      cx.norm.box(b,cx.ph,1);
+      dxuBody(b,dxuKid(wsp,DXU_WPS,'bodyPr'),cx);
+      if(inside.length) cx.more=dxuInBox(b,ps,inside,anchor,wmm,hmm,cx);
+      cx.at=was;
       var words=parasText(ps);
-      if(words.trim()||(prst==='rect'&&!fill)){
+      /* a box that only held pictures, and does not show itself */
+      if(inside.length&&!words.trim()&&!fill&&noLine) return null;
+      if(words.trim()||(prst==='rect'&&!fill&&!inside.length)){
+        delete a.h;
+        Object.assign(a,b);
         a.k='text';
         a.text=words;
         if(!parasPlain(ps)) a.html=parasHtml(ps);
-        a.size=Math.round(cx.base/(cx.ph/25.4*72)*100*1000)/1000;
-        /* words in a shape are the shape's own */
-        var sid=prst!=='rect'&&!!words.trim()&&shpFromPrst(prst);
+        var said=ps.filter(function(q){return paraPlain(q.h).trim();});
+        if(said.length===1&&said[0].cpt) a.__cpt=said[0];
+        /* words in a shape are the shape's own; a rectangle Word calls a
+           text box is one here */
+        var cn=dxuKid(wsp,DXU_WPS,'cNvSpPr');
+        var sid=(prst!=='rect'||cust||paint.grad
+            ||!(cn&&/^(1|true)$/.test(cn.getAttribute('txBox')||'')))
+          &&!!words.trim()&&shpFromPrst(prst);
+        if(wordDef) a.color=wordDef;
+        if(noLine) a.bdc='none';
+        else {
+          a.bdc=lineCol||lineDef;a.bw=dxuSw(ln,cx,lineW);
+          if(dash) a.bds=dash;
+        }
         if(sid){
-          a.shape=sid;a.fh=a.h;delete a.h;
-          a.bg=0;a.va='m';a.align='center';
-          if(fill){a.fill=1;a.fillc=fill;}
-          if(noLine) a.bdc='none';
-          else {a.bdc=lineCol||lineDef||'#000000';a.bw=dxuSw(ln,cx);}
+          a.shape=sid;a.fh=tall;
+          a.bg=0;
+          mirrored();
+          if(ps.length&&ps.every(function(q){return q.al==='c'||!q.h;})){
+            a.align='center';
+            ps.forEach(function(q){delete q.al;});
+            if(parasPlain(ps)) delete a.html; else a.html=parasHtml(ps);
+          } else a.align='left';
+          filled();
           var ad=shpAdjNorm(sid,dxuAdj(geom));
           if(ad) a.adj=ad;
-        } else if(fill) a.bgc=fill;
+          if(rings=rings||shbRingsNorm(strokes.map(function(s){return s.pts;}))){
+            a.shape='free';a.rings=rings;}
+        } else if(paint.fp){a.bgc=fill;a.fp=paint.fp;}
+        else if(fill) a.bgc=fill;
+        else a.bg=0;
+        dxuShadow(a,sp,cx);
         cx.nObj++;
         return a;
       }
     }
     a.k='rect';
     a.shape=shpFromPrst(prst)||'rect';
+    mirrored();
     if(!shpFromPrst(prst)) cx.lose('shape drawn as a rectangle ('+prst+')');
     var adj=shpAdjNorm(a.shape,dxuAdj(geom));
     if(adj) a.adj=adj;
-    a.color=noLine?'':(lineCol||lineDef||'#000000');
-    a.sw=noLine?0.5:dxuSw(ln,cx);
-    if(fill){a.fill=1;a.fillc=fill;}
-    if(noLine) a.color=fill||'#000000';
+    a.color=noLine?'none':lineCol||lineDef;
+    if(!noLine) a.sw=dxuSw(ln,cx,lineW);
+    if(dash&&!noLine) a.style=dash;
+    filled();
+    if(rings){a.shape='free';a.rings=rings;}
+    dxuShadow(a,sp,cx);
     cx.nObj++;
     return a;
   }
@@ -642,6 +972,27 @@
       var p=ps[Math.min(e.pi,ps.length-1)];
       if(!p) return;
       var L=lbLines(p,top,c.k);
+      /* Where its paragraph would be without it: as far under the one
+         before, or the top of its page, as when neither was moved. A thing
+         that keeps words clear pushes its own paragraph down, and would
+         follow it down the page. */
+      var under=null;   /* the foot of the line before it, on its page */
+      if(e.v&&e.v.para&&!e.at){
+        var bef=ps[ps.indexOf(p)-1],
+          pg0=Math.floor(L.m/c.pitch)*c.pitch,
+          up=bef?Math.max(pg0,lbLines(bef,top,c.k).b):pg0,by;
+        if(up>pg0) under=up-pg0;
+        if(e.lead==null) e.lead=L.t-up;
+        by=up+e.lead-L.t;
+        L={t:L.t+by,m:L.m+by};
+      }
+      /* one in a table's cell lies over it: the cell's own box */
+      var td=e.at&&$$('span[data-td]',p)[e.at.cell],box=td&&
+        td.getBoundingClientRect(),cy=0;
+      if(box){
+        cy=(box.top-top)/c.k;
+        L={m:cy+Math.min(20,box.height/c.k/2)};
+      }
       var pg=Math.max(0,Math.min(run.n-1,Math.floor(L.m/c.pitch)));
       /* the slide it sits on now, and the one its paragraph is on */
       var from=-1,ai=-1;
@@ -652,19 +1003,32 @@
       if(from<0) return;
       var a=pres.slides[from].annots[ai];
       var was=JSON.stringify([from,a.y,a.y1,a.wrap,a.wside]);
-      if(e.v&&e.v.para){
+      if(box){
+        var mm=c.H/pageOf(pres.slides[from]).mm[1],pad=LB_TD_PAD*mm;
+        a.x=Math.round((c.bx+(box.left-tx.getBoundingClientRect().left)/c.k
+          +pad+e.at.x*mm)/c.W*1e5)/1e3;
+        a.y=Math.round((c.by+cy-pg*c.pitch+(e.at.y<0?box.height/c.k-pad
+          :pad)+e.at.y*mm)/c.H*1e5)/1e3;
+      } else if(e.v&&e.v.para){
         /* from the paragraph's top on its page, in mm */
         var pgH=pageOf(pres.slides[from]).mm[1];
         var yIn=(c.by+(L.t-pg*c.pitch))/c.H*pgH;
         var y=yIn+(e.v.off||0);
         if(e.v.al==='bottom') y=yIn-(e.hmm||0);
-        y=Math.max(0,Math.min(pgH-(e.hmm||0),y));
-        var yp=Math.round(y/pgH*100*1000)/1000;
-        if(a.k==='arrow'){
-          /* a line moves by its ends */
-          var dy=yp-Math.min(a.y1,a.y2);
-          a.y1+=dy;a.y2+=dy;
-        } else a.y=yp;
+        /* one with words only above and below it leaves the line before it
+           where it is: the room it keeps clear starts under that line */
+        else if(e.wrap==='tb'&&!(e.v.off<0)&&under!=null)
+          y=Math.max(y,(c.by+under)/c.H*pgH+LB_GAP_MM+1);
+        y=Math.max(0,Math.min(pgH-(e.hmm||0),y))+(e.dy||0);
+        /* (as far from its place as it was read: a line's ends, a photo
+           turned about its middle) */
+        var yp=Math.round(y/pgH*100*1000)/1000,arr=a.k==='arrow';
+        if(!e.off) e.off=(arr?[a.y1,a.y2].concat((a.mid||[]).map(function(q){
+          return q[1];})):[a.y]).map(function(v){return v-e.y;});
+        if(arr){
+          a.y1=yp+e.off[0];a.y2=yp+e.off[1];
+          (a.mid||[]).forEach(function(q,i){q[1]=yp+e.off[i+2];});
+        } else a.y=yp+e.off[0];
       }
       /* its wrapping, now it is where it belongs */
       if(a.k!=='arrow'&&e.wrap){

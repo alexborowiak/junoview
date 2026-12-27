@@ -164,7 +164,11 @@ def test_a_box_being_typed_in_lets_the_figure_through():
     # only a figure this page can place; one it cannot is words
     assert box.split("      var txt='';", 1)[0].endswith(
         "      var cc5=cellClipOf(cd);\n"
-        "      if(cc5&&cellRefHere(cc5)) return;\n")
+        "      if(cc5&&cellRefHere(cc5)) return;\n"
+        "      /* and so do objects copied off a slide (the same) */\n"
+        "      if(!txOwnA(el)&&stage.contains(el)"
+        "&&typeof clipThings==='function'\n"
+        "         &&clipThings(cd)) return;\n")
 
 
 PLACE = r"""

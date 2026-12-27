@@ -26,6 +26,7 @@ from .graph import build_graph_svg
 from .highlight import highlight_python
 from .markdown import _MD_HTMLBLOCK_RE, md_to_html
 from .maths import math_attr
+from .sanitize import _url_ok
 
 _BADGE = {
     "figure": "figure", "dataset": "dataset", "transform": "transform",
@@ -692,19 +693,23 @@ def render_raw(nb: dict, outputs_by_idx: dict[int, list] | None = None,
     return "".join(parts) or '<p class="rawempty">Empty notebook.</p>'
 
 
-_ATTACHED_RE = re.compile(r'src="attachment:([^"]+)"')
+_ATTACHED_RE = re.compile(r'\bsrc="(?:attachment:)?([^"]+)"')
 
 
 def with_attachments(markup: str, attached: dict | None) -> str:
-    """The pictures pasted into a Markdown cell, put where its markup names
-    them: ``attachment:name`` becomes the picture the notebook holds."""
+    """The pictures pasted into a Markdown cell, and those that lie beside
+    the notebook (notebook/sources.py pictures_beside), put where its
+    markup names them: ``attachment:name`` and the path become the picture
+    itself, or its address where that is all there is."""
     if not attached:
         return markup
 
     def put(m: re.Match) -> str:
         name = html.unescape(m.group(1))
         held = attached.get(name) or attached.get(urllib.parse.unquote(name))
-        for mime, data in (held or {}).items():
+        if isinstance(held, str) and _url_ok(held):
+            return f'src="{html.escape(held)}"'
+        for mime, data in (held.items() if isinstance(held, dict) else ()):
             if re.fullmatch(r"image/[a-z0-9.+-]+", mime):
                 b64 = re.sub(r"[^A-Za-z0-9+/=]", "", as_text(data))
                 return f'src="data:{mime};base64,{b64}"'

@@ -56,7 +56,8 @@
         t.style.bottom=Math.round(window.innerHeight-r.top+10)+'px';
     });
   }
-  /* what message t says: of a board, "this slide" is the board */
+  /* what message t says: of a board, "this slide" is the board; in a
+     logbook, the page */
   function toastSays(t,msg){
     return t.classList.contains('over-panel')?msg:kindTip(msg,stage);
   }
@@ -1418,6 +1419,9 @@
         idbDel(HKEYD+fileFor).catch(function(){});
         deckMetaSet(fileFor,{file:null});
       }
+      /* the other windows keep the same one (57x winFileIn) */
+      if(typeof winPost==='function')
+        winPost({t:'file',name:fileFor,h:h||null});
     }
     /* a file bound by hand settles what the boot readout was waiting on,
        so "click to reopen" does not keep showing after a file has been
@@ -1530,6 +1534,7 @@
       deckDir=d;deckDirName=d.name||'';
       lsSet(DNKEY,deckDirName);
       idbPut(DKEY,d).catch(function(){});
+      if(typeof winPost==='function') winPost({t:'file',dir:d});
       return d;
     });
   }
@@ -1548,10 +1553,15 @@
     if(bo&&typeof folderHomeFile==='function')
       return folderHomeFile(bo,nm,silent);
     var fn=deckFileName(nm);
+    var may=false;
     return (silent?permOK(deckDir):permAsk(deckDir)).then(function(ok){
-      return ok?deckFileFree(deckDir,nm,fn):null;
+      may=ok;
+      return ok?fileCameTake(nm):null;
+    }).then(function(came){
+      return came||(may?deckFileFree(deckDir,nm,fn):null);
     }).then(function(free){
       if(!free) return null;
+      if(typeof free!=='string') return free;   /* the file it came from */
       fn=free;
       /* a file made here is marked: a save that then cannot fill it takes
          it away again (fileDropFresh) */
@@ -1594,6 +1604,7 @@
     fileHandles[nm]=h;
     idbPut(HKEYD+nm,h).catch(function(){});
     deckMetaSet(nm,{file:h.name||'',home:'file'});
+    if(typeof winPost==='function') winPost({t:'file',name:nm,h:h});
   }
   /* ---- A file changed elsewhere ----
      What was last read here from a presentation's file or written into
@@ -1617,7 +1628,17 @@
     return h.getFile().then(function(f){
       deckMetaSet(nm,{disk:[+f.lastModified||0,+f.size||0,sum,
         at||Date.now()].join(':')});
+      /* on screen before its file was noted */
+      if(pres&&pres.name===nm&&!editedDecks[nm]&&fileAsLeft(nm)){
+        source='saved';status();}
     }).catch(function(){});
+  }
+  /* the deck on screen reads as changes (its browser copy is kept beside
+     the file) and has none since its file was last read or written here */
+  function fileAsLeft(nm){
+    var note=String(deckMeta(nm).disk||'').split(':');
+    return source==='draft'&&note.length>3&&!fileOwed[nm]
+      &&deckHomeOf(nm)==='file'&&(+deckMeta(nm).edited||0)<=+note[3];
   }
   /* the copy here was changed without being edited (closedDeckEdit): its
      file has not had that */
@@ -1642,22 +1663,53 @@
       return (+f.lastModified===+was[0]&&+f.size===+was[1])?'':f.text();
     }).catch(function(){return '';}).then(function(t){
       if(!t) return null;
-      var sum=textSum(t),o=null,d=null,h2=null;
+      var sum=textSum(t);
       if(sum===was[2]||fileOurs[sum]) return null;
-      try{o=parseDeckText(t);d=folderFirstDeck(o);}catch(e){d=null;}
-      if(!d) return null;
-      h2=folderVersionsOf(o,d);
-      d=normPres(d);d.name=nm;
-      /* the pictures a project's file names, from the project's store */
-      var got={};
-      return Promise.all(Object.keys(projRefsIn(d,{})).map(function(id){
-        return projBlobGet(id).then(function(b){if(b) got[id]=b;});
-      })).then(function(){
-        projRefsSwap(d,got);
+      return fileDeckOf(nm,t).then(function(x){
         var mine=(pres&&pres.name===nm)?pres:(loadDraft(nm)||savedByName(nm));
-        return mine&&!sameDeck(mine,d)?{d:d,t:t,at:+was[3],hist:h2}:null;
+        return x&&mine&&!sameDeck(mine,x.d)
+          ?{d:x.d,t:t,at:+was[3],hist:x.hist}:null;
       });
     });
+  }
+  /* the presentation in a file's text `t`, as `nm`'s: {d, hist: the
+     versions it carries}, or null */
+  function fileDeckOf(nm,t){
+    var o=null,d=null,hist=null;
+    try{o=parseDeckText(t);d=folderFirstDeck(o);}catch(e){d=null;}
+    if(!d) return Promise.resolve(null);
+    hist=folderVersionsOf(o,d);
+    d=normPres(d);d.name=nm;
+    /* the pictures a project's file names, from the project's store */
+    var got={};
+    return Promise.all(Object.keys(projRefsIn(d,{})).map(function(id){
+      return projBlobGet(id).then(function(b){if(b) got[id]=b;});
+    })).then(function(){
+      projRefsSwap(d,got);
+      return {d:d,hist:hist};
+    });
+  }
+  /* The copy here of `nm` becomes what its file holds, with nothing left
+     to save. The lists and every opening read that copy, so it is replaced
+     and never only dropped. False when the file cannot be read: the copy
+     stays as it is. */
+  function fileReadBack(nm,h){
+    var t='';
+    return permReadAsk(h).then(function(ok){
+      return ok?h.getFile().then(function(f){return f.text();}):'';
+    }).then(function(x){
+      t=x;
+      return fileDeckOf(nm,t);
+    }).then(function(x){
+      if(!x) return false;
+      if(pres&&pres.name===nm){
+        if(typeof quietSettle==='function') quietSettle();
+        cancelDraftWrite();cancelAutosave();
+      }
+      delete editedDecks[nm];delete fileOwed[nm];
+      draftSet(nm,JSON.stringify(x.d),true);
+      return fileNoted(nm,h,t).then(function(){return true;});
+    }).catch(function(){return false;});
   }
   /* Before `nm`'s file is written. Resolves to true when it may be: what
      somebody else has put in it is in History by then. With `yields`, a
@@ -1702,7 +1754,8 @@
       .then(function(x){
         function same(){
           return !!pres&&pres.name===nm&&fileUntouched(nm,x&&x.at);}
-        if(!x||!same()) return;
+        if(!x) return fileBehind(nm,h);
+        if(!same()) return;
         return fileGiveWay(nm,h,x).then(function(){
           if(!pres||pres.name!==nm) return;
           var at=cur;
@@ -1715,6 +1768,21 @@
             +'is loaded again',8000);
         });
       }).catch(function(){}).then(function(){fileLooking=false;});
+  }
+  /* The page closed before a change reached the file: the copy here is
+     ahead of a file nobody has touched since. It is written now, as the
+     autosave would have. */
+  function fileBehind(nm,h){
+    var n=String(deckMeta(nm).disk||'').split(':');
+    function mine(){
+      return !!pres&&pres.name===nm&&source==='draft'&&!editedDecks[nm]
+        &&!autoTimer&&deckHomeOf(nm)==='file'&&!fileUntouched(nm,+n[3]);}
+    if(n.length<4||!mine()) return;
+    return permOK(h).then(function(ok){return ok?h.getFile():null;})
+      .then(function(f){
+        if(f&&+f.lastModified===+n[0]&&+f.size===+n[1]&&mine())
+          scheduleAutosave(1500);
+      });
   }
   function pickSaveFile(){
     if(!canPickFile) return Promise.resolve(null);
@@ -2267,7 +2335,14 @@
       'Allow',function(){var sb=$('#dc-save'); if(sb) sb.click();},20000);
   }
   function saveToFile(silent){
+    /* its file is being renamed (fileRename): written when that is done */
+    if(fileHandle&&fileHandle.__jvMoving)
+      return fileHandle.__jvMoving.then(function(){
+        return saveToFile(silent);});
     flushTextEdits();
+    /* a slide just made has its id in the file: named at the next opening,
+       that would be a change to save again */
+    if(typeof ensureSids==='function') ensureSids();
     flushDraftWrite();   /* noted as changed before the file is made */
     /* An autosave with no file can still make one if there is a default
        folder. Without one it stands down: an autosave must never open a
@@ -2352,8 +2427,9 @@
                folderFormFollow). */
             if(typeof folderFormFollow==='function')
               folderFormFollow(savedName,silent);
-            if(stillSaved(savedName,savedSig)) source='saved';
-            else if(here()){source='draft';scheduleDraftWrite();}
+            if(stillSaved(savedName,savedSig)){
+              source='saved';projCopyOf(pres);
+            } else if(here()){source='draft';scheduleDraftWrite();}
             status();renderTargetBtn();renderPresRow();
             if(!silent) toast('Saved to '+(fileName||'your file'));
             /* the click that allowed this file to be written may also
@@ -2646,8 +2722,8 @@
          the next save would write the file you just moved away from */
       bindFile(pres.name,null);
       setTarget('file');
-      return saveToFile(false).then(function(){
-        toast('Presentations now save to '+deckDirName,6000);
+      return saveToFile(false).then(function(ok){
+        if(ok) toast('Presentations now save to '+deckDirName,6000);
         return true;
       });
     }).catch(function(e){
@@ -2813,7 +2889,11 @@
     autoTimer=null;autoDue=0;autoEdits=0;
     clearInterval(autoTick);autoTick=null;
     if(saveTarget!=='browser'&&presenting()){holdSave(false);return;}
-    if(saveTarget==='file') saveToFile(true);
+    if(saveTarget==='file'){
+      /* another file asked for this save, and the one on screen has all
+         there is: only looking at a file never writes it */
+      if(!(source==='saved'&&fileHandle&&!fileWaits)) saveToFile(true);
+    }
     else if(saveTarget==='project'&&APP.mode==='app') saveToProject(true);
     else autoSaveBrowser();
     renderAutoTick();
@@ -2829,6 +2909,11 @@
     projAsked++;
     /* a guide's practice file is written nowhere but the drafts */
     if(typeof gdScratchHeld==='function'&&gdScratchHeld()){
+      cancelAutosave();renderAutoTick();return;
+    }
+    /* nor is a file with a guide's practice slide in it: the guide's end
+       asks for the save */
+    if(typeof gdPracticeOn==='function'&&gdPracticeOn()){
       cancelAutosave();renderAutoTick();return;
     }
     /* a remembered file autosaves too — silently, and only while the
@@ -3108,6 +3193,7 @@
      counted as that file's first change, and a new file nobody had
      touched was kept. */
   function deckEndTyping(){
+    if(typeof chartDlgLeave==='function') chartDlgLeave();
     var ae=document.activeElement;
     if(ae&&ae.isContentEditable&&deckEl.contains(ae)){
       try{ae.blur();}catch(e){}
@@ -3154,10 +3240,7 @@
     var held=fileHolds[nm];delete fileHolds[nm];
     if(held!=null&&source==='draft'&&held===draftGet(nm)) source='saved';
     /* nor has one unchanged since its file was last read or written here */
-    var note=String(deckMeta(nm).disk||'').split(':');
-    if(source==='draft'&&note.length>3&&!fileOwed[nm]
-       &&deckHomeOf(nm)==='file'&&(+deckMeta(nm).edited||0)<=+note[3])
-      source='saved';
+    if(fileAsLeft(nm)) source='saved';
     /* its file may be newer than the copy here */
     if(typeof fileLook==='function') setTimeout(fileLook,0);
     /* a deck its folder does not hold yet is written now, or its readout
@@ -3200,6 +3283,9 @@
          "<binder>.junoview.html" empty in the default folder. */
       if(d.kind==='binder'){delete fileOwed[nm];return;}
       var h=fileHandles[nm]||null,made=null;
+      /* being renamed: written when that is done, to the file it has then */
+      if(h&&h.__jvMoving){
+        h.__jvMoving.then(function(){fileOwedSoon(1500);});return;}
       out.push((h?Promise.resolve(h):deckDir?folderFile(true,nm):Promise.resolve(null))
         .then(function(h){
           made=h;
@@ -3227,6 +3313,7 @@
               delete h.__jvFresh;
               deckMetaSet(nm,{saved:Date.now(),home:'file',
                 file:h.name||''});
+              projCopyOf(d);
               /* ...and the project's other files, when File size's
                  settings changed since they were written */
               if(typeof folderFormFollow==='function')
@@ -3268,13 +3355,17 @@
     return names.filter(function(n,i){
       return n&&n!==pres.name&&names.indexOf(n)===i&&!!presentationByName(n);});
   }
+  var saveOut=null;   /* the last Save's own answer: false, not written */
   function saveGroup(){
     var names=saveGroupNames();
     if(!saveBtn) return;
     /* a linked slide edited here goes back to its presentation first */
     flushDraftWrite();
+    saveOut=null;
     saveBtn.click();
     if(!names.length) return;
+    var own=saveOut,on=pres.name||'',
+      bn=(typeof binderOn==='function')?binderOn():'';
     /* fileOwedWrite writes without asking (permOK), so after a browser
        restart with the folder's grant lapsed nothing is written. The click
        is the one moment a lapsed grant can be asked for again, so it is
@@ -3294,18 +3385,22 @@
     Promise.all(asks).then(function(){
       return Promise.all([files.length?fileOwedWrite():null,
         proj.length?cpsColWrite().then(function(r){return r!==false;},
-          function(){return false;}):true]);
+          function(){return false;}):true,own]);
     }).then(function(r){
       var bad=files.filter(function(nm){return !!fileOwed[nm];})
         .concat(r[1]?[]:proj);
-      var me='“'+(pres.name||'this presentation')+'”';
+      function said(n){
+        return '“'+(deckShownName(n)||'this presentation')+'”';}
+      var me=bn?'the project “'+bn+'”':said(on),lost=r[2]===false;
       if(!bad.length){
-        toast('Saved '+me+' and '+(names.length===1?('“'+names[0]+'”')
-          :(names.length+' others')),5000);
+        /* the file on screen was not written: its Save has said why */
+        if(!lost) toast('Saved '+me+(bn?'':' and '+(names.length===1
+          ?said(names[0]):(names.length+' others'))),5000);
         return;
       }
-      toast('Saved '+me+', but not '+bad.map(function(n){
-        return '“'+n+'”';}).join(' or ')+': '
+      if(lost) bad.unshift(on);
+      toast((lost?'Not saved: ':'Saved '+me+', but not ')
+        +bad.map(said).join(lost?', ':' or ')+': '
         +(bad.length===1?'its file':'their files')+' could not be written',
         9000);
     },function(e){
@@ -3433,7 +3528,7 @@
     }
     var w=deckUnsavedWhere();
     if(!w) return Promise.resolve(true);
-    nm=nm||pres.name||'this presentation';
+    nm=deckShownName(nm||pres.name)||'this presentation';
     if(w==='nowhere')
       return new Promise(function(res){
         askYes({title:'Close \u201c'+nm+'\u201d and lose its changes?',
@@ -3444,11 +3539,13 @@
       });
     return new Promise(function(res){
       askYes({title:'Save \u201c'+nm+'\u201d before closing?',
-        what:'It has changes not yet saved to '+w+'.',
+        what:'It has changes not yet saved to '+w+'.'
+          +(fileHandles[pres.name]||savedByName(pres.name)?''
+            :' Closing without saving removes it from this browser.'),
         ok:'Save and close',cancel:'Keep it open',
         alt:'Close without saving'},function(y){res(y);});
     }).then(function(y){
-      if(y==='alt'){closeDropChanges();return true;}
+      if(y==='alt') return closeDropChanges().then(function(){return true;});
       if(y!==true) return false;
       return saveNow().then(function(ok){
         if(!ok) toast('Not closed \u2014 the save did not happen',6000);
@@ -3466,8 +3563,9 @@
     if(!requireName()) return;
     /* Save on a guide's practice file keeps it as a file */
     if(typeof gdScratchKeep==='function') gdScratchKeep();
-    if(saveTarget==='project'&&APP.mode==='app'){saveToProject(false);return;}
-    if(saveTarget==='file'){saveToFile(false);return;}
+    if(saveTarget==='project'&&APP.mode==='app'){
+      saveOut=saveToProject(false);return;}
+    if(saveTarget==='file'){saveOut=saveToFile(false);return;}
     /* the typed word first: a paragraph still in the DOM is not in the
        deck, and Save must not report a state it did not save */
     flushTextEdits();
@@ -3486,6 +3584,7 @@
     if(!ok){
       /* Do not stamp a save that did not happen. A write that threw on
          quota must not render "saved to browser". */
+      saveOut=Promise.resolve(false);
       status();
       toast('Not saved: the browser is full. File \u203a Download '
         +'a copy',11000);
@@ -4786,8 +4885,9 @@
     /* ...or a page for each click, in place (PDF and print) */
     if(opts&&opts.steps) printStepsInline(root,ents,mixed);
     } finally {printPageH=null;}
-    /* (a picture of a slide has no links, nor has the scrolling show) */
-    if(!(opts&&(opts.ents||opts.nolinks))) pageLinksOut(root);
+    /* (a picture of a slide has no links, unless it is a page of the PDF
+       file, nor has the scrolling show) */
+    if(!opts||opts.links||!(opts.ents||opts.nolinks)) pageLinksOut(root);
     if(sbExportPg) sbPageGrid(root);
     sbExportPg=sbWas;
     mode=savedMode;revealCount=savedReveal;cur=savedCur;
@@ -4860,6 +4960,25 @@
         setTimeout(look,80);
       })();
     });
+  }
+  /* An export takes its time, and another file can be opened meanwhile.
+     `fn`, called later, runs with the presentation that was on screen when
+     asNow() was, and on the paper it was on (onPaper): what it reads, and
+     the name it saves under, are that one's. It has to finish at once; what
+     it leaves for later needs an asNow of its own. */
+  var presAway=false;   /* the presentation being read is not on screen */
+  function asNow(fn){
+    var of=pres,out=paperOut,white=paperWhite;
+    return function(){
+      var keep=pres,was=presAway,o0=paperOut,w0=paperWhite,away=keep!==of;
+      paperOut=out;paperWhite=white;
+      if(away){pres=of;presAway=true;syncCustomTypes();}
+      try{return fn.apply(null,arguments);}
+      finally{
+        paperOut=o0;paperWhite=w0;
+        if(away){pres=keep;presAway=was;syncCustomTypes();}
+      }
+    };
   }
   function afterTypeset(root,fn){
     var go=function(){
@@ -6203,6 +6322,42 @@
     fit();
     W.addEventListener('resize',fit);
   }
+  /* Runs in the exported file, like htmlPlayer: Right, Space and Page Down
+     go to the next page down the file, Left and Page Up back. (Present has
+     keys of its own, and stops these while it is on.) */
+  function htmlPageKeys(W){
+    var d=W.document,to=-1,when=0;
+    d.addEventListener('keydown',function(e){
+      var k=e.key,by={ArrowRight:1,PageDown:1,' ':1,ArrowLeft:-1,PageUp:-1}[k];
+      if(!by||e.altKey||e.ctrlKey||e.metaKey) return;
+      if(k===' '&&e.shiftKey) by=-1;
+      /* Space on a button and the arrows on a clip are theirs */
+      if(e.target&&e.target.closest&&e.target.closest(
+        'input,select,textarea,audio,video'
+          +(k===' '?',a,button,summary':''))) return;
+      /* (the show's frames, in #jv-frames, are pages too, never drawn) */
+      var p=d.querySelectorAll('#print-root>.print-page'),n=p.length;
+      if(!n) return;
+      /* the page in view by where it is drawn: offsetTop counts from a
+         positioned parent and ignores a scale, so it can stop moving */
+      var i=0,H=W.innerHeight,now=W.performance.now();
+      for(var j=0;j!==n;j++) if(p[j].getBoundingClientRect().top<=24) i=j;
+      /* keys pressed quickly go on from the page the window is still on its
+         way to; at the foot of the file the last pages cannot reach the top */
+      if(to>=0&&now-when<900) i=to;
+      else {
+        if(W.pageYOffset+H>=d.documentElement.scrollHeight-2)
+          i=to>i?to:n-1;
+        /* a page much taller than the window is scrolled through first */
+        var r=p[i].getBoundingClientRect();
+        if(!/^Arrow/.test(k)&&(by>0?r.bottom-H:-r.top)>H/4) return;
+      }
+      e.preventDefault();
+      if(!p[i+by]) return;
+      to=i+by;when=now;
+      p[to].scrollIntoView();
+    });
+  }
   function exportDeckHtml(){
     if(!(pres.slides||[]).length){toast('No slides to export yet');return;}
     if(typeof liveNoCopy==='function'&&liveNoCopy()) return;
@@ -6210,11 +6365,12 @@
     flushTextEdits();
     var root=onPaper(function(){
       return buildPrintRoot({frames:1});});
-    afterTypeset(root,function(){
+    var drawn=flmOut;      /* (the next pages to be built have their own) */
+    afterTypeset(root,asNow(function(){
       stpMarkLate(root);
-      pageCssText(document.head).then(inlineFontUrls).then(function(fo){
+      pageCssText(document.head).then(inlineFontUrls).then(asNow(function(fo){
       /* and each slide's recording, for Play with narration */
-      return htmlNarrTable().then(function(narr){
+      return htmlNarrTable().then(asNow(function(narr){
       var css=fo.css;
       var pics=htmlPicTable(root);
       var xfk=transCross(pres.xfer&&pres.xfer.tr);
@@ -6232,19 +6388,9 @@
       }
       var boardJs=board?'<scr'+'ipt>('+String(htmlBoard)+')(window,'
         +JSON.stringify(sbStart())+');</scr'+'ipt>':'';
-      var nav='<scr'+'ipt>document.addEventListener("keydown",'
-        +'function(e){'
-        +'var p=[].slice.call(document.querySelectorAll(".print-page"));'
-        /* the page in view by where it is drawn: offsetTop counts from a
-           positioned parent and ignores a scale, so it can stop moving */
-        +'if(!p.length)return;var i=0;'
-        +'for(var j=0;j<p.length;j++)'
-        +'if(p[j].getBoundingClientRect().top<=24)i=j;'
-        +'if(e.key==="ArrowRight"||e.key==="PageDown"||e.key===" "){'
-        +'e.preventDefault();if(p[i+1])p[i+1].scrollIntoView();}'
-        +'if(e.key==="ArrowLeft"||e.key==="PageUp"){'
-        +'e.preventDefault();if(p[i-1])p[i-1].scrollIntoView();}'
-        +'});</scr'+'ipt>'
+      /* a board's keys move it about (htmlBoard) */
+      var nav=(board?'':'<scr'+'ipt>('+String(htmlPageKeys)
+        +')(window);</scr'+'ipt>')
         /* an HTML box whose scripts run takes the keys only once clicked,
            here as in the show: the same function, as text */
         +'<scr'+'ipt>('+String(hbKeyGuard)+')(window,{wake:1});</scr'+'ipt>';
@@ -6257,8 +6403,10 @@
         +'<meta name="viewport" content="width=device-width">'
         +'<title>'+esc(pres.name||'presentation')+'</title>'
         +'<style>'+css+'</style>'
-        /* the padding is the app's, for its bar and its outline */
-        +'<style>body{margin:0;padding:0!important;'
+        /* the padding is the app's, for its bar and its outline; so is the
+           room a page scrolled to would leave above itself */
+        +'<style>html{scroll-padding:0!important;}'
+        +'body{margin:0;padding:0!important;'
         +'background:#20262c!important;}'
         +'#print-root{position:static!important;left:auto!important;'
         +'width:auto!important;}'
@@ -6279,7 +6427,7 @@
           JSON.stringify(xfk?xfk+' '+transDefMs(xfk):''),String(mopMove)]
           .concat(carry('[data-jv-c]',[chartMorph,chartTween]),
             carry('[data-jv-m]',[itemMorph,itemTween]),
-            films?JSON.stringify(flmOut).replace(/</g,'\\u003c'):'null',
+            films?JSON.stringify(drawn).replace(/</g,'\\u003c'):'null',
             carry('[data-jv-d]',[filmKit,filmShow,filmFrame]),
             String(fxFinish),carry('[data-fx]',[fxKit]),
             carry('.an-fc,.an-spotlit,[data-fc],[data-fz]',
@@ -6309,8 +6457,8 @@
         +'it give itself':'')+(pres.auto&&pres.auto.on
           ?'. Slides advance and loop until Esc':'')
         +mediaLostSay(pres),7000);
-      });});
-    });
+      }));}));
+    }));
   }
   menuAction('#mi-html',function(){exportDeckHtml();});
   /* ---- PowerPoint (.pptx) export: native shapes, not pictures of slides.
@@ -6711,6 +6859,39 @@
         marEm:m.pos,hangEm:paraHang(p.lvl||0,p.list),spcEm:gap};
     });
   }
+  /* The build step each paragraph of a bullet-by-bullet box arrives on,
+     null for one with no words, which takes no click. The show counts the
+     words between line breaks as pieces, so a paragraph with a break in it
+     arrives with its first. */
+  function pptxParaSteps(a,map,paras){
+    var at=pieceSteps({map:map},a),k=0;
+    var out=(paras||[]).map(function(p){
+      var n=0,on=false;
+      (p.runs||[]).forEach(function(r){
+        if(r.br){on=false;return;}
+        if(!on&&(r.om||String(r.t||'').trim())){on=true;n++;}
+      });
+      if(!n) return null;
+      var b=at[Math.min(k,at.length-1)];
+      k+=n;
+      return b==null?null:b;
+    });
+    /* a box with no words at all is still one click */
+    if(!k&&out.length&&at[0]!=null) out[0]=at[0];
+    return out;
+  }
+  /* The margins a box from a .pptx keeps for each level (a.mar for lists,
+     a.tmar for plain paragraphs, a.mind where the marker sits), which the
+     slide draws in place of its own steps. In percent of the page height. */
+  function pptxMargins(a,paras){
+    (paras||[]).forEach(function(p){
+      var l=Math.min(PARA_LVL_MAX,p.lvl||0),li=p.bullet||p.num,
+        m=(li?a.mar:a.tmar)||{};
+      if(!p.marEm||!(+m[l]>=0)) return;
+      p.marPct=+m[l];
+      if(li&&a.mind&&isFinite(+a.mind[l])) p.indPct=+a.mind[l];
+    });
+  }
   function pptxParasFromHtml(html,pre){
     var doc;
     try{doc=new DOMParser().parseFromString('<div>'+html+'</div>','text/html');}
@@ -6773,7 +6954,7 @@
   function pptxTextItem(a,centred,ink,box,face){
     var b=box||pptxBox(a,centred);
     return {t:'text',x:b.x,y:b.y,w:b.w,h:b.h,
-      rot:a.rot,op:a.op,centred:!!centred,name:a.name||'',
+      rot:a.rot,op:a.op,txop:a.txop,centred:!!centred,name:a.name||'',
       text:a.text,sizePct:a.size,color:tokVal(a.color)||ink,
       b:a.b,i:a.i,u:a.u,strike:a.strike,align:a.align||(centred?'center':''),
       bullets:!!listOf(a),
@@ -6794,6 +6975,9 @@
       /* the box indent (Paragraph > Box indent) and the gap between
          paragraphs, in em of the words, as the slide draws them */
       indEm:+a.ind||0,
+      /* its insets, whether its words wrap, and its tab stops */
+      ins:a.k==='text'&&!isShapeText(a)?boxIns(a):null,
+      nowrap:a.nowrap,tabPct:+a.tab||0,
       /* line spacing (a multiple) and the space after each paragraph (em),
          as PowerPoint's lnSpc and spcAft */
       lh:+a.lh||0,aftEm:+a.paft||0,
@@ -6841,6 +7025,8 @@
        clicks count */
     var bstop=[];
     try{bstop=flipPlan(s).stop||[];}catch(e){bstop=[];}
+    /* one page of a flip book holds only the clicks made while it is up */
+    var pgc=bookPageClicks(s,note.frame);
     if(s.layout==='title'){
       ['t','s'].forEach(function(which){
         var p=titleProps(s,which),val=pptxTitleWords(s,which);
@@ -6902,6 +7088,13 @@
         if(isShapeText(a)) shpPptxWords(ti,a,s,box);
         ti.fp=fpPptx(fpOf(a),fpBox(a,s),note,s);
         ti.bgop=a.bgop;
+        /* a box whose fill was never chosen is drawn on a soft ground
+           with a hairline round it (.an-text) */
+        if(a.bg!==0&&!ti.bgc&&!ti.fp&&!isShapeText(a)){
+          ti.bgc=look.box;
+          if(a.bgop==null) ti.bgop=0.85;
+          if(!a.bdc) ti.bdc=look.edge;
+        }
         /* ...and a shrunk box takes the scale the slide drew it at, as
            PowerPoint's own fontScale: PowerPoint only works the shrink
            out again once the words are edited, so without it the words
@@ -6991,8 +7184,7 @@
         var pSrc=picSrc(a,s);
         /* drawn in its own shape inside its box, unless it was cropped or
            stretched to fill it */
-        var pNat=pSrc&&!a.crop&&!a.win&&!a.stretch
-            &&(note.orig&&note.orig.$dims||{})[pSrc]||picDims(pSrc),
+        var pNat=(note.orig&&note.orig.$dims||{})[pSrc]||picDims(pSrc),
           pBox=a.crop||a.win||a.stretch?box:figBox(s,box,pNat[0],pNat[1]);
         if(pSrc&&!/^data:/i.test(pptxSrc(note,pSrc)))
           note.far=(note.far|0)+1;
@@ -7008,7 +7200,8 @@
              srcRect trims the source to the window. */
           crop:(a.crop&&!a.crop.path)?a.crop:null,
           win:(a.win&&a.win.w>0&&a.win.h>0)
-            ?{x:a.win.x||0,y:a.win.y||0,w:a.win.w,h:a.win.h}:null,
+            ?{x:a.win.x||0,y:a.win.y||0,w:a.win.w,h:a.win.h}
+            :a.crop?coverWin(s,box,pNat[0],pNat[1]):null,
           cropShape:(a.crop&&!a.crop.path)?a.crop.shape:''});
         else note.skipped++;
       } else if(a.k==='video'){
@@ -7145,7 +7338,8 @@
           else fsrc=plotPicture(fnd,note.orig)||null;
         }
         var fz=picDims(fsrc);
-        if(fsrc) box=figBox(s,box,fz[0],fz[1]);
+        /* in its own shape, unless the book was resized freely */
+        if(fsrc&&!a.stretch) box=figBox(s,box,fz[0],fz[1]);
         if(fsrc) items.push({t:'image',x:box.x,y:box.y,w:box.w,h:box.h,
           rot:a.rot,op:a.op,src:pptxSrc(note,fsrc),
           name:(fsel&&fsel.label)||'Figure',alt:a.alt,dec:a.dec});
@@ -7222,6 +7416,8 @@
           }
         }
       }
+      if(a.k==='text'&&!a.md) for(var pm=pushedAt;pm<items.length;pm++)
+        pptxMargins(a,items[pm].paras);
       for(var pq=pushedAt;pq<items.length;pq++){
         /* a mirrored picture, shape or clip is PowerPoint's own flipH or
            flipV (a notebook figure or a book's page leaves as a picture and
@@ -7233,6 +7429,7 @@
         /* the name it has in Objects */
         if(st) stpPptxItem(items[pq],st);
         if(a.name&&!items[pq].name) items[pq].name=a.name;
+        if(a.grp!=null) items[pq].grp=a.grp;
         if(gstep!=null&&items[pq].cwOut==null){
           items[pq].exitStep=gstep;
           items[pq].exitStop=!xtied&&bstop[gstep]!=null?bstop[gstep]:gstep;
@@ -7268,18 +7465,21 @@
           if(comes.d) items[pq].animDir=comes.d;
           if(comes.casc&&items[pq].t==='text'){
             items[pq].casc=comes.casc;items[pq].cascFor=comes.over;}
-          /* the stop it arrives on. A paragraph build's stops are read from
-             here per paragraph (narrPptxTimes). */
+          /* the stop it arrives on */
           var bst=items[pq].animStep;
           items[pq].animStop=(bst!=null&&bstop[bst]!=null)?bstop[bst]:bst;
-          items[pq].animStopList=bstop;
           /* a bullet-by-bullet build leaves as PowerPoint's own paragraph
              build: the writer (pptx.js timingXml) reads `by` and `paras`,
              which must be handed to it, or every one leaves as one click
              for the whole box */
           if(a.k==='text'&&a.anim.by==='para'&&items[pq].t==='text'
-             &&!items[pq].eqno)
+             &&!items[pq].eqno){
             items[pq].animBy='para';
+            /* each paragraph's click, and the show's stop it is */
+            items[pq].paraSteps=pptxParaSteps(a,bsteps,items[pq].paras);
+            items[pq].paraStops=items[pq].paraSteps.map(function(b){
+              return b!=null&&bstop[b]!=null?bstop[b]:b;});
+          }
           /* a build that runs itself carries its wait out to PowerPoint,
              which has the same idea (after-previous with a delay), so it
              survives the round trip instead of becoming a loss line */
@@ -7292,8 +7492,9 @@
             items[pq].animDur=comes.s;
         }
         /* and the paths it moves along */
-        var mops=mopPptxList(a,bsteps,bstop);
+        var mops=mopPptxList(a,bsteps,bstop,pgc?pgc[0]:0);
         if(mops.length) items[pq].mops=mops;
+        if(mops.left) pptxLeft(items[pq],mops.left);
         if(a.link&&a.link.to==='url'&&a.link.href){
           items[pq].link={to:'url',href:a.link.href};
         } else if(a.link&&a.link.to==='slide'&&a.link.sid){
@@ -7304,8 +7505,57 @@
         }
       }
     });
+    if(pgc) items=pptxPageClicks(items,pgc[0],pgc[1]);
     cwPptxSteps(items);
     return items;
+  }
+  /* PURE. The items of one page of a flip book, whose clicks are `from` up
+     to `to` (bookPageClicks): what arrived before them is there, what left
+     before them is gone, and what comes after them is not there yet. */
+  function pptxPageClicks(its,from,to){
+    return its.filter(function(it){
+      var x=it.exitStep==null?null:it.exitStop!=null?it.exitStop:it.exitStep;
+      if(x!=null&&x<from) return false;
+      if(x!=null&&x>=to) it.exitStep=it.exitStop=null;
+      if(it.mops) it.mops=it.mops.filter(function(m){return m.stop<to;});
+      if(it.animStep==null) return true;
+      var st=it.animStop!=null?it.animStop:it.animStep,on=st>=from;
+      if(it.animBy==='para'&&it.paraStops){
+        var here=0,first=true;
+        on=false;
+        it.paraStops.forEach(function(b,k){
+          if(b==null) return;
+          if(b<to) here++;
+          /* the words still to come keep their line */
+          else it.paras[k]=Object.assign({},it.paras[k],
+            {runs:[],bullet:false,num:false});
+          if(b>=from&&b<to) on=true;
+          else it.paraSteps[k]=it.paraStops[k]=null;
+          /* the wait is the first paragraph's */
+          if(first&&b<from) delete it.after;
+          first=false;
+        });
+        if(!here) return false;
+      } else if(st>=to) return false;
+      if(!on) ['animStep','animStop','animType','animDir','animBy','animDur',
+        'after','paraSteps','paraStops','casc','cascGap','cascFor']
+        .forEach(function(k){delete it[k];});
+      return true;
+    });
+  }
+  /* PURE. An object of such a page as the moves made before the page left it
+     (`left` in mopPptxList): where, how turned and sized, and how solid. Its
+     words are sized with it. */
+  function pptxLeft(it,l){
+    ['x','y','x1','y1','x2','y2'].forEach(function(k){
+      if(typeof it[k]==='number') it[k]+=l[k.charAt(0)];});
+    if(it.w>0&&it.h>0){
+      var w=it.w*Math.abs(l.sx),h=it.h*Math.abs(l.sy);
+      it.x+=(it.w-w)/2;it.y+=(it.h-h)/2;it.w=w;it.h=h;
+      if(it.sizePct) it.sizePct*=Math.abs(l.sy);
+      if(l.turn) it.rot=(+it.rot||0)+l.turn;
+    }
+    if(l.op!==1) it.op=(it.op==null?1:+it.op)*l.op;
   }
   /* ---- A notebook figure leaves whole ----
      The post-pass above hands its build step, click link, flips,
@@ -7337,15 +7587,21 @@
       w2=Math.min(fw,box.h*r),h2=w2/r;
     return {x:box.x+(fw-w2)/2/k,y:box.y+(box.h-h2)/2,w:w2/k,h:h2};
   }
-  /* a picture's own size: off the picture, or a PNG's first bytes */
+  /* What a cropped picture is cropped from. The slide fills the box with
+     the picture and lets the rest run over the edges (object-fit:cover),
+     which is a window onto the picture here; null when both are the same
+     shape. */
+  function coverWin(s,box,w,h){
+    var pg=pageOf(s),k=(w>0&&h>0&&box.h>0)
+      ?box.w*pg.aw/pg.ah/box.h/(w/h):1;
+    if(Math.abs(k-1)<0.005) return null;
+    return k<1?{x:50-k*50,y:0,w:k*100,h:100}
+      :{x:0,y:50-50/k,w:100,h:100/k};
+  }
+  /* a picture's own size: off the picture, or its first bytes */
   function picDims(src,im){
     if(im&&im.naturalWidth) return [im.naturalWidth,im.naturalHeight];
-    var m=/^data:image\/png;base64,([A-Za-z0-9+\/]{32})/.exec(src||''),b;
-    if(!m) return [0,0];
-    try{b=atob(m[1]);}catch(e){return [0,0];}
-    function at(i){return ((b.charCodeAt(i)<<24)|(b.charCodeAt(i+1)<<16)
-      |(b.charCodeAt(i+2)<<8)|b.charCodeAt(i+3))>>>0;}
-    return [at(16),at(20)];
+    return picSizeIn(picHead(src,/^data:image\/jp/i.test(src||'')?400000:64));
   }
   /* a notebook figure: its picture, else a table, else its words */
   /* A placed cell's prose as paragraphs and runs, from the HTML the slide
@@ -7390,25 +7646,21 @@
     var it=a.ref?resolveRef(a.ref):null;
     var node=it?framePart(it.ns,a.part):null;
     var img=node?node.querySelector('img'):null;
-    function fits(src){
-      var z=picDims(src,src===(img&&img.src)?img:null);
-      return a.crop?box:figBox(s,box,z[0],z[1]);
+    /* the figure in its own shape inside its frame, or cropped in it */
+    function put(src,alt){
+      var z=picDims(src,src===(img&&img.src)?img:null),c=a.crop,
+        b=c?box:figBox(s,box,z[0],z[1]);
+      items.push({t:'image',x:b.x,y:b.y,w:b.w,h:b.h,rot:a.rot,op:a.op,
+        src:src,name:(it&&it.title)||'Figure',alt:a.alt||alt||'',dec:a.dec,
+        crop:(c&&!c.path)?c:null,cropShape:(c&&!c.path)?c.shape:'',
+        win:c?coverWin(s,box,z[0],z[1]):null});
     }
     if(img&&img.src&&img.src.indexOf('data:')===0){
-      box=fits(img.src);
-      items.push({t:'image',x:box.x,y:box.y,w:box.w,h:box.h,
-        rot:a.rot,op:a.op,src:img.src,name:(it&&it.title)||'Figure',
-        alt:a.alt||img.alt||'',dec:a.dec});
+      put(img.src,img.alt);
       return;
     }
     var still=plotPicture(node,note.orig);
-    if(still){
-      box=fits(still);
-      items.push({t:'image',x:box.x,y:box.y,w:box.w,h:box.h,
-        rot:a.rot,op:a.op,src:still,name:(it&&it.title)||'Figure',
-        alt:a.alt||'',dec:a.dec});
-      return;
-    }
+    if(still){put(still,'');return;}
     /* No figure to lift, but prose and code are just text, and a text box
        beats an empty slide. A rich repr is neither: its meaning is in a
        layout PowerPoint cannot rebuild, so it is reported instead of being
@@ -7668,10 +7920,8 @@
       if(it&&it.exitStep!=null)
         it.exitT=at(it.exitStop!=null?it.exitStop:it.exitStep);
       if(!it||it.animStep==null) return;
-      if(it.animBy==='para'&&(it.paras||[]).length>1&&it.animStopList){
-        var L=it.animStopList,st=it.animStep;
-        it.narrT=it.paras.map(function(p,k){
-          var b=st+k;return at(L[b]!=null?L[b]:b);});
+      if(it.animBy==='para'&&(it.paras||[]).length>1&&it.paraStops){
+        it.narrT=it.paraStops.map(function(b){return at(b);});
       } else it.narrT=at(it.animStop!=null?it.animStop:it.animStep);
     });
   }
@@ -7723,12 +7973,12 @@
        every deck with a clip in it, about a clip that exports fine */
     /* every code box runs first, so the slides carry its output as the
        code is now (53c-code-run.js) */
-    return cbRunAllForExport().then(function(){return pptxOriginals();})
-      .then(function(orig){
-        return pptxConfirmLosses(orig).then(function(go){
+    return cbRunAllForExport().then(asNow(function(){return pptxOriginals();}))
+      .then(asNow(function(orig){
+        return pptxConfirmLosses(orig).then(asNow(function(go){
           if(go) return onPaper(function(){return pptxBuildAndSave(orig);});
-        });
-      });
+        }));
+      }));
   }
   /* What this export will cost, said before it happens. It runs the same
      enumeration as the export, dry, and asks only when something really
@@ -7851,18 +8101,13 @@
       +'clicks and moving on are left to you)');
     /* Text builds. Bullet by bullet travels -- it leaves as a real
        PowerPoint paragraph build. The other two are named. */
-    var sent=0,mdpara=0;
+    var sent=0;
     (pres.slides||[]).forEach(function(sl){
       (sl.annots||[]).forEach(function(a){
-        if(!a||a.k!=='text'||!a.anim) return;
-        if(a.anim.by==='sent') sent++;
-        else if(a.anim.by==='para'&&a.md
-                &&/(^|\n)[ \t]*(\n|$)/.test(String(a.text||''))) mdpara++;
+        if(a&&a.k==='text'&&a.anim&&a.anim.by==='sent') sent++;
       });});
     if(sent) lost.push(sent+' sentence-by-sentence animation'
       +(sent===1?'':'s')+' (whole box)');
-    if(mdpara) lost.push(mdpara+' Markdown bullet animation'
-      +(mdpara===1?'':'s')+' (more clicks)');
     return lost;
   }
   function pptxConfirmLosses(orig){
@@ -7950,7 +8195,17 @@
   /* A slide's furniture as text boxes: the watermark, the header and
      footer, and the number, at the places and sizes paintFurniture gives
      them (sizes in percent of the page height) */
-  function pptxFurniture(i,look){
+  /* what each of a slide's groups is called, for those with a name */
+  function pptxGroups(s){
+    var o={};
+    Object.keys(s.grpmeta||{}).forEach(function(g){
+      var n=s.grpmeta[g]&&s.grpmeta[g].name;
+      if(n) o[g]=String(n);});
+    return o;
+  }
+  /* `at` is the page's number in the .pptx, which a flip book's pages can
+     put past the slide's own */
+  function pptxFurniture(i,look,at){
     var back=[],front=[],ink=(look&&look.ink)||'#888888',
       quiet=(look&&look.quiet)||ink;
     function box(x,y,w,h,text,o){
@@ -7980,8 +8235,11 @@
     });
     if(pres.showNums){
       var nt=String((typeof pzPageNo==='function')?pzPageNo(i):(i+1));
-      front.push(box(80,100-3.2-3.6,17.4,3.6,nt,
-        {size:2.4,color:quiet,align:'right',name:'Slide number'}));
+      var nb=box(80,100-3.2-3.6,17.4,3.6,nt,
+        {size:2.4,color:quiet,align:'right',name:'Slide number'});
+      /* PowerPoint's own number, which follows the slide when it moves */
+      if(nt===String(at)) nb.num=1;
+      front.push(nb);
     }
     return {back:back,front:front};
   }
@@ -8018,14 +8276,15 @@
     ents.forEach(function(ent,oi){
       if(!(ent.i in firstOut)) firstOut[ent.i]=oi+1;});
     note.figs=(typeof figNumbers==='function')?figNumbers():null;
-    var out=JunoPptx.build({
+    var spec={
       title:pres.name||'presentation',
       widthMm:pg.mm[0],heightMm:pg.mm[1],bg:bg,
       loop:!!(pres.auto&&pres.auto.on),
-      slides:ents.map(function(ent){
+      slides:ents.map(function(ent,oi){
         /* only the slide on screen has a live layer; the rest resolve
            attached arrow ends from their stored coordinates */
-        var lay=(ent.i===cur)?stage.querySelector('.annot-layer'):null;
+        var lay=(ent.i===cur&&!presAway)
+          ?stage.querySelector('.annot-layer'):null;
         note.frame=ent.f;
         flipForce=ent.f;
         paintSlide=ent.s;
@@ -8036,7 +8295,7 @@
         /* the watermark under the slide's objects, the header, footer and
            number over them, where the slide draws them */
         if(!sbExportPg){
-          var fur=pptxFurniture(ent.i,look);
+          var fur=pptxFurniture(ent.i,look,oi+1);
           its=fur.back.concat(its,fur.front);
         }
         if(sbExportPg) its=sbPptxRemap(its);
@@ -8049,7 +8308,9 @@
         var mm3=mastOf(ent.s);
         if(mm3&&(mm3.cmp||mm3.cmp2)){
           var msyn3=mastSynth(mm3);
-          if(msyn3) its=pptxItems(msyn3,note,look,null).concat(its);
+          /* (its groups are not the slide's) */
+          if(msyn3) its=pptxItems(msyn3,note,look,null).map(function(it){
+            delete it.grp;return it;}).concat(its);
         }
         its.forEach(function(it){
           if(it.link&&it.link.to==='slide')
@@ -8101,18 +8362,21 @@
           tile:sbGridBg,
           fp:sbExportPg?null:fpPptx(fpPageOf(ent.s),null,note,ent.s),
           pageMm:pptxFit(ent.s),
-          trans:transFor(ent.i),notes:ent.s.notes||'',
+          /* (a flip book's page turn is not the slide's transition) */
+          trans:ent.f?'':transFor(ent.i),notes:ent.s.notes||'',
           /* and how long, so PowerPoint plays it at that length */
-          tdur:transFor(ent.i)?transDurMs(ent.i):0,
+          tdur:!ent.f&&transFor(ent.i)?transDurMs(ent.i):0,
           /* the narration's length and recorded clicks */
           narr:narrOut,
           /* and the slide's own times */
           adv:tms.adv,noClick:tms.noClick,timed:tms.timed,
           /* the slide's section, by name, for the writer's list */
           section:(ent.s.sec&&typeof secName==='function')?secName(ent.s.sec):'',
+          /* its groups' names */
+          groups:pptxGroups(ent.s),
           hide:!!ent.s.hide};
       }),
-    });
+    };
     sbExportPg=sbWasP;
     function pptxFit(s){
       var p=pageOf(s);
@@ -8120,7 +8384,13 @@
       fitted++;
       return p.mm;
     }
-    var fname=spBase()+'.pptx';
+    /* PowerPoint shows a photo as it is kept, not the way up it says */
+    var up=picsUpright(spec.slides);
+    return up?up.then(asNow(function(){return pptxSave(spec,note,fitted,pg);}))
+      :pptxSave(spec,note,fitted,pg);
+  }
+  function pptxSave(spec,note,fitted,pg){
+    var out=JunoPptx.build(spec),fname=spBase()+'.pptx';
     /* what did not travel was asked about before (Export .pptx?). The
        toast adds the two counts not on that list. */
     var msg='.pptx saved',tail=[];
@@ -8908,36 +9178,82 @@
     var parts=p.split(/[\\/]/).filter(Boolean);
     return parts.length>1?parts[parts.length-2]:'';
   }
+  /* The file a handed-over presentation came from. Its page can hand over
+     the presentation, not the file, so the file is found again where it
+     can be: the one this presentation was bound to, or the one of that
+     name in the default folder. It must hold just what was handed over,
+     since another folder can have the same name. Found, it is what Save
+     writes; not found, the presentation gets a file of its own. Looked for
+     as it opens, without a question, and again by the first save that may
+     read the folder (folderFile). */
+  var fileCame=null;   /* {name, file, had: a handle, deck, at} */
+  function fileCameTake(nm){
+    var c=fileCame;
+    if(!c||c.name!==nm) return Promise.resolve(null);
+    function holds(h){
+      if(!h) return null;
+      return permReadOK(h).then(function(ok){
+        return ok?h.getFile().then(function(f){return f.text();}):'';
+      }).then(function(t){
+        return fileDeckOf(nm,t).then(function(x){
+          if(!x||!sameDeck(c.deck,x.d)) return null;
+          fileCame=null;
+          bindFileOf(nm,h);
+          return fileNoted(nm,h,t,c.at).then(function(){return h;});
+        });
+      }).catch(function(){return null;});
+    }
+    return Promise.resolve(holds(c.had)).then(function(h){
+      if(h||!deckDir) return h;
+      return permReadOK(deckDir).then(function(ok){
+        return ok?deckDir.getFileHandle(c.file):null;
+      }).then(holds).catch(function(){return null;});
+    });
+  }
   function handoffBind(file,path,one){
-    if(!pres||!file) return;
-    var dir=handoffFolder(path);
+    if(!pres||!file) return Promise.resolve();
+    var dir=handoffFolder(path),was=pres.name;
     /* a file whose deck was kept beside one of the same name ("keep
        both") is not the file of the deck on screen */
-    var same=(pres.name===String(one&&one.name||''));
-    var stem=fileStem(file);
+    var same=(was===String(one&&one.name||''));
+    var stem=fileStem(file),had=fileHandles[was]||null,at=Date.now();
+    /* the file it had is let go first: a rename would move that one */
+    fileForget(was);
     /* the file's name is the deck's name, when it is free */
-    if(same&&stem&&stem!==pres.name&&!savedByName(stem)&&!draftGet(stem))
+    if(same&&stem&&stem!==was&&!savedByName(stem)&&!draftGet(stem))
       renamePresentation(stem);
-    bindFile(pres.name,null);
-    if(deckDir){
-      /* the folder Junoview saves into mints this deck's file there */
-      setTarget('file');
-      if(same&&dir&&dir===deckDirName&&file===deckFileName())
-        toast('Opened \u2014 saves to '+dir+'/'+file,8000);
-      else
-        toast('Opened from '+file+'. It saves into your '+deckDirName
-          +' folder as '+deckFileName(),12000);
-      return;
-    }
-    fileName=file;
-    if(canPickFile){
-      setTarget('file');
-      toast('Opened \u2014 the first Save asks where',12000);
-    } else {
-      setTarget('browser');
-      toast('Opened from '+file+', kept in this browser. File › Download a copy '
-        +'saves it.',10000);
-    }
+    var nm=pres.name;
+    bindFile(nm,null);
+    fileCame=same?{name:nm,file:file,had:had,at:at,
+      deck:Object.assign({},one,{name:nm})}:null;
+    return fileCameTake(nm).then(function(h){
+      if(!pres||pres.name!==nm) return;
+      if(h){
+        setTarget('file');
+        toast('Opened \u2014 saves to '+(dir?dir+'/':'')+(h.name||file),8000);
+        return;
+      }
+      if(deckDir){
+        /* the folder Junoview saves into mints this deck's file there */
+        setTarget('file');
+        return deckFileFree(deckDir,nm,deckFileName(nm)).then(function(fn){
+          if(same&&dir&&dir===deckDirName&&file===fn)
+            toast('Opened \u2014 saves to '+dir+'/'+file,8000);
+          else
+            toast('Opened from '+file+'. It saves into your '+deckDirName
+              +' folder as '+fn,12000);
+        });
+      }
+      fileName=file;
+      if(canPickFile){
+        setTarget('file');
+        toast('Opened \u2014 the first Save asks where',12000);
+      } else {
+        setTarget('browser');
+        toast('Opened from '+file+', kept in this browser. File › Download a copy '
+          +'saves it.',10000);
+      }
+    });
   }
   /* ---- Opening a .junoview file ----
      Where the File System Access API exists we ask for a real handle, so
@@ -9082,90 +9398,122 @@
     /* Discard goes back to the saved copy. A deck kept in a file is
        re-read from it. A deck with no saved copy asks before it is
        replaced with the notebook's own deck. */
-    var nm=pres.name||'untitled';
+    var nm=pres.name||'untitled',said=deckShownName(nm);
+    /* kept in this browser, the version the last Save took: an autosave
+       writes the same copy, and is no Save */
+    var sp=saveTarget==='browser'?deckMeta(nm).savedSnap:null;
     /* Discard asks every time, and says what it goes back to. There is
        nothing to ask about when nothing has changed. */
-    if(source==='saved'||saveKind==='manual'){
+    if(saveKind==='manual'||(source==='saved'&&!sp)){
       toast('Nothing to discard');
       return;
     }
     if(saveTarget==='file'&&fileHandle&&fileHandle.getFile){
-      askYes({title:'Discard your changes to “'+nm+'”?',
+      askYes({title:'Discard your changes to “'+said+'”?',
         what:'It goes back to the copy saved in '+(fileName||'its file')
           +'. Everything changed since then is lost.',
         ok:'Discard changes',cancel:'Keep editing',danger:true},
         function(y){if(y===true) discardFromFile(nm);});
       return;
     }
-    /* kept in this browser: back to the version the last Save took */
-    var sp=saveTarget==='browser'?deckMeta(nm).savedSnap:null;
     if(sp){
       var at=deckMeta(nm).saved;
-      askYes({title:'Discard your changes to “'+nm+'”?',
-        what:'It goes back to how it was when you last saved it'
-          +(at&&typeof histWhen==='function'?' ('+histWhen(at)+')':'')
-          +'. Everything changed since then is lost.',
-        ok:'Discard changes',cancel:'Keep editing',danger:true},
-        function(y){
-          if(y!==true) return;
-          snapRead(sp).then(function(then){
-            if(!then||!Array.isArray(then.slides)){
-              toast('That save is gone. History has the versions still kept');
-              return;
-            }
+      flushTextEdits();
+      snapRead(sp).then(function(then){
+        if(!pres||pres.name!==nm) return;
+        if(!then||!Array.isArray(then.slides)){
+          toast('That save is gone. History has the versions still kept');
+          return;
+        }
+        if(sameDeck(JSON.stringify(Object.assign({},then,{name:nm})),pres)){
+          toast('Nothing to discard');return;}
+        askYes({title:'Discard your changes to “'+said+'”?',
+          what:'It goes back to how it was when you last saved it'
+            +(at&&typeof histWhen==='function'?' ('+histWhen(at)+')':'')
+            +'. Everything changed since then is lost.',
+          ok:'Discard changes',cancel:'Keep editing',danger:true},
+          function(y){
+            if(y!==true||!pres||pres.name!==nm) return;
             histRestoreDeck(then,sp);
-            toast('Changes discarded — “'+nm+'” is as you '
+            toast('Changes discarded — “'+said+'” is as you '
               +'last saved it. Ctrl+Z brings the changes back');
           });
-        });
+      });
       return;
     }
     if(!savedByName(nm)){
-      askYes({title:'Discard “'+nm+'”?',
+      askYes({title:'Discard “'+said+'”?',
         what:'It has no saved copy to go back to, so discarding deletes it '
           +'from this browser.',
         ok:'Discard',cancel:'Keep editing',danger:true},function(y){
         if(y===true) discardNow(nm);});
       return;
     }
-    askYes({title:'Discard your changes to “'+nm+'”?',
+    askYes({title:'Discard your changes to “'+said+'”?',
       what:'It goes back to its last save. Everything changed since '
         +'then is lost.',
       ok:'Discard changes',cancel:'Keep editing',danger:true},
       function(y){
         if(y!==true) return;
         discardNow(nm);
-        toast('Changes discarded — “'+nm+'” is as it was '
+        toast('Changes discarded — “'+said+'” is as it was '
           +'last saved');
       });
   });
   /* a deck kept in a file is re-read from it */
   function discardFromFile(nm){
-    if(!fileHandle||!fileHandle.getFile) return;
-    fileHandle.getFile().then(function(f){return f.text();}).then(function(txt){
-      var obj=parseDeckText(txt);
-      var list=(obj&&Array.isArray(obj.presentations))?obj.presentations
-        :(obj&&Array.isArray(obj.slides))?[obj]:[];
-      var hit=list.filter(function(p){return p&&(p.name||'')===nm;})[0]||list[0];
-      if(!hit){toast('The file has no copy of \u201c'+nm+'\u201d to go back to');return;}
-      cancelDraftWrite();draftDel(nm);
-      var np=normPres(hit);np.name=nm;loadPresentationObj(np);
-      fileNoted(nm,fileHandle,txt);
+    var h=fileHandle,fn=fileName||'the file';
+    if(!h||!h.getFile) return;
+    flushTextEdits();flushDraftWrite();   /* nothing typed is written after */
+    fileReadBack(nm,h).then(function(ok){
+      if(!ok){toast('Could not read '+fn);return;}
+      if(!pres||pres.name!==nm) return;
+      loadPresentation(nm);source='saved';
       cur=0;activePane=-1;status();refresh();
-      toast('Back to \u201c'+nm+'\u201d as saved in '+(fileName||'the file'));
-    }).catch(function(){toast('Could not read '+(fileName||'the file'));});
+      toast('Back to \u201c'+deckShownName(nm)+'\u201d as saved in '+fn);
+    });
   }
-  /* Close without saving: the deck on screen loses what it has not saved.
-     Its draft goes, so it opens next time as its file, its project or its
-     notebook last had it. One never saved anywhere is gone (the recent
-     list shows only what something still holds). */
+  /* Close without saving: the deck on screen loses what it has not saved
+     and opens next time as its file, its project or its notebook last had
+     it. One that nothing else holds is gone (closeGuard says so). The
+     presentation in hand goes with its draft: Home would list it, and
+     open it, as it was with its changes. */
   function closeDropChanges(){
     var nm=pres&&pres.name;
-    if(!nm) return;
+    if(!nm) return Promise.resolve();
     cancelDraftWrite();cancelAutosave();
+    var h=saveTarget==='file'?fileHandles[nm]:null;
+    if(h) return fileReadBack(nm,h).then(function(ok){
+      if(!ok){
+        /* (once the editor has closed, which would hide it) */
+        setTimeout(function(){
+          toast('\u201c'+deckShownName(nm)+'\u201d keeps its changes in this '
+            +'browser: '+(h.name||'its file')+' could not be read',9000);},0);
+        return;
+      }
+      editsThisVisit=false;
+      if(pres&&pres.name===nm){loadPresentation(nm);source='saved';}
+    });
     draftDel(nm);
     delete editedDecks[nm];
     editsThisVisit=false;
+    /* (a guide's practice file is put away as its tab closes) */
+    if(typeof gdScratchIs==='function'&&gdScratchIs(nm))
+      return Promise.resolve();
+    if(savedByName(nm)) loadPresentation(nm); else deckNone();
+    return Promise.resolve();
+  }
+  /* No file in hand: what the editor holds once the one it held is gone,
+     an empty presentation in no store and on no list */
+  function deckNone(){
+    cancelDraftWrite();
+    pres=defaultPres();
+    if(typeof binderFreeName==='function') pres.name=binderFreeName(pres.name);
+    /* a new pres passes through histReset, as loadPresentation's does: the
+       undo history and the custom types were the other file's, and a hidden
+       editor resumes rather than reopens, so nothing else clears them */
+    source='auto';histReset();
+    cur=0;activePane=-1;
   }
   function discardNow(nm){
     cancelDraftWrite();   /* a pending write would resurrect the discard */
@@ -9187,9 +9535,13 @@
      next autosave does not pay for a needless 409 round trip. `change`
      says what the write was for, so a conflict can re-apply the same
      intent to the list the other window wrote rather than losing it:
-     {drop:name} or {from:old,to:new}. */
+     {drop:name}, {from:old,to:new} or {copy:file,was:sum} (projCopyOf). */
   function projectApply(list,change){
     if(!change||!Array.isArray(list)) return null;
+    if(change.copy)
+      return list.map(function(p){
+        return p&&p.name===change.copy.name
+          &&textSum(JSON.stringify(projBare(p)))===change.was?change.copy:p;});
     if(change.drop!=null)
       return list.filter(function(p){return !p||p.name!==change.drop;});
     if(change.from!=null)
@@ -9198,22 +9550,53 @@
         return p;});
     return null;
   }
+  /* One write at a time, as an autosave has it (projSaving): two at one
+     revision would refuse each other. What is asked for while one is out
+     goes together in the next, so a project's files deleted together are
+     one write. */
+  var projAsks=null;
   function saveProject(change){
     if(APP.mode!=='app') return Promise.resolve(false);
+    if(!projAsks){
+      var all={list:[],p:null};
+      projAsks=all;
+      all.p=Promise.resolve().then(function go(){
+        if(projSaving) return projSaving.then(go);
+        projAsks=null;
+        return projectWrite(all.list);
+      });
+    }
+    projAsks.list.push(change);
+    return projAsks.p;
+  }
+  function projectWrite(changes){
     /* shallow copies carry the copies: projectPres stays lean, and
        nothing in it needed a deep copy to be read */
-    var whole=embedAssets(projectPres.map(shallowDeck),{project:1});
+    var list=projectPres.map(shallowDeck);
+    /* a copy that follows its file takes its own figures along: the
+       server keeps every other file's */
+    var whole=embedAssets(!changes.every(function(c){return c.copy;})?list
+      :list.filter(function(p){return changes.some(function(c){
+        return c.copy.name===p.name;});}),{project:1});
     var sentGen=deckGen;
-    return APP.api('/api/save',
-      {presentations:whole,rev:projectRev})
+    function again(){changes.forEach(saveProject);}
+    /* this browser's other windows know of it: not a change to keep beside
+       their own (projNew) */
+    function told(){
+      if(typeof winPost==='function') changes.forEach(function(c){
+        var nm=c.to||(c.copy&&c.copy.name);
+        if(nm) winPost({t:'saved',name:nm,rev:projectRev,json:''});});
+    }
+    var op=APP.api('/api/save',
+      {presentations:list,rev:projectRev})
       .then(function(j){
         if(j&&typeof j.rev==='number') projectRev=j.rev;
         if(embLoaded) whole.forEach(function(p){embNoteHeld(p,sentGen);});
-        projLanded();
+        projLanded();told();
         return true;
       }).catch(function(e){
         if(!(e&&e.status===409&&e.data&&Array.isArray(e.data.presentations))){
-          projFailed(e,true,function(){saveProject(change);});
+          projFailed(e,true,again);
           return false;
         }
         var rev=projectRev;
@@ -9222,20 +9605,51 @@
            is what this window writes from now on: with its own older
            copies kept, the next save, whose revision is current, would put
            them over what the other window wrote. */
-        var merged=projectApply(e.data.presentations,change);
+        var merged=changes.reduce(function(list,change){
+          return projectApply(list,change);},e.data.presentations);
         if(!merged) return false;
         var at=e.data.changed||{};
-        if(change&&change.to) at[change.to]=at[change.from];
+        changes.forEach(function(change){
+          if(change.to) at[change.to]=at[change.from];});
         projMeet(e.data,merged,rev,{});
         return APP.api('/api/save',{presentations:merged,rev:projectRev})
           .then(function(j2){
             if(j2&&typeof j2.rev==='number') projectRev=j2.rev;
-            projLanded();
+            projLanded();told();
             return true;
           }).catch(function(e2){
-            projFailed(e2,true,function(){saveProject(change);});
+            projFailed(e2,true,again);
             return false;});
       });
+    projSaving=op;
+    op.then(function(){if(projSaving===op) projSaving=null;});
+    return op;
+  }
+  /* ---- The copy beside the notebooks of a file kept in a folder ----
+     The app writes a new file beside the notebooks. Kept in a folder it is
+     saved there from then on, and the first copy is what another browser
+     shows, so it follows each save. One changed somewhere else is left:
+     `copy`, on the file's record, is what it held when this browser last
+     wrote it. */
+  function projBare(p){
+    var c=normPres(deep(p));delete c.name;delete c.origin;return c;
+  }
+  function projCopyOf(p){
+    if(APP.mode!=='app'||!p||!savedDeck(projectPres,p.name)) return;
+    (window.requestIdleCallback||function(f){return setTimeout(f,0);})(
+      function(){
+        var had=savedDeck(projectPres,p.name);
+        if(!had) return;
+        var mine=projBare(p),theirs=projBare(had),
+          sum=textSum(JSON.stringify(mine)),was=textSum(JSON.stringify(theirs));
+        if(sum===was||(deckMeta(p.name).copy!==was&&!projAdds(theirs,mine)))
+          return;
+        mine.name=p.name;
+        projectPres=projectPres.map(function(q){return q===had?mine:q;});
+        saveProject({copy:mine,was:was}).then(function(ok){
+          if(ok&&projectPres.indexOf(mine)>=0)
+            deckMetaSet(mine.name,{copy:sum});});
+      },{timeout:4000});
   }
   /* one delete, callable for any presentation: the File menu and the rail
      rows' bins both land here */
@@ -9250,6 +9664,9 @@
     draftDel(nm);
     /* the handle to its file goes too; the file itself stays */
     delete fileHandles[nm];
+    /* or a new one of this name made in another window would be written
+       over the file this one leaves behind */
+    if(typeof winPost==='function') winPost({t:'file',name:nm,h:null});
     delete fileOwed[nm];
     idbDel(HKEYD+nm).catch(function(){});
     histDrop(nm);
@@ -9262,21 +9679,7 @@
     projectPres=projectPres.filter(function(p){return p.name!==nm;});
     nbPres=nbPres.filter(function(p){return p!==raw&&p.name!==nm;});
     saveProject({drop:nm});
-    if(nm===pres.name){
-      var names=allSaved().map(function(p){return p.name;})
-        .concat(draftNames());
-      names=names.filter(function(x){return x!==nm;});
-      if(names.length) loadPresentation(names[0]);
-      /* a new pres passes through histReset, as loadPresentation's does:
-         the deleted deck's undo history (and its custom types) are not
-         this one's, and a hidden editor now resumes rather than reopens, so
-         nothing else would clear them */
-      else {pres=defaultPres();source='auto';histReset();}
-      if(pres&&typeof notePresentationOpen==='function')
-        notePresentationOpen(pres.name);
-      cur=0;activePane=-1;
-      status();refresh();
-    } else renderPresTabs();
+    if(nm===pres.name) deckNext(); else renderPresTabs();
     /* an undo that takes a deck or a collection back says so its own way
        ('' for nothing at all) */
     var said=(typeof cpsDeleteSaid==='function')?cpsDeleteSaid(nm):null;
@@ -9285,6 +9688,22 @@
       ?('Deleted "'+(shown||nm)+'" from this browser. Its notebook has a '
         +'copy, which shows again when the notebook is opened')
       :('Deleted "'+(shown||nm)+'"'))+unlinked,unlinked?7000:0);
+  }
+  /* The file on screen deleted: the last of the tabs still open comes
+     forward, or the editor closes. A file nobody opened is neither shown
+     nor put first among the recent, and a project's record is never held
+     as a presentation. Behind Home, and under a page of a project, nothing
+     is opened at all. */
+  function deckNext(){
+    var was=pres.name;
+    deckNone();
+    if(binderCtx&&binderCtx.under===was) binderCtx.under=pres.name;
+    status();
+    if(deckEl.hidden){renderPresTabs();return;}
+    if(histOnFiles()){refresh();return;}
+    var next=openPresentationNames().filter(function(x){
+      return !/^(view|collection)$/.test((presFacts(x)||{}).kind||'');}).pop();
+    if(next) choosePresentation(next); else closeDeck();
   }
   (function(){
     var b=$('#pr-newbtn'),m=$('#pr-newmenu');
@@ -9333,11 +9752,13 @@
     if(renameNeedsCopies()) return false;
     var taken=allSaved().map(function(p){return p.name;})
       .concat(draftNames());
-    if(taken.indexOf(nm)>=0){
+    if(taken.indexOf(nm)>=0||draftUnread(nm)){
       toast('There is already something called “'+nm+'” — pick another '
         +'name');
       return false;
     }
+    /* a guide's practice slide goes before the name changes */
+    if(typeof gdLeaving==='function') gdLeaving();
     /* the draft moves with the name, rather than being deleted under the
        old one and re-created under the new one on the next save */
     flushTextEdits();
@@ -9398,7 +9819,7 @@
     if(renameNeedsCopies()) return false;
     var taken=allSaved().map(function(p){return p.name;})
       .concat(draftNames());
-    if(taken.indexOf(nm)>=0){
+    if(taken.indexOf(nm)>=0||draftUnread(nm)){
       toast('There is already something called \u201c'+nm+'\u201d \u2014 pick another '
         +'name');
       return false;
@@ -9461,6 +9882,7 @@
     if(lsGet(HNKEY)===nm){idbDel(HKEY).catch(function(){});lsDel(HNKEY);}
     deckMetaSet(nm,{file:null});
     if(fileFor===nm){fileFor='';fileHandle=null;fileName='';}
+    if(typeof winPost==='function') winPost({t:'file',name:nm,h:null});
   }
   function fileRename(old,nm){
     var had=(fileHandles[old]!==undefined)||fileFor===old;
@@ -9471,7 +9893,13 @@
     idbDel(HKEYD+old).catch(function(){});
     if(h) idbPut(HKEYD+nm,h).catch(function(){});
     if(fileFor===old){fileFor=nm;fileHandle=h;fileName=h?(h.name||''):'';}
-    var mine=(fileFor===nm)||!!(pres&&pres.name===nm);
+    /* asked again after every wait: another file may have been opened */
+    function mine(){return fileFor===nm||!!(pres&&pres.name===nm);}
+    /* the file it has now, for the other windows */
+    function tell(){
+      if(typeof winPost==='function')
+        winPost({t:'file',name:nm,h:fileHandles[nm]||null});}
+    tell();
     /* the last binding, which the next visit reopens, only if it was
        this deck's -- it names the handle HKEY holds */
     if(h&&lsGet(HNKEY)===old) lsSet(HNKEY,nm,true);
@@ -9497,11 +9925,11 @@
        Junoview's own folder still renames outright. */
     function say(){
       fileHandles[nm]=null;
-      if(mine){fileHandle=null;fileName='';}
+      if(mine()){fileHandle=null;fileName='';}
       if(lsGet(HNKEY)===nm){idbDel(HKEY).catch(function(){});lsDel(HNKEY);}
       idbDel(HKEYD+nm).catch(function(){});
-      deckMetaSet(nm,{file:null});
-      if(mine&&saveTarget==='file') fileWaits='pick';
+      deckMetaSet(nm,{file:null});tell();
+      if(mine()&&saveTarget==='file') fileWaits='pick';
       renderTargetBtn();renderSaveBtn();status();
       toast('Renamed \u2014 the next Save asks where',10000);
       return false;
@@ -9510,21 +9938,32 @@
       if(typeof h.move!=='function') return say();
       return h.move(newName).then(function(){
         var now=h.name||newName;
-        if(mine) fileName=now;
-        deckMetaSet(nm,{file:now});
+        if(mine()) fileName=now;
+        deckMetaSet(nm,{file:now});tell();
         renderTargetBtn();renderSaveBtn();status();
         toast('The file is '+now+' now');
         return true;
       }).catch(function(){return say();});
     }
+    /* what somebody else has put in the old file is in History before it
+       goes: once the versions have moved to the new name (histRename),
+       which takes the place of any kept under it */
+    var theirs=false;   /* it was, and the message about that stands */
+    function oldSeen(){
+      return histOps.then(function(){return fileTheirs(nm,h);})
+        .then(function(x){theirs=!!x;return fileElsewhere(nm,h);});
+    }
+    function nowSay(fn){if(!theirs) toast('The file is '+fn+' now');}
     /* another deck's file in the folder is written from that deck into a
        file of its own new name (folderFile binds it to the deck, not to
        the one on screen) */
-    function rewriteTheirs(){
+    function rewriteTheirs(seen){
       var d=presentationByName(nm);
-      fileHandles[nm]=null;
       if(!d) return Promise.resolve(say());
-      return folderFile(true,nm).then(function(h2){
+      return (seen||oldSeen()).then(function(){
+        fileHandles[nm]=null;
+        return folderFile(true,nm);
+      }).then(function(h2){
         if(!h2) return say();
         return hfLoad(nm,d).then(function(){
           return h2.createWritable();
@@ -9534,29 +9973,37 @@
         }).then(function(){
           deckMetaSet(nm,{saved:Date.now(),home:'file',file:h2.name||''});
           return deckDir.removeEntry(oldFile).catch(function(){})
-            .then(function(){toast('The file is '+(h2.name||newName)+' now');
-              return true;});
+            .then(function(){nowSay(h2.name||newName);return true;});
         });
       });
     }
     if(!deckDir) return moveOrSay();
-    return deckDir.getFileHandle(oldFile).then(function(oh){
+    var op=deckDir.getFileHandle(oldFile).then(function(oh){
       return (h.isSameEntry?h.isSameEntry(oh):Promise.resolve(false));
     }).then(function(same){
       if(!same) return moveOrSay();
       return permOK(deckDir).then(function(ok){
         if(!ok) return say();
-        if(!mine) return rewriteTheirs();
-        /* ours: write the new file, then drop the old */
-        bindFile(nm,null);
-        return saveToFile(true).then(function(wrote){
-          if(!wrote) return false;
-          return deckDir.removeEntry(oldFile).catch(function(){})
-            .then(function(){toast('The file is '+fileName+' now');
-              return true;});
+        if(!mine()) return rewriteTheirs();
+        /* ours: write the new file, then drop the old. A save writes the
+           deck on screen, so one left meanwhile is written by its name. */
+        var seen=oldSeen();
+        return seen.then(function(){
+          if(!(pres&&pres.name===nm)) return rewriteTheirs(seen);
+          bindFile(nm,null);
+          return saveToFile(true).then(function(wrote){
+            if(!wrote) return false;
+            var now=(fileHandles[nm]||{}).name||newName;
+            return deckDir.removeEntry(oldFile).catch(function(){})
+              .then(function(){nowSay(now);return true;});
+          });
         });
       });
     }).catch(function(){return moveOrSay();});
+    /* any other save waits for this: written to the old file, it would
+       bring that back beside the new one */
+    h.__jvMoving=op.then(function(){delete h.__jvMoving;});
+    return op;
   }
   menuAction('#mi-del',function(){
     /* in a binder, the file on screen, asked as File control asks */
@@ -9568,22 +10015,17 @@
   /* the one "delete a presentation" question, shared by the File menu,
      the library and the open list */
   function askDeleteDeck(nm,go){
-    /* a binder with copies of its own asks what becomes of them */
+    /* a project says what goes with it, and asks what becomes of its own
+       files */
     var bf=presFacts(nm);
-    if(bf&&bf.kind==='binder'&&bf.own&&bf.own.length
-       &&typeof binderAskDelete==='function'){
-      binderAskDelete(nm,bf.own,go);return;}
-    /* a folder is called a folder, and its files are not touched; any
-       other file by its own kind's word */
-    var isF=!!(bf&&bf.kind==='binder');
+    if(bf&&bf.kind==='binder'){binderAskDelete(nm,bf.own,go);return;}
+    /* any other file by its own kind's word */
     var kw=!bf?'presentation':bf.kind==='collection'?'collection'
       :bf.kind==='view'?'custom view'
       :(kindWord(bf.kind)||'presentation');
-    askYes({title:'Delete '+(isF?'the folder ':'')+'\u201c'+nm+'\u201d?',
-      what:isF?'The files the folder links to are not touched. This '
-        +'cannot be undone.':'This cannot be undone.',
-      ok:isF?'Delete the folder':'Delete '+kw,
-      cancel:isF?'Keep the folder':'Keep '+kw,danger:true},function(y){
+    askYes({title:'Delete \u201c'+deckShownName(nm)+'\u201d?',
+      what:'This cannot be undone.',
+      ok:'Delete '+kw,cancel:'Keep '+kw,danger:true},function(y){
       if(y===true) go();});
   }
 
@@ -9661,19 +10103,31 @@
          the pages, and a hit selects the words themselves */
       /* one field per section, each its own running text */
       if(typeof isLogbook==='function'&&isLogbook()&&pres.flow){
+        var fnN=0;
         lbSecList().forEach(function(r){
+          var notes=lbFnIdsOf(r.id),n0=fnN;
+          fnN+=notes.length;
           if(!inRange(r.at)) return;
+          /* the paragraph a place in the words is in */
+          function paraOf(st){
+            var off=0;
+            return parasOf(lbFlowOf(r.id),0).filter(function(q){
+              var at=off;off+=paraPlain(q.h).length+1;
+              return st>=at&&st<off;})[0]||{};
+          }
           out.push({si:r.at,idx:'flow',label:r.id?secName(r.id):'',
             flow:true,key:r.id,
             get:function(){return textPage(lbFlowOf(r.id),0).t;},
             /* a linked note's paragraphs are the note's */
-            held:function(st){
-              var off=0;
-              return parasOf(lbFlowOf(r.id),0).some(function(q){
-                var at=off;off+=paraPlain(q.h).length+1;
-                return !!q.nt&&st>=at&&st<off;});
-            },
+            held:function(st){return !!paraOf(st).nt;},
+            row:function(st){return !!paraOf(st).tbl;},
             rep:function(st,ln,v){paraReplaceRange(lbFlowOf(r.id),0,st,ln,v);}});
+          /* its footnotes, by the number their marks have */
+          notes.forEach(function(id,k){
+            out.push({si:r.at,idx:'fn',label:'Footnote '+(n0+k+1),
+              fn:id,key:r.id,get:function(){return lbFnText(id);},
+              set:function(v){lbFnStore()[id]={t:v};}});
+          });
         });
       }
       (pres.slides||[]).forEach(function(s,si){
@@ -9690,8 +10144,10 @@
           /* (a layout's empty box holds the name of what goes in it, which
              is not on the slide) */
           if(!a||a.ph) return;
+          /* a fully locked object's words are found, never replaced */
+          var shut=lockedAll(a),held=shut?function(){return true;}:null;
           if(a.k==='code'){
-            out.push({si:si,idx:i,label:itemLabel(s,i),
+            out.push({si:si,idx:i,label:itemLabel(s,i),shut:shut,held:held,
               get:function(){return String(a.text||'');},
               set:function(v){a.text=v;}});
             return;
@@ -9704,7 +10160,7 @@
             a.rows.forEach(function(row,r){
               row.forEach(function(_,c){
                 out.push({si:si,idx:i,label:itemLabel(s,i)+', row '
-                  +(r+1)+', column '+(c+1),
+                  +(r+1)+', column '+(c+1),shut:shut,held:held,
                   get:function(){
                     var v=a.rows[r][c];
                     return v==null?'':String(v);
@@ -9735,8 +10191,8 @@
           textPages(a).forEach(function(_,n){
             out.push({si:si,idx:i,
               label:itemLabel(s,i)+(n?', page '+(n+1):''),box:true,a:a,
-              get:function(){return textPage(a,n).t;},
-              held:linked?function(){return true;}:null,
+              get:function(){return textPage(a,n).t;},shut:shut,
+              held:linked?function(){return true;}:held,
               rep:function(st,ln,v){paraReplaceRange(a,n,st,ln,v);}});
           });
         });
@@ -9746,13 +10202,26 @@
     function rx(){
       var q=qi.value;
       if(!q) return null;
-      var esc2=q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
-      rxBad=false;
-      if(rxOn()) esc2=ckWord.checked?'\\b(?:'+q+')\\b':q;
-      else if(ckWord.checked) esc2='\\b'+esc2+'\\b';
+      var src=rxOn()?q:q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
       /* in a pattern, ^ and $ are the start and the end of a paragraph */
-      try{return new RegExp(esc2,(ckCase.checked?'g':'gi')+(rxOn()?'m':''));}
+      var fl=(ckCase.checked?'g':'gi')+(rxOn()?'m':'');
+      rxBad=false;
+      if(ckWord.checked){
+        /* a whole word has no letter or number, of any alphabet, beside it
+           (\b knows the English ones only, and is for a pattern that reads
+           another way with the u flag) */
+        var w='[\\p{L}\\p{N}\\p{M}_]';
+        try{return new RegExp('(?<!'+w+')(?:'+src+')(?!'+w+')',fl+'u');}
+        catch(e){src='\\b(?:'+src+')\\b';}
+      }
+      try{return new RegExp(src,fl);}
       catch(e){rxBad=rxOn();return null;}
+    }
+    /* A pattern's match that runs over the end of a paragraph, or of a
+       table's cell, is not offered: replacing it would join the two. */
+    function runsOver(f,m){
+      return rxOn()&&(m[0].indexOf('\n')>=0
+        ||(m[0].indexOf('\t')>=0&&!!f.row&&f.row(m.index)));
     }
     /* A match is a place in the words it was found in: once they change
        (typing, Undo, another file) the matches are found again before one
@@ -9779,9 +10248,7 @@
       if(re) fields().forEach(function(f,fi){
         var txt=f.get(),m;re.lastIndex=0;f.ord=fi;
         while((m=re.exec(txt))){
-          /* a pattern's match that runs over a paragraph's end is not
-             offered: replacing it would join the paragraphs */
-          if(rxOn()&&m[0].indexOf('\n')>=0){
+          if(runsOver(f,m)){
             if(!m[0].length) re.lastIndex++;
             continue;
           }
@@ -9823,7 +10290,8 @@
         var fl=String(h.f.label||''),fw='';
         try{fw=String(h.f.get()||'').replace(/\s+/g,' ').trim();}catch(e){}
         if(fl&&fw.indexOf(fl.replace(/\u2026$/,'').trim())===0) fl='';
-        n.textContent=(h.f.flow?'':slideNo(h.f.si)+'.'+(fl?' ':''))+fl;
+        n.textContent=(h.f.flow||h.f.fn?'':slideNo(h.f.si)+'.'+(fl?' ':''))
+          +fl;
         /* a logbook's words before its first section have no name */
         if(n.textContent) b.appendChild(n);
         b.appendChild(preview(h));
@@ -9843,6 +10311,7 @@
     function goHit(){
       var h=hits[at]; if(!h) return;
       if(h.f.flow){lbRevealText(h.start,h.len,h.f.key);render();return;}
+      if(h.f.fn){lbFnReveal(h.f.fn,h.f.key,h.start,h.len);render();return;}
       if(cur!==h.f.si){cur=h.f.si;refresh();}
       if(h.f.step!=null&&chsOk()&&chsCur(h.f.a)!==h.f.step){
         ensureOids(pres.slides[cur]);chsGoTo(h.f.a,h.f.step);}
@@ -9905,6 +10374,12 @@
     function replaceOne(){
       fresh();
       var h=hits[at]||hits[0]; if(!h) return;
+      if(h.f.shut){
+        var pid=partOfSlide(pres.slides[h.f.si]);
+        toast(pid?partSays(pid)
+          :'Fully locked. Unlock from the right-click menu or Layers pane',6000);
+        return;
+      }
       if(h.f.held&&h.f.held(h.start)){
         toast('These words come from a linked note. Edit or unlink the note',6000);
         return;
@@ -9920,7 +10395,7 @@
         at=i;return true;});
       caretAfter(h.f,to);
       /* (Enter in Replace with goes on replacing, so the keys stay there) */
-      if(h.f.flow&&document.activeElement!==ri&&hits.length) goHit();
+      if((h.f.flow||h.f.fn)&&document.activeElement!==ri&&hits.length) goHit();
       else render();
       toast('Replaced 1');
     }
@@ -9930,21 +10405,25 @@
       if(!findLb) return;
       var tx=lbTx();
       if(!f.flow||!tx||tx._lbKey!==f.key){findLb=null;return;}
-      var ls=f.get().slice(0,to).split('\n'),
-        o=lbDrawnAt(tx,ls.length-1,ls[ls.length-1].length,true);
-      findLb={a:ls.length-1,ao:o,b:ls.length-1,bo:o};
+      /* the paragraph is counted in paragraphs: a line break in one is a
+         "\n" in the words too */
+      var ps=parasOf(lbFlowOf(f.key),0),i=0,o=to;
+      while(i<ps.length-1&&o>paraPlain(ps[i].h).length)
+        o-=paraPlain(ps[i++].h).length+1;
+      findLb={a:i,ao:o,b:i,bo:o,plain:1};
     }
     function replaceAll(){
       flushTextEdits();
       var re=rx(); if(!re) return;
-      var n=0,left=0;
+      var n=0,left=0,shut=0;
       function every(){fields().forEach(function(f){
         var t=f.get(),m,runs=[];re.lastIndex=0;
         while((m=re.exec(t))){
           if(!m[0].length) re.lastIndex++;
           else if(tokInside(t,m.index,m[0].length)) continue;
+          else if(f.shut) shut++;
           else if(f.held&&f.held(m.index)) left++;
-          else if(rxOn()&&m[0].indexOf('\n')>=0) continue;
+          else if(runsOver(f,m)) continue;
           else runs.push([m.index,m[0].length,m[0]]);
         }
         /* last first, so each run's place is still where it was found */
@@ -9957,9 +10436,11 @@
       try{every();}finally{histHeld--;}
       var also=left?'. '+left+' in linked notes '+(left===1?'was':'were')
         +' left: edit the notes to change '+(left===1?'it':'them'):'';
-      if(!n){toast(left?'Nothing replaced'+also:'Nothing to replace',6000);return;}
+      if(shut) also+='. '+shut+' in locked objects '
+        +(shut===1?'was':'were')+' left';
+      if(!n){toast(also?'Nothing replaced'+also:'Nothing to replace',6000);return;}
       markDirty();refresh();scan();
-      toast('Replaced '+n+(n===1?' match':' matches')+also,left?6000:undefined);
+      toast('Replaced '+n+(n===1?' match':' matches')+also,also?6000:undefined);
     }
     /* ---- Find & replace: formatting ------------------------------
        Text replace above answers "every 'SST' becomes 'sea surface

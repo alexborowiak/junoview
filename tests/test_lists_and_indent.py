@@ -314,8 +314,9 @@ def test_command_search_knows_powerpoints_words(out):
     # ...and acts on the paragraphs you were in, noted as it opened
     assert "inp.addEventListener('mousedown',paraHintNote);" in out
     # ...for the one command run from the search, never a later one
-    assert "      paraHint=cmdHint;cmdHint=null;\n      b.click();\n" \
-        "      paraHint=null;" in out
+    run = out.split("  function cmdRun(c){")[1].split("\n  }\n")[0]
+    last = run[run.rindex("      paraHint=cmdHint;cmdHint=null;\n"):]
+    assert last.index("b.click();") < last.index("      paraHint=null;")
 
 
 def test_the_editor_keeps_every_step_in_its_own_undo(out):

@@ -36,6 +36,13 @@
       return (tx&&tx._lbKey===r.id?tx.innerHTML
         :String(lbFlowOf(r.id).html||'')).indexOf(at)>=0;});
   }
+  /* the footnotes of a section, in the order of their marks */
+  function lbFnIdsOf(key){
+    var tx=lbTx();
+    return (((tx&&tx._lbKey===key&&!tx.__lbDead?tx.innerHTML
+      :String(lbFlowOf(key).html||'')).match(/<sup[^>]*data-fn="[^"]+"/g))||[])
+      .map(function(x){return x.replace(/^.*data-fn="|"$/g,'');});
+  }
   /* the marks in the sections before `key`, so its count starts after them */
   function lbFnOffset(key){
     var n=0;
@@ -159,7 +166,8 @@
     if(d2) lbSettle(d2,false);
     setTimeout(function(){lbFnEdit(id);},30);
   }
-  /* notes whose mark is in no section any more */
+  /* notes whose mark is in no section any more, nor in a version of a page
+     that is not on show */
   function lbFnGc(){
     var st=pres.lbfn;
     if(!st) return;
@@ -167,9 +175,26 @@
       .join('');
     var tx=lbTx();
     if(tx) all+=tx.innerHTML;
+    all+=lbVerHtml();
     Object.keys(st).forEach(function(id){
       if(all.indexOf('data-fn="'+id+'"')<0) delete st[id];});
     if(!Object.keys(st).length) delete pres.lbfn;
+  }
+  /* a press on the ribbon: its tabs, or what they show */
+  function lbOnRibbon(e){
+    var t=e.target;
+    return !!(t&&t.closest&&t.closest('#rbn-tabs,.rbn-grp'));
+  }
+  /* The ribbon works on the text. A press on it closes the note first, with
+     the caret by the note's mark; with no caret in the text the font and
+     its size would be every page's. */
+  function lbFnRibbon(e){
+    if(lbFnOpen&&lbOnRibbon(e)){lbFnClose();lbRibbonHold(e);}
+  }
+  /* ...and the press leaves the caret there (a box to type in takes it, and
+     gives it back) */
+  function lbRibbonHold(e){
+    if(!e.target.closest('input,select,textarea')) e.preventDefault();
   }
   /* Typing a note: where it is, at its page's foot */
   var lbFnOpen=null;
@@ -208,6 +233,7 @@
     ed.addEventListener('input',function(){
       clearTimeout(typeT);typeT=setTimeout(keep,900);});
     lbFnOpen={id:id,ed:ed,was:was};
+    document.addEventListener('mousedown',lbFnRibbon,true);
     ed.addEventListener('keydown',function(e){
       /* (Save is the file's, not the note's) */
       if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='s'||e.key==='S')){
@@ -215,6 +241,9 @@
       e.stopPropagation();
       if(e.key==='Escape'||(e.key==='Enter'&&!e.shiftKey)){
         e.preventDefault();lbFnClose();}
+      /* (a note is plain words) */
+      else if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[biu]$/i.test(e.key))
+        e.preventDefault();
       /* with no words of the note's own to undo, the step before them:
          the document's, which for a new note is its mark */
       else if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
@@ -249,6 +278,29 @@
     if(typeof svIgnoreUntil==='number') svIgnoreUntil=performance.now()+250;
     stage.scrollTop+=dy;
   }
+  /* Find lands on words of a note: the caret by its mark, and the words lit
+     where they are, at the page's foot (once the page has drawn them) */
+  function lbFnReveal(id,key,st,ln){
+    if(!lbEnterSection(key)) return;
+    var tx=lbEnsureEditor(),mk=tx&&tx.querySelector('sup[data-fn="'+id+'"]');
+    if(!mk) return;
+    lbGoPara(paraEls(tx).indexOf(paraAt(tx,mk,0)),key);
+    mk=tx.querySelector('sup[data-fn="'+id+'"]');
+    var r=document.createRange(),s=window.getSelection();
+    r.setStartAfter(mk);r.collapse(true);
+    s.removeAllRanges();s.addRange(r);
+    (function lit(n){
+      var d2=lbLive(),p=d2&&d2.querySelector('.lb-fnarea .lb-fn[data-fn="'
+        +id+'"]'),t=p&&p.lastChild;
+      if(!t||t.nodeType!==3){if(n) setTimeout(lit,80,n-1);return;}
+      lbFnShow(p);
+      if(!window.CSS||!CSS.highlights||typeof window.Highlight!=='function')
+        return;
+      var q=document.createRange(),L=t.nodeValue.length;
+      q.setStart(t,Math.min(L,1+st));q.setEnd(t,Math.min(L,1+st+ln));
+      CSS.highlights.set('jv-find',new window.Highlight(q));
+    })(6);
+  }
   function lbFnWords(ed){
     return String(ed.textContent||'').replace(/\s+/g,' ').trim();
   }
@@ -256,6 +308,7 @@
     var o=lbFnOpen;
     if(!o) return;
     lbFnOpen=null;
+    document.removeEventListener('mousedown',lbFnRibbon,true);
     liveEdOff(o.ed);
     var t=lbFnWords(o.ed);
     if(t!==lbFnText(o.id)||t!==o.was){

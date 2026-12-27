@@ -53,6 +53,7 @@
          moved above the original, would take every \ref to its slides,
          figures and equations, and its equations would be numbered too. */
       refStripLabels(cp);
+      capsOfCopy(cp,pres.slides);
       copies.push(cp);
     }
     for(var j=0;j<copies.length;j++)
@@ -332,6 +333,21 @@
     return out.filter(function(k,n){return out.indexOf(k)===n;})
       .sort(function(a,b){return a-b;});
   }
+  /* Slides taken out: the slide that was open (`keep`) stays open, with
+     what is selected on it. Gone itself, the slide now in its place opens
+     with nothing selected: a selection is numbers on one slide, and on
+     another it would be an object nobody chose. */
+  function slideStays(keep){
+    var at=pres.slides.indexOf(keep);
+    if(at>=0){cur=at;return;}
+    cur=Math.max(0,Math.min(cur,pres.slides.length-1));
+    activePane=-1;selAnnot=null;selSet=[];
+  }
+  /* ...and one moved, then opened: what was selected on another is not */
+  function slideOpened(to,keep){
+    cur=to;
+    if(pres.slides[to]!==keep){activePane=-1;selAnnot=null;selSet=[];}
+  }
   function delSlides(ix){
     var sl=pres.slides||[];
     ix=filmWithAlts(ix);
@@ -351,17 +367,11 @@
   function dupSlides(ix){
     var sl=pres.slides||[];
     ix=filmWithAlts(ix);
-    var last=ix[ix.length-1],copies=ix.map(function(k){
-      var c=deep(sl[k]);delete c.sid;return c;});
-    /* the copies of one group are a group of their own */
-    var gids={};
-    copies.forEach(function(c){
-      if(!c.alt) return;
-      if(!gids[c.alt]) gids[c.alt]=altId();
-      c.alt=gids[c.alt];
-    });
-    for(var k=0;k<copies.length;k++) sl.splice(last+1+k,0,copies[k]);
-    filmPick=copies.slice(1);cur=last+1;
+    if(!ix.length||slideNone('duplicate')) return;
+    var last=ix[ix.length-1],from=ix.map(function(k){return sl[k];});
+    var copies=slideCopiesAt(from.map(function(c){return {s:c,was:c};}),last);
+    if(!copies.length) return;
+    filmPick=copies.slice(1);cur=sl.indexOf(copies[0]);
     activePane=-1;selAnnot=null;selSet=[];
     normSections();markDirty();refresh();
     toast(copies.length+' slides copied, after slide '+slideNo(last),5000);
@@ -428,11 +438,12 @@
     to=r?(r.at+r.n):pres.slides.length;
     var many=filmMeant(i);
     if(many.length>1){moveSlidesTo(many,to,id);return;}
+    var keep=pres.slides[cur];
     var moved=pres.slides.splice(i,1)[0]; if(!moved) return;
     if(to>i) to--;
     if(id) moved.sec=id; else delete moved.sec;
     pres.slides.splice(to,0,moved);
-    cur=to;normSections();markDirty();refresh();
+    slideOpened(to,keep);normSections();markDirty();refresh();
   }
   /* several slides made a section of their own, in their order, after the
      one the first of them is in */
@@ -634,6 +645,7 @@
   }
   function renderFilm(){
     var list=$('#film-list');
+    if(slideArm) syncMatchBar();   /* it names a slide by its number */
     /* the part the slide on screen is in opens and the others close, by
        the rule. Decided before the move-the-mark shortcut, whose stamp
        then sees the folds that changed. */
@@ -1771,13 +1783,13 @@
         });
       },null,'pen');
       row('Make it a slide of its own',function(){
-        var s3=pres.slides[i]; if(!s3) return;
+        var s3=pres.slides[i],keep=pres.slides[cur]; if(!s3) return;
         var moved=pres.slides.splice(i,1)[0];
         var to=ar0.at+ar0.n-1;
         delete moved.alt;
         pres.slides.splice(to,0,moved);
         altRelabel(ar0.at);
-        cur=to;normSections();markDirty();refresh();
+        slideOpened(to,keep);normSections();markDirty();refresh();
       },'Take it out of the group and put it after, as an ordinary slide');
       row('Delete this version',function(){delSlide(i);},
         'The other versions stay',
@@ -1797,9 +1809,9 @@
             what:'Ctrl+Z brings them back.',
             ok:'Delete them',cancel:'Keep them',danger:true},function(y){
             if(y!==true) return;
+            var keep=pres.slides[cur];
             pres.slides.splice(ar0.at,ar0.n);
-            if(cur>=pres.slides.length) cur=Math.max(0,pres.slides.length-1);
-            activePane=-1;normSections();markDirty();refresh();
+            slideStays(keep);normSections();markDirty();refresh();
           });
         },null,'exit');
     }
@@ -2362,9 +2374,9 @@
     if(delVersion(i)) return true;
     histSettle();
     var n=slideNo(i);
+    var keep=pres.slides[cur];
     pres.slides.splice(i,1);
-    if(cur>=pres.slides.length) cur=Math.max(0,pres.slides.length-1);
-    activePane=-1;
+    slideStays(keep);
     normSections();markDirty();refresh();
     /* a slide gone says so, and how to get it back */
     toast('Slide '+n+' deleted. Ctrl+Z brings it back',5000);
@@ -2396,7 +2408,7 @@
     if(!board&&!isLogbook()) return false;
     toast(verb==='paste'
       ?(board?'A starboard has no slides':'A logbook has no slides')
-        +'. Copy the things on the slide and paste those'
+        +'. Copy the objects on those slides and paste the objects'
       :board?'Select something on the starboard to '+verb
       :'Highlight words or select a picture to '+verb,5000);
     return true;
@@ -2425,6 +2437,7 @@
        copy has no labels. (The one strip every copy of a slide goes
        through, 41-refs.js.) */
     refStripLabels(cp,true);
+    capsOfCopy(cp,pres.slides);
     /* Duplicate never grows a group; New version is the verb that does.
        The copy is an ordinary slide placed after the whole group, or it
        would land inside the run and become a version. */
@@ -2440,6 +2453,24 @@
     }
     pres.slides.splice(at,0,cp);
     return at;
+  }
+  /* several slides ({s: the slide, was: what it is a copy of}) copied in
+     after slide i, in their order; the versions of one stay its versions,
+     in a group of their own. Returns the copies. */
+  function slideCopiesAt(list,i){
+    var gids={},puts=[];
+    list.forEach(function(c){
+      var at=slideCopyAt(c.s,i); if(at<0) return;
+      i=at;puts.push({s:pres.slides[at],was:c.was});
+    });
+    return puts.map(function(p){
+      if(p.was.alt){
+        if(!gids[p.was.alt]) gids[p.was.alt]=altId();
+        p.s.alt=gids[p.was.alt];
+        if(p.was.label) p.s.label=p.was.label;
+      }
+      return p.s;
+    });
   }
   /* the slides a clipboard key or button is for: every thumbnail picked
      when slide `i` is one of them (a master with its versions), else `i` */
@@ -2475,9 +2506,11 @@
     clipBuf=[];clipGrpMeta={};
     /* the slide's own words go on the system clipboard (see sysClipWrite),
        not a marker */
-    var words=many.map(function(q){return (q.annots||[]).map(annotWords)
+    var words=many.map(function(q){return (q.annots||[]).filter(function(a){
+      return a&&!a.hide&&a.k!=='image'&&a.k!=='cell';}).map(annotWords)
       .filter(Boolean).join('\n\n');}).filter(Boolean).join('\n\n');
     sysClipWrite([],words||('Junoview slide '+slideNo(i)));
+    clipBare=!words;
     return true;
   }
   function slideCut(i){
@@ -2507,22 +2540,13 @@
      too, in a group of their own. */
   function slidesPaste(i){
     if(slideNone('paste')) return false;
-    var gids={},puts=[];
-    slideClipFrom.all.forEach(function(c){
-      var src=c.from.deck!==pres.name?slideForThisDeck(c.s,c.from):c.s;
-      var at=slideCopyAt(src,i); if(at<0) return;
-      i=at;puts.push({s:pres.slides[at],was:c.s});
-    });
+    var puts=slideCopiesAt(slideClipFrom.all.map(function(c){
+      return {s:c.from.deck!==pres.name?slideForThisDeck(c.s,c.from):c.s,
+        was:c.s};}),i);
     if(!puts.length) return false;
-    puts.forEach(function(p){
-      if(!p.was.alt) return;
-      if(!gids[p.was.alt]) gids[p.was.alt]=altId();
-      p.s.alt=gids[p.was.alt];
-      if(p.was.label) p.s.label=p.was.label;
-    });
-    cur=pres.slides.indexOf(puts[0].s);activePane=-1;selAnnot=null;selSet=[];
+    cur=pres.slides.indexOf(puts[0]);activePane=-1;selAnnot=null;selSet=[];
     filmPickPres=pres;
-    filmPick=puts.slice(1).map(function(p){return p.s;});
+    filmPick=puts.slice(1);
     normSections();markDirty();refresh();
     return true;
   }
@@ -2538,6 +2562,7 @@
       kitCarryColours(from.tok,pres,[cp]);
     (cp.annots||[]).forEach(function(a){
       if(a){delete a.cmp;delete a.ci;delete a.cinst;}});
+    if(typeof projPicUntie==='function') projPicUntie([cp]);
     if(!cp.mast) return cp;
     if(!from.master){delete cp.mast;return cp;}
     var m=deep(from.master),st=cmpStore(),mm=mastStore(),hit='';
@@ -2794,6 +2819,7 @@
       });
     } else {
       cp=deep(s);
+      if(typeof projPicUntie==='function') projPicUntie([cp]);
       kitCarryColours((src.tokens&&src.tokens.c)||{},pres,[cp]);
       delete cp.mast;delete cp.bg;
       (cp.annots||[]).forEach(function(a){
@@ -3044,6 +3070,7 @@
        renders that used to commit it on the way (applyZoom's) are held now,
        and the slide's own render empties the stage first. */
     flushTextEdits();
+    if(m!=='edit'&&typeof chartDlgLeave==='function') chartDlgLeave();
     routeFlush();   /* a talk's address, if its last click is still due */
     if(m==='edit'||m==='create') initEditorTools();
     var startingTalk=(m==='view'&&mode!=='view');
@@ -3363,6 +3390,9 @@
   function refreshNav(){
     filmNav=true;
     try{refresh();}finally{filmNav=false;}
+    /* the Animation tab says this slide's transition and times, with
+       nothing selected before or after to bring it up to date */
+    if(mode==='edit'&&typeof animRibbonSync==='function') animRibbonSync();
   }
   /* A talk's address follows it a beat later. Writing the URL
      (history.replaceState) inside each click of a show delays the next
@@ -3675,6 +3705,7 @@
   function closeDeck(){
     /* a folder's page goes with the editor (its keys with it) */
     if(typeof folderPageClose==='function') folderPageClose();
+    if(typeof chartDlgLeave==='function') chartDlgLeave();
     /* A tab button lets go first. The deck's tab or its X still holds the
        keyboard after the click that closes it, and the rebuild below takes
        it off the page. A focused node removed after the deck has gone makes
@@ -5287,7 +5318,8 @@
       if(typeof overlayNow!=='undefined'&&overlayNow) return;
       /* a lasso owns the pointer while it is being drawn, so nothing else
          can be happening underneath it */
-      if(freeArm){e.preventDefault();endFreeCrop(false);return;}
+      if(freeArm&&freeArm.ov.isConnected){
+        e.preventDefault();endFreeCrop(false);return;}
       if(vf&&!vf.hidden) closeVFull();
       /* trim mode is the innermost state: the first Esc leaves it,
          keeping the selection, before any tool/selection drops */
@@ -5852,6 +5884,7 @@
     if(typeof embedIfAbsent==='function') embedIfAbsent(target);
     activePane=-1;   /* disarm: adding again needs a fresh frame selection */
     markDirty();refresh();
+    if(typeof figPlacedOld==='function') figPlacedOld(target);
     card.classList.add('target-flash');
     setTimeout(function(){card.classList.remove('target-flash');},700);
   },true);

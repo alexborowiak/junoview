@@ -152,7 +152,9 @@
       id=ed.rows[0].getAttribute('data-tbl')||'',min=lbColMin(ed.tx,ed.w),
       pc=ed.pc,c=ed.c,now=pc,raf=0,moved=false;
     ln.className='lb-colline';
-    wrap.appendChild(st);wrap.appendChild(ln);
+    /* (its style is not in the page: a thumbnail copied from the page while
+       the line is held would keep it) */
+    document.head.appendChild(st);wrap.appendChild(ln);
     d2.classList.add('lb-colres');
     function lay(){
       raf=0;

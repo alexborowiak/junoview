@@ -106,8 +106,9 @@ def test_a_crop_and_a_transition_are_handed_to_the_writer(out):
     assert "cropShape:(a.crop&&!a.crop.path)?a.crop.shape:''" in out
     # transFor is the same answer present mode uses, and ent.i is the
     # SOURCE slide, which matters because a flip book explodes one slide
-    # into several output slides
-    assert "trans:transFor(ent.i)" in out
+    # into several output slides, and only the first of them arrives as the
+    # slide does
+    assert "trans:ent.f?'':transFor(ent.i)" in out
 
 
 def test_speaker_notes_are_handed_over_and_reported(out):
@@ -208,9 +209,10 @@ def test_anchored_boxes_export_at_their_page_position(out):
     # every push resolves the box once, at this boundary. An icon is
     # narrowed to the square it is drawn in, still resolved from the same
     # box. A chart is made by chartSpecItem (a logbook's Word file asks it
-    # too) and given its box here, and a picture and a Plotly figure take the
-    # part of the frame its shape has (figBox). A camera goes as its words.
-    assert items.count("x:box.x,y:box.y,w:box.w,h:box.h") == 9
+    # too) and given its box here, and a picture and a notebook's figure take
+    # the part of the frame their shape has (figBox), or all of it when they
+    # are cropped. A camera goes as its words.
+    assert items.count("x:box.x,y:box.y,w:box.w,h:box.h") == 7
     assert "['x','y','w','h'].forEach(function(k){cit[k]=box[k];});" in items
     assert "var ibox=box;" in items
     assert "x:ibox.x,y:ibox.y,w:ibox.w,h:ibox.h" in items
@@ -320,11 +322,12 @@ def test_the_losses_are_named_before_the_file_is_written(out):
     # from the editor's own dialog, so it is a promise), over the same
     # originals the build gets: a clip's bytes are among them, and without
     # them every clip would read as a loss. This runs after every code box
-    # has run, so its output is current.
-    assert ("    return cbRunAllForExport().then(function(){return "
-            "pptxOriginals();})\n"
-            "      .then(function(orig){\n"
-            "        return pptxConfirmLosses(orig).then(function(go){\n"
+    # has run, so its output is current. Each step is about the
+    # presentation the export began with (asNow).
+    assert ("    return cbRunAllForExport().then(asNow(function(){return "
+            "pptxOriginals();}))\n"
+            "      .then(asNow(function(orig){\n"
+            "        return pptxConfirmLosses(orig).then(asNow(function(go){\n"
             "          if(go) return onPaper(function(){"
             "return pptxBuildAndSave(orig);});") in out
     assert "var note={skipped:0,cropped:0,maths:0,exits:0," \

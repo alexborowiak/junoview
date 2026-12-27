@@ -139,6 +139,52 @@
     Object.keys(n).forEach(function(f){if(n[f]*2>all) best=f;});
     return paraLh(+ln/240*dxSingle(best)/1.2);
   }
+  /* ---- The room between a Word file's paragraphs ----
+     Between two paragraphs Word has the larger of the room under the first
+     and the room over the second. A page adds the two up, and has some of
+     its own round a list, a table and a picture. So each paragraph here
+     says what makes the page's come to Word's, and nothing where it does
+     already. `of(p)` is what Word said of one (dxiNormal's room, `tight`:
+     no room to another of its style); a heading and the like that says
+     nothing of its own keeps the look it has here. */
+  function dxiRooms(ps,of,norm,base){
+    function pt(v){return Math.max(0,Math.round(v*10)/10);}
+    ps.concat(null).forEach(function(q,i){
+      var p=ps[i-1]||null,x=(p&&of(p))||{},y=(q&&of(q))||{},
+        same=!!(p&&q&&x.sid&&x.sid===y.sid),
+        words=!!p&&!p.obj&&!p.tbl,
+        wa=x.a==null?null:same&&x.tight?0:x.a,
+        wb=y.b==null?null:same&&y.tight?0:y.b,
+        /* what a page has with nothing said: under p, and between them */
+        pad=!words?0:p.st?dxStRoom(p.st,base,norm.gap/base)[1]:norm.gap,
+        list=p&&q&&!q.st&&!q.obj&&!q.tbl&&(p.list||q.list),
+        mar=!p||!q?0:q.tbl?0.35*base:p.tbl?0.55*base
+          :p.obj&&!/^h/.test(q.st||'')?0.3*base*(q.st?dxStSize(q.st):1)
+          :list?0.18*base
+          :q.st?Math.max(0,dxStRoom(q.st,base,norm.gap/base)[0]-norm.gap):0,
+        /* (the room under a caption's words depends on how many lines) */
+        lim=x.cap?1.8:0.3,
+        own=words&&wa!=null&&(!!p.st||Math.abs(wa-norm.a)>0.1),
+        under=own?wa:pad,none=false,g;
+      if(q&&q.tbl){if(own) under=Math.max(0,wa-mar);}
+      else if(q&&wb!=null){
+        g=Math.max(wa!=null?wa:p&&p.obj?mar:pad,wb);
+        if(q.obj) under=g;
+        else if(q.st){if(Math.abs(g-under-mar)>lim) q.sb=pt(g-under);}
+        /* (two points more beside a list are the list's own look) */
+        else if(Math.abs(g-pad-mar)>(list&&!(p.list&&q.list)?mar+lim:lim)){
+          if(words&&!p.st&&wa>=wb){
+            under=Math.max(0,g-mar);
+            if(g<mar/2){q.sb=0;none=true;}   /* (deck.css: nor of a list) */
+          } else {
+            under=Math.min(under,g);
+            if(!words||g>under+mar+0.3) q.sb=pt(g-under);
+          }
+        } else under=pad;
+      }
+      if(words&&(p.st?own:none||Math.abs(under-pad)>0.3)) p.sa=pt(under);
+    });
+  }
   /* ---- A Word file's ordinary paragraph ----
      Its font, size, line spacing and the room after it, as the style every
      paragraph starts from says, and the document under it: the logbook's
@@ -162,23 +208,59 @@
       }
       return '';
     }
+    /* The room before or after a paragraph (`side`) in points, as it says
+       itself (`own` alone), or its style and the document do. A page off
+       the web leaves it to Word, which has 14 points. */
+    function room(ppr,sid,side,own){
+      var sp=dxiKid(ppr,'spacing'),a=sp?dxiA(sp,side+'Autospacing'):null,
+        v=sp?dxiA(sp,side):null,x;
+      if(own&&a==null&&v==null) return null;
+      if(!own){
+        if(a==null) a=(x=said(sid,side+'Autospacing'))&&x.v;
+        if(v==null) v=(x=said(sid,side))&&x.v;
+      }
+      return /^(1|true|on)$/.test(a||'')?14:(+v||0)/20;
+    }
     var low=function(x){return String(x||'').trim().toLowerCase();};
     var font=styleFont(sty.def)||fonts.base||'',
       /* the font a logbook has without being told */
       own=low(String(getComputedStyle(document.documentElement)
         .getPropertyValue('--sans')||'').split(',')[0].replace(/["']/g,'')),
-      line=said(sty.def,'line'),after=said(sty.def,'after'),
+      line=said(sty.def,'line'),before=room(null,sty.def,'before'),
+      after=room(null,sty.def,'after'),gap=Math.max(before,after),
       any=Object.keys(sty.m).length>0;
     function key(x){return x?x.v+'/'+(dxiA(x.sp,'lineRule')||'auto'):'';}
     function usable(f){
       return !!f&&/^[A-Za-z0-9 _.'-]{1,60}$/.test(f)
         &&!/^(symbol|wingdings|webdings|zapfdingbats|cambria math)/i.test(f);
     }
+    /* the colour of ordinary words, where it is not black */
+    var color=dxiLook(null,sty.def,sty).color;
+    if(color==='000000') color='';
     return {
+      color:color,
+      /* the room between two ordinary paragraphs, and what each says */
+      gap:gap,b:before,a:after,
+      /* ...and what this one does, as dxiRooms reads it. One in a style of
+         the logbook's own (`st`) says only what is its own to say; a line
+         of code, not that it is close to the next. */
+      room:function(ppr,sid,st){
+        var b=room(ppr,sid,'before',!!st),a=room(ppr,sid,'after',!!st),
+          o={sid:sid,b:st==='pre'&&!b?null:b,a:st==='pre'&&!a?null:a};
+        /* (what only the document says) */
+        [['before','db'],['after','da']].forEach(function(e){
+          var x=said(sid,e[0]);
+          if(room(ppr,sid,e[0],1)==null&&(!x||x.ppr===sty.ppr)) o[e[1]]=1;});
+        return o;
+      },
       /* a run's font, as ours; '' where it is the running text's */
       fontId:function(f){
         return usable(f)&&low(f)!==low(font)?pptFontId(f):'';},
       charFont:function(id){return id&&sty.m[id]?styleFont(id):'';},
+      /* the font a style's words are in, as ours; '' for the logbook's */
+      face:function(sid){
+        var f=styleFont(sid)||font;
+        return usable(f)&&low(f)!==own?pptFontId(f):'';},
       paraFont:function(sid){return sid===sty.def?'':styleFont(sid);},
       /* the size, in points, a style's words are (0: the file's) */
       paraSize:function(sid){
@@ -189,6 +271,12 @@
         }
         return 0;
       },
+      /* the size a style of ours is in the file, which a run's own is read
+         against: what it says, or as a file written here says it */
+      styleSize:function(sid,st,base){
+        var z=this.paraSize(sid)||base,o=base*dxStSize(st);
+        return Math.abs(z-o)<=0.3?o:z;
+      },
       /* what a paragraph's style says that an ordinary one's does not */
       style:function(at,sid,ppr,pe){
         if(sid===sty.def||!sty.m[sid]) return;
@@ -197,28 +285,26 @@
           n=dxiLine(ln.ppr,pe,fonts);
           if(n) at.lh=n;
         }
-        [['before','sb'],['after','sa']].forEach(function(e){
-          if(at[e[1]]!=null) return;
-          var x=said(sid,e[0]),d=said(sty.def,e[0]);
-          if((x?x.v:'0')!==(d?d.v:'0')) at[e[1]]=Math.round(+(x?x.v:0)/2)/10;
-        });
       },
-      /* the running text itself; `hmm` the page's height */
-      box:function(a,hmm){
-        var id=usable(font)&&low(font)!==own?pptFontId(font):'',
+      /* the running text itself, or a text box (`all`: it has no look of a
+         logbook's to fall back on); `hmm` the page's height */
+      box:function(a,hmm,all){
+        var id=this.face(sty.def),
           size=base/(hmm/25.4*72)*100,one=dxSingle(font),lh=one,r;
         if(id) a.font=id;
-        if(base>=5&&base<=48&&Math.abs(size-LB_SIZE)>0.012)
+        if(color) a.color='#'+color;
+        if(all||base>=5&&base<=48&&Math.abs(size-LB_SIZE)>0.012)
           a.size=Math.round(size*1000)/1000;
-        if(!any) return;
+        if(!any&&!all) return;
         r=line?dxiA(line.sp,'lineRule'):'';
         if(line&&(!r||r==='auto')) lh=+line.v/240*one;
         else if(line) lh=r==='exact'?+line.v/20/base
           :Math.max(one,+line.v/20/base);
-        if(lh>=0.8&&lh<=4&&Math.abs(lh-LB_LH)>0.012)
+        if(lh>=0.8&&lh<=4&&(all||Math.abs(lh-LB_LH)>0.012))
           a.lh=Math.round(lh*1000)/1000;
-        r=(after?+after.v:0)/20/base;
-        if(r>=0&&r<=6&&Math.abs(r-LB_PAFT)>0.02) a.paft=Math.round(r*1000)/1000;
+        r=gap/base;
+        if(r>=0&&r<=6&&Math.abs(r-(all?0:LB_PAFT))>0.02)
+          a.paft=Math.round(r*1000)/1000;
       }
     };
   }

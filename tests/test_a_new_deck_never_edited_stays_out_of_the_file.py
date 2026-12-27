@@ -36,7 +36,7 @@ FNS = ("allSaved", "savedByName", "deckFresh", "mergedPresentations",
        "cpsColStored", "cpsColItemsSig", "cpsColPaid", "cpsColSoon",
        "cpsColIdle", "cpsColCopiesSoon", "cpsColWrite", "cpsColsInto",
        "cpsColsSaved", "cpsDeckSig", "consolidateSliced")
-VARS = ("projSaving", "projAsked", "cpsColOwed", "cpsColCopies")
+VARS = ("projSaving", "projAsked", "cpsColOwed", "cpsColCopies", "sidsOwed")
 
 
 def test_create_names_a_fresh_file_in_place_and_keeps_it():
@@ -53,6 +53,7 @@ def test_create_names_a_fresh_file_in_place_and_keeps_it():
     function deckMadeNew(){made++;}
     function savedByName(){return null;}
     function loadDraft(){return null;}
+    function draftUnread(){return false;}
     function draftGet(){return null;}
     function deckFresh(){return true;}
     function renamePresByName(){writes++;}
@@ -82,6 +83,7 @@ var DR={},hold=null;
 function draftGet(n){return (n in DR)?DR[n]:null;}
 function draftDel(n){delete DR[n];}
 function loadDraft(n){var r=draftGet(n);return r==null?null:JSON.parse(r);}
+function draftUnread(){return false;}
 function flushDraftWrite(){}
 function cancelDraftWrite(){}
 function scheduleDraftWrite(){if(pres) DR[pres.name]=JSON.stringify(pres);}

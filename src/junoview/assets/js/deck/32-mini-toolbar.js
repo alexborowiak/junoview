@@ -338,7 +338,8 @@
      picked: the box lets go of its highlight as the focus leaves it, and
      words that went dark read as words no longer chosen. A CSS highlight,
      set after the box has been drawn again for the blur; it goes when the
-     focus goes anywhere but the size boxes and typeface lists. */
+     focus goes anywhere but the size boxes, the typeface lists and the
+     search box. */
   function keptMark(k){
     if(!window.CSS||!CSS.highlights||typeof Highlight!=='function') return;
     var ae=document.activeElement;
@@ -346,7 +347,7 @@
     var nt=keptBox(k),r=nt&&runRange(nt,k.o);
     if(r) CSS.highlights.set('jv-kept',new Highlight(r));
   }
-  var KEPT_FOR='.mini-szin,.mini-font,#fmt-size,#fmt-font';
+  var KEPT_FOR='.mini-szin,.mini-font,#fmt-size,#fmt-font,#rbn-search-in';
   function keptUnmark(){
     try{if(window.CSS&&CSS.highlights) CSS.highlights.delete('jv-kept');}
     catch(e){}
@@ -535,7 +536,11 @@
     return b;
   }
   function miniHide(){
-    keptUnmark();
+    /* (the ribbon's size and typeface boxes and the search box, while they
+       have the focus, still hold the words) */
+    var ae=document.activeElement;
+    if(!ae||!ae.matches||!ae.matches(KEPT_FOR)
+       ||(miniEl&&miniEl.contains(ae))) keptUnmark();
     if(miniEl&&!miniEl.hidden) miniEl.hidden=true;
     if(miniBub&&!miniBub.hidden) miniBub.hidden=true;
     miniOpen=false;

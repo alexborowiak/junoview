@@ -15,7 +15,8 @@ import pytest
 
 from junoview import assets
 
-FNS = ("lbBrkDecide", "lbBrkFill", "lbBrkSpace", "lbBrkSig", "lbFloatHtml")
+FNS = ("lbBrkDecide", "lbBrkFill", "lbBrkSpace", "lbBrkSig", "lbFloatHtml",
+       "lbGapObjLines")
 VARS = ("LB_BRK_EPS",)
 
 # a column of paragraphs {n, kn, kl, w, pb, top, bot, gap}, lines 20 px tall
@@ -132,6 +133,68 @@ def test_a_page_filled_from_its_lines_heights():
     assert got == 5
     # a line taller than the page is on it
     assert _run(f"lbBrkFill(col({ps}),0,0,10,0).e") == 1
+
+
+def test_a_pictures_line_sent_to_the_next_page_comes_to_rest():
+    """A picture's own line that would cross a picture the words go round
+    goes below it. There is no room for it there on this page, so the foot
+    sends it to the next one: the line keeps its room, and the next look at
+    the page changes nothing"""
+    got = _run("""(function(){
+  var m=0,line={style:{setProperty:function(k,v){m=parseFloat(v)||0;}},
+    hasAttribute:function(k){return k==='data-obj';},
+    getAttribute:function(k){return k==='data-obj'?'o1':'';},
+    getBoundingClientRect:function(){var t=200+m;if(t+600>930) t=1000;
+      return {l:0,r:500,t:t,b:t+600};}};
+  $$=function(){return [line];};
+  getComputedStyle=function(){return {marginTop:'0px'};};
+  lbGapBox=function(r){return r;};
+  lbObjFind=function(){return {a:{w:60}};};
+  var out=[];
+  for(var i=0;i<4;i++){
+    var st={moved:0};
+    lbGapObjLines(null,{bw:500,W:700},[{l:200,r:350,t:400,b:560}],{},st);
+    out.push([st.moved,m,line.getBoundingClientRect().t]);
+  }
+  lbGapObjLines(null,{bw:500,W:700},[],{},st);
+  out.push([m,line.getBoundingClientRect().t]);
+  return out;})()""")
+    assert got[:4] == [[1, 360, 1000]] + [[0, 360, 1000]] * 3
+    # the picture it went below is gone: the line is back at its place
+    assert got[4] == [0, 200]
+
+
+def test_a_tables_rows_go_on_below_a_picture_with_words_on_both_sides():
+    """Rows 40 tall from 100, the picture from 150 to 260: the second would
+    sit across it, so it goes on below, with the room a first row has anyway
+    kept. Rows that share a cell go together, by the first of them."""
+    got = _run("""(function(){
+  var M=[0,0,0,0];
+  function row(i,joined){return {__tj:joined,
+    style:{setProperty:function(k,v){M[i]=parseFloat(v)||0;}},
+    hasAttribute:function(k){return k==='data-tbl';},
+    getAttribute:function(){return '';},
+    getBoundingClientRect:function(){
+      for(var t=100,k=0;k<=i;k++) t+=(k?40:0)+M[k];
+      return {l:0,r:500,t:t,b:t+40};}};}
+  getComputedStyle=function(){return {marginTop:'0px'};};
+  lbGapBox=function(r){return r;};
+  function tops(joined,band){
+    M=[0,0,0,0];
+    var rows=[0,1,2,3].map(function(i){return row(i,joined.indexOf(i)>=0);});
+    rows.forEach(function(r,i){r.nextElementSibling=rows[i+1]||null;});
+    $$=function(){return rows;};
+    lbGapObjLines(null,{bw:500,W:700},band?[band]:[],{},{moved:0});
+    var out=rows.map(function(r){return r.getBoundingClientRect().t;});
+    lbGapObjLines(null,{bw:500,W:700},[],{},{moved:0});
+    return [out,rows.map(function(r){return r.getBoundingClientRect().t;})];}
+  var pic={l:200,r:350,t:150,b:260};
+  return [tops([],pic),tops([0],pic),tops([],{l:600,r:700,t:150,b:260})];})()""")
+    plain = [100, 140, 180, 220]
+    assert got[0] == [[100, 260, 300, 340], plain]
+    assert got[1] == [[260, 300, 340, 380], plain]
+    # one beside the table leaves it where it is
+    assert got[2] == [plain, plain]
 
 
 def test_a_page_is_the_same_until_something_in_it_changes():

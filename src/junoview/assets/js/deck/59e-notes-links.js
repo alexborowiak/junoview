@@ -91,15 +91,15 @@
     return hits.map(function(h){return h.g;});
   }
   /* the note of this name (any case) other than the note being written, or
-     of this other name, g.as */
+     of this other name, g.as; never a template, as in the list above */
   function jnLinkByName(name,page,self){
     var v=String(name||'').replace(/\s+/g,' ').trim().toLowerCase(),got=null;
     if(!v) return null;
     jnLinkable(page).forEach(function(g){
-      if(!got&&g.note.id!==self&&jnName(g.note).toLowerCase()===v){
+      if(!got&&g.note.id!==self&&!g.note.tpl&&jnName(g.note).toLowerCase()===v){
         got=g;g.as='';}});
     if(!got) jnLinkable(page).forEach(function(g){
-      if(got||g.note.id===self) return;
+      if(got||g.note.id===self||g.note.tpl) return;
       (g.note.aliases||[]).forEach(function(a){
         if(!got&&a.toLowerCase()===v){got=g;g.as=a;}});
     });
@@ -570,12 +570,14 @@
     if(o.layout==='page') jnEdPage(body,o);
     jnNlDress(body,true,from);
     setTimeout(jnTagPaint,0);
-    /* the [[ before the caret, and what is typed after it */
+    /* the [[ before the caret, and what is typed after it (in code, only
+       a link that was asked for) */
     function typed(){
       var s=getSelection();
       if(!s||!s.rangeCount||!s.isCollapsed) return null;
       var r=s.getRangeAt(0),n=r.startContainer;
       if(n.nodeType!==3||!body.contains(n)) return null;
+      if(jnInCode(n)&&jnLinkAsked!==body) return null;
       var t=n.nodeValue.slice(0,r.startOffset);
       var m=/\[\[([^\[\]\n]{0,120})$/.exec(t);
       /* ![[ is an embed (59f2); in an item, a link, the ! with it */
@@ -591,6 +593,7 @@
     function shut(){
       if(box){box.remove();box=null;}
       at=null;rows=[];
+      if(jnLinkAsked===body) jnLinkAsked=null;
     }
     function mark(){
       if(!box) return;
@@ -809,6 +812,7 @@
       if(!s||!s.rangeCount||!s.isCollapsed) return false;
       var r=s.getRangeAt(0),n=r.startContainer;
       if(n.nodeType!==3||!body.contains(n)) return false;
+      if(jnInCode(n)&&jnLinkAsked!==body) return false;
       var m=/\[\[([^\[\]\n]{1,200})\]\]$/.exec(n.nodeValue.slice(0,r.startOffset));
       if(!m) return false;
       var page=o.page(),q=m[1],hq='',lo=null,hx=q.indexOf('#');
@@ -999,8 +1003,9 @@
       }catch(e){}
     }
     var words=String(getSelection()||'').replace(/\s+/g,' ').trim().slice(0,120);
-    document.execCommand('insertText',false,'[['+words);
+    /* (asked for before the [[ is there: in code too, its list opens) */
     jnLinkAsked=body;jnAskedMark='[[';
+    document.execCommand('insertText',false,'[['+words);
   }
   /* the words of the note being written on the page: an open note's, or
      the one being taken on the board */
@@ -1439,6 +1444,12 @@
        page's own highlight: no markup goes into the text), and # opens a
        list of the labels there are, narrowing as you type. Tag on the
        ribbon and the note's Tag button start one. */
+  /* whether a place in a note's words is in code (a code line, or code inside
+     a line), where [[ and # are only what they are */
+  function jnInCode(n){
+    var e=n&&(n.nodeType===1?n:n.parentNode);
+    return !!(e&&e.closest&&e.closest('[data-st="pre"],code,[data-cs="code"]'));
+  }
   function jnTagRe(){
     return /(^|[^\p{L}\p{N}_&#/\\])#([\p{L}_][\p{L}\p{N}_-]*(?:\/[\p{L}\p{N}_-]+)*)/gu;
   }
@@ -1454,12 +1465,13 @@
     }
     return out;
   }
-  /* a note's tags: in its words, outside its links, or its items' */
+  /* a note's tags: in its words, outside its links and its code, or its
+     items' */
   function jnTagsIn(n){
     if(!n) return [];
     if(n.items) return jnTagsOfText(n.items.map(function(i){return i.t;}).join('\n'));
-    var t=n.html?jnBodyParas(n).map(function(p){return jnRefPlain(p.h);}).join('\n')
-      :String(n.text||'');
+    var t=n.html?jnBodyParas(n).filter(function(p){return p.st!=='pre';})
+      .map(function(p){return jnRefPlain(p.h);}).join('\n'):String(n.text||'');
     return jnTagsOfText(t);
   }
   /* the labels a note wears as its text changes: what the text said and no
@@ -1481,8 +1493,8 @@
     return now;
   }
   /* A label renamed: the tags that say it say its new name, in a note's
-     words as kept (its text, its rich words outside their links, its
-     items), when the new name can be a tag. True when one did. */
+     words as kept (its text, its rich words outside their links and its
+     code, its items), when the new name can be a tag. True when one did. */
   function jnTagsRename(n,from,to){
     var low=String(from||'').toLowerCase(),any=false;
     if(!n||!low||jnTagsOfText('#'+to)[0]!==to) return false;
@@ -1495,18 +1507,21 @@
       });
     }
     function rich(h){
-      var a=0;
+      var a=0,pre=false;
       return String(h||'').split(/(<[^>]*>)/).map(function(p){
-        if(p.charAt(0)!=='<') return a?p:plain(p);
+        if(p.charAt(0)!=='<') return a||pre?p:plain(p);
         if(/^<a[\s>]/i.test(p)) a++; else if(/^<\/a/i.test(p)) a=Math.max(0,a-1);
+        else if(/^<p[\s>]/i.test(p)) pre=/\bdata-st="pre"/.test(p);
         return p;
       }).join('');
     }
     if(n.items) n.items.forEach(function(i){
       i.t=plain(i.t);if(i.h) i.h=rich(i.h);});
     else {
-      n.text=plain(n.text);
       if(n.html) n.html=rich(n.html);
+      /* (its code lines are in its plain words too) */
+      n.text=/\bdata-st="pre"/.test(n.html||'')
+        ?parasText(parasFrom({k:'text'},n.text||'',n.html)):plain(n.text);
     }
     return any;
   }
@@ -1562,8 +1577,8 @@
   function jnTagDress(el){
     var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),x,todo=[];
     while((x=w.nextNode())){
-      if(x.parentNode.closest&&x.parentNode.closest('a,.jn-tag,code')) continue;
-      if(x.nodeValue.indexOf('#')>=0) todo.push(x);
+      if(x.parentNode.closest&&x.parentNode.closest('a,.jn-tag')) continue;
+      if(x.nodeValue.indexOf('#')>=0&&!jnInCode(x)) todo.push(x);
     }
     todo.forEach(function(t){
       var s=t.nodeValue,re=jnTagRe(),m,at=0,f=document.createDocumentFragment(),any=false;
@@ -1622,7 +1637,7 @@
       while((x=w.nextNode())){
         if(x.parentNode.closest&&x.parentNode.closest('a,.jn-emb,.jn-math')) continue;
         var s=x.nodeValue,re=jnTagRe(),m;
-        if(s.indexOf('#')<0) continue;
+        if(s.indexOf('#')<0||jnInCode(x)) continue;
         while((m=re.exec(s))){
           var tag=m[2].replace(/[-/]+$/,''),st=m.index+m[1].length;
           if(!tag) continue;

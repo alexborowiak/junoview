@@ -78,14 +78,16 @@
      came up over a full-screen show would take it out of full screen,
      and leaving full screen ends a show. */
   function narrRecord(){
-    if(narrRec||mode==='view'||!pres.slides[cur]) return;
+    if(narrRec||narrOne||narrWait||mode==='view'||!pres.slides[cur]) return;
     if(!narrCan()){
       askTell({title:'Recording is not available here',
         what:'This browser cannot record.',
         note:'Try a current Chrome, Edge, Firefox or Safari.'});
       return;
     }
+    narrWait=true;
     navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+      narrWait=false;
       var mt=narrMime();
       narrRec={stream:stream,mime:mt,base:narrBase(mt),deck:pres,
         takes:new Map(),cur:null,paused:false,pending:[],seq:0,
@@ -96,6 +98,7 @@
          the microphone down again */
       if(mode!=='view') narrHalt();
     },function(err){
+      narrWait=false;
       var denied=err&&(err.name==='NotAllowedError'
         ||err.name==='SecurityError');
       askTell({title:'No microphone',
@@ -462,26 +465,51 @@
      the microphone, records until Stop, and keeps the take as this
      slide's narration: the same s.narr a show run writes, as one undo
      step. */
-  var narrOne=null;
-  function narrOneStart(s){
-    if(narrOne||narrRec) return;
+  var narrOne=null,narrWait=false;   /* the browser asked, not answered yet */
+  function narrOneStart(){
+    var s=pres.slides[cur],deck=pres,at=cur;
+    if(narrOne||narrRec||narrWait||!s) return;
     if(!narrCan()){toast('This browser cannot record');return;}
+    ensureSids();          /* an undo is followed by the slide's id */
+    narrWait=true;
     navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+      narrWait=false;
+      /* the slide left while the browser asked: nothing to record */
+      if(mode==='view'||pres!==deck
+         ||narrSlideOf(deck,s,at)!==pres.slides[cur]){
+        stream.getTracks().forEach(function(t){t.stop();});return;}
       var mt=narrMime(),mr;
       try{mr=mt?new MediaRecorder(stream,{mimeType:mt}):new MediaRecorder(stream);}
       catch(e){stream.getTracks().forEach(function(t){t.stop();});
         toast('The recording could not start');return;}
       /* the take is its own: the last bytes arrive after Stop has cleared
          narrOne */
-      var R=narrOne={s:s,stream:stream,mr:mr,chunks:[],t0:performance.now(),
-        base:narrBase(mt)};
+      var R=narrOne={s:s,at:at,deck:deck,stream:stream,mr:mr,chunks:[],
+        t0:performance.now(),base:narrBase(mt)};
       mr.ondataavailable=function(e){if(e.data&&e.data.size) R.chunks.push(e.data);};
       narrClockFrom(mr,R);
       mr.start();
+      R.tick=setInterval(narrOneTick,500);
       narrPaneSync(true);
-      narrOne.tick=setInterval(function(){narrPaneSync(true);},500);
     },function(){
+      narrWait=false;
       toast('The browser was not allowed to use the microphone');});
+  }
+  /* a take's slide as its file has it now: an undo puts new slides in the
+     place of the ones it knew */
+  function narrSlideOf(deck,s,at){
+    var l=deck.slides||[];
+    if(l.indexOf(s)>=0) return s;
+    return l.filter(function(x){return x&&x.sid&&x.sid===s.sid;})[0]
+      /* (a step kept from before its slides had ids) */
+      ||(l[at]&&!l[at].sid?l[at]:null);
+  }
+  /* Only its pane says that the microphone is on. With the pane closed, or
+     a show started, the take ends there and is kept. */
+  function narrOneTick(){
+    var box=$('#np-narr');
+    if(!box||!box.offsetWidth||mode==='view') narrOneStop(true);
+    else narrPaneSync(true);
   }
   function narrOneStop(keep){
     var R=narrOne; if(!R) return;
@@ -496,24 +524,36 @@
       if(dur<NARR_MIN||!R.chunks.length){
         toast('Too short to keep \u2014 record for a little longer');return;}
       return readAsDataURL(new Blob(R.chunks,{type:R.base})).then(function(src){
-        if((pres.slides||[]).indexOf(R.s)<0) return;
+        var s=narrSlideOf(R.deck,R.s,R.at);
+        if(!s){toast('Narration not kept: its slide is deleted');return;}
         var k=mediaKeyNew();
         mediaPut(k,{src:src,mime:R.base,name:'Narration'});
-        R.s.narr={vkey:k,dur:Math.round(dur*10)/10};
+        s.narr={vkey:k,dur:Math.round(dur*10)/10};
+        var no='slide '+(R.deck.slides.indexOf(s)+1);
+        /* another file is open by now */
+        if(R.deck!==pres){
+          talkKeepInto(R.deck);
+          toast('Narration kept on '+no+' of \u201c'
+            +(R.deck.name||'untitled')+'\u201d');
+          return;
+        }
         /* in a deck that presents itself, a slide with no clicks to
            record goes on when its voice ends, as the others do. One with
            clicks cannot have them recorded here, as there is no show to
            click in: it speaks and waits, and the toast says where its
            clicks are recorded. */
-        var runs=narrDeckRuns(R.s),built=slideStops(R.s)>0;
-        if(runs&&!built) R.s.narr.clk=[];
+        var runs=narrDeckRuns(s),built=slideStops(s)>0;
+        if(runs&&!built) s.narr.clk=[];
         markDirty();
         if(typeof renderFilm==='function') renderFilm();
         narrPaneSync(true);
+        /* (its slide may have been left) */
+        var at=pres.slides[cur]!==s?no:typeof isStarboard==='function'
+          &&isStarboard()?'this board':'this slide';
         toast(runs&&built
-          ?'Narration kept on this slide, without clicks. Present › Narrate '
+          ?'Narration kept on '+at+', without clicks. Present › Narrate '
             +'records voice and clicks'
-          :'Narration kept on this slide',
+          :'Narration kept on '+at,
           runs&&built?6000:undefined);
       });
     });
@@ -522,7 +562,9 @@
     var box=$('#np-narr'); if(!box) return;
     var s=pres.slides[cur],n=narrOf(s);
     var key=n?n.vkey+'|'+n.dur:'';
-    if(narrOne&&narrOne.s!==s) narrOneStop(false);   /* the slide moved on */
+    /* the slide left: the take ends, and is kept on its own slide */
+    if(narrOne&&(narrOne.deck!==pres
+       ||narrSlideOf(pres,narrOne.s,narrOne.at)!==s)) narrOneStop(true);
     if(!force&&!narrOne&&box.dataset.key===key&&box.childNodes.length) return;
     box.dataset.key=key;
     if(narrPrev){try{narrPrev.pause();}catch(e){}}
@@ -531,7 +573,7 @@
     var lab=document.createElement('span');lab.className='np-narr-lab';
     box.appendChild(lab);
     /* recording this slide now: how long, and Stop */
-    if(narrOne&&narrOne.s===s){
+    if(narrOne){
       lab.innerHTML=!narrOne.live?bic('mic')+' Starting the microphone\u2026'
         :bic('mic')+' Recording, '
         +mediaClock((performance.now()-narrOne.t0)/1000);
@@ -552,7 +594,9 @@
     rec.innerHTML=bic('mic')+(n?' Record again':' Record this '+unit);
     rec.title='Record this '+unit+'\u2019s narration now, without running '
       +'the show; Stop keeps it';
-    rec.addEventListener('click',function(){narrOneStart(s);});
+    /* (the pane is not drawn again for a slide that reads the same, nor
+       for an undo: its buttons ask which slide is on screen) */
+    rec.addEventListener('click',narrOneStart);
     if(!n){
       lab.textContent='No narration';
       box.appendChild(rec);
@@ -571,7 +615,7 @@
     del.title='Take this slide’s narration off (Ctrl+Z puts it back)';
     del.addEventListener('click',function(){
       if(narrPrev){try{narrPrev.pause();}catch(e){}}
-      delete s.narr;
+      if(pres.slides[cur]) delete pres.slides[cur].narr;
       markDirty();
       if(typeof renderFilm==='function') renderFilm();
       narrPaneSync();

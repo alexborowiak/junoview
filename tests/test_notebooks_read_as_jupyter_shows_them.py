@@ -38,14 +38,79 @@ def test_everyday_markdown(text, html):
     assert md_to_html(text) == html
 
 
+def test_a_formula_over_several_lines_is_one_formula():
+    for text in ("$$\na = b\n+ c\n- d % why\n$$",
+                 "\\begin{align}\na &= b \\\\\n+ c\n\\end{align}"):
+        out = md_to_html(text)
+        assert "<ul>" not in out and "<br>" not in out and "why" not in out
+        assert out.count("<p>") == 1
+    # in a step, and with its slashes doubled
+    assert "$$ x + y $$</li>" in md_to_html("- sum\n  $$\n  x\n  + y\n  $$")
+    assert md_to_html(r"so \\(x^2\\) is") == r"<p>so \(x^2\) is</p>"
+
+
+def test_code_set_in_by_four_spaces():
+    out = md_to_html("Use it:\n\n    # install\n    pip install a\n    x*y*z")
+    assert "# install\npip install a\nx*y*z" in out
+    assert "<em>" not in out and "<h" not in out
+    # ...but not the next line of a paragraph
+    assert "<pre" not in md_to_html("words\n    more words")
+
+
+def test_a_numbered_step_keeps_what_is_under_it():
+    out = md_to_html("1. One:\n\n    ```bash\n    a\n      b\n    ```\n\n"
+                     "2. Two\n\n   more of two\n\n3. Three\n\n    - in\n")
+    assert out.count("<ol") == 1 and "start=" not in out
+    assert "a\n  b" in out and "```" not in out
+    assert out.count("<li>") == 4 and "more of two" in out
+    # "1." before every step still counts them
+    out = md_to_html("1. a\n\n1. b\n\n1. c")
+    assert out.count("<ol") == 1 and out.count("<li>") == 3
+
+
+def test_links_with_brackets_in_their_words():
+    assert '<a href="http://a.b">[1]</a>' in md_to_html("[[1]](http://a.b)")
+    text = "See [Name] and `d[Name]`\n\n[Name]: http://a.b"
+    assert md_to_html(text).startswith(
+        '<p>See <a href="http://a.b">Name</a> and <code>d[Name]</code></p>')
+    badge = md_to_html('<a href="http://a.b"><img src="http://a.b/c.svg" '
+                       'alt="Open"/></a>')
+    assert "&lt;" not in badge
+    assert '<a href="http://a.b"' in badge and 'src="http://a.b/c.svg"' in badge
+
+
+def test_a_blocks_own_html_holds_markdown():
+    out = md_to_html('<div class="alert alert-info">\n\n**Tip** `x`\n\n'
+                     "</div>\n\nafter")
+    inside, after = out.split("</div>")
+    assert "<strong>Tip</strong> <code>x</code>" in inside and "after" in after
+    out = md_to_html("<details>\n<summary>Ask</summary>\n\n"
+                     "```python\nx = 1\n```\n\n</details>\n\nafter")
+    assert "<summary>Ask</summary>" in out
+    assert out.index("x = ") < out.index("</details>") < out.index("after")
+
+
+def test_a_comment_in_a_cell_is_not_shown():
+    out = md_to_html("a <!-- this --> c\n\n<!-- that\n\nand that -->\n\nf\n\n"
+                     "`<!-- code -->`")
+    assert out == ("<p>a  c</p><p>f</p>"
+                   "<p><code>&lt;!-- code --&gt;</code></p>")
+
+
 def test_no_new_way_in_for_a_script():
     for bad in ("[a](javascript:alert(1))", "<javascript:alert(1)>",
                 "<a href='javascript:alert(1)'>x</a>",
                 "<span onclick='alert(1)'>x</span>",
                 "[a][1]\n\n[1]: javascript:alert(1)",
+                "<details open ontoggle='alert(1)'>\n\nx\n\n</details>",
+                "<div>\n\n<script>alert(1)</script>\n\n</div>",
+                "<center onclick='alert(1)'>x</center>",
+                "a <img src=x onerror='alert(1)'> b",
                 "![a](data:text/html,x)"):
         out = md_to_html(bad)
         assert 'href="javascript' not in out and "<span onclick" not in out
+        assert "<script" not in out and "onerror=" not in out
+        assert "ontoggle=" not in out and "onclick=" not in out
         assert 'src="data:text' not in out
 
 
@@ -88,6 +153,64 @@ def test_a_progress_bar_is_its_last_line():
                 "text": "\r 10%|#   |\r100%|####|\x1b[A\x1b[2K done\n"})
     assert "10%" not in out.replace("100%", "")
     assert "100%|####| done" in out and "\x1b" not in out
+
+
+def test_a_stream_is_one_box_and_its_backspaces_are_taken():
+    def says(text, name="stdout"):
+        return {"output_type": "stream", "name": name, "text": text}
+    bar = [says("\r  0%|  |", "stderr"), says("\r 50%|# |", "stderr"),
+           says("\r100%|##|\n", "stderr")]
+    got = render_outputs([says("a\n"), says("b\n"), *bar, says("c\n")])
+    assert [out.payload.split(">", 1)[1] for out in got] \
+        == ["a\nb\n</pre>", "100%|##|\n</pre>", "c\n</pre>"]
+    step = "1/2 [=>.] - 1s" + "\b" * 14 + "2/2 [===] - 2s\n"
+    assert ">2/2 [===] - 2s\n<" in _one(says(step))
+
+
+def test_a_coloured_result_is_its_words():
+    out = _one({"output_type": "execute_result", "data": {
+        "text/plain": "\x1b[1m\x1b[32m1.5\x1b[39m"}})
+    assert "1.5" in out and "\x1b" not in out and "[32m" not in out
+
+
+def test_a_table_that_names_xarray_is_a_table():
+    table = ('<table border="1" class="dataframe"><tbody><tr><td>xarray</td>'
+             "</tr></tbody></table>")
+    got = render_outputs([{"output_type": "display_data",
+                           "data": {"text/html": table}}])[0]
+    assert (got.ot, got.has_xarray) == ("dataframe", False)
+
+
+def test_a_bokeh_figure_is_drawn_from_its_script():
+    """Bokeh stores an empty box, then the JavaScript that fills it"""
+    def js(does, text):
+        return {"output_type": "display_data", "data": {
+            "application/javascript": text,
+            f"application/vnd.bokehjs_{does}.v0+json": ""}}
+
+    def shows(html):
+        return {"output_type": "display_data", "data": {"text/html": html}}
+    box = shows('<div id="a" data-root-id="p1"></div>')
+    got = render_outputs([js("load", "LOAD()"), box,
+                          js("exec", "root.Bokeh.embed()")])
+    assert [(out.kind, out.pt) for out in got] \
+        == [("html", ""), ("plotly", "bokeh")]
+    assert got[0].payload.startswith("<div hidden ")   # nothing to look at
+    assert "LOAD()" in got[0].payload
+    assert "data-root-id" in got[1].payload
+    assert "root.Bokeh.embed()" in got[1].payload
+    # a table before a script is not its box
+    table = shows('<table class="dataframe"><tr><td>1</td></tr></table>')
+    got = render_outputs([table, js("load", "LOAD()")])
+    assert got[0].ot == "dataframe" and "LOAD()" not in got[0].payload
+
+
+def test_a_module_and_a_data_block_keep_their_type():
+    out = _one({"output_type": "display_data", "data": {"text/html": (
+        '<p id="t">wait</p><script type="module">import a from "x"</script>'
+        '<script type="application/json">{"a": 1}</script>')}})
+    assert 'data-jvtype="module"' in out
+    assert '<script type="application/json">{"a": 1}</script>' in out
 
 
 def test_maths_and_markdown_outputs_are_drawn():

@@ -71,6 +71,21 @@ def test_a_word_three_times_in_a_row_is_one_finding():
         ("rep", "The the the", "The")]
 
 
+def test_cells_and_lines_that_say_the_same_are_no_slip():
+    """a tab is between two cells, a line's end between two lines of one"""
+    assert _found(["Yes\tYes\tNo", "Low\nLow\nHigh"]) == []
+
+
+def test_a_or_an_goes_by_the_sound():
+    got = _found(["We took an unidentified sample and saw an unintended "
+                  "effect, an unimportant one. A urinary marker was found by "
+                  "a Ukrainian team, with a herbicide."])
+    assert [g for g in got if g[0] == "slip"] == []
+    got = _found(["It was an one-off test, an unity and a hour."])
+    assert [(g[1].strip("“”"), g[2]) for g in got if g[0] == "slip"] == [
+        ("an one", "a"), ("an unity", "a"), ("a hour", "an")]
+
+
 def test_spacing_and_brackets():
     got = _found(["Two  spaces here , then a comma,like this (and a bracket "
                   "left open.",
@@ -298,3 +313,22 @@ def test_small_slips_are_found_and_labels_are_left_alone():
     assert fixes == [("slip", "an"), ("slip", "a"), ("rep", "a"),
                      ("slip", "W"), ("slip", "e.g."), ("space", ", "),
                      ("space", "")]
+
+
+def test_may_the_month_is_not_may_the_verb():
+    """a word that is two words, one with a capital, is not one word
+    written two ways"""
+    got = _found(["We sailed in May and in the May of that year, and back "
+                  "in May too. It may be so. The march to the Arctic began "
+                  "in March. The arctic ice and the Arctic sea and the "
+                  "Arctic itself."])
+    assert ("Arctic" in [fix for _k, _w, fix in got]
+            and not {"May", "March"} & {fix for _k, _w, fix in got})
+
+
+@pytest.mark.parametrize("lang,flagged", [
+    ("en-GB", True), ("it", True), ("de", False), ("sv", False),
+    ("fr", False), ("es-ES", False)])
+def test_a_space_before_the_per_cent_sign_goes_by_the_language(lang, flagged):
+    got = _found(["Es sind 5 % von allen."], lang=lang)
+    assert any("%" in w for _k, w, _f in got) is flagged

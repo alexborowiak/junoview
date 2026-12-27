@@ -50,10 +50,12 @@ def test_the_angle_and_a_lines_length_are_on_the_object_tab():
     # typed: it turns as you type, a line by its points, and a blur keeps
     # what was typed -- once
     rot = arr.split("var rot=$('#rb-rot');")[1].split("var len=$('#rb-len');")[0]
-    assert "if(!pinned(a)){setLineAngle(a,v);any=true;}" in rot
+    assert "if(pinned(a)||bothHeld(s,a)) return;" in rot
+    assert "setLineAngle(a,v,lineHold(s,a));any=true;" in rot
     assert "if(any){geoWrote=true;markDirty(true);}" in rot
     assert "geoKeys(rot);" in rot
-    assert "if(!a||pinned(a)||!(v>0)||!setLineLength(a,v)) return;" in arr
+    assert "if(!a||pinned(a)||!(v>0)||bothHeld(s,a)) return;" in arr
+    assert "if(!setLineLength(a,v,(lineHold(s,a)||{}).n)) return;" in arr
 
 
 def test_lock_position_is_one_name_with_the_lock_icon():

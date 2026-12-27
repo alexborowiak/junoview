@@ -898,15 +898,23 @@ def project_path(raw: Any) -> str:
     ``projPathNorm`` makes one: forward slashes, no empty, ``.`` or ``..``
     parts, none of the characters a file name may not hold, no name Windows
     keeps for a device, at most twelve parts of eighty characters (the
-    parity test runs both)."""
+    parity test runs both). A long name keeps its ending, which says what
+    the file is."""
     if not isinstance(raw, str):
         return ""
+
+    def cut(part: str) -> str:
+        found = (re.search(r"\.[A-Za-z0-9]{1,8}\Z", part)
+                 if len(part) > 80 else None)
+        end = found.group(0) if found else ""
+        return part[:80 - len(end)] + end
+
     out: list[str] = []
     for seg in raw.replace("\\", "/").split("/"):
         s = re.sub(r'[\x00-\x1f<>:"|?*]', "", seg).strip()
         if not s or s in (".", ".."):
             continue
-        out.append(device_safe(s[:80])[:80])
+        out.append(cut(device_safe(cut(s))))
     return "/".join(out[:12])
 
 

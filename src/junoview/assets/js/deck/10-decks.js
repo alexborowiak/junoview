@@ -27,10 +27,9 @@
   var embSaveT=null;
   /* the prepared-frame caches (see the invalidation note above
      dropFrameCache). They are declared here, not beside their functions,
-     because embStore, which dropFrameCache serves, already runs during
-     eval via `var projectPres=...map(normPres)` when a saved deck carries
-     inline emb. Declared later they would be hoisted but unassigned, and
-     boot would die on Object.keys(undefined). Same trap 99-boot.js
+     so that embStore, which dropFrameCache serves, finds them assigned
+     whenever a saved deck that carries inline emb is read: declared later
+     they would be hoisted but unassigned. Same trap 99-boot.js
      documents. */
   var frameNodeCache={};
   var snapNodeCache=new Map();      /* snapshot html -> {part: node} */
@@ -466,10 +465,9 @@
     var it=resolveRef(ref);
     return it?it.ns:String(ref);
   }
-  /* normPres runs while projectPres is initialised, before the style
-     registry fragment's var initialisers. Keep the built-in ids here so
-     a saved deck with custom types can be normalised without reaching an
-     as-yet undefined BUILTIN_STYLE_IDS (and keep one canonical list). */
+  /* The built-in ids are kept here, before the style registry fragment, so
+     normPres never reaches an as-yet undefined BUILTIN_STYLE_IDS (and there
+     is one canonical list). */
   var BUILTIN_STYLE_IDS=[
     'title','subtitle','h1','h2','h3','body','small','caption'];
   function normPres(p,stem){
@@ -1053,14 +1051,22 @@
      window's changes (see the 409 branch in saveToProject) */
   var projectRev=(APP.project&&typeof APP.project.rev==='number')
     ?APP.project.rev:0;
-  /* normPres builds every deck afresh and copies each object it keeps, so
+  var projectPres=[];
+  /* The project's saved files, read from the page (the boot sequence). Not
+     as this part loads: normPres asks later parts what a named value, a
+     word limit or a language is, and until their tables are assigned the
+     answer is that the file has none.
+     normPres builds every deck afresh and copies each object it keeps, so
      the boot list needs no deep() of its own first. The boot copy is let
      go once read: nothing else reads it, and holding it would keep every
      byte the page arrived with alive for the session. */
-  var projectPres=(APP.project&&Array.isArray(APP.project.presentations))
-    ?APP.project.presentations.map(function(p){return normPres(p);})
-    :[];
-  if(APP.project) APP.project.presentations=null;
+  function projectPresRead(){
+    if(!APP.project) return;
+    if(Array.isArray(APP.project.presentations))
+      projectPres=APP.project.presentations.map(function(p){
+        return normPres(p);});
+    APP.project.presentations=null;
+  }
   function allSaved(){
     var out=[],seen={};
     projectPres.forEach(function(p){out.push(p);seen[p.name]=1;});
@@ -1180,23 +1186,30 @@
        &&typeof deckHomeKeep==='function') deckHomeKeep(name);
     draftsUnsure[name]=json;   /* until IndexedDB says it has it */
     delete draftsInLs[name];
-    idbPut(draftKey(name),json,'drafts').then(function(){
-      if(draftsUnsure[name]===json){
-        delete draftsUnsure[name];
-        /* the last chance's copy of it is not needed now */
-        if(draftsInLs[name]===json){
-          delete draftsInLs[name];lsDel(draftKey(name));}
-      }
-      if(draftsDbFull){draftsDbFull=false;if(typeof status==='function') status();}
-    }).catch(function(){
-      if(!draftsDbFull){
-        draftsDbFull=true;
-        if(typeof status==='function') status();
-        if(!quiet&&typeof toast==='function')
-          toast('Not saved: this browser\u2019s storage is full. Use '
-            +'File \u203a Download a copy.',9000);
-      }
-    });
+    function put(){
+      idbPut(draftKey(name),json,'drafts').then(function(){
+        if(draftsUnsure[name]===json){
+          delete draftsUnsure[name];
+          /* the last chance's copy of it is not needed now */
+          if(draftsInLs[name]===json){
+            delete draftsInLs[name];lsDel(draftKey(name));}
+        }
+        if(draftsDbFull){draftsDbFull=false;if(typeof status==='function') status();}
+      }).catch(function(){
+        if(!draftsDbFull){
+          draftsDbFull=true;
+          if(typeof status==='function') status();
+          if(!quiet&&typeof toast==='function')
+            toast('Not saved: this browser\u2019s storage is full. Use '
+              +'File \u203a Download a copy.',9000);
+        }
+      });
+    }
+    /* nothing is written before what is stored has been read: a file made
+       meanwhile can have the name of one still on its way */
+    if(typeof draftsLoaded!=='undefined'&&!draftsLoaded)
+      draftsReady().then(function(){if(draftsUnsure[name]===json) put();});
+    else put();
     lsDel(draftKey(name));   /* the legacy copy: one source, its quota back */
     /* and the other windows of this browser have it at once */
     if(typeof winPost==='function') winPost({t:'draft',name:name,json:json});
@@ -1253,12 +1266,22 @@
   }
   /* ...and the real store, asynchronously. A draft already in memory
      (legacy, or written since boot) wins over the stored one. Resolves
-     with the names that were only in IndexedDB. */
+     with the names that were only in IndexedDB.
+     A browser slow to open its store is not one with nothing in it: it is
+     asked again for half a minute. After that the page goes on without
+     the store and says so (draftsMissed), and a name this browser has a
+     record of stays taken (draftUnread). */
   function draftIsFile(v){
     try{var o=JSON.parse(v);return !!o&&Array.isArray(o.slides);}
     catch(e){return false;}
   }
-  function draftsLoadDb(){
+  var draftsMissed=false;
+  APP.draftsMissed=function(){return draftsMissed;};
+  function draftUnread(nm){
+    return (!draftsLoaded||draftsMissed)&&DRAFTS[nm]==null
+      &&!!deckMetaAll()[nm];
+  }
+  function draftsLoadDb(n){
     return idbAll('drafts').then(function(rows){
       var fresh=[];
       (rows||[]).forEach(function(r){
@@ -1278,7 +1301,17 @@
       });
       draftsAnswered();
       return fresh;
-    }).catch(function(){draftsAnswered();return [];});
+    }).catch(function(e){
+      if(/^indexeddb /.test(String(e&&e.message))&&(n||0)<7)
+        return new Promise(function(y){setTimeout(y,500);}).then(function(){
+          return draftsLoadDb((n||0)+1);});
+      draftsMissed=!!Object.keys(deckMetaAll()).length;
+      draftsAnswered();
+      if(draftsMissed&&typeof toast==='function')
+        toast('The files kept in this browser could not be read. Reload the '
+          +'page to try again',15000);
+      return [];
+    });
   }
   /* ---- What has to wait for the store ----
      Until the store has answered, a file kept in it looks like one that
@@ -1335,7 +1368,11 @@
     return new Promise(function(res,rej){
       var r,done=false;
       function fail(e){if(!done){done=true;rej(e);}}
-      function okd(v){if(!done){done=true;res(v);}}
+      /* (one that opens after its time is up is let go of) */
+      function okd(v){
+        if(!done){done=true;res(v);}
+        else try{v.close();}catch(e){}
+      }
       /* a blocked or wedged open must never leave the caller hanging */
       setTimeout(function(){fail(new Error('indexeddb timeout'));},4000);
       try{r=indexedDB.open('junoview',2);}catch(e){fail(e);return;}
@@ -2620,15 +2657,22 @@
     if(!quiet&&pres&&(!pres.kind||pres.kind==='starboard')
        &&Array.isArray(pres.slides)&&!pres.slides.length)
       pres.slides.push(emptySlide());
-    source='draft';editsThisVisit=true;
-    if(pres&&pres.name) editedDecks[pres.name]=1;
-    saveKind='';
-    scheduleDraftWrite();   /* the stringify+localStorage cost, debounced */
+    /* 'laid': the pages a logbook's words were laid out on, or the names
+       its slides were given as it opened (ensureSids). They are made again
+       at every opening, so in a file with no change of its own they are
+       nothing to save */
+    var laid=quiet==='laid'&&!deckEdited();
+    if(!laid){
+      source='draft';editsThisVisit=true;
+      if(pres&&pres.name) editedDecks[pres.name]=1;
+      saveKind='';
+      scheduleDraftWrite();   /* the stringify+localStorage cost, debounced */
+    }
     if(typeof storyInvalidate==='function') storyInvalidate();
     status();
     /* an edit Ctrl+Z would undo counts toward "after every n" */
     if(!quiet&&typeof autoEditCount==='function') autoEditCount();
-    scheduleAutosave();
+    if(!laid) scheduleAutosave();
     if(typeof liveEdited==='function') liveEdited();
     /* every logbook page's box kept right; a board's new objects brought
        to where the user is looking; before the undo step */
@@ -2641,6 +2685,7 @@
        readable (see 46-history.js) */
     if(!quiet) histIdleTick();
     renderSelPane();   /* keep the Objects pane in step (no-op if closed) */
+    if(!quiet&&typeof imgPaneKeep==='function') imgPaneKeep();   /* Images */
     if(window.SemDeckFindSync) window.SemDeckFindSync();   /* and Find */
     /* and the numbers, which are the same fact about the same slide. Same
        no-op-when-closed contract. */
@@ -3359,11 +3404,13 @@
     /* a logbook's column must not write its old words over the restored
        ones */
     if(typeof lbHistIn==='function') lbHistIn();
+    var liveWas=pres.live||{};
     ['wmark','head','foot','styles','tokens','components','cuts',
      'guides','masters','layouts','page','cropMarks','live',
      'scale']
       .forEach(function(k){
         if(d[k]) pres[k]=d[k]; else delete pres[k];});
+    liveMoved(liveWas,pres.live).forEach(dropFrameCache);
     if(d.tstyles) pres.tstyles=d.tstyles; else delete pres.tstyles;
     if(d.kit) pres.kit=d.kit; else delete pres.kit;
     if(d.lecs) pres.lecs=d.lecs; else delete pres.lecs;
@@ -3491,9 +3538,13 @@
     source='draft';
     deckChanged();    /* a change all the same: see deckGen */
     draftSet(pres.name||'untitled',JSON.stringify(pres));
+    /* a change like any other to a copy that is ahead of its file */
+    deckMetaSet(pres.name||'untitled',{edited:Date.now(),
+      slides:(pres.slides||[]).length});
     status();scheduleAutosave();
     if(pageChanged) applyPage();
     if(typeof applyPageBg==='function') applyPageBg();
+    if(typeof cropAfterUndo==='function') cropAfterUndo();
     refresh();
     if(pageChanged){
       if(typeof syncTopBar==='function') syncTopBar();
@@ -3532,6 +3583,8 @@
   }
   function undo(){
     if(histOnFiles()){if(folderUndos.length) fdpUndo();return;}
+    /* read only here: a step back is an edit too */
+    if(typeof roHere==='function'&&roHere()){roSay();return;}
     if(typeof nudgeSettle==='function') nudgeSettle();
     if(typeof jnSettle==='function') jnSettle();
     /* a deck's first step can be its creation from a collection */
@@ -3550,6 +3603,7 @@
   }
   function redo(){
     if(histOnFiles()){if(folderRedos.length) fdpRedo();return;}
+    if(typeof roHere==='function'&&roHere()){roSay();return;}
     if(typeof nudgeSettle==='function') nudgeSettle();
     if(typeof jnSettle==='function') jnSettle();
     if(!redoStack.length) return;
@@ -3699,7 +3753,9 @@
        1. the 'sem:shell' handler (a notebook opened or reloaded), per stem;
        2. the 'sem:shellclosed' handler, per stem (frames fall back to the
           deck's embedded copy);
-       3. embStore(), per ref (a new embedded copy must show).
+       3. embStore(), per ref (a new embedded copy must show);
+       4. setRefLive, and an undo that makes or cuts a live link
+          (liveMoved), per ref.
      Not invalidation points:
        - document filter changes (Plots/Code/Outputs menus): cloneBody
          normalises them away, so the clone is filter-invariant;
@@ -3714,6 +3770,13 @@
      -> dropFrameCache reads frameNodeCache, and normPres runs embStore at
      eval time through the projectPres initialiser, so a declaration here
      would come too late when a saved deck arrives carrying inline emb. */
+  /* The refs whose live link a step made or cut: their frames and thumbnails
+     are drawn again, from the notebook or from the kept copy. Pure. */
+  function liveMoved(was,now){
+    was=was||{};now=now||{};
+    return Object.keys(Object.assign({},was,now)).filter(function(k){
+      return !was[k]!==!now[k];});
+  }
   /* drop cached frame nodes for one notebook stem, one full ref, or all
      (both key shapes are prefixes of 'stem::anchor::part') */
   function dropFrameCache(stemOrRef){
@@ -3885,7 +3948,10 @@
        outerHTML snapshot — now runs only when the cache was dropped,
        i.e. on first sight or after the source card actually changed.
        See the invalidation list on frameNodeCache above. */
-    var key=(normRef(ref)||String(ref||''))+'::'+(part||'auto');
+    /* a live link is one file's: its frame is not the one another file
+       draws from the kept copy */
+    var key=(normRef(ref)||String(ref||''))+'::'+(part||'auto')
+      +(refIsLive(ref)?'::live':'');
     var hit=frameNodeCache[key];
     if(hit) return hit.cloneNode(true);
     var f=cellFacets(ref);
@@ -4550,6 +4616,43 @@
       ||(!bd&&outlinePoint(layer,s,a.c2,r2,far2))||edgePoint(r2,far2.x,far2.y);
       e.x2=p2.x;e.y2=p2.y;}
     return e;
+  }
+  /* An end (1 or 2) that stands on what it is joined to. Its stored place
+     is only what it falls back to, so writing that moves nothing. */
+  function endHeld(s,a,n){
+    var c=a&&a['c'+n],t=(s&&c&&typeof c.i==='number')
+      ?(s.annots||[])[c.i]:null;
+    return !!t&&!t.hide&&(c.end?t.k==='arrow':t.k!=='arrow');
+  }
+  function bothHeld(s,a){return endHeld(s,a,1)&&endHeld(s,a,2);}
+  /* attached at both ends and with no corner of its own, a line goes where
+     those two go and nowhere else */
+  function lineHeld(s,a){
+    return !!a&&a.k==='arrow'&&!arrowMids(a).length&&bothHeld(s,a);
+  }
+  /* what the one held end of a line stands on: which end, the thing's index
+     and the place the line points away from (a box's middle, or another
+     line's end). Null when neither end is held, or both are. */
+  function lineHold(s,a){
+    var n=endHeld(s,a,1)?1:endHeld(s,a,2)?2:0;
+    if(!n||bothHeld(s,a)) return null;
+    var c=a['c'+n],r=c.end?null
+      :tiedRect(stage.querySelector('.annot-layer'),s,c);
+    return {n:n,i:c.i,x:r?(r.l+r.r)/2:a['x'+n],y:r?(r.t+r.b)/2:a['y'+n]};
+  }
+  var LINE_HELD='This line is attached at both ends. Move the objects at its '
+    +'ends, or drag an end off';
+  /* a line with its ends where it is drawn, for whatever measures or copies
+     it: the line itself when neither end is joined */
+  function lineDrawn(layer,s,a,i){
+    if(!a||a.k!=='arrow'||!(a.c1||a.c2)) return a;
+    return Object.assign({},a,arrowEnds(layer,s,a,i));
+  }
+  /* ...and stored so, before its points are turned, mirrored or scaled */
+  function lineSettle(s,a){
+    var l=stage.querySelector('.annot-layer');
+    if(l&&s&&(a.c1||a.c2)&&(s.annots||[]).indexOf(a)>=0)
+      Object.assign(a,arrowEnds(l,s,a));
   }
   /* straight, curved (quadratic through an offset midpoint) or elbowed.
      Coordinates are percentages of the page and are converted to pixels

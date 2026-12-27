@@ -128,8 +128,10 @@ def test_the_doors_on_the_ribbon_on_the_box_and_on_the_keyboard(out):
 def test_typing_a_fence_into_a_text_box_makes_one(out):
     nt = assets.load("js/deck/20-notes-and-tables.js")
     assert "?cbFenceTyped(editorText(el)):null;" in nt
-    # never in a Markdown box, where ``` is the box's own code block
-    assert "var lgF=(aF&&aF.k==='text'&&!aF.flow&&!aF.md&&!aF.maths&&!aF.bib)" in nt
+    # never in a Markdown box, where ``` is the box's own code block, nor in
+    # a shape, which stays the shape it is
+    assert ("var lgF=(aF&&aF.k==='text'&&!aF.flow&&!aF.md&&!aF.maths&&!aF.bib\n"
+            "            &&!isShapeText(aF))") in nt
     # the text editor is shut first, and a late blur stands down
     assert nt.count("endEdit();el.__jvGone=1;delete el.__jvFlush;") == 2
     assert "      if(el.__jvGone) return;" in nt

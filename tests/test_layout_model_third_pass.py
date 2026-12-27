@@ -49,7 +49,7 @@ def test_a_placeholder_is_never_carried_by_change_layout(out):
     # only typed boxes enter the reuse pool (cells: only with a ref), nor a
     # footer or slide number the old layout put down, nor a shape with
     # words in it, which stays where it is
-    assert ("    var texts=old.filter(function(a){"
+    assert ("    var texts=free.filter(function(a){"
             "return a.k==='text'&&!a.ph&&!a.role\n"
             "      &&!isShapeText(a)&&!rides.some(function(r)"
             "{return r.c===a;});});") in out

@@ -317,6 +317,16 @@
     if(linked) out.forEach(function(p){p.nt=g.note.id;});
     return out;
   }
+  /* A note's title among its paragraphs in a logbook: a heading of style
+     `st`, with its label, not the bold line it begins as. A logbook then has
+     Headings, and can have Contents. */
+  function jnLbHead(ps,n,st,lbl){
+    var p=ps.filter(function(x){return !x.obj;})[0],
+      m=p&&String(n.title||'').trim()?/^<b>([\s\S]*)<\/b>$/.exec(p.h):null;
+    if(!m) return;
+    p.h=m[1];p.st=st;
+    if(lbl) p.lbl=lbl;
+  }
   function jnInLogbook(list,linked){
     var slide=pres.slides[cur],key=lbLiveKey();
     if(!slide||!list.length) return 0;
@@ -370,6 +380,10 @@
     if(!list.length){toast('That note is empty');return 0;}
     var n=isLogbook()?jnInLogbook(list,linked):jnOnSlide(list,linked,at);
     if(!n) return 0;
+    /* the keys leave the notes pane for what was put in, as after any
+       paste: Ctrl+Z takes it off the slide again */
+    var ae=document.activeElement;
+    if(!isLogbook()&&ae&&ae.closest&&ae.closest('#jnpane')) ae.blur();
     var what=n===1?'“'+jnName(list[0].note)+'”':n+' notes';
     toast(linked?what+' linked in. Double-click to edit the note'
       :what+' pasted in',4500);
@@ -469,6 +483,9 @@
           if(o&&o.a.note&&o.a.note.pic){have[o.a.note.pic]=p.obj;objs[p.obj]=o;}
         });
         var now=jnLbParas(g,true,slide,have);
+        /* (its title stays the heading it is in the logbook) */
+        var hd=old.filter(function(p){return !p.obj;})[0];
+        if(hd&&/^h[123]$/.test(hd.st||'')) jnLbHead(now,g.note,hd.st,hd.lbl);
         if(!now.length) now=[paraNew({nt:id},'')];
         var keyOf=function(p){return paraKey(p)+'|'+p.h;};
         var same=now.length===old.length&&now.every(function(p,k){
@@ -655,13 +672,8 @@
         var ps=[];
         list.forEach(function(g,k){
           if(ps.length) ps.push(paraNew({},''));
-          var lp=jnLbParas(g,linked,s0),t=String(g.note.title||'').trim();
-          /* each note's title a Heading 1, not a bold line: the logbook
-             then has Headings and can have Contents */
-          if(t) lp.some(function(p){
-            if(p.h!=='<b>'+esc(t)+'</b>') return false;
-            p.h=esc(t);p.st='h1';return true;
-          });
+          var lp=jnLbParas(g,linked,s0);
+          jnLbHead(lp,g.note,'h1');
           ps=ps.concat(lp);
         });
         ps.push(paraNew({},''));
@@ -669,7 +681,8 @@
       } finally {pres=keep;}
     } else {
       d={name:name,slides:[]};
-      list.forEach(function(g){d.slides.push(jnSlideOf(g,linked));});
+      list.forEach(function(g){jnSlideParts(g,linked).forEach(function(x){
+        d.slides.push(jnSlideOf(x,linked));});});
     }
     if(!draftSet(name,JSON.stringify(d),true)){
       toast('This browser had no room for the new file',8000);return;}
@@ -684,6 +697,33 @@
     toast('Made “'+(bn?binderShort(bn,{deck:name,own:1}):name)+'” from '
       +(list.length===1?'the note':list.length+' notes')
       +(linked?', linked':''),5000);
+  }
+  /* the lines a paragraph takes on a note's slide, about */
+  function jnSlideRows(p,pics){
+    return Math.max(1,Math.ceil(paraPlain(p.h).length/(pics?36:68)));
+  }
+  /* What each slide of a note says: the note, or a part of it for each when
+     its words are more than one slide holds or it has more than the four
+     pictures a slide shows. A linked slide follows its whole note: one. */
+  function jnSlideParts(g,linked){
+    var n=g.note,pics=n.pics||[],ps=linked?[]:jnParas(n,{noTitle:true}),
+      all=0,rows=0,runs=[[]],out=[];
+    ps.forEach(function(p){all+=jnSlideRows(p,pics.length);});
+    if(linked||(all<=20&&pics.length<=4)) return [g];
+    ps.forEach(function(p){
+      var h=jnSlideRows(p,pics.length);
+      if(all>20&&rows&&rows+h>12){runs.push([]);rows=0;}
+      if(!rows&&runs.length>1&&!paraPlain(p.h).trim()) return;
+      runs[runs.length-1].push(p);rows+=h;
+    });
+    for(var i=0;i<runs.length||i*4<pics.length;i++){
+      var r=runs[i]||[],o=i?{}:deep(n);   /* (its fields on the first alone) */
+      delete o.items;
+      o.id=n.id;o.title=n.title;o.pics=pics.slice(i*4,i*4+4);
+      o.text=parasText(r);o.html=parasHtml(r);
+      out.push({page:g.page,note:o});
+    }
+    return out;
   }
   /* a slide of one note: its title over its words, its pictures beside */
   function jnSlideOf(g,linked){
@@ -705,8 +745,11 @@
       if(t||words||!pics.length) s.annots.push(one);
     } else {
       if(t){
-        s.annots.push(mark({k:'text',x:6,y:y,w:88,text:t,size:6.2,b:1},
-          {part:'t',s:jnSig(n)}));
+        var ta=mark({k:'text',x:6,y:y,w:88,text:t,size:6.2,b:1},
+          {part:'t',s:jnSig(n)});
+        /* (longer than a line: smaller, in the room above the words) */
+        if(t.length>38){ta.fh=15;ta.fit='shrink';}
+        s.annots.push(ta);
         y+=16;
       }
       /* A task, a meeting or a book on a slide says its type and key and its
@@ -726,14 +769,20 @@
           {part:'b',s:jnSig(n)});
         var ps=jnParas(n,{noTitle:true});
         textPageSet(a,0,parasText(ps),parasPlain(ps,a)?'':parasHtml(ps));
+        /* more lines than the slide has room for are smaller, as in an
+           AutoFit box */
+        var rows=0;
+        ps.forEach(function(p){rows+=jnSlideRows(p,pics.length);});
+        if(rows*5.5>94-y){a.fh=94-y;a.fit='shrink';}
         s.annots.push(a);
       }
     }
     var beside=words||(linked&&t);
     var py=t&&words?23:8,px=beside?58:8,pw=beside?36:84;
     if(t&&!words&&!linked) py=23;
+    var max=(92-py)/Math.min(4,pics.length)-2;    /* each one's share */
     pics.slice(0,4).forEach(function(p){
-      var h=p.w&&p.h?pw*(16/9)*p.h/p.w:40,w=pw,max=(92-py)/Math.min(4,pics.length)-2;
+      var h=p.w&&p.h?pw*(16/9)*p.h/p.w:40,w=pw;
       if(h>max){w=pw*max/h;h=max;}
       s.annots.push(mark({k:'image',x:px+(pw-w)/2,y:py,w:w,h:h,src:p.src},{pic:p.id}));
       py+=h+2;

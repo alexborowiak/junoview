@@ -28,6 +28,7 @@ def _run(names: tuple[str, ...], setup: str, say: str, src: str = ""):
 def test_a_shared_control_speaks_of_the_board_on_a_board():
     names = ("kindTip",)
     env = ("var on=true;function isStarboard(){return on;}\n"
+           "function isLogbook(){return false;}\n"
            "function el(at){return {closest:function(q){"
            "return at.indexOf(q)>=0?{}:null;}};}\n")
     says = ["Pictures on this slide", "Show it on every slide",
@@ -47,6 +48,27 @@ def test_a_shared_control_speaks_of_the_board_on_a_board():
       (on=false,kindTip('Pictures on this slide',el(['#deck'])))]""")
     assert out == ["A new slide show for this presentation",
                    "Open this presentation", "Pictures on this slide"]
+
+
+def test_a_shared_control_speaks_of_the_page_in_a_logbook():
+    env = ("function isStarboard(){return false;}\n"
+           "function isLogbook(){return true;}\n"
+           "var el={closest:function(q){return q==='#deck'?{}:null;}};\n")
+    says = ["Star \u2014 drag on the slide to draw one",
+            "Caption attached. Its figure number updates when slides move",
+            "Colours every presentation has",
+            "Accent \u2014 the presentation\u2019s, follows the theme",
+            "Every slide with a clone of this object",
+            "Bring in PDF pages as slides or a new presentation"]
+    out = _run(("kindTip",), env,
+               json.dumps(says) + ".map(function(t){return kindTip(t,el);})")
+    assert out == ["Star \u2014 drag on the page to draw one",
+                   "Caption attached. Its figure number updates when pages "
+                   "move",
+                   "Colours every file has",
+                   "Accent \u2014 the logbook\u2019s, follows the theme",
+                   "Every page with a clone of this object",
+                   "Bring in PDF pages as slides or a new presentation"]
 
 
 def test_find_and_replace_has_its_kinds_too():

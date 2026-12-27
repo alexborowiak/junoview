@@ -90,6 +90,10 @@
       };
       el.addEventListener('focusout',function(){el.__jvFlush();});
     }
+    if(lockedAll(a)){
+      if(a.md||a.maths) el.readOnly=true; else el.contentEditable='false';
+      el.title='Fully locked. Unlock from the right-click menu or Layers pane';
+    }
     el.setAttribute('aria-label','The words of this box, slide '+slideNo(r.si));
     el.style.color=tokVal(col||'@ink');
     if(fam) el.style.fontFamily=fontCss(fam);
@@ -155,6 +159,8 @@
       td(dgNum(r,'x'),'atx-num');
       td(dgNum(r,'y'),'atx-num');
       td(dgNum(r,'w'),'atx-num');
+      if(lockedAll(r.a)) $$('input,select,button',tr).forEach(function(c){
+        if(c!==gb) c.disabled=true;});
       tb.appendChild(tr);
     });
     t.appendChild(tb);

@@ -41,6 +41,16 @@ _HTML_HEADING_RE = re.compile(
     r"^<h([1-6])\b[^>]*>(.*?)</h\1\s*>", re.IGNORECASE | re.DOTALL)
 
 
+#: ...and a title with a line of `=` or `-` under it, unless what is over
+#: the line is a list, a quote, a table, code or HTML
+_UNDERLINED_RE = re.compile(
+    r"^(?!(?:[-*+>|]|\d+[.)])\s|[<|]|```|~~~|(?:[-*_][ \t]*){3,}\n)"
+    r"(\S.*)\n {0,3}(=+|-{2,})[ \t]*(?:\n|$)")
+
+
+_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
+
+
 _TAG_RE = re.compile(r"<[^>]+>")
 
 
@@ -55,16 +65,28 @@ def anchors_in(text: str) -> tuple[list[str], str]:
     return _ANCHOR_RE.findall(text), _ANCHOR_RE.sub("", text)
 
 
+#: a cell whose first words stand four columns in, which makes them code
+_CODE_FIRST_RE = re.compile(r"(?:[ \t]*\n)*((?: {4}| {0,3}\t)[ \t]*\S)")
+
+
+def cell_words(source: str) -> str:
+    """A Markdown cell's source without the blank lines round it. Code
+    that opens it keeps its indent, which is what makes it code."""
+    code = _CODE_FIRST_RE.match(source)
+    return source[code.start(1):].rstrip() if code else source.strip()
+
+
 def _lead_heading(source: str) -> tuple[int, str, str] | None:
     """Detect a heading at the very start of a markdown cell — a Markdown ATX
-    heading (`## Title`) or a raw HTML heading (`<h2 ...>Title</h2>`). Returns
-    (level, plain_title, rest_after_heading), or None when the cell does not
-    open with a heading."""
-    stripped = source.strip()
-    lead = _ANCHOR_RE.match(stripped)
-    while lead:                          # an anchor above its heading
+    heading (`## Title`), a line with `===` or `---` under it, or a raw HTML
+    heading (`<h2 ...>Title</h2>`). Returns (level, plain_title,
+    rest_after_heading), or None when the cell does not open with a
+    heading."""
+    stripped = cell_words(source)
+    lead = _ANCHOR_RE.match(stripped) or _COMMENT_RE.match(stripped)
+    while lead:                # an anchor or a comment above its heading
         stripped = stripped[lead.end():].strip()
-        lead = _ANCHOR_RE.match(stripped)
+        lead = _ANCHOR_RE.match(stripped) or _COMMENT_RE.match(stripped)
     if not stripped:
         return None
     first = stripped.splitlines()[0]
@@ -72,6 +94,10 @@ def _lead_heading(source: str) -> tuple[int, str, str] | None:
     if m:
         rest = "\n".join(stripped.splitlines()[1:]).strip()
         return len(m.group(1)), m.group(2).strip(), rest
+    m = _UNDERLINED_RE.match(stripped)
+    if m:
+        return (1 if m.group(2)[0] == "=" else 2, m.group(1).strip(),
+                stripped[m.end():].strip())
     m = _HTML_HEADING_RE.match(stripped)
     if m:
         text = html.unescape(_TAG_RE.sub("", m.group(2))).strip()

@@ -50,25 +50,21 @@
     });
   }
   /* the height a picture's line holds, in the column's paper px */
-  function lbObjLineH(a,c){
-    var h=a.h>0?a.h:(a.w||20);
-    return Math.max(8,Math.min(c.bh,h/100*c.H));
+  function lbObjLineH(got,c){
+    var q=lbOutline(got.s,got.a);
+    return Math.max(8,Math.min(c.bh,(q.b-q.t)/100*c.H));
   }
   /* The room its caption takes under it, so the next line starts below
-     the caption and not under it. Worked out from the caption's words,
-     size and width, not measured, as the column's other sizes are: the
-     lines are counted at about half the font's height a letter. */
+     the caption and not under it: its lines as they are drawn, and a
+     little under the last. */
   function lbObjCapH(got,c){
     var ci=capOfFig(got.s,got.a);
     if(ci<0) return 0;
-    var ca=got.s.annots[ci],a=got.a;
-    var f=c.H*(+ca.size||1.8)/100;
-    var cw=Math.max(f,(+ca.w||+a.w||20)/100*c.W);
-    var per=Math.max(4,Math.floor(cw/(f*0.52))),n=0;
-    String(ca.text||'').split('\n').forEach(function(l){
-      n+=Math.max(1,Math.ceil(l.length/per));});
-    var gap=Math.max(0,(+ca.y||0)-((+a.y||0)+(+a.h||0)))/100*c.H;
-    return Math.min(c.bh/2,gap+n*f*1.3+f*0.9);
+    var ca=got.s.annots[ci],f=c.H*(+ca.size||1.8)/100,q=boxIns(ca),
+      h=lbDrawn(got.s,ca)[1]/100*c.H,
+      n=Math.max(1,Math.round((h-(q[1]+q[3])/100*c.H)/f/(+ca.lh||1.35))),
+      gap=Math.max(0,(+ca.y||0)-lbOutline(got.s,got.a).b)/100*c.H;
+    return Math.min(c.bh/2,gap+Math.max(h,n*f*1.3+f*0.9));
   }
   /* each line held by a picture, as tall as its picture (render time:
      the stored paragraph is only its mark) */
@@ -82,7 +78,7 @@
       if(p.getAttribute('contenteditable')!=='false')
         p.setAttribute('contenteditable','false');
       var got=lbObjFind(p.getAttribute('data-obj'),c.key);
-      var h=got?Math.min(c.bh,lbObjLineH(got.a,c)+lbObjCapH(got,c)):12;
+      var h=got?Math.min(c.bh,lbObjLineH(got,c)+lbObjCapH(got,c)):12;
       var box=p.querySelector('.lb-objbox');
       if(!box||p.childNodes.length!==1){
         p.textContent='';
@@ -96,10 +92,18 @@
          foot that is none, and a line no wider than nothing would sit
          across the break with its picture cut by it. A line that cannot be
          narrower than its picture goes on below them, to the next page. */
-      var mw=got?Math.min(c.bw,(got.a.w||20)/100*c.W).toFixed(2)+'px':'';
+      var mq=got&&lbOutline(got.s,got.a),
+        mw=mq?Math.min(c.bw,(mq.r-mq.l)/100*c.W).toFixed(2)+'px':'';
       if(p.style.minWidth!==mw) p.style.minWidth=mw;
       p.classList.toggle('lb-objmiss',!got);
     });
+  }
+  /* an object moved by so much of the page: a line by its points */
+  function lbObjShift(a,dx,dy){
+    function by(v,d){return Math.round(((+v||0)+d)*1000)/1000;}
+    if(a.k!=='arrow'){a.x=by(a.x,dx);a.y=by(a.y,dy);return;}
+    a.x1=by(a.x1,dx);a.x2=by(a.x2,dx);a.y1=by(a.y1,dy);a.y2=by(a.y2,dy);
+    if(a.mid) a.mid=arrowMids(a).map(function(m){return [by(m[0],dx),by(m[1],dy)];});
   }
   /* After the settle: every picture is drawn where its line now is (the
      page its line is on, and the line's place on it). Returns whether any
@@ -123,7 +127,7 @@
          one of them, so far across */
       pg=Math.min(pg,(c.rows||c.n)-1);
       var y=t-pg*c.pitch;
-      var a=got.a,wpx=(a.w||20)/100*c.W;
+      var a=got.a,q=lbOutline(got.s,a),wpx=(q.r-q.l)/100*c.W;
       var al=p.getAttribute('data-al')||'';
       var off=al==='c'?(c.bw-wpx)/2:al==='r'?(c.bw-wpx):0;
       off=Math.max(0,off);
@@ -139,13 +143,16 @@
          reference to it would read "has no numbered caption". The caption
          moves by the same step, to the same page. */
       var ci=capOfFig(got.s,a),capA=ci>=0?got.s.annots[ci]:null;
-      var x0=+a.x||0,y0=+a.y||0;
-      if(a.anch){before();delete a.anch;moved=true;}
-      if(Math.abs(x0-nx)>0.05){before();a.x=nx;moved=true;}
-      if(Math.abs(y0-ny)>0.05){before();a.y=ny;moved=true;}
-      if(capA&&(a.x!==x0||a.y!==y0)){
-        capA.x=Math.round(((+capA.x||0)+(+a.x||0)-x0)*1000)/1000;
-        capA.y=Math.round(((+capA.y||0)+(+a.y||0)-y0)*1000)/1000;
+      var dx=Math.abs(q.l-nx)>0.05?nx-q.l:0,dy=Math.abs(q.t-ny)>0.05?ny-q.t:0;
+      if(a.anch){
+        before();
+        var d=lbDrawn(got.s,a),own=anchorPos(a,d[0],d[1]);
+        a.x=own.x;a.y=own.y;delete a.anch;moved=true;
+      }
+      if(dx||dy){
+        before();moved=true;
+        lbObjShift(a,dx,dy);
+        if(capA) lbObjShift(capA,dx,dy);
       }
       var want=c.at0+pg;
       if(want!==got.k&&pres.slides[want]){
@@ -178,7 +185,7 @@
       }
     });
     if(moved){
-      markDirty(true);
+      markDirty('laid');
       if(clean) histSnap=histState();
       svPaintSoonLb();
     }
@@ -697,8 +704,7 @@
     if(a.wrap==='inline') return;
     var d2=lbLive(),tx=lbTx();
     if(!d2||!tx){toast('Click in the text first',4000);return;}
-    var c=d2._lb,ap=anchorPos(a,a.w,a.h||a.w);
-    var yPx=ap.y/100*c.H-c.by;
+    var c=d2._lb,yPx=lbOutline(s,a).t/100*c.H-c.by;
     ensureOids(s);
     lbObjInline(a,lbObjParaAt(tx,c,cur,yPx),false);
     lbWrapSync();

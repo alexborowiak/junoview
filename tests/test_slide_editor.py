@@ -224,7 +224,7 @@ def test_editor_hardening_from_adversarial_review(out):
     # - selection never carries across slides (no phantom group
     #   moves/crashes)
     assert "selAnnot=null;selSet=[];refresh()" in out
-    assert "if(cur===prev) return" in out
+    assert "if(cur===prev){autoArm();return;}" in out
     # - formatting applies to the whole selection; text-align actually
     #   positions
     assert "targets=selSet.filter" in out and "flex:1;}" in out
@@ -1154,7 +1154,7 @@ def test_copying_one_group_member_pastes_one_independent_object(out):
     pane_dup = out[out.index("function dupAnnots(idxs){"):
                    out.index("/* ---- panes can be dragged by the header and resized by"
                              " the corner;")]
-    assert "cloneAnnots(idxs,2,2)" in pane_dup
+    assert "cloneAnnots(mkWith(s,idxs),2,2)" in pane_dup
     assert "nextGrp(" not in pane_dup
 
 
@@ -1179,7 +1179,7 @@ def test_duplicating_clones_the_whole_selection(out):
     assert "function cloneShift(v,d){" in out
     assert "return (d>0&&n>96&&(v||0)<=96)?96:n;" in out
     # the pane's Duplicate rides the same clone rather than its own copy
-    assert "var added=cloneAnnots(idxs,2,2);" in out
+    assert "var added=cloneAnnots(mkWith(s,idxs),2,2);" in out
 
 
 def test_alt_drag_drags_a_clone(out):
@@ -1220,8 +1220,8 @@ def test_locking_comes_in_two_strengths(out):
     assert "function pinned(a){return !!lockMode(a);}" in out
     # movement: both locks pin
     assert "return m&&!pinned(m)&&!stays(m);" in out
-    assert "var a=s.annots[i]; if(!a||pinned(a)) return;   /* no nudge */" \
-        in out
+    assert ("dropTiedCaptions(s,selIdxs().filter(function(i){\n"
+            "        return s.annots[i]&&!pinned(s.annots[i]);}));") in out
     assert "if(!a||a.k!=='arrow'||pinned(a)) return;" in out
     # reachability: only the full lock takes it away, and only the full
     # lock gets pointer-events:none
@@ -1512,10 +1512,10 @@ def test_a_layout_match_moves_by_deltas_and_respects_pins(out):
     assert "function shiftAnnot(a,dx,dy){" in out
     assert "shiftAnnot(x.a,pat.horiz?da:dc,pat.horiz?dc:da);" in out
     # nudgeSel now goes through the same one
-    assert "var a=s.annots[i]; if(!a||pinned(a)) return;   /* no nudge */\n" \
-        "        shiftAnnot(a,dx,dy);" in out
+    assert ("idxs.forEach(function(i){shiftAnnot(s.annots[i],dx,dy);});"
+            in out)
     # a pinned object is not moved by this either
-    assert "      if(!a||pinned(a)) return;\n      var r=annotRectPct(" in out
+    assert "      return b&&!pinned(b)&&!lineHeld(s,b);}))" in out
 
 
 def test_a_slide_wide_object_is_not_part_of_every_row(out):
@@ -2067,7 +2067,8 @@ def test_a_component_stores_the_look_and_never_the_content(out):
     copy.
     """
     assert "function cmpDefine(name,idxs,link,opts){" in out
-    assert "var CMP_SKIP={x:1,y:1,w:1,h:1,x1:1,y1:1,x2:1,y2:1,mid:1};" in out
+    assert "var CMP_SKIP={anch:1,x:1,y:1,w:1,h:1,x1:1,y1:1,x2:1,y2:1,mid:1};" \
+        in out
     # and the effects a look has gained since, each copied only while its
     # switch is on
     assert ("  var CMP_LOOK=MATCH_PROPS.filter(function(p){return !CMP_SKIP[p];})"
@@ -2290,8 +2291,8 @@ def test_a_caption_is_never_moved_twice(out):
     what stops the next mover getting it wrong.
     """
     assert "function dropTiedCaptions(s,idxs){" in out
-    assert "var idxs=dropTiedCaptions(s,selIdxs());" in out
-    assert "dropTiedCaptions(s,idxs).forEach(function(i){" in out
+    assert "var idxs=dropTiedCaptions(s,selIdxs().filter(" in out
+    assert "dropTiedCaptions(s,idxs.filter(function(i){" in out
     assert ("if(ci>=0&&movers.indexOf(ci)<0"
             "&&!pinned(s.annots[ci]))") in out
 
@@ -2468,7 +2469,7 @@ def test_a_picture_keeps_its_original_out_of_the_draft(out):
     assert "function okeyNew(){" in out
     # one funnel: three doors insert a picture, and putting the original
     # aside in each of them is three chances to forget
-    assert "function placeImage(src,ar,link,full){" in out
+    assert "function placeImage(src,ar,link,full,ask){" in out
     assert "if(full&&full!==src) keepOriginal(img,full);" in out
     # only when it really is bigger
     assert "if(payload!==fr.result) keepOriginal(na,fr.result);" in out
@@ -2529,8 +2530,8 @@ def test_the_powerpoint_export_embeds_the_original(out):
     assert "function pptxOriginals(){" in out
     # (fetched before the loss check too, which must see the same bytes)
     # after every code box has run
-    assert ("return cbRunAllForExport().then(function(){return "
-            "pptxOriginals();})") in out
+    assert ("return cbRunAllForExport().then(asNow(function(){return "
+            "pptxOriginals();}))") in out
     # on paper: a logbook on Auto is white in the .pptx
     assert ("          if(go) return onPaper(function(){"
             "return pptxBuildAndSave(orig);});") in out
@@ -2962,7 +2963,8 @@ def test_a_new_slide_is_empty_and_the_frame_asks_what_goes_in_it(out):
         assert src in out
     # read once and cleared, at the funnels a picture can arrive by
     # (placeImage, pasteImageFile, and a project's paste)
-    assert out.count("var into=takeObjInto();") == 3
+    assert out.count("var into=takeObjInto();") == 2
+    assert "    var into=ask?placeFrame(ask,s):takeObjInto();" in out
 
 
 # ---------------------------------------------------------------------------

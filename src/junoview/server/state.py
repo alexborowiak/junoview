@@ -513,7 +513,9 @@ def _openable_name(name: str) -> bool:
 def _list_dir(raw: str) -> dict:
     d = Path(raw).expanduser()
     if not d.is_dir():
-        raise FileNotFoundError(f"{d} is not a folder")
+        raise FileNotFoundError(
+            f"Junoview cannot open {d.name}" if d.is_file()
+            else f"{d} is not a folder")
     d = d.resolve()
     dirs, nbs, decks, srcs, pdfs = [], [], [], [], []
     # os.scandir, not iterdir + is_dir()/stat() per entry: on Windows the

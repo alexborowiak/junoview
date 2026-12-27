@@ -88,6 +88,8 @@
       if(a0&&a0.k==='cell'&&!a0.ref){s0.annots.splice(idx,1);markDirty();idx=-1;}
     }
     picNbMade=-1;
+    var placed=ref!==undefined&&idx>=0&&pres.slides[cur]
+      &&(pres.slides[cur].annots||[])[idx];
     /* a multi-pick has been writing frames as it went with markDirty(true)
        — one history entry for the whole batch is recorded here, so Ctrl+Z
        undoes "I added six figures" rather than six separate steps */
@@ -115,6 +117,7 @@
       ribbonFitRelease();
     }
     pickTab='';
+    if(placed&&typeof figPlacedOld==='function') figPlacedOld(placed);
   }
   /* Escape ends a pick at the first press. It is heard on window, in
      capture, so it is the pick's before it is anyone else's; on document
@@ -2739,7 +2742,8 @@
      when the answer changes. */
   var listSyncPend=false;
   function listStateBoot(){
-    document.addEventListener('selectionchange',function(){
+    document.addEventListener('selectionchange',soon);
+    function soon(){
       if(listSyncPend) return;
       listSyncPend=true;
       requestAnimationFrame(function(){
@@ -2764,8 +2768,11 @@
               });
         } else listSyncSig='';
       });
-    });
+    }
     document.addEventListener('keydown',function(e){
+      /* Ctrl+B, a style's key: the look of what is typed next changes and
+         the caret does not move */
+      if((e.ctrlKey||e.metaKey)&&activeTextEditable()) soon();
       if(!(e.ctrlKey||e.metaKey)||!e.altKey||e.shiftKey
         ||(e.code!=='BracketLeft'&&e.code!=='BracketRight')
         ||!activeTextEditable()) return;
@@ -4858,9 +4865,14 @@
   }
   /* the target state is decided once (what the button shows, inverted), so
      a mixed selection is made uniform rather than every item flipping on
-     its own */
+     its own. The words' own marks of that kind come off: the box says it
+     for every word in it, so a second press leaves none of them bold. */
   function setFromPrimary(key){
-    return function(a,on){if(wordsTake(a,key)) a[key]=on?1:0;};
+    return function(a,on){
+      if(!wordsTake(a,key)) return;
+      if(textPages(a).some(function(p){return wordMarked(p.h,key);}))
+        parasEdit(a,function(p){p.h=wordUnmark(p.h,key);});
+      a[key]=on?1:0;};
   }
   onRun('#fmt-bold','bold',setFromPrimary('b'));
   onRun('#fmt-ital','italic',setFromPrimary('i'));
@@ -5354,6 +5366,9 @@
      attached arrow endpoint stores an index, so a paste has to be able
      to say "that one is in this set too" (see retie in pasteBuf) */
   var clipIdx=[];
+  /* what a copied line is attached to outside the copies, by its own id:
+     numbers change as objects are deleted or brought forward */
+  var clipTie={};
   /* ---- A styled box takes the destination's style ----
      A style is baked onto the box that wears it (applyStyleTo), so a
      Heading 1 copied out of one deck would carry that deck's box, edge and
@@ -5417,7 +5432,8 @@
         x1=Math.min(a.x1,a.x2);x2=Math.max(a.x1,a.x2);
         y1=Math.min(a.y1,a.y2);y2=Math.max(a.y1,a.y2);
       } else {
-        x1=a.x||0;y1=a.y||0;x2=x1+(a.w||0);y2=y1+(a.h||0);
+        var p=anchorPos(a,a.w,a.h);   /* (one pinned to a corner) */
+        x1=p.x;y1=p.y;x2=x1+(a.w||0);y2=y1+(a.h||0);
       }
       if(x1<l) l=x1;
       if(y1<t) t=y1;
@@ -5495,6 +5511,7 @@
     wordPaint={b:wordPaintQ('bold'),i:wordPaintQ('italic'),
       u:wordPaintQ('underline'),s:wordPaintQ('strikeThrough'),
       color:ce&&el.contains(ce)?ce.style.color:'',
+      ink:getComputedStyle(n).color,
       pt:typeof selRunPt==='function'?selRunPt():0,
       font:fe&&el.contains(fe)?fe.getAttribute('data-font')
         :((a&&a.font)||'sans')};
@@ -5533,7 +5550,16 @@
             try{document.execCommand(c[0]);}catch(e){}
           }
         });
-      if(w.color){try{document.execCommand('foreColor',false,w.color);}catch(e){}}
+      var ink=w.color||w.ink;
+      try{document.execCommand('foreColor',false,ink);}catch(e){}
+      /* words the colour their line has already carry none of their own */
+      var ed=activeTextEditable();
+      if(!w.color&&ed) $$('[style*="color"]',ed).forEach(function(n){
+        var p=n.closest('p')||ed;
+        if(n!==p&&ed.contains(p)&&n.style.color===w.ink
+           &&getComputedStyle(p).color===w.ink)
+          n.style.removeProperty('color');
+      });
     });
     if(w.pt>0) sizeSelection(w.pt);
     if(w.font) fontSelection(w.font);
@@ -5706,11 +5732,16 @@
     idxs=mkWith(s,idxs);
     clipFrom=cur;              /* where it came from - see pasteBuf */
     clipIdx=idxs.slice();
+    clipTie={};
+    idxs.forEach(function(i){['c1','c2'].forEach(function(k){
+      var c=s.annots[i][k],t=c&&s.annots[c.i];
+      if(t&&t.oid) clipTie[c.i]=t.oid;});});
     cellClip=null;             /* the newest copy wins */
     objStamp=++clipSeq;        /* the newest copy decides Ctrl+Shift+V */
     clipStep=idxs.map(function(i){return chsCur(s.annots[i]);});
+    var lay=stage.querySelector('.annot-layer');
     clipBuf=idxs.map(function(i){
-      var a=deep(stpBare(s.annots[i]));
+      var a=deep(lineDrawn(lay,s,stpBare(s.annots[i]),i));
       if(a.grp!=null&&(s.annots||[]).some(function(x,j){
         return x&&x.grp===a.grp&&idxs.indexOf(j)<0;})) delete a.grp;
       return a;
@@ -5783,10 +5814,13 @@
      ours. */
   var clipSig='';
   function clipNorm(t){return String(t||'').replace(/\r/g,'').trim();}
+  /* The words as they read: a number, a citation or a value in place of its
+     mark. An empty box has none: its prompt is not the writer's. */
   function annotWords(a){
-    if(!a) return '';
-    if(typeof a.text==='string') return plainOf(a.text);
+    if(!a||a.ph) return '';
+    if(typeof a.text==='string') return figSubst(plainOf(a.text),a);
     if(typeof a.code==='string') return a.code;
+    if(a.k==='table') return tblClip(a).txt;
     if(a.k==='image')
       return (a.psrc||(/^https?:/i.test(a.src||'')?a.src:'')||a.fname
         ||'Image');
@@ -5798,6 +5832,14 @@
     if(a&&a.k==='image'&&/^(data:image\/|https?:)/i.test(a.src||''))
       return '<img src="'+String(a.src).replace(/"/g,'&quot;')+'" alt="'
         +w.replace(/[<>&"]/g,'')+'">';
+    if(a&&a.k==='table') return tblClip(a).html;
+    if(a&&a.k==='text'&&!a.ph&&a.html){
+      var host=document.createElement('div');
+      parasDraw(host,parasOf(a));
+      [].forEach.call(host.children,function(q){
+        if(q.hasAttribute('data-list')) q.style.display='list-item';});
+      return figSubst(host.innerHTML,a,null,true);
+    }
     return '<p>'+w.replace(/&/g,'&amp;').replace(/</g,'&lt;')
       .replace(/>/g,'&gt;').replace(/\n/g,'<br>')+'</p>';
   }
@@ -5813,12 +5855,92 @@
       });
     });
   }
+  /* ---- Copied objects, pasted while typing ----
+     Text boxes copied as objects go in among other words as their
+     paragraphs: their look, and the marks that name a source or a value. A
+     caption's own number goes in as it reads. Null when anything else was
+     copied with them. */
+  var clipParasMem=null;
+  function clipParasOf(list){
+    if(!list.length||!list.every(function(a){return a&&a.k==='text';}))
+      return null;
+    var ps=[];
+    list.forEach(function(a){
+      if(a.ph) return;
+      parasOf(a).forEach(function(p){
+        p=deep(p);
+        if(a.capOf) p.h=p.h.replace(/\{fig\}/g,function(m){
+          return figSubst(m,a);});
+        ps.push(p);});
+    });
+    return ps.length?ps:null;
+  }
+  function clipParas(txt){
+    return clipParasMem&&clipSig&&clipNorm(txt)===clipSig
+      ?{ps:deep(clipParasMem),need:clipNeed}:null;
+  }
+  /* is this paste the objects last copied here? */
+  function clipOurs(cd){return !!clipBuf.length&&clipMine(cd);}
+  /* (a paste's own data, or its words) */
+  function clipMine(cd){
+    if(!clipSig||!cd) return false;
+    var t=cd;
+    if(typeof t!=='string') try{t=cd.getData('text/plain')||'';}
+      catch(e){return false;}
+    return clipNorm(t)===clipSig;
+  }
+  /* Copied here with no words in it (a chart, a slide of pictures): what
+     the clipboard says is only the mark the copy is known by, which nobody
+     wrote. Said, and nothing is pasted among words. `clipWrote` is the
+     words as they read in the file they were copied in. */
+  var clipBare=false,clipWrote='';
+  function clipNoWords(cd){
+    if(!clipBare||!clipMine(cd)) return false;
+    toast('What you copied has no words to paste here');
+    return true;
+  }
+  function clipBareStop(e){
+    var t=e.target,cd=e.clipboardData;
+    if(!t||!(t.isContentEditable||/^(INPUT|TEXTAREA)$/.test(t.tagName))
+       ||(stage.contains(t)&&clipThings(cd))) return;
+    if(clipNoWords(cd)){e.preventDefault();e.stopImmediatePropagation();}
+  }
+  /* More than words was copied (a chart, a table, a shape, a picture with
+     its caption): it goes on the page, not into the box being typed in. A
+     logbook's words take a table, and a picture on its own, themselves. A
+     text box is words, whatever marks are on it. */
+  function clipThings(cd){
+    if(!clipOurs(cd)) return false;
+    var lb=isLogbook();
+    return mkApart(clipBuf).some(function(a){
+      return !!a&&a.k!=='text'&&a.k!=='code'&&!(lb&&(a.k==='table'
+        ||(a.k==='image'&&clipBuf.length===1)));});
+  }
+  /* What was copied here as a note holds it, the pictures apart from the
+     words. Null for anything else on the clipboard. */
+  function clipNote(cd){
+    return !clipOurs(cd)?null:{pics:clipBuf.filter(function(a){
+      return a&&a.k==='image'&&/^data:image\//i.test(a.src||'');})
+      .map(function(a){return a.src;}),words:clipWrote};
+  }
+  /* the words of these, but for a picture's name */
+  function clipWritten(list){
+    return list.filter(function(a){return a&&a.k!=='image'&&a.k!=='cell';})
+      .map(annotWords).filter(Boolean).join('\n\n');
+  }
+  /* a picture's name is said only when nothing else copied has words */
+  function clipWordsOf(list){
+    return clipWritten(list)
+      ||list.map(annotWords).filter(Boolean).join('\n\n');
+  }
   function sysClipWrite(list,words){
-    var plain=words!=null?words:list.map(annotWords).filter(Boolean)
-      .join('\n\n');
+    list=mkApart(list);
+    clipParasMem=words==null?clipParasOf(list):null;
+    var plain=words!=null?words:clipWordsOf(list);
     var html=words!=null?('<p>'+words.replace(/&/g,'&amp;')
       .replace(/</g,'&lt;').replace(/\n/g,'<br>')+'</p>')
       :list.map(annotHtml).join('');
+    clipBare=!plain;clipWrote=words!=null?words:clipWritten(list);
     if(!plain) plain='Junoview item';
     clipSig=clipNorm(plain);
     var cb=navigator.clipboard,one=list.length===1?list[0]:null;
@@ -5864,13 +5986,15 @@
   function pasteCovers(s,d,d2){
     if(d2==null) d2=d;
     function at(x,y,by){return Math.abs((+x||0)-(+y||0)-by)<0.01;}
+    var lay=stage.querySelector('.annot-layer');
     return clipBuf.some(function(c){
-      return c&&s.annots.some(function(x){
+      return c&&s.annots.some(function(x,i){
         if(!x||x.k!==c.k) return false;
-        return c.k==='arrow'
-          ?at(x.x1,c.x1,d)&&at(x.y1,c.y1,d2)&&at(x.x2,c.x2,d)
-            &&at(x.y2,c.y2,d2)
-          :at(x.x,c.x,d)&&at(x.y,c.y,d2);
+        x=lineDrawn(lay,s,x,i);
+        if(c.k==='arrow') return at(x.x1,c.x1,d)&&at(x.y1,c.y1,d2)
+          &&at(x.x2,c.x2,d)&&at(x.y2,c.y2,d2);
+        var p=anchorPos(x,x.w,x.h),q=anchorPos(c,c.w,c.h);
+        return at(p.x,q.x,d)&&at(p.y,q.y,d2);
       });
     });
   }
@@ -5929,6 +6053,7 @@
         if(nm) fr.label=nm;
         fbk.frames.push(fr);
       });
+      if(typeof projPicUntie==='function') projPicUntie([fbk]);
       fbk.at=fbk.frames.length-1;
       markDirty();renderSlide();
       if(typeof renderFlipPane==='function') renderFlipPane();
@@ -5976,6 +6101,13 @@
     function retie(c){
       if(!c||typeof c.i!=='number') return null;
       if(remap[c.i]!=null) return tieAt(c,remap[c.i]);
+      if(clipTie[c.i]){
+        var at=-1;
+        s.annots.some(function(x,i){
+          if(x&&x.oid===clipTie[c.i]) at=i;
+          return at>=0;});
+        return at>=0?tieAt(c,at):null;
+      }
       return (clipFrom===cur&&clipDeck===pres.name)?c:null;
     }
     var copies=independentCopies(clipBuf,s,clipGrpMeta);
@@ -6013,14 +6145,16 @@
         if(t2) cp.c2=t2; else delete cp.c2;
       }
       else {
-        cp.x=(cp.x||0)+dx;cp.y=(cp.y||0)+dy;
-        if(cp.states) stpShift(cp,dx,dy);
+        /* one pinned to a corner is stored as its distance from it, and
+           so is each of its steps */
+        var at0=anchorPos(cp,cp.w,cp.h),x0=cp.x||0,y0=cp.y||0;
+        anchorSet(cp,at0.x+dx,at0.y+dy,cp.w,cp.h);
+        if(cp.states) stpShift(cp,cp.x-x0,cp.y-y0);
       }
       /* a picture tied to a file of a project stays tied in any file of
          that project; pasted anywhere else it is a picture of its own (the
          file it named is not there) */
-      if(cp.k==='image'&&cp.pf&&typeof projPicTieHere==='function'
-         &&!projPicTieHere(cp.pf)) delete cp.pf;
+      if(typeof projPicUntie==='function') projPicUntie([cp]);
       s.annots.push(cp);
     });
     copies.forEach(function(cp){
@@ -6734,7 +6868,8 @@
       if(op) toastActs(m,[op]); else toast(m,7000);
       return true;
     }
-    toast(said+' — it follows the notebook. Ctrl+Z undoes it',5000);
+    if(!(typeof figPlacedOld==='function'&&figPlacedOld(a)))
+      toast(said+' — it follows the notebook. Ctrl+Z undoes it',5000);
     return true;
   }
   /* the two places a paste event is not on the canvas: typing in a box (it
@@ -6744,7 +6879,7 @@
     if(!cc||!cellRefHere(cc)) return false;
     e.preventDefault();
     if(opening) setUIMode('edit');
-    else try{e.target.blur();}catch(err){}
+    else {histSettle();try{e.target.blur();}catch(err){}}
     return pasteCellClip(cc);
   }
   /* the copy names a notebook this page does not have open: say so, and
@@ -6776,6 +6911,7 @@
   function cellSaid(cc){
     return cc?function(){cellNotHere(cc,true);}:undefined;
   }
+  document.addEventListener('paste',clipBareStop,true);
   document.addEventListener('paste',function(e){
     /* the Ctrl+V keydown armed a fallback in case this event never comes
        (some engines fire no paste on a non-editable focus) — it did, so
@@ -6807,12 +6943,20 @@
          &&pasteCells(mk,hk)){
         e.preventDefault();return;
       }
+      if(!plainPasteT&&stage.contains(e.target)&&clipThings(e.clipboardData)){
+        e.preventDefault();
+        /* the words just typed are their own Undo step, under this one */
+        histSettle();
+        if(!isLogbook()) try{e.target.blur();}catch(err){}
+        pasteBuf('auto');return;
+      }
       /* a picture pasted while typing goes on the slide, beside the box,
          the way PowerPoint does it; the box closes first so its words are
          committed. Words still go into the box. */
       if(cellPasteFrom(e,cc)) return;   /* and so does a figure */
       if(!pic) return;
       e.preventDefault();
+      histSettle();
       try{e.target.blur();}catch(err){}
       pasteClipboardImage(pic,cellSaid(cc));
       return;
@@ -6890,13 +7034,17 @@
     if(a.cap&&!_capMoving){
       var s2=pres.slides[cur];
       var ci=capOfFig(s2,a);
-      if(ci>=0){
+      /* (one locked in place stays, as in a drag) */
+      if(ci>=0&&!pinned(s2.annots[ci])){
         _capMoving=1;
         try{shiftAnnot(s2.annots[ci],dx,dy);}finally{_capMoving=0;}
       }
     }
     if(a.k==='arrow'){
-      a.x1+=dx;a.y1+=dy;a.x2+=dx;a.y2+=dy;
+      /* an end on what it is joined to goes with that */
+      var s3=pres.slides[cur],on=!!s3&&(s3.annots||[]).indexOf(a)>=0;
+      if(!(on&&endHeld(s3,a,1))){a.x1+=dx;a.y1+=dy;}
+      if(!(on&&endHeld(s3,a,2))){a.x2+=dx;a.y2+=dy;}
       if(Array.isArray(a.mid)) a.mid=a.mid.map(function(m){
         return [m[0]+dx,m[1]+dy];});
     } else if(a.anch){
@@ -7017,14 +7165,17 @@
     if(selAnnot==='t'||selAnnot==='s'){
       var tp=titleProps(s,selAnnot);tp.x+=dx;tp.y+=dy;
     } else {
-      var idxs=dropTiedCaptions(s,selIdxs());
+      if(!s.annots) return;
+      /* what is locked in place is not nudged; a caption beside a figure
+         that stays goes on its own */
+      var idxs=dropTiedCaptions(s,selIdxs().filter(function(i){
+        return s.annots[i]&&!pinned(s.annots[i]);}));
       if(typeof mkFree==='function') idxs=mkFree(s,idxs);
-      if(!idxs.length||!s.annots) return;
+      if(!idxs.length) return;
+      if(idxs.every(function(i){return lineHeld(s,s.annots[i]);})){
+        toast(LINE_HELD);return;}
       if(quiet) before=s.annots.map(function(m){return m?nudgeSpot(m):'';});
-      idxs.forEach(function(i){
-        var a=s.annots[i]; if(!a||pinned(a)) return;   /* no nudge */
-        shiftAnnot(a,dx,dy);
-      });
+      idxs.forEach(function(i){shiftAnnot(s.annots[i],dx,dy);});
     }
     markDirty(!!quiet);
     var l=stage.querySelector('.annot-layer');

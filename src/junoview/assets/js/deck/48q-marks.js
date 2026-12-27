@@ -359,6 +359,14 @@
       var a=((s&&s.annots)||[])[i],h=mkOf(a)?mkHosts(s,a):[];
       return !(h.length&&h.every(function(j){return idxs.indexOf(j)>=0;}));});
   }
+  /* PURE. These copies without the marks that came with what they are on:
+     what was copied, to anything that asks what kind of thing it is. */
+  function mkApart(list){
+    return list.filter(function(a){
+      var m=mkOf(a),on=m?mkIds(m):[];
+      return !(on.length&&on.every(function(q){
+        return list.some(function(x){return x&&x!==a&&x.oid===q;});}));});
+  }
   /* the slide an object is on */
   function mkSlide(a){
     return [pres.slides[cur]].concat(pres.slides||[]).filter(function(s){

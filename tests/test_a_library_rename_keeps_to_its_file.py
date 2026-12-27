@@ -48,6 +48,13 @@ var DECKS={};
 function presentationByName(n){return DECKS[n]||null;}
 function junoviewFileHtml(d,fn){return 'FILE '+d.name;}
 function hfLoad(){return Promise.resolve(null);}
+/* what another computer has put in a file since: kept, and then written */
+var histOps=Promise.resolve(),theirs=null,kept=[],onRead=null;
+function fileTheirs(n,h){if(onRead) onRead();return Promise.resolve(theirs);}
+function fileElsewhere(n,h){
+  if(theirs) kept.push([n,h.name,h.name in h.dir.files]);
+  return Promise.resolve(true);}
+function fileCameTake(){return Promise.resolve(null);}
 function Dir(){this.files={};}
 function fh(d,n){return {name:n,dir:d,
   isSameEntry:function(o){return Promise.resolve(!!o&&o.dir===d
@@ -131,6 +138,31 @@ async function setup(otherHasFile){
   await setup(true);
   r.same=[await fileRename('talk','Talk'),deckDir.files,
     fileHandles.Talk.name];
+  /* 8. the old file was changed elsewhere: that copy is kept while the
+     file is still there, of a file on screen and of one that is not */
+  theirs={d:1};
+  await setup(true);await fileRename('talk','talk two');
+  await setup(true);
+  pres={name:'talk two',slides:[]};fileFor='talk';
+  fileHandle=fileHandles.talk;fileName='talk.junoview.html';
+  await fileRename('talk','talk two');
+  r.theirs=[kept,'talk.junoview.html' in deckDir.files];
+  /* 9. another file is opened while the old one is being read: the
+     renamed one is written by its name, not by a save of the one on
+     screen, which keeps its own file */
+  kept=[];
+  await setup(true);
+  pres={name:'talk two',slides:[]};fileFor='talk';
+  fileHandle=fileHandles.talk;fileName='talk.junoview.html';
+  var was=fileHandles.talk,held=[];
+  onRead=function(){
+    held.push(!!was.__jvMoving);
+    pres={name:'other',slides:[]};fileFor='other';
+    fileHandle=fileHandles.other;fileName='other.junoview.html';};
+  var ok=await fileRename('talk','talk two');onRead=null;
+  await Promise.resolve();held.push(!!was.__jvMoving);
+  r.left=[ok,deckDir.files,saved,[fileFor,fileName,fileHandle.name],
+    fileHandles['talk two'].name,kept.length,held];
   console.log(JSON.stringify(r));
 })().catch(function(e){console.log(JSON.stringify({err:String(e)}));});
 """
@@ -217,8 +249,29 @@ def test_two_names_never_share_one_file(got):
         "talk.junoview.html"]
 
 
+def test_what_another_computer_wrote_is_kept_before_the_old_file_goes(got):
+    kept, old_there = got["theirs"]
+    # both times while the old file was still in the folder
+    assert kept == [["talk two", "talk.junoview.html", True]] * 2
+    assert old_there is False
+
+
 def test_a_rename_to_the_same_file_name_keeps_the_file(got):
     done, files, name = got["same"]
     assert done is False
     assert files["talk.junoview.html"] == "FILE talk"
     assert name == "talk.junoview.html"
+
+
+def test_a_file_opened_during_a_rename_does_not_stand_in_for_it(got):
+    ok, files, saved, on_screen, now, kept, held = got["left"]
+    assert ok is True
+    # the words are in the new file before the old one goes
+    assert files == {"other.junoview.html": "FILE other",
+                     "talk two.junoview.html": "FILE talk two"}
+    assert saved == 0
+    assert on_screen == ["other"] + ["other.junoview.html"] * 2
+    assert now == "talk two.junoview.html"
+    assert kept == 1
+    # other saves wait while it lasts, and only then
+    assert held == [True, False]

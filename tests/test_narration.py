@@ -245,3 +245,18 @@ def test_the_help_says_it_travels():
     helpp = assets.load("html/help.html")
     assert "<li><b>Record narration.</b>" in helpp
     assert "narration belongs to the presentation" in helpp
+
+
+def test_a_take_goes_to_the_slide_it_was_recorded_on():
+    """The slide itself, or the same slide after an undo has put a copy in
+    its place; never another slide."""
+    src = lift_fn(assets.deck_js(), "narrSlideOf") + """
+      var a={sid:'a'},b={sid:'b'},a2={sid:'a',copy:1},plain={},p2={copy:1};
+      function id(s){return s?[s.sid||'',s.copy||0]:null;}
+      console.log(JSON.stringify([
+        id(narrSlideOf({slides:[b,a]},a,0)),
+        id(narrSlideOf({slides:[b,a2]},a,0)),
+        id(narrSlideOf({slides:[b,p2]},plain,1)),
+        id(narrSlideOf({slides:[b]},a,0)),
+        id(narrSlideOf({slides:[]},plain,0))]));"""
+    assert _run(src) == [["a", 0], ["a", 1], ["", 1], None, None]

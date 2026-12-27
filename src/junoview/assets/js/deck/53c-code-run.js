@@ -1076,7 +1076,7 @@
       +JSON.stringify(CB_PLOTLY)+');';
     f.srcdoc='<!doctype html><meta charset="utf-8"><script>'+src
       +'<\/script>';
-    var R={lang:lang,frame:f,jobs:{},up:false,queue:[]};
+    var R={lang:lang,frame:f,jobs:{},up:false,queue:[],line:{}};
     R.listen=function(e){
       if(e.source!==f.contentWindow) return;
       var m=e.data||{};
@@ -1112,7 +1112,8 @@
         if(J.onStatus) J.onStatus(String(m.text||''));
       } else if(m.type==='done'){
         clearTimeout(J.timer);delete R.jobs[m.id];
-        J.resolve({ok:!!m.ok,out:(J.note?J.note+'\n':'')+String(m.out||''),
+        J.resolve({ok:!!m.ok,
+          out:cbPrinted((J.note?J.note+'\n':'')+String(m.out||'')),
           figs:Array.isArray(m.figs)?m.figs:[],
           tabs:Array.isArray(m.tabs)?m.tabs:[],
           files:Array.isArray(m.files)?m.files:[],
@@ -1125,9 +1126,45 @@
     cbRunners[lang]=R;
     return R;
   }
+  /* Printed text as a terminal leaves it, as the notebook reader keeps it
+     (_printed in outputs.py): colour codes go, what follows a carriage
+     return is written over the start of its line, and a backspace takes out
+     what is before it, so a progress bar is the one line it ended as.
+     Pure. */
+  function cbPrinted(t){
+    function bare(s){
+      return s.replace(
+        /\x1b\[[0-9;?]*[ -\/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g,'');
+    }
+    t=String(t);
+    if(t.indexOf('\r')<0&&t.indexOf('\b')<0) return bare(t);
+    return t.replace(/\r\n/g,'\n').split('\n').map(function(line){
+      var parts=line.split(/(\x1b\[2K\r|\r(?:\x1b\[[02]?K)?|\x08)/),
+        shown=[],at=0;
+      parts.forEach(function(p,i){
+        if(i%2===0) Array.from(bare(p)).forEach(function(ch){shown[at++]=ch;});
+        else if(p==='\b'){
+          if(at&&at===shown.length) shown.pop();
+          at=Math.max(0,at-1);
+        } else {
+          at=0;
+          if(p.indexOf('K')>=0) shown=[];
+        }
+      });
+      var whole=shown.join('');
+      return parts.length>1?whole.replace(/\s+$/,''):whole;
+    }).join('\n');
+  }
   /* end a runner: its frame is removed and every run it had is answered.
-     Shared variables go with it, and a stopped run says so. */
+     Shared variables go with it, and a stopped run says so. A run that is
+     still waiting for its turn is answered alone, and the rest go on. */
   function cbRunnerStop(R,id,why){
+    var W=R.jobs[id];
+    if(W&&!W.sent){
+      delete R.jobs[id];
+      W.resolve({ok:false,stopped:true,ms:0,out:why});
+      return;
+    }
     window.removeEventListener('message',R.listen);
     R.frame.remove();
     if(cbRunners[R.lang]===R) delete cbRunners[R.lang];
@@ -1151,35 +1188,53 @@
   /* run src as lang in the namespace ns ('' is a fresh one): {id, done},
      done resolving {ok, out, figs, ms, stopped?} and never rejecting.
      onStatus hears what is being fetched. prep(R, J), when given, is
-     waited for first and returns the job's data (or null); runs still
-     reach the runner in the order they were requested. */
+     waited for first and returns the job's data (or null).
+     Runs take turns, in the order they were requested, one line for each
+     worker (JavaScript has one a presentation, or one a run with sharing
+     off): a run is sent when the one before it has been answered. So a
+     waiting run can be stopped on its own, and its time to start counts
+     from its turn. */
   function cbRunCode(lang,src,onStart,ns,onStatus,prep){
     var R=cbRunnerFor(lang),id=++cbRunSerial;
+    var key=lang==='javascript'?ns||'run '+id:'';
     return {id:id,done:new Promise(function(resolve){
-      var J={id:id,resolve:resolve,onStart:onStart,onStatus:onStatus,
-        t0:0,ns:ns||''};
+      var over,ended=new Promise(function(r){over=r;});
+      var J={id:id,onStart:onStart,onStatus:onStatus,t0:0,ns:ns||'',
+        line:key,sent:false,dir:pres&&pres.cbDir,
+        resolve:function(r){over();resolve(r);}};
+      var waits=Object.keys(R.jobs).some(function(k){
+        return R.jobs[k].line===key;});
       R.jobs[id]=J;
-      /* the frame or Python never coming up is a stop too */
-      J.timer=setTimeout(function(){
-        cbRunnerStop(R,id,CB_RUNS[lang]+' did not start \u2014 '
-          +(lang==='python'?'it is downloaded the first time (about 7 MB); '
-            +'check the connection and run again.'
-            :lang==='r'?'it is downloaded the first time (about 30 MB); '
-            +'check the connection and run again.':'run again.'));
-      },cbBig(lang)?CB_LOAD_LIMIT:CB_RUN_LIMIT);
       var job={id:id,src:String(src),ns:ns||''};
       if(lang==='python') job.mods=cbPyMods();
       /* and whether to send back what it writes in the data folder */
       if(lang==='python'&&pres&&pres.cbDir&&cbDataSaveOn(pres.cbDir))
         job.dataOut={root:CB_DATA_ROOT,files:CB_DATA_OUT_FILES,
           bytes:CB_DATA_OUT_BYTES};
-      R.line=(R.line||Promise.resolve()).then(function(){
+      var line=(R.line[key]||Promise.resolve()).then(function(){
+        if(!R.jobs[id]) return null;
+        J.sent=true;
+        if(waits&&onStatus) onStatus('');
+        /* the frame or Python never coming up is a stop too */
+        J.timer=setTimeout(function(){
+          cbRunnerStop(R,id,CB_RUNS[lang]+' did not start \u2014 '
+            +(lang==='python'?'it is downloaded the first time (about 7 MB); '
+              +'check the connection and run again.'
+              :lang==='r'?'it is downloaded the first time (about 30 MB); '
+              +'check the connection and run again.':'run again.'));
+        },cbBig(lang)?CB_LOAD_LIMIT:CB_RUN_LIMIT);
         return prep?prep(R,J):null;
       }).then(null,function(){return null;}).then(function(data){
-        if(!R.jobs[id]) return;   /* stopped while the folder was read */
+        if(!R.jobs[id]) return null;   /* stopped while the folder was read */
         if(data) job.data=data;
         cbPost(R,job,data&&data.put?data.put.map(function(f){return f.b;}):[]);
+        return ended;
       });
+      if(key.indexOf('run ')!==0) R.line[key]=line;
+      /* said once the caller has its box in hand; a runner still starting
+         says that instead */
+      if(waits&&R.warm&&onStatus) Promise.resolve().then(function(){
+        if(!J.sent&&R.jobs[id]) onStatus('Waiting its turn\u2026');});
     })};
   }
   /* the presentation's Python scripts whose names can be imported
@@ -1213,7 +1268,17 @@
   function cbRestart(){
     var ns=cbNs();
     Object.keys(cbRunners).forEach(function(lang){
-      cbPost(cbRunners[lang],{type:'reset',ns:ns});
+      var R=cbRunners[lang];
+      cbPost(R,{type:'reset',ns:ns});
+      /* JavaScript's worker for this presentation ends with it, and the run
+         it had is answered here */
+      if(lang==='javascript') Object.keys(R.jobs).forEach(function(k){
+        var J=R.jobs[k];
+        if(!J.sent||J.ns!==ns) return;
+        clearTimeout(J.timer);delete R.jobs[k];
+        J.resolve({ok:false,stopped:true,ms:J.t0?Date.now()-J.t0:0,
+          out:'Stopped by Restart.'});
+      });
       /* and the scripts marked Run at start run again first */
       if(cbRunners[lang].scrInit) delete cbRunners[lang].scrInit[ns];
     });
@@ -1289,7 +1354,7 @@
      files that changed since it last had them, or that the folder was
      unlinked -- and, on J.note, anything the output should say first */
   function cbDataPrep(R,J){
-    var d=pres&&pres.cbDir;
+    var d=J.dir;
     if(!d){
       if(!R.data) return Promise.resolve(null);
       R.data=null;

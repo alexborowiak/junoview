@@ -296,8 +296,8 @@ def test_run_all_goes_in_reading_order_and_is_one_undo_step():
 
 def test_the_pptx_runs_every_box_first():
     exp = assets.load("js/deck/60-saving-and-export.js")
-    assert ("return cbRunAllForExport().then(function(){return "
-            "pptxOriginals();})") in exp
+    assert ("return cbRunAllForExport().then(asNow(function(){return "
+            "pptxOriginals();}))") in exp
 
 
 def test_sharing_is_one_switch_kept_with_the_deck():
@@ -506,7 +506,7 @@ def test_the_data_folder_is_read_on_the_page_and_never_kept_in_the_deck():
     assert "try{cbPyData(f.py,job.data);}" in src
     # Python's runs only, in the order asked for, after the folder is read
     assert "},lang==='python'?cbDataPrep:null);" in src
-    assert "R.line=(R.line||Promise.resolve()).then(function(){" in src
+    assert "var line=(R.line[key]||Promise.resolve()).then(function(){" in src
     # the bytes are handed on, page to frame to worker
     assert "ws[key].postMessage(job,(job.data&&job.data.put||[]).map(" in src
     # the link is the browser's, in IndexedDB; the deck has name and id

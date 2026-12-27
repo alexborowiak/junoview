@@ -22,7 +22,8 @@ from helpers_js import js_engine, lift_fn
 from junoview import assets
 from junoview.server import vcs
 
-NAMES = ("mgHas", "mgLcs", "mgDiff3", "mgSame", "lbMerge3", "lbMergeKeys")
+NAMES = ("mgHas", "mgLcs", "mgDiff3", "mgSame", "lbMerge3", "lbMergeKeys",
+         "lbMergeList", "lbMergeLine", "lbMergeLists", "lbMergeCut")
 
 
 def run(body: str):
@@ -73,6 +74,50 @@ def test_paragraphs_merge_three_ways():
     assert got[3] == [["one", "three", "four", "five"], 0]
     assert got[4] == [["one", "-two", "+deux"], 1]
     assert got[5] == [["one", "two", "3", "four"], 0]
+
+
+def test_sections_divided_differently_merge_as_one_list():
+    """a section's start is an entry of the list: words beside one do not
+    clash with it, and it stays where it was among them"""
+    got = run(r"""
+      globalThis.mgParaLine=function(p){return p.h;};
+      globalThis.secId=function(){return 'new';};
+      function run(o,a,b){
+        function list(p,q,r){
+          var k=p.map(function(s){return s[0];});
+          return lbMergeList(k,function(id){
+            return [q,r].some(function(x){return x.some(function(s){
+              return s[0]===id;});});},
+            function(id){return p.filter(function(s){return s[0]===id;})[0][1]
+              .map(function(h){return {h:h};});});
+        }
+        var r=lbMergeLists(list(o,a,b),list(a,o,b),list(b,o,a));
+        return [lbMergeCut(r.out.map(function(e){
+          return e.p.sec!=null?e.p:{h:(e.c==='a'?'-':e.c==='b'?'+':'')+e.p.h};
+        }),a[0][0]).map(function(s){
+          return [s.id].concat(s.ps.map(function(p){return p.h;}));}),r.n];
+      }
+      var one=[['',['1','2','3','4']]],cut=[['x',['1','2']],['y',['3','4']]],
+        abc=[['a',['A','a']],['b',['B']],['c',['C']]];
+      return [
+        /* divided there, changed here */
+        run(one,[['',['1','2','3!','4']]],cut),
+        /* divided here, changed there on both sides of the break */
+        run(one,cut,[['',['1','2!','3!','4']]]),
+        /* both, at one place */
+        run(one,cut,[['p',['1','2']],['q',['3','4']]]),
+        /* the first section gone there; a middle one gone here */
+        run(abc,abc,abc.slice(1)),
+        run(abc,[abc[0],abc[2]],[['a',['A!','a']],abc[1],abc[2]]),
+        /* changed on both beside a break of one side's */
+        run(one,[['',['1','2','3!','4']]],[['x',['1','2']],['y',['3?','4']]])];
+    """)
+    assert got[0] == [[["", "1", "2"], ["y", "3!", "4"]], 0]
+    assert got[1] == [[["x", "1", "2!"], ["y", "3!", "4"]], 0]
+    assert got[2] == [[["x", "1", "2"], ["y", "3", "4"]], 0]
+    assert got[3] == [[["b", "B"], ["c", "C"]], 0]
+    assert got[4] == [[["a", "A!", "a"], ["c", "C"]], 0]
+    assert got[5] == [[["", "1", "2"], ["y", "-3!", "+3?", "4"]], 1]
 
 
 def test_other_keys_merge_key_by_key():

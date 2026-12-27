@@ -125,8 +125,9 @@ def test_a_turned_line_is_turned_and_a_curved_one_is_curved(read):
     assert _ends(by["turned"]) == [600, 120, 600, 280]
     mid = by["curve"]["mid"]
     # through the middle of its box, and an S about it
-    assert [round(v, 1) for v in mid[1]] == [83.3, 19.4]
-    assert mid[0][1] < 19.4 < mid[2][1] and not by["curve"].get("sharp")
+    assert [round(v, 1) for v in mid[2]] == [83.3, 19.4]
+    assert mid[0][1] < mid[1][1] < 19.4 < mid[3][1] < mid[4][1]
+    assert not by["curve"].get("sharp")
     assert got["lost"] == []
 
 
@@ -189,6 +190,36 @@ def test_a_freeform_is_its_outline_or_a_line_with_corners(read):
 
 
 @needs_js
+def test_a_mirrored_drawing_is_mirrored(read):
+    """Its own mirror, its group's, both (which is neither), and one that is
+    turned as well. A drawing of several strokes is mirrored whole."""
+    two = BENT.replace("</a:pathLst>", (
+        '<a:path w="100" h="100" fill="none"><a:moveTo><a:pt x="0" y="80"/>'
+        '</a:moveTo><a:lnTo><a:pt x="25" y="100"/></a:lnTo></a:path>'
+        '</a:pathLst>'))
+
+    def pen(name, turn=""):
+        return _sp(name, (100, 80, 200, 100), two, turn=turn, fill="")
+    _, got = read(
+        pen("plain") + pen("across", ' flipH="1"') + pen("over", ' flipV="1"')
+        + pen("turned", ' rot="1800000" flipH="1"')
+        + _grp("Kit", (100, 80, 200, 100), ' flipH="1"',
+               pen("inside") + pen("twice", ' flipH="1"')))
+    by = {a.get("name"): a
+          for a in _to_pres(got["spec"])["pr"]["slides"][1]["annots"]}
+    plain = ([[0, 0], [1, 0], [1, 1]], [[0, 0.8], [0.25, 1]])
+    across = ([[1, 0], [0, 0], [0, 1]], [[1, 0.8], [0.75, 1]])
+    over = ([[0, 1], [1, 1], [1, 0]], [[0, 0.2], [0.25, 0]])
+    for name, ways in {"plain": plain, "across": across, "over": over,
+                       "turned": across, "inside": across,
+                       "twice": plain}.items():
+        a = by[name]
+        assert a["k"] == "draw" and (a["pts"], a["more"][0]["pts"]) == ways, name
+        assert "flipH" not in a and "flipV" not in a
+    assert by["turned"]["rot"] == 30
+
+
+@needs_js
 def test_the_deck_gets_each_of_them(read):
     _, got = read(
         _cxn("elbow", (135, 75, 110, 140), "bentConnector3", ' rot="5400000"')
@@ -201,7 +232,7 @@ def test_the_deck_gets_each_of_them(read):
     slide = _to_pres(got["spec"])["pr"]["slides"][1]
     by = {a.get("name"): a for a in slide["annots"]}
     assert by["elbow"]["bend"] == "v"
-    assert len(by["curve"]["mid"]) == 3 and "sharp" not in by["curve"]
+    assert len(by["curve"]["mid"]) == 5 and "sharp" not in by["curve"]
     assert by["round"]["crop"]["shape"] == "ellipse"
     assert by["glass"]["bgop"] == 0.3
     assert by["blob"]["shape"] == "free" and by["blob"]["rings"]

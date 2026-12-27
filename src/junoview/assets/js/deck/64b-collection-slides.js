@@ -116,6 +116,11 @@
     return [cpsSayOf(it),under].filter(Boolean).join('\n\n');
   }
   function cpsSayOf(it){return String((it&&it.say)||'').trim();}
+  /* ...and the notes its slide gets, by where the linked items go: its own
+     and theirs, or its own alone */
+  function cpsNotesOf(it,under){
+    return under==='notes'?cpsUnderNotes(it):cpsSayOf(it);
+  }
   /* the boxes a deck has taken from its collection, made into slides or
      left out on purpose: what Update calls new is what is not among them */
   function cpsKnownIds(model,under){
@@ -349,11 +354,11 @@
     /* the speaker notes: the box's own, and its linked items' when they
        go there (then kept up by Update, which knows them by cs) */
     chosen.forEach(function(it){
-      var t=under==='notes'?cpsUnderNotes(it):cpsSayOf(it); if(!t) return;
+      var t=cpsNotesOf(it,under); if(!t) return;
       var s=slides.filter(function(x){return cpsSlideItem(x)===it.id;})[0];
       if(!s) return;
       s.notes=t;
-      if(under==='notes') s.cs=cpsHash(t);
+      s.cs=cpsHash(t);
     });
     if(opts.title){
       var ts=cpsTitleSlide(model);
@@ -1709,11 +1714,11 @@
        second box sharing that slide (Make as collection files a slide's
        figure and its words as two) has notes of none, and must not read
        as the collection having taken them away. */
-    if(under==='notes') wanted.forEach(function(it){
+    wanted.forEach(function(it){
       var si=ownOf[it.id]; if(si==null) return;
       var s=deck.slides[si];
       if(cpsSlideItem(s)!==it.id) return;
-      var tx=cpsUnderNotes(it),h=cpsHash(tx);
+      var tx=cpsNotesOf(it,under),h=cpsHash(tx);
       if(s.cs===h||(!s.cs&&!tx)) return;
       var have=String(s.notes||'').replace(/^\s+|\s+$/g,'');
       /* The user's notes are not taken away. Notes that are still exactly
@@ -1922,9 +1927,9 @@
         Array.prototype.splice.apply(deck.slides,[at,0].concat(got));
         did.added+=got.length;
       });
-      /* a new box's linked items, as its slide's speaker notes */
-      if(d.under==='notes') adding.forEach(function(it){
-        var tx=cpsUnderNotes(it),got=by[it.id];
+      /* a new box's speaker notes, as Make gives them */
+      adding.forEach(function(it){
+        var tx=cpsNotesOf(it,d.under),got=by[it.id];
         if(tx&&got&&got[0]){got[0].notes=tx;got[0].cs=cpsHash(tx);}
       });
     }
@@ -1947,8 +1952,12 @@
      shape -- the ones you moved or sized stay put. */
   function cpsReshape(s,x,it,build){
     var an=s.annots=s.annots||[];
+    /* an arrow names its box by place: it keeps the box, or stays where it
+       was drawn when the box goes */
+    var was=an.slice(),ends=tiedEnds(s);
     x.drop.slice().sort(function(p,q){return q.ai-p.ai;}).forEach(function(dd){
       if(dd.mine) cpsUnlinkBox(an[dd.ai]); else an.splice(dd.ai,1);});
+    retieAfter(s,was,ends);
     var fresh=(it&&(x.add.length||an.some(function(a){
       return a&&a.ci===x.id&&typeof a.cg==='string';})))
       ?((build([it])||[])[0]||null):null;
@@ -1994,9 +2003,14 @@
         return slideTitle(pres.slides[si])||('slide '+slideNo(si));}));
     }
     var nun=d.unshown.length,ncl=d.clash.length;
-    if(!d.fresh.length&&!d.gone.length&&!d.changed&&!d.deadBoxes.length
-       &&!ncl){
-      var sig=cpsColSig(model),kn=cpsKnownIds(model,d.under);
+    /* A new order alone is a change to offer, while the collection has
+       changed since these slides last took it: slides in an order of your
+       own are not asked about every time */
+    var sig=cpsColSig(model),moved=!d.ordered&&pres.col.sig!==sig;
+    var same=!d.fresh.length&&!d.gone.length&&!d.changed
+      &&!d.deadBoxes.length&&!ncl;
+    if(same&&!moved){
+      var kn=cpsKnownIds(model,d.under);
       if(pres.col.sig!==sig||JSON.stringify(pres.col.known||null)
          !==JSON.stringify(kn)){
         pres.col.sig=sig;pres.col.known=kn;markDirty(true);}
@@ -2040,7 +2054,7 @@
     if(nun) rows.push({k:'old',type:'check',value:false,
       label:'Add '+nun+' not added last time',
       note:names(d.unshown.map(function(it){return colTitleOf(it,true);}))});
-    if(!d.ordered) rows.push({k:'order',type:'check',value:false,
+    if(!d.ordered) rows.push({k:'order',type:'check',value:same,
       label:'Use the collection’s order'});
     var mine=d.notes.filter(function(n){return n.kept||n.added;}).length;
     var nsh=d.shapes.length;
@@ -2192,11 +2206,11 @@
      bytes and its height over its width, or null. A chart is drawn as the
      slide draws it, on the slide's own page colour, so its words read
      wherever it is shown. */
-  function cpsPicFrom(a,s,deck){
+  function cpsPicFrom(a,s,deck,seen){
     var src='',ar=0;
     try{
       if(a.k==='image'){
-        src=String(picSrc(a,s)||'');
+        src=(seen&&seen.get(a))||String(picSrc(a,s)||'');
         ar=(+a.h||0)/(+a.w||1)*cpsPageAr(deck);
       } else if(a.k==='chart'){
         var svg=chartSvg(chsStart(a),s);
@@ -2218,6 +2232,19 @@
     }catch(e){return null;}
     if(src.lastIndexOf('data:image/',0)!==0) return null;
     return {src:src,ar:ar>0&&isFinite(ar)?ar:0};
+  }
+  /* A collection's picture has no crop, flips or corrections of its own, so
+     a picture with any is drawn as its slide shows it first. A promise of a
+     Map from the picture to that drawing. */
+  function cpsPicsShown(deck){
+    var got=new Map(),jobs=[];
+    (deck.slides||[]).forEach(function(s){
+      (s.annots||[]).forEach(function(a){
+        if(!a||a.k!=='image'||a.hide||a.dec) return;
+        jobs.push(picAsShown(a,s).then(function(u){if(u) got.set(a,u);},
+          function(){}));
+      });});
+    return Promise.all(jobs).then(function(){return got;});
   }
   /* the slide's boxes in reading order: its authored order, else top to
      bottom and left to right */
@@ -2247,8 +2274,9 @@
   /* the items a deck becomes, and the links back: pure over the deck,
      bar what a card or its kept copy says about itself (meta). A link is
      {si, ai, id, cr} for a box, {si, id, slide:1} for the slide itself
-     (its first box) and {si, id, notes:1} for its speaker notes. */
-  function cpsFromDeck(deck,meta){
+     (its first box) and {si, id, notes:1} for its speaker notes. `seen`:
+     the pictures drawn as they are shown (cpsPicsShown). */
+  function cpsFromDeck(deck,meta,seen){
     var items=[],links=[],now=Date.now();
     (deck.slides||[]).forEach(function(s,si){
       var boxes=cpsReading(s),first=null;
@@ -2275,7 +2303,7 @@
         if(fu){furn.push({x:x,it:fu});return;}
         if(a.k==='image'||a.k==='chart'){
           /* a picture or a chart is a picture of the collection's own */
-          var pc=cpsPicFrom(a,s,deck); if(!pc) return;
+          var pc=cpsPicFrom(a,s,deck,seen); if(!pc) return;
           it={id:colId(),k:'pic',src:pc.src,at:now};
           if(pc.ar) it.ar=Math.round(Math.max(0.05,Math.min(20,pc.ar))*1e4)/1e4;
           if(!titleTaken&&title){
@@ -2367,7 +2395,12 @@
     /* copies off for a live presentation (66-live.js) */
     if(typeof liveNoCopy==='function'&&liveNoCopy()) return;
     flushTextEdits();
-    var built=cpsFromDeck(pres,cpsMetaOf);
+    var deck=pres;
+    cpsPicsShown(deck).then(function(seen){
+      if(pres===deck) cpsCollectionAsk(cpsFromDeck(deck,cpsMetaOf,seen));
+    });
+  }
+  function cpsCollectionAsk(built){
     if(!built.items.length){
       toast('Nothing on these slides to collect',5000);
       return;

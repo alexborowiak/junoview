@@ -280,6 +280,10 @@
       +'found with Search notes, on Home'}]],
     /* a board is one plane: its speaker notes are the board's */
     starboard:[['.rbn-deckwide>.rbn-lab',{w:'Whole starboard'}],
+      ['#deck-stage',{al:'Starboard'}],
+      ['#rbn-tab-home',{tip:'The starting point, background, grid and star, '
+        +'copy and paste, and earlier versions'}],
+      ['.rbn-decktype>.rbn-lab',{w:'Starboard text'}],
       ['#imgpane-all',{w:'Full screen',tip:'Every picture and figure, full '
         +'screen'}],
       ['.np-tab[data-np="slide"]',{w:'Board',
@@ -308,14 +312,22 @@
       ['#pr-narrate',{tip:'Present, recording your voice'}],
       ['#pr-video',{tip:'Save the talk as a video file, with its '
         +'narration'}]]};
-  /* ---- A board's words, for the tips not listed above ----
+  /* ---- A board's and a logbook's words, for the tips not listed above ----
      A board is one plane: whatever a shared control says of this slide,
-     these slides or the presentation is said of the board. Only words that
-     point at the file on screen: "a new presentation" is one. */
+     these slides or the presentation is said of the board. A logbook's
+     slides are its pages. Only words that point at the file on screen: "a
+     new presentation" is one. */
   function kindTip(t,el){
-    if(!t||!isStarboard()||!el||!el.closest) return t;
+    var bk=isLogbook();
+    if(!t||!(bk||isStarboard())||!el||!el.closest) return t;
     /* (File's New and Open are the app's) */
     if(!el.closest('#deck')||el.closest('#dc-menu')) return t;
+    if(bk) return t
+      .replace(/\b(this|the|an?|that|each|every) slide\b/gi,'$1 page')
+      .replace(/\b(these|the|all) slides\b/gi,'$1 pages')
+      .replace(/\bwhen slides move\b/,'when pages move')
+      .replace(/\b(this|the|whole) presentation\b/gi,'$1 logbook')
+      .replace(/\b[Ee]very presentation has\b/,'every file has');
     return t
       .replace(/\b([Tt])h(?:ese|e) slides\b/g,'$1he board')
       .replace(/\b([Ee]ach|[Ee]very|[Aa]ll) slides?\b/g,function(m,w){
@@ -552,7 +564,8 @@
     /* ("Notes" and "notes" would read as one name) */
     draftNames().concat(rawOpenNames()).forEach(function(x){
       has[String(x).toLowerCase()]=1;});
-    while(savedByName(name)||loadDraft(name)||has[name.toLowerCase()]){
+    while(savedByName(name)||loadDraft(name)||draftUnread(name)
+      ||has[name.toLowerCase()]){
       n2++;name=stem+'-'+n2;}
     return name;
   }
@@ -659,7 +672,7 @@
          was typed and chosen */
       check:function(v){
         var n=String(v||'').trim();
-        return (n&&n!==old&&(savedByName(n)||loadDraft(n)))
+        return (n&&n!==old&&(savedByName(n)||loadDraft(n)||draftUnread(n)))
           ?'There is already a file called \u201c'+n+'\u201d':'';},
       more:(strip||asks)?function(h){
         if(strip) strip(h);
@@ -671,7 +684,7 @@
         newFileDrop(old,back,backAt);return;}
       var name=v&&String(v).trim();
       if(name&&name!==old){
-        if(savedByName(name)||loadDraft(name)){
+        if(savedByName(name)||loadDraft(name)||draftUnread(name)){
           toast('There is already a file called “'+name+'”');
           askNewFileName(tpl);return;
         }
@@ -722,7 +735,7 @@
       ok:'Create',help:help.join('\n\n'),
       check:function(v){
         var n=String(v||'').trim();
-        return (n&&(savedByName(n)||loadDraft(n)))
+        return (n&&(savedByName(n)||loadDraft(n)||draftUnread(n)))
           ?'There is already a file called \u201c'+n+'\u201d':'';},
       more:(strip||asks)?function(h){
         if(strip) strip(h);

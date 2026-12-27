@@ -330,7 +330,8 @@
         var k=jnViewKinds().filter(function(x){return x[0]===v.view;})[0];
         var ic=jnEl('span','jn-views-ic');ic.innerHTML=bic(k?k[1]:'grid');
         r.appendChild(ic);
-        var i=jnEl('input');i.type='text';i.value=v.name;i.disabled=ro;
+        var i=jnEl('input');i.type='text';i.value=i.dataset.was=v.name;
+        i.disabled=ro;
         i.setAttribute('aria-label','Rename the view “'+v.name+'”');
         i.title='Type a new name for this view';
         i.addEventListener('change',function(){
@@ -342,19 +343,24 @@
           draw();
         });
         i.addEventListener('keydown',function(e){
-          if(e.key==='Enter'){e.preventDefault();i.blur();}});
+          if(e.key!=='Enter') return;
+          e.preventDefault();
+          var name=jnLabelOf(i.value)||v.name;
+          i.blur();jnKeysIn(sh,name);
+        });
         r.appendChild(i);
         r.appendChild(jnBtn(bic('open'),'Open','Show the notes as “'+v.name+'” shows '
           +'them',function(){jnViewOpen(B,v,page);shut();},'jn-views-open'));
         if(!ro){
           var up=jnBtn(bic('reload'),'Update','“'+v.name+'” keeps what is shown now',
-            function(){jnViewUpdate(B,page,v.id);draw();},'jn-views-up');
+            function(){jnViewUpdate(B,page,v.id);draw();jnKeysIn(sh);},
+            'jn-views-up');
           up.disabled=jnViewSame(v,now);
           if(up.disabled) up.title='“'+v.name+'” is up to date';
           r.appendChild(up);
           r.appendChild(jnBtn(bic('trash'),'Delete','Delete the view “'+v.name
             +'”. The notes stay as they are',function(){
-              jnViewDel(page,v.id);draw();},'jn-views-del'));
+              jnViewDel(page,v.id);draw();jnKeysIn(sh);},'jn-views-del'));
         }
         list.appendChild(r);
       });
@@ -367,10 +373,11 @@
     function shut(){if(sh.parentNode) sh.parentNode.removeChild(sh);jnBoardsDraw();}
     sh.addEventListener('keydown',function(e){
       e.stopPropagation();
+      if(jnNameBack(e)) return;
       if(e.key==='Escape'){e.preventDefault();shut();}});
     sh.addEventListener('mousedown',function(e){if(e.target===sh) shut();});
     sh.addEventListener('click',function(e){e.stopPropagation();});
     sh.appendChild(box);deckEl.appendChild(sh);
     draw();
-    try{(ro?sh:ai).focus();}catch(e){}
+    if(ro) jnKeysIn(sh); else try{ai.focus();}catch(e){}
   }

@@ -57,6 +57,42 @@ def _typed(node: ast.AST, scope: _Scope) -> tuple[_Scope, list]:
                    for c in ast.iter_child_nodes(p)]
 
 
+#: Methods that change what they are called on. A fitted model, a list
+#: added to and a figure with a title are not what the cell that made them
+#: left. A name that says it is a figure's (`ax`, `axes`, `fig`) is changed
+#: by every method called on it, since drawing on it is one.
+_CHANGES = frozenset({
+    "fit", "fit_transform", "partial_fit", "compile", "train", "append",
+    "extend", "insert", "update", "pop", "remove", "clear", "sort",
+    "setdefault", "discard", "load_state_dict", "load_weights"})
+_FIGURE_NAME_RE = re.compile(r"(?:ax|axs|axes|fig)\d*$|\w+_(?:ax|axs|axes|fig)$")
+
+
+def _root(node: ast.AST) -> str | None:
+    """The name `df` of `df["x"]`, `df.loc[a].b`; None when what the chain
+    starts from is no name."""
+    while isinstance(node, (ast.Subscript, ast.Attribute)):
+        node = node.value
+    return node.id if isinstance(node, ast.Name) else None
+
+
+def _changed_by(node: ast.AST) -> str | None:
+    """The name a piece of code changes without binding it: one a part of
+    is assigned or deleted, or one a method of _CHANGES is called on."""
+    if isinstance(node, (ast.Subscript, ast.Attribute)):
+        return None if isinstance(node.ctx, ast.Load) else _root(node)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+        name = _root(node.func)
+        if name and (node.func.attr in _CHANGES
+                     or _FIGURE_NAME_RE.match(name)
+                     or any(k.arg == "inplace"
+                            and isinstance(k.value, ast.Constant)
+                            and k.value.value is True
+                            for k in node.keywords)):
+            return name
+    return None
+
+
 def _parts(node: ast.AST, sc: _Scope) -> list:
     """What ``node`` does, in the order Python does it: (child node, scope)
     pairs still to be taken apart, and (("bind", name), scope) steps. An
@@ -163,6 +199,9 @@ def _parts(node: ast.AST, sc: _Scope) -> list:
         return (each(ast.iter_child_nodes(node))
                 + steps("bind", [node.rest if isinstance(
                     node, ast.MatchMapping) else node.name]))
+    changed = _changed_by(node)
+    if changed:
+        return each(ast.iter_child_nodes(node)) + steps("change", [changed])
     if getattr(node, "type_params", None):      # type X[T] = ...
         around, out = _typed(node, sc)
         return (each([getattr(node, "name", None)]) + out
@@ -218,9 +257,19 @@ def _at_top(name: str, scope: _Scope) -> bool:
 def _cell_names(code: str,
                 tree: ast.Module | None | _Unparsed = _UNPARSED
                 ) -> tuple[set[str], set[str]]:
-    """Best-effort (defined, externally-read) names for one cell's code.
+    """Best-effort (defined, externally-read) names for one cell's code:
+    see :func:`_cell_effects`, which has the names it changes too."""
+    return _cell_effects(code, tree)[:2]
 
-    Both are notebook names, resolved as Python resolves them: a
+
+def _cell_effects(code: str,
+                  tree: ast.Module | None | _Unparsed = _UNPARSED
+                  ) -> tuple[set[str], set[str], set[str]]:
+    """Best-effort (defined, externally-read, changed) names for one
+    cell's code. A changed name is one the cell reads and leaves different
+    (``df["x"] = ...``, ``model.fit(...)``): see :func:`_changed_by`.
+
+    All are notebook names, resolved as Python resolves them: a
     function's, a lambda's, a class body's or a comprehension's own names
     are its own, neither defined here nor in the way of the notebook's
     name of the same spelling.
@@ -240,9 +289,10 @@ def _cell_names(code: str,
     if tree is _UNPARSED:
         tree = _parse_or_none(_strip_magics(code))
     if tree is None:
-        return set(), set()
+        return set(), set(), set()
     defs: set[str] = set()
     uses: set[str] = set()
+    changed: set[str] = set()
     bound: set[str] = set()
     # functions (and classes' methods) not called yet, by that name
     waiting: dict[str, list[_Scope]] = {}
@@ -284,11 +334,13 @@ def _cell_names(code: str,
             todo.extend(iter(f.steps) for f in waiting.pop(name, ()))
         elif what == "drop":
             bound.discard(name)
+        elif what == "change":
+            changed.add(name)
         else:
             bound.add(name)
             if what == "bind":
                 defs.add(name)
-    return defs, uses
+    return defs, uses, changed
 
 
 def _code_cards(doc: Document) -> list[tuple[int, Item]]:
@@ -380,7 +432,7 @@ def _build_chains(doc: Document) -> None:
     """Attach to every card the ordered chain of upstream cards feeding it.
 
     Edges come from two sources, unioned: automatic variable tracing (the
-    card that last assigned each name this card reads) and declared
+    card that last assigned or changed each name this card reads) and declared
     `depends:` ids. The transitive closure, in document order, becomes
     `item.chain` -- the full "open data -> transform -> plot" story shown
     under a figure's Show code. A final pass also links markdown notes that
@@ -393,11 +445,12 @@ def _build_chains(doc: Document) -> None:
 
     deps: dict[int, set[int]] = {id(it): set() for _, it in cards}
     card_defs: dict[int, set[str]] = {id(it): set() for _, it in cards}
-    last: dict[str, Item] = {}          # name -> card that last assigned it
+    # name -> card that last assigned it or changed it
+    last: dict[str, Item] = {}
     for _, it in cards:
         for m in sorted(it.members, key=lambda m: m["idx"]):
-            defs, uses = _cell_names(m["code"],
-                                     m.get("tree_nomagic", _UNPARSED))
+            defs, uses, changed = _cell_effects(
+                m["code"], m.get("tree_nomagic", _UNPARSED))
             # stashed for collect_variables, which runs right after this
             # and needs the same per-cell uses — no third parse
             m["names"] = (defs, uses)
@@ -407,6 +460,9 @@ def _build_chains(doc: Document) -> None:
                     deps[id(it)].add(id(src))
             for n in defs:
                 last[n] = it
+            for n in changed:           # one no card made is not traced
+                if n in last:
+                    last[n] = it
             card_defs[id(it)] |= defs
         for d in it.depends:
             src = by_node.get(d)
