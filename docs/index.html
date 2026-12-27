@@ -65,7 +65,7 @@
 <meta name="theme-color" content="#15130f">
 <link rel="stylesheet" href="core.44e7b4e53296f2cc.css">
 <link rel="stylesheet" href="app.fbbd6d98e373caf0.css">
-<link rel="stylesheet" href="deck.4e47fe7641664cef.css">
+<link rel="stylesheet" href="deck.d589ae9689b3a16f.css">
 <script>
 /* An inline $..$ is maths when its dollars touch the formula ($x$, $5x$)
    or what is between them reads as TeX (a command, a power or a
@@ -120,7 +120,7 @@ window.MathJax = {
 </script>
 <script async id="jv-mathjax" data-src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js" onload="this.setAttribute('data-state','loaded')" onerror="this.setAttribute('data-state','failed')"></script>
 
-<meta name="junoview-build" content="d30e5347ac0b">
+<meta name="junoview-build" content="8387a927bf1d">
 <script>/* The generated application is already on the page. This bridge is
    installed before app.js (build_web writes it into the page's <head>,
    where a separate file would cost a round trip before the body could
@@ -213,7 +213,7 @@ window.MathJax = {
     else window.addEventListener('load',idle);
   }
   settled(function(){idleDue=true;if(!holds) start();});
-  window.__jvBuild='d30e5347ac0b';
+  window.__jvBuild='8387a927bf1d';
   window.__jvUpdateBar=function(says){
     if(document.getElementById('jv-newbuild')||!document.body) return;
     var bar=document.createElement('div');bar.id='jv-newbuild';
@@ -1092,13 +1092,13 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
       <!-- the wordmark is the page's heading, below (lp-hero) -->
       <!-- The version stays on Home's first screen, alone in the window's
            top right corner, out of the wordmark's way. -->
-      <span class="lp-ver"><span class="welcome-ver" title="Last updated 26 Dec 2026 at 03:21 (commit 465ee58f)">v0.2.0 build 2082</span></span>
+      <span class="lp-ver"><span class="welcome-ver" title="Last updated 27 Dec 2026 at 00:05 (commit f5b8b63)">v0.2.0 build 2117</span></span>
       <div class="welcome-id">
         <div class="welcome-hero"><svg class="jv-logo" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Junoview"><g stroke="#1D9E75" stroke-width="2.5" stroke-linecap="round" opacity="0.8"><line x1="169.55" y1="118.64" x2="186.93" y2="123.29"/><line x1="150.91" y1="150.91" x2="163.64" y2="163.64"/><line x1="118.64" y1="169.55" x2="123.29" y2="186.93"/><line x1="81.36" y1="169.55" x2="76.71" y2="186.93"/><line x1="49.09" y1="150.91" x2="36.36" y2="163.64"/><line x1="30.45" y1="118.64" x2="13.07" y2="123.29"/><line x1="30.45" y1="81.36" x2="13.07" y2="76.71"/><line x1="49.09" y1="49.09" x2="36.36" y2="36.36"/><line x1="81.36" y1="30.45" x2="76.71" y2="13.07"/><line x1="118.64" y1="30.45" x2="123.29" y2="13.07"/><line x1="150.91" y1="49.09" x2="163.64" y2="36.36"/><line x1="169.55" y1="81.36" x2="186.93" y2="76.71"/></g><circle cx="100" cy="100" r="66" fill="#0F6E56"/><circle cx="100" cy="100" r="66" fill="none" stroke="#EF9F27" stroke-width="3.5"/><circle cx="100" cy="100" r="42" fill="#185FA5"/><circle cx="100" cy="100" r="18" fill="#04342C"/><circle cx="100" cy="12" r="7.5" fill="#EF9F27"/><circle cx="176.21" cy="144" r="7.5" fill="#EF9F27"/><circle cx="23.79" cy="144" r="7.5" fill="#EF9F27"/></svg></div>
         <!-- The build field is the version and build number, with the date
              the app last changed as its tooltip. Empty in a rendered
              notebook; see build_info.py. -->
-        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 26 Dec 2026 at 03:21 (commit 465ee58f)">v0.2.0 build 2082</span></div>
+        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 27 Dec 2026 at 00:05 (commit f5b8b63)">v0.2.0 build 2117</span></div>
       </div>
       <!-- Start here, whichever "here" is meant. The front door offers
            ways to open a notebook and also to make or open a
@@ -3175,6 +3175,36 @@ the line for another point and a point to take it out. Duration, Start, Easing,
 Repeat and <b>Back and forth</b> are beside the tile; the Animation panel has
 them too, with a wait and the other way round. A .pptx has PowerPoint's own
 motion paths.</li>
+<li><b>Code animation.</b> <i>Animation &rsaquo; Code animation</i>: say how an
+object moves in JavaScript or Python. Start from an example (Bounce, Orbit,
+Pendulum, Spring, Wave and more) and change it: one function,
+<code>frame(t, o)</code>, returns where the object is, how it is turned, how
+big and how solid, as <code>t</code> goes from 0 to 1. <b>Run</b>, or
+<kbd>Shift</kbd>+<kbd>Enter</kbd>, works the movement out and plays it. It is
+kept with the object, so it is copied with it, and presenting runs no code.
+With several objects selected, each knows which of them it is. Duration, Start
+and Repeat are the motion path's own.</li>
+<li><b>Chart steps.</b> Select a chart and press <i>Animation &rsaquo; Chart
+steps</i>: on each click the chart turns into its next step, with another
+type, other numbers, colours, title or axes. <b>Add a step</b>, then change it
+with everything under it in the pane. A step waits for a click, comes by
+itself, or runs straight on from the one before. <b>Write them as code</b>
+makes them with a JavaScript or Python function, <code>steps(chart)</code>,
+that returns the charts it goes through; a list inside the list plays on one
+click. Start from an example (Change type, Build up, Race, Turn a dial and
+more). The charts are kept, so presenting runs no code. A .pptx has a chart
+for each step.</li>
+<li><b>Equation steps and shape steps.</b> With an equation selected, the same
+button on <i>Animation</i> reads <b>Equation steps</b>: on each click the
+equation turns into its next line, the symbols both have going from their old
+place to their new one. Write the lines as LaTeX in the pane, <kbd>Enter</kbd>
+for the next, or paste a derivation. With a shape selected it reads <b>Shape
+steps</b>, and the shape turns into another, or gets another place, size, turn,
+colour or words: <b>Add a step</b>, then change the shape on the slide. <b>Write them as code</b> makes either with a JavaScript or
+Python function (<code>steps(eq)</code> returns LaTeX, <code>steps(shape)</code>
+what is different in each shape, down to an outline of its own), starting from
+an example such as Solve, Multiply out, Snowflake or Flower. A .pptx has an
+object for each step.</li>
 <li><b>One rule for many slides:</b> <i>Animation &rsaquo; Animate
 slides</i> says once how each kind of thing arrives (titles, text
 -- whole or a bullet at a time -- figures, pictures, tables, code, shapes):
@@ -3352,7 +3382,9 @@ own, and come back in from one.</li>
 works as it does with the mouse: touch something to select it, drag it
 to move it, drag a handle to size or turn it, tap twice to type in a
 box, and hold a finger still for the menu a right-click opens. While
-presenting, swipe left for the next step and right for the last.</li>
+presenting, swipe left for the next step and right for the last. An
+exported web page takes the same swipes, and a touch brings up
+<b>Back</b> and <b>End show</b>.</li>
 <li><b>Slide sorter.</b> <i>View &rsaquo; Slide sorter</i> shows every slide as
 a tile. Click to pick one, <kbd>Ctrl</kbd>+click to add or take out,
 <kbd>Shift</kbd>+click for a run, <kbd>Ctrl</kbd>+<kbd>A</kbd> for all;
@@ -4131,9 +4163,12 @@ own.</li>
 presentations, logbooks, starboards, notes, pictures and references
 (<code>.bib</code>) together. While one of its files is on screen, its files are listed beside
 the editor in their folders; <b>double-click</b> a file to open it as a tab.
-A project opens on <b>File control</b>, which lists all of it: click a file
-to see what is in it at the foot of the page, and <b>double-click</b> it to
-open it.
+A project opens on <b>File control</b>, which lists all of it: point at a
+file to see what is in it, and <b>double-click</b> it to open it. <b>Pin
+below</b>, on the preview, keeps it at the foot of the page, for the file
+you pick.
+A project's file opened from Home opens by itself; the button with the
+project's name, beside Save, opens the project around it.
 The tabs along the top are that project's open files, beside the tabs of
 any other project or file you have open; click one to switch to it.
 <b>New</b>, <b>Folder</b> and <b>Add files</b> make files and
@@ -4180,7 +4215,7 @@ top, and its page is shown: your notes over the talk, a notebook over the
 slides. Move off the tab and you are back where you were, the slide, the
 selection and the text cursor as they were; nothing was opened or saved.
 Scroll over the tab to read further down, or click the tab to open it.
-The settings at the foot of <b>File control</b>, <b>View &rsaquo; Look at
+File control's <b>Settings</b> tab, <b>View &rsaquo; Look at
 tabs</b> and a tab's right-click turn looking on and off.
 <b>Two windows, one project.</b> Right-click a file in the list and choose
 <b>Open in a new window</b> to see it beside the file in this window. Each
@@ -5072,7 +5107,7 @@ With the keyboard: the arrows walk the list (Right opens a project, Left closes 
         ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.8 12.6V4.2a1 1 0 0 1 1-1h3.1l1.4 1.6h6a1 1 0 0 1 1 1v6.8a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1Z"/></svg> Add existing</button>
       <button class="dbtn rp-btn" id="pjt-nb" type="button"
         title="A figure from an open notebook, saved in the selected folder and linked to the notebook: Refresh from notebook reads it again"
-        ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="4" y="2.6" width="9" height="10.8" rx="1.2"/><path d="M6.8 2.6v10.8"/><path d="M2.6 5h1.4"/><path d="M2.6 8h1.4"/><path d="M2.6 11h1.4"/></svg> Notebook figure</button>
+        ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="4" y="2.6" width="9" height="10.8" rx="1.2"/><path d="M6.8 2.6v10.8"/><path d="M2.6 5h1.4"/><path d="M2.6 8h1.4"/><path d="M2.6 11h1.4"/></svg> Add notebook figure</button>
     </div>
     <div class="pjt-h pjt-h2">
       <button class="dbtn rp-btn" id="pjt-home" type="button"
@@ -5832,6 +5867,11 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
       title="Rulers, grids, guides, full screen and the side panes">View</button>
     <button class="rbn-tab" id="rbn-tab-present" role="tab" data-tab="present"
       title="Play the talk, presenter view, notes and timing, talk settings">Present</button>
+    <!-- File control's settings, in the strip only while it is up -->
+    <button class="rbn-tab" id="rbn-tab-fcset" role="tab" data-tab="fcset"
+      aria-selected="false"
+      title="Settings for every project: open files, sections, collapsing"
+      >Settings</button>
     <!-- The code tab is always present: Run all, Clear all output and the
          presentation's code switches need nothing selected. Selected code
          adds its own controls. -->
@@ -5871,6 +5911,9 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
          shows how often it saves itself (renderAutosaveItem); its readout
          is its tooltip and a dot (saveMirror); the chevron holds every
          saving choice. -->
+    <!-- the project a file open by itself is in (projNameSync) -->
+    <button class="dbtn qat-proj" id="qat-proj" hidden>
+      <svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.8 12.6V4.2a1 1 0 0 1 1-1h3.1l1.4 1.6h6a1 1 0 0 1 1 1v6.8a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1Z"/><path d="M1.8 6.6h12.4"/></svg> <span class="qat-proj-n"></span></button>
     <span class="dc-savegrp qat-savegrp">
       <button class="dbtn" id="dc-save">Save</button>
       <span class="dc-menuwrap">
@@ -6710,6 +6753,31 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
               </span>
             </span>
             <span class="rbn-lab">Motion path</span>
+          </span>
+          <!-- how it moves, written in JavaScript or Python: opens the pane
+               (48g-code-motion.js) -->
+          <span class="rbn-grp rbn-cdm" id="anim-code-group" data-tab="animation"
+            data-fold-ic="code">
+            <span class="rbn-row">
+              <button class="fx-tile big-tile rbn-tall" id="anim-code" disabled
+                type="button" aria-pressed="false"
+                title="Select something on the slide first"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.6 5.2 2.4 8l3.2 2.8"/><path d="M10.4 5.2 13.6 8l-3.2 2.8"/></svg><span>Code animation</span></button>
+            </span>
+            <span class="rbn-lab">Code</span>
+          </span>
+          <!-- what a chart, an equation or a shape turns into, a click at a
+               time: opens the Chart pane, or the Steps pane. There while one
+               of them is selected, and named for it (47c-chart-steps.js) -->
+          <span class="rbn-grp rbn-chs" id="anim-steps-group"
+            data-tab="animation" data-fold-ic="plots">
+            <span class="rbn-row">
+              <button class="fx-tile big-tile rbn-tall" id="anim-steps" hidden
+                type="button" aria-pressed="false" title="On a click, this chart turns into another:
+ another type, other numbers or colours"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 13.2h11.2"/><path d="M4.6 13.2V8.1"/><path d="M8 13.2V3.6"/><path d="M11.4 13.2V6.3"/></svg><span>Chart steps</span></button>
+            </span>
+            <span class="rbn-lab">Steps</span>
           </span>
           <!-- Focus, on its click. A thing already on the slide gets a click
                on which it is the point; the click is its own at the end, or
@@ -7797,8 +7865,8 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
                 title="Pictures, .bib or text files into the selected folder"
                 ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 10.6V2.6M4.8 5.6 8 2.4l3.2 3.2"/><path d="M2.4 10.4v2.4a1 1 0 0 0 1 1h9.2a1 1 0 0 0 1-1v-2.4"/></svg> Add files</button>
               <button class="fx-tile view-tile rbn-tall" id="fc-from-nb"
-                title="A figure from an open notebook, kept as a project file"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="4" y="2.6" width="9" height="10.8" rx="1.2"/><path d="M6.8 2.6v10.8"/><path d="M2.6 5h1.4"/><path d="M2.6 8h1.4"/><path d="M2.6 11h1.4"/></svg> Notebook figure</button>
+                title="Add a figure from an open notebook to this project"
+                ><span class="fc-new-icon"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 3.6v8.8"/><path d="M3.6 8h8.8"/></svg><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="4" y="2.6" width="9" height="10.8" rx="1.2"/><path d="M6.8 2.6v10.8"/><path d="M2.6 5h1.4"/><path d="M2.6 8h1.4"/><path d="M2.6 11h1.4"/></svg></span> Add notebook figure</button>
               <button class="fx-tile view-tile rbn-tall" id="fc-copyall"
                 title="Copy all linked files into this project. The originals stay where they are."
                 ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="5.6" y="5.6" width="8.2" height="8.2" rx="1.2"/><path d="M10.4 2.4H3.6a1.2 1.2 0 0 0-1.2 1.2v6.8"/></svg> Copy linked files</button>
@@ -7845,6 +7913,78 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
                 ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.6 4.2h10.8M6.2 4.2V2.6h3.6v1.6"/><path d="M3.8 4.2l.7 9.2h7l.7-9.2M6.6 6.6v4.6M9.4 6.6v4.6"/></svg> Delete selection</button>
             </span>
             <span class="rbn-lab" id="fc-sel-lab">Selected</span>
+          </span>
+          <!-- File control's Settings tab. Each applies to every project in
+               this browser (57v fcSetSync lights them, fcSetBoot wires
+               them) -->
+          <span class="rbn-grp rbn-fcset" data-tab="fcset"
+            data-fold-ic="footer" id="fc-set-open" hidden>
+            <span class="rbn-row">
+              <button class="dbtn rbn-sm view-sm" id="fc-set-top"
+                aria-pressed="true"
+                title="Show a project's open files beside its name at the
+ top. The arrow there does the same"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.8" y="2.4" width="12.4" height="11.2" rx="1.2"/><path d="M1.8 6.2h12.4"/><path d="M4.4 4.3h5.4"/></svg> Open files at the top</button>
+              <button class="dbtn rbn-sm view-sm" id="fc-set-bottom"
+                aria-pressed="true"
+                title="Show the open files below the slide or page"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.8" y="2.4" width="12.4" height="11.2" rx="1.2"/><path d="M1.8 9.8h12.4"/><path d="M4.4 11.7h5.4"/></svg> Bottom tabs</button>
+              <button class="dbtn rbn-sm view-sm" id="fc-set-look"
+                aria-pressed="true"
+                title="Point at a tab, at the bottom or the top, to see its
+ page. Move off the tab to come back"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.8 8s2.3-4.2 6.2-4.2S14.2 8 14.2 8s-2.3 4.2-6.2 4.2S1.8 8 1.8 8Z"/><circle cx="8" cy="8" r="1.9"/></svg> Show a tab&rsquo;s page on hover</button>
+              <button class="dbtn rbn-sm view-sm" id="fc-set-autohide"
+                aria-pressed="false"
+                title="Show the bottom tabs only when the pointer reaches the
+ bottom of the editor"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.8" y="2.4" width="4" height="11.2" rx="1"/><path d="M14.2 8H8"/><path d="M10.4 5.8 8 8l2.4 2.2"/></svg> Auto-hide bottom tabs</button>
+            </span>
+            <span class="rbn-lab">Open project files</span>
+          </span>
+          <span class="rbn-grp rbn-fcset" data-tab="fcset"
+            data-fold-ic="cut" id="fc-set-secs" hidden>
+            <span class="rbn-row">
+              <button class="dbtn rbn-sm view-sm" id="fc-set-thumbs"
+                aria-pressed="true"
+                title="Show section names in the thumbnail list"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.8" y="1.8" width="12.4" height="7.6" rx=".8"/><rect x="1.8" y="11.4" width="3.4" height="2.8" rx=".4"/><rect x="6.3" y="11.4" width="3.4" height="2.8" rx=".4"/><rect x="10.8" y="11.4" width="3.4" height="2.8" rx=".4"/></svg> Sections in thumbnails</button>
+              <button class="dbtn rbn-sm view-sm" id="fc-set-lines"
+                aria-pressed="true"
+                title="Show a divider where each section starts"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2 8h12"/><path d="M2 5.8v4.4"/><path d="M14 5.8v4.4"/></svg> Divider lines</button>
+              <button class="dbtn rbn-sm view-sm" id="fc-set-apart"
+                aria-pressed="false"
+                title="Show only the current section in the thumbnails and
+ Scroll view"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 3.4h11.2M2.4 12.6h11.2" opacity=".45"/><path d="M2.4 8h11.2" stroke-width="2.2"/></svg> One section at a time</button>
+            </span>
+            <span class="rbn-lab">Presentation sections</span>
+          </span>
+          <!-- one of the three rules is on -->
+          <span class="rbn-grp rbn-fcset" data-tab="fcset"
+            data-fold-ic="collapse" id="fc-set-fold" hidden>
+            <span class="rbn-row">
+              <button class="dbtn rbn-sm view-sm" id="fc-set-always"
+                aria-pressed="false"
+                title="Collapse the sections you are not viewing"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.6 6.4H6V3"/><path d="M13.4 9.6H10V13"/><path d="M6 6.4 2.6 3"/><path d="M10 9.6l3.4 3.4"/></svg> Collapse other sections</button>
+              <button class="dbtn rbn-sm view-sm" id="fc-set-never"
+                aria-pressed="false"
+                title="Sections stay as you leave them"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 2.6H2.6V6"/><path d="M10 13.4h3.4V10"/><path d="M2.6 2.6 6.8 6.8"/><path d="M13.4 13.4 9.2 9.2"/></svg> Do not collapse</button>
+              <button class="dbtn rbn-sm view-sm" id="fc-set-big"
+                aria-pressed="false"
+                title="Collapse only the sections over a size"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.6 3.4h10.8" stroke-width="1"/><path d="M2.6 7.7h10.8" stroke-width="2"/><path d="M2.6 12.2h10.8" stroke-width="3.2"/></svg> Collapse large sections</button>
+              <span class="fc-set-lims rbn-cell" id="fc-set-lims" hidden
+                >Over <input class="pz-num" id="fc-set-slides" type="number"
+                  min="1" step="1"
+                  aria-label="Collapse when over this many slides"> slides or
+                <input class="pz-num" id="fc-set-mb" type="number" min="0.1"
+                  step="0.5" aria-label="Or over this many megabytes"> MB</span>
+            </span>
+            <span class="rbn-lab">Collapse sections</span>
           </span>
           <!-- Home, by what you do. New slide: the plain button, then every
                layout, built in and saved, as a tile that makes a slide laid
@@ -7893,12 +8033,12 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
               <button class="dbtn rbn-sm" id="hm-copylook"
                 aria-pressed="false"
                 title="Paint style: copy the selected object's look to the
- next one you click"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m9.8 2.2 4 4-5.6 5.6-4-4Z"/><path d="M4.2 7.8c-2.4.5-2.7 2.1-2.2 3.5.6 1.7-.7 2.5-.7 2.5 3.8.3 5-2l-1.9-2Z"/></svg> Paint style</button>
+ next one you click"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m9.8 2.2 4 4-5.6 5.6-4-4Z"/><path d="M4.2 7.8c-2.4.5-2.7 2.1-2.2 3.5.6 1.7-.7 2.5-.7 2.5s3.8.3 6.9-2"/></svg> Paint style</button>
               <!-- a logbook's Paint style, in the Clipboard group where
                    Word keeps it -->
               <button class="dbtn rbn-sm" id="lb-paint" type="button"
                 aria-pressed="false" title="Copy a selected object's style"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m9.8 2.2 4 4-5.6 5.6-4-4Z"/><path d="M4.2 7.8c-2.4.5-2.7 2.1-2.2 3.5.6 1.7-.7 2.5-.7 2.5 3.8.3 5-2l-1.9-2Z"/></svg> Paint style</button>
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m9.8 2.2 4 4-5.6 5.6-4-4Z"/><path d="M4.2 7.8c-2.4.5-2.7 2.1-2.2 3.5.6 1.7-.7 2.5-.7 2.5s3.8.3 6.9-2"/></svg> Paint style</button>
               <!-- no Find button: the Search box at the top right finds
                    words, and so does Ctrl+F -->
             </span>
@@ -10730,6 +10870,15 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
             title="Close"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8"/><path d="M12 4l-8 8"/></svg></button></div>
         <div class="selpane-list" id="chartpane-body"></div>
       </aside>
+      <!-- an equation's and a shape's steps (47h-steps-pane.js) -->
+      <aside class="selpane chartpane" id="stppane" hidden
+        aria-label="Steps">
+        <div class="selpane-h"><span>Steps</span>
+          <button class="dbtn dc-icon" id="stppane-close"
+            aria-label="Close"
+            title="Close"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8"/><path d="M12 4l-8 8"/></svg></button></div>
+        <div class="selpane-list" id="stppane-body"></div>
+      </aside>
       <aside class="selpane mediapane" id="mediapane" hidden>
         <div class="selpane-h"><span>Clip</span>
           <button class="dbtn dc-icon" id="mediapane-close"
@@ -10910,6 +11059,14 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
           <button class="dbtn dc-icon" id="valpane-close" aria-label="Close"
             title="Close"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8"/><path d="M12 4l-8 8"/></svg></button></div>
         <div class="selpane-list" id="valpane-body"></div>
+      </aside>
+      <!-- how an object moves, written as code (48g-code-motion.js) -->
+      <aside class="selpane scrpane" id="cdmpane" hidden
+        aria-label="Code animation">
+        <div class="selpane-h"><span>Code animation</span>
+          <button class="dbtn dc-icon" id="cdmpane-close" aria-label="Close"
+            title="Close"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8"/><path d="M12 4l-8 8"/></svg></button></div>
+        <div class="selpane-list scr-body" id="cdmpane-body"></div>
       </aside>
       <!-- The scripts pane: the presentation's .py, .js and .R files. A
            list with Run at start, the selected file's editor (full screen
@@ -12288,8 +12445,8 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
 <!-- window.SemIcons — the branding.py icon table for DOM built at
      runtime. Must come before app.js/deck.js so their bic() helpers
      see it at load (see the icon-set comment in branding.py). -->
-<script src="icons.ce8628fb54b4efc9.js"></script>
-<script src="app.780c5e37baad1ff4.js"></script>
+<script src="icons.0d8f82e4d076f7d5.js"></script>
+<script src="app.62ba7cddda654ad8.js"></script>
 <script src="pptx.2f1609a14f6fe855.js"></script>
 <!-- what a saved .junoview.html runs when it is opened: inert text here,
      read by the save and written into the file -->
@@ -12474,6 +12631,6 @@ Keys: the arrows walk the list, Enter opens, F2 renames, Delete deletes."
   open(0,true);
 })();
 </script>
-<script src="deck.98bdeed9d2f7bd42.js"></script>
+<script src="deck.59c28600b64e08f2.js"></script>
 </body>
 </html>

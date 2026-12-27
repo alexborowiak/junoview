@@ -2225,6 +2225,20 @@
       return k!==key&&!(id&&lay.of[k]===id);}),
       groups:lay.groups,of:lay.of});
   }
+  /* A project's group stands over its files only while the project is on
+     screen (`on`, the group's id): a file of it open by itself is a tab
+     like any other. It keeps its place in the stored group, for when the
+     project comes back. */
+  function tabsOffProject(lay,keys,on){
+    var of=null;
+    keys.forEach(function(k){
+      var g=lay.of[k];
+      if(typeof g!=='string'||g.indexOf('project:')!==0||g===on) return;
+      of=of||Object.assign({},lay.of);
+      delete of[k];
+    });
+    return of?{order:lay.order,groups:lay.groups,of:of}:lay;
+  }
   /* a presentation renamed is the same tab: its place and group go too */
   function tabsRekey(lay,from,to){
     var of={};
@@ -2696,6 +2710,7 @@
     var rec=topTabstrip?u:us;
     var lay=tabsSeen(tabsLay(),rec.keys);
     if(lay!==tabLay) tabsKeep(lay);
+    lay=tabsOffProject(lay,rec.keys,tabsProjectOn());
     tabsPlaceIn(topTabstrip,u,lay);
     tabsPlaceIn(tabstrip,us,lay);
     /* the side list is every open thing's, the decks' rows too (the
@@ -2712,6 +2727,11 @@
     rtvEach(rpGroupLine);     /* and a repository's page its group */
   }
   APP.tabsArrange=tabsArrange;
+  /* the group of the project on screen, or '' */
+  function tabsProjectOn(){
+    var n=APP.projOn?APP.projOn():'';
+    return n?'project:'+encodeURIComponent(n):'';
+  }
   /* A project's open files share a named, foldable group. */
   APP.tabsProject=function(name,keys){
     if(!name||!keys.length) return;
@@ -2813,7 +2833,8 @@
     tabsKeep(lay);tabsProjTell(tabsLay());tabsArrange();keepTabInView();}
   function tabsNow(strip){
     var u=tabsUnits(strip);
-    return {u:u,lay:tabsSeen(tabsLay(),u.keys),lit:tabsLit(u)};
+    return {u:u,lay:tabsOffProject(tabsSeen(tabsLay(),u.keys),u.keys,
+      tabsProjectOn()),lit:tabsLit(u)};
   }
   /* the strip's own child an event landed in */
   function tabsChildOf(strip,t){
@@ -23121,19 +23142,20 @@
   /* Home is intentionally a recent list, not a second presentation rail.
      The full library has its own Open door, where folders, posters and
      imports do not compete with notebook opening. */
-  /* ---- A recent presentation shows its slides when pointed at ----
-     A card beside the row, painted by the deck's own preview
-     (APP.deckPreview, the strip's thumbnails in that deck's colours). It
-     waits a moment so sweeping down the list does not flash one for every
-     row, stays while the pointer is on it so it can be scrolled, and its
-     Open button opens that deck. ---- */
+  /* ---- A file shows what is in it when pointed at ----
+     A card beside the row, for Home's lists and File control's (57v2,
+     through APP.pvCard). A presentation is painted by the deck's own
+     preview (APP.deckPreview, the strip's thumbnails in that deck's
+     colours). The card waits a moment so sweeping down the list does not
+     flash one for every row, stays while the pointer is on it so it can be
+     scrolled, and its Open button opens the file. ---- */
   var pvCard=null,pvShowT=null,pvHideT=null,pvFor='';
   function pvCardEl(){
     if(pvCard) return pvCard;
     pvCard=document.createElement('div');
     pvCard.className='pv-card';pvCard.hidden=true;
     pvCard.setAttribute('role','group');
-    pvCard.setAttribute('aria-label','Preview of the presentation');
+    pvCard.setAttribute('aria-label','Preview');
     pvCard.addEventListener('mouseenter',function(){clearTimeout(pvHideT);});
     pvCard.addEventListener('mouseleave',pvCardHideSoon);
     document.body.appendChild(pvCard);
@@ -23159,17 +23181,26 @@
       &&!$('#open-pop:not([hidden])');
   }
   function pvCardShow(row,name){
+    pvCardOver(row,name,function(c){
+      if(!APP.deckPreview) return false;
+      APP.deckPreview(c,name,{w:172,open:function(nm){
+        pvCardHide();
+        if(APP.deckChoose) APP.deckChoose(nm);
+        goHome(false);
+      }});
+    });
+  }
+  /* `key` says what the card shows, so the same one is not drawn twice
+     over; `fill(card)` draws it, or answers false when there is nothing to
+     show */
+  function pvCardOver(row,key,fill){
     clearTimeout(pvHideT);clearTimeout(pvShowT);
     pvShowT=setTimeout(function(){
-      if(!APP.deckPreview||!row.isConnected||!pvRowSeen(row)) return;
+      if(!row.isConnected||!pvRowSeen(row)) return;
       var c=pvCardEl();
-      if(pvFor!==name){
-        pvFor=name;
-        APP.deckPreview(c,name,{w:172,open:function(nm){
-          pvCardHide();
-          if(APP.deckChoose) APP.deckChoose(nm);
-          goHome(false);
-        }});
+      if(pvFor!==key){
+        if(fill(c)===false){pvCardHide();return;}
+        pvFor=key;
       }
       c.hidden=false;
       /* beside the row: right when there is room, else left, and kept on
@@ -23188,6 +23219,7 @@
       c.style.top=Math.round(Math.max(12,y))+'px';
     },280);
   }
+  APP.pvCard={over:pvCardOver,hide:pvCardHide,hideSoon:pvCardHideSoon};
   document.addEventListener('keydown',function(e){
     if(e.key==='Escape'&&pvCard&&!pvCard.hidden) pvCardHide();});
   /* a press anywhere else is on to the next thing */
