@@ -256,6 +256,50 @@
   function projOn(){
     return (typeof binderOn==='function')?binderOn():'';
   }
+  /* The project the file on screen is kept in, open in the project or by
+     itself: its pictures, references and brand kits reach the file either
+     way. Tabs, panes and pages are projOn's. A project found is looked up
+     again only once the file is out of it; none found is kept a second,
+     since a page of citations asks once for each. */
+  var projMineMemo={nm:'',bn:'',at:0};
+  function projMine(){
+    var bn=projOn(),nm=(pres&&pres.name)||'',m=projMineMemo;
+    if(bn||!nm) return bn;
+    if(m.nm===nm&&(m.bn?((presFacts(m.bn)||{}).own||[]).indexOf(nm)>=0
+      :Date.now()-m.at<1000)) return m.bn;
+    projMineMemo={nm:nm,bn:binderOwnOf(nm),at:Date.now()};
+    return projMineMemo.bn;
+  }
+  /* ...and that project only while the file is open by itself */
+  function projAlone(){return projOn()?'':projMine();}
+  /* ---- The project's name, beside Save ----
+     A project's file open by itself has none of the project's tabs or
+     panes: this button says which project it is in, and opens the project
+     with the file still on screen. Hidden in the project, where the tabs
+     say it, and on a file of no project. */
+  function projNameSync(){
+    var b=$('#qat-proj'); if(!b) return;
+    var nm=(pres&&pres.name)||'',ps=projOn()||!nm?[]:folderOf(nm),
+      own=ps.length?projMine():'';
+    if(own) ps=[own].concat(ps.filter(function(p){return p!==own;}));
+    var key=ps.join('\n');
+    if(b.dataset.projects===key) return;
+    b.dataset.projects=key;
+    b.hidden=!ps.length;
+    if(ps.length){
+      b.querySelector('.qat-proj-n').textContent=ps[0]
+        +(ps.length>1?' +'+(ps.length-1):'');
+      b.title='In the project “'+ps.join('”, “')+'”. Open “'+ps[0]
+        +'” with this file on screen';
+      b.setAttribute('aria-label',b.title);
+    }
+    /* the row has one more thing to fit, or one fewer */
+    if(typeof fitTabStrip==='function') requestAnimationFrame(fitTabStrip);
+  }
+  function projNameOpen(){
+    var b=$('#qat-proj'),bn=((b&&b.dataset.projects)||'').split('\n')[0];
+    if(bn&&pres) folderOpenNamed(bn,pres.name);
+  }
   function projRec(bn){return bn?binderRec(bn):null;}
   function projFile(bn,id){
     var b=projRec(bn);
@@ -1702,7 +1746,7 @@
         pjtMenuRow(m,bic('folder'),'Add a folder here',function(){
           projUploadDirAsk(bn,path);},
           'Add a folder from this computer inside “'+projBase(path)+'”').id='pjt-up-dir';
-        pjtMenuRow(m,bic('nb'),'Notebook figure here',function(){
+        pjtMenuRow(m,bic('nb'),'Add notebook figure here',function(){
           projNbPick(bn,path);},
           'A figure from an open notebook, linked to it').id='pjt-nb-here';
       }
@@ -2797,7 +2841,7 @@
   /* the project of the file on screen, '' outside one (a group of
      documents keeps no files) */
   function projPicProject(){
-    var bn=projOn(),b=bn&&projRec(bn);
+    var bn=projMine(),b=bn&&projRec(bn);
     return (b&&!b.group)?bn:'';
   }
   /* is `id` a file of the project of the file on screen? */
@@ -3901,7 +3945,7 @@
      both have because it is more specific. */
   var projBibMemo=null,projBibTarget='';
   function projBibFiles(){
-    var bn=projOn(),b=projRec(bn);
+    var bn=projMine(),b=projRec(bn);
     return b?(b.files||[]).filter(function(f){return projKindOf(f)==='bib';}):[];
   }
   function projBibEntries(){
@@ -3967,7 +4011,7 @@
      True when written. A file kept in step with your computer is untied
      by the change, as typing on its page unties it. */
   function projBibPut(key,ent){
-    var bn=projOn(),f=projBibInto();
+    var bn=projMine(),f=projBibInto();
     if(!bn||!f) return false;
     var cur=projBibEntries().src[key];
     if(cur) f=cur;
@@ -3980,7 +4024,7 @@
     return true;
   }
   function projBibDrop(key){
-    var bn=projOn(),f=projBibEntries().src[key];
+    var bn=projMine(),f=projBibEntries().src[key];
     if(!bn||!f) return false;
     var text=f.text||'',sp=projBibSpans(text).filter(function(s){
       return s.key===key;})[0];
@@ -4019,7 +4063,7 @@
     var own=bibOf();
     var gN=(typeof rlCount==='function')?rlCount():0;
     var carried=(pres&&pres.bibg&&typeof pres.bibg==='object')?pres.bibg:null;
-    var p=projOn()?projBibEntries().all:null;
+    var p=projMine()?projBibEntries().all:null;
     if(!(p&&Object.keys(p).length)&&!gN&&!carried) return own;
     return Object.assign({},carried||{},gN?rlEntries():{},p||{},own);
   }
@@ -4027,7 +4071,7 @@
      'carried' for a copy of a global reference this computer lacks */
   function bibSrcName(key){
     if(pres&&pres.bib&&pres.bib[key]) return '';
-    if(projOn()){
+    if(projMine()){
       var f=projBibEntries().src[key];
       if(f) return projBase(f.path);
     }
@@ -4098,6 +4142,8 @@
       /* (files dropped from the desktop: the window's drop, 57y
          projDropTake, into the folder under the pointer) */
     }
+    var qp=$('#qat-proj');
+    if(qp) qp.addEventListener('click',projNameOpen);
     /* All images and All references, under the tree: as their rows in
        File control open them */
     var ai=$('#pjt-all-images');

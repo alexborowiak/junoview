@@ -559,6 +559,7 @@ function partFmtBytes(n){return n+' B';}
 /* where the presentation on screen is kept (fszHome reads these) */
 var saveTarget='file',fileName='',IN='',DISK='';
 function binderOn(){return IN;}
+function projMine(){return IN;}
 function binderRec(n){return {name:n,members:[{deck:n+' - talk',own:1}]};}
 function folderFileNames(b){var o={};
   o[b.members[0].deck]='sub/talk.junoview.html';return o;}

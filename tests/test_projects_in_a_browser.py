@@ -645,22 +645,14 @@ def test_project_group_and_drag_files_into_folders(page):
       return !h.querySelector('.fdp-rename') && icon.top<=name.top+3
         && !h.querySelector('.fdp-location');
     }""")
-    pg.evaluate("""() => [...document.querySelectorAll('.fdp-opt')]
-      .find(l=>l.textContent.includes('Show open files at the top'))
-      .querySelector('input').click()""")
+    pg.evaluate("document.getElementById('fc-set-top').click()")
     assert pg.evaluate("document.body.classList.contains('proj-hide-top-tabs')")
     assert pg.evaluate("!!document.querySelector('#deck-sheets:not([hidden])')")
-    pg.evaluate("""() => [...document.querySelectorAll('.fdp-opt')]
-      .find(l=>l.textContent.includes('Show bottom tabs'))
-      .querySelector('input').click()""")
+    pg.evaluate("document.getElementById('fc-set-bottom').click()")
     assert pg.evaluate("document.getElementById('deck-sheets').hidden")
-    pg.evaluate("""() => [...document.querySelectorAll('.fdp-opt')]
-      .find(l=>l.textContent.includes('Show open files at the top'))
-      .querySelector('input').click()""")
+    pg.evaluate("document.getElementById('fc-set-top').click()")
     assert not pg.evaluate("document.body.classList.contains('proj-hide-top-tabs')")
-    pg.evaluate("""() => [...document.querySelectorAll('.fdp-opt')]
-      .find(l=>l.textContent.includes('Show bottom tabs'))
-      .querySelector('input').click()""")
+    pg.evaluate("document.getElementById('fc-set-bottom').click()")
     assert not pg.evaluate("document.getElementById('deck-sheets').hidden")
     click(pg, '#fc-new-folder')
     pg.fill('#ask-in', 'New folder')
@@ -678,7 +670,8 @@ def test_project_group_and_drag_files_into_folders(page):
 
 def test_file_control_details_and_large_icons(page):
     """File control has a "show details" button that adds size, storage and
-    editing, and a large icons view with a preview on hover."""
+    editing, and a large icons view. Pointing at a file in either view
+    brings its preview up in Home's card, unless it is pinned below."""
     pg = page
     click(pg, "#sht-contents")
     pg.wait_for_function("!!document.getElementById('deck-folder')",
@@ -721,27 +714,59 @@ def test_file_control_details_and_large_icons(page):
                            "b.textContent))")
     assert pg.evaluate("localStorage.getItem('junoview:fdp-view')") == \
         "icons"
-    # with the preview under the files off, pointing at a presentation
-    # brings its bigger preview, gone again when the pointer leaves
+    # unpinned, pointing at a presentation brings its preview up in the
+    # card Home's rows use, gone again when the pointer leaves
     click(pg, "#fdp-pv-btn")
     assert not pg.evaluate("!!document.getElementById('fdp-pv')")
-    c = center(pg, "#deck-folder .fdp-icon[data-deck='Climate - Methods']")
+    card = """()=>{const p=document.querySelector('.pv-card');
+      if(!p||p.hidden) return null;const r=p.getBoundingClientRect();
+      return {name:p.querySelector('.pv-name').textContent,
+        says:p.querySelector('.pv-sub').textContent,
+        slides:p.querySelectorAll('.pv-slide').length,
+        buttons:[...p.querySelectorAll('.pv-head button')].map(
+          b=>b.textContent.trim()),
+        inside:r.left>=0&&r.top>=0&&r.right<=innerWidth
+          &&r.bottom<=innerHeight};}"""
+    want = {"name": "Methods", "says": "Presentation, 4 slides",
+            "slides": 4, "buttons": ["Pin below", "Open"], "inside": True}
+    tile = "#deck-folder .fdp-icon[data-deck='Climate - Methods']"
+    c = center(pg, tile)
     pg.mouse.move(c[0], c[1], steps=4)
-    pg.wait_for_function("!!document.querySelector('.fdp-peek')",
-                         timeout=3000)
-    peek = pg.evaluate("""()=>{const p=document.querySelector('.fdp-peek'),
-      r=p.getBoundingClientRect();return {big:!!p.querySelector(
-        '.fdp-peek-big .mini-diagram'),strip:p.querySelectorAll(
-        '.fdp-peek-s').length,cap:p.querySelector('.fdp-peek-cap')
-        .textContent,inside:r.left>=0&&r.top>=0&&r.right<=innerWidth
-        &&r.bottom<=innerHeight};}""")
-    assert peek == {"big": True, "strip": 3,
-                    "cap": "Methods, Presentation, 4 slides",
-                    "inside": True}, peek
+    pg.wait_for_function(f"!!({card})()", timeout=3000)
+    assert pg.evaluate(card) == want
     pg.mouse.move(5, 5, steps=3)
-    time.sleep(0.3)
-    assert not pg.evaluate("!!document.querySelector('.fdp-peek')")
+    time.sleep(0.5)
+    assert pg.evaluate(card) is None
+    # ...and in the list. A press picks the file and puts nothing on the
+    # page
+    click(pg, "#deck-folder .fdp-viewb[data-view='list']")
+    row = "#deck-folder .fdp-row[data-deck='Climate - Methods'] "
+    click(pg, row + ".ct-go")
+    time.sleep(0.6)
+    assert not pg.evaluate("!!document.getElementById('fdp-pv')")
+    pg.mouse.move(5, 5, steps=3)
+    c = center(pg, row + ".ct-c-kind")
+    pg.mouse.move(c[0], c[1], steps=4)
+    pg.wait_for_function(f"!!({card})()", timeout=3000)
+    assert pg.evaluate(card) == want
+    # Pin below holds it under the files, for each file picked, and no card
+    # comes up while it is there
+    click(pg, ".pv-card .pv-pin")
+    pg.wait_for_function("document.querySelectorAll('#fdp-pv .fdp-tile')"
+                         ".length===4", timeout=5000)
+    assert pg.evaluate(card) is None
+    assert pg.evaluate("document.getElementById('fdp-pv-btn')"
+                       ".getAttribute('aria-pressed')") == "true"
+    click(pg, "#deck-folder .fdp-row[data-deck='Climate - Results'] .ct-go")
+    pg.wait_for_function("document.querySelectorAll('#fdp-pv .fdp-tile')"
+                         ".length===2", timeout=5000)
+    time.sleep(0.4)
+    assert pg.evaluate(card) is None
+    # Unpin takes it away
+    click(pg, "#fdp-pv .fdp-pv-unpin")
+    assert not pg.evaluate("!!document.getElementById('fdp-pv')")
     click(pg, "#fdp-pv-btn")
+    click(pg, "#deck-folder .fdp-viewb[data-view='icons']")
     # a double-click opens the file
     c = center(pg, "#deck-folder .fdp-icon[data-deck='Climate - Results']")
     pg.mouse.dblclick(c[0], c[1])
@@ -756,17 +781,45 @@ def test_file_control_settings_images_and_open_status(page):
     pg = page
     click(pg, '#top-tabstrip .tg-project')
     assert pg.evaluate("""() => {
-      const s=document.querySelector('.fdp-set');
       const files=document.querySelector('.fdp-files');
-      return !s.open && s.querySelector('summary').textContent==='Settings'
-        && files.lastElementChild.classList.contains('fdp-images')
+      return files.lastElementChild.classList.contains('fdp-images')
         && !files.textContent.includes('made for you');
     }""")
-    click(pg, '.fdp-settings-title')
-    assert pg.evaluate("document.querySelector('.fdp-set').open")
+    # the settings are a tab of its ribbon, which stays as files are picked
+    click(pg, '#rbn-tab-fcset')
+    pressed = """()=>Object.fromEntries([...document.querySelectorAll(
+      '.rbn-fcset button[id]')].filter(b=>b.offsetParent).map(
+      b=>[b.id.slice(7),b.getAttribute('aria-pressed')==='true']))"""
+    was = pg.evaluate(pressed)
+    assert was == {"top": True, "bottom": True, "look": True,
+                   "autohide": False, "thumbs": was["thumbs"],
+                   "lines": False, "apart": False, "always": True,
+                   "never": False, "big": False}
+    # one collapse rule at a time; the size limits are there for theirs
+    assert not pg.evaluate("!!document.getElementById('fc-set-lims')"
+                           ".offsetParent")
+    click(pg, '#fc-set-big')
+    time.sleep(0.3)
+    now = pg.evaluate(pressed)
+    assert [now[k] for k in ("always", "never", "big")] == \
+        [False, False, True]
+    pg.fill('#fc-set-slides', '7')
+    pg.keyboard.press("Tab")
+    assert json.loads(pg.evaluate("localStorage.getItem("
+                                  "'junoview:parts-fold')")) == {
+        "rule": "big", "slides": 7, "mb": 5}
+    click(pg, '#fc-set-always')
+    # Auto-hide is there only while there are bottom tabs to hide
+    click(pg, '#fc-set-bottom')
+    time.sleep(0.3)
+    assert "autohide" not in pg.evaluate(pressed)
+    click(pg, '#fc-set-bottom')
+    time.sleep(0.3)
+    assert pg.evaluate(pressed) == was
     click(pg, '.fdp-images .ct-go')
     pg.wait_for_function("document.querySelectorAll('#fdp-pv img').length>0")
-    assert pg.evaluate("document.querySelector('.fdp-set').open")
+    assert pg.evaluate("document.getElementById('rbn-tab-fcset')"
+                       ".getAttribute('aria-selected')") == "true"
     row='.fdp-row[data-deck="Climate - Intro"]'
     assert pg.evaluate(
         f"document.querySelector('{row} .fdp-open-label').textContent") == 'Open'

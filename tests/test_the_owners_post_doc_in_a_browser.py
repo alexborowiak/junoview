@@ -195,7 +195,7 @@ def test_post_doc_opens_as_its_binder_a_row_each(page):
       'fc-new-folder','fc-open','fc-upload'].every(id=>
       !!document.getElementById(id))""")
     # the binder's own tabs, and only those
-    assert _strip(pg) == ["File control", "Present"], _strip(pg)
+    assert _strip(pg) == ["File control", "Present", "Settings"], _strip(pg)
     _shot(pg, "1-binder-page")
     # nothing of the editor shows through the page
     assert pg.evaluate("""()=>{const r=document.querySelector(
@@ -232,34 +232,22 @@ def test_post_doc_opens_as_its_binder_a_row_each(page):
     time.sleep(0.3)
     # Escape shut the menu, and only the menu
     assert pg.evaluate("!!document.getElementById('deck-folder')")
-    # the settings under the files, folded away until asked for, a sentence
-    # under each
-    assert not pg.evaluate("document.querySelector('.fdp-set').open")
-    # (the message that the project opened stands over this page's foot
-    # for its few seconds, and the page's own may be over that)
-    pg.evaluate("['deck-toast','doc-toast'].forEach(i=>{"
-                "document.getElementById(i).hidden=true;})")
-    click(pg, ".fdp-settings-title")
-    time.sleep(0.3)
+    # the settings are the ribbon's Settings tab: three groups of them
+    click(pg, "#rbn-tab-fcset")
+    time.sleep(0.4)
     boxes = pg.evaluate("""()=>[...document.querySelectorAll(
-      '#deck-folder .fdp-set-g legend')].map(e=>e.textContent)""")
+      '.rbn-fcset')].filter(g=>g.offsetParent).map(g=>
+      g.querySelector('.rbn-lab').textContent)""")
     assert boxes == ["Open project files", "Presentation sections",
-                     "Automatically collapse sections"], boxes
-    said = pg.evaluate("""()=>[...document.querySelectorAll(
-      '#deck-folder .fdp-opt')].every(o=>o.querySelector('b'))""")
-    assert said
-    click(pg, "#deck-folder .fdp-opt", text="Section divider lines")
+                     "Collapse sections"], boxes
+    click(pg, "#fc-set-lines")
     time.sleep(0.4)
     assert pg.evaluate("document.getElementById('pz-lines').checked")
-    assert pg.evaluate("""()=>[...document.querySelectorAll(
-      '#deck-folder .fdp-opt')].find(o=>o.textContent.indexOf(
-      'Section divider lines')===0).querySelector('input').checked""")
-    pg.evaluate("document.getElementById('deck-folder').scrollTop=9999")
-    time.sleep(0.3)
+    assert pg.evaluate("document.getElementById('fc-set-lines')"
+                       ".getAttribute('aria-pressed')") == "true"
     _shot(pg, "3-settings")
-    pg.evaluate("document.getElementById('deck-folder').scrollTop=0")
     # no Show tab, no Save to computer
-    assert _strip(pg) == ["File control", "Present"], _strip(pg)
+    assert _strip(pg) == ["File control", "Present", "Settings"], _strip(pg)
     click(pg, "#rbn-tab-present")
     time.sleep(0.3)
     pr = pg.evaluate("""()=>[...document.querySelectorAll(

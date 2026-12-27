@@ -404,10 +404,11 @@ def test_file_controls_ribbon_is_there_whatever_file_is_open():
     """With a notes page open, File control's own tab must still have its
     buttons (a notes page puts every group but its own away)."""
     deck, css = assets.deck_js(), assets.deck_css()
-    assert "!n.closest('.rbn-fcnew,.rbn-fcfiles,.rbn-fcfolder')" in lift_fn(
-        deck, "kindHides")
+    assert ("!n.closest('.rbn-fcnew,.rbn-fcfiles,.rbn-fcfolder,.rbn-fcset')"
+            in lift_fn(deck, "kindHides"))
     assert (".deck.kind-notes #edit-tools .rbn-grp:not([data-kinds~=\"notes\"])"
-            ":not(.rbn-lay):not([data-tab=\"folder\"])" in css)
+            ":not(.rbn-lay):not([data-tab=\"folder\"])"
+            ":not([data-tab=\"fcset\"])" in css)
     # a Present tab with nothing on it is not in the strip
     assert "tabHasContent('present')" in lift_fn(deck, "syncTabStrip")
 

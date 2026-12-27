@@ -175,9 +175,18 @@ def test_a_reload_keeps_the_file_and_slide_of_a_project_kept_as_a_folder(
     stored = pg.evaluate(STORED)
     assert "binder-at" not in stored and "proj-tabs" not in stored, stored
     assert METHODS in stored
-    # a new tab on the same address: the same file, slide and tabs
+    # a new tab on the same address: the same file and slide, by itself,
+    # and the project's tabs around it once its button is pressed
     p2 = ctx.new_page()
     p2.goto(url + "#/pres/" + METHODS.replace(" ", "%20") + "/s3")
+    p2.wait_for_function("window.SemApp && SemApp.deckLoad", timeout=60000)
+    p2.evaluate("SemApp.deckLoad()")
+    p2.wait_for_function("SemApp.deckState&&(SemApp.deckState()||{}).name==="
+                         "'" + METHODS + "'", timeout=30000)
+    time.sleep(1.0)
+    assert p2.evaluate("SemApp.projOn()") == ""
+    assert p2.evaluate(STATE)["slide"] == 2
+    p2.evaluate("document.getElementById('qat-proj').click()")
     _ready(p2)
     s2 = p2.evaluate(STATE)
     assert s2["name"] == METHODS and s2["slide"] == 2, s2

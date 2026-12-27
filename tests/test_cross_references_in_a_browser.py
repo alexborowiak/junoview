@@ -876,7 +876,7 @@ def two(site):
     a = _boot(ctx, url, errors)
     _open_library(a, lib)
     b = _boot(ctx, url, errors)
-    b.evaluate("n=>SemApp.deckOpen(n)", METHODS)
+    b.evaluate("n=>SemApp.deckFolderOpen('Climate',n)", METHODS)
     b.wait_for_function("SemApp.projOn()==='Climate'", timeout=10000)
     time.sleep(1.0)
     yield a, b

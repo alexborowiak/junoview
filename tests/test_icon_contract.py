@@ -261,6 +261,7 @@ def test_the_path_check_counts_as_a_browser_does():
 # are the only excuse for a wordless control without an aria-label.
 _JS_LABELED = {
     ("html/deck.html", "qat-name"),     # syncQatName: presentation name
+    ("html/deck.html", "qat-proj"),     # projNameSync: the project's name
     ("html/deck.html", "qat-auto"),     # renderAutosaveItem: "Autosave on"
     ("html/deck.html", "mi-autosave"),  # renderAutosaveItem: "Autosave: on"
     ("html/deck.html", "ask-alt"),      # askText: o.alt ("Turn it off")

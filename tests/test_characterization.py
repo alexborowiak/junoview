@@ -36,8 +36,8 @@ EXAMPLE = Path(__file__).resolve().parent.parent / "examples" \
 # If this is the only test that fails, the page's bytes changed without a
 # behaviour test noticing. When the change is deliberate, update both
 # values and say in the commit message what moved them.
-EXPECTED_MD5 = "aea7808df9b051e87dd666eb9c0dcb5b"
-EXPECTED_BYTES = 16_618_996
+EXPECTED_MD5 = "6ae80e1ee8569b71c00ebc8c894936a7"
+EXPECTED_BYTES = 16_641_884
 
 
 def _render_example() -> str:

@@ -1316,6 +1316,8 @@
   TABS.splice(TABS.indexOf('object'),0,'lbtable');
   /* a notes page has Organise, before Design */
   TABS.splice(TABS.indexOf('design'),0,'jnorg');
+  /* File control has Settings, after Present */
+  TABS.splice(TABS.indexOf('code'),0,'fcset');
   /* SCOPE is declared further down the file, so the remembered tab is read
      on first use rather than here — `var` hoisting would otherwise key it
      under the string "undefined" */
@@ -1351,6 +1353,8 @@
     for(var i=0;i<gs.length;i++) if(!gs[i].hidden) return true;
     return false;
   }
+  /* the tabs that are File control's own */
+  function fdpTab(t){return t==='folder'||t==='fcset';}
   function syncTabStrip(){
     var strip=$('#rbn-tabs'); if(!strip) return;
     /* a binder's page has a binder's tabs, and only those */
@@ -1361,7 +1365,7 @@
       if(fdp){
         /* Present with nothing on it, over a logbook or a notes page,
            would be a tab that opens an empty ribbon */
-        b.classList.toggle('rbn-tab-off',b.dataset.tab!=='folder'
+        b.classList.toggle('rbn-tab-off',!fdpTab(b.dataset.tab)
           &&(b.dataset.tab!=='present'||(!on&&!tabHasContent('present'))));
         return;
       }
@@ -1721,9 +1725,14 @@
      nothing in the bar. It is left out of the key so that a fit made while
      the editor is parked (Make slides fits it while its dialog
      is up) is the one found when the editor is shown. .parked, above, only
-     moves the editor off the page and skips its drawing. */
+     moves the editor off the page and skips its drawing.
+     deck-menu-open is there while a menu is open (overlaySync) and only
+     hides the Files pane's tab. In the key it would make the first fit
+     under an open menu a new one, and a new fit unfolds the groups to
+     measure them, which closes the menu in use. */
   function ribbonBodyVolatile(c){
-    return c==='creating-docs'||c==='slide-editing'||c==='deck-open';
+    return c==='creating-docs'||c==='slide-editing'||c==='deck-open'
+      ||c==='deck-menu-open';
   }
   function ribbonClsLess(v,drop){
     var t=String(v||'').split(/\s+/),o=[];
@@ -2551,10 +2560,14 @@
   /* a fold button's pop-up with a menu of its own open over it is being
      worked in (the Shadow menu, which stays open for its sliders, in a
      folded Appearance group). The pop-up closes with that menu's own
-     close (Escape, a press off it), not with the next fit. */
+     close (Escape, a press off it), not with the next fit. A menu that
+     hangs outside the pop-up (the colour menu, lent to the deck) is its
+     own by the button that opened it, while that button shows: once the
+     group has left the row, the next fit closes both. */
   function ribbonPopInUse(m){
     return typeof overlayStack!=='undefined'&&overlayStack.some(function(o){
-      return o.menu!==m&&m.contains(o.menu);});
+      return o.menu!==m&&(m.contains(o.menu)||(o.btn&&m.contains(o.btn)
+        &&o.btn.getClientRects().length>0));});
   }
   function ribbonFitFinish(fin,ctx){
     ribbonFitClosePops(ctx.bar);

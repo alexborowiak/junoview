@@ -268,7 +268,7 @@ def test_references_file_makes_the_projects_and_add_source_keeps_there(
     pane rather than opened automatically as a tab. Add reference offers it
     first."""
     pg = project
-    pg.evaluate("SemApp.deckChoose('Trip - notes')")
+    pg.evaluate("SemApp.deckFolderOpen('Trip','Trip - notes')")
     pg.wait_for_function("SemApp.projOn&&SemApp.projOn()==='Trip'",
                          timeout=20000)
     pg.wait_for_timeout(800)

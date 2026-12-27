@@ -169,6 +169,7 @@
             {id:'folder',label:'File control'},
             {id:'animation',label:'Animation'},
             {id:'view',label:'View'},{id:'present',label:'Present'},
+            {id:'fcset',label:'Settings'},   /* File control's */
             {id:'code',label:'Code'},   /* always present */
             {id:'lbtable',label:'Table'},   /* a logbook's */
             {id:'object',label:'Object'},{id:'style',label:'Style'}],
@@ -518,7 +519,7 @@
   function rbnTabFits(id){
     if(/^lb(layout|review|table)$/.test(id))
       return typeof isLogbook==='function'&&!!isLogbook();
-    if(id==='folder') return tabHasContent('folder');
+    if(fdpTab(id)) return tabHasContent(id);
     return true;
   }
   /* One card. Split out of the fill loop when the gallery grew family

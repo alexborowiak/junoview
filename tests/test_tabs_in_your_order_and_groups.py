@@ -24,7 +24,8 @@ from junoview import assets, branding
 needs_js = pytest.mark.skipif(js_engine() is None, reason="no JS engine")
 
 _PURE = ("tgColours", "tabsNorm", "tabsSeq", "tabsRows", "tabsFrom",
-         "tabsSeen", "tabsForget", "tabsRekey", "tabsPlace",
+         "tabsSeen", "tabsForget", "tabsOffProject", "tabsRekey",
+         "tabsPlace",
          "tabsPlaceGroup", "tabsStep", "tabsStepGroup", "tabsNewGroup",
          "tabsUngroup", "tabsSetGroup", "tabsLeave")
 
@@ -338,6 +339,20 @@ def test_a_renamed_deck_keeps_its_place_and_its_group():
 
 
 @needs_js
+def test_a_projects_file_open_by_itself_is_not_under_the_projects_label():
+    """A project's files are in a group of their own along the top. One
+    opened by itself, outside its project, is no tab of that group; the
+    stored layout is left as it is, for when the project opens."""
+    lay = _lay(["pres:a", "pres:b", "doc:n"], [_g("g1")],
+               {"pres:a": "project:P", "pres:b": "g1"})
+    js = _run("const L=" + lay + ";"
+              "const off=tabsOffProject(L,['pres:a','pres:b','doc:n'],'');"
+              "console.log(JSON.stringify([off.of,L.of['pres:a'],"
+              "tabsOffProject(L,['pres:a'],'project:P')===L,"
+              "tabsOffProject(L,['pres:b','doc:n'],'')===L]));")
+    assert js == [{"pres:b": "g1"}, "project:P", True, True]
+
+
 def test_a_layout_survives_the_store():
     got = _out("(function(){var l=tabsNewGroup(tabsNorm(" + _LAY
                + "),'a','g3');l=tabsSetGroup(l,'g3',{folded:true});"
