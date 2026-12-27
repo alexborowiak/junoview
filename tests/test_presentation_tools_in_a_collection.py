@@ -23,7 +23,7 @@ import re
 
 import pytest
 
-from helpers_js import js_engine, lift_fn, lift_var
+from helpers_js import effects_js, js_engine, lift_fn, lift_var, run_json
 from junoview import assets
 from junoview.notebook.deck_schema import DECK_KEYS, validate_deck
 from junoview.notebook.presentations import (
@@ -177,8 +177,8 @@ def test_the_tables_are_the_editors_own():
     ids = re.findall(r"'(\w+)'", lift_fn(_col(), "colShapeIds"))
     assert ids == shapes == list(_COL_SHAPES)
     assert len(ids) == 21                     # All of the editor's shapes
-    seq = re.findall(r"\['(\w+)',", re.search(
-        r"var SEQ_FX=\[(.*?)\];", deck, re.S).group(1))
+    seq = run_json(effects_js() + "console.log(JSON.stringify("
+                   "SEQ_FX.map(function(f){return f[0];})));")
     fx = re.findall(r"'(\w+)'", lift_fn(_col(), "colAnimFxs"))
     assert fx == list(_COL_ANIM_FX) and set(fx) <= set(seq)
     assert "none" not in fx                   # None is no arrival
@@ -322,7 +322,7 @@ def test_play_takes_away_a_box_that_leaves_as_the_next_comes():
 
 def _cps(body):
     from test_collection_to_slides import _run
-    return _run(body)
+    return _run(effects_js() + body)
 
 
 _MODEL = r"""
@@ -579,13 +579,14 @@ def test_play_reads_a_boxs_own_animations():
     typ = lift_fn(play, "colPlayType")
     # nothing moves while its words are typed: its height held
     assert "colHold(g,{minHeight:g.offsetHeight+'px'});" in typ
-    assert "typeInto(face);" in typ
+    assert "fxer().play(face,{t:x.t,s:x.s,key:g})" in typ
     mv = lift_fn(play, "colPlayMove")
     assert "g.classList.add('an-move-'+it.motion);" in mv
     assert "colPlayLeave(cv,r.seq);" in lift_fn(play, "colPlayGo")
     css = assets.app_css()
     assert ".col-view.col-playing .col-box.col-left{" in css
-    assert "animation:an-out .28s ease forwards;" in css
+    assert "animation:anIn-fade .3s ease reverse forwards;" in css
+    assert "@keyframes anIn-fade{" in assets.deck_css()
     assert ".col-box.col-rider{z-index:5;}" in css
     assert ".col-box:hover>.col-fbar,.col-box:focus-within>.col-fbar{" in css
 

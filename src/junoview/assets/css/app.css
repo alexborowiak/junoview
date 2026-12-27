@@ -1320,9 +1320,8 @@ body:not(.light) .col-btn[aria-pressed="true"]{color:var(--chrome-ink);
 .col-zxs .col-box:focus-visible{outline-width:10px;outline-offset:14px;}
 /* A canvas that plays (64c-canvas-play.js). A box yet to come is hidden but
    keeps its place and height, so nothing moves or is measured again, and
-   one coming in uses the deck's entrance class (deck.css .an-anim-*,
-   including its reduced-motion guard). Not on paper: printing gives the
-   feed, whole. While it plays no box is moved or sized, so heads are not
+   one coming in wears the deck's own entrance (deck.css's anIn keyframes).
+   Not on paper: printing gives the feed, whole. While it plays no box is moved or sized, so heads are not
    draggable and corners are not drawn. */
 @media screen{
   .col-view.col-playing .col-box:not(.col-got){visibility:hidden;}
@@ -1434,10 +1433,11 @@ body.col-play-on #doc-full{display:none;}
 /* a box that comes in, moves or leaves in its own way says so on its
    Animate door */
 .col-own-anim .col-anim{border-color:var(--accent);}
-/* "it leaves when the next box comes": the deck's own exit (an-out) */
+/* "it leaves when the next box comes": the deck's own fade, going
+   (anIn-fade is deck.css's) */
 @media screen{
   .col-view.col-playing .col-box.col-left{
-    animation:an-out .28s ease forwards;pointer-events:none;}
+    animation:anIn-fade .3s ease reverse forwards;pointer-events:none;}
 }
 @media (prefers-reduced-motion:reduce){
   .col-view.col-playing .col-box.col-left{animation:none;opacity:0;}

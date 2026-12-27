@@ -363,19 +363,21 @@
      are: the model is never split.
 
      A word is a run without spaces, so its punctuation stays with it, and
-     it is an inline-block so Float up, Grow, Fly in and Page turn can play
-     on it; the spaces between stay bare text, which is where lines break,
-     so a flowing box wraps as a still one does. A letter stays inline,
-     since an inline-block letter would let a line break inside a word, and
-     moves by `top` / `left` instead; Grow and Page turn fade on a letter.
-     The typewriter already types letters, and Highlight only is all there
-     from the start: neither flows. */
+     it is an inline-block so that any entrance of 48a can play on it; the
+     spaces between stay bare text, which is where lines break, so a flowing
+     box wraps as a still one does. A letter that only shows or fades stays
+     inline, as it was set. One that moves has to be a box, so its word is
+     another, as wide as the word was: no line breaks inside it, and none
+     breaks elsewhere for the letters' lost kerning. What is drawn or typed
+     letter by letter already, and Highlight only, which is all there from
+     the start, do not flow. */
   var CASC_GAP={word:0.12,letter:0.04};
   function cascOf(a){
     if(!a||a.k!=='text'||!a.anim||a.arc) return '';
     var c=a.anim.casc;
     if(c!=='word'&&c!=='letter') return '';
-    if(a.anim.type==='type') return '';
+    var f=typeof fxDef==='function'?fxDef(a.anim.type):null;
+    if(a.anim.type==='type'||(f&&f.js)) return '';
     if(a.anim.hl===1||a.anim.hl===true) return '';
     return c;
   }
@@ -399,9 +401,21 @@
     return n;
   }
   /* wrap every word (or letter) under `roots` in a span; the spans, in
-     reading order. Maths is drawn whole and never cut. */
-  function cascWrap(roots,c){
-    var out=[];
+     reading order. Maths is drawn whole and never cut. `boxes`: letters that
+     move, each word of them held together. */
+  function cascWrap(roots,c,boxes){
+    var out=[],held=[];
+    function span(doc,cls,t){
+      var e=doc.createElement('span');e.className=cls;
+      if(t!=null) e.textContent=t;
+      return e;
+    }
+    /* Array.from keeps a surrogate pair -- an emoji -- whole */
+    function letters(to,w){
+      Array.from(w).forEach(function(ch){
+        var l=span(to.ownerDocument,'an-fl-l',ch);
+        to.appendChild(l);out.push(l);});
+    }
     roots.forEach(function(root){
       if(!root) return;
       var w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,null,false);
@@ -409,7 +423,7 @@
       while((n=w.nextNode())){
         var p=n.parentNode;
         if(p&&p.closest&&p.closest('mjx-container,svg,.an-fl-w,.an-fl-l,'
-          +'.an-buildno')) continue;
+          +'.an-fl-g,.an-buildno')) continue;
         if(/\S/.test(n.nodeValue)) nodes.push(n);
       }
       nodes.forEach(function(n){
@@ -418,44 +432,66 @@
         while((m=re.exec(t))){
           if(m.index>at) frag.appendChild(doc.createTextNode(t.slice(at,m.index)));
           if(c==='word'){
-            var sp=doc.createElement('span');sp.className='an-fl-w';
-            sp.textContent=m[0];frag.appendChild(sp);out.push(sp);
-          } else {
-            /* Array.from keeps a surrogate pair -- an emoji -- whole */
-            Array.from(m[0]).forEach(function(ch){
-              var l=doc.createElement('span');l.className='an-fl-l';
-              l.textContent=ch;frag.appendChild(l);out.push(l);
-            });
-          }
+            var sp=span(doc,'an-fl-w',m[0]);
+            frag.appendChild(sp);out.push(sp);
+          } else if(boxes){
+            var g=span(doc,'an-fl-g',m[0]);
+            frag.appendChild(g);held.push(g);
+          } else letters(frag,m[0]);
           at=m.index+m[0].length;
         }
         if(at<t.length) frag.appendChild(doc.createTextNode(t.slice(at)));
         n.parentNode.replaceChild(frag,n);
       });
     });
+    /* measured while they are whole, all of them in one layout */
+    var ems=held.map(function(g){
+      var cs=getComputedStyle(g);
+      return parseFloat(cs.width)/parseFloat(cs.fontSize);});
+    held.forEach(function(g,i){
+      var w=g.textContent;
+      if(ems[i]>0) g.style.width=ems[i].toFixed(4)+'em';
+      g.textContent='';letters(g,w);
+    });
     return out;
+  }
+  /* the bullet of a list's entry comes with the first of its words */
+  function cascDots(spans,gap){
+    var seen=[];
+    spans.forEach(function(sp,i){
+      var li=sp.closest('li,[data-list]'),r;
+      if(!li||seen.indexOf(li)>=0) return;
+      seen.push(li);
+      r=li.ownerDocument.createRange();
+      r.setStart(li,0);r.setEndBefore(sp);
+      if(/\S/.test(r.toString())) return;    /* its beginning is there */
+      li.classList.add('an-mk-flow');
+      li.style.animation='anMk .01s '+(i*gap).toFixed(3)+'s both';
+    });
   }
   /* The last word's wait, on the stop just taken: the show's clock
      (autoArm) counts an After previous from the end of the flow, which is
      PowerPoint's own reading of "after the previous one". */
   var cascTail=0;
-  var CASC_FX=['appear','fade','rise','zoom','slide','turn'];
   /* the words of `roots` (a box's arriving pieces), or of the whole box,
-     flow in with the box's own entrance */
-  function cascPaint(el,a,roots,fx){
-    var c=cascOf(a); if(!c||!el) return 0;
-    var host=el.querySelector('.an-tx')||el;
-    var spans=cascWrap((roots&&roots.length)?roots:[host],c);
+     come in with the box's own entrance. `all`: at once, whether or not the
+     box flows, for a sentence in the middle of a line, which cannot move as
+     a box can. */
+  function cascPaint(el,a,roots,all){
+    var c=cascOf(a)||(all?'word':''); if(!c||!el) return 0;
+    var host=el.querySelector('.an-tx')||el,x=fxNow(a);
+    var spans=cascWrap((roots&&roots.length)?roots:[host],c,
+      x.t!=='appear'&&x.t!=='fade');
     if(!spans.length) return 0;
-    var gap=cascGap(a),dur=+a.anim.dur;
-    if(CASC_FX.indexOf(fx)<0) fx='fade';
+    var gap=cascGap(a),css=x.s?fxCss(x):'anIn-appear .03s step-end';
     spans.forEach(function(sp,i){
-      sp.classList.add('an-fl','an-fl-'+fx);
-      sp.style.animationDelay=(i*gap).toFixed(3)+'s';
-      if(fx!=='appear'&&dur>0) sp.style.animationDuration=Math.min(10,dur)+'s';
+      sp.classList.add('an-fl','an-fl-'+x.t);
+      fxDressBit(sp,x);
+      sp.style.animation=css+' '+(i*gap).toFixed(3)+'s both';
     });
+    cascDots(spans,gap);
     el.classList.add('an-flowing');
-    var tail=(spans.length-1)*gap;
+    var tail=(spans.length-1)*gap+(x.s>0.6?x.s:0);
     if(tail>cascTail) cascTail=tail;
     return tail;
   }

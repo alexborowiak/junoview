@@ -45,8 +45,9 @@ def test_the_right_click_menu_has_it_in_sight(out):
 def test_the_pane_and_the_panel_use_the_same_word(out):
     # the row is named like any other; the tag is the word
     assert "      return itemLabel(s,cl.i);" in out
-    assert "      if(cl.k==='out') return 'Disappear';" in out
-    assert "    cfgChip(r4,bic('exit'),'Disappear',leaving," in out
+    assert ("        return 'Leaves: '+fxName(fxNow(a,true).t,true)"
+            in out)
+    assert "      cfgChip(row,bic('exit'),'Disappear',false," in out
 
 
 def test_help_says_how():

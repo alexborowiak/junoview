@@ -132,7 +132,6 @@ door next: Next day
 door next: On a click
 door none: Keep current
 door none: Nothing
-door none: Stays
 door none: Still
 door notes: New notes page
 door notes: Note, of no type
@@ -417,7 +416,6 @@ id anim-move-wobble
 id anim-onclick
 id anim-out
 id anim-out-caret
-id anim-out-menu
 id anim-out-say
 id anim-outwrap
 id anim-panels
@@ -2767,3 +2765,18 @@ id chartpane-tab-look
 id chartpane-tab-steps
 id chartpane-tabs
 id wpk-dlg
+door play: Play it
+id cfg-fx-quick
+id fx-dir
+id fx-dir-menu
+id fx-dirwrap
+id fx-dur
+id fx-durcell
+id fx-opts
+id fx-pop
+id fxp-close
+id fxp-dir
+id fxp-dur
+id fxp-play
+id fxp-wait
+id fxp-when

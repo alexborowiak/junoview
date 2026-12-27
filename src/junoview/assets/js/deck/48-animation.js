@@ -39,17 +39,6 @@
      cleared when it ends, and swallowed so a digit cannot also mean what
      it means elsewhere in the editor. */
   var seqDigit=0;
-  /* The effect the next click gives, and the letter that picks it. Keys
-     are the first letter of what is on screen wherever that is free: F
-     fade, A appear, N none, G grow (zoom's word collides with the canvas
-     magnifier), U float up. Every one is printed on its button, because
-     a mode whose shortcuts are invisible has none. */
-  var SEQ_FX=[['none','From start','N'],['appear','Appear','A'],
-    ['fade','Fade','F'],['rise','Float up','U'],['zoom','Grow','G'],
-    /* more ways in. Typewriter is for words: on anything else it plays as
-       a fade. */
-    ['slide','Fly in','L'],['turn','Page turn','P'],
-    ['type','Typewriter','T']];
   /* ---- Motion that keeps going ----
      An entrance plays once. These loop for as long as the object is on
      the slide, in the show only. Stored as a.motion; the renderer puts
@@ -152,66 +141,6 @@
       b.disabled=!on;
       b.setAttribute('aria-pressed',(on&&now===pr[0]).toString());
     });
-  }
-  /* ---- The typewriter ----
-     The words are already in the DOM (the model is never split); the
-     effect empties every text node under the item and puts the
-     characters back a few at a time, so bold runs, links and bullets
-     type out in place. The time is bounded (TYPE_MAX_MS) however long the
-     box is, and every text node is restored whole at the end, or at once
-     if the item leaves the page. One run at a time: a re-render part way
-     starts again from the newest state. */
-  var typeRun=null;
-  function typeStop(){
-    if(!typeRun) return;
-    clearInterval(typeRun.t);
-    typeRun.nodes.forEach(function(n){n.node.textContent=n.text;});
-    typeRun.el.classList.remove('an-typing');
-    typeRun=null;
-  }
-  /* Typing runs at about thirty characters a second, and a long box
-     speeds up so it never takes more than four seconds. `part` types one
-     piece of a box built bullet by bullet (the piece whose click this
-     is), not the whole box including the bullets still hidden. */
-  var TYPE_TICK=33,TYPE_MAX_MS=4000,TYPE_MIN_MS=1200;
-  function typeInto(el,part){
-    typeStop();
-    if(!el||!motionOK()) return;
-    var host=el.querySelector('.an-tx')||el;
-    var roots=(part==null)?[host]:$$('[data-part="'+part+'"]',host);
-    var nodes=[];
-    roots.forEach(function(root){
-      var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
-      var n;
-      while((n=walker.nextNode())){
-        if(!n.textContent) continue;
-        /* a piece still to come is hidden; typing it types nothing */
-        var pe=n.parentNode&&n.parentNode.closest
-          ?n.parentNode.closest('[data-part]'):null;
-        if(part==null&&pe&&pe.style.visibility==='hidden') continue;
-        nodes.push({node:n,text:n.textContent,shown:0});
-      }
-    });
-    var total=0;
-    nodes.forEach(function(x){total+=x.text.length;});
-    if(!total) return;
-    nodes.forEach(function(x){x.node.textContent='';});
-    var per=Math.max(1,Math.ceil(total/(TYPE_MAX_MS/TYPE_TICK))),shown=0;
-    /* a short line slows down, so three words are still a typing */
-    var tick=Math.max(TYPE_TICK,Math.min(70,Math.round(TYPE_MIN_MS/total)));
-    el.classList.add('an-typing');
-    typeRun={el:el,nodes:nodes,t:0};
-    typeRun.t=setInterval(function(){
-      if(!el.isConnected){typeStop();return;}
-      shown+=per;
-      var left=shown;
-      nodes.forEach(function(x){
-        var take=Math.max(0,Math.min(x.text.length,left));
-        if(take!==x.shown){x.node.textContent=x.text.slice(0,take);x.shown=take;}
-        left-=x.text.length;
-      });
-      if(shown>=total) typeStop();
-    },tick);
   }
   /* ---- Focus, on its click ----
      Three ways to make one thing the point for one click. `spot` blurs
@@ -404,10 +333,10 @@
     }
   }
   /* ---- Disappear, where animation is ----
-     The exit also has a route in the pane's build column (a popover in
-     the Layers pane). The verb and its choices are the pane's: one
-     implementation, two routes. The button does the case you want most of
-     the time. */
+     One verb with three doors: this tile, the panel's Configure tab and the
+     Layers pane's column of clicks. The tile does what is wanted most of
+     the time, a click of its own at the end; the arrow beside it opens the
+     ways out and when it goes (fxpOpen, 48a3). */
   function animOutItem(){
     var s=pres.slides[cur];
     if(typeof selAnnot!=='number') return null;
@@ -417,56 +346,12 @@
     var b=$('#anim-out');
     if(b) b.addEventListener('click',function(e){
       e.stopPropagation();
-      var s=pres.slides[cur],a=animOutItem(); if(!a) return;
-      if(animOut(a)!=null) delete a.out;
-      else a.out=nextAnimOrder(s);
-      markDirty();repaintAnimation();
-      /* refresh() does not re-run the ribbon's own sync -- that
-         happens on a selection change, and this is not one, so the
-         button reported the state it had before its own click */
-      animRibbonSync();
-      if(typeof animPaneSync==='function') animPaneSync();
+      var a=animOutItem(); if(!a) return;
+      animOutSet(animOut(a)!=null?'none':'fade');
     });
-    var c=$('#anim-out-caret'),m=$('#anim-out-menu');
-    if(c&&m) c.addEventListener('click',function(e){
-      e.stopPropagation();
-      if(!m.hidden){overlayHide(m);return;}
-      animOutMenu(m);
-      overlayShow(c,m);floatMenu(c,m);
-    });
-  }
-  function animOutMenu(m){
-    m.innerHTML='';
-    var s=pres.slides[cur],a=animOutItem(); if(!a) return;
-    var now=animOut(a);
-    function row(txt,tip,ic,on,fn){
-      var b=document.createElement('button');
-      b.className='dbtn sh-opt';b.type='button';
-      b.innerHTML=bic(ic)+' '+esc(txt);
-      b.title=tip;
-      b.setAttribute('aria-pressed',on?'true':'false');
-      b.addEventListener('click',function(e){
-        e.stopPropagation();overlayHide(m);fn();
-        markDirty();repaintAnimation();animRibbonSync();
-        if(typeof animPaneSync==='function') animPaneSync();
-      });
-      m.appendChild(b);
-    }
-    menuHead(m,'when this object leaves');
-    row('Stays on the slide',
-      'It does not leave until the slide changes','none',now==null,
-      function(){delete a.out;});
-    /* every click something arrives on, bullets included */
-    var idx=selAnnot,ac=arrivalClicks(s,idx,'out'),hit=false;
-    ac.list.forEach(function(x){
-      if(ac.now===x.c) hit=true;
-      row('Goes when '+x.who.slice(0,34)+' arrives',
-        'On one click, that appears and this leaves','exit',ac.now===x.c,
-        function(){claimSet(s,ac.tl,idx,'out',x.c);});
-    });
-    row('Goes on one more click at the end',
-      'Leaves on a click of its own','exit',now!=null&&!hit,
-      function(){claimSet(s,ac.tl,idx,'out',null);});
+    var c=$('#anim-out-caret');
+    if(c) c.addEventListener('click',function(e){
+      e.stopPropagation();fxpOpen(c,true);});
   }
   function animOutSync(){
     var wrap=$('#anim-outwrap'),say=$('#anim-out-say');
@@ -503,9 +388,9 @@
      book. a.fanim lets a page arrive rather than simply replace the one
      before. The renderer turns it into one CSS keyframe on the frame that
      changed, so it plays in the show and in an exported page alike. The
-     words are SEQ_FX's, minus Appear: for a page turn "appear" and "none"
-     are the same. */
-  var FLIP_FX=[['','None'],['fade','Fade'],['rise','Float up'],
+     words are the effects' (48a), minus Appear: for a page turn "appear"
+     and "none" are the same. */
+  var FLIP_FX=[['','None'],['fade','Fade'],['rise','Float in'],
     ['zoom','Grow'],
     /* a page that turns, and one that pushes the last one out */
     ['turn','Page turn'],['push','Push']];
@@ -584,8 +469,9 @@
       seqDigit=+e.key;e.preventDefault();e.stopImmediatePropagation();
       seqSync();return;
     }
+    /* (an effect without a letter is picked in the panel) */
     var k=String(e.key||'').toUpperCase();
-    for(var q=0;q<SEQ_FX.length;q++) if(SEQ_FX[q][2]===k){
+    for(var q=0;q<SEQ_FX.length;q++) if(k&&SEQ_FX[q][2]===k){
       seqType=SEQ_FX[q][0];e.preventDefault();e.stopImmediatePropagation();
       seqSync();return;
     }
@@ -682,7 +568,7 @@
        picking an effect is an instruction. */
     /* pointing at a box says "this arrives now", as a block; any clicks
        its pieces had of their own were about another order */
-    if(a.anim) {a.anim.order=ord;a.anim.type=seqType;delete a.anim.parts;}
+    if(a.anim){a.anim.order=ord;fxChange(a.anim,seqType);delete a.anim.parts;}
     else a.anim={type:seqType,order:ord};
     if(seqType==='none') animGoes(a);
     seqApplyBy(a);
@@ -734,104 +620,72 @@
     var arb=$('#anim-rule'); if(arb) arb.hidden=on;
     if(typeof syncRibbonGroups==='function') syncRibbonGroups();
   }
-  /* ---- The effect gallery ----
-     One route, never hidden, opening a row of cards. SEQ_FX is the same
-     list the sequencing bar uses, so the two cannot drift into two
-     vocabularies.
-     Picking with nothing selected applies the effect to the whole slide,
-     one build each in reading order, so the button always does something.
-     The footer says which it will be before you click, because a large
-     silent edit from one card would be worse than no shortcut. */
-  /* the gallery is a strip of tiles in the row, so nothing is ever
-     "open"; the Animation tab keeps the selection by name in showFmt
-     instead */
+  /* ---- The effects in the ribbon ----
+     A row of tiles, icon over word, the selection's one lit. Show all opens
+     the pop-up of every effect instead of a taller strip (fxpOpen, 48a3).
+     An effect the selection cannot do is not in the row. */
+  /* the tiles are in the row, so there is nothing to be open; the Animation
+     tab keeps the selection by name in showFmt instead */
   function animGalleryOpen(){return false;}
   /* Icons, named literally. bic() with a computed key works at runtime
      but is invisible to the icon contract, which scans for literal
      one-argument icon calls. Written out, the table is also the one place
      to read what a card looks like. */
-  var FX_IC={none:'none',appear:'appear',fade:'fade',rise:'rise',
-    zoom:'zoom',slide:'flyin',turn:'pageturn',type:'typewriter'};
   function fxIcon(t){
     if(t==='none') return bic('none');
     if(t==='appear') return bic('appear');
     if(t==='rise') return bic('rise');
     if(t==='zoom') return bic('zoom');
     if(t==='slide') return bic('flyin');
+    if(t==='wipe') return bic('wipe');
+    if(t==='draw') return bic('drawon');
+    if(t==='split') return bic('splitopen');
+    if(t==='iris') return bic('iris');
+    if(t==='clock') return bic('clockwipe');
+    if(t==='pop') return bic('popin');
+    if(t==='drop') return bic('dropin');
+    if(t==='swing') return bic('hang');
+    if(t==='spin') return bic('spinin');
+    if(t==='roll') return bic('rollin');
+    if(t==='flip') return bic('flipover');
     if(t==='turn') return bic('pageturn');
+    if(t==='blur') return bic('blurin');
+    if(t==='neon') return bic('neon');
+    if(t==='dust') return bic('dust');
+    if(t==='bits') return bic('shatter');
     if(t==='type') return bic('typewriter');
+    if(t==='code') return bic('scramble');
+    if(t==='count') return bic('countup');
     return bic('fade');
   }
-  var galPvEls=[],galPvT=null;
-  function galPreviewStop(){
-    if(galPvT){clearTimeout(galPvT);galPvT=null;}
-    galPvEls.forEach(function(el){
-      el.classList.remove('an-pv','an-anim-fade','an-anim-rise','an-anim-zoom',
-        'an-anim-slide','an-anim-turn','an-anim-type');
-      el.style.animationDuration='';});
-    galPvEls=[];
-    typeStop();
-  }
-  /* the preview runs the real keyframe on the real object, so what you
-     see is what you get. Nothing is stored, so there is nothing to undo.
-     It plays in full whatever the computer asks of motion (an-pv, which
-     the reduced-motion rule leaves alone). */
-  function galPreview(type){
-    galPreviewStop();
-    if(type==='none'||type==='appear') return;
-    var s=pres.slides[cur],layer=stage&&stage.querySelector('.annot-layer');
-    if(!s||!layer) return;
-    var idxs=selIdxs();
-    if(!idxs.length) idxs=(s.annots||[]).map(function(_,i){return i;});
-    var previews=[];
-    idxs.slice(0,8).forEach(function(i){
-      var a=(s.annots||[])[i]; if(!a||a.hide) return;
-      var el=layer.querySelector('.an-item[data-idx="'+i+'"]');
-      if(!el) return;
-      var fx=type||(a.anim&&a.anim.type)||'none';
-      if(fx==='none'||fx==='appear') return;
-      el.classList.remove('an-anim-'+fx);
-      previews.push({el:el,a:a,fx:fx});
-    });
-    /* Restart every selected entrance with one layout flush. */
-    if(previews.length) void layer.offsetWidth;
-    previews.forEach(function(p){
-      /* at its own length, when it has one */
-      var d=p.a.anim&&+p.a.anim.dur;
-      if(d>0) p.el.style.animationDuration=Math.min(10,d)+'s';
-      p.el.classList.add('an-pv','an-anim-'+p.fx);galPvEls.push(p.el);
-      if(p.fx==='type'&&p.a.k==='text')
-        motionAsk(function(){typeInto(p.el);});
-    });
-    /* animationend is not reliable enough to be the only cleanup */
-    galPvT=setTimeout(galPreviewStop,
-      previews.some(function(p){return p.fx==='type';})?2800:900);
-    /* an entrance with a length of its own runs to its end */
-    var longest=0;
-    previews.forEach(function(p){
-      var d=p.a.anim&&+p.a.anim.dur; if(d>longest) longest=Math.min(10,d);});
-    if(longest*1000+300>900){
-      clearTimeout(galPvT);
-      galPvT=setTimeout(galPreviewStop,Math.max(longest*1000+300,
-        previews.some(function(p){return p.fx==='type';})?2800:900));
+  /* What the selected objects do, one after another: come in, then move,
+     follow their paths and be the point, then leave. The real thing on the
+     objects themselves, whatever the computer asks of motion; nothing is
+     stored, so there is nothing to undo. */
+  function galPreview(){
+    var sel=fxpSel(),still=sel.filter(function(q){return animOut(q.a)!=null;});
+    function leave(){fxpPlay(true);}
+    function stay(){
+      motionPreview();
+      if(typeof mopPreview==='function') mopPreview();
+      var a=focusItem(),f=a&&animFocus(a),ms=0;
+      if(f) focusPreview(f.fx);
+      if(!still.length) return;
+      /* once all of that is over */
+      sel.forEach(function(q){
+        if(q.a.motion) ms=Math.max(ms,2400);
+        ms=Math.max(ms,animPaths(q.a).reduce(function(n,o){
+          return n+(o.p.in?0:(+o.p.dur||1)*1000);},0));});
+      fxpThen(leave,Math.max(ms,f?1800:0,400));
     }
+    if(!fxpPlay(false,stay)) stay();
   }
-  /* The strip: tiles in the ribbon's own row, icon over word, the one
-     that is on lit. The buttons are reused so selection updates do not
-     rebuild their markup or handlers. Disabled with nothing selected: an
-     effect is a fact about a thing, and the whole-slide builds are the
-     two worded buttons beside the strip. */
   function galSync(){
     var strip=$('#anim-strip'); if(!strip) return;
-    var s=pres.slides[cur],a=annotByIdx(s,selAnnot);
-    var on=!!a&&typeof selAnnot==='number';
-    var now=(a&&a.anim)?(a.anim.type||'fade'):(a?'none':null);
-    if(selIdxs().some(function(i){var x=s.annots[i];
-      return x&&((x.anim?(x.anim.type||'fade'):'none')!==now);
-    })) now='mixed';
+    var sel=typeof selAnnot==='number'?fxpSel():[],on=sel.length>0;
+    var now=on?(fxpNow(false)||'mixed'):null;
     var grp=strip.closest('.strip-frame');
-    var label=now==='mixed'?'Mixed':((SEQ_FX.find(function(f){
-      return f[0]===now;})||[])[1]||'');
+    var label=now==='mixed'?'Mixed':now?fxName(now):'';
     if(grp.getAttribute('data-say')!==label) grp.setAttribute('data-say',label);
     var preview=$('#anim-preview');if(preview) preview.disabled=!on;
     SEQ_FX.forEach(function(f){
@@ -841,14 +695,12 @@
       b.className='fx-tile'+(on&&now===f[0]?' on':'');
       b.type='button';
       b.disabled=!on;
+      b.hidden=on&&!fxpCan(sel,f[0]);
       b.setAttribute('aria-pressed',on&&now===f[0]?'true':'false');
       if(fresh) b.innerHTML=fxIcon(f[0])+'<span>'+f[1]+'</span>';
-      b.title=on
-        ?(f[0]==='none'?'No entrance \u2014 on the slide from the start'
-          :f[0]==='appear'?'Appear instantly at its assigned step':f[1])
-        :'Select something on the slide first';
+      b.title=on?f[3]:'Select something on the slide first';
       if(fresh) b.addEventListener('click',function(e){
-        e.stopPropagation();galPreviewStop();
+        e.stopPropagation();fxTryStop();
         if(!b.disabled) animSetType(f[0]);});
       if(fresh) strip.appendChild(b);
     });
@@ -856,34 +708,16 @@
     /* the noun says what this chooser changes; Start says when, beside
        it */
     if(lab) lab.textContent='Add animation';
+    fxpSync();
   }
   function galBoot(){
     var strip=$('#anim-strip');
     if(!strip) return;
+    fxpBoot();
     galSync();
     var preview=$('#anim-preview');
     if(preview) preview.addEventListener('click',function(e){
-      e.stopPropagation();galPreview();motionPreview();
-      if(typeof mopPreview==='function') mopPreview();
-      var a=focusItem();if(a&&animFocus(a)) focusPreview(a.focus.fx);
-    });
-    return;
-    /* what follows is the popover's own wiring, kept only as the
-       record of why the strip is not built through wireMenuToggle */
-    var btn=null,menu=null;
-    if(!btn||!menu) return;
-    /* Wired here rather than through wireMenuToggle, which takes id
-       strings and builds a selector from them; handed elements it throws a
-       SyntaxError, and a throw in the boot sequence takes the rest of this
-       IIFE with it. The gallery also has to redraw as it opens, since the
-       ticked effect is a fact about the current selection, which is the
-       other reason it does not share that helper. */
-    btn.addEventListener('click',function(e){
-      e.stopPropagation();
-      if(menu.hidden){galSync();overlayShow(btn,menu);floatMenu(btn,menu);}
-      else overlayHide(menu);
-    });
-    menu.addEventListener('mouseleave',galPreviewStop);
+      e.stopPropagation();galPreview();});
   }
   function seqBoot(){
     /* the three verbs are the panel's buttons (cfgSeq); the key that gets
@@ -949,7 +783,7 @@
        sync belongs here and not at each caller. */
     function commit(s){markDirty();rerender();render();
       if(typeof animRibbonSync==='function') animRibbonSync();}
-    animSetType=function(t){setType(t);};
+    animSetType=function(t){setType(t);animCfgSync();};
     /* ---- Start, sequence, and what each text step does ----
        PowerPoint's Start box, on the model this deck already has: On
        click is a stop of its own; With previous is the pane's "Appear
@@ -1004,7 +838,7 @@
         ?a.anim.casc:'';
       return {on:true,si:si,after:after,shared:shared,
         casc:casc,gap:casc?(cascGap(a)||CASC_GAP[casc]):0,
-        typing:a.anim.type==='type',hlall:a.anim.hl===1||a.anim.hl===true,
+        drawn:(fxDef(a.anim.type)||{}).js?a.anim.type:'',hlall:a.anim.hl===1||a.anim.hl===true,
         words:cascCount(a),
         mode:after?'after':(shared?'with':'click'),
         text:a.k==='text',
@@ -1104,9 +938,8 @@
       }
       var cn=$('#anim-casc-note');
       if(cn){
-        cn.hidden=!(st.on&&st.text&&(st.typing||st.hlall));
-        cn.textContent=st.typing
-          ?'The typewriter types letter by letter already'
+        cn.hidden=!(st.on&&st.text&&(st.drawn||st.hlall));
+        cn.textContent=st.drawn?fxCascSay(st.drawn)
           :(st.hlall?'Highlight only is all there from the start':'');
       }
       /* a figure or a picture arrives in panels, the way a text box
@@ -1342,9 +1175,9 @@
     }
     /* Words flow in: 'word' or 'letter' on every selected text box; ''
        takes it off. A box with no entrance gets a Fade on a fresh click
-       (the flow is how it arrives, so it has to arrive); a typewriter
-       becomes a Fade (it types letters already), and Highlight only (all
-       there from the start) becomes Reveal. */
+       (the flow is how it arrives, so it has to arrive); an effect that
+       brings the words in its own way becomes a Fade, and Highlight only
+       (all there from the start) becomes Reveal. */
     function setCasc(c){
       var s=pres.slides[cur]; if(!s) return;
       var n=0,no=nextAnimOrder(s);
@@ -1353,7 +1186,7 @@
         if(!a||a.k!=='text') return;
         if(c==='word'||c==='letter'){
           if(!a.anim) a.anim={type:'fade',order:no};
-          if(a.anim.type==='type') a.anim.type='fade';
+          if((fxDef(a.anim.type)||{}).js) fxChange(a.anim,'fade');
           if(a.anim.hl===1||a.anim.hl===true) delete a.anim.hl;
           /* a letter's gap is not a word's */
           if(a.anim.casc!==c) delete a.anim.gap;
@@ -1398,7 +1231,7 @@
       var no=nextAnimOrder(s);            /* new anims share one build step */
       idxs.forEach(function(i){var a=s.annots[i]; if(!a) return;
         if(type==='none') animGoes(a);
-        else if(a.anim) a.anim.type=type;
+        else if(a.anim) fxChange(a.anim,type);
         else {
           a.anim={type:type,order:no};
           /* a focus that would now sit before the entrance moves to a
@@ -1408,6 +1241,7 @@
         }});
       mopLate(s);
       commit(s);
+      if(type!=='none') fxpPlay(false);   /* what was picked, seen at once */
     }
     /* Start's two answers, on the list of clicks: With previous puts the
        object's arrival on the click before; On click gives it a click of
@@ -1449,10 +1283,6 @@
        and Later move it. A flip book's pages are rows of their own,
        numbered with their click, and say that they follow the book. The
        controls live on the ribbon, once, not in the pane. */
-    function fxWord(t){
-      var w='';SEQ_FX.forEach(function(f){if(f[0]===t) w=f[1];});
-      return w||'Fade';
-    }
     function short(t,n){
       t=String(t||'').replace(/\s+/g,' ').trim();
       return t.length>n?(t.slice(0,n-1)+'\u2026'):t;
@@ -1488,7 +1318,11 @@
     function claimTag(s,cl,first){
       var a=s.annots[cl.i];
       if(cl.k==='page') return 'Next';
-      if(cl.k==='out') return 'Disappear';
+      if(cl.k==='out'){
+        var ow=animAfterSec((a.outfx||{}).after);
+        return 'Leaves: '+fxName(fxNow(a,true).t,true)
+          +(ow?', after '+animAfterSay(ow):'');
+      }
       if(cl.k==='focus'){
         var f=animFocus(a);
         return (FOCUS_FX.filter(function(p){
@@ -1502,7 +1336,7 @@
           +(mw?', after '+animAfterSay(mw):'');
       }
       var mv=first&&cdmIn(a),t=a.anim.hl?'Highlight'
-        :(first?mv?'Move: '+cdmName(mv):fxWord(a.anim.type)
+        :(first?mv?'Move: '+cdmName(mv):fxName(fxNow(a).t)
           :(textBy(a)==='sent'?'sentence':textBy(a)?'bullet':'panel'));
       if(first&&a.anim.after) t+=', after '+animAfterSay(a.anim.after);
       return t;
@@ -1781,7 +1615,7 @@
              stays ("None" and "Stays" read as states, not verbs) */
           if(cl.k==='out') acts.push(['\u2715 Remove',
             'Remove this click; the object stays to the end',
-            function(){delete a.out;renumber(s);commit(s);},false]);
+            function(){animStays(a);renumber(s);commit(s);},false]);
           else if(cl.k==='focus') acts.push(['\u2715 Remove',
             'Remove this click; the object stays as it is',
             function(){delete a.focus;renumber(s);commit(s);},false]);
@@ -1945,7 +1779,7 @@
           what=!cs++||what===noun?noun:'object';}
         /* an entrance that is a move is counted as that */
         if(a.anim){if(!cdmIn(a)) n++;delete a.anim;}
-        if(animOut(a)!=null){delete a.out;nx++;}
+        if(animOut(a)!=null){animStays(a);nx++;}
         if(a.motion){delete a.motion;delete a.mo;nm++;}
         if(animFocus(a)){delete a.focus;nf++;}
         if(Array.isArray(a.paths)){

@@ -34,7 +34,7 @@
 
      Its own animations are the deck's. On the canvas every box's bar has
      Animate: how it comes in (the canvas's own, or Appear, Fade, Float
-     up, Grow, Fly in, Page turn, and Typewriter for words), a movement
+     in, Grow, Fly in, Page turn, and Typewriter for words), a movement
      while it is on (the thirteen of MOTIONS, kept going while the canvas
      plays) and whether it leaves when the next box comes (the deck's
      Disappear). Play reads them (64c colPlayFxOf); Make slides carries
@@ -423,13 +423,11 @@
     var fx=document.createElement('div');fx.className='col-pm-fx';
     m.appendChild(fx);
     var own=colPlayFxs().concat(words?['type']:[]);
-    var canvasFx=colPlayOpt(now.m).fx,cw=canvasFx;
-    SEQ_FX.forEach(function(f){if(f[0]===canvasFx) cw=f[1];});
-    colToolRow(m,fx,fxIcon(canvasFx),'As the canvas ('+cw+')',
+    var canvasFx=colPlayOpt(now.m).fx;
+    colToolRow(m,fx,fxIcon(canvasFx),'As the canvas ('+fxName(canvasFx)+')',
       function(){return !cur().anim;},function(){set('anim','');});
     own.forEach(function(f){
-      var w=f;SEQ_FX.forEach(function(s){if(s[0]===f) w=s[1];});
-      colToolRow(m,fx,fxIcon(f),w,function(){return cur().anim===f;},
+      colToolRow(m,fx,fxIcon(f),fxName(f),function(){return cur().anim===f;},
         function(){set('anim',f);colAnimPreview(name,id,'in');});
     });
     colToolHead(m,'While it is on');

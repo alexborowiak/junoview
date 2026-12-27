@@ -304,7 +304,7 @@
      The object at one of its steps, drawn by itself for the change to be
      read off: beside its layer, in a layer of its own, by the renderer that
      draws the slide. Null when it has an equation that is not typeset. */
-  var STP_STILL=('anim out paths focus motion mo fanim fb fbf fbm tie hide '
+  var STP_STILL=('anim out outfx paths focus motion mo fanim fb fbf fbm tie hide '
     +'priv lock grp sync anch').split(' ');
   function stpDraw(a,s,k,layer){
     var sl=stpSheet(s,[stpAt(a,k)]),el=null,L=document.createElement('div');

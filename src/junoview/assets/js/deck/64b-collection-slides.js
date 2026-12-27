@@ -550,7 +550,7 @@
       if(x&&x.anim) ord=Math.max(ord,+x.anim.order||0);});
     ord++;
     a.anim={type:it.anim||'appear',order:ord};
-    if(it.out) a.out=ord+1;
+    if(it.out) animOutPut(a,ord+1);
   }
   /* ---- which decks were made from a collection ----------------------
      Read off each deck's facts (presFacts, memoised on the stored draft),

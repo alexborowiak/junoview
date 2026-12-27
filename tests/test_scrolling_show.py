@@ -31,21 +31,29 @@ def test_the_pages_are_the_export_pages_scaled_to_the_window(out):
 
 
 def test_a_page_animates_once_on_first_sight_and_then_stays(out):
-    # armed: held back, ranked by build order
-    assert "      el.classList.add('an-prebuild','an-scrollin');" in out
-    assert "      el.dataset.srank=String(orders.indexOf(a.anim.order||0));" in out
+    # armed: a slide that comes in on clicks begins as it is before the
+    # first of them
+    arm = out.split("  function scrollFramesArm(page,fr){")[1]
+    assert "scrollFrameShow(page,fr[0]);" in arm.split("\n  }")[0]
     # played once: the observer lets go of a page it has played
     assert "    if(page.dataset.played) return;" in out
     assert "          scrollShowIo.unobserve(e.target);" in out
     assert "      },{root:body,threshold:0.3});" in out
-    # a beat apart, holding the from-state through the delay
-    assert ("      el.style.animationDelay="
-            "((+el.dataset.srank||0)*SCROLL_STAGGER)") in out
-    assert ".an-scrollin{animation-fill-mode:backwards!important;}" in out
-    # reduced motion: shown, not animated
-    assert "    if(!motionOK()){" in out
-    # the typewriter would run every box at once here, so it fades
-    assert "      if(type==='type') type='fade';" in out
+    # click by click, each when what came before it is done
+    play = out.split("  function scrollFramesPlay(page){")[1]
+    play = play.split("\n  }\n")[0]
+    assert "scrollFrameShow(page,fr[k]);" in play
+    assert "scrollShowTimers.push(setTimeout(next," in play
+    # what is drawn by the effects' own player is started there
+    assert "$$('[data-fx]',sl).forEach(function(el){fxer().go(el);});" in play
+    # a slide printed a page to a build has its own things arrive a beat
+    # apart instead, in the order the presentation gives them
+    assert ("      comes.push({el:el,a:a,x:x,"
+            "r:orders.indexOf(a.anim.order||0)});") in out
+    assert "      },c.r*SCROLL_STAGGER*1000));" in out
+    # reduced motion: shown, not animated, and what left is gone
+    assert "    if(!motionOK()){" in play
+    assert "if(end) fxFinish(end);" in play
     # Esc closes, arrows step a page, both caught before the deck's keys
     assert "    document.addEventListener('keydown',scrollShowKey,true);" in out
     assert "        closeScrollShow();return;}" in out

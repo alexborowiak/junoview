@@ -180,11 +180,22 @@ _DASHES = {"solid": "solid", "dash": "dash", "sysDash": "dash",
            "sysDashDotDot": "dashDot"}
 _HEADS = {"triangle": "triangle", "stealth": "stealth", "arrow": "arrow",
           "diamond": "diamond", "oval": "oval", "none": "none"}
-#: PowerPoint's entrance presets, by id, onto the four the editor has.
-#: Appear and Fade are exact; the fly/float/rise family is Float up; the
-#: two Zooms are Zoom. The rest are fades and are counted.
-_ENTRANCES = {1: "appear", 10: "fade", 2: "rise", 12: "rise", 13: "rise",
-              42: "rise", 47: "rise", 48: "rise", 24: "zoom", 53: "zoom"}
+#: PowerPoint's entrances and exits by preset id, as the editor's own
+#: effects (48a-effects.js, which pptx.js writes with these ids).
+_EFFECTS = {1: "appear", 10: "fade", 42: "rise", 47: "rise", 23: "zoom",
+            53: "zoom", 2: "slide", 7: "slide", 37: "slide", 22: "wipe",
+            16: "split", 6: "iris", 21: "clock", 26: "drop", 31: "spin",
+            19: "flip", 45: "flip", 17: "turn"}
+#: ...and those the editor has only something like. These are counted, and
+#: so is one that is in neither list, which fades.
+_NEAR_EFFECTS = {3: "wipe", 4: "iris", 5: "bits", 8: "iris", 9: "dust",
+                 11: "appear", 12: "wipe", 13: "iris", 15: "spin", 18: "wipe",
+                 20: "clock", 25: "spin", 27: "type", 28: "slide",
+                 29: "rise", 30: "slide", 34: "slide", 35: "spin",
+                 38: "slide", 39: "slide", 40: "turn", 41: "rise",
+                 43: "spin", 48: "slide", 49: "spin", 50: "zoom",
+                 51: "zoom", 52: "slide", 54: "rise", 55: "zoom", 56: "flip",
+                 58: "turn"}
 _PRESET_COLOURS = {
     "black": "#000000", "white": "#ffffff", "red": "#ff0000",
     "green": "#008000", "blue": "#0000ff", "yellow": "#ffff00",
@@ -243,7 +254,7 @@ _LOST_TEXT = {
     "chartcache": "{n} chart{s} with no data (left out)",
     "ole": "{n} embedded object{s} (left out)",
     "smartart": "{n} SmartArt diagram{s} (as bullets)",
-    "anim": "{n} entrance{s} (as fades)",
+    "anim": "{n} animation{s} (as the nearest there is)",
     "emph": "{n} emphasis effect{s} (left out)",
     "trans": "{n} {kinds} transition{s} (as fades)",
     "mixsize": "{n} mixed-size text box{es} (one size)",
@@ -3403,7 +3414,7 @@ class _SlideReader:
                 for idx in self.spids.get(e["spid"], []):
                     it = self.items[idx]
                     if e["cls"] == "exit":
-                        it.setdefault("outStep", step)
+                        _leave(it, e, step, after if step > 0 else 0)
                         continue
                     if e["cls"] == "path":
                         _add_path(it, e, step, after if step > 0 else 0)
@@ -3415,7 +3426,7 @@ class _SlideReader:
                             it["animBy"] = "para"
                         continue
                     it["animStep"] = step
-                    it["animType"] = e["type"]
+                    _arrive(it, e)
                     if e["para"] >= 0:
                         it["animBy"] = "para"
                     if after and step > 0:
@@ -3457,7 +3468,8 @@ class _SlideReader:
             for idx in self.spids.get(e["spid"], []):
                 it = self.items[idx]
                 if e["cls"] == "exit":
-                    it.setdefault("outStep", step)
+                    _leave(it, e, step, waits[step] if step > 0
+                           and waits[step] != self.advb else 0)
                     continue
                 if e["cls"] == "path":
                     _add_path(it, e, step, waits[step] if step > 0
@@ -3470,7 +3482,7 @@ class _SlideReader:
                 if e["spid"] in started:
                     continue
                 it["animStep"] = step
-                it["animType"] = e["type"]
+                _arrive(it, e)
                 if step > 0 and waits[step] != self.advb:
                     it["after"] = waits[step]
                 if e.get("casc"):
@@ -3489,23 +3501,24 @@ class _SlideReader:
             tgt = c.find(".//p:spTgt", NS)
             if tgt is None:
                 continue
-            pid = _int(c.get("presetID"))
-            if cls == "entr":
-                typ = _ENTRANCES.get(pid)
-                if typ is None:
+            way = ("", 0.0)
+            if cls in ("entr", "exit"):
+                typ, near = _effect_kind(c)
+                if near:
                     self.lost.add("anim")
-                    typ = "fade"
-            elif cls == "exit":
-                typ = "exit"
+                way = _effect_way(c, typ), _effect_secs(c)
             elif cls == "path" and c.find(".//p:animMotion", NS) is not None:
                 typ = "path"
             else:
                 self.lost.add("emph")
                 continue
-            rng = tgt.find("./p:txEl/p:pRange", NS)
+            rng = tgt.find("./p:txEl/p:pRg", NS)
+            if rng is None:
+                # as this app's own files once had it
+                rng = tgt.find("./p:txEl/p:pRange", NS)
             cnd = c.find("./p:stCondLst/p:cond", NS)
             eff = {"spid": _int(tgt.get("spid")), "cls": cls,
-                   "type": typ,
+                   "type": typ, "dir": way[0], "dur": way[1],
                    "para": _int(rng.get("st")) if rng is not None
                    else -1,
                    # clickEffect / withEffect / afterEffect, and the effect's
@@ -3517,10 +3530,137 @@ class _SlideReader:
             if casc and cls == "entr":
                 eff["casc"] = casc
                 eff["gap"] = gap
+            elif casc == "letter" and typ == "appear":
+                eff["type"] = "type"     # deleted a letter at a time
             if cls == "path":
                 eff["path"] = _motion_path(c)
             out.append(eff)
         return out
+
+
+def _tracks(ctn: ET.Element) -> dict[str, list[tuple[str, str]]]:
+    """What an effect moves: for each attribute the values it goes through,
+    each with its formula ('' when it has none)."""
+    out: dict[str, list[tuple[str, str]]] = {}
+    for an in ctn.iter(f"{{{_P}}}anim"):
+        name = an.findtext("./p:cBhvr/p:attrNameLst/p:attrName", "", NS)
+        keys = []
+        for tav in an.findall("./p:tavLst/p:tav", NS):
+            val = tav.find("./p:val/*", NS)
+            keys.append(((val.get("val") if val is not None else "") or "",
+                         tav.get("fmla") or ""))
+        if name and keys:
+            out.setdefault(name, []).extend(keys)
+    return out
+
+
+def _effect_kind(ctn: ET.Element) -> tuple[str, bool]:
+    """(the editor's effect for a PowerPoint one, whether it is only the
+    nearest). Most go by the preset; what pptx.js writes under another's
+    name, or under none, is told by what it moves."""
+    pid = _int(ctn.get("presetID"))
+    tr = _tracks(ctn)
+    turn = tr.get("style.rotation", [])
+    if pid in (23, 53) and len(tr.get("ppt_w", [])) > 2:
+        return "pop", False
+    if pid == 2 and turn and ctn.get("presetClass") == "exit":
+        return "drop", False
+    if pid in _EFFECTS:
+        return _EFFECTS[pid], False
+    if pid in _NEAR_EFFECTS:
+        return _NEAR_EFFECTS[pid], True
+    if not pid and "style.visibility" in tr:
+        return "neon", False
+    if not pid and turn and "ppt_x" in tr:
+        return ("swing" if len(turn) > 2 else "roll"), False
+    return "fade", True
+
+
+def _effect_way(ctn: ET.Element, typ: str) -> str:
+    """Which way it goes, in the editor's letters: the side it comes from,
+    or on its way out the side it goes to."""
+    out = ctn.get("presetClass") == "exit"
+    eff = ctn.find(".//p:animEffect", NS)
+    flt = (eff.get("filter") if eff is not None else "") or ""
+    tr = _tracks(ctn)
+    if typ == "wipe":
+        way = {"left": "l", "right": "r", "up": "t", "down": "b",
+               "horizontal": "t", "vertical": "l"}.get(
+                   flt.partition("(")[2].rstrip(")"), "")
+        # what is wiped away from the left goes to the right
+        return {"l": "r", "r": "l", "t": "b", "b": "t"}.get(way, "") \
+            if out else way
+    if typ == "split":
+        return "y" if "Horizontal" in flt else "x"
+    if typ == "flip":
+        flat = [k for k in tr.get("ppt_h", []) if k[1]]
+        return "y" if flat else "x"
+    end = -1 if out else 0
+    if typ == "spin":
+        turn = tr.get("style.rotation")
+        if not turn:
+            return ""
+        try:
+            return "a" if (float(turn[end][0]) > 0) != out else "c"
+        except ValueError:
+            return ""
+    if typ not in ("slide", "rise", "roll", "turn"):
+        return ""
+    x = y = ""
+    for name, low, high in (("ppt_x", "l", "r"), ("ppt_y", "t", "b")):
+        keys = tr.get(name)
+        v = re.sub(r"[#\s]", "", keys[end][0]) if keys else ""
+        if v.startswith((name + "-", "0-", "-")):
+            side = low
+        elif v.startswith((name + "+", "1+")):
+            side = high
+        else:
+            continue
+        if name == "ppt_x":
+            x = side
+        else:
+            y = side
+    return y + x if typ == "slide" else x or y
+
+
+def _effect_secs(ctn: ET.Element) -> float:
+    """How long an effect runs: to the end of the last thing it moves. 0
+    when it only shows or hides the shape."""
+    last = 0
+    for kind in ("animEffect", "anim", "animMotion", "animRot", "animScale",
+                 "animClr"):
+        for el in ctn.iter(f"{{{_P}}}{kind}"):
+            t = el.find("./p:cBhvr/p:cTn", NS)
+            dur = (t.get("dur") if t is not None else "") or ""
+            if t is None or not dur.isdigit():
+                continue
+            cnd = t.find("./p:stCondLst/p:cond", NS)
+            wait = (cnd.get("delay") if cnd is not None else "") or ""
+            last = max(last, int(dur) + (int(wait) if wait.isdigit() else 0))
+    return round(last / 1000, 2)
+
+
+def _arrive(it: dict, e: dict) -> None:
+    """How an object comes on, on the object."""
+    it["animType"] = e["type"]
+    if e["dir"]:
+        it["animDir"] = e["dir"]
+    if e["dur"]:
+        it["animDur"] = e["dur"]
+
+
+def _leave(it: dict, e: dict, step: int, after: float) -> None:
+    """...and how it goes, the first time it does."""
+    if "outStep" in it:
+        return
+    it["outStep"] = step
+    it["outType"] = e["type"]
+    if e["dir"]:
+        it["outDir"] = e["dir"]
+    if e["dur"]:
+        it["outDur"] = e["dur"]
+    if after:
+        it["outAfter"] = after
 
 
 def _motion_path(ctn: ET.Element) -> dict:

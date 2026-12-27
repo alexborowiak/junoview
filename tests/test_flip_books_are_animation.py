@@ -73,7 +73,7 @@ def test_the_page_turn_is_an_animation(out):
     for k in ("none", "fade", "rise", "zoom"):
         assert f'id="anim-flip-{k}"' in html, k
     assert 'id="anim-flip-say"' in html
-    assert "  var FLIP_FX=[['','None'],['fade','Fade'],['rise','Float up']," in out
+    assert "  var FLIP_FX=[['','None'],['fade','Fade'],['rise','Float in']," in out
     assert "  function flipFxBoot(){" in out
     assert "  flipFxBoot();" in out
     assert "        if(pr[0]) a.fanim=pr[0]; else delete a.fanim;" in out

@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers_js import js_engine, lift_fn, lift_var
+from helpers_js import effects_js, js_engine, lift_fn, lift_var
 from junoview import assets
 from junoview.notebook.deck_schema import ANNOT_COMMON, DECK_KEYS
 from junoview.notebook.presentations import as_presentations
@@ -71,7 +71,7 @@ def _run(expr: str):
     ships."""
     cmd, env = js_engine()
     src = assets.deck_js()
-    script = (_STUBS
+    script = (_STUBS + effects_js()
               + "\n".join(lift_var(src, v) for v in _VARS) + "\n"
               + "\n".join(lift_fn(src, f) for f in _FNS) + "\n"
               + "console.log(JSON.stringify(" + expr + "));\n")
@@ -470,18 +470,18 @@ def test_the_work_copy_leaves_the_slide_alone_until_it_lands():
 
 
 def test_an_entrance_keeps_its_length_everywhere(out):
-    """`anim.dur` is the one new fact: the show, a movement's shorthand,
-    the gallery's preview, the scrolling page and the .pptx all read it."""
-    assert "el.style.animationDuration=Math.min(10,adur)+'s';" in out
-    assert "if(own){inL=e[0]+' '+own+'s '+e[2];inSec=own;}" in out
-    assert ("if(+a.anim.dur>0) el.style.animationDuration="
-            "Math.min(10,+a.anim.dur)+'s';") in out
-    assert "if(+a.anim.dur>0) items[pq].animDur=Math.min(10,+a.anim.dur);" \
-        in out
+    """`anim.dur` is read in one place (fxNow), and the show, a movement
+    that waits for it, the gallery's preview, the scrolling page and the
+    .pptx all ask there."""
+    assert "    r.s=+x.dur>0?Math.min(10,+x.dur):fxOwn(a,r);" in out
+    # a movement starts once its object is in
+    assert "var x=el._fxIn,inL=x?fxCss(x):'',inSec=x?x.s:0;" in out
+    # the .pptx: PowerPoint's own half second for a plain fade that names
+    # none, and otherwise what it takes here
+    assert "            items[pq].animDur=comes.s;" in out
     pptx = (Path(assets.__file__).parent / "js" / "pptx.js").read_text(
         encoding="utf-8")
-    assert ("(an.dur > 0 ? String(Math.round(an.dur * 1000)) : '500')"
-            in pptx)
+    assert "Math.round((an.dur > 0 ? an.dur : 0.5) * 1000)" in pptx
     assert ("if (+item.animDur > 0) anims[anims.length - 1].dur = "
             "+item.animDur;") in pptx
 

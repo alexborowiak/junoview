@@ -502,7 +502,7 @@ def test_a_private_render_has_to_ask_for_it(out):
     with one marked, and presenting again straight afterwards drew one.
     """
     assert "function buildSlideNode(i,priv,rv){" in out
-    assert "var savedPriv=privCtx;" in out
+    assert "var savedPriv=privCtx" in out
     assert "privCtx=!!priv;" in out
     assert "privCtx=savedPriv;" in out
     assert "buildSlideNode(pr[1],true,pr[2])" in out

@@ -4205,7 +4205,7 @@
                 comes.anim.order=nextAnimOrder(s5);
                 delete comes.anim.parts;
               }
-              gone.out=comes.anim.order||0;
+              animOutPut(gone,comes.anim.order||0);
               markDirty();renderSlide();renderFilm();
               if(typeof animPaneSync==='function') animPaneSync();
               if(typeof renderSelPane==='function') renderSelPane();
@@ -4238,8 +4238,8 @@
               :'It arrives on its own click, after everything so far','stagger');
           row(dGone?'Stay on the slide':'Disappear on a click','',function(){
             var s6=pres.slides[cur];
-            if(animOut(dA)!=null) delete dA.out;
-            else dA.out=nextAnimOrder(s6);
+            if(animOut(dA)!=null) animStays(dA);
+            else animOutPut(dA,nextAnimOrder(s6));
             markDirty();repaintAnimation();
             if(typeof animRibbonSync==='function') animRibbonSync();
             if(typeof animPaneSync==='function') animPaneSync();

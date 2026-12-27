@@ -157,8 +157,7 @@
           var kk=Math.min(p.w/a.w,p.h/a.h),pp=anchorPos(p,p.w,p.h);
           a.w*=kk;a.h*=kk;
           a.x=pp.x+(p.w-a.w)/2;a.y=pp.y+(p.h-a.h)/2;
-          ['slot','anim','out','focus','paths','lid','oid','zk']
-            .forEach(function(n){if(p[n]!=null) a[n]=p[n];});
+          panelInto(a,p);
           s.annots[at]=a;
         } else s.annots.push(a);
       }

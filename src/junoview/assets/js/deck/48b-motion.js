@@ -86,37 +86,22 @@
     var b=moBase(k);
     return b?(b[2]/(o.sp||1)):1;
   }
-  /* the entrances, and how long each takes -- the delay the movement
-     waits before it starts when the object also arrives with one */
-  var MO_IN={fade:['anIn-fade',0.45,'ease'],
-    rise:['anIn-rise',0.5,'cubic-bezier(.2,.7,.2,1)'],
-    zoom:['anIn-zoom',0.45,'ease'],
-    slide:['anIn-slide',0.5,'cubic-bezier(.2,.7,.2,1)'],
-    turn:['anIn-turn',0.55,'cubic-bezier(.2,.7,.2,1)']};
   /* One element, painted. Called from the renderer's motion pass for
      every item that has one; a reduced-motion reader's !important rule
      still wins over this inline style, which is the whole reason the
      guard is written that way. */
   function motionPaint(el,a){
     if(!el||!a||!a.motion) return;
-    /* An object that is leaving must leave. The exit is a class rule
-       (.an-anim-out{animation:an-out ...}), but the motion is written
-       into the inline animation shorthand, which outranks it. So on the
-       exit's click the inline shorthand is left empty and the exit runs. */
-    if(el.classList.contains('an-anim-out')){el.style.animation='';return;}
+    /* An object that is leaving leaves: its way out (fxOut) has the
+       element's one `animation`, or with none of its own the class's fade
+       does, which an inline movement would outrank. */
+    if(el.classList.contains('an-anim-out')){
+      el.style.animation=el._fxOut||'';return;}
     var b=moBase(a.motion); if(!b) return;
     var o=moOpt(a);
     el.style.setProperty('--mo-amp',String(o.amp));
-    var inL='',inSec=0;
-    /* an entrance with its own length (anim.dur) keeps it */
-    var own=(a.anim&&+a.anim.dur>0)?Math.min(10,+a.anim.dur):0;
-    Object.keys(MO_IN).forEach(function(t){
-      if(!el.classList.contains('an-anim-'+t)) return;
-      var e=MO_IN[t];
-      inL=e[0]+' '+e[1]+'s '+e[2];
-      inSec=e[1];
-      if(own){inL=e[0]+' '+own+'s '+e[2];inSec=own;}
-    });
+    /* it moves once it has arrived (fxArrive) */
+    var x=el._fxIn,inL=x?fxCss(x):'',inSec=x?x.s:0;
     var layer='an-'+a.motion+' '+(b[2]/(o.sp||1)).toFixed(2)+'s '
       +(o.ease||b[3])+' '+(inSec+o.dl).toFixed(2)+'s '
       +(o.n>0?String(o.n):'infinite')+(o.dir<0?' reverse':'');
@@ -386,13 +371,21 @@
     cfgNote(host,'Shift-click puts one on the same click as the last; '
       +'hold 1\u20139 while clicking for a pause instead of a click.');
     var row=cfgRow(host);
+    /* the ones with a letter, and one without that was picked from all of
+       them */
     SEQ_FX.forEach(function(f){
-      cfgChip(row,fxIcon(f[0]),f[1]+' ('+f[2]+')',seqType===f[0],
-        f[1]+' \u2014 press '+f[2]
+      if(!f[2]&&seqType!==f[0]) return;
+      cfgChip(row,fxIcon(f[0]),f[1]+(f[2]?' ('+f[2]+')':''),seqType===f[0],
+        f[3]+(f[2]?' \u2014 press '+f[2]:'')
         +(f[0]==='none'?'. Clicking then TAKES an animation away.'
           :'. Every click from now gives this.'),
         function(){seqType=f[0];seqSync();});
     });
+    var all=cfgChip(row,bic('grid'),'All effects\u2026',false,
+      'Choose from every effect',function(){
+        fxpOpen(all,false,{now:function(){return seqType;},
+          pick:function(t){seqType=t;seqSync();}});});
+    all.id='cfg-fx-quick';
     /* how much of a text box each click gives */
     cfgHead(host,'a text box arrives');
     var rowb=cfgRow(host);
@@ -423,13 +416,7 @@
   }
   function cfgArrival(host,a){
     cfgHead(host,'how it arrives');
-    var row=cfgRow(host);
-    var now=(a&&a.anim&&a.anim.type)||'';
-    SEQ_FX.forEach(function(f){
-      var on=(f[0]==='none')?!a.anim:(now===f[0]);
-      cfgChip(row,fxIcon(f[0]),f[1],on,f[3]||'',
-        function(){animSetType(f[0]);animCfgSync();});
-    });
+    cfgEffects(host,false);
     if(!a.anim){
       cfgNote(host,'It is on the slide from the start.');
       cfgLeaves(host);
@@ -495,8 +482,8 @@
           if(gi){gi.value=v;gi.dispatchEvent(new Event('change'));}
           animCfgSync();
         });
-      } else if(a.anim&&a.anim.type==='type')
-        cfgNote(host,'The typewriter types letter by letter already.');
+      } else if((fxDef(a.anim.type)||{}).js)
+        cfgNote(host,fxCascSay(a.anim.type)+'.');
       cfgHead(host,'what each text step does');
       var r4=cfgRow(host);
       [['#anim-by-reveal','Reveal','appear'],
@@ -560,25 +547,57 @@
     }
     cfgLeaves(host);
   }
-  /* When it leaves, for any selected object. The ribbon's Disappear tile
-     waits for an animation, so the panel is where anything can be sent
-     away. */
-  function cfgLeaves(host){
-    cfgHead(host,'when it leaves');
-    var r4=cfgRow(host);
-    /* Two chips matching the ribbon's wording; the pressed one is the
-       current state, with the click it goes on beside them. */
-    var leaving=cfgOn('#anim-out');
-    cfgChip(r4,bic('none'),'Stays',!leaving,
-      'On the slide to the end',
-      function(){if(leaving){cfgPress('#anim-out');animCfgSync();}});
-    cfgChip(r4,bic('exit'),'Disappear',leaving,
-      'Leaves on a click of its own',
-      function(){if(!leaving){cfgPress('#anim-out');animCfgSync();}});
-    if(leaving){
-      var say=$('#anim-out-say');
-      if(say&&say.textContent) cfgNote(host,'Goes '+say.textContent+'.');
+  /* The common effects, the one it has if that is another, and the way to
+     all of them; then which way and how long. `out`: how it leaves. */
+  var CFG_FX=['appear','fade','rise','zoom','slide','wipe','draw'];
+  function cfgEffects(host,out){
+    var row=cfgRow(host,'cfg-fx'),now=fxpNow(out),sel=fxpSel();
+    var list=CFG_FX.concat(now&&now!=='none'&&CFG_FX.indexOf(now)<0
+      ?[now]:[]);
+    function give(t){if(out) animOutSet(t); else animSetType(t);}
+    cfgChip(row,bic('none'),out?'Stays':'From start',now==='none',
+      out?'On the slide to the end':'On the slide from the start',
+      function(){give('none');});
+    /* one that stays has the one word that sends it away */
+    if(out&&now==='none'){
+      cfgChip(row,bic('exit'),'Disappear',false,
+        'Leaves on a click of its own',function(){give('fade');});
+      return;
     }
+    list.forEach(function(t){
+      var f=fxDef(t);
+      if(f&&(t===now||fxpCan(sel,t))) cfgChip(row,fxIcon(t),fxName(t,out),
+        t===now,out?f.bye:f.say,function(){give(t);});
+    });
+    var all=cfgChip(row,bic('grid'),'All effects\u2026',false,
+      'Every effect, played on the object as you point at it',
+      function(){fxpOpen(all,out);});
+    all.id=out?'cfg-fx-out':'cfg-fx-in';
+    fxpHang(all);
+    var l=fxpLead(out);
+    if(!l||!(l.x.s>0)) return;
+    if(l.same&&l.f.d) cfgSelect(host,'Direction',fxpDirs(l.x,out),l.x.d,
+      function(v){fxpKey(out,'dir',v);});
+    cfgRange(host,'Duration',l.x.s,0.1,Math.max(5,Math.ceil(l.x.s)),0.05,
+      function(v){return (+v).toFixed(2).replace(/0$/,'')+' s';},
+      'How long it takes',function(v){fxpKey(out,'dur',v);});
+  }
+  /* How it leaves, and when, for any selected object. The ribbon's
+     Disappear has the same two, and so has the Layers pane. */
+  function cfgLeaves(host){
+    cfgHead(host,'how it leaves');
+    cfgEffects(host,true);
+    var w=fxpWhen(); if(!w.length) return;
+    cfgHead(host,'when it leaves');
+    var row=cfgRow(host);
+    w.forEach(function(q){
+      cfgChip(row,bic(q.ic),q.say,q.on,
+        q.ic==='together'?'One click swaps them':q.ic==='reload'
+          ?'By itself, after what comes before it':'Adds a click at the end',
+        function(){if(!q.on){q.set();fxpDone();}});});
+    if(w[1].on) cfgRange(host,'Wait',w[1].after,0.1,Math.max(10,w[1].after),
+      0.1,animAfterSay,'Seconds after what comes before it',
+      function(v){fxpWhen()[1].set(v);fxpDone();});
   }
   /* the click on which it is the point */
   function cfgFocus(host,a){

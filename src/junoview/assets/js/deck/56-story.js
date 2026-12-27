@@ -153,8 +153,9 @@
       selSet=savedSet;flipSeen=savedSeen;flipTurn=savedTurn;storyPaint=false;
       printAll=savedAll;
     }
-    $$('.an-item,.an-flipstage,.an-part',slideEl).forEach(function(el){
-      clsCut(el,/\b(an-(anim|move)-[a-z]+|fturn(-[a-z]+)?|an-typing)\b/g);
+    fxFinish(slideEl);
+    $$('.an-item,.an-flipstage',slideEl).forEach(function(el){
+      clsCut(el,/\b(an-move-[a-z]+|fturn(-[a-z]+)?)\b/g);
     });
     slideEl.style.zoom=(STORY_THUMB_W/W).toFixed(4);
     var box=document.createElement('div');box.className='story-pic';
@@ -478,7 +479,7 @@
       /* a copy carries its old clicks; here it arrives on this one */
       fresh.forEach(function(i){
         var a=s.annots[i];
-        delete a.out;
+        animStays(a);
         if(a.focus) delete a.focus;
         /* what brings it in comes with it */
         a.paths=(a.paths||[]).filter(function(p){return p&&p.in;});
@@ -564,7 +565,6 @@
     clearTimeout(run.t);
     if(run.ov&&run.ov.parentNode) run.ov.parentNode.removeChild(run.ov);
     document.removeEventListener('keydown',run.key,true);
-    if(typeof typeStop==='function') typeStop();
     $$('#story-strip .story-stop.playing').forEach(function(c){
       c.classList.remove('playing');});
     storyActsSync();
@@ -584,13 +584,12 @@
     paperPaint(el,s);
     var savedMode=mode,savedReveal=revealCount,savedSel=selAnnot,
       savedSet=selSet,savedSeen=flipSeen,savedTurn=flipTurn,
-      savedTail=(typeof cascTail==='number')?cascTail:0,tail=0;
+      savedTail=cascTail,tail=0;
     mode='view';revealCount=k;selAnnot=null;selSet=[];
-    flipSeen={};flipTurn={};
-    if(typeof cascTail==='number') cascTail=0;
+    flipSeen={};flipTurn={};cascTail=0;fxRest=false;
     try{attachAnnots(el,s);}
     finally{
-      if(typeof cascTail==='number'){tail=cascTail;cascTail=savedTail;}
+      tail=cascTail;cascTail=savedTail;
       mode=savedMode;revealCount=savedReveal;selAnnot=savedSel;
       selSet=savedSet;flipSeen=savedSeen;flipTurn=savedTurn;
     }

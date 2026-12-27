@@ -283,8 +283,8 @@ def test_the_exported_page_plays_with_narration():
     exp = lift_fn(js, "exportDeckHtml")
     assert "return htmlNarrTable().then(function(narr){" in exp
     # and whether the show runs by itself
-    assert ("+','+JSON.stringify(narr)\n        +','+(pres.auto&&pres.auto.on"
-            "?1:0)+','") in exp.replace("\r\n", "\n")
+    assert ("JSON.stringify(narr),\n          pres.auto&&pres.auto.on"
+            "?1:0,") in exp.replace("\r\n", "\n")
     assert "or Play with narration to let" in exp
     tbl = lift_fn(js, "htmlNarrTable")
     assert "if(Array.isArray(n.clk)) e.clk=n.clk;" in tbl

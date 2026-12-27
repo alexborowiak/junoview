@@ -1534,6 +1534,12 @@
     return an.filter(function(a){
       return ok(a)&&a.slot&&(!a.want||a.want===kind);})[0]||null;
   }
+  /* what an object that takes an empty panel's place has from it: its slot,
+     its place in the order and how it moves */
+  function panelInto(n,p){
+    ['slot','anim','out','outfx','focus','paths','lid','oid','zk']
+      .forEach(function(k){if(p[k]!=null) n[k]=p[k];});
+  }
   /* Aim the next picture at an empty frame: frame `a` again after a wait
      (a project file being written; found by itself, as its index may have
      moved), or else the selected frame, so a picture pasted while an empty
@@ -3476,14 +3482,14 @@
   /* `priv` is opt-in, so the default is the safe one: a render path added
      later shows nothing private unless it asks for it. */
   /* `rv` draws it at that click (0: as it arrives); left out, it is drawn
-     fully built */
+     fully built. It shows where things stand: nothing on it arrives. */
   function buildSlideNode(i,priv,rv){
     var sl=(pres.slides||[])[i];
     if(!sl) return null;
     var savedMode=mode,savedReveal=revealCount,savedCur=cur;
-    var savedPriv=privCtx;
+    var savedPriv=privCtx,savedRest=fxRest,savedTail=cascTail;
     var savedSel=selAnnot,savedSet=selSet;
-    privCtx=!!priv;
+    privCtx=!!priv;fxRest=true;
     selAnnot=null;selSet=[];   /* what is selected is the editor's */
     mode='view';revealCount=(rv==null?99999:rv);cur=i;
     var host=document.createElement('div');
@@ -3509,6 +3515,7 @@
     try{attachAnnots(el,sl);paintFurniture(el,i);}catch(err){}
     mode=savedMode;revealCount=savedReveal;cur=savedCur;
     privCtx=savedPriv;selAnnot=savedSel;selSet=savedSet;
+    fxRest=savedRest;cascTail=savedTail;
     host.removeChild(el);
     host.remove();
     return el;

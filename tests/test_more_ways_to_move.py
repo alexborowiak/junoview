@@ -8,46 +8,50 @@ and nothing on it in the editor.
 
 from __future__ import annotations
 
+from helpers_js import effects_js, lift_fn, run_json
 from junoview.notebook.deck_schema import ANNOT_COMMON
 
 
 def test_the_effect_table_has_the_three_new_ways_in(out):
-    assert "['slide','Fly in','L'],['turn','Page turn','P']," in out
-    assert "['type','Typewriter','T']];" in out
+    assert "{id:'slide',a:'Fly in',z:'Fly out'," in out
+    assert "{id:'turn',a:'Page turn',z:'Page turn'," in out
+    assert "{id:'type',a:'Typewriter',z:'Backspace'," in out
     # each has a literal icon (the icon contract scans for these)
     for t, ic in (("slide", "flyin"), ("turn", "pageturn"),
                   ("type", "typewriter")):
         assert f"if(t==='{t}') return bic('{ic}');" in out, t
     # the keyframes obey the two rules: individual properties, no `to`
-    assert "@keyframes anIn-slide{from{opacity:0;translate:-60px 0}}" in out
-    assert "@keyframes anIn-turn{from{opacity:.2;scale:.05 1}}" in out
+    assert ("@keyframes anIn-slide{from{opacity:var(--fx-o,0);\n"
+            "  translate:var(--fx-dx,-60px) var(--fx-dy,0px)}}") in out
+    # a page turns on its edge
+    turn = out.split("@keyframes anIn-turn{")[1].split("@keyframes")[0]
+    assert "perspective(" in turn and "rotate" in turn
     # the pane names an effect off the same table, with no list of its own
-    assert "      var w='';SEQ_FX.forEach(function(f){if(f[0]===t) w=f[1];});" in out
+    assert "          :(textBy(a)==='sent'?'sentence'" in out
+    assert ":fxName(fxNow(a).t)" in out
 
 
 def test_the_typewriter_types_in_place_and_puts_every_word_back(out):
-    assert "  function typeInto(el,part){" in out
-    assert "  function typeStop(){" in out
-    # the model is never split: text nodes are emptied and refilled
-    assert "document.createTreeWalker(root,NodeFilter.SHOW_TEXT)" in out
-    assert "    typeRun.nodes.forEach(function(n){n.node.textContent=n.text;});" in out
-    # a pace you can watch (30 a second), bounded at four seconds
-    assert "  var TYPE_TICK=33,TYPE_MAX_MS=4000,TYPE_MIN_MS=1200;" in out
-    assert ("    var per=Math.max(1,Math.ceil(total/(TYPE_MAX_MS/TYPE_TICK))),"
-            "shown=0;") in out
+    kit = lift_fn(out, "fxKit")
+    # the model is never split: the words are cut on the slide's own copy,
+    # and what is still to be typed keeps its place
+    assert "fx-later" in kit and ".fx-later{visibility:hidden;}" in out
+    assert "markDirty" not in kit and "pres." not in kit
+    got = run_json(effects_js() + """
+      function own(a,t){return fxOwn(a,{t:t,d:'',out:0});}
+      var w={k:'text',text:'Southern Hemisphere jet'},
+        l={k:'text',text:new Array(400).join('word ')};
+      console.log(JSON.stringify([
+        fxNow({k:'text',text:'a b',anim:{type:'type'}}).t,
+        fxNow({k:'rect',anim:{type:'type'}}).t,
+        fxNow({k:'image',anim:{type:'type'}}).t,own(w,'type'),
+        own(l,'type')]));""")
     # words only -- on anything else it plays as a fade
-    assert "            atype=(atype==='type'&&ba.k!=='text')?'fade':atype;" in out
-    assert ("            if(atype==='type'&&typeof typeInto==='function'\n"
-            "               &&!(typeof storyPaint!=='undefined'&&storyPaint))\n"
-            "              typeInto(el,(typeof textBy==='function'&&textBy(ba)\n"
-            "                &&(!ba.anim.hl||ba.anim.hl===2))?Math.max(0,firstAt)\n"
-            "                :undefined);") in out
-    # each later bullet types on its own click; whichever piece arrives with
-    # the box types first, not always bullet one
-    assert "              if(jp===sp&&(firstAt<0||j<firstAt)) firstAt=j;" in out
-    assert "                typeInto(el,j);" in out
-    # a stale run is stopped when the element leaves the page
-    assert "      if(!el.isConnected){typeStop();return;}" in out
+    assert got[:3] == ["type", "fade", "fade"]
+    # a pace you can watch, however long the text is
+    assert 0.4 <= got[3] <= 2 and got[4] <= 6
+    # each later bullet types on its own click
+    assert "              fxArrive(el,ba,now,false);" in out
 
 
 def test_motion_keeps_going(out):

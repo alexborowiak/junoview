@@ -114,6 +114,6 @@ def test_apply_to_slides_plays_its_preview(open_deck):
     for _ in range(8):
         pg.wait_for_timeout(200)
         seen |= set(pg.evaluate(
-            "[...document.querySelectorAll('#anr-pv [class*=an-anim-]')]"
+            "[...document.querySelectorAll('#anr-pv *')]"
             ".map(e=>getComputedStyle(e).animationName)"))
     assert any(x.startswith("anIn-") for x in seen), seen

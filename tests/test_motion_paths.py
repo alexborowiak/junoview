@@ -147,6 +147,7 @@ SLIDE = {"annots": [
     {"k": "rect", "out": 4}]}
 LIFT = ("slideBuildSteps", "nextAnimOrder", "timelineOf", "tlFix", "tlMove",
         "timelineWrite", "pieceClaims", "pieceClaimsN", "animOut",
+        "animOutPut",
         "animFocus", "emptySlot")
 PRE = ("var talkNoBuilds=0;function textBy(){return ''}"
        "function presKind(){return ''}var pres={};var FOCUS_FX=[];")
@@ -397,7 +398,8 @@ def test_the_exported_page_carries_the_mover_itself():
     body = JS.split("  function exportDeckHtml(){")[1].split(
         "\n  function ")[0]
     # and after it, for a page with one, what plays a chart's steps (47d)
-    assert "+String(mopMove)+(root.querySelector('[data-jv-c]')" in body
+    assert "String(mopMove)]\n" in body
+    assert "carry('[data-jv-c]',[chartMorph,chartTween])" in body
     # on its own feet, and with nothing that ends a script
     fn = lift_fn(JS, "mopMove")
     assert "</" not in fn

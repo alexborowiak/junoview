@@ -55,7 +55,8 @@ def test_the_slide_numbers_every_click_an_object_has(out):
     assert "  function annotClicks(a,steps,plan){" in out
     # arrives, runs (or a focus), leaves -- each with its own mark
     assert ("    if(f) put(f.at,f.fx==='run'?'\\u25b8':'\\u25ce',") in out
-    assert "    if(o!=null) put(o,'\\u2715','disappears');" in out
+    assert ("    if(o!=null) put(o,'\\u2715','leaves ('+"
+            "fxName(fxNow(a,true).t,true)+')');") in out
 
 
 def test_configure_says_which_clicks_the_object_is_on(out):
@@ -74,7 +75,11 @@ def test_configure_says_which_clicks_the_object_is_on(out):
 def test_the_css():
     css = assets.deck_css()
     assert ".an-item.an-rowhot,.an-arrow-line.an-rowhot{" in css
-    assert "  white-space:nowrap;}\n.deck-stagewrap:has(>#animpane" in css
+    # the numbers are up only while the panel is, and clear of the handle
+    # a selected object has at that corner
+    assert (".deck-stagewrap:has(>#animpane:not([hidden])) .an-buildno"
+            "{display:flex;}") in css
+    assert ".an-item:is(.sel,.grpsel)>.an-buildno{top:-32px;}" in css
     assert ".anim-key{" in css
     assert ".cfg-clicks{" in css
     assert ".anim-cfg .anim-h.cfg-slide{" in css

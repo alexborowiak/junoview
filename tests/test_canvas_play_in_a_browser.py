@@ -41,8 +41,8 @@ _SEEN = (
     "n=row.querySelector('.col-pk-n'),"
     "shown=[...row.children].filter(c=>c.getClientRects().length);"
     "return {vis:bs.filter(b=>getComputedStyle(b).visibility==='visible')"
-    ".map(b=>b.dataset.col),fx:bs.filter(b=>/\\ban-anim-/.test(b.className))"
-    ".map(b=>b.className.match(/an-anim-\\w+/)[0]),"
+    ".map(b=>b.dataset.col),fx:bs.map(b=>getComputedStyle(b).animationName)"
+    ".filter(n=>/^anIn-/.test(n)),"
     "doors:shown.map(c=>{const sp=c.querySelector(':scope>span:not(.ct-short)')"
     ";return (c.classList.contains('col-pk-n')?c.textContent:sp?sp.textContent"
     ":c.textContent).trim()}),"
@@ -119,8 +119,8 @@ def test_play_brings_the_boxes_in_one_at_a_time(app):
     _click(pg, "^Play$")
     pg.wait_for_timeout(80)
     s = pg.evaluate(_SEEN, _COL)
-    # the first box, wearing the deck's own Float up while it comes
-    assert s["vis"] == order[:1] and s["fx"] == ["an-anim-rise"], s
+    # the first box, with the deck's own Float in while it comes
+    assert s["vis"] == order[:1] and s["fx"] == ["anIn-rise"], s
     pg.wait_for_timeout(700)
     s = pg.evaluate(_SEEN, _COL)
     assert s["fx"] == [] and s["playing"], s
@@ -257,8 +257,8 @@ def test_play_options_are_kept_undone_and_reloaded(app):
         "return {focus:document.activeElement.textContent.trim(),scroll:m.scrollHeight"
         "-m.clientHeight,bottom:r.bottom,checked:[...m.querySelectorAll("
         "'[aria-checked=\"true\"]')].map(x=>x.textContent.trim())}}")
-    assert m["focus"] == "Float up" and m["scroll"] <= 0, m
-    assert m["checked"] == ["Float up", "On a click"]
+    assert m["focus"] == "Float in" and m["scroll"] <= 0, m
+    assert m["checked"] == ["Float in", "On a click"]
     pg.evaluate(
         "()=>{const r=[...document.querySelectorAll('.col-pmenu .col-menu-row')];"
         "r.find(x=>x.textContent.trim()==='Fade').click();"
@@ -283,7 +283,7 @@ def test_play_options_are_kept_undone_and_reloaded(app):
     # by itself: it plays on alone
     _click(pg, "^Play$")
     pg.wait_for_timeout(80)
-    assert pg.evaluate(_SEEN, _COL)["fx"] == ["an-anim-fade"]
+    assert pg.evaluate(_SEEN, _COL)["fx"] == ["anIn-fade"]
     pg.wait_for_timeout(4500)
     got = pg.evaluate("n=>SemCollect.play(n,'state')", nm)
     assert got["on"] and got["n"] >= 3, got

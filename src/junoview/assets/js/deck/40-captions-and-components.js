@@ -357,7 +357,8 @@
     size:['curve','bend'],
     turn:['rot','flipH','flipV'],
     crop:['crop','win'],
-    anim:['anim','out','after','motion','mo','focus','paths']};   /* animation */
+    anim:['anim','out','outfx','after','motion','mo','focus',
+      'paths']};                                                /* animation */
   /* the old Text style and Fill and border keys stay broad so an older
      deck keeps its meaning. New links can name the narrower idea. */
   var CMP_FINE_FIELDS={
@@ -548,8 +549,13 @@
         a.anim=deep(src.anim);
         a.anim.order=(ord!=null)?ord:nextOrd();
       } else delete a.anim;
-      if(typeof src.out!=='number') delete a.out;
-      else if(typeof a.out!=='number') a.out=nextOrd();
+      /* the way it leaves is the source's, the click its own */
+      var goes=animOut(a),aft=animOut(src)!=null;
+      animStays(a);
+      if(aft){
+        if(src.outfx) a.outfx=deep(src.outfx);
+        animOutPut(a,goes!=null?goes:nextOrd());
+      }
       /* its paths, each on the click the clone's own was on; a move that
          brings it in is on its entrance's. Those moved together are, in
          each clone, a group of their own. */
@@ -966,12 +972,13 @@
      attached end would point at unrelated objects. The label is not copied
      either, or an equation and its clone would share one name. */
   var CMP_NOT_COPIED=['cmp','ci','cinst','cap','capOf','grp','oid','anim',
-    'paths',                                              /* animation paths */
+    'outfx','focus','paths',
     'fb','fbf','fbm','tie','c1','c2','anch','hide','lid','lnk','lbl'];
   function cmpSeed(src,it){
     var a=src?deep(src.stp?stpBare(src):src):{};
     refStripEq(a,function(){return true;});   /* numbered, unlabelled */
     CMP_NOT_COPIED.forEach(function(p){delete a[p];});
+    if(typeof a.out==='number') delete a.out;
     /* a linked set's members may be different kinds; a clone is the kind
        of the one it was added from */
     a.k=(src&&src.k)||it.k;

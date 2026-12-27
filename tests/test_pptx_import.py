@@ -647,8 +647,8 @@ def _to_pres(spec: dict, name: str = "deck.pptx") -> dict:
     from helpers_js import lift_fn, lift_var
     cmd, env = _engine()
     src = assets.deck_js()
-    from helpers_js import shapes_js
-    pre = (_STUBS + shapes_js() + "\n"
+    from helpers_js import effects_js, shapes_js
+    pre = (_STUBS + shapes_js() + effects_js() + "\n"
            + "\n".join(lift_var(src, v) for v in _VARS) + "\n"
            + "\n".join(lift_fn(src, f) for f in _FNS) + "\n")
     script = pre + ("const spec=" + json.dumps(spec) + ";\nvar lost=[];\n"

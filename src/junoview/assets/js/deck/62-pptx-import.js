@@ -467,7 +467,8 @@
     /* builds: the click each shape arrives on, exactly as PowerPoint had
        it, and the click it leaves on (`out`) */
     if(it.animStep!=null){
-      a.anim={type:it.animType||'fade',order:it.animStep};
+      a.anim=fxRead(a,{type:'fade',order:it.animStep},it.animType,
+        it.animDir,it.animDur);
       if(it.animBy==='para'&&a.k==='text') a.anim.by='para';
       if(it.after) a.anim.after=animAfterSec(it.after);
       /* Animate text by word or by letter */
@@ -479,7 +480,12 @@
     }
     /* (a walkthrough's code leaves with its steps' boxes in a .pptx: the
        code box has the steps) */
-    if(it.outStep!=null&&!(a.k==='code'&&a.walk)) a.out=it.outStep;
+    if(it.outStep!=null&&!(a.k==='code'&&a.walk)){
+      var ox=fxRead(a,{},it.outType,it.outDir,it.outDur,true);
+      if(it.outAfter) ox.after=animAfterSec(it.outAfter);
+      if(ox.type!=='fade'||ox.dur||ox.after) a.outfx=ox;
+      animOutPut(a,it.outStep);
+    }
     /* the paths it moves along */
     if(it.paths){var mops=mopFromList(it.paths);if(mops.length) a.paths=mops;}
     return a;
@@ -547,7 +553,7 @@
         var props={},rel;
         Object.keys(a).forEach(function(k){
           if(k==='x'||k==='y'||k==='w'||k==='h'||k==='x1'||k==='y1'
-             ||k==='x2'||k==='y2'||k==='anim'||k==='out'
+             ||k==='x2'||k==='y2'||k==='anim'||k==='out'||k==='outfx'
              ||k==='paths') return;
           props[k]=a[k];
         });

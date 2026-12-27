@@ -202,8 +202,7 @@
       var k=Math.min(p.w/a.w,p.h/a.h),pp=anchorPos(p,p.w,p.h);
       a.w*=k;a.h*=k;
       a.x=pp.x+(p.w-a.w)/2;a.y=pp.y+(p.h-a.h)/2;
-      ['slot','anim','out','focus','paths','lid','oid','zk']
-        .forEach(function(n){if(p[n]!=null) a[n]=p[n];});
+      panelInto(a,p);
       s.annots[at]=a;
     } else s.annots.push(a);
     markDirty();
@@ -444,8 +443,9 @@
       var z=mmdSize(r,s),ap=anchorPos(a,a.w,0),n={k:'image',
         x:Math.max(0,Math.min(ap.x,100-z.w)),y:Math.max(0,Math.min(ap.y,100-z.h)),
         w:z.w,h:z.h,lockar:1};
-      ['oid','grp','anim','out','rot','op','motion','mo'].forEach(function(k){
+      ['oid','grp','anim','rot','op','motion','mo'].forEach(function(k){
         if(a[k]!=null) n[k]=a[k];});
+      animOutTake(n,a);
       mmdPut(n,r,text);
       s.annots[at]=n;
       markDirty();renderSlide();

@@ -1967,8 +1967,8 @@
      its identity) and nothing of what made it words: a stale fill, list or
      style would fight the look just asked for. */
   var CB_KEEP=['x','y','anch','rot','op','oid','grp','name','hide','priv','hoh',
-    'anim','out','tie','link','motion','mo','shadow','lock','lkLock',
-    'paths'];
+    'anim','out','outfx','focus','tie','link','motion','mo','shadow','lock',
+    'lkLock','paths'];
   function cbBecome(a,src,lang){
     var b=cbMake(src,lang);
     Object.keys(a).forEach(function(k){
@@ -1976,6 +1976,7 @@
     a.k='code';a.text=b.text;a.lang=b.lang;
     if(b.cth) a.cth=b.cth;
     a.w=b.w;
+    if(typeof a.out==='number') animOutPut(a,a.out);
     return a;
   }
   /* notesHtml escapes a note before it parses one (esc(), the DOM's

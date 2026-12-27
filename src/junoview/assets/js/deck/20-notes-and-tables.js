@@ -6827,7 +6827,7 @@
     var out=animOut(a),focus=animFocus(a);
     var exitStep=out==null?null:steps.map[out];
     var focusStep=focus?steps.map[focus.at]:null;
-    return JSON.stringify([a.anim||null,a.out,a.focus,a.paths,
+    return JSON.stringify([a.anim||null,a.out,a.outfx,a.focus,a.paths,
       mode==='edit'&&a.paths?annotClicks(a,steps,plan):null,   /* its badge */
       a.motion,a.mo,a.fanim,
       st,sp,cursor==null?null:(sp==null||sp<cursor),pieces,
@@ -6913,7 +6913,7 @@
     var paths=typeof animPaths==='function'?animPaths(a):[],
       by=paths.filter(function(q){return q.p.in;})[0];
     if(a.anim) put(a.anim.order||0,'',by?'comes in ('+mopName(by.p)+')'
-      :'arrives ('+(a.anim.type||'fade')+')');
+      :'arrives ('+fxName(fxNow(a).t)+')');
     var f=animFocus(a);
     if(f) put(f.at,f.fx==='run'?'\u25b8':'\u25ce',
       f.fx==='run'?'the code runs'
@@ -6923,7 +6923,7 @@
       if(q!==by) put(q.p.at,'\u2192',q.p.k==='code'
         ?'moves ('+mopName(q.p)+')':'moves along its path');});
     var o=animOut(a);
-    if(o!=null) put(o,'\u2715','disappears');
+    if(o!=null) put(o,'\u2715','leaves ('+fxName(fxNow(a,true).t,true)+')');
     return out.sort(function(x,y){return x.n-y.n;});
   }
   /* One measure of the page per render. Every text size and stroke weight
@@ -8157,9 +8157,11 @@
         if(raw==='t'||raw==='s') return;
         var bi=+raw,ba=(s.annots||[])[bi];
         if(!ba) return;
-        /* the fade out, on the one stop it goes */
-        if(mode==='view'&&animGoing(s,ba))
-          el.classList.add('an-anim-out');
+        /* its way out, on the one stop it goes */
+        if(mode==='view'&&animGoing(s,ba)){
+          if(typeof fxOut==='function') fxOut(el,ba);
+          else el.classList.add('an-anim-out');
+        }
         /* the click on which it is the point */
         if(mode==='view'&&typeof animFocusing==='function'
            &&animFocusing(s,ba)&&typeof focusPaint==='function')
@@ -8217,11 +8219,7 @@
              come one per stop after it, read off the same cursor everything
              else uses. `visibility`, not `display`, so nothing reflows
              underneath the words. */
-          /* the words that arrive now flow in, a word (or a letter) at a
-             time, never on a Story picture, which is a still */
-          var cascNow=[];
-          var casc=typeof cascOf==='function'&&!!cascOf(ba)
-            &&!(typeof storyPaint!=='undefined'&&storyPaint);
+          var now=[];            /* the pieces that arrive on this click */
           if(typeof textBy==='function'&&textBy(ba)){
             /* piece j lives on build step st+j, so it is showing exactly when
                its own stop has been taken, read off the same plan everything
@@ -8249,7 +8247,6 @@
                 String((ba.anim.hlsize>0?ba.anim.hlsize:104)/100));
             }
             var vpst=pieceSteps(steps,ba);
-            var firstAt=-1;   /* the piece that arrives with the box */
             $$('[data-part]',el).forEach(function(pe){
               var j=+pe.getAttribute('data-part');
               var jb=vpst[j]; if(jb==null) jb=st+j;
@@ -8257,8 +8254,7 @@
               if(jp==null) jp=jb;
               var wait=(mode==='view'&&jp>=revealCount);
               pe.style.visibility=(wait&&(!hl||hlIn))?'hidden':'';
-              if(casc&&jp===revealCount-1&&pe.style.visibility!=='hidden')
-                cascNow.push(pe);
+              if((!hl||hlIn)&&jp===revealCount-1&&!wait) now.push(pe);
               /* a paragraph (or item) whose first words are still to come
                  holds its marker back with them (deck.css, .an-mk-wait); a
                  dot on its own in front of nothing reads as a fault. The
@@ -8277,17 +8273,10 @@
                 pe.classList.toggle('an-hl-wait',wait);
                 pe.classList.toggle('an-hl-rest',jp!==revealCount-1);
               }
-              /* a typewriter box types each bullet on its own click, not the
-                 whole box on the first */
-              if(jp===sp&&(firstAt<0||j<firstAt)) firstAt=j;
-              if((!hl||hlIn)&&mode==='view'&&jp!==sp&&jp===revealCount-1
-                 &&ba.anim.type==='type'&&typeof typeInto==='function'
-                 &&!(typeof storyPaint!=='undefined'&&storyPaint))
-                typeInto(el,j);
             });
-            /* a later bullet flows in on its own click */
-            if(casc&&cascNow.length&&sp!==revealCount-1)
-              cascPaint(el,ba,cascNow,ba.anim.type||'fade');
+            /* a later bullet has the box's entrance on its own click */
+            if(now.length&&sp!==revealCount-1&&typeof fxArrive==='function')
+              fxArrive(el,ba,now,false);
           }
           /* a figure in panels: cover k lifts on build step st+k, read off
              the same plan as a text piece */
@@ -8299,31 +8288,8 @@
             &&typeof textBy==='function'&&!!textBy(ba);
           if(allThere){}
           else if(sp>=revealCount) el.classList.add('an-prebuild');
-          else if(sp===revealCount-1){
-            var atype=ba.anim.type||'fade';
-            /* "appear" is instant (no keyframe); rise/zoom animate transform,
-               which would fight a rotation and snap — a rotated item fades */
-            /* there is no rotated-item swap: the keyframes animate
-               `translate` and `scale`, which compose with the inline
-               rotate(), rather than the `transform` shorthand, which would
-               replace it */
-            /* the typewriter is for words; anything else fades */
-            atype=(atype==='type'&&ba.k!=='text')?'fade':atype;
-            /* its words flow in instead of the box */
-            if(casc) cascPaint(el,ba,(typeof textBy==='function'
-              &&textBy(ba))?cascNow:null,atype);
-            else if(atype!=='appear') el.classList.add('an-anim-'+atype);
-            /* how long it takes, when it says (motionPaint folds the same
-               number into a movement's shorthand) */
-            var adur=+ba.anim.dur;
-            if(atype!=='appear'&&adur>0&&!casc)
-              el.style.animationDuration=Math.min(10,adur)+'s';
-            if(atype==='type'&&typeof typeInto==='function'
-               &&!(typeof storyPaint!=='undefined'&&storyPaint))
-              typeInto(el,(typeof textBy==='function'&&textBy(ba)
-                &&(!ba.anim.hl||ba.anim.hl===2))?Math.max(0,firstAt)
-                :undefined);
-          }
+          else if(sp===revealCount-1&&typeof fxArrive==='function')
+            fxArrive(el,ba,now,true);   /* its way in (48a) */
         }
       });
     }

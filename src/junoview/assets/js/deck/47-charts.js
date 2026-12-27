@@ -1211,8 +1211,9 @@
     /* in an empty panel's place, it keeps the panel's slot and motion */
     var at=o.into?s.annots.indexOf(o.into):-1;
     if(at>=0){
-      ['x','y','w','h','slot','anim','out','focus','paths','lid','oid','zk']
-        .forEach(function(k){if(o.into[k]!=null) a[k]=o.into[k];});
+      ['x','y','w','h'].forEach(function(k){
+        if(o.into[k]!=null) a[k]=o.into[k];});
+      panelInto(a,o.into);
       s.annots[at]=a;
     } else s.annots.push(a);
     markDirty();refresh();

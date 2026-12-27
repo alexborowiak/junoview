@@ -31,13 +31,11 @@
      scrolls and zooms, and what is in a box that has come still answers
      (a figure's hover, Show code).
 
-     The entrance is the deck's. A box coming in wears the deck's own
-     entrance class for its length (an-anim-fade, -rise, -zoom, -slide,
-     -turn: deck.css, on every page), named as the effect gallery names
-     them (SEQ_FX, fxIcon) and timed by the table the movements read
-     (MO_IN). Appear is no animation. Reduced motion is the deck's answer
-     too (motionOK): no entrance (deck.css's guard cuts the class as
-     well) and the view jumps instead of gliding.
+     The entrance is the deck's: one of its list (48a), with that list's
+     name, icon and length, put on the box as it is put on an object
+     (fxDress, fxCss; the keyframes are in deck.css, on every page). Appear
+     is no animation. Reduced motion is the deck's answer too (motionOK):
+     no entrance, and the view jumps instead of gliding.
 
      Follow travels to each box as it comes, through the one way anything
      shows an item (colBringIntoView, SemCollect.show): the box goes to
@@ -145,7 +143,7 @@
     return left;
   }
   /* ...and the canvas wears it: col-left, whose fade is the deck's own
-     exit (app.css, an-out from deck.css) */
+     fade, going (app.css) */
   function colPlayLeave(cv,seq){
     var outs={};
     cv.model.items.forEach(function(it){if(it.out) outs[it.id]=1;});
@@ -320,10 +318,10 @@
     d.v=v;v.addEventListener('scrollend',d.go);
     d.t=setTimeout(d.go,1000);
   }
-  /* the deck's entrance on box `g`, for its length: how many seconds.
-     Typewriter types a text box's or a note's words, as the deck types a
-     text box's (typeInto); on anything else it is a fade, as in the deck.
-     The item's movement starts once it is in (colPlayMove). */
+  /* the deck's entrance on box `g`: how many seconds it takes. Typewriter
+     types a text box's or a note's words, as the deck types a text box's;
+     on anything else it is a fade, as in the deck. The item's movement
+     starts once it is in (colPlayMove). */
   function colPlayFx(g,fx,it){
     colPlayUnfx(g);
     if(fx==='type'){
@@ -332,44 +330,41 @@
       if(face&&motionOK()) return colPlayType(g,face,it);
       fx='fade';
     }
-    var e=MO_IN[fx]; if(!e) return 0;   /* Appear: there at once */
-    var c='an-anim-'+fx;
-    g.classList.add(c);g.__jvPlayFx=c;
+    var f=fxDef(fx),x={t:fx,d:f&&f.d?f.d[0]:'',s:f&&f.s||0,out:0};
+    if(!x.s) return 0;                /* Appear: there at once */
+    fxDress(g,null,x);
+    g.style.animation=fxCss(x);g.__jvPlayFx=x;
     function off(ev){
       if(ev&&ev.target!==g) return;   /* a card's own animation ending */
       g.removeEventListener('animationend',off);
-      if(g.__jvPlayFx===c){colPlayUnfx(g);colPlayMove(g,it);}
+      if(g.__jvPlayFx===x){colPlayUnfx(g);colPlayMove(g,it);}
     }
     g.addEventListener('animationend',off);
-    setTimeout(off,e[1]*1000+150);
-    return e[1];
+    setTimeout(off,x.s*1000+150);
+    return x.s;
   }
   function colPlayUnfx(g){
     if(g.__jvTypeT){
       /* typing let go: its words whole, its height its own again */
       clearTimeout(g.__jvTypeT);g.__jvTypeT=0;
-      if(typeRun&&g.contains(typeRun.el)) typeStop();
+      fxStop(g);
       colHoldOff(g);
     }
     if(!g.__jvPlayFx) return;
-    g.classList.remove(g.__jvPlayFx);g.__jvPlayFx=null;
+    fxShed(g);g.__jvPlayFx=null;
   }
   /* the words typed out in place. The box keeps the height it has while
      its words go and come back (held, as a dragged box's place is: no
      style of its own written, so nothing is owed a measuring) -- nothing
-     moves. How long the deck's own typing takes (TYPE_MAX_MS and the
-     rest), in seconds */
+     moves. As long as the deck's own typing takes (fxOwn), in seconds */
   function colPlayType(g,face,it){
-    var n=(face.textContent||'').length;
-    if(!n) return 0;
+    var x={t:'type',d:'',out:0};
+    x.s=fxOwn({k:'text',text:face.textContent||''},x);
     colHold(g,{minHeight:g.offsetHeight+'px'});
-    typeInto(face);
-    var per=Math.max(1,Math.ceil(n/(TYPE_MAX_MS/TYPE_TICK)));
-    var tick=Math.max(TYPE_TICK,Math.min(70,Math.round(TYPE_MIN_MS/n)));
-    var ms=Math.ceil(n/per)*tick;
+    if(!fxer().play(face,{t:x.t,s:x.s,key:g})){colHoldOff(g);return 0;}
     g.__jvTypeT=setTimeout(function(){
-      g.__jvTypeT=0;colHoldOff(g);colPlayMove(g,it);},ms+120);
-    return ms/1000;
+      g.__jvTypeT=0;colHoldOff(g);colPlayMove(g,it);},x.s*1000+120);
+    return x.s;
   }
   /* a box's own movement, the deck's (an-move-*, deck.css; its
      reduced-motion guard holds here too), for as long as it is in while
@@ -606,8 +601,7 @@
     var fxs=document.createElement('div');fxs.className='col-pm-fx';
     m.appendChild(fxs);
     colPlayFxs().forEach(function(fx){
-      var w=fx;SEQ_FX.forEach(function(f){if(f[0]===fx) w=f[1];});
-      row(fxIcon(fx),w,'menuitemradio',function(o){return o.fx===fx;},
+      row(fxIcon(fx),fxName(fx),'menuitemradio',function(o){return o.fx===fx;},
         function(md){colPlaySet(md,'fx',fx);},fxs);
     });
     head('The next box');

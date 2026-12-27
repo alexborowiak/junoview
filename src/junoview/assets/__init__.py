@@ -133,6 +133,7 @@ DECK_PARTS = (
     "47j-ways", "47k-ways-chart", "47l-ways-item", "47m-ways-pick",
     "47n-steps-box",
     "48-animation",
+    "48a-effects", "48a2-effects-kit", "48a3-effects-pick",
     "48b-motion",
     "48c-anim-rule",
     "48d-advance",

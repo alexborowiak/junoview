@@ -22,7 +22,9 @@ JS = assets.load("js/deck/60-saving-and-export.js")
 
 def test_the_losses_name_every_animation_the_writer_drops():
     body = JS.split("  function pptxLosses(")[1].split("\n  function ")[0]
-    for words in ("Fly in animation", "Page turn animation", "Typewriter animation",
+    # an effect PowerPoint has no twin of is named with what it gets instead
+    assert "var q=on?fxPptx(a,!!out):null;" in body
+    for words in ("as the nearest PowerPoint has (",
                   "looping motion", "focus effect",
                   "the words are there from the start, without the "
                   "highlight", "bullet by bullet, without the highlight"):
@@ -52,5 +54,5 @@ def test_a_bullet_build_is_powerpoints_paragraph_build():
     assert 'build="p"' in xml
     # one click a paragraph, then the shape: four clicks in all
     for p in range(3):
-        assert f'<p:pRange st="{p}" end="{p}"/>' in xml, p
+        assert f'<p:pRg st="{p}" end="{p}"/>' in xml, p
     assert xml.count('nodeType="clickEffect"') == 4

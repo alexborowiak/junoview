@@ -935,7 +935,9 @@
       /* every mode: playback letterboxes to the page too. `true`: the
          furniture is painted below, after the annots */
       applyZoom(true);
+      if(typeof fxStage==='function') fxStage();
       attachAnnots(slideEl,s);
+      if(typeof fxStage==='function') fxRest=false;
       /* the layer marks only selAnnot as it builds; the rest of a
          surviving selection (its other members, a group's frame, the
          small-item handles) is paintSel's. The deferred re-fit that used
@@ -1529,6 +1531,8 @@
     (s.annots||[]).forEach(function(a){
       if(!a||a.hide) return;
       if(a.anim&&steps.map[a.anim.order||0]===b) see(a.anim.after);
+      if(a.outfx&&animOut(a)!=null&&steps.map[animOut(a)]===b)
+        see(a.outfx.after);
       if(typeof animPaths==='function') animPaths(a).forEach(function(o){
         if(steps.map[o.p.at]===b) see(o.p.after);});
     });
@@ -2026,6 +2030,7 @@
         if(Array.isArray(a.anim.parts)) a.anim.parts=a.anim.parts.map(to);
       }
       if(typeof a.out==='number') a.out=to(a.out);
+      if(a.outfx&&a.outfx.at!=null) a.outfx.at=to(a.outfx.at);
       if(a.focus&&typeof a.focus==='object') a.focus.at=to(a.focus.at);
       if(Array.isArray(a.pgAt)) a.pgAt=a.pgAt.map(to);
       if(Array.isArray(a.paths)) a.paths.forEach(function(p){
@@ -2217,7 +2222,7 @@
           a.anim.order=r.inn;delete a.anim.parts;
         }
       }
-      if(r.out!=null) a.out=r.out;
+      if(r.out!=null) animOutPut(a,r.out);
       if(r.focus!=null&&a.focus) a.focus.at=r.focus;
       if(r.path&&Array.isArray(a.paths)) Object.keys(r.path)
         .forEach(function(j){if(a.paths[j]) a.paths[j].at=r.path[j];});
@@ -2321,8 +2326,9 @@
       +(spare?(' \u2014 '+spare+' still free'):''));
   }
   /* ---- Leaving ----
-     `a.anim.out` is a build order: the click on which this object goes away
-     again. Absent means it stays.
+     `a.out` is a build order: the click on which this object goes away
+     again. Absent means it stays. A code box's `out` is what its last run
+     printed, so its click is with how it leaves, in `a.outfx.at`.
 
      It lets one picture replace another: A goes on the click B arrives, and
      the Layers pane says so on both rows. It is an order, not a stop,
@@ -2330,7 +2336,7 @@
      swap that drifted apart would be worse than none. */
   function animOut(a){
     if(!a) return null;
-    var o=a.out;
+    var o=a.k==='code'&&a.outfx&&a.outfx.at!=null?a.outfx.at:a.out;
     if(typeof o!=='number'||!isFinite(o)||o<0) return null;
     /* A peer of `anim`, not part of it. The commonest swap is "this
        picture is simply there, and that one replaces it on the first
@@ -2341,6 +2347,11 @@
        same click: nobody would ever see it. */
     if(a.anim&&o<=(a.anim.order||0)) return null;
     return o|0;
+  }
+  function animOutPut(a,at){
+    if(a.k!=='code'){a.out=at;return;}
+    if(typeof a.out==='number') delete a.out;
+    (a.outfx||(a.outfx={type:'fade'})).at=at;
   }
   /* has this object's exit been reached? Editing and export are every
      moment at once, so neither is a moment this can be asked about --

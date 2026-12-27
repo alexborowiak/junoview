@@ -72,7 +72,7 @@
   /* How a canvas plays: its boxes coming in one at a time, in the reading
      order (PLAYING the canvas, 64c-canvas-play.js). Only what is not the
      default is kept, as a movement's numbers are (moWrite): `fx` the
-     deck's own entrance (absent: rise, Float up), `st` 'after' for one box
+     deck's own entrance (absent: rise, Float in), `st` 'after' for one box
      after another by itself (absent: a click each), `w` the seconds
      between them by itself (0.2-20, a tenth; absent: 1.5), `follow` 1 for
      the view to travel to each box as it comes. presentations.py

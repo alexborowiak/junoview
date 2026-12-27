@@ -4765,7 +4765,8 @@
       /* (the slide's own place, its number and its master's furniture) */
       function fill(){fillPrintPage(page,s,ent.i,pageOf(s));}
       /* a page of a lecture is the slide as it stood, with its ink */
-      if(ent.lec){lecPaint(ent,fill);lecInkOn(page,ent.ink);}
+      if(ent.lec){
+        lecPaint(ent,fill);fxFinish(page);lecInkOn(page,ent.ink);}
       else fill();
       page.setAttribute('data-jv-s',ent.i);
       if(isLogbook()) lbLinksOut(page,s);
@@ -5346,7 +5347,8 @@
   /* ---- A page for each click ----
      A slide with builds prints once before its first click and once after
      each, in its own place. The page that was already there is its last
-     step. A slide with no builds prints once, and a flip book's frames,
+     step, painted again where something has moved or gone by then. A slide
+     with no builds prints once, and a flip book's frames,
      already a page each, are left as they are. */
   function printStepsInline(root,ents,mixed){
     var pages=[].slice.call(root.querySelectorAll(':scope>.print-page'));
@@ -5366,20 +5368,29 @@
         /* a walkthrough's last step has a page of its own, because the
            page that was there has the code whole */
         var to=n+(cwOnSlide(s)?1:0);
-        for(var k=0;k<to;k++){
+        function still(page,k){
           revealCount=k;flipSeen={};flipTurn={};storyPaint=true;
+          fillPrintPage(page,s,ent.i,pageOf(s));
+          fxFinish(page);
+          storyPaint=false;
+        }
+        for(var k=0;k<to;k++){
           var page=document.createElement('div');
           page.className='print-page jv-step';
           if(mixed) page.dataset.page=pageOf(s).id;
           root.insertBefore(page,pg);
-          fillPrintPage(page,s,ent.i,pageOf(s));
+          still(page,k);
           page.setAttribute('data-jv-s',ent.i);
           page.setAttribute('data-jv-k',k);
-          storyPaint=false;added++;
+          added++;
         }
         pg.setAttribute('data-jv-k',n);
-        /* the last of them has what moved where it ends */
-        if(typeof mopAny==='function'&&mopAny(s)
+        /* the last of them is without what has gone, and has what moved where
+           it ends */
+        if(to===n&&(s.annots||[]).some(function(a){
+          return a&&!a.hide&&animOut(a)!=null;})){
+          pg.innerHTML='';still(pg,n);
+        } else if(typeof mopAny==='function'&&mopAny(s)
           ||typeof flmClicks==='function'&&(s.annots||[]).some(flmClicks)){
           pg.innerHTML='';
           printAll=saved.all;mopWhole=flmWhole=true;
@@ -5435,9 +5446,10 @@
       });
     }
     var saved={reveal:revealCount,all:printAll,force:flipForce,
-      seen:flipSeen,turn:flipTurn,nb:talkNoBuilds,story:storyPaint,cur:cur};
+      seen:flipSeen,turn:flipTurn,nb:talkNoBuilds,story:storyPaint,cur:cur,
+      rest:fxRest,tail:cascTail};
     try{
-      talkNoBuilds=0;
+      talkNoBuilds=0;fxRest=false;fxFrames=true;
       ents.forEach(function(ent,pi){
         if(done[ent.i]) return;
         done[ent.i]=1;
@@ -5452,12 +5464,14 @@
           return;
         }
         for(var k=0;k<=n;k++){
-          revealCount=k;flipSeen={};flipTurn={};storyPaint=true;
+          revealCount=k;flipSeen={};flipTurn={};storyPaint=true;cascTail=0;
           var page=document.createElement('div');
           page.className='print-page jv-frame';
           if(mixed) page.dataset.page=pageOf(s).id;
           box.appendChild(page);
           fillPrintPage(page,s,ent.i,pageOf(s));
+          /* how long what arrives or leaves on this click takes, seconds */
+          if(cascTail>0) page.setAttribute('data-jv-l',+cascTail.toFixed(2));
           page.setAttribute('data-jv-f',order++);
           page.setAttribute('data-jv-s',ent.i);
           page.setAttribute('data-jv-k',k);
@@ -5475,6 +5489,7 @@
       revealCount=saved.reveal;printAll=saved.all;flipForce=saved.force;
       flipSeen=saved.seen;flipTurn=saved.turn;talkNoBuilds=saved.nb;
       storyPaint=saved.story;cur=saved.cur;
+      fxRest=saved.rest;fxFrames=false;cascTail=saved.tail;
     }
     return order;
   }
@@ -5550,8 +5565,13 @@
      KIT, SHOW and FRAME are the app's filmKit, filmShow and filmFrame. One
      plays in the show as its frames say, and on the page, straight through,
      from when it is first scrolled to. */
+  /* What arrives or leaves on a click plays when the show goes on to that
+     click, and only then: on a slide that is gone back to, or with motion
+     turned down, it is simply there, or gone (FINISH, fxFinish). What a
+     stylesheet cannot draw is marked on the frames (data-fx), and FX is the
+     app's fxKit, there when some is. */
   function htmlPlayer(W,IMGS,NARR,LOOP,DRAW,XFER,MOVE,MORPH,TWEEN,ITEM,
-      ITWEEN,FILMS,KIT,SHOW,FRAME){
+      ITWEEN,FILMS,KIT,SHOW,FRAME,FINISH,FX){
     var d=W.document;
     NARR=NARR||{};
     [].forEach.call(d.querySelectorAll('[data-jv-img]'),function(im){
@@ -5728,6 +5748,17 @@
       [].forEach.call(d.querySelectorAll('#print-root>.print-page'),
         function(p){if(p.querySelector('[data-jv-d]')) io.observe(p);});
     }
+    var fx=FX&&FX();
+    function stepOn(a,b){
+      function k(f){return +f.getAttribute('data-jv-k')||0;}
+      return a.getAttribute('data-jv-s')===b.getAttribute('data-jv-s')
+        &&k(b)-k(a)===1;
+    }
+    function effects(box,f,on){
+      if(!on||calm()){FINISH(box);return;}
+      wait=Math.max(wait,(+f.getAttribute('data-jv-l')||0)*1000);
+      if(fx) [].forEach.call(box.querySelectorAll('[data-fx]'),fx.go);
+    }
     var going=[],turning=[],wait=0;
     function long(m){return m.n?m.w+m.d*m.n*(m.b?2:1):Infinity;}
     function glide(box,from,to){
@@ -5846,6 +5877,7 @@
       stage.insertBefore(box,was);fit();
       glide(box,was?from:null,frames[at]);
       filmsPlay(box);
+      effects(box,frames[at],!!was&&stepOn(from,frames[at]));
       var how=was?arrives(from,frames[at]):'';
       if(how) cross(was,box,how);
       else if(was) was.remove();
@@ -6184,6 +6216,11 @@
       if(board) $$('[data-jv-f]',root).forEach(function(f){
         f.removeAttribute('data-jv-f');});
       var films=!!root.querySelector('[data-jv-d]');
+      /* the app's own functions, for a page that has something for them */
+      function carry(sel,fns){
+        var on=!!root.querySelector(sel);
+        return fns.map(function(f){return on?String(f):'null';});
+      }
       var boardJs=board?'<scr'+'ipt>('+String(htmlBoard)+')(window,'
         +JSON.stringify(sbStart())+');</scr'+'ipt>':'';
       var nav='<scr'+'ipt>document.addEventListener("keydown",'
@@ -6228,19 +6265,14 @@
         +nav+root.outerHTML
         /* the pictures back in, and the player */
         +'<scr'+'ipt>('+String(htmlPlayer)+')(window,'
-        +JSON.stringify(pics).replace(/</g,'\\u003c')+','+JSON.stringify(narr)
-        +','+(pres.auto&&pres.auto.on?1:0)+','+String(transDraw)+','
-        +JSON.stringify(xfk?xfk+' '+transDefMs(xfk):'')+','
-        +String(mopMove)+(root.querySelector('[data-jv-c]')
-          ?','+String(chartMorph)+','+String(chartTween)
-          :root.querySelector('[data-jv-m]')?',null,null':'')
-        +(root.querySelector('[data-jv-m]')
-          ?','+String(itemMorph)+','+String(itemTween):'')
-        +(films?(root.querySelector('[data-jv-m]')?''
-            :root.querySelector('[data-jv-c]')?',null,null'
-            :',null,null,null,null')
-          +','+JSON.stringify(flmOut).replace(/</g,'\\u003c')+','
-          +[filmKit,filmShow,filmFrame].map(String).join(','):'')
+        +[JSON.stringify(pics).replace(/</g,'\\u003c'),JSON.stringify(narr),
+          pres.auto&&pres.auto.on?1:0,String(transDraw),
+          JSON.stringify(xfk?xfk+' '+transDefMs(xfk):''),String(mopMove)]
+          .concat(carry('[data-jv-c]',[chartMorph,chartTween]),
+            carry('[data-jv-m]',[itemMorph,itemTween]),
+            films?JSON.stringify(flmOut).replace(/</g,'\\u003c'):'null',
+            carry('[data-jv-d]',[filmKit,filmShow,filmFrame]),
+            String(fxFinish),carry('[data-fx]',[fxKit])).join(',')
         +');</scr'+'ipt>'+boardJs+fitJs
         /* The deck rides inside. Without it a standalone page is pictures
            of slides and cannot be opened for editing again. It is the same
@@ -7148,8 +7180,8 @@
         note.cam=(note.cam||0)+1;
       } else if(a.k==='cell') pptxCellItems(a,box,items,note,ink,s);
       /* Build timing and click actions ride on whatever the branch above
-         pushed for this annot. rise and zoom have no honest entrance twin,
-         so they leave as fades, counted in the export dialog. A link to a
+         pushed for this annot, each effect as PowerPoint's own (fxPptx) or
+         the nearest it has, which the export dialog says. A link to a
          slide leaves as the deck index here, and the builder maps it to the
          output page, because a flip book explodes one slide into several. */
       /* A series tie leaves as a real build: the words arrive on the click
@@ -7193,6 +7225,13 @@
         if(gstep!=null&&items[pq].cwOut==null){
           items[pq].exitStep=gstep;
           items[pq].exitStop=!xtied&&bstop[gstep]!=null?bstop[gstep]:gstep;
+          var goes=fxPptx(a,true);
+          items[pq].exitType=goes.t;items[pq].exitDir=goes.d;
+          items[pq].exitDur=goes.s;
+          if(goes.casc&&items[pq].t==='text'){
+            items[pq].exitCasc=goes.casc;items[pq].exitFor=goes.over;}
+          if(a.outfx&&a.outfx.after)
+            items[pq].exitAfter=animAfterSec(a.outfx.after);
         }
         if(xtied) items[pq].tied=1;
         pptxPicItem(a,items[pq],note);
@@ -7212,8 +7251,12 @@
            stays behind. */
         var hlOnly=a.anim&&a.k==='text'&&a.anim.hl===1;
         if(a.anim&&!hlOnly){
+          var comes=fxPptx(a);
           items[pq].animStep=bsteps[a.anim.order||0];
-          items[pq].animType=a.anim.type||'fade';
+          items[pq].animType=comes.t;
+          if(comes.d) items[pq].animDir=comes.d;
+          if(comes.casc&&items[pq].t==='text'){
+            items[pq].casc=comes.casc;items[pq].cascFor=comes.over;}
           /* the stop it arrives on. A paragraph build's stops are read from
              here per paragraph (narrPptxTimes). */
           var bst=items[pq].animStep;
@@ -7232,8 +7275,10 @@
           if(a.anim.after) items[pq].after=animAfterSec(a.anim.after);
           /* words that flow in: PowerPoint's Animate text */
           if(cascOf(a)){items[pq].casc=cascOf(a);items[pq].cascGap=cascGap(a);}
-          /* and its length, which PowerPoint calls the duration */
-          if(+a.anim.dur>0) items[pq].animDur=Math.min(10,+a.anim.dur);
+          /* and its length, which PowerPoint calls the duration. A plain
+             fade that names none has PowerPoint's own. */
+          if(comes.t!=='appear'&&(comes.t!=='fade'||+a.anim.dur>0||comes.like))
+            items[pq].animDur=comes.s;
         }
         /* and the paths it moves along */
         var mops=mopPptxList(a,bsteps,bstop);
@@ -7743,25 +7788,22 @@
       +(note.steps===1?'':'s')+' (one chart replaces another, all at once)');
     if(note.turns) lost.push(note.turns+' equation or shape step'
       +(note.turns===1?'':'s')+' (one replaces another, all at once)');
-    /* builds travel; what is still approximate is the entrance on the two
-       effects PowerPoint spells differently */
-    var soft=0;
-    (pres.slides||[]).forEach(function(sl){
-      (sl.annots||[]).forEach(function(a){
-        if(a&&a.anim&&(a.anim.type==='rise'||a.anim.type==='zoom'))
-          soft++;});
-    });
-    if(soft) lost.push(soft+' Rise or Zoom animation'
-      +(soft===1?'':'s')+' (as fades)');
-    /* Every other thing that moves, named. The writer has two entrances,
-       appear and fade, and nothing else, so looping motions, focus
-       effects, Highlight-only builds and Typewriter are counted. */
-    var moreFx={slide:0,turn:0,type:0},loops=0,focus=0,hl1=0,hl2=0,coded=0;
-    (pres.slides||[]).forEach(function(sl){
+    /* An effect PowerPoint has nothing like leaves as the nearest it has,
+       and each is named with what it becomes. The rest that moves and has
+       no twin there is counted: looping motions, focus effects,
+       Highlight-only builds and moves. */
+    var near={},nearN=0,loops=0,focus=0,hl1=0,hl2=0,coded=0;
+    (pres.slides||[]).forEach(function(sl,si){
+      if(slideIsAlt(si)) return;
       var together={};
       (sl.annots||[]).forEach(function(a){
         if(!a||a.hide) return;
-        if(a.anim&&a.anim.type in moreFx) moreFx[a.anim.type]++;
+        [a.anim&&a.anim.hl!==1,animOut(a)!=null].forEach(function(on,out){
+          var q=on?fxPptx(a,!!out):null;
+          if(!q||!q.like) return;
+          var say=fxName(fxNow(a,!!out).t,out)+' as '+q.like;
+          near[say]=(near[say]|0)+1;nearN++;
+        });
         if(a.motion) loops++;
         /* one move given to several objects is one */
         if(typeof animPaths==='function') animPaths(a).forEach(function(o){
@@ -7773,11 +7815,10 @@
         else if(a.anim&&a.k==='text'&&a.anim.hl===2) hl2++;
       });
     });
-    [['slide','Fly in animation'],['turn','Page turn animation'],
-     ['type','Typewriter animation']].forEach(function(p){
-      var n=moreFx[p[0]];
-      if(n) lost.push(n+' '+p[1]+(n===1?'':'s')+' (as fades)');
-    });
+    if(nearN) lost.push(nearN+' animation'+(nearN===1?'':'s')
+      +' as the nearest PowerPoint has ('
+      +Object.keys(near).map(function(k){
+        return (near[k]>1?near[k]+' ':'')+k;}).join(', ')+')');
     if(loops) lost.push(loops+' looping motion'+(loops===1?'':'s')
       +' (left out: the object stays still)');
     if(coded) lost.push(coded+' move'+(coded===1?'':'s')

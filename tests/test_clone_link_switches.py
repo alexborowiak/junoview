@@ -20,7 +20,13 @@ from pathlib import Path
 
 import pytest
 
-from helpers_js import js_engine, lift_fn, lift_var, shapes_js
+from helpers_js import (
+    effects_js,
+    js_engine,
+    lift_fn,
+    lift_var,
+    shapes_js,
+)
 from junoview import assets
 
 SWITCHES = ["content", "text", "fill", "size", "place", "turn", "crop",
@@ -33,7 +39,7 @@ def _run(script: str):
         pytest.skip("no JS engine")
     cmd, env = eng
     src = assets.deck_js()
-    lifted = shapes_js() + "\n".join(
+    lifted = shapes_js() + effects_js() + "\n".join(
         [lift_fn(src, "deep"), lift_var(src, "MATCH_PROPS"),
          lift_var(src, "CMP_SKIP"), lift_var(src, "CMP_SWITCHES"),
          lift_var(src, "CMP_FIELDS"), lift_var(src, "CMP_OWN"),

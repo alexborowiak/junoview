@@ -218,12 +218,15 @@
     mopCommit();
   }
   /* A wait belongs to its stop: everything on that click has the same
-     one, a path included */
+     one, a path and what leaves included */
   function stopAfterSet(s,ord,sec){
     ((s&&s.annots)||[]).forEach(function(x){
       if(!x) return;
       if(x.anim&&(x.anim.order||0)===ord){
         if(sec>0) x.anim.after=sec; else delete x.anim.after;}
+      if(animOut(x)===ord){
+        if(sec>0) (x.outfx||(x.outfx={type:'fade'})).after=sec;
+        else if(x.outfx){delete x.outfx.after;fxTidy(x);}}
       animPaths(x).forEach(function(o){
         if(o.p.at!==ord) return;
         if(sec>0) o.p.after=sec; else delete o.p.after;});

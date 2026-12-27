@@ -266,11 +266,9 @@
       storyPaint=was.story;
     }
     /* a picture: nothing on it arrives, plays or is loaded again */
-    $$('.an-item,.an-arrow-line,.an-flipstage,.an-part',el).forEach(function(e){
-      e.setAttribute('class',(e.getAttribute('class')||'')
-        .replace(/\ban-anim-[a-z]+\b/g,'').replace(/\bfturn(-[a-z]+)?\b/g,'')
-        .replace(/\ban-typing\b/g,''));
-    });
+    fxFinish(el);
+    $$('.an-flipstage',el).forEach(function(e){
+      clsCut(e,/\bfturn(-[a-z]+)?\b/g);});
     $$('video,audio,iframe',el).forEach(function(e){e.remove();});
     return el;
   }

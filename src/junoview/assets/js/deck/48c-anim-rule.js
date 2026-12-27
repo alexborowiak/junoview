@@ -21,7 +21,8 @@
      a.anim {type, by, after}, through the one list of clicks (timelineOf
      and timelineWrite), so every other consumer reads it unchanged.
      `anim.dur` (seconds) is how long the entrance takes, absent for the
-     effect's own length.
+     effect's own length. A direction (`anim.dir`) comes only with Copy this
+     slide: the rows have no choice of one.
 
      Applying is one undo step: every slide is worked out on a copy, then
      all take it in one task with a single markDirty. */
@@ -79,7 +80,6 @@
   /* the rule as stored, made safe: anything unknown takes the default.
      PURE (it reads the two tables above). */
   function arNorm(r){
-    var FX=['none','appear','fade','rise','zoom','slide','turn','type'];
     var IDS=['title','text','figure','image','table','code','shape'];
     var D={title:'none',text:'fade',figure:'fade',image:'fade',
       shape:'fade',table:'fade',code:'fade'};
@@ -87,11 +87,12 @@
     var src=(r.k&&typeof r.k==='object')?r.k:{},k={};
     IDS.forEach(function(id){
       var s=(src[id]&&typeof src[id]==='object')?src[id]:{},o={};
-      o.fx=FX.indexOf(s.fx)>=0?s.fx:D[id];
+      o.fx=s.fx==='none'||fxDef(s.fx)?s.fx:D[id];
       o.st=(s.st==='with'||s.st==='after')?s.st:'click';
       if(o.st==='after') o.w=animAfterSec(s.w)||1;
       var d=+s.dur;
       if(isFinite(d)&&d>0) o.dur=Math.max(0.1,Math.min(10,d));
+      if(/^([lrtbxyca]|[tb][lr])$/.test(s.dir||'')) o.dir=s.dir;
       if(id==='text') o.by=(s.by==='para'||s.by==='all')?s.by
         :((s.by==null&&!src.text)?'para':'');
       else if(s.by==='all') o.by='all';
@@ -202,6 +203,7 @@
         var an={type:sp.fx};
         if(one) an.by='para';
         if(sp.dur>0) an.dur=sp.dur;
+        if(sp.dir) an.dir=sp.dir;
         if(st==='after') an.after=animAfterSec(sp.w)||1;
         anim[i]=an;n++;
       });
@@ -255,7 +257,7 @@
       objs.push({i:i,rank:rank[i],tx:a.k==='text',
         k:arKindOf(a,tstyle,!!dnode[i],a.k==='cell'?arPart(a,memo):''),
         g:(a.grp!=null&&a.grp!=='')?a.grp:null,
-        has:!!(a.anim||typeof a.out==='number'||a.focus||a.paths),
+        has:!!(a.anim||animOut(a)!=null||a.focus||a.paths),
         ent:!!a.anim});
     });
     return objs;
@@ -696,9 +698,8 @@
   function arPreviewStop(){
     arPv.t.forEach(clearTimeout);arPv.t=[];
     $$('#anr-pv .anr-o').forEach(function(el){
-      el.className=el.className.replace(/\ban-anim-[a-z]+\b/g,'')
-        .replace(/\banr-wait\b/g,'').replace(/\s+/g,' ').trim();
-      el.style.animationDuration='';
+      el.classList.remove('anr-wait');
+      fxShed(el);
     });
   }
   /* The slide the preview draws and Copy reads is one the apply will
@@ -761,9 +762,7 @@
         var b=document.createElement('b');
         b.textContent=fc[i]===lc[i]?String(fc[i]):(fc[i]+'–'+lc[i]);
         el.appendChild(b);
-        var an=copy.annots[i].anim||{};
-        (byNo[fc[i]]||(byNo[fc[i]]=[])).push({el:el,fx:an.type||'fade',
-          dur:an.dur||0});
+        (byNo[fc[i]]||(byNo[fc[i]]=[])).push({el:el,x:fxNow(copy.annots[i])});
       }
       pv.appendChild(el);
     });
@@ -773,7 +772,8 @@
       +(plan.count?(plan.count+(plan.count===1?' click':' clicks'))
         :'No clicks');
   }
-  /* PLAY: the boxes arrive in the rule's order, with the real keyframes */
+  /* PLAY: the boxes arrive in the rule's order, with the real keyframes. A
+     box here has no words or lines, so what is drawn or typed fades in. */
   function arPlay(){
     arPreviewStop();
     var steps=arPv.steps; if(!steps.length) return;
@@ -783,11 +783,9 @@
       arPv.t.push(setTimeout(function(){
         st.forEach(function(x){
           x.el.classList.remove('anr-wait');
-          var fx=x.fx==='type'?'fade':x.fx;
-          if(fx!=='appear'){
-            x.el.style.animationDuration=x.dur>0?(x.dur+'s'):'';
-            x.el.classList.add('an-anim-'+fx);
-          }
+          var y=fxDef(x.x.t).js?{t:'fade',d:'',s:0.45,out:0}:x.x;
+          fxDress(x.el,null,y);
+          x.el.style.animation=fxCss(y);
         });
       },250+k*650));
     });
@@ -845,6 +843,7 @@
         sp.st='with';
       else if(a.anim.after){sp.st='after';sp.w=animAfterSec(a.anim.after);}
       if(a.anim.dur>0) sp.dur=+a.anim.dur;
+      if(a.anim.dir) sp.dir=a.anim.dir;
       var tog=(arr[k]||[]).length>1&&arr[k].every(function(c){
         return c===arr[k][0];});
       if(k==='text') sp.by=(typeof textBy==='function'&&textBy(a))?'para'
@@ -943,7 +942,7 @@
     arObjCache=null;
   }
   /* A slide to work the rule out on: its own objects, shallow, with the
-     three things the rule may write (anim, out, focus) copied -- so the
+     things the rule may write (anim, out, focus, paths) copied -- so the
      slide itself is not touched until the apply lands. */
   function arWorkCopy(s){
     var c={},k;
@@ -961,6 +960,7 @@
       if(a.focus&&typeof a.focus==='object'){
         b.focus={fx:a.focus.fx,at:a.focus.at};
       }
+      if(a.outfx&&typeof a.outfx==='object') b.outfx=deep(a.outfx);
       if(Array.isArray(a.paths)) b.paths=deep(a.paths);
       return b;
     });
@@ -974,10 +974,8 @@
     for(var i=0;i<A.length;i++){
       var a=A[i],b=c.annots[i];
       if(!a||!b||typeof a!=='object') continue;
-      if(JSON.stringify([a.anim||null,a.out==null?null:a.out,a.focus||null,
-          a.paths||null])
-        !==JSON.stringify([b.anim||null,b.out==null?null:b.out,b.focus||null,
-          b.paths||null]))
+      if(['anim','out','outfx','focus','paths'].some(function(k){
+        return JSON.stringify(a[k]||null)!==JSON.stringify(b[k]||null);}))
         return false;
     }
     return true;
@@ -988,8 +986,8 @@
       var b=c.annots[i]; if(!a||!b) return;
       if(b.anim) a.anim=b.anim; else delete a.anim;
       if(b.out!=null) a.out=b.out; else delete a.out;
-      if(b.focus) a.focus=b.focus; else delete a.focus;
-      if(b.paths) a.paths=b.paths; else delete a.paths;
+      ['outfx','focus','paths'].forEach(function(k){
+        if(b[k]) a[k]=b[k]; else delete a[k];});
     });
     if(typeof c.trans==='string') s.trans=c.trans;
   }

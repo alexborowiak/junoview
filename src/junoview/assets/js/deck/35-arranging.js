@@ -4638,8 +4638,9 @@
     if(hohOf(a)) row('In '+hohWhere(),hohSay(hohOf(a)));   /* handouts */
     if(a.op!=null&&+a.op<1) row('Opacity',Math.round(+a.op*100)+'%');
     var an=[];
-    if(a.anim) an.push('arrives on a click');
-    if(typeof animOut==='function'&&animOut(a)!=null) an.push('leaves');
+    if(a.anim) an.push('arrives on a click ('+fxName(fxNow(a).t)+')');
+    if(animOut(a)!=null)
+      an.push('leaves on a click ('+fxName(fxNow(a,true).t,true)+')');
     var f=(typeof animFocus==='function')?animFocus(a):null;
     if(f) an.push(f.fx==='run'?'runs on a click':'is focused on a click');
     animPaths(a).forEach(function(q){             /* animation paths */

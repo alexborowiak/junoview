@@ -4744,11 +4744,6 @@
     if(inf.out!=null) t+=', and goes on click '+inf.out;
     return t+'. Click to change it.';
   }
-  function fxName(t){
-    var hit=null;
-    SEQ_FX.forEach(function(f){if(f[0]===t) hit=f[1];});
-    return hit||t;
-  }
   /* the slide read as a sequence: one group per stop, plus the things
      that were never given a build and are simply there */
   function spByStop(s){
@@ -4831,24 +4826,16 @@
           +'right-click menu.';
         m.appendChild(note);
       } else {
-        SEQ_FX.forEach(function(f){
-          var isNow=(f[0]==='none')?!a2.anim
-            :!!(a2.anim&&(a2.anim.type||'fade')===f[0]);
-          rowIn(f[0]==='none'?'On the slide from the start':f[1],
-            function(){
-              var a3=live();
-              if(f[0]==='none'){animGoes(a3);}
-              else {
-                a3.anim=a3.anim||{order:nextAnimOrder(pres.slides[cur])};
-                a3.anim.type=f[0];
-              }
-              commit();
-            },
-            f[0]==='none'
-              ?'No animation: on the slide from the start'
-              :('Arrives on its own click, '+f[1].toLowerCase()),
-            fxIcon(f[0]),isNow);
-        });
+        rowIn('On the slide from the start',function(){
+          animGoes(live());commit();
+        },'No animation',bic('none'),!a2.anim);
+        rowIn('On a click',function(){
+          var a3=live();
+          if(!a3.anim)
+            a3.anim={type:'fade',order:nextAnimOrder(pres.slides[cur])};
+          commit();
+        },'Arrives on a click of its own',bic('locate'),!!a2.anim);
+        if(a2.anim) how(false,fxNow(a2).t);
       }
       var a4=live();
       /* offered even when the object has no build of its own: "simply
@@ -4857,7 +4844,7 @@
       menuHead(m,'and then');
       var nowOut=animOut(a4);
       rowIn('Stays on the slide',function(){
-        delete live().out;
+        animStays(live());
         commit();
       },'It does not leave until the slide changes',bic('none'),
         nowOut==null);
@@ -4878,6 +4865,17 @@
         commit();
       },'Adds a click on which only this object leaves',bic('exit'),
         nowOut!=null&&!hit);
+      if(nowOut!=null) how(true,fxNow(a4,true).t);
+    }
+    /* which effect it is, and the way to all of them. They are given to what
+       is selected, so this object is. */
+    function how(out,t){
+      rowIn((out?'Leaves: ':'Arrives: ')+fxName(t,out)+'\u2026',function(){
+        var l=stage.querySelector('.annot-layer');
+        spStepClose();
+        if(l) selectAnnot(l,idx);
+        fxpOpen(atEl,out);
+      },'Choose how it '+(out?'leaves':'arrives'),fxIcon(t),false);
     }
     build();
     deckEl.appendChild(m);

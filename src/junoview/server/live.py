@@ -1528,11 +1528,11 @@ def _new_invite(a: Any, lead: str = "owner") -> dict:
 # not checked, and a comment-only or words-only save keeps the old ones
 # instead (put_deck).
 WORD_FIELDS = frozenset({"text", "html"})
-# animation fields: a movement's numbers, a build going away again, a focus,
-# what an arrival is tied to and the time before it, what a chart turns into
+# animation fields: a movement's numbers, a build going away again and how, a
+# focus, what an arrival is tied to and the time before it, what a chart turns into
 # and the code that says so
-ANIM_OBJECT = frozenset({"anim", "motion", "mo", "paths", "out", "focus",
-                         "tie", "after", "states", "gen"})
+ANIM_OBJECT = frozenset({"anim", "motion", "mo", "paths", "out", "outfx",
+                         "focus", "tie", "after", "states", "gen"})
 ANIM_SLIDE = frozenset({"animRule", "trans", "adv", "advb", "advc"})
 ANIM_DECK = frozenset({"animRule"})
 CARRIED = frozenset({"emb", "media", "name"})
