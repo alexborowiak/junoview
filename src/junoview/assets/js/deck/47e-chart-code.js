@@ -566,7 +566,7 @@
     var lang=a.gen.lang==='python'?'python':'javascript';
     var src=String(a.gen.src||''),K=chcKind(a),was=deep(stpBare(a)),
       given=K.give(was);
-    chsHalt();
+    chsEnd();
     var J=chcJob={w:w,lang:lang,busy:true,look:look,
       t:lang==='python'?'Starting Python\u2026':'Running\u2026'};
     function say(text){if(chcJob===J){J.t=text;chcPaintOut();}}
@@ -590,7 +590,8 @@
       /* the object may have been changed, or taken away, while it ran */
       var now=chcFind(w);
       if(b&&now&&now.gen&&now.gen.src===src) chcMade(J,now,b,was,K);
-      else if(now&&!look) markDirty(); /* its code is kept all the same */
+      /* its code is kept all the same, and is not what the steps are of */
+      else if(now&&!look){markDirty();chsRedraw();}
       chcPaintOut();
       chcGo();
     },look));

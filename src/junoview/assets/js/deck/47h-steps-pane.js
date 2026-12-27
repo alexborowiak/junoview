@@ -58,8 +58,10 @@
     list.forEach(function(e,at){
       var c=u.cards[at],lit=e.i===k||e.from<=k&&k<=e.to,first=e.from||e.i;
       if(!c||c.k!==e.i||!c.ta._is()){
-        var n=stpLine(u,e.i);
+        var n=stpLine(u,e.i),
+          keys=c&&c.no===document.activeElement;
         if(c) c.el.replaceWith(n.el);
+        if(keys) n.no.focus();     /* the keyboard was on its number */
         c=u.cards[at]=n;
       }
       c.e=e;

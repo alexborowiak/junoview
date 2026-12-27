@@ -893,8 +893,8 @@
       var c=cfgChip(row,mopIcon(k[0]),k[1],false,k[2],function(){mopAdd(k[0]);});
       c.disabled=!can;
     });
-    cfgChip(row,mopIcon('code'),'Pick a move','A bounce, a swing, a fall and '
-      +'more, with sliders, or your own in code',function(){
+    cfgChip(row,mopIcon('code'),'Pick a move',false,'A bounce, a swing, a '
+      +'fall and more, with sliders, or your own in code',function(){
         cdmOpen();
         if(cdmSel(t)){cdmWant='new';cdmRender();}}).disabled=!can;
     if(!can&&a.k==='arrow'&&(a.c1||a.c2))

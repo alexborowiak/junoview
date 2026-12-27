@@ -217,6 +217,26 @@ def test_another_drawing_in_its_place_keeps_what_it_does(open_deck):
     assert abs(a["x"] + a["w"] / 2 - b["x"] - b["w"] / 2) < 0.5
 
 
+def test_the_animation_panel_has_a_way_to_it(open_deck):
+    pg = open_deck(_deck(film(eg="sine", x=30, y=20)))
+    _click(pg, 0)
+    _anim(pg)
+    pg.evaluate("document.getElementById('vw-anim').click()")
+    pg.evaluate("document.getElementById('animpane-tab-cfg').click()")
+    pg.wait_for_timeout(400)
+    says = pg.inner_text("#animpane-cfg")
+    assert "Animated drawing" in says and "again and again" in says, says
+    pg.click("#animpane-cfg button:has-text('Play and change it')")
+    pg.wait_for_timeout(400)
+    assert pg.is_visible(PANE) and not pg.is_visible("#animpane")
+    assert pg.locator(f"{PANE} .kn-row").count() > 1
+    # a picture that does not move has no such section
+    pg.evaluate("document.getElementById('vw-anim').click()")
+    _click(pg, 1)
+    pg.wait_for_timeout(400)
+    assert "Animated drawing" not in pg.inner_text("#animpane-cfg")
+
+
 def test_a_copy_has_its_own_and_another_picture_ends_it(open_deck):
     pg = open_deck(_deck(film()))
     _click(pg, 0)

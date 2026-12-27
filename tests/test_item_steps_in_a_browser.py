@@ -1,10 +1,10 @@
 # ruff: noqa: F811
-"""An equation that turns into other equations on its clicks, and a shape
-into other shapes, driven in Chromium against the real app: the Steps pane,
-the slide while a step is lit, the steps written as code, and everywhere they
-are played or shown. A stand-in draws the maths as MathJax does, a symbol at
-a time, with nothing downloaded. A chart's own are in
-test_chart_steps_in_a_browser.py.
+"""An equation that turns into other equations on its clicks, a shape into
+other shapes and a text box into other words, driven in Chromium against the
+real app: the Steps pane, the slide while a step is lit, the ways of the
+gallery and their code, and everywhere they are played or shown. A stand-in
+draws the maths as MathJax does, a symbol at a time, with nothing downloaded.
+A chart's own are in test_chart_steps_in_a_browser.py.
 
 Opt-in like every Chromium check (``JUNOVIEW_BROWSER_TESTS=1``).
 """
@@ -18,6 +18,21 @@ import zipfile
 
 import pytest
 
+from helpers_steps_pane import (
+    BOX,
+    cards,
+    code,
+    done,
+    knob,
+    made,
+    press,
+    says,
+    shown,
+    take,
+    tile,
+    type_code,
+    ways,
+)
 from test_captions_style_and_match_in_a_browser import browser  # noqa: F401
 from test_chart_steps_in_a_browser import _ends
 from test_linked_pictures_and_the_link_pop_up_in_a_browser import (  # noqa: F401
@@ -99,19 +114,20 @@ MATHJAX = r"""
       add(b,'c').className='mjx-c'+hex;
     }
   }
+  var MATHS=/(\$\$[^$]+\$\$|\$[^$]+\$|\\\([^]+?\\\))/;
   function setIn(el){
     var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),ns=[];
     while(w.nextNode()) ns.push(w.currentNode);
     ns.forEach(function(n){
       if(!n.parentElement||n.parentElement.closest('pre,code,textarea,style,'
-        +'script')||!/\$[^$]+\$/.test(n.nodeValue)) return;
+        +'script')||!MATHS.test(n.nodeValue)) return;
       var f=document.createDocumentFragment();
-      n.nodeValue.split(/(\$\$[^$]+\$\$|\$[^$]+\$)/).forEach(function(t,i){
+      n.nodeValue.split(MATHS).forEach(function(t,i){
         if(!(i%2)||t.split('{').length!==t.split('}').length){
           if(t) f.appendChild(document.createTextNode(t));return;}
         var c=f.appendChild(document.createElement('mjx-container'));
         if(/^\$\$/.test(t)) c.setAttribute('display','true');
-        draw(add(c,'math'),t.replace(/^\$+|\$+$/g,''));
+        draw(add(c,'math'),t.replace(/^(\$+|\\\()|(\$+|\\\))$/g,''));
       });
       n.parentNode.replaceChild(f,n);
     });
@@ -158,6 +174,11 @@ def _box(x=10, y=55, **k):
     return _sh(x=x, y=y, **{"shape": "rect", **k})
 
 
+def _words(text, x=10, y=75, **k):
+    return {"k": "text", "x": x, "y": y, "w": 40, "size": 4, "text": text,
+            **k}
+
+
 def _a(pg, i=0):
     """item i as it is saved, whichever of its steps is on the slide"""
     return pg.evaluate("i=>JSON.parse(JSON.stringify("
@@ -194,21 +215,23 @@ def _seen(pg, i=0, area="#deck-stage"):
 
 
 def _pane(pg, i=0):
-    """the Steps pane of item i, by its tile on the Animation tab"""
+    """the steps of item i, by the tile on the Animation tab"""
     _click(pg, i)
-    _tab(pg, "animation")
-    if pg.evaluate("document.getElementById('stppane').hidden"):
-        pg.click("#anim-steps")
-    pg.wait_for_timeout(300)
+    tile(pg)
 
 
-def _press(pg, key):
-    pg.click(f"#stppane [data-ck='{key}']")
-    pg.wait_for_timeout(300)
+def _line(pg, k):
+    """the caret in line k of an equation's"""
+    pg.click(f"#stppane .stp-line:nth-child({k + 1}) .stp-cell")
+    pg.wait_for_function(
+        f"document.activeElement.dataset.ck==='stl-{k}'")
 
 
-def _says(pg):
-    return pg.inner_text("#stppane-body")
+def _own(pg, src):
+    """steps written as code of one's own"""
+    take(pg, "own")
+    code(pg)
+    return type_code(pg, src)
 
 
 def _drag(pg, i, dx, dy, wait=0):
@@ -235,10 +258,11 @@ def _drag(pg, i, dx, dy, wait=0):
 def test_an_equation_is_written_a_line_at_a_time(deck):
     pg = deck(_eq("2x+4=10"), _box(x=75, y=60))
     _pane(pg)
-    assert pg.inner_text("#anim-steps").strip() == "Equation steps"
-    assert "Press Enter in its line to write the next one" in _says(pg)
+    assert pg.inner_text("#anim-steps").strip() == "Turn into"
+    assert "Turn into the next line" in says(pg)
+    assert "Press Enter in a line to write the next" in says(pg)
     line = "#stppane [data-ck='stl-%d']"
-    pg.click(line % 0)
+    _line(pg, 0)
     pg.keyboard.press("Enter")
     pg.wait_for_timeout(200)
     # the caret is in the new line, and what is typed is on the slide
@@ -253,6 +277,16 @@ def test_an_equation_is_written_a_line_at_a_time(deck):
     a = _a(pg)
     assert a["text"] == "$$ 2x+4=10 $$"
     assert a["states"] == [{"text": "$$ 2x=6 $$"}, {"text": "$$ x=3 $$"}]
+    # each has its number and how it comes; all but the one that is written
+    # in are drawn as maths
+    rows = pg.evaluate(r"""[...document.querySelectorAll('#stppane .stp-line')]
+      .map(l=>[l.querySelector('.stp-no').innerText.trim().split(/\s+/),
+        l.classList.contains('on'),
+        !!l.querySelector('.stp-tx mjx-container')&&getComputedStyle(
+          l.querySelector('.stp-tx')).position!=='absolute'])""")
+    assert rows == [[["1", "arrives"], False, True],
+                    [["2", "click"], False, True],
+                    [["3", "click"], True, False]]
     # the line the caret goes to is the one on the slide
     pg.keyboard.press("ArrowUp")
     pg.keyboard.press("ArrowUp")
@@ -264,31 +298,32 @@ def test_an_equation_is_written_a_line_at_a_time(deck):
     assert _a(pg)["states"] == [{"text": "$$ 2x=6 $$"}, {}]
     assert pg.input_value(line % 2) == "2x=6"
     # one that is not LaTeX yet says so, until it is
-    pg.click(line % 2)
+    _line(pg, 2)
     pg.fill(line % 2, "x=\\frac{6}{2")
-    pg.wait_for_function("q=>document.querySelector(q).getAttribute("
-                         "'aria-invalid')==='true'", arg=line % 2)
-    assert "check its braces" in pg.get_attribute(line % 2, "title")
-    edge = "q=>getComputedStyle(document.querySelector(q)).borderTopColor"
-    bad = pg.evaluate(edge, line % 2)
+    bad = "#stppane .stp-line:nth-child(3) .stp-bad"
+    pg.wait_for_function("q=>!document.querySelector(q).hidden", arg=bad)
+    assert "Not LaTeX yet: " in pg.inner_text(bad)
+    assert pg.get_attribute(line % 2, "aria-invalid") == "true"
     pg.keyboard.type("}")
-    pg.wait_for_function("q=>document.querySelector(q).getAttribute("
-                         "'aria-invalid')==='false'", arg=line % 2)
-    assert not pg.get_attribute(line % 2, "title")
-    # seen while it is typed in, not only once it is left
-    assert pg.evaluate(edge, line % 2) != bad
+    pg.wait_for_function("q=>document.querySelector(q).hidden", arg=bad)
+    assert pg.get_attribute(line % 2, "aria-invalid") == "false"
     # an empty line goes with Backspace
     pg.fill(line % 2, "")
     pg.keyboard.press("Backspace")
     pg.wait_for_timeout(300)
     assert _a(pg)["states"] == [{"text": "$$ 2x=6 $$"}]
     assert pg.evaluate("document.activeElement.dataset.ck") == "stl-1"
+    # and by the button
+    press(pg, "chs-add")
+    pg.keyboard.type("x=3")
+    pg.wait_for_timeout(350)
+    assert _a(pg)["states"][1] == {"text": "$$ x=3 $$"}
 
 
 def test_a_derivation_is_pasted_a_line_to_a_step(deck):
     pg = deck(_eq("y"))
     _pane(pg)
-    pg.click("#stppane [data-ck='stl-0']")
+    _line(pg, 0)
     pg.keyboard.press("Control+a")
     pg.evaluate(r"""()=>{const d=new DataTransfer();
       d.setData('text/plain','2x + 4 &= 10 \\\\\n$$2x = 6$$\n\n'
@@ -304,57 +339,99 @@ def test_a_derivation_is_pasted_a_line_to_a_step(deck):
 def test_a_shape_is_changed_on_the_slide_a_step_at_a_time(deck):
     pg = deck(_box(y=20), _eq("y", y=60))
     _pane(pg)
-    assert pg.inner_text("#anim-steps").strip() == "Shape steps"
-    _press(pg, "chs-add")
+    assert "Turn into another shape" in says(pg)
+    press(pg, "chs-add1")
     assert _a(pg)["states"] == [{}]
-    assert "still the same as step 1" in _says(pg)
+    assert ("It still looks like step 1. Change it on the slide: its shape, "
+            "its place, its size or its colour." in says(pg))
     # another shape, from the gallery every shape comes from
-    _press(pg, "stp-shape")
+    press(pg, "stp-shape")
     pg.click("#stp-shapes [data-opt-key='sp:star5']")
     pg.wait_for_timeout(300)
     assert _a(pg)["states"] == [{"shape": "star5"}]
+    assert "What you change on the slide is step 2." in says(pg)
     # somewhere else, for this step alone
     _drag(pg, 0, 240, 0)
     st = _a(pg)["states"][0]
     assert _a(pg)["x"] == 10 and 35 < st["x"] < 50
-    _shot(pg, "shape-steps-pane")
     # the next begins as this one, and the first is as it was
-    _press(pg, "chs-add")
+    press(pg, "chs-add")
     pg.evaluate("document.querySelector('.rbn-tab[data-tab=animation]')"
                 ".click()")
     assert _a(pg)["states"][1] == {}
-    _press(pg, "chs-0")
+    press(pg, "chs-0")
     assert _seen(pg) == ["box", "#9cc4ee", False]
+    # each has its picture, cut alike: where it goes is seen
+    pics = """[...document.querySelectorAll('#stppane .chs-card .pic')].map(
+      p=>{const i=p.querySelector('.an-item');if(!i) return null;
+        const r=i.getBoundingClientRect(),q=p.getBoundingClientRect();
+        return [!!i.querySelector('path'),
+          Math.round(100*(r.x+r.width/2-q.x)/q.width)];})"""
+    pg.wait_for_function(f"{pics}.filter(Boolean).length===3")
+    _shot(pg, "shape-steps-pane")
+    got = pg.evaluate(pics)
+    assert [p and p[0] for p in got] == [False, True, True, None]
+    assert got[0][1] + 20 < got[1][1] == got[2][1], got
     # (and so has the small picture of the slide)
     assert pg.evaluate("document.querySelector('#film-list .is-shape path')"
                        ".getAttribute('d')") == "M1 1 H99 V99 H1 Z"
     # changed there, what the steps do not say goes along
     pg.evaluate("SemApp.deckPres().slides[0].annots[0].fillc='#ff0000'")
-    _press(pg, "chs-1")
+    press(pg, "chs-1")
     pg.wait_for_timeout(1100)
     assert _seen(pg) == ["outline", "#ff0000", False]
     # every step where this one is
-    _press(pg, "stp-here")
+    press(pg, "stp-here")
     assert _a(pg)["x"] == st["x"]
     assert _a(pg)["states"] == [{"shape": "star5"}, {}]
     for _ in range(4):
         _undo(pg)
     assert _a(pg)["states"] == [{}] and _a(pg)["x"] == 10
-    assert pg.locator("#stppane [data-ck^='chs-']:text-matches('^\\\\d$')"
-                      ).count() == 2
+    assert len(cards(pg)) == 2
+
+
+def test_a_text_box_turns_into_other_words(deck):
+    """typed on the slide, a step at a time; what both have goes along"""
+    pg = deck(_words("Ask why", y=20))
+    _pane(pg)
+    assert "Turn into other words" in says(pg)
+    press(pg, "chs-add1")
+    assert "It still looks like step 1. Change it on the slide: its words" \
+        in says(pg)
+    x, y = pg.evaluate("""()=>{const r=document.querySelector('#deck-stage '
+      +'.an-item[data-idx="0"]').getBoundingClientRect();
+      return [r.x+r.width/2,r.y+r.height/2]}""")
+    pg.mouse.dblclick(x, y)
+    pg.wait_for_timeout(300)
+    pg.keyboard.press("Control+a")
+    pg.keyboard.type("Ask how")
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(400)
+    a = _a(pg)
+    assert a["text"] == "Ask why" and a["states"][0]["text"] == "Ask how"
+    _click(pg, 0)
+    pg.wait_for_timeout(300)
+    assert [c[:2] for c in cards(pg)] == [["1", "arrives"], ["2", "click"]]
+    words = ("document.querySelector('#deck-stage .an-item[data-idx=\"0\"]"
+             " .an-tx').innerText.trim()")
+    _present(pg)
+    assert pg.evaluate(words) == "Ask why"
+    _next(pg, wait=1300)
+    assert pg.evaluate(words) == "Ask how"
 
 
 def test_the_pane_hears_of_a_drag(deck):
     """which ends with no slide drawn, and is a change to this step"""
     pg = deck(_box(states=[{}]))
     _pane(pg)
-    _press(pg, "chs-1")
+    press(pg, "chs-1")
     pg.wait_for_timeout(1100)
-    assert "still the same as step 1" in _says(pg)
-    assert "Every step here" not in _says(pg)
+    assert "It still looks like step 1" in says(pg)
+    assert not shown(pg, "[data-ck='stp-here']")
     _drag(pg, 0, 200, 0)
-    assert "Step 2 of 2 is on the slide" in _says(pg)
-    assert "Every step here" in _says(pg)
+    assert "Step 2 of 2" in says(pg)
+    assert "It still looks like" not in says(pg)
+    assert shown(pg, "[data-ck='stp-here']") == 1
 
 
 @pytest.mark.parametrize("wait", [20, 400])
@@ -363,7 +440,7 @@ def test_an_equation_is_dragged_right_after_typing(deck, wait):
     the drag is of the equation there is then."""
     pg = deck(_eq("2x+4=10", "2x=6"))
     _pane(pg)
-    pg.click("#stppane [data-ck='stl-1']")
+    _line(pg, 1)
     pg.keyboard.press("End")
     pg.keyboard.type("+0")
     pg.wait_for_timeout(wait)
@@ -378,7 +455,7 @@ def test_a_change_to_it_ends_the_playing(deck):
     """and it is the step on the slide that moves"""
     pg = deck(_box(states=[{"fillc": "#f3a712"}, {"fillc": "#d0506b"}]))
     _pane(pg)
-    _press(pg, "chs-play")
+    press(pg, "chs-play")
     pg.wait_for_timeout(800)
     assert _seen(pg) == ["box", _seen(pg)[1], True]
     across, _ = _drag(pg, 0, 200, 0, wait=2000)
@@ -387,16 +464,16 @@ def test_a_change_to_it_ends_the_playing(deck):
     # the one after it goes along, as with any change to a step
     assert st[1] == {"fillc": "#d0506b"} and _a(pg)["x"] == 10
     assert _seen(pg) == ["box", "#f3a712", False]
-    play = "#stppane [data-ck='chs-play']"
-    assert pg.inner_text(play) == "Play"
+    play = BOX + "[data-ck='chs-play']"
+    assert pg.inner_text(play).strip() == "Play"
     # any other change to it does the same
-    _press(pg, "chs-play")
+    press(pg, "chs-play")
     pg.wait_for_timeout(800)
-    assert pg.inner_text(play) == "Stop"
+    assert pg.inner_text(play).strip() == "Stop"
     pg.evaluate("document.activeElement.blur()")
     pg.keyboard.press("ArrowRight")
     pg.wait_for_timeout(100)
-    assert pg.inner_text(play) == "Play"
+    assert pg.inner_text(play).strip() == "Play"
     assert _a(pg)["states"][0]["x"] > st[0]["x"]
 
 
@@ -407,17 +484,19 @@ def test_a_button_is_heard_right_after_typing(deck, wait):
     a line is not on the slide yet; 400 ms after it, it is."""
     pg = deck(_eq("2x+4=10", "2x=6"))
     _pane(pg)
+    play = BOX + "[data-ck='chs-play']"
 
     def typed():
-        pg.click("#stppane [data-ck='stl-1']")
+        _line(pg, 1)
         pg.keyboard.press("End")
         pg.keyboard.type("+0")
         pg.wait_for_timeout(wait)
 
     def hold(key, ms=80):
-        x, y = pg.evaluate("""q=>{const r=document.querySelector(q)
-          .getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}""",
-                           f"#stppane [data-ck='{key}']")
+        x, y = pg.evaluate("""q=>{const e=document.querySelector(q);
+          e.scrollIntoView({block:'nearest'});const r=
+          e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}""",
+                           f"{BOX}[data-ck='{key}']")
         pg.mouse.move(x, y)
         pg.mouse.down()
         pg.wait_for_timeout(ms)
@@ -431,8 +510,9 @@ def test_a_button_is_heard_right_after_typing(deck, wait):
     hold("chs-add")
     assert _a(pg)["states"] == [{"text": "$$ 2x=6+0 $$"}, {}]
     typed()
-    hold("chs-b")
-    assert _a(pg)["states"][0] == {"text": "$$ 2x=6+0+0 $$", "after": 1}
+    hold("chs-dup")
+    assert _a(pg)["states"][:2] == [{"text": "$$ 2x=6+0+0 $$"}, {}]
+    assert len(_a(pg)["states"]) == 3
     # and the caret goes where it was sent
     typed()
     pg.keyboard.press("Tab")
@@ -441,14 +521,14 @@ def test_a_button_is_heard_right_after_typing(deck, wait):
     pg.keyboard.press("ArrowUp")
     assert at() == "stl-0"
     typed()
-    pg.click("#stppane [data-ck='stl-2']")
+    _line(pg, 2)
     assert at() == "stl-2"
     # Stop, held down while the steps go on
     hold("chs-play")
-    assert pg.inner_text("#stppane [data-ck='chs-play']") == "Stop"
+    assert pg.inner_text(play).strip() == "Stop"
     hold("chs-play", 1800)
-    assert pg.inner_text("#stppane [data-ck='chs-play']") == "Play"
-    lit = "document.querySelector('#stppane .stp-line .on').dataset.ck"
+    assert pg.inner_text(play).strip() == "Play"
+    lit = "document.querySelector('#stppane .stp-no.on').dataset.ck"
     was = pg.evaluate(lit)
     pg.wait_for_timeout(1900)
     assert pg.evaluate(lit) == was
@@ -459,7 +539,7 @@ def test_what_is_saved_is_the_first_and_what_is_different(deck):
     a = _eq(*SOLVE)
     pg = deck(a, _box(x=75, y=60, states=SHAPES))
     _pane(pg)
-    _press(pg, "chs-2")
+    press(pg, "chs-2")
     pg.wait_for_timeout(1100)
     assert _seen(pg)[0] == "x=3"
     saved = pg.evaluate("JSON.parse(JSON.stringify(SemApp.deckPres()))"
@@ -473,44 +553,59 @@ def test_what_is_saved_is_the_first_and_what_is_different(deck):
 def test_how_a_step_comes_and_in_what_order(deck):
     pg = deck(_eq(*SOLVE))
     _pane(pg)
-    _press(pg, "chs-2")
-    assert "Step 3 comes" in _says(pg)
-    _press(pg, "chs-o")
+    press(pg, "chs-2")
+    assert "Step 3 of 3" in says(pg)
+    start = BOX + "[data-ck='chs-start']"
+    wait = f"{BOX}.kn-num[aria-label='Seconds after it']"
+    assert not pg.is_visible(wait)
+    pg.select_option(start, "after")
+    pg.wait_for_timeout(200)
     assert _a(pg)["states"][1]["on"] == 1
-    _press(pg, "chs-b")
-    assert _a(pg)["states"][1]["after"] == 1 and "on" not in _a(
-        pg)["states"][1]
-    _press(pg, "chs-up")
+    pg.fill(wait, "1")
+    pg.press(wait, "Enter")
+    pg.wait_for_timeout(200)
+    assert _a(pg)["states"][1]["after"] == 1
+    assert "on" not in _a(pg)["states"][1]
+    pg.select_option(start, "click")
+    pg.wait_for_timeout(200)
+    press(pg, "chs-up")
     st = _a(pg)["states"]
     # what each looks like went with it
     assert [s["text"] for s in st] == ["$$ x=3 $$", "$$ 2x=6 $$"]
     assert (st[0]["size"], st[1]["size"], st[1]["y"]) == (9, 6, 8)
-    _press(pg, "chs-del")
+    press(pg, "chs-del")
     assert [s["text"] for s in _a(pg)["states"]] == ["$$ 2x=6 $$"]
-    _press(pg, "chs-play")
+    press(pg, "chs-play")
     pg.wait_for_timeout(900)
     assert _seen(pg)[2] and pg.inner_text(
-        "#stppane [data-ck='chs-play']") == "Stop"
+        BOX + "[data-ck='chs-play']").strip() == "Stop"
     pg.wait_for_timeout(1500)
     assert _seen(pg) == ["2x=6", "#d0506b", False]
 
 
 def test_the_right_click_menu_opens_them(deck):
-    pg = deck(_eq("2x=6"), _box(x=75, y=60, states=SHAPES))
-    for i, says in ((0, "Turn into another equation on a click"),
-                    (1, "Its steps (3)")):
+    """the ways there are for what has none, and its steps for what has"""
+    pg = deck(_eq("2x=6"), _box(x=75, y=60, states=SHAPES),
+              _words("Words"))
+    for i, words, had in (
+            (0, "Turn into another equation on a click", 0),
+            (1, "Its steps (3)", 1),
+            (2, "Turn into other words on a click", 0)):
         x, y = pg.evaluate("""i=>{const r=document.querySelector(
           '#deck-stage .an-item[data-idx="'+i+'"]').getBoundingClientRect();
           return [r.x+r.width/2,r.y+r.height/2]}""", i)
-        pg.keyboard.press("Escape")
         pg.mouse.click(x, y, button="right")
         pg.wait_for_timeout(300)
-        row = pg.locator(f"#canvas-menu button:has-text('{says}')")
-        assert row.count() == 1
+        row = pg.locator(f"#canvas-menu button:has-text('{words}')")
+        assert row.count() == 1, words
         row.evaluate("b=>b.click()")
         pg.wait_for_timeout(400)
-        assert not pg.evaluate("document.getElementById('stppane').hidden")
-    assert _a(pg)["states"] == [{}]
+        assert pg.is_visible("#stppane")
+        assert pg.is_visible("#wpk-dlg") == (not had)
+        if not had:
+            pg.click("#wpk-dlg [data-dlg-cancel]")
+            pg.wait_for_timeout(200)
+            assert "states" not in _a(pg, i) and "gen" not in _a(pg, i)
 
 
 def test_a_board_has_no_clicks_and_no_steps(deck):
@@ -923,7 +1018,7 @@ def test_powerpoint_has_an_object_for_each(deck):
 def test_a_copy_has_its_steps_and_its_own_place_in_them(deck):
     pg = deck(_eq(*SOLVE))
     _pane(pg)
-    _press(pg, "chs-1")
+    press(pg, "chs-1")
     pg.wait_for_timeout(1100)
     pg.keyboard.press("Escape")
     _click(pg, 0)
@@ -964,45 +1059,13 @@ def test_find_and_replace_reaches_every_step(deck):
 
 
 # --------------------------------------------------------------------------
-# as code
-
-
-def _done(pg):
-    """what it says once it has run"""
-    pg.wait_for_function(
-        "(()=>{const o=document.querySelector('#cdmpane .scr-out');"
-        "return o&&!o.hidden&&!o.classList.contains('busy');})()")
-    pg.wait_for_timeout(150)
-    return pg.inner_text("#cdmpane .scr-out")
-
-
-def _run(pg, code):
-    pg.fill("#cdmpane .scr-ta", code)
-    pg.press("#cdmpane .scr-ta", "Shift+Enter")
-    return _done(pg)
-
-
-def _code(pg, i=0):
-    _pane(pg, i)
-    _press(pg, "chs-code")
-    pg.wait_for_timeout(300)
-
-
-def _example(pg, name):
-    eg = "[...document.querySelectorAll('#cdmpane .cdm-eg button')]"
-    if name is None:
-        return pg.evaluate(eg + ".map(b=>b.textContent.trim())")
-    pg.evaluate("n=>" + eg + ".find(b=>b.textContent.trim()===n).click()",
-                name)
-    pg.wait_for_timeout(50)
-    return _done(pg)
+# the ways of the gallery, and their code
 
 
 def test_an_equation_is_written_as_code(deck):
     pg = deck(_eq("a+b=c"))
-    _code(pg)
-    _example(pg, "Line by line")
-    said = _run(pg, "const steps = eq => [eq, 'b=c-a', "
+    _pane(pg)
+    said = _own(pg, "const steps = eq => [eq, 'b=c-a', "
                     "{tex: 'a=c-b', color: 'accent'}, eq];")
     assert "Done. The equations are kept with it" in said, said
     a = _a(pg)
@@ -1011,24 +1074,30 @@ def test_an_equation_is_written_as_code(deck):
         {"text": "$$ a+b=c $$"}]
     assert a["gen"]["lang"] == "javascript"
     # played at once, so that it is seen
-    assert pg.inner_text("#cdmpane [data-ck='chs-play']") == "Stop"
+    assert pg.inner_text(BOX + "[data-ck='chs-play']").strip() == "Stop"
     _shot(pg, "equation-steps-code")
     # what is wrong is said, and what it had is kept
-    said = _run(pg, "const steps = eq => [eq, {latex: 'x'}];")
+    said = type_code(pg, "const steps = eq => [eq, {latex: 'x'}];")
     assert '"latex" is not something an equation has' in said, said
     assert _a(pg)["states"] == a["states"]
+    # with its code folded away, the slip is still there to be read
+    press(pg, "chs-fold")
+    assert "is not something an equation has" in pg.inner_text(
+        BOX + ".fpn-bad")
+    press(pg, "chs-fold")
+    type_code(pg, "const steps = eq => [eq, 'b=c-a'];")
+    assert "has changed since" not in says(pg)
     # its steps are out of date once it is another equation
     pg.evaluate("SemApp.deckPres().slides[0].annots[0].text='$$ a=b $$'")
     pg.keyboard.press("Escape")
     _pane(pg)
-    assert "the equation it starts from has changed" in _says(pg)
+    assert "the equation it starts from has changed since" in says(pg)
 
 
 def test_a_shape_is_written_as_code(deck):
     pg = deck(_box())
-    _code(pg)
-    _example(pg, "Other shapes")
-    said = _run(pg, "function steps(shape) { return [shape, "
+    _pane(pg)
+    said = _own(pg, "function steps(shape) { return [shape, "
                     "{type: 'star', x: shape.x + 20}, "
                     "[{type: 'circle', fill: null}, {text: 'Hi'}]]; }")
     assert "Done. The shapes are kept with it" in said, said
@@ -1036,37 +1105,145 @@ def test_a_shape_is_written_as_code(deck):
     assert st[0] == {"shape": "star5", "x": 30}
     assert st[1] == {"shape": "ellipse", "fill": 0, "fillc": None}
     assert st[2]["on"] == 1 and st[2]["k"] == "text" and st[2]["fh"] == 20
-    # the code goes and the steps stay
-    pg.click("#cdmpane button:has-text('Remove code')")
-    pg.wait_for_timeout(300)
-    assert "gen" not in _a(pg) and _a(pg)["states"] == st
+    # the steps off, and its code with them
+    press(pg, "chs-off")
+    assert "gen" not in _a(pg) and "states" not in _a(pg)
+    assert "Turn into another shape" in says(pg)
+    _undo(pg)
+    assert _a(pg)["states"] == st
 
 
 def test_an_answer_waits_until_it_is_let_go(deck):
     pg = deck(_box())
-    _code(pg)
-    _example(pg, "Other shapes")
-    pg.click("#cdmpane [data-ck='chs-0']")
-    pg.fill("#cdmpane .scr-ta", "async function steps(shape) {\n"
+    _pane(pg)
+    take(pg, "card")
+    code(pg)
+    press(pg, "chs-0")
+    pg.fill(BOX + ".scr-ta", "async function steps(shape) {\n"
             "  await new Promise(go => setTimeout(go, 700));\n"
             "  return [shape, {type: 'circle'}];\n}")
-    pg.press("#cdmpane .scr-ta", "Shift+Enter")
+    pg.press(BOX + ".scr-ta", "Shift+Enter")
     across, _ = _drag(pg, 0, 200, 0, wait=1500)
-    assert "Done." in _done(pg)
+    assert "Done." in done(pg)
     a = _a(pg)
     assert a["states"] == [{"shape": "ellipse"}]
     assert a["x"] == pytest.approx(10 + across, abs=1.5)
 
 
-def test_every_example_runs(deck):
-    pg = deck(_eq("E=mc"), _box())
-    for i, n in ((0, 5), (1, 5)):
-        _code(pg, i)
-        names = _example(pg, None)
-        assert len(names) == n
-        for name in names:
-            said = _example(pg, name)
-            assert said.startswith("Done."), (name, said)
-            assert len(_a(pg, i)["states"]) > 1, name
+def test_the_ways_there_are_for_each(deck):
+    """An equation, a shape and a text box each have their own, played on the
+    object itself; a pick makes steps that are kept, and Cancel makes none."""
+    pg = deck(_eq("2x+4=10"), _box(shape="star5"), _words("42 people"))
+    want = {0: {"write", "light", "solve", "own"},
+            1: {"grow", "card", "gear", "own"},
+            2: {"count", "letters", "say", "own"}}
+    for i, some in want.items():
+        _pane(pg, i)
+        had = set(ways(pg)) | {"own"}
+        assert some <= had, (i, had)
+        # its own words, or its own outline, is what the tiles play
+        pg.wait_for_function("document.querySelectorAll('#wpk-dlg .fpk-tile "
+                             ".an-item').length>2")
+        _shot(pg, f"ways-{i}")
         pg.keyboard.press("Escape")
-        pg.wait_for_timeout(200)
+        pg.wait_for_timeout(250)
+        assert not pg.is_visible("#wpk-dlg")
+        assert "gen" not in _a(pg, i) and "states" not in _a(pg, i)
+    _pane(pg, 2)
+    take(pg, "count")
+    a = _a(pg, 2)
+    assert a["gen"]["eg"] == "count" and a["text"] == "42 people"
+    counts = [s["text"] for s in a["states"] if "text" in s]
+    assert len(set(counts)) > 5 and counts[-1] == "42 people"
+    # a long run in one click is one picture, with a slider through it
+    assert len(cards(pg)) < 5
+    press(pg, "chs-play")                            # (it was playing)
+    press(pg, f"chs-{len(a['states'])}")
+    at = pg.locator(BOX + ".kn-range[data-ck='chs-at']")
+    assert at.count() == 1
+    at.evaluate("e=>{e.value=2;e.dispatchEvent(new Event('input',"
+                "{bubbles:true}));}")
+    pg.wait_for_timeout(300)
+    said = pg.evaluate("document.querySelector('#deck-stage .an-item"
+                       "[data-idx=\"2\"] .an-tx').innerText.trim()")
+    assert re.match(r"\d+ people$", said) and said != "42 people"
+    _undo(pg)
+    assert "states" not in _a(pg, 2)
+
+
+def test_the_animation_panel_has_a_way_to_them(deck):
+    """What it turns into is with the rest of its animation: a way to pick
+    one, and to play, change and take off what it has."""
+    pg = deck(_box(shape="star5"), _box(x=60, y=20))
+    _click(pg, 0)
+    _tab(pg, "animation")
+    panel = "#animpane-cfg"
+
+    def act(words, wait=400):
+        pg.click(f"{panel} button:has-text('{words}')")
+        pg.wait_for_timeout(wait)
+
+    def back():
+        pg.evaluate("document.getElementById('vw-anim').click()")
+        pg.evaluate("document.getElementById('animpane-tab-cfg').click()")
+        pg.wait_for_timeout(400)
+        return pg.inner_text(panel)
+    back()
+    act("Pick a way")
+    pg.click("#wpk-dlg .fpk-tile[data-way=card]")
+    made(pg)
+    assert _a(pg)["gen"]["eg"] == "card" and pg.is_visible("#stppane")
+    pg.wait_for_timeout(2500)
+    says = back()
+    assert "Turns into something else" in says
+    assert "Turn it over. 1 click." in says, says
+    act("Play it here", 850)
+    assert _seen(pg)[2] is True
+    pg.wait_for_timeout(2500)
+    act("Change them")
+    assert pg.is_visible("#stppane") and len(cards(pg)) == 4
+    back()
+    act("Take them off")
+    assert "states" not in _a(pg) and "gen" not in _a(pg)
+    assert "Pick a way" in pg.inner_text(panel)
+    _undo(pg)
+    assert _a(pg)["gen"]["eg"] == "card"
+    # two things at once are not one that turns into another
+    _click(pg, 1, shift=True)
+    pg.wait_for_timeout(400)
+    assert "Turns into something else" not in pg.inner_text(panel)
+
+
+def test_a_slider_of_it_makes_its_steps_anew(deck):
+    pg = deck(_box(shape="star5"))
+    _pane(pg)
+    take(pg, "pie")
+    one = _a(pg)
+    states = "JSON.stringify(SemApp.deckPres().slides[0].annots[0].states)"
+    pg.evaluate(f"window.was={states}")
+    k = knob(pg, "to")
+    assert k.count() == 1, says(pg)
+    k.evaluate("e=>{e.value=30;e.dispatchEvent(new Event('input',"
+               "{bubbles:true}));e.dispatchEvent(new Event('change',"
+               "{bubbles:true}));}")
+    pg.wait_for_function(f"{states}!==window.was")
+    pg.wait_for_timeout(300)
+    assert "30" in _a(pg)["gen"]["src"]
+    _undo(pg)
+    assert _a(pg)["states"] == one["states"]
+
+
+def test_every_way_runs(deck):
+    """on an equation, a shape and a text box, and does something"""
+    pg = deck(_eq("2x+4=10"), _box(), _words("42 people"))
+    for i in range(3):
+        _pane(pg, i)
+        for n, way in enumerate(ways(pg)):
+            if n:
+                ways(pg)
+            pg.click(f"#wpk-dlg .fpk-tile[data-way={way}]")
+            made(pg)
+            a = _a(pg, i)
+            assert a["gen"]["eg"] == way and a["states"], (i, way)
+            assert not shown(pg, ".fpn-bad"), (way, says(pg))
+        press(pg, "chs-off")

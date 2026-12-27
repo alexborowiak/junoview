@@ -5,7 +5,8 @@ equation, shape or words it is picked for. So here every one of them is run in
 both languages on one object after another: the JavaScript in Node, the Python
 in this Python. What is offered for an object, what its sliders begin at and
 steps made by hand written out as code are here too. The gallery and the pane
-are driven in test_steps_pane_in_a_browser.py.
+are driven in test_chart_steps_in_a_browser.py and
+test_item_steps_in_a_browser.py.
 """
 
 from __future__ import annotations

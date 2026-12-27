@@ -873,12 +873,12 @@ class Touchscreen:
 
 # What a locator's steps pick out, and Playwright's idea of visible: a box
 # of some size, not visibility:hidden, display:contents by its children.
-# A step is [css or null (a filter of the last), has_text, nth]. Words that
-# are {own} are looked for in the smallest element that has them.
+# A step is [css or null (a filter of the last), has_text, nth, visible].
+# Words that are {own} are looked for in the smallest element that has them.
 _JS = r"""({
 q(steps){let els=[document];
  const norm=s=>(s||'').replace(/\s+/g,' ').trim();
- for(const [sel,txt,nth] of steps){
+ for(const [sel,txt,nth,see] of steps){
   let next=els;
   if(sel!=null){const seen=new Set();next=[];
    for(const r of els) for(const e of r.querySelectorAll(sel))
@@ -889,6 +889,7 @@ q(steps){let els=[document];
     :norm(e.textContent).toLowerCase().includes(want);
    next=next.filter(e=>has(e)&&!(txt.own&&([...e.children].some(has)
     ||/^(html|head|script|style|template)$/.test(e.localName))))}
+  if(see!=null)next=next.filter(e=>this.vis(e)===see);
   if(nth!=null){const k=nth<0?next.length+nth:nth;
    next=next[k]?[next[k]]:[]}
   els=next}
@@ -1164,9 +1165,10 @@ class Locator:
     def __init__(self, page, steps, strict=True):
         self.page, self._steps, self._strict = page, steps, strict
 
-    def _then(self, sel=None, has_text=None, nth=None):
+    def _then(self, sel=None, has_text=None, nth=None, visible=None):
         return Locator(self.page,
-                       [*self._steps, [sel, _text_arg(has_text), nth]],
+                       [*self._steps, [sel, _text_arg(has_text), nth,
+                                       visible]],
                        self._strict)
 
     def locator(self, selector, has_text=None):
@@ -1174,8 +1176,8 @@ class Locator:
                        [*self._steps, *_steps_of(selector, has_text)],
                        self._strict)
 
-    def filter(self, has_text=None, **_):
-        return self._then(None, has_text)
+    def filter(self, has_text=None, visible=None):
+        return self._then(None, has_text, visible=visible)
 
     @property
     def first(self):
@@ -1709,6 +1711,12 @@ class Page:
 
     def is_hidden(self, selector):
         return not self.is_visible(selector)
+
+    def is_enabled(self, selector, timeout=None):
+        return self._first(selector, timeout).is_enabled()
+
+    def is_disabled(self, selector, timeout=None):
+        return not self.is_enabled(selector, timeout)
 
     def is_checked(self, selector, timeout=None):
         return self._first(selector, timeout).is_checked()

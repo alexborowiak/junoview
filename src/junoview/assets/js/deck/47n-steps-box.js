@@ -508,6 +508,9 @@
       key:function(e,box){
         cdmKey(e,box,function(){chsRunNow(u);},flush);}});
     u.ta=ed.querySelector('.scr-ta');
+    /* Left, it may not be what the steps are of any more. It is told so
+       too as the pane it is in is emptied, which is no time to draw one. */
+    u.ta.addEventListener('change',function(){setTimeout(chsRedraw,0);});
     u.codeBox.appendChild(ed);
     var out=mmdEl('div','scr-out');
     out.setAttribute('role','status');

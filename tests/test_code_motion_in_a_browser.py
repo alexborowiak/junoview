@@ -589,6 +589,23 @@ def test_the_doors(open_deck):
     assert _hidden(pg)
 
 
+def test_the_animation_panel_has_a_way_to_them(open_deck):
+    """beside the paths that are drawn; it is a button, not a choice made"""
+    pg = open_deck(_deck(_sh()))
+    _anim(pg)
+    b = pg.locator("#animpane-cfg .cfg-chip", has_text="Pick a move")
+    # with one there, the same button picks another beside it
+    for eg in ("bounce", "shake"):
+        pg.evaluate("document.getElementById('vw-anim').click()")
+        pg.evaluate("document.getElementById('animpane-tab-cfg').click()")
+        pg.wait_for_timeout(400)
+        assert b.get_attribute("aria-pressed") == "false"
+        b.click()
+        pg.wait_for_selector("#cdmpane .mv-tile")
+        _pick(pg, eg)
+    assert [p["eg"] for p in _a(pg)["paths"]] == ["bounce", "shake"]
+
+
 def test_a_wide_pane_is_wide_alone(open_deck):
     """The one with code in it is wider, and the next to open is not."""
     pg = open_deck(_deck(_sh(paths=[KEPT])))
