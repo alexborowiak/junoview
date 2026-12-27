@@ -7712,12 +7712,16 @@
        effects, Highlight-only builds and Typewriter are counted. */
     var moreFx={slide:0,turn:0,type:0},loops=0,focus=0,hl1=0,hl2=0,coded=0;
     (pres.slides||[]).forEach(function(sl){
+      var together={};
       (sl.annots||[]).forEach(function(a){
         if(!a||a.hide) return;
         if(a.anim&&a.anim.type in moreFx) moreFx[a.anim.type]++;
         if(a.motion) loops++;
+        /* one move given to several objects is one */
         if(typeof animPaths==='function') animPaths(a).forEach(function(o){
-          if(o.p.k==='code') coded++;});
+          if(o.p.k!=='code'||together[o.p.g]) return;
+          if(o.p.g) together[o.p.g]=1;
+          coded++;});
         if(typeof animFocus==='function'&&animFocus(a)) focus++;
         if(a.anim&&a.k==='text'&&a.anim.hl===1) hl1++;
         else if(a.anim&&a.k==='text'&&a.anim.hl===2) hl2++;
@@ -7773,7 +7777,7 @@
     if(!lost.length) return Promise.resolve(true);
     return new Promise(function(res){
       askYes({title:'Export .pptx?',
-        what:'These will not come across:\n\n\u2022 '
+        what:'Not everything comes across as it is:\n\n\u2022 '
           +lost.join('\n\u2022 '),
         note:'Standalone HTML keeps all of it.',
         help:'A .pptx has no live web pages and no chart bands; its '

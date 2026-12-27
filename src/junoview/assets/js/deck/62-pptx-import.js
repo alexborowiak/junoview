@@ -649,7 +649,7 @@
     if(!lost.length) return Promise.resolve(true);
     return new Promise(function(res){
       askYes({title:(word?'Open':'Import')+' \u201c'+name+'\u201d?',
-        what:'These will not come across:\n\n\u2022 '
+        what:'Not everything comes across as it is:\n\n\u2022 '
           +lost.join('\n\u2022 '),
         note:word?'The Word file itself is not changed.'
           :'The .pptx itself is not changed.',
