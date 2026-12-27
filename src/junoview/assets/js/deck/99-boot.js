@@ -100,7 +100,6 @@
     scriptsBoot();              /* the presentation's scripts */
     storyBoot();                /* the animation story */
     animOutBoot();              /* Disappear, on the Animation tab */
-    focusBoot();                /* focus, on its click */
   },function(){
     versionDoorsBoot();         /* History and Checkpoint, on Home */
     whereBoot();                /* "Slide 3 of 14", atop the slides */

@@ -3008,7 +3008,8 @@
      it is on */
   var histDrawn=false;      /* some were drawn since the last step */
   function histBare(v){
-    return v&&v.mk&&typeof mkBare==='function'?mkBare(v):v;}
+    return v&&v.mk&&typeof mkBare==='function'?mkBare(v)
+      :v&&v.focus&&typeof focusBare==='function'?focusBare(v):v;}
   /* Settle what is being typed before a format lands on it. Bold, a colour
      swatch and the other keep-the-caret controls mutate the box and push
      their entry first; the words typed in the previous 900 ms would only
@@ -4360,7 +4361,11 @@
     if(printPageH&&printPageH.root.contains(layer)){
       if(!printPageH.h) printPageH.h=layer.getBoundingClientRect().height||0;
       h=printPageH.h;
-    } else h=layer.getBoundingClientRect().height||0;
+    } else {
+      h=layer.getBoundingClientRect().height||0;
+      /* (a page that is zoomed in on, 48r, is as tall as it was) */
+      if(layer._fc) h=parseFloat(getComputedStyle(layer).height)||h;
+    }
     if(p) p.h=h;
     return h;
   }

@@ -99,7 +99,7 @@
     return o;
   }
   /* the paths an object has, [{j: its place in a.paths, p}], in the order
-     they happen. One before its object arrives moves nothing (animFocus's
+     they happen. One before its object arrives moves nothing (animFocuses'
      rule); a line whose end is joined to something goes where that goes. */
   function animPaths(a){
     if(!a||!Array.isArray(a.paths)||!a.paths.length||a.flow) return [];

@@ -2410,7 +2410,6 @@ body.light .sw-menu>.hd-lab.bg-sec2{border-top-color:var(--chrome-line);}
 .rbn-anim{order:1;}
 .rbn-exit{order:3;}
 .rbn-mop,.rbn-chs,.rbn-film{order:3;}   /* after Exit */
-.rbn-focus{order:3;}      /* after Leaves early, before Motion */
 .rbn-motion{order:4;}     /* after Leaves, before the slide */
 .rbn-flipfx{order:5;}
 /* a page turn is simply the next page: no choice of effect is offered */
@@ -10236,16 +10235,6 @@ body.light .sh-menu.lay-ideas{background:var(--chrome-2);}
 .strip-frame>.fx-strip.page-strip,
 .strip-frame>.fx-strip.trans-strip{
   width:calc(3 * var(--rbn-tile-w) + 2 * var(--rbn-tile-gap) + 8px);}
-/* The text-step mode has three choices (including Highlight only) and
-   would be held to a two-tile width, so on the Timing shelf the third
-   would run under whatever came next (the Words flow in section). It
-   takes the four-tile width, which also covers the four ways to be the
-   point. */
-.strip-frame>#anim-focus-strip.trans-strip{
-  width:calc(4 * var(--rbn-tile-w) + 3 * var(--rbn-tile-gap) + 8px);}
-/* the group caption wears the click, like a folded door's readout */
-.rbn-focus .rbn-lab .rbn-foldval{display:inline;margin-left:4px;
-  font-size:10px;color:var(--chrome-ink-3);max-width:none;}
 .strip-nav{flex:none;width:18px;display:flex;flex-direction:column;
   border-left:1px solid #ffffff24;background:#ffffff0a;}
 .strip-nav>button{flex:1 1 0;min-height:0;padding:0;border:0;
@@ -10709,36 +10698,51 @@ body.light .dg-num input{background:var(--input-bg);
   pointer-events:none;}
 .an-anim-out.an-out-js{animation:none;}
 /* ---- Focus, on its click ----
-   spot: every other item on the layer softens; the stage zooms about the
-   item and slides it to the middle (the transition is on the stage, which
-   survives a re-render, so the zoom back moves too). A lens is a scaled
-   clone floated over the page. */
-.deck:not(.editing) .annot-layer .an-item{
-  transition:filter .35s ease,opacity .35s ease;}
-/* Never on a hidden item. Every render builds the items fresh and the
-   reveal pass adds .an-prebuild a moment later, so with the transition on
-   every item each not-yet-arrived object would flash at full opacity on
-   every click and fade out over 350ms. An element whose after-change
-   style carries no transition starts none. */
-.deck:not(.editing) .annot-layer .an-item.an-prebuild{transition:none;}
-.annot-layer.an-spotlit .an-item:not(.an-spot):not(.an-lens){
-  filter:blur(3px);opacity:.45;}
-/* the visible arrow stroke is not an .an-item (the fat hit path under it
-   is), so "Blur the rest" would leave every arrow sharp */
-.annot-layer.an-spotlit .an-arrow-line:not(.an-spot){
-  filter:blur(3px);opacity:.45;}
-.annot-layer.an-spotlit .an-item.an-spot{z-index:20;}
-.deck-stage{transition:transform .55s cubic-bezier(.2,.7,.2,1);}
-.deck.editing .deck-stage{transition:none;}
-.an-item.an-lens{pointer-events:none;z-index:30;opacity:0;
-  transition:opacity .3s ease,transform .45s cubic-bezier(.2,.7,.2,1);
-  box-shadow:0 18px 60px #000a,0 0 0 2px #ffffff55;
-  background:var(--page-bg,#0b141d);border-radius:6px;}
-.an-item.an-lens.an-lens-in{opacity:1;}
-@media (prefers-reduced-motion:reduce){
-  .deck-stage,.an-item.an-lens,.deck:not(.editing) .annot-layer .an-item{
-    transition:none;}
-}
+   What 48r-focus.js draws over a slide. The page itself zooms, so the one
+   thing here is what is laid on it: .an-fc is a window onto a page of its
+   own (.an-fc-page), the size of the slide, with copies of what it shows
+   where they are on that. */
+.an-fc{position:absolute;overflow:hidden;pointer-events:none;}
+.an-fc-page{position:absolute;transform-origin:0 0;}
+.an-fc-page>svg{position:absolute;inset:0;width:100%;height:100%;
+  overflow:visible;}
+.an-fc .an-item,.an-fc .an-item *{pointer-events:none!important;}
+/* Everything else blurs and dims. !important, as an object may have a filter
+   of its own (--fc-own); so what comes and goes is a transition between the
+   two classes that say how an object was. */
+.annot-layer.an-spotlit :is(.an-item,.an-arrow-line)[data-idx]:not(.an-spot),
+.annot-layer :is(.an-item,.an-arrow-line)[data-idx].an-soft-was{
+  filter:var(--fc-own,) blur(var(--fc-soft,3px)) opacity(.45)!important;}
+.annot-layer.an-spotlit
+  :is(.an-item,.an-arrow-line)[data-idx].an-soft-not:not(.an-spot){
+  filter:var(--fc-own,) blur(0) opacity(1)!important;}
+.annot-layer .an-item.an-spot{z-index:21;}
+/* a larger copy */
+.an-lens{z-index:30;transform-origin:0 0;
+  background:var(--fc-page,#0b141d);border-radius:6px;
+  box-shadow:0 18px 60px #000a,0 0 0 2px #ffffff55;}
+.page-light .an-lens{box-shadow:0 18px 60px #0005,0 0 0 2px #0000002e;}
+.an-lens-from{inset:0;z-index:29;width:100%;height:100%;overflow:visible;}
+.an-lens-from path{fill:none;stroke:#ffffffa6;stroke-width:1.5px;}
+.page-light .an-lens-from path{stroke:#0000008c;}
+/* light: a glow on words, a frame that glows round a part, a band that goes
+   across. The band is a white copy over a dark one. */
+.an-lit{z-index:24;overflow:visible;}
+.an-sharp{z-index:21;}
+.an-lit-box .an-fc-page>div{position:absolute;box-sizing:border-box;
+  border:2px solid var(--fc-col);border-radius:.35em;
+  background:color-mix(in srgb,var(--fc-col) 12%,transparent);}
+.an-dim{opacity:0;filter:brightness(0);}
+.an-shine{z-index:25;opacity:0;
+  filter:brightness(0) invert(1) drop-shadow(0 0 .3em #fff);
+  -webkit-mask-image:linear-gradient(105deg,#0000 42%,#000c 50%,#0000 58%);
+  mask-image:linear-gradient(105deg,#0000 42%,#000c 50%,#0000 58%);
+  -webkit-mask-size:300% 100%;mask-size:300% 100%;
+  -webkit-mask-position:0 0;mask-position:0 0;
+  -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;}
+/* tried in the editor: without the editor's own marks */
+.an-trying :is(.an-resize,.an-handle,.an-rotate,.an-rotz,.an-adj,.an-buildno,
+  .an-readno,.an-cellbtn,.cellparts){visibility:hidden!important;}
 @media (prefers-reduced-motion: reduce){
   .an-anim-out:not(.an-pv,.story-play *){opacity:0!important;}}
 @keyframes fturn-fade{from{opacity:0;}to{opacity:1;}}

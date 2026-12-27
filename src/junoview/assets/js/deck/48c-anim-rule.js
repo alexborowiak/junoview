@@ -957,9 +957,7 @@
           b.anim[q]=a.anim[q];
         if(Array.isArray(a.anim.parts)) b.anim.parts=a.anim.parts.slice();
       }
-      if(a.focus&&typeof a.focus==='object'){
-        b.focus={fx:a.focus.fx,at:a.focus.at};
-      }
+      if(a.focus&&typeof a.focus==='object') b.focus=deep(a.focus);
       if(a.outfx&&typeof a.outfx==='object') b.outfx=deep(a.outfx);
       if(Array.isArray(a.paths)) b.paths=deep(a.paths);
       return b;

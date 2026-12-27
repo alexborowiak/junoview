@@ -125,51 +125,25 @@ def test_a_flip_book_page_can_turn_or_push(out):
 
 
 def test_a_focus_is_a_click_of_its_own(out):
-    """A focus is a peer of `anim`, like the exit: it claims a stop, plays on
-    that one stop, and the next click puts the slide back. Three effects, one
-    ribbon strip, a section in the Configure panel with the click it goes on,
-    a row in the Order tab, and Remove all clears it."""
-    assert "  function animFocus(a){" in out
-    assert "  function animFocusing(s,a){" in out
-    assert "    return revealCount===sp+1;" in out
-    # the model: at + fx, fx one of the three
-    assert "  var FOCUS_FX=[" in out
-    for fx in ("['spot','Blur the rest',", "['zoom','Zoom in',", "['lens','Magnify',"):
-        assert fx in out
-    # a claim on a stop, and the next free order counts it
-    assert "      if(f&&!(f.at in seen)) seen[f.at]=1;\n" in out
-    assert "      var f=animFocus(a); if(f&&f.at>mx) mx=f.at;" in out
-    # painted by the reveal pass on its stop; the stage zoom settles after
-    assert "          focusPaint(layer,el,ba);" in out
-    assert "    if(typeof focusSettle==='function') focusSettle(layer);" in out
-    # the three paints. A later click may clear focus before the queued
-    # frame runs.
-    assert "&&layer.getAttribute('data-focus')==='spot')" in out
-    assert "          layer.classList.add('an-spotlit');" in out
-    assert "&&layer.getAttribute('data-focus')==='zoom')" in out
-    assert "          stage.style.transform=tf;" in out
-    assert "      c.classList.add('an-lens');" in out
-    # the ribbon strip, four wide; explicit Preview, caption wears the click
-    assert 'id="anim-focus-strip"' in out
-    for k in ("none", "spot", "zoom", "lens"):
-        assert f'id="anim-focus-{k}"' in out
-    assert ".strip-frame>#anim-focus-strip.trans-strip{" in out
-    assert "      say.textContent=f?('on click '+(((sp==null?st:sp)|0)+1)):'';" in out
-    assert "  function focusPreview(fx){" in out
+    """A focus is a peer of `anim`, like the exit: a row of the Order tab
+    named by what it is on, a section in Configure with the click it goes on,
+    and Remove all clears it. tests/test_focus.py calls the model."""
+    assert "  function animFocuses(a){" in out
+    assert "  function focusNow(s){" in out
+    # painted at the end of a render, once everything is in its place
+    assert ("    if(typeof focusPaint==='function') "
+            "focusPaint(layer,s,focusHad);") in out
     # the panel's section and its when-rows; the Order tab's row; Remove all
     assert "    cfgHead(host,'on a later click');" in out
     assert "    cfgChip(row,bic('locate'),'On a click of its own',own," in out
-    # the Order tab lists a focus as a row of the click it is on, named like
-    # any other row; its tag says Run the code
-    assert "        return (FOCUS_FX.filter(function(p){" in out
-    assert ("      var f=animFocus(a); if(f) put(steps.map[f.at],"
-            "{i:i,k:'focus'});") in out
-    assert "        if(animFocus(a)){delete a.focus;nf++;}" in out
-    # the show's CSS: the rest soften, the stage moves, the lens floats
-    assert ".annot-layer.an-spotlit .an-item:not(.an-spot):not(.an-lens){" in out
-    assert ".deck-stage{transition:transform .55s cubic-bezier(.2,.7,.2,1);}" in out
-    assert ".an-item.an-lens{pointer-events:none;z-index:30;opacity:0;" in out
-    assert "  focusBoot();                /* focus, on its click */" in out
+    assert "        return focusName(f)+(fw?', after '" in out
+    assert "function(){focusDrop(a,cl.j);renumber(s);commit(s);}" in out
+    assert ("        if(a.focus){nf+=animFocuses(a).length;"
+            "delete a.focus;}") in out
+    # the show's CSS: the rest softens, a copy floats over the slide
+    assert (".annot-layer.an-spotlit :is(.an-item,.an-arrow-line)"
+            "[data-idx]:not(.an-spot),") in out
+    assert ".an-lens{z-index:30;transform-origin:0 0;" in out
 
 
 def test_a_figure_arrives_panel_by_panel(out):
@@ -604,26 +578,25 @@ def test_the_style_system_after_the_first_pass(out):
 
 def test_the_animation_model_after_the_third_pass(out):
     """The animation model."""
-    # [23] a hidden item never transitions, so nothing flashes on a click
-    assert (".deck:not(.editing) .annot-layer .an-item.an-prebuild"
-            "{transition:none;}") in out
-    # [30] blur the rest dims the arrow's visible stroke
-    assert ".annot-layer.an-spotlit .an-arrow-line:not(.an-spot){" in out
-    # [24] a Story thumbnail never zooms the stage; the strip watches
+    # [23] an item has no transition of its own that a hidden one could
+    #      flash with
+    assert ".deck:not(.editing) .annot-layer .an-item{" not in out
+    # [24] a Story thumbnail never touches the stage; the strip watches
     #      the DOM, not the stage's style; leaving the editor closes it
-    assert ("    if(typeof storyPaint!=='undefined'&&storyPaint"
-            "&&f.fx==='zoom') return;") in out
+    assert "    if(here&&!fxStill()) focusEdge(page,live&&z);" in out
     # Content edits invalidate previews; playback/selection classes do not.
     assert "if(typeof storyInvalidate==='function') storyInvalidate();" in out
     assert "storyObs=new MutationObserver" not in out
     assert "       &&typeof storyShow==='function') storyShow(false);" in out
     # [25] a focus alone is enough for the reveal pass
-    assert "        ||(typeof animFocus==='function'&&animFocus(a)));})){" in out
+    assert ("      return a&&(a.anim||animOut(a)!=null||a.paths||a.focus);})){"
+            ) in out
     # [26] every exit and focus claims its click; a focus before the
     #      entrance is none; an entrance moves such a focus after it
     assert "      if(a.anim&&(a.anim.order||0)>mx) mx=a.anim.order||0;" in out
-    assert "    if(a.anim&&f.at<(a.anim.order||0)) return null;" in out
-    assert "            a.focus.at=nextAnimOrder(s);" in out
+    assert "      if(a.anim&&f.at<(a.anim.order||0)) return;" in out
+    assert ("        if(f&&f.at<(x.anim.order||0)) "
+            "f.at=nextAnimOrder(s);});") in out
     # the Order tab is in stop order: it walks the list of clicks, so an exit
     # is a row on the click it is on
     assert "      tl.forEach(function(claims,c){" in out
@@ -631,8 +604,9 @@ def test_the_animation_model_after_the_third_pass(out):
     # [28] the mode's letters stay out of text fields
     assert "  function seqInField(e){" in out
     assert "    if(!seqArm||seqInField(e)) return;" in out
-    # [29] the zoom comes off before the next slide is built
-    assert "      stage.style.transition='none';stage.style.transform='';" in out
+    # [29] the zoom is the slide's own, so the next slide starts without it
+    assert "    page.style.transform=K.zoom;" in out
+    assert "stage.style.transform" not in out
 
 
 def test_the_highlight_has_a_colour_and_a_size_and_a_door(out):

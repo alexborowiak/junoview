@@ -166,7 +166,7 @@ def test_the_exported_page_carries_the_drawing_and_how_each_slide_arrives():
     pl = lift_fn(DECK, "htmlPlayer")
     assert pl.startswith("function htmlPlayer(W,IMGS,NARR,LOOP,DRAW,XFER,MOVE,"
                          "MORPH,TWEEN,ITEM,\n      ITWEEN,FILMS,KIT,SHOW,"
-                         "FRAME,FINISH,FX){")
+                         "FRAME,FINISH,FX,GO,WAS){")
     assert "prefers-reduced-motion: reduce" in pl
     assert "ending=DRAW(sheet,now,kind,ms," in pl
 

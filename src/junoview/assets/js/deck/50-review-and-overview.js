@@ -1581,14 +1581,6 @@
     /* stepping back into a slide shows it fully built; forward starts fresh */
     /* unless the show has gone round to its start, or jumped (goFresh) */
     revealCount=(mode==='view'&&cur<prev&&!advFresh)?buildsForSlide(cur):0;
-    /* A Zoom in on the last click would stay on the stage while the next
-       slide is built, and .deck-stage's transform transition would play
-       the clear, so the next slide would arrive zoomed and shrink back.
-       Clear it without a transition before the rebuild. */
-    if(stage&&stage.style.transform){
-      stage.style.transition='none';stage.style.transform='';
-      void stage.offsetWidth;stage.style.transition='';
-    }
     /* Arm on arrival too, so a slide whose first build is delayed starts
        counting when you land on it, not on a click. Deferred so it arms
        against the slide that is actually on screen. */

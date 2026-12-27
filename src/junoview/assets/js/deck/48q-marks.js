@@ -20,13 +20,13 @@
             shares
        b    [x, y, w, h], where it was last drawn, in per cent of the page
        d    the side it is on, or comes from: l, r, t or b
-       one  1: gone again at the next click
+       stay how many clicks it is there for: 0, or left out, is to the end of
+            the slide
        n    what its unevenness is drawn from, so it is the same each time
 
      With none of t, c and r it is on the whole object, and on a text box
      that means its words.
-     mkDraw draws one, mkFollow keeps each where its object is, and 48r is
-     the pop-up they are picked in. */
+     mkDraw draws one and mkFollow keeps each where its object is. */
   var MARKS=[
     /* id, its name, what a list calls one, what it does, its colour */
     ['circle','Circle','Circle','Circles it','@warm'],
@@ -359,27 +359,37 @@
   }
   /* what a list says of it: "Circle on Revenue" */
   function mkName(s,a){
-    var m=a.mk,h=mkHosts(s,a),w=String(m.w||'').replace(/\s+/g,' ').trim();
-    var on=m.t&&w?'\u201c'+labelCut(w,18)+'\u201d'
-      :h.length>1?h.length+' objects'
-      :h.length?itemLabel(s,h[0]):'';
-    return mkDef(m.f)[2]+(on?' on '+on:'');
+    var on=mkWhat(s,mkHosts(s,a),a.mk);
+    return mkDef(a.mk.f)[2]+(on?' on '+on:'');
+  }
+  /* what a mark is on, or a focus (15): the objects `h`, or its words, its
+     cells or its part of the one */
+  function mkWhat(s,h,m){
+    var w=String(m.t&&m.w||'').replace(/\s+/g,' ').trim();
+    var on=h.length>1?h.length+' objects':h.length?itemLabel(s,h[0]):'';
+    return w?'\u201c'+labelCut(w,24)+'\u201d':!on?''
+      :m.c?'cells of '+on:m.r?'part of '+on:on;
   }
   /* ---- when a mark is there ----
      It arrives on a click of its own, and is not there before what it is on
      is, nor after. */
-  /* {a mark's place: [[the place of what it is on, which piece of it]]},
-     for tlMarks */
+  /* {a mark's place, or an object's and which of its focuses: [[the place
+     of what it is on, which piece of it]]}, for tlMarks */
   function mkTies(s){
     var out={};
     ((s&&s.annots)||[]).forEach(function(a,i){
       var h=mkOf(a)?mkHosts(s,a):[];
-      if(h.length) out[i]=h.map(function(j){return [j,a.mk.k|0];});});
+      if(h.length) out[i]=h.map(function(j){return [j,a.mk.k|0];});
+      if(a&&a.focus) animFocuses(a).forEach(function(q){
+        out[i+'/'+q.j]=[[i,q.f.k|0]];});});
     return out;
   }
-  /* before an undo step: every mark of the slide on a click it can have */
+  /* before an undo step: every mark and focus of the slide on a click it
+     can have */
   function mkSettle(){
-    var s=pres&&pres.slides&&pres.slides[cur],on=s?mkTies(s):{},tl,to;
+    var s=pres&&pres.slides&&pres.slides[cur],on,tl,to;
+    if(s) mopLate(s);
+    on=s?mkTies(s):{};
     if(!Object.keys(on).length) return;
     tl=timelineOf(s);to=tlMarks(tl,on);
     if(JSON.stringify(tl)!==JSON.stringify(to)) timelineWrite(s,to);
@@ -389,14 +399,11 @@
     var m=mkOf(a),at=own,st,c,h;
     if(!m) return at;
     function sooner(v){if(v!=null&&(at==null||v<at)) at=v;}
-    if(m.one&&a.anim){
+    if(+m.stay>0&&a.anim){
       st=slideBuildSteps(s).map[a.anim.order||0];
       if(st!=null){
         c=flipPlan(s).stop[st];
-        if(c==null) c=st;
-        /* what comes by itself after it is not a click yet */
-        do c++; while(autoAfter(s,c)>0);
-        sooner(c);
+        sooner(stopClicks(s,c==null?st:c,+m.stay));
       }
     }
     h=mkHosts(s,a).map(function(i){return animOutStop(s,s.annots[i]);});
@@ -550,7 +557,10 @@
           for(var y=m.c[0];y<=m.c[2];y++){
             var row=null;
             for(var x=m.c[1];x<=m.c[3];x++){
-              var td=el.querySelector('[data-r="'+y+'"][data-c="'+x+'"]');
+              /* (one a merged cell covers is that) */
+              var g=tableMergeAt(h,y,x),
+                td=el.querySelector('[data-r="'+(g?g.r:y)
+                  +'"][data-c="'+(g?g.c:x)+'"]');
               if(!td) continue;
               var tr=td.getBoundingClientRect(),q=[];
               /* the words in it, unless it is the cell that is marked */
@@ -718,10 +728,12 @@
      it is. A mark whose object has gone is a drawing like any other. */
   function mkFollow(layer,s){
     var an=(s&&s.annots)||[],todo=[],on=[],lost=false;
-    if(!layer||!an.some(mkOf)) return;
-    var here=!!stage&&stage.contains(layer),write=mode==='edit'&&here;
+    if(!layer||!mkAny(s)) return;
+    var here=!!stage&&stage.contains(layer);
+    var may=mode==='edit'&&here?liveUpkeep():0,write=may>0;
     if(mode==='edit'&&!here) return;       /* a thumbnail is as it is kept */
     an.forEach(function(a,i){
+      if(focusWords(a)&&on.indexOf(a)<0) on.push(a);
       if(!mkOf(a)) return;
       var h=mkHosts(s,a);
       if(!h.length){if(write) delete a.mk;return;}
@@ -740,20 +752,25 @@
     });
     if(!write) return;
     if(todo.length) histDrawn=true;
+    if(focusKeep(layer,s,true).length) lost=true;
     on.forEach(function(h){
       if(h.k!=='text') return;
       var tx=layer.querySelector('.an-item[data-idx="'+an.indexOf(h)
         +'"] .an-tx');
       if(tx) mkSaid.set(h,mkText(mkUnits(tx)));
     });
-    if(lost) mkSweepSoon(layer,s);
+    if(lost&&may>1) mkSweepSoon(layer,s);
   }
   /* ...once what is being changed is on the page, for what changes it with
      no slide drawn: typing, a slider, a colour */
+  /* is there anything on a slide that is on something else, or its words? */
+  function mkAny(s){
+    return ((s&&s.annots)||[]).some(function(a){
+      return mkOf(a)||focusWords(a);});}
   var mkSoonT=0;
   function mkSoon(){
     var s=mode==='edit'&&pres&&pres.slides?pres.slides[cur]:null;
-    if(mkSoonT||!s||!(s.annots||[]).some(mkOf)) return;
+    if(mkSoonT||!s||!mkAny(s)) return;
     mkSoonT=requestAnimationFrame(function(){
       mkSoonT=0;
       var l=stage&&stage.querySelector('.annot-layer');
@@ -763,9 +780,11 @@
   /* ...and once a slide's first equations are typeset, which waits for
      MathJax to be there: what is marked is measured */
   function mkMaths(layer,s){
-    if(!s.annots.some(mkOf)) return;
+    if(!mkAny(s)&&!s.annots.some(function(a){return a&&a.focus;})) return;
     Promise.resolve(typeset(layer)).then(function(){
-      if(layer.isConnected&&layer._paintSlide===s) mkFollow(layer,s);});
+      if(!layer.isConnected||layer._paintSlide!==s) return;
+      mkFollow(layer,s);
+      if(mode==='view') focusPaint(layer,s,focusOff(layer));});
   }
   /* A mark on words that were deleted goes with them, once the box they
      were in is left. It is no step of its own to undo: the one that took
@@ -776,8 +795,9 @@
       if(liveTextEditable()) return;
       var an=s.annots||[],gone=an.filter(function(a){
         var q=mkOf(a)&&mkBoxes(layer,s,a,false);
-        return q&&q.gone;});
-      if(!gone.length) return;
+        return q&&q.gone;}),off=focusKeep(layer,s,false);
+      if(!gone.length&&!off.length) return;
+      off.reverse().forEach(function(q){focusDrop(q.a,q.j);});
       mkDrop(s,gone);
       markDirty(true);
       renderAnnots(layer,s);paintSel(layer);
@@ -827,7 +847,7 @@
         else if(f!=='hl') a.sw=4;
         else a.brush='hl';
         if(like&&like.mk.z) a.mk.z=like.mk.z;
-        if(like&&like.mk.one) a.mk.one=1;
+        if(like&&like.mk.stay) a.mk.stay=like.mk.stay;
         if(set.length===1) ['t','c','r'].forEach(function(k){
           if(t[k]) a.mk[k]=t[k].slice();});
         if(a.mk.t) a.mk.w=t.w||'';

@@ -227,18 +227,23 @@
       if(animOut(x)===ord){
         if(sec>0) (x.outfx||(x.outfx={type:'fade'})).after=sec;
         else if(x.outfx){delete x.outfx.after;fxTidy(x);}}
+      animFocuses(x).forEach(function(q){
+        if(q.f.at!==ord) return;
+        if(sec>0) q.f.after=sec; else delete q.f.after;});
       animPaths(x).forEach(function(o){
         if(o.p.at!==ord) return;
         if(sec>0) o.p.after=sec; else delete o.p.after;});
     });
   }
-  /* a path that would now come before its object has arrived goes on a
-     click of its own, as a focus does; a move that brings it in goes where
-     its entrance does */
+  /* a path or a focus that would now come before its object has arrived
+     goes on a click of its own; a move that brings it in goes where its
+     entrance does */
   function mopLate(s){
     ((s&&s.annots)||[]).forEach(function(x){
-      if(!x||!x.anim||!Array.isArray(x.paths)) return;
-      x.paths.forEach(function(p){
+      if(!x||!x.anim) return;
+      [].concat(x.focus||[]).forEach(function(f){
+        if(f&&f.at<(x.anim.order||0)) f.at=nextAnimOrder(s);});
+      if(Array.isArray(x.paths)) x.paths.forEach(function(p){
         if(p&&p.in) p.at=x.anim.order||0;
         else if(mopOk(p)&&p.at<(x.anim.order||0)) p.at=nextAnimOrder(s);});
     });

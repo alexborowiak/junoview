@@ -380,14 +380,6 @@ id anim-flip-run
 id anim-flip-say
 id anim-flip-turn
 id anim-flip-zoom
-id anim-focus
-id anim-focus-lens
-id anim-focus-none
-id anim-focus-run
-id anim-focus-say
-id anim-focus-spot
-id anim-focus-strip
-id anim-focus-zoom
 id anim-gap
 id anim-gapcell
 id anim-gapsay

@@ -143,194 +143,57 @@
     });
   }
   /* ---- Focus, on its click ----
-     Three ways to make one thing the point for one click. `spot` blurs
-     and dims every other item on the layer; `zoom` scales the stage
-     (which survives a re-render, so the zoom in and the zoom back both
-     move) about the item and slides it to the middle; `lens` floats a
-     scaled copy of the item over the page. All three are painted by the
-     reveal pass on the focus's stop and undone by the next render, which
-     is the next click. focusSettle clears a zoom the stage still wears
-     once nothing is focusing. */
-  function focusClear(){
-    if(!stage) return;
-    if(stage.style.transform){stage.style.transform='';}
-  }
-  function focusPaint(layer,el,a){
-    var f=animFocus(a); if(!f||!layer||!el) return;
-    /* A thumbnail is a still. The zoom branch below moves the global
-       stage; painted from a Story thumbnail it would throw the editor's
-       page far off screen, and the strip's observer, watching the stage's
-       style, would re-render the strip forever. The lens and the spot are
-       DOM on the layer, harmless in a still; the zoom is the stage's
-       alone. */
-    if(typeof storyPaint!=='undefined'&&storyPaint&&f.fx==='zoom') return;
-    /* Run paints nothing: the code runs, and its output is what arrives
-       (53c-code-run.js) */
-    if(f.fx==='run'){if(a.k==='code') cbShowRun(a);return;}
-    layer.setAttribute('data-focus',f.fx);
-    if(f.fx==='spot'){
-      el.classList.add('an-spot');
-      /* a frame later, so the softening is a transition rather than a cut */
-      requestAnimationFrame(function(){
-        if(layer.isConnected&&el.parentNode===layer&&layer.getAttribute('data-focus')==='spot')
-          layer.classList.add('an-spotlit');
-      });
-    } else if(f.fx==='zoom'){
-      var sr=stage.getBoundingClientRect(),r=el.getBoundingClientRect();
-      if(!sr.width||!r.width) return;
-      /* the stage may already be zoomed from a re-render: measure the
-         item where it would be unzoomed */
-      var cur2=stage.style.transform;
-      if(cur2){stage.style.transition='none';stage.style.transform='';
-        sr=stage.getBoundingClientRect();r=el.getBoundingClientRect();
-        void stage.offsetWidth;stage.style.transition='';}
-      var cx=r.left+r.width/2-sr.left,cy=r.top+r.height/2-sr.top;
-      var k=Math.min(3,0.78*sr.width/r.width,0.78*sr.height/r.height);
-      k=Math.max(1.15,k);
-      stage.style.transformOrigin=cx.toFixed(1)+'px '+cy.toFixed(1)+'px';
-      var tf='translate('+(sr.width/2-cx).toFixed(1)+'px,'
-        +(sr.height/2-cy).toFixed(1)+'px) scale('+k.toFixed(3)+')';
-      if(cur2===tf){stage.style.transform=tf;return;}
-      requestAnimationFrame(function(){
-        /* A second click can settle focus before this frame runs. */
-        if(layer.isConnected&&el.parentNode===layer&&layer.getAttribute('data-focus')==='zoom')
-          stage.style.transform=tf;
-      });
-    } else if(f.fx==='lens'){
-      var old=layer.querySelector('.an-lens'); if(old) old.remove();
-      var c=el.cloneNode(true);
-      c.classList.remove('sel','grpsel','an-prebuild','an-ingrp');
-      c.classList.add('an-lens');
-      c.removeAttribute('data-idx');
-      $$('.an-resize,.an-handle,.an-rotate,.an-rotz,.an-adj,.an-buildno,.an-readno,'
-        +'.an-cellbtn,.cellparts,.an-endpt',c).forEach(function(n){n.remove();});
-      var lr=layer.getBoundingClientRect(),r2=el.getBoundingClientRect();
-      if(!lr.width||!r2.width) return;
-      var k2=Math.max(1.3,Math.min(2.4,0.8*lr.width/r2.width,
-        0.8*lr.height/r2.height));
-      var cx2=r2.left+r2.width/2-lr.left,cy2=r2.top+r2.height/2-lr.top;
-      c.style.transformOrigin='center center';
-      c.style.transform='translate('+(lr.width/2-cx2).toFixed(1)+'px,'
-        +(lr.height/2-cy2).toFixed(1)+'px) scale('+k2.toFixed(3)+')';
-      c.style.animation='';
-      layer.appendChild(c);
-      requestAnimationFrame(function(){
-        if(c.parentNode===layer) c.classList.add('an-lens-in');
-      });
-    }
-  }
-  function focusSettle(layer){
-    /* Lazy Story thumbnails are stills, never commands to the live stage. */
-    if(typeof storyPaint!=='undefined'&&storyPaint) return;
-    if(!layer||layer.getAttribute('data-focus')==='zoom') return;
-    focusClear();
-  }
-  /* the ribbon strip: None / Blur the rest / Zoom in / Magnify, on the
-     selection, with the shared Preview button for the real object */
+     Which of the selected things is the point of a click, and how: 15 has
+     what is kept, 48r draws it. */
   function focusItem(){
     var s=pres.slides[cur];
     if(typeof selAnnot!=='number') return null;
     return annotByIdx(s,selAnnot)||null;
   }
-  var focusPvT=null,focusPvLayer=null;
-  function focusPreviewStop(){
-    if(focusPvT){clearTimeout(focusPvT);focusPvT=null;}
-    var layer=focusPvLayer; focusPvLayer=null;
-    if(layer){
-      layer.classList.remove('an-spotlit');
-      layer.removeAttribute('data-focus');
-      $$('.an-spot',layer).forEach(function(n){n.classList.remove('an-spot');});
-      var l=layer.querySelector('.an-lens'); if(l) l.remove();
-    }
-    focusClear();
-  }
-  function focusPreview(fx){
-    focusPreviewStop();
-    if(!fx) return;
-    var a=focusItem(); if(!a) return;
-    var layer=stage&&stage.querySelector('.annot-layer'); if(!layer) return;
-    var el=layer.querySelector('.an-item[data-idx="'+selAnnot+'"]');
-    if(!el) return;
-    focusPvLayer=layer;
-    focusPaint(layer,el,{focus:{at:0,fx:fx}});
-    focusPvT=setTimeout(focusPreviewStop,1800);
-  }
-  function focusBoot(){
-    var strip=$('#anim-focus-strip'); if(!strip) return;
-    [['','none']].concat(FOCUS_FX).forEach(function(pr){
-      var b=$('#anim-focus-'+(pr[0]||'none')); if(!b) return;
-      b.addEventListener('click',function(e){
-        e.stopPropagation();focusPreviewStop();
-        focusSet(pr[0]);
-      });
-    });
+  function focusDone(){
+    markDirty();repaintAnimation();
+    if(typeof animRibbonSync==='function') animRibbonSync();
+    if(typeof animPaneSync==='function') animPaneSync();
   }
   /* give every selected thing this focus, on a click of its own at the
      end (the exit's default); '' takes it away. A thing that already
      has one keeps its click. */
   function focusSet(fx){
-    var s=pres.slides[cur]; if(!s) return;
-    var n=0;
+    var s=pres.slides[cur],n=0,list=[]; if(!s) return;
     selIdxs().forEach(function(i){
-      var a=s.annots[i]; if(!a) return;
-      var f=animFocus(a);
-      if(!fx){if(f){delete a.focus;n++;}return;}
+      var a=s.annots[i],q=a&&animFocuses(a)[0]; if(!a) return;
+      if(!fx){if(a.focus){delete a.focus;n++;}return;}
       /* Run the code goes to code boxes that run, not to a box of coloured
          code */
       if(fx==='run'&&!cbExe(a)) return;
-      a.focus={at:f?f.at:nextAnimOrder(s),fx:fx};
+      if(q) q.f.fx=fx; else focusAdd(a,{at:nextAnimOrder(s),fx:fx});
       n++;
+      if(fx!=='run') list.push({i:i,f:{fx:fx}});
     });
     if(!n) return;
-    markDirty();repaintAnimation();
-    if(typeof animRibbonSync==='function') animRibbonSync();
-    if(typeof animPaneSync==='function') animPaneSync();
+    focusDone();
+    if(list.length) focusTry(list);
   }
   /* ...and when: on a click of its own, or on the click something
      else arrives -- the exit menu's own rows, for the panel */
   function focusWhenRows(host){
-    var s=pres.slides[cur],a=focusItem(); if(!a) return;
-    var f=animFocus(a); if(!f) return;
-    function put(){
-      markDirty();repaintAnimation();
-      if(typeof animRibbonSync==='function') animRibbonSync();
-      if(typeof animPaneSync==='function') animPaneSync();
-    }
+    var s=pres.slides[cur],a=focusItem(),q=a&&animFocuses(a)[0];
+    if(!q) return;
     var row=cfgRow(host);
     /* the clicks, bullets included, not only the builds */
-    var ac=arrivalClicks(s,selAnnot,'focus');
+    var ac=arrivalClicks(s,selAnnot,'focus',q.j);
     var own=!ac.list.some(function(x){return x.c===ac.now;});
     cfgChip(row,bic('locate'),'On a click of its own',own,
       'Adds one click to highlight this object',function(){
-        if(!own){claimSet(s,ac.tl,selAnnot,'focus',null);put();}});
+        if(own) return;
+        claimSet(s,ac.tl,selAnnot,'focus',null,q.j);focusDone();});
     ac.list.forEach(function(x){
       var who=x.who;
-      if(who.length>26) who=who.slice(0,25)+'…';
+      if(who.length>26) who=who.slice(0,25)+'\u2026';
       cfgChip(row,bic('together'),'When '+who+' arrives',ac.now===x.c,
-        'Highlights on that object’s click',function(){
-          claimSet(s,ac.tl,selAnnot,'focus',x.c);put();});
+        'Highlights on that object\u2019s click',function(){
+          claimSet(s,ac.tl,selAnnot,'focus',x.c,q.j);focusDone();});
     });
-  }
-  function focusSync(){
-    var a=focusItem();
-    var strip=$('#anim-focus-strip'); if(!strip) return;
-    var on=!!a,f=on?animFocus(a):null,now=f?f.fx:'';
-    [['','none']].concat(FOCUS_FX).forEach(function(pr){
-      var b=$('#anim-focus-'+(pr[0]||'none')); if(!b) return;
-      /* Run the code is for a code box that runs */
-      if(pr[0]==='run') b.hidden=!(a&&cbExe(a));
-      b.disabled=!on;
-      b.setAttribute('aria-pressed',(on&&now===pr[0]).toString());
-    });
-    var say=$('#anim-focus-say');
-    if(say){
-      var s=pres.slides[cur];
-      var inf=(f&&typeof spStepInfo==='function')?spStepInfo(s,a):null;
-      var bs=f?slideBuildSteps(s):null,st=(bs&&bs.map[f.at]);
-      var sp=(st!=null)?flipPlan(s).stop[st]:null;
-      say.textContent=f?('on click '+(((sp==null?st:sp)|0)+1)):'';
-      say.hidden=!f;
-    }
   }
   /* ---- Disappear, where animation is ----
      One verb with three doors: this tile, the panel's Configure tab and the
@@ -668,15 +531,17 @@
     function stay(){
       motionPreview();
       if(typeof mopPreview==='function') mopPreview();
-      var a=focusItem(),f=a&&animFocus(a),ms=0;
-      if(f) focusPreview(f.fx);
+      var points=[],ms;
+      sel.forEach(function(q){animFocuses(q.a).forEach(function(o){
+        if(o.f.fx!=='run') points.push({i:q.i,f:o.f});});});
+      ms=focusTryEach(points);
       if(!still.length) return;
       /* once all of that is over */
       sel.forEach(function(q){
         if(q.a.motion) ms=Math.max(ms,2400);
         ms=Math.max(ms,animPaths(q.a).reduce(function(n,o){
           return n+(o.p.in?0:(+o.p.dur||1)*1000);},0));});
-      fxpThen(leave,Math.max(ms,f?1800:0,400));
+      fxpThen(leave,Math.max(ms,400));
     }
     if(!fxpPlay(false,stay)) stay();
   }
@@ -1238,13 +1103,7 @@
       idxs.forEach(function(i){var a=s.annots[i]; if(!a) return;
         if(type==='none') animGoes(a);
         else if(a.anim) fxChange(a.anim,type);
-        else {
-          a.anim={type:type,order:no};
-          /* a focus that would now sit before the entrance moves to a
-             click of its own, after it */
-          if(a.focus&&typeof a.focus.at==='number'&&a.focus.at<no)
-            a.focus.at=nextAnimOrder(s);
-        }});
+        else a.anim={type:type,order:no};});
       mopLate(s);
       commit(s);
       if(type!=='none') fxpPlay(false);   /* what was picked, seen at once */
@@ -1317,9 +1176,12 @@
         return 'Panel '+(cl.j+1)+' of '+(g?g.c*g.r:'?')+', '
           +itemLabel(s,cl.i);
       }
-      /* an exit's and a focus's row is named like any other; the tag
-         beside it says what happens, so the name does not say it twice */
-      return itemLabel(s,cl.i);
+      /* The tag beside it says what happens, so the name does not say it
+         twice. What only points something out is named by that. */
+      var f=cl.k==='focus'&&[].concat(a.focus)[cl.j],m=mkOf(a);
+      if(!f&&!(m&&!a.name)) return itemLabel(s,cl.i);
+      return mkWhat(s,f?[cl.i]:mkHosts(s,a),f||m)
+        .replace(/^./,function(c){return c.toUpperCase();});
     }
     function claimTag(s,cl,first){
       var a=s.annots[cl.i];
@@ -1330,9 +1192,8 @@
           +(ow?', after '+animAfterSay(ow):'');
       }
       if(cl.k==='focus'){
-        var f=animFocus(a);
-        return (FOCUS_FX.filter(function(p){
-          return p[0]===(f&&f.fx);})[0]||[])[1]||'Focus';
+        var f=[].concat(a.focus)[cl.j],fw=animAfterSec(f.after);
+        return focusName(f)+(fw?', after '+animAfterSay(fw):'');
       }
       if(cl.k==='path'){
         var mp=a.paths[cl.j],mw=animAfterSec(mp&&mp.after);
@@ -1342,7 +1203,8 @@
           +(mw?', after '+animAfterSay(mw):'');
       }
       var mv=first&&cdmIn(a),t=a.anim.hl?'Highlight'
-        :(first?mv?'Move: '+cdmName(mv):fxName(fxNow(a).t)
+        :(first?mv?'Move: '+cdmName(mv)
+            :mkOf(a)?mkDef(a.mk.f)[2]:fxName(fxNow(a).t)
           :(textBy(a)==='sent'?'sentence':textBy(a)?'bullet':'panel'));
       if(first&&a.anim.after) t+=', after '+animAfterSay(a.anim.after);
       return t;
@@ -1624,7 +1486,7 @@
             function(){animStays(a);renumber(s);commit(s);},false]);
           else if(cl.k==='focus') acts.push(['\u2715 Remove',
             'Remove this click; the object stays as it is',
-            function(){delete a.focus;renumber(s);commit(s);},false]);
+            function(){focusDrop(a,cl.j);renumber(s);commit(s);},false]);
           else if(cl.k==='path') acts.push(['\u2715 Remove',
             'Take this off \u2014 the object stays on the slide',
             function(){a.paths.splice(cl.j,1);
@@ -1787,7 +1649,7 @@
         if(a.anim){if(!cdmIn(a)) n++;delete a.anim;}
         if(animOut(a)!=null){animStays(a);nx++;}
         if(a.motion){delete a.motion;delete a.mo;nm++;}
-        if(animFocus(a)){delete a.focus;nf++;}
+        if(a.focus){nf+=animFocuses(a).length;delete a.focus;}
         if(Array.isArray(a.paths)){
           animPaths(a).forEach(function(o){
             if(o.p.k==='code') nv++; else np++;});
@@ -1848,7 +1710,6 @@
       flipFxSync();
       animOutSync();
       motionSync();
-      focusSync();
       if(typeof mopSync==='function') mopSync();
       if(typeof pictureSync==='function') pictureSync();
       /* The slide transition belongs to the slide, not the selection. This

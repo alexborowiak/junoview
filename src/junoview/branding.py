@@ -436,6 +436,15 @@ _ICON_PATHS = {
               '<path d="m6.2 5.4 4.4 4.4"/><path d="M8.6 13.4H14"/>',
     # a highlighter's chisel tip over the band it lays down, and the tick
     # that puts a tool down
+    # what a click can do to one thing: it lights up, a band goes across it
+    "glow": '<circle cx="8" cy="8" r="2.7" fill="currentColor" '
+            'fill-opacity=".45"/>'
+            '<path d="M8 1.6v1.8M8 12.6v1.8M1.6 8h1.8M12.6 8h1.8'
+            'M3.5 3.5l1.2 1.2M11.3 11.3l1.2 1.2M12.5 3.5l-1.2 1.2'
+            'M4.7 11.3l-1.2 1.2"/>',
+    "shine": '<rect x="2" y="3" width="12" height="10" rx="1.2"/>'
+             '<path d="M4.6 13 9 3h2.8L7.4 13z" fill="currentColor" '
+             'fill-opacity=".45"/>',
     "highlighter": '<path d="m5.4 9.4 5.4-5.4 2.2 2.2-5.4 5.4Z"/>'
                    '<path d="m5.4 9.4-1.6 2.8 1.2 1.2 2.8-1.6"/>'
                    '<path d="M2 14h12" stroke-width="2.2" opacity=".5"/>',

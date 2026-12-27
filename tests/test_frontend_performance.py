@@ -5,7 +5,7 @@ import subprocess
 
 import pytest
 
-from helpers_js import js_engine, lift_fn
+from helpers_js import js_engine, lift_fn, lift_var
 from junoview import assets
 
 
@@ -359,7 +359,7 @@ var pres={slides:[]},paintSlide=null,SHAPE_PATHS={},SHAPE_GLYPH={};
 var TOKENS_DEFAULT={c:{line:'line'}};
 var typeRun=null;
 function ensureOids(){} function flushTextEdits(){} function markPrivateItems(){}
-function slideHasMaths(){return false;} function fitTexts(){} function focusSettle(){}
+function slideHasMaths(){return false;} function fitTexts(){}
 function altPaint(){} function shadowPaint(){} function picPaint(){} function plotGl(){}
 function tokens(){return TOKENS_DEFAULT;} function tokVal(v){return v;}
 function strokeCol(a){return tokVal(a.color)||'#ff6b57';}
@@ -371,7 +371,6 @@ function slideBuildSteps(){return {map:{0:0,1:1,2:2}};}
 function flipPlan(){return {stop:{0:0,1:1,2:2},count:3};}
 function animGoing(s,a){return a.out!=null&&revealCount===a.out+1;}
 function animGone(s,a){return a.out!=null&&revealCount>a.out+1;}
-function animFocusing(){return false;} function animFocus(){return null;}
 function animOut(a){return a.out==null?null:a.out;}
 function stepShows(s,a){return !animGone(s,a);}
 function stepTied(a){return a.out!=null;}
@@ -499,41 +498,20 @@ renderStory();storyAt=3;renderStory();console.log(JSON.stringify(calls));
     assert run_js(tmp_path, code) == [True, True]
 
 
-def test_focus_frame_cannot_reapply_focus_after_next_click(tmp_path):
-    src = assets.load("js/deck/48-animation.js")
-    code = r"""
-var frames=[],marks=[],fx,storyPaint=false;
-var rect={left:0,top:0,width:100,height:100};
-var stage={style:{},getBoundingClientRect:()=>rect};
-var layer={isConnected:true,getBoundingClientRect:()=>rect,
-  setAttribute:(k,v)=>fx=v,getAttribute:()=>fx,
-  classList:{add:c=>marks.push(c)}};
-var el={parentNode:layer,getBoundingClientRect:()=>rect,
-  classList:{add:()=>{}}};
-function requestAnimationFrame(fn){frames.push(fn);}
-function animFocus(a){return a.focus;}
-""" + lift_fn(src, "focusPaint") + lift_fn(src, "focusSettle") + r"""
-['spot','zoom'].forEach(kind=>{
-  focusPaint(layer,el,{focus:{fx:kind}});
-  fx=null;frames.splice(0).forEach(fn=>fn());
-});
-function focusClear(){throw Error('thumbnail cancelled live focus');}
-storyPaint=true;focusSettle(layer);
-console.log(JSON.stringify({marks,transform:stage.style.transform||''}));
-"""
-    assert run_js(tmp_path, code) == {"marks": [], "transform": ""}
-
-
 def test_animation_key_tracks_sibling_changes_to_story_and_panel_stops(tmp_path):
     src = assets.load("js/deck/20-notes-and-tables.js")
+    model = assets.load("js/deck/15-annotations.js")
     code = r"""
 var mode='edit',storyAt=1;
 function pieceCount(){return 2;}
 function animOut(a){return a.out==null?null:a.out;}
-function animFocus(a){return a.focus||null;}
 function animGoing(){return false;} function animGone(){return false;}
-function animFocusing(){return false;} function stepShows(){return true;}
-""" + _pieces() + lift_fn(src, "annotRenderKey") + r"""
+function stepShows(){return true;} function fxNow(){return {t:'fade'};}
+function fxName(t){return t;}
+""" + _pieces() + lift_fn(src, "annotRenderKey") \
+        + lift_fn(src, "annotClicks") + "\n".join(
+            lift_fn(model, n) for n in ("animFocuses", "focusName")) \
+        + "\n" + lift_var(model, "FOCUS_FX") + r"""
 const exit={k:'rect',out:5},focus={k:'rect',focus:{at:5,fx:'spot'}};
 const before={map:{0:0,5:1}},after={map:{5:0}},plan={stop:[0,1]};
 const exitChanged=annotRenderKey({},exit,before,plan)

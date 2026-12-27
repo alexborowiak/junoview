@@ -54,7 +54,8 @@ def test_the_slide_numbers_every_click_an_object_has(out):
     assert "        if(editing) clickBadge(el,ba,steps,plan);" in out
     assert "  function annotClicks(a,steps,plan){" in out
     # arrives, runs (or a focus), leaves -- each with its own mark
-    assert ("    if(f) put(f.at,f.fx==='run'?'\\u25b8':'\\u25ce',") in out
+    assert "      if(f.fx==='run') put(f.at,'\\u25b8','the code runs');" in out
+    assert "      else put(f.at,'\\u25ce',focusName(f).toLowerCase()" in out
     assert ("    if(o!=null) put(o,'\\u2715','leaves ('+"
             "fxName(fxNow(a,true).t,true)+')');") in out
 
@@ -63,10 +64,10 @@ def test_configure_says_which_clicks_the_object_is_on(out):
     assert "    var cs=annotClicks(a,slideBuildSteps(s),flipPlan(s));" in out
     assert "wc.className='cfg-clicks';" in out
     assert "    cfgHead(host,'on a later click');" in out
-    # Run the code only on a code box that runs, with the play icon
+    # Run the code only on a code box that runs; each has its own icon
     assert ("      if(p[0]==='run'&&!(typeof cbExe==='function'&&cbExe(a)))"
             " return;") in out
-    assert "(p[0]==='run'?'play':'find')" in out
+    assert "      cfgChip(row,focusIcon(p[0]),p[1],now===p[0],p[2]," in out
     # the whole-slide presets sit under a rule of their own
     assert ("    cfgHead(host,'the whole slide')"
             ".classList.add('cfg-slide');") in out

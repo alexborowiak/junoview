@@ -59,11 +59,6 @@
     if(!mine||!theirs) return null;
     var c=theirs.cloneNode(true);
     mine.parentNode.replaceChild(c,mine);
-    /* a spotlight softens the rest a frame after it is painted
-       (focusPaint), by which time the frame had left the page: so here */
-    var lit=$$('[data-focus="spot"]',c);
-    if(lit.length) requestAnimationFrame(function(){
-      lit.forEach(function(l){l.classList.add('an-spotlit');});});
     return c;
   }
   function scrollFramesArm(page,fr){
@@ -75,22 +70,30 @@
     var fr=scrollShowFrames[page.getAttribute('data-jv-s')]||[];
     if(!motionOK()){
       var end=scrollFrameShow(page,fr[fr.length-1]);
-      if(end) fxFinish(end);
+      if(end){fxFinish(end);focusOver(end);}
       return;
     }
     var k=0,going=[],films=typeof flmScroll==='function'
       ?flmScroll(page,{}):null,filmFor=films?films.secs:0;
     function next(){
       k++;
-      if(!scrollShowEl||k>=fr.length) return;
+      if(!scrollShowEl) return;
+      var old=page.querySelector(':scope>.slide'),was=old&&focusWas(old);
+      /* the last one is left whole, to be read */
+      if(k>=fr.length){
+        if(old&&focusOver(old)) focusGo(old,was,true);
+        return;
+      }
       var sl=scrollFrameShow(page,fr[k]);
       var times=[+fr[k].getAttribute('data-jv-l')||0];
+      /* what is pointed out is looked at for a while */
+      if(sl&&focusGo(sl,was).length) times.push(focusShown(sl)?2.2:0.8);
       if(sl) $$('[data-fx]',sl).forEach(function(el){fxer().go(el);});
       /* what moves along a path on this click, and what was still moving
          on the click before */
       if(sl&&typeof mopFrame==='function') times.push(mopFrame(sl,going));
       if(sl&&films) films=flmScroll(sl,films.on);
-      if(sl) $$('[class*="an-anim-"],.an-focus,[data-focus]',sl).forEach(function(el){
+      if(sl) $$('[class*="an-anim-"]',sl).forEach(function(el){
         var cs=getComputedStyle(el);
         times.push(scrollCssSecs(cs.animationDelay)
           +scrollCssSecs(cs.animationDuration));

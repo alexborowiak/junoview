@@ -148,7 +148,7 @@ SLIDE = {"annots": [
 LIFT = ("slideBuildSteps", "nextAnimOrder", "timelineOf", "tlFix", "tlMove",
         "timelineWrite", "pieceClaims", "pieceClaimsN", "animOut",
         "animOutPut",
-        "animFocus", "emptySlot")
+        "animFocuses", "emptySlot")
 PRE = ("var talkNoBuilds=0;function textBy(){return ''}"
        "function presKind(){return ''}var pres={};var FOCUS_FX=[];")
 

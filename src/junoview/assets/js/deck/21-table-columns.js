@@ -489,6 +489,31 @@
     ['fills','inks','bolds'].forEach(function(k){
       if(Array.isArray(a[k])) fn(a[k],k==='bolds'?null:'');});
   }
+  /* PURE. The cells [r0, c0, r1, c1] of a table once a line has been put in
+     before `at` (`by` 1) or the one there has gone (-1). `k`: 0 for a row, 1
+     for a column. Null when none of them are left. */
+  function tblSpan(c,k,at,by){
+    var q=c.slice(),lo=q[k],hi=q[k+2];
+    if(by>0){if(at<=lo) lo++;if(at<=hi) hi++;}
+    else {if(at<lo) lo--;if(at<=hi) hi--;}
+    q[k]=lo;q[k+2]=hi;
+    return hi<lo?null:q;
+  }
+  /* What is on some of a table's cells, a focus (15) or a mark (48q), stays
+     on those, and goes with the last of them: a mark by being on none
+     (mkSweepSoon). */
+  function tblCellsMoved(a,what,at,by){
+    var k=what==='row'?0:1,s=mkSlide(a);
+    [].concat(a.focus||[]).map(function(f,j){
+      if(!f||!f.c) return -1;
+      var q=tblSpan(f.c,k,at,by);
+      if(q) f.c=q;
+      return q?-1:j;
+    }).reverse().forEach(function(j){if(j>=0) focusDrop(a,j);});
+    if(s) mkOn(s,a).forEach(function(i){
+      var m=s.annots[i].mk;
+      if(m.c) m.c=tblSpan(m.c,k,at,by)||[-1,-1,-1,-1];});
+  }
   /* insert one row or column before `at` (at === length appends) */
   function tblInsert(a,what,at){
     tableNormalise(a);
@@ -533,6 +558,7 @@
       });
     }
     tableMergeWrite(a,ms);
+    tblCellsMoved(a,what,at,1);
     tableNormalise(a);
     if(Array.isArray(a.fills)) tableFillSet(a,-1,-1,'');
   }
@@ -621,6 +647,7 @@
       }
     }
     tableMergeWrite(a,out);
+    tblCellsMoved(a,what,at,-1);
     tableNormalise(a);
     if(Array.isArray(a.fills)) tableFillSet(a,-1,-1,'');
     return true;

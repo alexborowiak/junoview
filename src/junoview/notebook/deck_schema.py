@@ -1059,6 +1059,46 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                     "after what comes before it when it leaves by itself, "
                     "as `anim.after`. Absent is a short fade. `at`, on a "
                     "code box only, is the build order it leaves on."),
+    "focus": ((dict, list),
+              "What points this object out while it is on the slide, each on "
+              "a click: one, or a list of them, of `{at, fx, after, stay, "
+              "dur, color, t, w, k, c, r}`. `at` is the build order it "
+              "claims a click with, as `out` is, and `fx` what it does: "
+              "`zoom` (the page moves in on it), `lens` (Magnify), `spot` "
+              "(Blur the rest), `glow`, `shine`, or on a code box `run`, "
+              "which runs its code. The rest is absent when it is the "
+              "default: `after` seconds after what is before it when it "
+              "comes by itself (as `anim.after`), `stay` how many clicks it "
+              "lasts (1; 0 is to the end of the slide), `dur` the seconds a "
+              "zoom takes, `color` a glow's colour. It is on the whole "
+              "object, or on a part of it: `t` `[from, to]`, the characters "
+              "of its words, a formula counting as one (`w` the words "
+              "themselves, `k` which of its pieces they are in when it "
+              "arrives in pieces); `c` `[row, column, row, column]`, cells "
+              "of a table, the first and the last; or `r` `[x, y, w, h]`, "
+              "in shares of the object's own box. One before its object "
+              "arrives does nothing. Afterwards the slide is as it was. A "
+              ".pptx is without them."),
+    "mk": (dict, "Drawings: this one is a mark, drawn on another object to "
+                 "point it out: `{f, on, t, w, k, c, r, d, stay, p, b, q, s, "
+                 "z, n}`. `f` is what it is: `circle`, `under`, `hl` (a "
+                 "highlighter), `box`, `arrow`, `brace`, `rays`, `tick`, "
+                 "`wrong`, `strike`, `cross` or `scrib`. `on` is the `oid` of "
+                 "the object it is on, or a list of them for one mark round "
+                 "several, and `t`, `w`, `k`, `c` and `r` the part of it, as "
+                 "in `focus`. `d` is the side it is on (`l`, `r`, `t`, `b`; "
+                 "absent is where there is room), `stay` how many clicks it "
+                 "is there for (absent or 0 is to the end of the slide). A "
+                 "mark is redrawn wherever what it is on goes, and is gone "
+                 "when that is; `p` `[x, y, w, h]`, in shares of its "
+                 "object's box, is where one put somewhere by hand stays. "
+                 "The rest is the editor's own: `b` where it was last drawn, "
+                 "in percent of the page, `q` the turn it has from its "
+                 "object, `s` how thick a highlighter worked out to be and "
+                 "`z` how many times that it was made, and `n` what its "
+                 "unevenness is drawn from. The item is an ordinary drawing "
+                 "all the same, and a reader that knows nothing of `mk` "
+                 "draws it where it was."),
     "lh": ((int, float), "Text boxes and tables: the space a line takes, "
                          "as a multiple of the type size -- 1 is single, "
                          "1.5, 2 or any typed value from 0.5 to 3. "
@@ -1364,10 +1404,85 @@ def _check_annot(a: Any, path: str, out: list[Problem]) -> None:
             out.append(Problem(f"{path}.{field}", "error",
                                "a token reference needs a name after @"))
     _check_effects(a, path, out)
+    _check_pointing(a, path, out)
     if kind == "chart":
         _check_chart(a, path, out)
     if kind in ("chart", "rect", "text"):
         _check_steps(a, path, out)
+
+
+#: what a focus does (15-annotations.js FOCUS_FX) and the marks there are
+#: (48q-marks.js MARKS)
+FOCUSES = ("zoom", "lens", "spot", "glow", "shine", "run")
+MARKS = ("circle", "under", "hl", "box", "arrow", "brace", "rays", "tick",
+         "wrong", "strike", "cross", "scrib")
+
+
+def _check_part(x: dict, path: str, out: list[Problem]) -> None:
+    """Which part of an object is pointed out: its words, its cells or a box
+    in it."""
+    for key, n in (("t", 2), ("c", 4), ("r", 4)):
+        v = x.get(key)
+        if v is not None and not (isinstance(v, list) and len(v) == n
+                                  and all(_num(i) for i in v)):
+            out.append(Problem(f"{path}.{key}", "error",
+                               f"should be a list of {n} numbers"))
+    stay = x.get("stay")
+    if stay is not None and (not _num(stay) or stay < 0):
+        out.append(Problem(f"{path}.stay", "error",
+                           "should be how many clicks it stays, or 0"))
+
+
+def _check_pointing(a: dict, path: str, out: list[Problem]) -> None:
+    """What points an object out (`focus`), and a drawing that is a mark on
+    one (`mk`)."""
+    f = a.get("focus")
+    for i, x in enumerate(f if isinstance(f, list) else [f]):
+        if x is None:
+            continue
+        at = f"{path}.focus[{i}]" if isinstance(f, list) else f"{path}.focus"
+        if not isinstance(x, dict):
+            if isinstance(f, list):
+                out.append(Problem(at, "error", "should be an object, got "
+                                   f"{type(x).__name__}"))
+            continue
+        if not _num(x.get("at")):
+            out.append(Problem(f"{at}.at", "error",
+                               "should be the build order it comes on"))
+        if x.get("fx") not in FOCUSES:
+            out.append(Problem(f"{at}.fx", "warn",
+                               f"{_said(x.get('fx'))} is not one this "
+                               "version has; it does nothing"))
+        elif x["fx"] == "run" and _kind_of(a) != "code":
+            out.append(Problem(f"{at}.fx", "warn",
+                               "only a code box has code to run"))
+        for k in ("after", "dur"):
+            if k in x and not _num(x[k]):
+                out.append(Problem(f"{at}.{k}", "error",
+                                   "should be a number of seconds"))
+        _check_part(x, at, out)
+    m = a.get("mk")
+    if not isinstance(m, dict):
+        return
+    if _kind_of(a) != "draw":
+        out.append(Problem(f"{path}.mk", "warn", "only a drawing is a mark"))
+        return
+    if m.get("f") not in MARKS:
+        out.append(Problem(f"{path}.mk.f", "warn",
+                           f"{_said(m.get('f'))} is not a mark this version "
+                           "draws; it is a drawing like any other"))
+    on = m.get("on")
+    if not on or not (isinstance(on, str) or isinstance(on, list) and all(
+            isinstance(i, str) for i in on)):
+        out.append(Problem(f"{path}.mk.on", "error",
+                           "should be the oid of what it is on, or a list "
+                           "of them"))
+    p = m.get("p")
+    if p is not None and not (isinstance(p, list) and len(p) == 4
+                              and all(_num(i) for i in p)):
+        out.append(Problem(f"{path}.mk.p", "error",
+                           "should be a list of 4 numbers"))
+    _check_part(m, f"{path}.mk", out)
 
 
 #: how a step of `states` comes, whatever it is a step of

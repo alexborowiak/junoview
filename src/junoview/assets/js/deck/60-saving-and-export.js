@@ -5385,10 +5385,10 @@
           added++;
         }
         pg.setAttribute('data-jv-k',n);
-        /* the last of them is without what has gone, and has what moved where
-           it ends */
+        /* the last of them is without what has gone, with what the last click
+           points out, and has what moved where it ends */
         if(to===n&&(s.annots||[]).some(function(a){
-          return a&&!a.hide&&animOut(a)!=null;})){
+          return a&&!a.hide&&(animOut(a)!=null||a.focus);})){
           pg.innerHTML='';still(pg,n);
         } else if(typeof mopAny==='function'&&mopAny(s)
           ||typeof flmClicks==='function'&&(s.annots||[]).some(flmClicks)){
@@ -5569,9 +5569,12 @@
      click, and only then: on a slide that is gone back to, or with motion
      turned down, it is simply there, or gone (FINISH, fxFinish). What a
      stylesheet cannot draw is marked on the frames (data-fx), and FX is the
-     app's fxKit, there when some is. */
+     app's fxKit, there when some is.
+     What is pointed out on a click (48r) is drawn on its frames as it looks
+     when it is there. GO and WAS, focusGo and focusWas, play it from how the
+     frame before was. */
   function htmlPlayer(W,IMGS,NARR,LOOP,DRAW,XFER,MOVE,MORPH,TWEEN,ITEM,
-      ITWEEN,FILMS,KIT,SHOW,FRAME,FINISH,FX){
+      ITWEEN,FILMS,KIT,SHOW,FRAME,FINISH,FX,GO,WAS){
     var d=W.document;
     NARR=NARR||{};
     [].forEach.call(d.querySelectorAll('[data-jv-img]'),function(im){
@@ -5759,6 +5762,11 @@
       wait=Math.max(wait,(+f.getAttribute('data-jv-l')||0)*1000);
       if(fx) [].forEach.call(box.querySelectorAll('[data-fx]'),fx.go);
     }
+    function pointed(was,box,a,b){
+      var to=box.querySelector('.slide'),old=was&&a.getAttribute('data-jv-s')
+        ===b.getAttribute('data-jv-s')&&was.querySelector('.slide');
+      if(GO&&to&&!calm()) GO(to,old?WAS(old):null,!(was&&stepOn(a,b)));
+    }
     var going=[],turning=[],wait=0;
     function long(m){return m.n?m.w+m.d*m.n*(m.b?2:1):Infinity;}
     function glide(box,from,to){
@@ -5878,6 +5886,7 @@
       glide(box,was?from:null,frames[at]);
       filmsPlay(box);
       effects(box,frames[at],!!was&&stepOn(from,frames[at]));
+      pointed(was,box,from,frames[at]);
       var how=was?arrives(from,frames[at]):'';
       if(how) cross(was,box,how);
       else if(was) was.remove();
@@ -6272,7 +6281,9 @@
             carry('[data-jv-m]',[itemMorph,itemTween]),
             films?JSON.stringify(flmOut).replace(/</g,'\\u003c'):'null',
             carry('[data-jv-d]',[filmKit,filmShow,filmFrame]),
-            String(fxFinish),carry('[data-fx]',[fxKit])).join(',')
+            String(fxFinish),carry('[data-fx]',[fxKit]),
+            carry('.an-fc,.an-spotlit,[data-fc],[data-fz]',
+              [focusGo,focusWas])).join(',')
         +');</scr'+'ipt>'+boardJs+fitJs
         /* The deck rides inside. Without it a standalone page is pictures
            of slides and cannot be opened for editing again. It is the same
@@ -7810,7 +7821,8 @@
           if(o.p.k!=='code'||together[o.p.g]) return;
           if(o.p.g) together[o.p.g]=1;
           coded++;});
-        if(typeof animFocus==='function'&&animFocus(a)) focus++;
+        focus+=animFocuses(a).filter(function(q){
+          return q.f.fx!=='run';}).length;
         if(a.anim&&a.k==='text'&&a.anim.hl===1) hl1++;
         else if(a.anim&&a.k==='text'&&a.anim.hl===2) hl2++;
       });

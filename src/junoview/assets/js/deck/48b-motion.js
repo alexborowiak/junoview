@@ -605,16 +605,15 @@
        code lives under it */
     cfgHead(host,'on a later click');
     var row=cfgRow(host);
-    var f=animFocus(a),now=f?f.fx:'';
+    var f=(animFocuses(a)[0]||{}).f,now=f?f.fx:'';
     cfgChip(row,bic('none'),'Nothing',!f,'No highlight',
       function(){focusSet('');animCfgSync();});
     FOCUS_FX.forEach(function(p){
       /* Run the code applies only to a runnable code box, as on the
          ribbon */
       if(p[0]==='run'&&!(typeof cbExe==='function'&&cbExe(a))) return;
-      cfgChip(row,bic(p[0]==='spot'?'eye':(p[0]==='zoom'?'expand'
-          :(p[0]==='run'?'play':'find'))),
-        p[1],now===p[0],p[2],function(){focusSet(p[0]);animCfgSync();});
+      cfgChip(row,focusIcon(p[0]),p[1],now===p[0],p[2],
+        function(){focusSet(p[0]);animCfgSync();});
     });
     if(!f) return;
     cfgHead(host,'when');

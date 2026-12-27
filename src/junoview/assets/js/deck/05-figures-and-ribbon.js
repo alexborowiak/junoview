@@ -2946,11 +2946,7 @@
      shelf, so every listener, pressed state and readout on it survives,
      and there is exactly one of it. */
   var rbnShelfFor=null,rbnShelfWant=null;
-  /* a group's name is its caption's own words. Focus's caption wears the
-     click its focus is on (#anim-focus-say, a readout inside the label),
-     so taking the whole caption as the name would give "Focus on click
-     5". Returns the words less any readout, from the one place both
-     readers ask. */
+  /* a group's name is its caption's own words, less a readout in it */
   function rbnGroupName(g){
     var lab=g&&g.querySelector('.rbn-lab');
     if(!lab) return '';

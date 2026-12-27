@@ -51,13 +51,14 @@
     var sp0=storyPlan(s),steps=sp0.steps,plan=sp0.plan;
     var arr=[],leave=[],move=[],turn=[],plays=[],named={};
     function stopOf(st){var sp=plan.stop[st];return sp==null?st:sp;}
-    /* a move is said by its name, once for all that make it */
+    /* a move is said by its name, once for all that make it, and so is
+       what only points something out */
+    function name(n,who){(named[n]=named[n]||[]).push(who);}
     function goes(p,a){
-      if(p.k!=='code'){move.push(annotLabel(a));return;}
-      var n=mopName(p);
-      (named[n]=named[n]||[]).push(annotLabel(a));
+      if(p.k!=='code') move.push(annotLabel(a));
+      else name(mopName(p),annotLabel(a));
     }
-    (s.annots||[]).forEach(function(a){
+    (s.annots||[]).forEach(function(a,i){
       if(!a) return;
       if(a.anim){
         var pst=pieceSteps(steps,a);
@@ -73,7 +74,10 @@
         } else {
           var st=steps.map[a.anim.order||0],by=cdmIn(a);
           if(st!=null&&stopOf(st)===k-1){
-            if(by) goes(by,a); else arr.push(annotLabel(a));}
+            if(by) goes(by,a);
+            else if(mkOf(a)&&!a.name)
+              name(mkDef(a.mk.f)[2],mkWhat(s,mkHosts(s,a),a.mk));
+            else arr.push(annotLabel(a));}
         }
       }
       var o=animOut(a);
@@ -85,11 +89,10 @@
         var st4=steps.map[q.p.at];
         /* one that brings it in is its arrival, said above */
         if(st4!=null&&!q.p.in&&stopOf(st4)===k-1) goes(q.p,a);});
-      var f=(typeof animFocus==='function')?animFocus(a):null;
-      if(f){
-        var st3=steps.map[f.at];
-        if(st3!=null&&stopOf(st3)===k-1) arr.push('focus on '+annotLabel(a));
-      }
+      animFocuses(a).forEach(function(q){
+        var st3=steps.map[q.f.at];
+        if(st3!=null&&stopOf(st3)===k-1)
+          name(focusName(q.f),mkWhat(s,[i],q.f));});
     });
     steppersOn(s).forEach(function(p){
       var base=plan.base[p.i]; if(base==null) return;

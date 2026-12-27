@@ -6829,15 +6829,17 @@
         if(a.anim&&a.anim.hl) pieces.push(p===cursor-1?1:0);
       }
     }
-    var out=animOut(a),focus=animFocus(a);
+    var out=animOut(a);
     var exitStep=out==null?null:steps.map[out];
-    var focusStep=focus?steps.map[focus.at]:null;
     return JSON.stringify([a.anim||null,a.out,a.outfx,a.focus,a.paths,
-      mode==='edit'&&a.paths?annotClicks(a,steps,plan):null,   /* its badge */
+      /* its badge */
+      mode==='edit'&&(a.paths||a.focus)?annotClicks(a,steps,plan):null,
       a.motion,a.mo,a.fanim,
       st,sp,cursor==null?null:(sp==null||sp<cursor),pieces,
-      exitStep,plan.stop[exitStep],focusStep,plan.stop[focusStep],
-      animGoing(s,a),animGone(s,a),animFocusing(s,a),
+      exitStep,plan.stop[exitStep],animGoing(s,a),animGone(s,a),
+      /* (a focus is drawn over what is there, but code that runs on its
+         click has another output) */
+      a.k==='code'&&a.focus?[cbRunReached(s,a),cbRunNow(s,a)]:null,
       a.k==='flip'?flipAtNow(s,a):null,
       a.k==='chart'?[chartSeriesShown(s,a),chsNow(s,a)]
         :a.states?chsNow(s,a):null,
@@ -6919,11 +6921,12 @@
       by=paths.filter(function(q){return q.p.in;})[0];
     if(a.anim) put(a.anim.order||0,'',by?'comes in ('+mopName(by.p)+')'
       :'arrives ('+fxName(fxNow(a).t)+')');
-    var f=animFocus(a);
-    if(f) put(f.at,f.fx==='run'?'\u25b8':'\u25ce',
-      f.fx==='run'?'the code runs'
-        :((FOCUS_FX.filter(function(p){return p[0]===f.fx;})[0]||[])[1]
-          ||'focus').toLowerCase());
+    animFocuses(a).forEach(function(q){
+      var f=q.f,w=f.t&&String(f.w||'').trim();
+      if(f.fx==='run') put(f.at,'\u25b8','the code runs');
+      else put(f.at,'\u25ce',focusName(f).toLowerCase()
+        +(w?' (\u201c'+labelCut(w,24)+'\u201d)':f.c?' (cells)'
+          :f.r?' (part of it)':''));});
     paths.forEach(function(q){
       if(q!==by) put(q.p.at,'\u2192',q.p.k==='code'
         ?'moves ('+mopName(q.p)+')':'moves along its path');});
@@ -6963,6 +6966,8 @@
        arrival of embedded cards) would silently discard whatever was being
        typed */
     flushTextEdits();
+    /* what is measured from here on is the page as it is, not zoomed in on */
+    var focusHad=typeof focusOff==='function'?focusOff(layer):null;
     if(typeof stpDress==='function') stpDress(layer,s);
     var prior=incremental&&layer._paintSlide===s&&layer._paintMode===mode
       ?layer._paintItems:null;
@@ -6974,13 +6979,11 @@
       /* Preserve the actual nodes: moving an iframe or animated element
          through a detached fragment would restart it as well. */
       Array.from(layer.children).forEach(function(el){
-        if(el.tagName.toLowerCase()==='svg'||el.classList.contains('an-lens')
+        if(el.tagName.toLowerCase()==='svg'
            ||el.classList.contains('an-endpt')
            ||el.classList.contains('an-lineno'))
           el.remove();
       });
-      layer.removeAttribute('data-focus');layer.classList.remove('an-spotlit');
-      $$('.an-spot',layer).forEach(function(el){el.classList.remove('an-spot');});
     }
     function placeAnnot(el){
       var idx=el.getAttribute('data-idx'),old=prior&&prior[idx];
@@ -8147,12 +8150,9 @@
         });
     }
     /* an exit is a build too, so a slide whose only animation is something
-       leaving still needs this pass */
-    /* ...and so does a focus (a slide whose only animation is a Zoom in
-       would otherwise swallow its click and show nothing) */
+       leaving still needs this pass, and so does a focus, for its badge */
     if(s.annots&&s.annots.some(function(a){
-      return a&&(a.anim||animOut(a)!=null||a.paths
-        ||(typeof animFocus==='function'&&animFocus(a)));})){
+      return a&&(a.anim||animOut(a)!=null||a.paths||a.focus);})){
       var steps=slideBuildSteps(s),plan=flipPlan(s);
       /* .an-arrow-line is the visible stroke and carries no .an-item class
          (the fat invisible hit path under the items does), so an animated
@@ -8168,10 +8168,6 @@
           if(typeof fxOut==='function') fxOut(el,ba);
           else el.classList.add('an-anim-out');
         }
-        /* the click on which it is the point */
-        if(mode==='view'&&typeof animFocusing==='function'
-           &&animFocusing(s,ba)&&typeof focusPaint==='function')
-          focusPaint(layer,el,ba);
         if(kept.has(el)) return;
         /* The story. Editing at stop k, an object that has already left is
            not on the slide (not dimmed, not there), so what is under it can
@@ -8297,9 +8293,6 @@
         }
       });
     }
-    /* nothing on this slide is the point right now, so the zoom, if the
-       stage still carries one, comes back */
-    if(typeof focusSettle==='function') focusSettle(layer);
     /* ---- Motion that keeps going ----
        One class per item. A pass of its own, like the builds above, so no
        kind's branch can forget it. It plays in the editor too, otherwise
@@ -8406,6 +8399,8 @@
         if(an.animationName===m.name) an.currentTime=m.time;
       });
     });
+    /* what is the point of this click, now everything is in its place (48r) */
+    if(typeof focusPaint==='function') focusPaint(layer,s,focusHad);
     /* draw any Plotly figures cloned into cell frames (json specs only —
        cloned scripts would clash on duplicate ids) */
     (prior?changed:[layer]).forEach(function(el){

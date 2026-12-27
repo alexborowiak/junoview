@@ -31,8 +31,7 @@ def test_the_tab_holds_four_groups_to_begin_with():
     assert "rbn-compact" not in _tag(html, "rbn-anim")
     assert '<span class="rbn-lab" id="anim-strip-lab">Add animation</span>' \
         in html
-    # Focus and Motion are the panel's: data-tab="panel" is no tab
-    assert 'data-tab="panel"' in _tag(html, "rbn-focus")
+    # Motion is the panel's: data-tab="panel" is no tab
     assert 'data-tab="panel"' in _tag(html, "rbn-motion")
     # the transition is the talk's
     assert 'data-tab="present"' in _tag(html, "rbn-trans")

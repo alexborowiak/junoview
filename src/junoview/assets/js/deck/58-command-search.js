@@ -399,8 +399,7 @@
   var CMD_NEED_BY_ID={'fmt-captie':'Select a picture and a text box first',
     'fmt-capnum':'Select a caption first','fmt-capuntie':'Select a caption first',
     'fmt-capref':'Select a text box first','fmt-pin':'Select one object first'};
-  var CMD_NEED_GRPS='.rbn-anim,.rbn-exit,.rbn-mop,.rbn-focus,.rbn-motion,'
-    +'.rbn-timing';
+  var CMD_NEED_GRPS='.rbn-anim,.rbn-exit,.rbn-mop,.rbn-motion,.rbn-timing';
   /* the kind a hidden ribbon control is for, from showFmt's own table */
   function cmdNeedOf(b){
     if(typeof FMT_KINDS==='undefined') return '';

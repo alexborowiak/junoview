@@ -306,7 +306,7 @@
       animOrders([Object.assign({},o.a,{paths:(o.a.paths||[]).filter(
         function(p){return p!==o.p;}).map(function(p){
           return Object.assign({},p);}),
-        focus:o.a.focus&&Object.assign({},o.a.focus)})],function(v){
+        focus:o.a.focus&&deep(o.a.focus)})],function(v){
           first=Math.min(first,v);return v;});});
     if(first>at) return at;
     animOrders(s.annots,function(v){return v<first?v:v+1;});

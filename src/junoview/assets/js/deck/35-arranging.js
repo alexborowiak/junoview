@@ -4643,8 +4643,9 @@
     if(a.anim) an.push('arrives on a click ('+fxName(fxNow(a).t)+')');
     if(animOut(a)!=null)
       an.push('leaves on a click ('+fxName(fxNow(a,true).t,true)+')');
-    var f=(typeof animFocus==='function')?animFocus(a):null;
-    if(f) an.push(f.fx==='run'?'runs on a click':'is focused on a click');
+    animFocuses(a).forEach(function(q){
+      an.push(q.f.fx==='run'?'runs on a click'
+        :'on a click: '+focusName(q.f).toLowerCase());});
     animPaths(a).forEach(function(q){             /* animation paths */
       an.push(q.p.k!=='code'?'moves along a path'
         :(q.p.in?'comes in: ':'moves: ')+mopName(q.p));});

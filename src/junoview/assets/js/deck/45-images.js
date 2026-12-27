@@ -3518,6 +3518,15 @@
     fxRest=savedRest;cascTail=savedTail;
     host.removeChild(el);
     host.remove();
+    /* a page that is zoomed in on (48r) is in a frame of its own size, for
+       whoever scales what they are given */
+    if(el.style.transform){
+      var fr=document.createElement('div');
+      fr.style.cssText='width:'+wh[0]+'px;height:'+wh[1]
+        +'px;position:relative;overflow:hidden;';
+      fr.appendChild(el);
+      return fr;
+    }
     return el;
   }
   /* MathJax writes the rule of a symbol when it first draws one, which can
@@ -3608,7 +3617,7 @@
             +'width:100%;height:100%;pointer-events:none;');
           inkL.forEach(function(st){
             sv.appendChild(doc.importNode(inkStrokeEl(st,540*(k||0.5)),true));});
-          im.appendChild(sv);
+          (im.querySelector('.slide')||im).appendChild(sv);
         }
       }
       else if(!over||pr[0]==='jvp-now')

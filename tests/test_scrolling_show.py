@@ -51,9 +51,10 @@ def test_a_page_animates_once_on_first_sight_and_then_stays(out):
     assert ("      comes.push({el:el,a:a,x:x,"
             "r:orders.indexOf(a.anim.order||0)});") in out
     assert "      },c.r*SCROLL_STAGGER*1000));" in out
-    # reduced motion: shown, not animated, and what left is gone
+    # reduced motion: shown, not animated, and what left is gone, with
+    # nothing pointed out any more
     assert "    if(!motionOK()){" in play
-    assert "if(end) fxFinish(end);" in play
+    assert "if(end){fxFinish(end);focusOver(end);}" in play
     # Esc closes, arrows step a page, both caught before the deck's keys
     assert "    document.addEventListener('keydown',scrollShowKey,true);" in out
     assert "        closeScrollShow();return;}" in out

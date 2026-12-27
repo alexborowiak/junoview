@@ -2053,7 +2053,7 @@
 
   /* ---- In the show ----
      Run the code on a click: a focus effect (15-annotations.js, FOCUS_FX
-     'run') that only a code box may have, a.focus = {at, fx:'run'}. It
+     'run') that only a code box may have, {at, fx:'run'} in a.focus. It
      claims its click, moves in the timeline, the Animation pane and the
      Story, and clears, exactly as Blur the rest and Zoom in do. In the
      show the output stays off the slide until that click, and on it the
@@ -2061,9 +2061,16 @@
      a Run would keep it). A print, a PDF and every export show the
      output the box already has. Entry points: the Animation panel's
      Focus section (Run the code) and the Code tab's Run on a click. */
+  function cbRunAt(a){
+    return animFocuses(a).filter(function(q){return q.f.fx==='run';})[0]
+      ||null;}
   function cbRunClick(a){
-    var f=(typeof animFocus==='function')?animFocus(a):null;
-    return !!f&&f.fx==='run'?f:null;
+    var q=cbRunAt(a);
+    return q?q.f:null;
+  }
+  function cbRunOff(a){
+    var q=cbRunAt(a);
+    if(q) focusDrop(a,q.j);
   }
   /* has the show reached the click this box runs on? Outside the show
      (the editor, a print) the answer is yes: the output is shown */
@@ -2076,6 +2083,9 @@
     if(sp==null) sp=st;
     return revealCount>=sp+1;
   }
+  /* ...or is it on it now? */
+  function cbRunNow(s,a){
+    return focusNow(s).some(function(q){return q.a===a&&q.f.fx==='run';});}
   /* the click itself (focusPaint, on the render that reaches it): run,
      once for this arrival -- a re-render on the same click is not
      another -- and again if the show comes back to it */

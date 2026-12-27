@@ -1051,6 +1051,8 @@
         var page=document.createElement('div');
         page.className='vpage';
         while(stage.firstChild) page.appendChild(stage.firstChild);
+        /* (what keeps a zoomed page in its frame, 48r) */
+        page.style.clipPath=stage.style.clipPath;stage.style.clipPath='';
         stage.appendChild(page);
         stage.appendChild(buildTrace(s));
         stage.classList.add('scrolly');
@@ -1533,10 +1535,18 @@
       if(a.anim&&steps.map[a.anim.order||0]===b) see(a.anim.after);
       if(a.outfx&&animOut(a)!=null&&steps.map[animOut(a)]===b)
         see(a.outfx.after);
+      if(a.focus) animFocuses(a).forEach(function(q){
+        if(steps.map[q.f.at]===b) see(q.f.after);});
       if(typeof animPaths==='function') animPaths(a).forEach(function(o){
         if(steps.map[o.p.at]===b) see(o.p.after);});
     });
     return out;
+  }
+  /* The stop of the n-th click after the stop `c`. What comes by itself
+     is not a click. */
+  function stopClicks(s,c,n){
+    for(;n>0;n--) do c++; while(autoAfter(s,c)>0);
+    return c;
   }
   function slideStops(s){
     return flipPlan(s).count;
@@ -1974,8 +1984,8 @@
         var need=c.sub+1;
         if(!(c.o in seen)||need>seen[c.o]) seen[c.o]=need;});
       /* and a focus, which is a click of its own in the same way */
-      var f=animFocus(a);
-      if(f&&!(f.at in seen)) seen[f.at]=1;
+      animFocuses(a).forEach(function(q){
+        if(!(q.f.at in seen)) seen[q.f.at]=1;});
       /* and a path it moves along */
       if(typeof animPaths==='function') animPaths(a).forEach(function(o){
         if(!(o.p.at in seen)) seen[o.p.at]=1;});});
@@ -2016,7 +2026,7 @@
          object would leave on the first one's click */
       var o=animOut(a); if(o!=null&&o>mx) mx=o;
       flipTurnClaims(s,a).forEach(function(c){if(c.o>mx) mx=c.o;});
-      var f=animFocus(a); if(f&&f.at>mx) mx=f.at;
+      animFocuses(a).forEach(function(q){if(q.f.at>mx) mx=q.f.at;});
       if(typeof animPaths==='function') animPaths(a).forEach(function(q){
         if(q.p.at>mx) mx=q.p.at;});});
     return mx+1;
@@ -2033,7 +2043,8 @@
       }
       if(typeof a.out==='number') a.out=to(a.out);
       if(a.outfx&&a.outfx.at!=null) a.outfx.at=to(a.outfx.at);
-      if(a.focus&&typeof a.focus==='object') a.focus.at=to(a.focus.at);
+      [].concat(a.focus||[]).forEach(function(f){
+        if(f&&typeof f==='object') f.at=to(f.at);});
       if(Array.isArray(a.pgAt)) a.pgAt=a.pgAt.map(to);
       if(Array.isArray(a.paths)) a.paths.forEach(function(p){
         if(p) p.at=to(p.at);});
@@ -2116,9 +2127,9 @@
   }
   /* The slide as a list of clicks. clicks[b] is everything that happens on
      build step b: {i, k:'in'} an entrance, {i, k:'p', j} piece j of a box,
-     {i, k:'out'} an exit, {i, k:'focus'} a focus, {i, k:'path', j} its
-     j-th motion path, {i, k:'page', j} a split flip book's (j+1)-th page
-     turn. The pane, the Story and Start all rearrange this
+     {i, k:'out'} an exit, {i, k:'focus', j} its j-th focus, {i, k:'path',
+     j} its j-th motion path, {i, k:'page', j} a split flip book's (j+1)-th
+     page turn. The pane, the Story and Start all rearrange this
      list and hand it to timelineWrite, so there is one way to move a click
      and it keeps parts, exits and focuses in step. */
   function timelineOf(s){
@@ -2135,7 +2146,8 @@
         else put(steps.map[a.anim.order||0],{i:i,k:'in'});
       }
       var o=animOut(a); if(o!=null) put(steps.map[o],{i:i,k:'out'});
-      var f=animFocus(a); if(f) put(steps.map[f.at],{i:i,k:'focus'});
+      animFocuses(a).forEach(function(q){
+        put(steps.map[q.f.at],{i:i,k:'focus',j:q.j});});
       /* (a move that brings the object in is its entrance, not one more) */
       if(typeof animPaths==='function') animPaths(a).forEach(function(q){
         if(!(q.p.in&&a.anim)) put(steps.map[q.p.at],{i:i,k:'path',j:q.j});});
@@ -2168,7 +2180,7 @@
   /* PURE. Nothing leaves before it has arrived: an exit dragged onto or
      before its object's entrance gets a click of its own straight after
      the object's last piece, and a focus before the arrival joins it --
-     rather than being silently ignored by animOut / animFocus, which is
+     rather than being silently ignored by animOut / animFocuses, which is
      what fails open means for a deck but is not what a drag meant. */
   function tlFix(clicks){
     var out=clicks.map(function(c){return c.slice();}),first={},last={},bad=[];
@@ -2192,8 +2204,10 @@
   }
   /* PURE. ...and a mark (48q) is drawn on something that is there: one
      before what it is on has come, or after it has gone, gets a click of
-     its own straight after the one or before the other. What shared a click
-     stays together. `on`: {the mark: [[its object, which piece of it]]}. */
+     its own straight after the one or before the other. So does a focus on
+     words, or on anything that leaves. What shared a click stays together.
+     `on`: {the mark, or 'object/its j-th focus': [[the object it is on,
+     which piece of it]]}. */
   function tlMarks(clicks,on){
     var out=clicks.map(function(c){return c.slice();}),at={},gone={},put=[];
     out.forEach(function(c,k){c.forEach(function(cl){
@@ -2204,7 +2218,9 @@
     out.forEach(function(c,k){
       var move={};
       for(var x=c.length-1;x>=0;x--){
-        var cl=c[x],h=cl.k==='in'&&on[cl.i]; if(!h) continue;
+        var cl=c[x],h=cl.k==='in'?on[cl.i]
+          :cl.k==='focus'?on[cl.i+'/'+cl.j]:null;
+        if(!h) continue;
         var from=most(h.map(function(q){
           var v=at[q[0]+'/'+q[1]];
           if(v==null) v=at[q[0]];
@@ -2230,11 +2246,11 @@
     clicks=tlFix(on?tlMarks(clicks,on):clicks);
     var per={};
     clicks.forEach(function(c,k){c.forEach(function(cl){
-      var r=per[cl.i]||(per[cl.i]={p:[],inn:null,out:null,focus:null});
+      var r=per[cl.i]||(per[cl.i]={p:[],inn:null,out:null});
       if(cl.k==='p') r.p[cl.j]=k;
       else if(cl.k==='in') r.inn=k;
       else if(cl.k==='out') r.out=k;
-      else if(cl.k==='focus') r.focus=k;
+      else if(cl.k==='focus') (r.focus||(r.focus={}))[cl.j|0]=k;
       else if(cl.k==='path') (r.path||(r.path={}))[cl.j]=k;
       else if(cl.k==='page') (r.pg||(r.pg=[]))[cl.j]=k;
     });});
@@ -2257,7 +2273,8 @@
         }
       }
       if(r.out!=null) animOutPut(a,r.out);
-      if(r.focus!=null&&a.focus) a.focus.at=r.focus;
+      if(r.focus) [].concat(a.focus||[]).forEach(function(f,j){
+        if(f&&r.focus[j]!=null) f.at=r.focus[j];});
       if(r.path&&Array.isArray(a.paths)) Object.keys(r.path)
         .forEach(function(j){if(a.paths[j]) a.paths[j].at=r.path[j];});
       if(a.anim&&Array.isArray(a.paths)) a.paths.forEach(function(p){
@@ -2275,14 +2292,14 @@
   }
   /* The clicks something could go on: every click after this object's own
      arrival on which something else arrives, bullets included, named by
-     what arrives. `now` is the click this object's `kind` claim is on, or
-     -1. */
-  function arrivalClicks(s,idx,kind){
+     what arrives. `now` is the click this object's `kind` claim (the j-th,
+     of what it can have several of) is on, or -1. */
+  function arrivalClicks(s,idx,kind,j){
     var tl=timelineOf(s),mine=-1,now=-1,list=[];
     tl.forEach(function(c,k){c.forEach(function(cl){
       if(cl.i!==idx) return;
       if((cl.k==='in'||cl.k==='p')&&mine<0) mine=k;
-      if(cl.k===kind) now=k;});});
+      if(cl.k===kind&&cl.j===j) now=k;});});
     tl.forEach(function(c,k){
       if(k<=mine) return;
       var who=[];
@@ -2301,11 +2318,13 @@
   }
   /* ...and put this object's exit or focus on click c of that list, or
      on a click of its own at the end when c is null */
-  function claimSet(s,tl,idx,kind,c){
-    var next=tl.map(function(cl){
-      return cl.filter(function(x){return !(x.i===idx&&x.k===kind);});});
-    if(c==null||!next[c]) next.push([{i:idx,k:kind}]);
-    else next[c].push({i:idx,k:kind});
+  function claimSet(s,tl,idx,kind,c,j){
+    var me={i:idx,k:kind},next=tl.map(function(cl){
+      return cl.filter(function(x){
+        return !(x.i===idx&&x.k===kind&&x.j===j);});});
+    if(j!=null) me.j=j;
+    if(c==null||!next[c]) next.push([me]);
+    else next[c].push(me);
     timelineWrite(s,next.filter(function(cl){return cl.length;}));
   }
   /* ---- The walk-through ----
@@ -2419,44 +2438,91 @@
      "zoom in here", "magnify this box"). Like the exit it is a peer of
      `anim`, not part of it, since the commonest case is a figure that is
      simply there and is wanted in focus three clicks in.
-     `a.focus={at:order,fx}`: `at` claims a stop the way `a.out` does, `fx`
-     is one of FOCUS_FX. It lasts one stop: the next click, whatever else
-     it does, puts the slide back. */
+
+     `a.focus` is one of these, or a list of them:
+
+       at     the order it comes on, which claims a stop as `a.out` does
+       fx     what it does, one of FOCUS_FX
+       after  seconds: it comes by itself, that long after what is before it
+       stay   how many clicks it lasts: 1 when it is left out, and 0 is to
+              the end of the slide
+       dur    how many seconds a zoom takes
+       color  what a glow is in
+       t w k  the words it is on, or
+       c      the cells of a table, or
+       r      the part, all as a mark has them (48q). With none of these it
+              is on the whole object
+
+     When it is over the slide is as it was. 48r-focus.js draws them. */
   var FOCUS_FX=[
-    ['spot','Blur the rest',
-     'Everything else on the slide softens and dims; this stays sharp'],
-    ['zoom','Zoom in',
-     'Zooms in on this until the next click'],
-    ['lens','Magnify',
-     'A larger copy floats over the slide until the next click'],
+    ['zoom','Zoom in','The page moves in on it'],
+    ['lens','Magnify','A larger copy of it floats over the slide'],
+    ['spot','Blur the rest','Everything else softens and dims'],
+    ['glow','Glow','It lights up, brighter and dimmer'],
+    ['shine','Shine','A band of light goes across it, once'],
     /* for a code box only: on its click the code runs and its output
-       appears (53c-code-run.js, cbShowRun). Unlike the three above it
-       leaves the output behind and puts nothing back on the next click.
+       appears (53c-code-run.js, cbShowRun). Unlike the others it leaves
+       the output behind and puts nothing back on the next click.
        (No apostrophes in here: lift_var, which tests lift this table with,
        reads quotes and not comments.) */
-    ['run','Run the code',
-     'The code runs and its output appears under it']];
-  function animFocus(a){
-    if(!a||!a.focus||typeof a.focus!=='object') return null;
-    var f=a.focus;
-    if(typeof f.at!=='number'||!isFinite(f.at)||f.at<0) return null;
-    if(!FOCUS_FX.some(function(p){return p[0]===f.fx;})) return null;
-    /* only a code box has code to run */
-    if(f.fx==='run'&&a.k!=='code') return null;
-    /* a focus before the object has arrived is a focus on nothing, the same
-       rule animOut has for an exit */
-    if(a.anim&&f.at<(a.anim.order||0)) return null;
-    return f;
+    ['run','Run the code','The code runs and its output appears under it']];
+  /* the ones an object has that can happen, [{j: its place in the list, f}] */
+  function animFocuses(a){
+    var out=[];
+    if(!a||!a.focus) return out;
+    [].concat(a.focus).forEach(function(f,j){
+      if(!f||typeof f!=='object') return;
+      if(typeof f.at!=='number'||!isFinite(f.at)||f.at<0) return;
+      if(!FOCUS_FX.some(function(p){return p[0]===f.fx;})) return;
+      /* only a code box has code to run */
+      if(f.fx==='run'&&a.k!=='code') return;
+      /* a focus before the object has arrived is a focus on nothing, the
+         same rule animOut has for an exit */
+      if(a.anim&&f.at<(a.anim.order||0)) return;
+      out.push({j:j,f:f});
+    });
+    return out;
   }
-  /* the one stop where it is the point */
-  function animFocusing(s,a){
-    var f=animFocus(a); if(!f) return false;
-    if(mode!=='view'||printAll) return false;
-    var st=slideBuildSteps(s).map[f.at];
-    if(st==null) return false;
-    var sp=flipPlan(s).stop[st];
-    if(sp==null) sp=st;
-    return revealCount===sp+1;
+  /* one more, or one fewer: a list only while there are several. The new
+     one's place in it is returned. */
+  function focusAdd(a,f){
+    var l=[].concat(a.focus||[],f);
+    a.focus=l.length>1?l:f;
+    return l.length-1;
+  }
+  function focusDrop(a,j){
+    var l=[].concat(a.focus||[]);
+    l.splice(j,1);
+    if(l.length) a.focus=l.length>1?l:l[0]; else delete a.focus;
+  }
+  function focusName(f){
+    return (FOCUS_FX.filter(function(p){return p[0]===f.fx;})[0]||[])[1]||'';}
+  /* The focuses a slide shows where the show is, [{i, a, j, f, at: the stop
+     it came on}]. One lasts until its clicks have been, or until another of
+     its kind comes, so a zoom goes from one thing straight to the next. Code
+     runs once. */
+  function focusNow(s){
+    var l=[],top={},map,stop;
+    if(mode!=='view'||printAll) return l;
+    ((s&&s.annots)||[]).forEach(function(a,i){
+      if(a&&a.focus&&!a.hide) animFocuses(a).forEach(function(q){
+        l.push({i:i,a:a,j:q.j,f:q.f});});});
+    if(!l.length) return l;
+    map=slideBuildSteps(s).map;stop=flipPlan(s);
+    if(revealCount>stop.count) return [];      /* a slide drawn whole */
+    stop=stop.stop;
+    l=l.filter(function(q){
+      var st=map[q.f.at],n=q.f.stay==null?1:+q.f.stay||0;
+      if(st==null) return false;
+      q.at=stop[st]==null?st:stop[st];
+      if(revealCount<=q.at) return false;
+      if(q.f.fx==='run'){if(revealCount>q.at+1) return false;}
+      else if(animGone(s,q.a)||n&&revealCount>stopClicks(s,q.at,n))
+        return false;
+      if(!(q.at<=top[q.f.fx])) top[q.f.fx]=q.at;
+      return true;
+    });
+    return l.filter(function(q){return q.at===top[q.f.fx];});
   }
   /* ...and the one stop where it is on its way out */
   function animGoing(s,a){

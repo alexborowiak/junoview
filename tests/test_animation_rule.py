@@ -42,7 +42,7 @@ _FNS = ("arKindOf", "arNorm", "arParseRange", "arRangeText", "arUnits",
         "animRuleDecks", "animRuleOfDeck", "arFromSlide", "arWorkCopy",
         "arSame", "arLand",
         "slideBuildSteps", "emptySlot", "pieceClaimsN", "pieceClaims",
-        "timelineOf", "tlFix", "timelineWrite", "animOut", "animFocus",
+        "timelineOf", "tlFix", "timelineWrite", "animOut", "animFocuses",
         "orderedIdx", "animAfterSec", "animAfterSay")
 _VARS = ("FOCUS_FX",)
 # what the lifted functions reach for that lives elsewhere in the editor:

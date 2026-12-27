@@ -264,7 +264,9 @@
       o.outfx=deep(a.outfx);o.outfx.at=at('out');
     } else if(a.out!=null) o.out=at('out');
     if(a.focus&&typeof a.focus==='object'){
-      o.focus=deep(a.focus);o.focus.at=at('focus');}
+      o.focus=deep(a.focus);
+      [].concat(o.focus).forEach(function(f,j){
+        if(f&&typeof f==='object') f.at=at('focus:'+j);});}
     if(Array.isArray(a.paths)) o.paths=a.paths.map(function(p,j){
       var q=deep(p);q.at=at('path:'+j);return q;});
     return o;
