@@ -534,6 +534,7 @@
   }
   function storyActsSync(){
     var pl=$('#story-play'),bi=$('#story-in'),bo=$('#story-out');
+    galPreviewSync();
     if(!pl) return;
     var s=pres.slides[cur],n=s?storyCount(s):0;
     var playing=!!storyPlayRun;
@@ -553,30 +554,59 @@
           :('The selected objects '+verb+' on click '+k));
     });
   }
-  /* ---- Play from here ----
+  /* ---- Played in the editor ----
      The slide painted by the show's renderer (mode view, revealCount the
-     stop), exactly as a Story picture is painted, but live: the
-     entrances, the flows and the exits play. It sits over the slide,
+     stop), exactly as a Story picture is painted, but live: what arrives,
+     moves, is pointed out and leaves does. It sits over the slide,
      inside the stage's own frame (#deck-stagewrap), so a pane docked
      beside it stays over it. Clicks play a moment apart, and a stop that
-     runs by itself on its own time. Nothing is stored. */
+     runs by itself on its own time. Nothing is stored. The Story's Play
+     from here plays it to the end, and Preview (48) the clicks of what is
+     selected. */
   var storyPlayRun=null;
   function storyPlayStop(){
     var run=storyPlayRun;
     if(!run) return;
     storyPlayRun=null;
     clearTimeout(run.t);
-    if(run.ov&&run.ov.parentNode) run.ov.parentNode.removeChild(run.ov);
+    [run.ov,run.say].forEach(function(e){
+      if(e&&e.parentNode) e.parentNode.removeChild(e);});
     document.removeEventListener('keydown',run.key,true);
     $$('#story-strip .story-stop.playing').forEach(function(c){
       c.classList.remove('playing');});
     storyActsSync();
+    miniSoon();
   }
-  function storyPlayPaint(run,k){
+  /* The clicks, from 1, on which something happens to these objects or to
+     the marks on them (48q), or is over */
+  function storyClicksOf(s,idxs){
+    var plan=storyPlan(s).plan,all=idxs.slice(),on=[];
+    function put(sp){
+      if(sp!=null&&sp>=0&&sp<plan.count&&on.indexOf(sp+1)<0) on.push(sp+1);}
+    function stop(b){return plan.stop[b]==null?b:plan.stop[b];}
+    idxs.forEach(function(i){
+      all=all.concat(mkOn(s,s.annots[i]).filter(function(j){
+        return all.indexOf(j)<0;}));});
+    timelineOf(s).forEach(function(c,b){
+      c.forEach(function(x){
+        var f=x.k==='focus'&&[].concat(s.annots[x.i].focus)[x.j],n;
+        if(all.indexOf(x.i)<0) return;
+        put(stop(b));
+        n=!f||f.fx==='run'?0:f.stay==null?1:+f.stay||0;
+        if(n) put(stopClicks(s,stop(b),n));});});
+    steppersOn(s).forEach(function(p){
+      if(all.indexOf(p.i)>=0&&plan.base[p.i]!=null)
+        for(var k=0;k<stopsFor(s,p.a);k++) put(plan.base[p.i]+k);});
+    all.forEach(function(i){put(animOutStop(s,s.annots[i]));});
+    return on.sort(function(x,y){return x-y;});
+  }
+  /* `rest`: as the slide stands after click k, with nothing playing */
+  function storyPlayPaint(run,k,rest){
     /* at its own size, not scaled: the renderer sizes every word off the
        page's height as it is on the screen (layerH), so a zoomed page
        would have its words shrunk twice */
-    var s=run.s;
+    var s=run.s,old=run.ov.firstChild,was=old&&!rest?focusWas(old):null;
+    if(rest) run.mop=null;
     var el=document.createElement('div');
     el.className='slide slide-blank story-slide';
     el.style.width=run.ov.clientWidth+'px';
@@ -589,21 +619,30 @@
       savedSet=selSet,savedSeen=flipSeen,savedTurn=flipTurn,
       savedTail=cascTail,tail=0;
     mode='view';revealCount=k;selAnnot=null;selSet=[];
-    flipSeen={};flipTurn={};cascTail=0;fxRest=false;
+    flipSeen={};flipTurn={};cascTail=0;fxRest=!!rest;
     try{attachAnnots(el,s);}
     finally{
-      tail=cascTail;cascTail=savedTail;
+      tail=cascTail;cascTail=savedTail;fxRest=false;
       mode=savedMode;revealCount=savedReveal;selAnnot=savedSel;
       selSet=savedSet;flipSeen=savedSeen;flipTurn=savedTurn;
     }
+    /* a zoom, a glow: from how the page before this one was */
+    focusGo(el,was,!was);
+    run.k=k;
+    run.say.innerHTML=bic('play')+' '+(rest&&!k&&!run.only
+      ?'As the slide begins':'Click '+(rest?k+1:k)+' of '+run.n)
+      +'. Press the slide, or Esc, to stop.';
     $$('#story-strip .story-stop').forEach(function(c){
       c.classList.toggle('playing',+c.getAttribute('data-stop')===k);});
     return tail;
   }
-  function storyPlay(){
+  /* `only`: the clicks to play; without it, all from the lit one on */
+  function storyPlay(only){
     if(storyPlayRun){storyPlayStop();return;}
     var s=pres.slides[cur]; if(!s) return;
     var n=storyCount(s); if(!n) return;
+    var from=storyAt==null?0:storyAt,todo=only&&only.slice(),k;
+    if(!todo) for(todo=[],k=Math.max(1,from);k<=n;k++) todo.push(k);
     var lay=stage.querySelector('.annot-layer'),sl=lay&&lay.parentNode;
     var wrap=$('#deck-stagewrap')||stage.parentNode;
     if(!sl||!wrap) return;
@@ -613,10 +652,15 @@
     ov.style.left=(r.left-w.left+wrap.scrollLeft)+'px';
     ov.style.top=(r.top-w.top+wrap.scrollTop)+'px';
     ov.style.width=r.width+'px';ov.style.height=r.height+'px';
-    ov.title='Playing the story -- click or press Esc to stop';
     wrap.appendChild(ov);
-    var from=storyAt==null?0:storyAt;
-    var run={s:s,ov:ov,n:n,k:from>0?from-1:0,t:0,key:null};
+    /* which click it is, under the slide */
+    var say=document.createElement('div');
+    say.className='story-saying';
+    say.style.left=ov.style.left;
+    say.style.top=Math.min(r.bottom-w.top+6,wrap.clientHeight-22)
+      +wrap.scrollTop+'px';
+    wrap.appendChild(say);
+    var run={s:s,ov:ov,say:say,n:n,k:-1,t:0,key:null,only:!!only};
     run.key=function(e){
       if(e.key==='Escape'){e.preventDefault();e.stopPropagation();
         storyPlayStop();}
@@ -625,8 +669,9 @@
     ov.addEventListener('pointerdown',function(e){
       e.preventDefault();e.stopPropagation();storyPlayStop();});
     storyPlayRun=run;
-    motionAsk(function(){storyPlayPaint(run,run.k);});
+    motionAsk(function(){storyPlayPaint(run,todo[0]-1,true);});
     storyActsSync();
+    miniSoon();
     /* how long to stay on stop k before the next: the wait, when the
        next comes by itself; a beat for the room, when it is a click */
     function hold(k,tail){
@@ -636,13 +681,20 @@
     function step(){
       if(storyPlayRun!==run) return;
       if(!ov.isConnected||pres.slides[cur]!==s){storyPlayStop();return;}
-      if(run.k>=n){storyPlayStop();return;}
-      run.k++;
-      var tail=motionAsk(function(){return storyPlayPaint(run,run.k);});
-      run.t=setTimeout(step,run.k>=n?Math.round(1400+tail*1000)
-        :hold(run.k,tail));
+      if(!todo.length){storyPlayStop();return;}
+      var k=todo[0],tail;
+      /* the clicks between are not the ones asked for */
+      if(run.k!==k-1){
+        motionAsk(function(){storyPlayPaint(run,k-1,true);});
+        run.t=setTimeout(step,350);
+        return;
+      }
+      todo.shift();
+      tail=motionAsk(function(){return storyPlayPaint(run,k);});
+      run.t=setTimeout(step,todo[0]===k+1?hold(k,tail)
+        :Math.round(1400+tail*1000));
     }
     /* from a click: its click plays straight away; from Start, the first
        build after a beat (or its own wait) */
-    run.t=setTimeout(step,from>0?120:hold(0,0));
+    run.t=setTimeout(step,only?450:from>0?120:hold(0,0));
   }

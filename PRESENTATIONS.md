@@ -198,6 +198,10 @@ The Animation tab says how each object arrives, on which click, and how it
 leaves. A text box can arrive as a whole, by bullet or by sentence;
 **Highlight** keeps all the text visible and emphasises the current step.
 
+**Preview** plays the slide where it is, as the show will. With something
+selected it plays only the clicks on which that does something, and otherwise
+all of them. Press it again, or the slide, or Esc, to stop.
+
 ### How things arrive and leave
 
 Select something and pick an effect in **Add animation**. The arrow at the end

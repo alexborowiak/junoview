@@ -412,18 +412,38 @@ def test_preview_plays_whatever_the_machine_asks(open_deck):
     pg.emulate_media(reduced_motion="reduce")
     _anim(pg)
     pg.evaluate("document.getElementById('anim-preview').click()")
-    pg.wait_for_timeout(100)
+    over = "#story-playing"
+    said = ("document.querySelector('.story-saying').textContent.trim()"
+            ".startsWith('Click %d of 2')&&document.getAnimations().some("
+            "a=>a.effect.target.closest('#story-playing')"
+            "&&a.playState==='running')")
+    pg.wait_for_function(said % 1)
     pg.evaluate(HOLD, 2000)
-    _near(_at(pg), [36, 50], 1)          # half way along the first
-    pg.evaluate(HOLD, 6000)
-    _near(_at(pg), [56, 65], 1)          # half way along the second, from there
-    # a press on the path stops it, and it is where it is edited
+    _near(_at(pg, area=over), [36, 50], 1)     # half way along the first
+    # the second goes from where that one ends
+    pg.evaluate("document.getAnimations().forEach(a=>a.play())")
+    pg.wait_for_function(said % 2)
+    pg.evaluate(HOLD, 2000)
+    _near(_at(pg, area=over), [56, 65], 1)
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(200)
+    assert pg.evaluate("!document.getElementById('story-playing')")
+    _near(_at(pg), [16, 50])
+
+
+def test_a_press_on_the_path_stops_the_run_it_is_shown_with(open_deck):
+    pg = open_deck(_deck(_sh()))
+    pg.emulate_media(reduced_motion="reduce")
+    _anim(pg)
+    _add(pg, "line")
+    # a new one runs once, on the slide itself
+    assert pg.evaluate("document.querySelectorAll('.mop-going').length") == 1
     pg.mouse.move(*_handle(pg, 0))
     pg.mouse.down()
     pg.mouse.up()
     pg.wait_for_timeout(200)
-    _near(_at(pg), [16, 50])
     assert pg.evaluate("document.querySelectorAll('.mop-going').length") == 0
+    _near(_at(pg), [16, 50])
 
 
 def test_several_go_together(open_deck):

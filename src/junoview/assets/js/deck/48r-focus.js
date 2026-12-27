@@ -581,19 +581,6 @@
     focusTryT=setTimeout(function(){focusTryStop();if(then) then();},
       secs*1000);
   }
-  /* several, those on one click together and one click after another. How
-     long they take, in milliseconds */
-  function focusTryEach(list){
-    var at=[],ms=0;
-    list.forEach(function(q){if(at.indexOf(q.f.at)<0) at.push(q.f.at);});
-    at=at.sort(function(x,y){return x-y;}).map(function(o){
-      return list.filter(function(q){return q.f.at===o;});});
-    at.forEach(function(l){
-      ms+=Math.max.apply(null,l.map(function(q){
-        return focusTrySecs(q.f);}))*1000;});
-    (function next(){if(at.length) focusTry(at.shift(),next);})();
-    return ms;
-  }
   /* ---- kept up with ----
      The words a focus is on, as those of a mark are (mkFollow, 48q), while
      they are typed in. */

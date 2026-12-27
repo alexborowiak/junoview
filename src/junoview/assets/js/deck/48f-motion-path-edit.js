@@ -104,7 +104,7 @@
       mopAt[x.oid]=x.paths.length-1;
     });
     mopCommit();
-    mopPreview(true);
+    mopPreview();
   }
   function mopRemove(j){
     var t=mopSel(); if(!t) return;
@@ -163,7 +163,7 @@
   function mopOther(){
     var t=mopSel(); if(!t||!t.p) return;
     mopEach(t,function(p){p.pts=mopTurn(p);});
-    mopCommit();mopPreview(true);
+    mopCommit();mopPreview();
   }
   /* a path with corners rounded off, or a curve's points joined straight */
   function mopSmooth(on){
@@ -248,31 +248,45 @@
         else if(mopOk(p)&&p.at<(x.anim.order||0)) p.at=nextAnimOrder(s);});
     });
   }
-  /* ---- Preview -----------------------------------------------------------
-     The selected objects go along their paths, one path after another (or
-     only the one looked at), then are back where they are edited. A press
-     that plays motion plays it, whatever the machine asks of a show. A
-     path that goes on until the slide ends plays twice. */
+  /* ---- Played on the slide ------------------------------------------------
+     The selected objects go along the path that is looked at, then are back
+     where they are edited. A press that plays motion plays it, whatever the
+     machine asks of a show. A path that goes on until the slide ends plays
+     twice. */
   function mopPreviewStop(){
+    var had=mopRuns.length;
     if(mopRunT){clearTimeout(mopRunT);mopRunT=null;}
     mopRuns.forEach(function(r){
       try{r.an.cancel();}catch(e){}
+      r.el.style.transformOrigin=r.st[0];r.el.style.transform=r.st[1];
       r.el.classList.remove('mop-going');});
     mopRuns=[];
     cdmClock();
+    /* (a mark is not measured while what it is on moves) */
+    if(had) mkSoon();
   }
-  /* one object goes as `m` (mopSpec) says, on the slide */
+  /* Object `i` goes as `m` (mopSpec) says, on the slide, and the marks that
+     are on nothing else go with it (48q), each as solid as it is. */
   function mopRunOn(layer,i,m){
-    var W=layer.clientWidth,H=layer.clientHeight;
-    $$('.an-item[data-idx="'+i+'"],.an-arrow-line[data-idx="'+i+'"]',layer)
-      .forEach(function(el){
-        try{
-          var an=mopMove(el,m,W,H,0);
-          /* it stays at its end while the next one adds to it */
-          an.effect.updateTiming({fill:'forwards'});
-          el.classList.add('mop-going');
-          mopRuns.push({el:el,an:an});
-        }catch(e){}
+    var s=pres.slides[cur],a=s.annots[i];
+    function own(x){return x.op!=null&&x.op<1?+x.op:1;}
+    [i].concat(mkOn(s,a).filter(function(j){
+      return !s.annots[j].paths&&mkHosts(s,s.annots[j]).length===1;}))
+      .forEach(function(j){
+        var x=s.annots[j],k=!m.o||own(x)===own(a)?m
+          :Object.assign({},m,{o:m.o.map(function(v){
+            return +(v/own(a)*own(x)).toFixed(3);})});
+        $$('.an-item[data-idx="'+j+'"],.an-arrow-line[data-idx="'+j+'"]',
+          layer).forEach(function(el){
+          var r={el:el,m:k,st:[el.style.transformOrigin,el.style.transform]};
+          if(j!==i) mopRide(el,s,j,{a:a,i:i,mark:true},!!(m.t||m.s));
+          try{
+            r.an=mopMove(el,k,layer.clientWidth,layer.clientHeight,0);
+            r.an.effect.updateTiming({fill:'both'});
+            el.classList.add('mop-going');
+            mopRuns.push(r);
+          }catch(e){}
+        });
       });
   }
   /* some motion on objects, once: [{i, m}] */
@@ -285,34 +299,20 @@
       longest=Math.max(longest,mopLen(q.m));});
     if(mopRuns.length) mopRunT=setTimeout(mopPreviewStop,longest+700);
   }
-  function mopPreview(one){
+  function mopPreview(){
+    var t=mopSel(),list=[];
     mopPreviewStop();
-    var t=mopSel(),layer=stage&&stage.querySelector('.annot-layer');
-    if(!t||!layer) return;
+    if(!t) return;
     /* a move plays with everything that makes it */
-    if(one&&t.p&&t.p.k==='code'){cdmPlay(0);return;}
-    var asp=mopAsp(t.s),longest=0;
+    if(t.p&&t.p.k==='code'){cdmPlay(0);return;}
     t.idxs.slice(0,60).forEach(function(i){
-      var a=t.s.annots[i],list=animPaths(a);
-      if(!list.length) return;
-      var first=list[0].j;
-      if(one) list=list.filter(function(o){return o.j===t.j;});
-      if(!list.length) return;
-      var at=0;
-      /* after its entrance, if it has one on a click before */
-      if(!one&&a.anim&&list[0].p.at>(a.anim.order||0))
-        at=(+a.anim.dur>0?Math.min(10,+a.anim.dur):0.5)*1000;
-      list.forEach(function(o){
-        /* one alone is played from how the object is edited */
-        var m=mopSpec(o.p,asp,[0,0],mopTrBase(a,one?first:o.j));
-        if(!m.n) m.n=2;
-        m.w+=at;
-        mopRunOn(layer,i,m);
-        at=mopLen(m);
-      });
-      if(at>longest) longest=at;
+      var a=t.s.annots[i],l=animPaths(a);
+      l.forEach(function(o){
+        /* from how the object is edited */
+        if(o.j===t.j) list.push({i:i,m:mopSpec(o.p,mopAsp(t.s),[0,0],
+          mopTrBase(a,l[0].j))});});
     });
-    if(mopRuns.length) mopRunT=setTimeout(mopPreviewStop,longest+700);
+    mopTry(list);
   }
   /* ---- the path on the slide ---------------------------------------------- */
   function mopLooking(){
@@ -982,7 +982,7 @@
       acts.appendChild(b);
     }
     act('Play it here','Goes along this path on the slide',function(){
-      mopPreview(true);});
+      mopPreview();});
     if(t.p.k==='code') act('Change it','Its sliders, another move, or its '
       +'code',function(){cdmOpen();});
     else act('Reverse','The same path, from its end to its start',mopOther);

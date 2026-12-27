@@ -571,10 +571,10 @@
       var h=s.annots[i],bx=annotBoxPct(layer,s,i),mine=[],isLine=0;
       var el=layer.querySelector('.an-item[data-idx="'+i+'"]');
       if(!bx) return false;
-      /* on its way in or out, or turning into something else, it is not
-         where it will be */
-      if(el&&(/\ban-(pv|anim-)/.test(el.className)||el.hasAttribute('data-fx')
-         ||el._morph||el._mopTr)) return false;
+      /* on its way in or out, moving in the editor, or turning into
+         something else, it is not where it will be */
+      if(el&&(/\b(an-pv|an-anim-|mop-going\b)/.test(el.className)
+         ||el.hasAttribute('data-fx')||el._morph||el._mopTr)) return false;
       var mv=el&&el._mop?mopNow(el):null,mx=mv?mv[0]*W/100:0,my=mv?mv[1]:0;
       if(mv&&!annotMeasured(h,el)) mx=my=0;
       var o={x:bx.l*W/100-mx,y:bx.t-my,w:(bx.r-bx.l)*W/100,h:bx.b-bx.t};

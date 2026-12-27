@@ -84,10 +84,11 @@
     });
     motionPvEls=[];
   }
-  function motionPreview(v){
+  /* `on`: these objects, not the selected ones */
+  function motionPreview(v,on){
     motionPreviewStop();
     var layer=stage&&stage.querySelector('.annot-layer'); if(!layer) return;
-    selIdxs().slice(0,8).forEach(function(i){
+    (on||selIdxs().slice(0,8)).forEach(function(i){
       var el=layer.querySelector('.an-item[data-idx="'+i+'"]');
       if(!el) return;
       var s2=pres.slides[cur],a2=(s2&&s2.annots||[])[i];
@@ -468,29 +469,37 @@
     if(t==='count') return bic('countup');
     return bic('fade');
   }
-  /* What the selected objects do, one after another: come in, then move,
-     follow their paths and be the point, then leave. The real thing on the
-     objects themselves, whatever the computer asks of motion; nothing is
-     stored, so there is nothing to undo. */
+  /* Preview: the slide over itself, as the show plays it (storyPlay, 56),
+     whatever the computer asks of motion. What is selected has its clicks
+     played, or, if there are none, moves for a moment as it does all the
+     time; otherwise the whole slide plays. Nothing is stored, so there is
+     nothing to undo. */
   function galPreview(){
-    var sel=fxpSel(),still=sel.filter(function(q){return animOut(q.a)!=null;});
-    function leave(){fxpPlay(true);}
-    function stay(){
-      motionPreview();
-      if(typeof mopPreview==='function') mopPreview();
-      var points=[],ms;
-      sel.forEach(function(q){animFocuses(q.a).forEach(function(o){
-        if(o.f.fx!=='run') points.push({i:q.i,f:o.f});});});
-      ms=focusTryEach(points);
-      if(!still.length) return;
-      /* once all of that is over */
-      sel.forEach(function(q){
-        if(q.a.motion) ms=Math.max(ms,2400);
-        ms=Math.max(ms,animPaths(q.a).reduce(function(n,o){
-          return n+(o.p.in?0:(+o.p.dur||1)*1000);},0));});
-      fxpThen(leave,Math.max(ms,400));
-    }
-    if(!fxpPlay(false,stay)) stay();
+    var s=pres.slides[cur],l=[],n,k;
+    if(storyPlayRun){storyPlayStop();return;}
+    if(!s) return;
+    n=storyCount(s);
+    l=storyClicksOf(s,selIdxs());
+    if(!l.length&&galMoves(s,selIdxs()).length){motionPreview();return;}
+    if(!l.length) for(k=1;k<=n;k++) l.push(k);
+    if(n) storyPlay(l); else motionPreview('',galMoves(s));
+  }
+  /* which of a slide's objects, or of `on`, move all the time */
+  function galMoves(s,on){
+    return (on||(s.annots||[]).map(function(a,i){return i;}))
+      .filter(function(i){
+        var a=(s.annots||[])[i];return !!(a&&a.motion&&!a.hide);});}
+  function galPreviewSync(){
+    var b=$('#anim-preview'),s=pres&&pres.slides&&pres.slides[cur],
+      on=!!storyPlayRun,say=on?'Stop':'Preview';
+    if(!b) return;
+    b.disabled=!on&&!(s&&(storyCount(s)||galMoves(s).length));
+    b.classList.toggle('on',on);
+    if(b.textContent.trim()!==say) b.innerHTML=on?bic('stop')+' Stop'
+      :bic('play')+' Preview';
+    b.title=b.disabled?'Nothing on this slide has an animation yet'
+      :'Play what the selected objects do, or the whole slide when nothing '
+        +'is selected';
   }
   function galSync(){
     var strip=$('#anim-strip'); if(!strip) return;
@@ -499,7 +508,7 @@
     var grp=strip.closest('.strip-frame');
     var label=now==='mixed'?'Mixed':now?fxName(now):'';
     if(grp.getAttribute('data-say')!==label) grp.setAttribute('data-say',label);
-    var preview=$('#anim-preview');if(preview) preview.disabled=!on;
+    galPreviewSync();
     SEQ_FX.forEach(function(f){
       var b=strip.querySelector('[data-effect="'+f[0]+'"]');
       var fresh=!b;

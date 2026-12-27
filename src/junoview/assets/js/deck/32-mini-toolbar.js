@@ -550,8 +550,9 @@
     if(miniEl&&!miniEl.hidden&&cpEl&&!cpEl.hidden) return 'keep';
     /* an object is about to be pointed at (Match, Paint style): the bar
        would lie over the ones beside this. So would it over a part that is
-       to be picked, and under the Point out pop-up. */
-    if(miniHeld||matchArm||pto||prtArm) return null;
+       to be picked, under the Point out pop-up, and over the slide while it
+       is played. */
+    if(miniHeld||matchArm||pto||prtArm||storyPlayRun) return null;
     var el=activeTextEditable(); if(!el) return miniBoxAlone();
     var sel=window.getSelection();
     if(!sel||!sel.rangeCount) return null;

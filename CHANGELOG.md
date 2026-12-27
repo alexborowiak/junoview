@@ -111,6 +111,10 @@
 
 ### Animation, put right
 
+- Preview plays the slide over itself as the show does, with the number of the
+  click under it: the clicks of what is selected, or all of them when nothing
+  is. It left out words arriving a piece at a time, marks and an object turning
+  into another, and could not be stopped.
 - The Cancel and Done of the bar at the top, while something is matched or a
   path is drawn, can be read in the light themes.
 - A copy of an animated object, or one pasted or repeated on another slide,

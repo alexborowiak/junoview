@@ -345,11 +345,12 @@
     return {a:(s.annots||[])[j],i:j,mark:j!==i};
   }
   /* A mark turns and grows about the middle of what it is on, and is turned
-     itself, if it is, about its own. */
-  function mopRide(el,s,i,by){
+     itself, if it is, about its own. `turns`: something not kept yet has it
+     turn or grow. */
+  function mopRide(el,s,i,by,turns){
     var a=s.annots[i],h=el.parentNode&&by.mark
       ?annotRectPct(el.parentNode,s,by.i):null;
-    if(!h||!(a.w>0&&a.h>0)||!animPaths(by.a).some(function(o){
+    if(!h||!(a.w>0&&a.h>0)||!turns&&!animPaths(by.a).some(function(o){
       return o.p.k==='code'&&o.p.tr;})) return;
     var p=anchorPos(a,a.w,a.h),x=((h.l+h.r)/2-p.x)/a.w*100,
       y=((h.t+h.b)/2-p.y)/a.h*100;

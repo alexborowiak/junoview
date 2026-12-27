@@ -174,9 +174,6 @@
       .map(function(q){return {i:q.i,x:fxNow(q.a,out)};});
     return list.length?fxTry(list,then):0;
   }
-  var fxpWaitT=null;
-  function fxpThen(fn,ms){
-    clearTimeout(fxpWaitT);fxpWaitT=setTimeout(fn,ms);}
   /* ---- The pop-up ----
      `quick`: Quick animate's own choice, {now, pick}, which is about the
      next click and not about what is selected. */

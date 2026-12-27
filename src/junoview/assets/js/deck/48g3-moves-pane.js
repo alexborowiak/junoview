@@ -281,7 +281,9 @@
       all=cdmFor(t).on.length,st;
     u.p=p;
     u.name.textContent=e&&e[2]?e[1]:'Your own move';
-    u.what.textContent=cdmWho(t,all)+(e&&e[2]?'. '+e[6]+'.':'.');
+    /* (a name that was cut ends its sentence by itself) */
+    u.what.textContent=cdmWho(t,all).replace(/([^\u2026])$/,'$1.')
+      +(e&&e[2]?' '+e[6]+'.':'');
     var mine=animPaths(t.a).filter(cdmIsMove);
     u.which.hidden=mine.length<2;
     u.which.textContent='';
@@ -483,26 +485,18 @@
     var t=mopSel(),had=cdmSel(t),layer=stage&&stage.querySelector('.annot-layer');
     mopPreviewStop();
     if(!had||!layer) return;
-    var asp=mopAsp(t.s),W=layer.clientWidth,H=layer.clientHeight,once=1,end=0,
-      runs=[];
+    var asp=mopAsp(t.s),once=1,end=0;
     cdmFind(cdmFor(t)).slice(0,60).forEach(function(o){
       /* one alone is played from how the object is edited */
       var first=animPaths(o.a)[0],m=mopSpec(o.p,asp,[0,0],
         mopTrBase(o.a,first?first.j:o.j));
       once=Math.max(once,m.w+m.d*(m.b?2:1));
       end=Math.max(end,mopLen(m));
-      $$('.an-item[data-idx="'+o.i+'"],.an-arrow-line[data-idx="'+o.i+'"]',
-        layer).forEach(function(el){runs.push({el:el,m:m});});
+      mopRunOn(layer,o.i,m);
     });
-    runs.forEach(function(r){
-      try{
-        r.an=mopMove(r.el,r.m,W,H,0);
-        r.an.effect.updateTiming({fill:'both'});
-        if(hold) r.an.pause();
-        r.an.currentTime=k*once;
-        r.el.classList.add('mop-going');
-        mopRuns.push(r);
-      }catch(e){}
+    mopRuns.forEach(function(r){
+      if(hold) r.an.pause();
+      r.an.currentTime=k*once;
     });
     if(!mopRuns.length) return;
     mopRuns.once=once;mopRuns.hold=!!hold;

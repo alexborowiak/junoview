@@ -433,7 +433,7 @@
       cdmPaintOut();
       var t=mopSel();
       if(J.ok&&!look&&!cdmNext&&t&&mode==='edit'
-         &&now.some(function(o){return o.a===t.a;})) mopPreview(true);
+         &&now.some(function(o){return o.a===t.a;})) mopPreview();
       if(cdmJob===J) cdmGo();
     }));
   }

@@ -3774,16 +3774,22 @@ def test_the_effects_are_tiles_in_the_row(out):
     assert "||activeTab()==='present';" in out
 
 
-def test_the_gallery_previews_on_the_real_object(out):
-    """Preview runs the real effect on the real object, so what you see is
-    what you get, and nothing is stored so there is nothing to undo. It
-    plays in full whatever the computer asks of motion, since it was pressed
-    for.
+def test_preview_is_the_show_s_own_playing(out):
+    """Preview plays the slide over itself with the show's renderer, and an
+    effect that is only tried runs on the real object, so what you see is
+    what you get, and nothing is stored so there is nothing to undo. Both
+    play in full whatever the computer asks of motion, since they were
+    pressed for.
     """
     assert "function galPreview(){" in out
     pv = out[out.index("function galPreview(){"):]
     pv = pv[:pv.index("function galSync(){")]
     assert "matchMedia" not in pv and "motionOK" not in pv
+    assert "storyClicksOf(s,selIdxs())" in pv and "storyPlay(l)" in pv
+    pl = out[out.index("  function storyPlay(only){"):]
+    pl = pl[:pl.index("run.t=setTimeout(step,only?")]
+    assert pl.count("motionAsk(function(){") == 3
+    assert "markDirty" not in pl
     tr = out[out.index("  function fxTry(list,then){"):]
     tr = tr[:tr.index("  function fxTryText(")]
     assert "matchMedia" not in tr and "motionOK" not in tr
