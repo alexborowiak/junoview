@@ -201,7 +201,7 @@
     host.classList.add('tab-look-project');
     var h=lkEl('lk-project',host),t=lkEl('lk-project-t',h);
     t.textContent=d.name;
-    binderPreviewInto(h,d,{w:164});
+    binderPreviewInto(h,d);
     return {scroll:host};
   }
   function lkLook(s,host){

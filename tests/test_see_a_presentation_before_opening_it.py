@@ -133,7 +133,7 @@ def test_home_shows_the_same_preview_beside_a_row():
     assert ("    b.addEventListener('mouseenter',function(){"
             "pvCardShow(b,p.name);});") in js
     assert "    b.addEventListener('mouseleave',pvCardHideSoon);" in js
-    assert "        APP.deckPreview(c,name,{w:172,open:function(nm){" in js
+    assert "      APP.deckPreview(c,name,{w:172,open:function(nm){" in js
     # it stays while the pointer is on it, so it can be scrolled
     assert ("    pvCard.addEventListener('mouseenter',function(){"
             "clearTimeout(pvHideT);});") in js

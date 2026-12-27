@@ -307,12 +307,12 @@ def test_it_can_be_turned_off(project):
                        ".getAttribute('aria-pressed')") == "true"
     _click(pg, "#sht-contents")
     time.sleep(0.6)
-    pg.evaluate("document.querySelector('.fdp-set').open=true")
-    tick = """()=>[...document.querySelectorAll('.fdp-opt')].find(l=>
-      l.textContent.indexOf('page on hover')>=0)
-      .querySelector('input')"""
-    assert pg.evaluate(f"({tick})().checked")
-    pg.evaluate(f"({tick})().click()")
+    _click(pg, "#rbn-tab-fcset")
+    look = ("document.getElementById('fc-set-look')"
+            ".getAttribute('aria-pressed')")
+    assert pg.evaluate(look) == "true"
+    _click(pg, "#fc-set-look")
+    assert pg.evaluate(look) == "false"
     time.sleep(0.4)
     assert pg.evaluate("localStorage.getItem('junoview:tab-look')") == "0"
     assert pg.evaluate("document.getElementById('vw-tablook')"

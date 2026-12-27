@@ -1295,7 +1295,7 @@
     if(jnOpenNow) jnOpenNow.close();
     var bn=typeof binderHomeOf==='function'?binderHomeOf(u.name):'';
     if(u.si!=null&&typeof noteOpenSlide==='function') noteOpenSlide(u.name,u.si);
-    if(bn&&typeof binderOpen==='function') binderOpen(bn,u.name,u.si);
+    if(bn&&binderOn()===bn) binderOpen(bn,u.name,u.si);
     else choosePresentation(u.name);
     setTimeout(function(){
       if(!pres||pres.name!==u.name||deckEl.hidden) return;

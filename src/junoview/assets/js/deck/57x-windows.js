@@ -415,11 +415,9 @@
   /* a file's name as the tree and its tab say it ("Intro", not
      "Climate - Intro") */
   function winName(d){
-    if(typeof binderCtx!=='undefined'&&binderCtx){
-      var b=projRec(binderCtx.name),m=b&&b.members.filter(function(x){
-        return x.deck===d;})[0];
-      if(m) return binderShort(binderCtx.name,m);
-    }
+    var bn=(binderCtx&&binderCtx.name)||projMine(),b=projRec(bn),
+      m=b&&b.members.filter(function(x){return x.deck===d;})[0];
+    if(m) return binderShort(bn,m);
     return d;
   }
   function winBar(){
@@ -446,7 +444,7 @@
         e.stopPropagation();
         var dd=winShown();
         if(roTicked(dd)&&typeof folderRoSet==='function'){
-          folderRoSet(binderOn(),dd,false);winBar();}
+          folderRoSet(projMine(),dd,false);winBar();}
         else winTake();
       });
       bar.appendChild(b);
@@ -525,6 +523,9 @@
        ||Date.now()-(+s.t||0)>60000) return;
     var tabs={};tabs[s.bn]=s.deck&&s.key!=='d:'+s.deck?['d:'+s.deck,s.key]:[s.key];
     ssSet(PFX+'proj-tabs',JSON.stringify(tabs));
+    /* the project is what is open here, so its file opens in it
+       (binderTakes) */
+    noteSessionOpen(s.bn);
     if(s.deck){
       ssSet(PFX+'last',s.deck);
       var at={};at[s.bn]=s.deck;ssSet(PFX+'binder-at',JSON.stringify(at));

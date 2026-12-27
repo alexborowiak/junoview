@@ -1316,6 +1316,8 @@
   TABS.splice(TABS.indexOf('object'),0,'lbtable');
   /* a notes page has Organise, before Design */
   TABS.splice(TABS.indexOf('design'),0,'jnorg');
+  /* File control has Settings, after Present */
+  TABS.splice(TABS.indexOf('code'),0,'fcset');
   /* SCOPE is declared further down the file, so the remembered tab is read
      on first use rather than here — `var` hoisting would otherwise key it
      under the string "undefined" */
@@ -1351,6 +1353,8 @@
     for(var i=0;i<gs.length;i++) if(!gs[i].hidden) return true;
     return false;
   }
+  /* the tabs that are File control's own */
+  function fdpTab(t){return t==='folder'||t==='fcset';}
   function syncTabStrip(){
     var strip=$('#rbn-tabs'); if(!strip) return;
     /* a binder's page has a binder's tabs, and only those */
@@ -1361,7 +1365,7 @@
       if(fdp){
         /* Present with nothing on it, over a logbook or a notes page,
            would be a tab that opens an empty ribbon */
-        b.classList.toggle('rbn-tab-off',b.dataset.tab!=='folder'
+        b.classList.toggle('rbn-tab-off',!fdpTab(b.dataset.tab)
           &&(b.dataset.tab!=='present'||(!on&&!tabHasContent('present'))));
         return;
       }

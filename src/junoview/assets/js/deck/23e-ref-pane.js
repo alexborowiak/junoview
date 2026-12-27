@@ -177,7 +177,7 @@
       return !r.miss&&(view==='all'||(view==='used'?r.n:!r.n));}).map(function(r){return r.k;});
     var nm=(pres&&pres.name)||'references';
     if(rpIn.indexOf('p:')===0){
-      var f=projFile(projOn(),rpIn.slice(2));
+      var f=projFile(projMine(),rpIn.slice(2));
       if(f) nm=projBase(f.path).replace(/\.bib$/i,'');
     } else if(rpIn==='global') nm='Global references';
     if(view==='used') nm+=' - cited';
@@ -195,7 +195,7 @@
     if(!p||p.hidden||!body) return;
     rpSkel(body);
     if(rpPres!==pres){rpPres=pres;rpOpenKey='';rpMore=0;}
-    var bn=(typeof projOn==='function')?projOn():'';
+    var bn=(typeof projMine==='function')?projMine():'';
     var bibs=bn?projBibFiles():[];
     /* Kept in: everywhere, this file, each .bib of the project, Global */
     var kw=rpKind();
@@ -424,7 +424,7 @@
     syncPaneDock();
   }
   function rpOpenTab(){
-    var bn=projOn(),fid=rpIn.indexOf('p:')===0?rpIn.slice(2):'';
+    var bn=projMine(),fid=rpIn.indexOf('p:')===0?rpIn.slice(2):'';
     if(bn&&fid&&projFile(bn,fid)){projTabShow(bn,'f:'+fid);return;}
     if(APP&&typeof APP.refsShow==='function')
       APP.refsShow({view:rpIn==='global'?'global':'all'});
@@ -432,7 +432,7 @@
   /* New .bib file: named, made in the project, and shown in the pane --
      its own tab only when asked for */
   function citeNewBib(){
-    var bn=(typeof projOn==='function')?projOn():'';
+    var bn=(typeof projMine==='function')?projMine():'';
     if(!bn){
       toast('A .bib file needs a project, and this '+rpKind()+' is not in one',7000);
       return;
@@ -462,7 +462,7 @@
   /* the doors that change with the file: New .bib file is there in a
      project, where one can be kept; the pane follows the file on screen */
   function rpDoorsSync(){
-    var bn=(typeof projOn==='function')?projOn():'';
+    var bn=(typeof projMine==='function')?projMine():'';
     var nb=$('#ref-file');
     if(nb){
       if(nb.hidden!==!bn){nb.hidden=!bn;rbnRegroupFor(nb);}

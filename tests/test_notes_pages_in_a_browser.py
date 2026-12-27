@@ -329,7 +329,7 @@ def test_file_control_previews_a_notes_file(pg, tmp_path):
     assert pg.evaluate("!!document.getElementById('deck-folder')")
     assert "4 notes" in pg.evaluate("document.getElementById('fdp-pv')"
                                     ".innerText.replace(/\\s+/g,' ')")
-    # Preview puts it away, and it stays away
+    # unpinned, it goes, and stays away
     ribbon_was = pg.evaluate("document.getElementById('fdp-pv-btn')"
                              ".getAttribute('aria-pressed')")
     click(pg, "#fdp-pv-btn")

@@ -676,7 +676,10 @@
     if(typeof projectKeepNew==='function') projectKeepNew(d);
     if(bn&&projRec(bn)){
       binderEdit(bn,function(b){b.members.push({deck:name,own:1});});
-      projTabShow(bn,'d:'+name);
+      /* from a notes page open by itself, the new file is in the project
+         and opens by itself */
+      if(projAlone()) choosePresentation(name);
+      else projTabShow(bn,'d:'+name);
     } else choosePresentation(name);
     toast('Made “'+(bn?binderShort(bn,{deck:name,own:1}):name)+'” from '
       +(list.length===1?'the note':list.length+' notes')

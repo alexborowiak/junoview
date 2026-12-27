@@ -20,10 +20,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # File control hides each file's size, storage and editing until Show details
 # is pressed; the suites that work those controls start with the details
-# shown (tests/test_projects_in_a_browser.py checks the default)
+# shown (tests/test_projects_in_a_browser.py checks the default), and with
+# the preview pinned under the files, where slides are picked and dragged
 INIT = ("try{localStorage.setItem('plotline-tour','1');"
         "localStorage.setItem('plotline-tour-editor','1');localStorage.setItem('jv-mini-pin','1');"
-        "localStorage.setItem('junoview:fdp-details','1');}catch(e){}")
+        "localStorage.setItem('junoview:fdp-details','1');"
+        "localStorage.setItem('junoview:fdp-pvpin','1');}catch(e){}")
 INIT_LIGHT = INIT.replace("}catch", "localStorage.setItem('plotline-theme',"
                                     "'light');}catch")
 
