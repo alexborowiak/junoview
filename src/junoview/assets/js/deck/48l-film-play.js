@@ -324,7 +324,7 @@
       flmLive.back={};return;}
     var mm=mastOf(s),syn=mm&&mastSynth(mm);
     if(!syn) return;
-    var seen=flmDrawn(lay,syn,null,(mm.id||'')+':');
+    var seen=flmDrawn(lay,syn,null,s.mast+':');
     ctx.back=flmShow().runs(ctx.back,seen,performance.now(),
       !ctx.asked&&!motionOK());
     flmMount(seen,ctx.back,s);
@@ -348,7 +348,7 @@
       mm=mast&&mastOf(s),syn=mm&&mastSynth(mm);
     if(lay) flmMount(flmDrawn(lay,s,flipPlan(s)).filter(function(x){
       return flmLive.on[x.id];}),flmLive.on,s);
-    if(syn) flmMount(flmDrawn(mast,syn,null,(mm.id||'')+':')
+    if(syn) flmMount(flmDrawn(mast,syn,null,s.mast+':')
       .filter(function(x){return flmLive.back[x.id];}),flmLive.back,s);
   }
   function flmTwin(from,to){

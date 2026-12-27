@@ -1815,7 +1815,10 @@
     }
     /* the furniture is sized in page percentages too, so it has to be
        re-measured whenever the page changes size */
-    if(s0&&!rendering) paintFurniture(slideEl,cur);
+    if(s0&&!rendering){
+      paintFurniture(slideEl,cur);
+      if(typeof flmBack==='function') flmBack(slideEl,s0);
+    }
     syncGuides();   /* rulers and grid track whatever size the page ended up */
     /* the page is fitted to the dock as it is now, so the dock's own
        watcher (syncPaneDock) has nothing left to re-fit for it */

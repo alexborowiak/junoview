@@ -311,6 +311,24 @@ def test_reduced_motion_has_it_stand(open_deck):
     assert ball_is(pg, STAGE, 1) > 0.45
 
 
+def test_one_on_a_layout_goes_on_from_slide_to_slide(open_deck):
+    own = film(dur=8, rep=0, x=0, y=0, w=100, h=100)
+    piece = {"name": "Moving", "w": 100, "h": 100, "items": [
+        {"k": "image", "x": 0, "y": 0, "w": 100, "h": 100, "own": own}]}
+    pg = open_deck([{**_deck()[0], "mast": "m1"},
+                    {**_deck()[0], "mast": "m1", "sid": "s1"}],
+                   more={"components": {"c1": piece}, "masters": {
+                       "m1": {"name": "Moving", "cmp": "c1", "pos": "c"}}})
+    _present(pg)
+    a = ball_is(pg, STAGE)
+    pg.set_viewport_size({"width": 1200, "height": 760})
+    pg.wait_for_timeout(500)
+    b = ball_is(pg, STAGE)
+    _next(pg, wait=400)
+    c = ball_is(pg, STAGE)
+    assert None not in (a, b, c) and a < b < c < a + 0.5, (a, b, c)
+
+
 def test_the_presenter_window_plays_it_too(open_deck):
     pg = open_deck(_deck(film(dur=2, rep=1, stops=[0.25, 0.75])))
     pg.click("#rbn-tab-present")
