@@ -1499,10 +1499,11 @@
             </span>
             <span class="rbn-lab">Exit</span>
           </span>
-          <!-- Motion paths. The tile opens every kind, drawn, and the paths
-               the selected object has; the numbers of the path being looked
-               at are beside it once there is one, and the rest in the
-               Animation panel (48f-motion-path-edit.js). -->
+          <!-- Motion paths and moves. The first tile opens every kind of
+               path, drawn, and what the selected object has; the second the
+               Moves pane (48g3-moves-pane.js). The numbers of the one being
+               looked at are beside them once there is one, and the rest in
+               the Animation panel (48f-motion-path-edit.js). -->
           <span class="rbn-grp rbn-mop" id="anim-mop-group"
             data-tab="animation" data-fold-ic="motionpath">
             <span class="rbn-row">
@@ -1511,20 +1512,24 @@
                 aria-pressed="false" title="Select something on the slide
  first"><i data-ic="motionpath"></i><span>Motion path &#9662;</span><span
                 class="rbn-foldval" id="anim-mop-say" hidden></span></button>
+              <button class="fx-tile big-tile rbn-tall" id="anim-code" disabled
+                type="button" aria-pressed="false"
+                title="Select something on the slide first"
+                ><i data-ic="moves"></i><span>Moves</span><span
+                class="rbn-foldval" id="anim-code-say" hidden></span></button>
               <span class="rbn-cell rbn-seg" id="anim-mop-durcell" hidden>
                 <span class="cell-lab">Duration</span>
                 <input class="trans-dur" id="anim-mop-dur" type="number"
-                  min="0.1" max="60" step="0.1" aria-label="Seconds along the
- path"
-                  title="Seconds to go along the path once">
+                  min="0.1" max="60" step="0.1" aria-label="Seconds it takes"
+                  title="Seconds to go once">
                 <span class="cell-unit">s</span>
               </span>
               <span class="rbn-cell" id="anim-mop-startcell" hidden>
-                <span class="fmt-szwrap mop-sel" title="When it starts along
- the path: on its own click, with the one before, or by itself"><span
+                <span class="fmt-szwrap mop-sel" title="When it goes: on its
+ own click, with the one before, or by itself"><span
                   class="cell-lab">Start</span>
                   <select class="fp-tiesel" id="anim-mop-start"
-                    aria-label="When it starts along the path">
+                    aria-label="When it goes">
                     <option value="click">On click</option>
                     <option value="with">With previous</option>
                     <option value="after">After previous</option>
@@ -1539,31 +1544,19 @@
                 <span class="cell-unit">s</span>
               </span>
               <span class="rbn-cell" id="anim-mop-repcell" hidden>
-                <span class="fmt-szwrap mop-sel" title="How many times it goes
- along the path"><span class="cell-lab">Repeat</span>
+                <span class="fmt-szwrap mop-sel" title="How many times it
+ goes"><span class="cell-lab">Repeat</span>
                   <select class="fp-tiesel" id="anim-mop-rep"
                     aria-label="How many times"></select></span>
               </span>
               <span class="rbn-cell" id="anim-mop-backcell" hidden>
                 <button class="dbtn rbn-sm" id="anim-mop-back" type="button"
                   aria-pressed="false"
-                  title="It goes along the path and comes back"
+                  title="It goes, and then comes back the same way"
                   ><i data-ic="swap"></i> Back and forth</button>
               </span>
             </span>
-            <span class="rbn-lab">Motion path</span>
-          </span>
-          <!-- how it moves, written in JavaScript or Python: opens the pane
-               (48g-code-motion.js) -->
-          <span class="rbn-grp rbn-cdm" id="anim-code-group" data-tab="animation"
-            data-fold-ic="code">
-            <span class="rbn-row">
-              <button class="fx-tile big-tile rbn-tall" id="anim-code" disabled
-                type="button" aria-pressed="false"
-                title="Select something on the slide first"
-                ><i data-ic="code"></i><span>Code animation</span></button>
-            </span>
-            <span class="rbn-lab">Code</span>
+            <span class="rbn-lab">Motion</span>
           </span>
           <!-- what a chart, an equation or a shape turns into, a click at a
                time: opens the Chart pane, or the Steps pane. There while one
@@ -5696,7 +5689,7 @@
         <div class="selpane-list" id="chartpane-body"></div>
       </aside>
       <!-- an equation's and a shape's steps (47h-steps-pane.js) -->
-      <aside class="selpane chartpane" id="stppane" hidden
+      <aside class="selpane chartpane own-w" id="stppane" hidden
         aria-label="Steps">
         <div class="selpane-h"><span>Steps</span>
           <button class="dbtn dc-icon" id="stppane-close"
@@ -5885,17 +5878,18 @@
             title="Close"><i data-ic="exit"></i></button></div>
         <div class="selpane-list" id="valpane-body"></div>
       </aside>
-      <!-- how an object moves, written as code (48g-code-motion.js) -->
-      <aside class="selpane scrpane" id="cdmpane" hidden
-        aria-label="Code animation">
-        <div class="selpane-h"><span>Code animation</span>
+      <!-- how an object moves: the moves to pick from, their sliders and
+           their code (48g3-moves-pane.js) -->
+      <aside class="selpane scrpane own-w" id="cdmpane" hidden
+        aria-label="Moves">
+        <div class="selpane-h"><span>Moves</span>
           <button class="dbtn dc-icon" id="cdmpane-close" aria-label="Close"
             title="Close"><i data-ic="exit"></i></button></div>
         <div class="selpane-list scr-body" id="cdmpane-body"></div>
       </aside>
       <!-- an animated drawing: played, changed, written
            (48o-film-pane.js) -->
-      <aside class="selpane scrpane" id="flmpane" hidden
+      <aside class="selpane scrpane own-w" id="flmpane" hidden
         aria-label="Animated drawing">
         <div class="selpane-h"><span>Animated drawing</span>
           <button class="dbtn dc-icon" id="flmpane-close" aria-label="Close"

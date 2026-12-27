@@ -250,11 +250,44 @@ with no Python and without running anybody's code. A PDF shows one moment of it
 (**Use this moment as its picture** picks which) or a page for each click. A
 `.pptx` gets a GIF, and **Save as GIF** gives you one for anywhere else.
 
-### Movement written as code
+### Moves
 
-**Animation > Code animation** moves the selected object by a function you
-write in JavaScript or Python. Pick an example to start from, or write your
-own:
+**Animation > Moves** makes what you select bounce, swing, roll, fall or fly
+apart. Select one object or several and pick a move; each one plays in the
+gallery as you look at it.
+
+| For | Moves |
+| --- | --- |
+| going about the slide | Bounce, Roll, Orbit, Figure of eight, Bump about, Random walk |
+| staying on the spot | Jump, Swing, Toss, Shake, Heartbeat |
+| coming in | Drop in, Spring up, Swoop in, Spiral in, Like a leaf |
+| going away | Throw away, Come loose, Lift off, Down the drain |
+| several objects together | Wave, Change places, Shuffle, Line up, Merry-go-round, Planets, Newton's cradle, Dominoes, Come together, Deal them out, Fly apart |
+
+- What can be changed about a move is a slider in the pane: how high, how far,
+  how many times. The line on the slide shows where it will go as you drag.
+  **Play** plays it on the slide, and the slider beside Play stops it at any
+  moment.
+- Under **How it plays** are when it starts, its seconds, how many times, and
+  there and back. With several objects, **Each after the one before** sets
+  them off in turn.
+- **Then another move** adds one on the click after, from where this one leaves
+  the object. **Change** puts another in its place, and **Take it off** leaves
+  the object where it is on the slide.
+- A move that comes in is the object's entrance: the object is not there until
+  its click. One that goes away leaves it off the slide or out of sight.
+- Objects given a move together stay together: select any one of them, and what
+  you change is changed for all of them.
+
+A move is on a click, in the Animation panel's order with everything else. It
+plays in the show, the presenter's window, the scrolling page and a Standalone
+HTML file. In a `.pptx` it is a motion path, without its turns, sizes and
+fades.
+
+### A move of your own
+
+Every move is a few lines of JavaScript or Python, under **Its code**. Change
+them, or press **Write your own** in the gallery:
 
 ```python
 from math import exp, pi, sin
@@ -275,17 +308,17 @@ any of:
 | `opacity` | 0 to 1 | 1 |
 
 `o` says what the function may need to know: `o.i` and `o.n` (which of the
-selected objects this is, and how many), `o.x`, `o.y`, `o.w` and `o.h` (its box,
-percent of the slide), `o.time` and `o.dur` (seconds) and `o.aspect` (the
-slide's width over its height).
+objects this is, counted from the left, and how many), `o.x`, `o.y`, `o.w` and
+`o.h` (its box, percent of the slide), `o.all` (every one's box), `o.time` and
+`o.dur` (seconds) and `o.aspect` (the slide's width over its height).
+
+A line at the start with a comment that says what the value may be is a slider
+in the pane, as in a drawing: `high = 25  # 5 to 80, how high`.
 
 Run works the movement out once, in the same sealed-off place code boxes run,
 and keeps it with the object. Presenting plays what was kept, so it needs no
 Python and runs nobody's code, and a random movement is the same every time.
-Run it again after changing the code, or after moving an object whose code
-reads its place. It is on a click and has a duration, a start and a repeat, as
-a motion path does. In a `.pptx` it is a motion path, without its turns, sizes
-and fades.
+Run it again after moving an object whose code reads its place.
 
 ### Charts that turn into other charts
 

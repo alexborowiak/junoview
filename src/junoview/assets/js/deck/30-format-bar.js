@@ -5138,6 +5138,8 @@
       }
       /* tied to the copy of its book; else to the book it was tied to,
          where that one is on this slide */
+      if(cp.anim&&fidMap['b'+cp.anim.sync])
+        cp.anim.sync=fidMap['b'+cp.anim.sync];
       if(cp.fb){
         if(fidMap['b'+cp.fb]) cp.fb=fidMap['b'+cp.fb];
         else if(!flipById(s,cp.fb)){delete cp.fb;delete cp.fbf;delete cp.fbm;}
@@ -5212,9 +5214,9 @@
     });
     var copies=independentCopies(srcs,s,s.grpmeta);
     if(bare) copies.forEach(stripContext);
+    /* clicks of their own, rather than sharing the source's */
+    animAnew(s,copies);
     copies.forEach(function(cp){
-      /* its own build step, rather than sharing the source's */
-      if(cp.anim) cp.anim={type:cp.anim.type,order:nextAnimOrder(s)};
       if(cp.k==='arrow'){
         cp.x1+=dx;cp.y1+=dy;cp.x2+=dx;cp.y2+=dy;
         if(Array.isArray(cp.mid)) cp.mid=cp.mid.map(function(m){
@@ -5993,9 +5995,9 @@
        copies but not a set id that would join a stranger's set */
     if(linked&&otherDeck) copies.forEach(function(cp){
       delete cp.cmp;delete cp.ci;delete cp.cinst;});
+    animAnew(s,copies);
     copies.forEach(function(cp,n){
       if(otherDeck) restampStyle(cp,clipOwn[n]);
-      if(cp.anim) cp.anim={type:cp.anim.type,order:nextAnimOrder(s)};
       if(cp.k==='arrow'){
         cp.x1+=dx;cp.y1+=dy;cp.x2+=dx;cp.y2+=dy;
         /* the bend corners travel with the line they belong to. They did

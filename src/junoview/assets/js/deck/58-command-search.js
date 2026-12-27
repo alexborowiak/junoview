@@ -55,12 +55,17 @@
       +'plot insert chart turn table into chart scatter horizontal bar '
       +'stacked area histogram distribution box plot box and whisker '
       +'boxplot doughnut donut waterfall bridge',
-    'anim-code':'code animation programmed script javascript js python '
-      +'orbit pendulum spring spiral custom movement',
+    'anim-code':'moves movement motion bounce swing pendulum roll orbit '
+      +'spiral spring drop fall leaf throw rocket shake heartbeat wave '
+      +'shuffle swap domino newton cradle explode fly apart deal gravity '
+      +'physics random walk code animation programmed script javascript js '
+      +'python custom',
     'anim-steps':'steps morph transform magic move turn into another '
       +'chart steps one chart into another build up race animate chart '
       +'equation steps derivation line by line algebra maths animate '
       +'equation shape steps one shape into another animate shape',
+    'anim-mop':'motion path move along a path line curve arc circle loop '
+      +'fly draw a path custom path',
     'fmt-chart':'chart type change kind legend position axis limits minimum '
       +'maximum least most log axis bins hole',
     'dc-diagram':'smartart diagram process cycle list hierarchy org chart '

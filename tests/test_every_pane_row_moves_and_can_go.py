@@ -18,7 +18,9 @@ from __future__ import annotations
 
 def test_remove_lives_on_the_arrival_row_only_and_says_what_stayed(out):
     fn = out.split("    function removeAnim(i){")[1].split("\n    }")[0]
-    assert "      delete a.anim;" in fn
+    # and with it the move that brings the thing in (animGoes)
+    assert "      animGoes(a);" in fn
+    assert "  function animGoes(a){\n    delete a.anim;\n" in out
     assert ("      toast('Animation removed \\u2014 '+name+' is still on "
             "the slide');") in fn
     # Remove is on the row where the thing arrives (its first piece, for a

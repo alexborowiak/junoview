@@ -58,16 +58,33 @@
   exported web page play the change. A PDF can have a page for each click. A
   .pptx has a real chart for each step, one replacing the other.
 
-### Movement written as code
+### Moves
 
-- Animation > Code animation: say how an object moves in JavaScript or
-  Python, starting from one of nine examples (bounce, orbit, pendulum, spring,
-  wave, spiral, throw, random walk, heartbeat). A function returns its place,
-  turn, size and opacity from moment to moment; several objects can each move
-  their own way from one function.
+- Animation > Moves: a gallery of thirty-one ways for an object to move, each
+  playing as you look at it. They go about the slide, stay on the spot, bring
+  an object in or take it away. Eleven are for several objects together:
+  dominoes, planets, a line-up, cards dealt out.
+- What can be changed about a move is a slider, and the line on the slide
+  follows as you drag. Play plays it there; the slider beside it stops it at
+  any moment.
+- A move that brings an object in is its entrance, one row in the order of
+  clicks. Objects given a move together are changed together.
+- Or write your own in JavaScript or Python: a function returns the object's
+  place, turn, size and opacity from moment to moment. A value with a comment
+  that says what it may be gets a slider.
 - The movement is kept with the object and copied with it. Presenting and an
   exported web page play what was kept and run no code. A .pptx gets it as a
   motion path, and says what it leaves out.
+
+### Animation, put right
+
+- A copy of an animated object, or one pasted or repeated on another slide,
+  keeps the click it leaves on, its paths and how its text comes in. It kept
+  only its entrance.
+- What is past the edge of the slide is no longer seen in the bands beside it
+  in the show and in the presenter's window.
+- A pane made wide for its code no longer leaves the panes opened after it as
+  wide.
 
 ### Projects: one file by itself, previews and settings
 

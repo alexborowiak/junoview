@@ -365,6 +365,8 @@
     dest.annots=dest.annots||[];
     var base=dest.annots.length,at={};
     take.forEach(function(i,n){at[i]=base+n;});
+    /* clicks of their own in that slide's build */
+    animAnew(dest,moving);
     moving.forEach(function(a){
       if(a.k==='arrow'){
         a.x1=X(a.x1);a.y1=Y(a.y1);a.x2=X(a.x2);a.y2=Y(a.y2);
@@ -384,8 +386,6 @@
         if(typeof a.w==='number') a.w=a.w*kx;
         if(typeof a.h==='number') a.h=a.h*ky;
       }
-      /* its own step in that slide's build */
-      if(a.anim) a.anim={type:a.anim.type,order:nextAnimOrder(dest)};
       /* a group's look travels with its members */
       if(a.grp!=null&&s.grpmeta&&s.grpmeta[a.grp]){
         dest.grpmeta=dest.grpmeta||{};

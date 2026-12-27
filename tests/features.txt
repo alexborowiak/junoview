@@ -2719,7 +2719,6 @@ door paste: Paste as a note
 door width: Size
 id mi-projname
 id anim-code
-id anim-code-group
 id cdmpane
 id cdmpane-body
 id cdmpane-close
@@ -2762,3 +2761,4 @@ id stp-shapes
 id stppane
 id stppane-body
 id stppane-close
+id anim-code-say

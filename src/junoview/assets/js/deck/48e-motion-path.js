@@ -19,7 +19,7 @@
      until the slide ends), `dl` is seconds after its click, and `after`
      is a stop that runs by itself (animAfterSec).
 
-     A path of kind `code` was worked out by code its object carries
+     A path of kind `code` is a move, worked out by code its object carries
      (48g-code-motion.js). `pts` are where it is at moments evenly spaced
      in time, not along its length, and `tr` how it turns, grows and fades
      at the same moments.
@@ -37,11 +37,12 @@
     ['circle','Circle','All the way round, back to where it started'],
     ['loop','Loop','Along a line with a loop in the middle'],
     ['free','Draw a path','Draw where it goes: drag for a curve, or click '
-      +'each corner'],
-    ['code','Code','Say how it moves in JavaScript or Python']];
-  function mopKindName(k){
+      +'each corner']];
+  /* what a path is called: its kind, or the move it is (48g2) */
+  function mopName(p){
     var w='';
-    MOP_KINDS.forEach(function(m){if(m[0]===k) w=m[1];});
+    if(p&&p.k==='code') return cdmName(p);
+    MOP_KINDS.forEach(function(m){if(p&&m[0]===p.k) w=m[1];});
     return w||'Drawn path';
   }
   var MOP_EASE=[['','Slow at both ends'],['linear','Steady'],
@@ -104,6 +105,9 @@
     if(a.k==='arrow'&&(a.c1||a.c2)) return [];
     var o0=a.anim?(a.anim.order||0):-1,out=[];
     a.paths.forEach(function(p,j){
+      /* a move that brings its object in is on the click it arrives on,
+         wherever that goes */
+      if(p&&p.in&&a.anim) p.at=o0;
       if(mopOk(p)&&p.at>=o0) out.push({j:j,p:p});});
     return out.sort(function(x,y){return x.p.at-y.p.at||x.j-y.j;});
   }

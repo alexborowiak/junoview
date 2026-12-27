@@ -6910,14 +6910,18 @@
       out.push({n:(c==null?st:c)+1,mark:mark,say:say});
     }
     if(!a) return out;
-    if(a.anim) put(a.anim.order||0,'','arrives ('+(a.anim.type||'fade')+')');
+    var paths=typeof animPaths==='function'?animPaths(a):[],
+      by=paths.filter(function(q){return q.p.in;})[0];
+    if(a.anim) put(a.anim.order||0,'',by?'comes in ('+mopName(by.p)+')'
+      :'arrives ('+(a.anim.type||'fade')+')');
     var f=animFocus(a);
     if(f) put(f.at,f.fx==='run'?'\u25b8':'\u25ce',
       f.fx==='run'?'the code runs'
         :((FOCUS_FX.filter(function(p){return p[0]===f.fx;})[0]||[])[1]
           ||'focus').toLowerCase());
-    if(typeof animPaths==='function') animPaths(a).forEach(function(q){
-      put(q.p.at,'\u2192','moves along its path');});
+    paths.forEach(function(q){
+      if(q!==by) put(q.p.at,'\u2192',q.p.k==='code'
+        ?'moves ('+mopName(q.p)+')':'moves along its path');});
     var o=animOut(a);
     if(o!=null) put(o,'\u2715','disappears');
     return out.sort(function(x,y){return x.n-y.n;});

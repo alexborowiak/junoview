@@ -4642,7 +4642,9 @@
     if(typeof animOut==='function'&&animOut(a)!=null) an.push('leaves');
     var f=(typeof animFocus==='function')?animFocus(a):null;
     if(f) an.push(f.fx==='run'?'runs on a click':'is focused on a click');
-    if(animPaths(a).length) an.push('moves along a path');   /* animation paths */
+    animPaths(a).forEach(function(q){             /* animation paths */
+      an.push(q.p.k!=='code'?'moves along a path'
+        :(q.p.in?'comes in: ':'moves: ')+mopName(q.p));});
     if(an.length) row('Animation',an.join(', '));
     /* each object a click away */
     function goRow(host,txt,tip,fn){

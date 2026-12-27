@@ -435,6 +435,8 @@
       cfgLeaves(host);
       return;
     }
+    var by=cdmIn(a);
+    if(by) cfgNote(host,'Its move, '+mopName(by)+', brings it in.');
     cfgHead(host,'when it starts');
     var r2=cfgRow(host);
     [['#anim-onclick','On click','locate'],

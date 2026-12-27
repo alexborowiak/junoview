@@ -448,7 +448,7 @@ def test_everyday_panes_have_a_real_side_dock(out):
     assert "if(box.moved){" in out
     # and the strip reserved is the width the pane actually has, since it
     # is resizable
-    assert "Math.round(docked.offsetWidth||232)+'px');" in out
+    assert "Math.round(docked.offsetWidth||232)+'px'," in out
 
 
 def test_linked_copies_are_a_persistent_side_pane_not_ribbon_tiles(out):
@@ -3679,7 +3679,7 @@ def test_the_sequencing_bar_is_named_and_shows_its_keys(out):
     assert "for(var q=0;q<SEQ_FX.length;q++) if(SEQ_FX[q][2]===k){" in out
     # ...and the click writes the chosen effect
     assert "else a.anim={type:seqType,order:ord};" in out
-    assert "if(seqType==='none') delete a.anim;" in out
+    assert "if(seqType==='none') animGoes(a);" in out
 
 
 def test_the_sequencing_bar_paints_above_the_editor(out):

@@ -2409,7 +2409,7 @@ body.light .sw-menu>.hd-lab.bg-sec2{border-top-color:var(--chrome-line);}
 .rbn-transpv{order:4;}    /* beside it */
 .rbn-anim{order:1;}
 .rbn-exit{order:3;}
-.rbn-mop,.rbn-cdm,.rbn-chs,.rbn-film{order:3;}   /* after Exit */
+.rbn-mop,.rbn-chs,.rbn-film{order:3;}   /* after Exit */
 .rbn-focus{order:3;}      /* after Leaves early, before Motion */
 .rbn-motion{order:4;}     /* after Leaves, before the slide */
 .rbn-flipfx{order:5;}
@@ -6310,8 +6310,10 @@ body.light .std-chip{background:var(--surface-hover);border-color:var(--line);
 .annot-layer{position:absolute;inset:0;z-index:6;pointer-events:none;}
 /* The layer does not clip while editing, so an item nudged past the page
    edge stays visible and draggable; the stage grows scrollbars to reach
-   it. Playback and every export clip to the page. */
+   it. Playback and every export clip to the page: what flies in or falls
+   off is not seen in the bands beside it. */
 .annot-layer.an-spill{overflow:visible;}
+.deck:not(.editing) .deck-stage :is(.annot-layer,.slide-mast){overflow:clip;}
 .deck.editing .annot-layer{pointer-events:auto;cursor:crosshair;}
 /* A placed card is not a document. Its markdown, tables and code are
    never edited in place, so nothing is lost by making them unselectable,
@@ -7004,13 +7006,28 @@ body.picking .card:hover{outline:2px solid #fff;outline-offset:2px;}
 .cfg-chip .mop-ico{width:24px;height:15px;}
 .cfg-chip:disabled{opacity:.45;cursor:default;}
 .mop-sel select{max-width:112px;}
-/* Code animation's pane (48g-code-motion.js): the examples, then the code */
+/* ---- The Moves pane (48g3-moves-pane.js) ----
+   The moves to pick from, three to a row, each a small slide in the slide's
+   own colours; then the one that was picked. Wider while its code is open. */
 .selpane#cdmpane{width:max(var(--pane-w),340px);}
+.selpane#cdmpane.code{width:max(var(--pane-w),min(540px,46vw));}
 #cdmpane-body>*{flex:none;}
-.cdm-eg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;}
+#cdmpane-body>[hidden]{display:none;}
+.cdm-eg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
 .cdm-eg .cfg-chip{justify-content:center;min-width:0;}
 .cdm-h{font:600 12.5px var(--sans);color:var(--chrome-ink);}
-.cdm-lang{display:flex;gap:4px;}
+#cdmpane-body>.cdm-h:not(:first-child){margin-top:6px;}
+.cdm-lang{display:flex;flex-wrap:wrap;gap:4px;}
+.mv-tile{display:flex;flex-direction:column;min-width:0;padding:0;
+  overflow:hidden;border:1px solid var(--chrome-line);border-radius:7px;
+  background:var(--chrome-0);color:var(--chrome-ink);cursor:pointer;
+  text-align:left;}
+.mv-tile canvas{display:block;width:100%;aspect-ratio:16/9;
+  background:var(--mv-page,transparent);}
+.mv-name{padding:4px 7px 5px;font:12px/1.25 var(--sans);}
+.mv-tile:hover,.mv-tile:focus-visible{border-color:var(--cyan);outline:none;}
+.mv-tile.on{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan);}
+.mv-tile:disabled{opacity:.42;cursor:default;border-color:var(--chrome-line);}
 .chs-row{flex-wrap:wrap;}
 .chs-how{display:flex;flex-direction:column;gap:6px;}
 .chs-how>.cp-row:first-child{margin-top:6px;}

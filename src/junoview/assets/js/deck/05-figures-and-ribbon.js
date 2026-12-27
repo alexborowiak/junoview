@@ -4072,7 +4072,8 @@
     /* reserve the width the pane actually has: it is resizable, and a
        strip sized to the default would leave a widened pane over the
        page again */
-    if(docked) paneWSet(Math.round(docked.offsetWidth||232)+'px');
+    if(docked) paneWSet(Math.round(docked.offsetWidth||232)+'px',
+      docked.classList.contains('own-w'));
     deckEl.classList.toggle('pane-open',!!docked&&mode==='edit');
     deckEl.classList.toggle('pane-left-open',!!left&&mode==='edit');
     var lw=left?Math.round(left.offsetWidth||232)+'px':'';
@@ -4114,13 +4115,15 @@
      the deck is inherited by every element in the editor, so each step of
      dragging a pane's edge would restyle all of them. It is written on
      those elements instead. deck.css's .deck{--pane-w:272px}
-     is the value before the first write. */
+     is the value before the first write. `own`: a pane with a width of its
+     own (.own-w), wider while it has code in it. The rest of the page makes
+     room for it, and no pane takes its width from it. */
   var paneWNow='';
-  function paneWSet(v){
+  function paneWSet(v,own){
     if(v===paneWNow) return;
     paneWNow=v;
-    $$('.deck-stage,.selpane,.pane-tabs,.story-strip',deckEl).forEach(function(el){
-      el.style.setProperty('--pane-w',v);});
+    $$('.deck-stage,'+(own?'':'.selpane,')+'.pane-tabs,.story-strip',deckEl)
+      .forEach(function(el){el.style.setProperty('--pane-w',v);});
   }
   /* Five panes are opened from eight places between them, and one of them
      forgetting to dock would put us straight back to a pane covering the
@@ -4832,7 +4835,7 @@
           rowIn(f[0]==='none'?'On the slide from the start':f[1],
             function(){
               var a3=live();
-              if(f[0]==='none'){delete a3.anim;}
+              if(f[0]==='none'){animGoes(a3);}
               else {
                 a3.anim=a3.anim||{order:nextAnimOrder(pres.slides[cur])};
                 a3.anim.type=f[0];

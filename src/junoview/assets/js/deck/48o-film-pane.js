@@ -148,6 +148,7 @@
       fpnCode=!fpnCode;
       if(!fpnCode) fpnFlush();
       fpnFold();
+      if(fpnCode) u.fold.scrollIntoView();
     });
     body.appendChild(u.fold);
     u.code=mmdEl('div','fpn-code');

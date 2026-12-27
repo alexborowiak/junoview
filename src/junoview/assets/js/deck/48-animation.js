@@ -684,7 +684,7 @@
        its pieces had of their own were about another order */
     if(a.anim) {a.anim.order=ord;a.anim.type=seqType;delete a.anim.parts;}
     else a.anim={type:seqType,order:ord};
-    if(seqType==='none') delete a.anim;
+    if(seqType==='none') animGoes(a);
     seqApplyBy(a);
     /* The digit sets the delay: hold down 5 and click, and it appears five
        seconds after the last. 0 clears one, which takes a delay back
@@ -706,7 +706,7 @@
     if(!seqArm||!seqArm.hits.length) return;
     var h=seqArm.hits.pop();
     var s=pres.slides[seqArm.slide],a=(s&&s.annots||[])[h.i];
-    if(a&&a.anim) delete a.anim;
+    if(a&&a.anim) animGoes(a);
     /* only step the counter back when that click had taken a NEW stop --
        a shift-click shared one and never advanced it */
     var still=seqArm.hits.some(function(x){return x.o===h.o;});
@@ -1397,7 +1397,7 @@
       var idxs=selIdxs();
       var no=nextAnimOrder(s);            /* new anims share one build step */
       idxs.forEach(function(i){var a=s.annots[i]; if(!a) return;
-        if(type==='none') delete a.anim;
+        if(type==='none') animGoes(a);
         else if(a.anim) a.anim.type=type;
         else {
           a.anim={type:type,order:no};
@@ -1439,7 +1439,7 @@
       var s=pres.slides[cur],a=(s.annots||[])[i];
       if(!a||!a.anim) return;
       var name=itemLabel(s,i);
-      delete a.anim;
+      animGoes(a);
       renumber(s);commit(s);
       toast('Animation removed \u2014 '+name+' is still on the slide');
     }
@@ -1496,11 +1496,13 @@
       }
       if(cl.k==='path'){
         var mp=a.paths[cl.j],mw=animAfterSec(mp&&mp.after);
-        return 'Path: '+mopKindName(mp&&mp.k).toLowerCase()
+        return (mp&&mp.k==='code'?'Move: ':'Path: ')
+          +mopName(mp).replace(/^./,function(c){
+            return mp&&mp.k==='code'?c:c.toLowerCase();})
           +(mw?', after '+animAfterSay(mw):'');
       }
-      var t=a.anim.hl?'Highlight'
-        :(first?fxWord(a.anim.type)
+      var mv=first&&cdmIn(a),t=a.anim.hl?'Highlight'
+        :(first?mv?'Move: '+cdmName(mv):fxWord(a.anim.type)
           :(textBy(a)==='sent'?'sentence':textBy(a)?'bullet':'panel'));
       if(first&&a.anim.after) t+=', after '+animAfterSay(a.anim.after);
       return t;
@@ -1784,7 +1786,7 @@
             'Remove this click; the object stays as it is',
             function(){delete a.focus;renumber(s);commit(s);},false]);
           else if(cl.k==='path') acts.push(['\u2715 Remove',
-            'Take this path off \u2014 the object stays on the slide',
+            'Take this off \u2014 the object stays on the slide',
             function(){a.paths.splice(cl.j,1);
               if(!a.paths.length) delete a.paths;
               renumber(s);commit(s);},false]);
@@ -1934,21 +1936,24 @@
          are the steps of a chart, an equation or a shape. */
       /* "Remove all" removes entrances, exits and movements. The flip
          book's pages stay, and the message names what actually remains. */
-      var n=0,nx=0,nm=0,nf=0,np=0,cs=0,what='';
+      var n=0,nx=0,nm=0,nf=0,np=0,nv=0,cs=0,what='';
       (s.annots||[]).forEach(function(a){
         if(!a) return;
         if(chsClicks(a)||flmClicks(a)){
           var noun=flmClicks(a)?'drawing':chsNoun(a);
           what=!cs++||what===noun?noun:'object';}
-        if(a.anim){delete a.anim;n++;}
+        /* an entrance that is a move is counted as that */
+        if(a.anim){if(!cdmIn(a)) n++;delete a.anim;}
         if(animOut(a)!=null){delete a.out;nx++;}
         if(a.motion){delete a.motion;delete a.mo;nm++;}
         if(animFocus(a)){delete a.focus;nf++;}
         if(Array.isArray(a.paths)){
-          np+=animPaths(a).length;delete a.paths;}
+          animPaths(a).forEach(function(o){
+            if(o.p.k==='code') nv++; else np++;});
+          delete a.paths;}
       });
       var left=slideStops(s);   /* the clicks still in the slide */
-      var all=n+nx+nm+nf+np;
+      var all=n+nx+nm+nf+np+nv;
       if(!all){
         toast(left
           ?('Nothing here is animated. The slide still takes '
@@ -1964,6 +1969,7 @@
       if(nx) parts.push(nx+(nx===1?' exit':' exits'));
       if(nm) parts.push(nm+(nm===1?' movement':' movements'));
       if(nf) parts.push(nf+(nf===1?' focus':' focuses'));
+      if(nv) parts.push(nv+(nv===1?' move':' moves'));
       if(np) parts.push(np+(np===1?' motion path':' motion paths'));
       toast('Cleared '+parts.join(', ')
         +(left?(' — '+left+' click'+(left===1?'':'s')

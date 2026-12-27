@@ -49,8 +49,14 @@
      book turns -- the caption under a thumbnail */
   function storyWhat(s,k){
     var sp0=storyPlan(s),steps=sp0.steps,plan=sp0.plan;
-    var arr=[],leave=[],move=[],turn=[],plays=[];
+    var arr=[],leave=[],move=[],turn=[],plays=[],named={};
     function stopOf(st){var sp=plan.stop[st];return sp==null?st:sp;}
+    /* a move is said by its name, once for all that make it */
+    function goes(p,a){
+      if(p.k!=='code'){move.push(annotLabel(a));return;}
+      var n=mopName(p);
+      (named[n]=named[n]||[]).push(annotLabel(a));
+    }
     (s.annots||[]).forEach(function(a){
       if(!a) return;
       if(a.anim){
@@ -65,8 +71,9 @@
               :('panel '+(j+1)+' of '+annotLabel(a)));
           });
         } else {
-          var st=steps.map[a.anim.order||0];
-          if(st!=null&&stopOf(st)===k-1) arr.push(annotLabel(a));
+          var st=steps.map[a.anim.order||0],by=cdmIn(a);
+          if(st!=null&&stopOf(st)===k-1){
+            if(by) goes(by,a); else arr.push(annotLabel(a));}
         }
       }
       var o=animOut(a);
@@ -76,7 +83,8 @@
       }
       if(typeof animPaths==='function') animPaths(a).forEach(function(q){
         var st4=steps.map[q.p.at];
-        if(st4!=null&&stopOf(st4)===k-1) move.push(annotLabel(a));});
+        /* one that brings it in is its arrival, said above */
+        if(st4!=null&&!q.p.in&&stopOf(st4)===k-1) goes(q.p,a);});
       var f=(typeof animFocus==='function')?animFocus(a):null;
       if(f){
         var st3=steps.map[f.at];
@@ -100,16 +108,16 @@
       if(!list.length) return '';
       var head=list.slice(0,2).join(', ');
       if(list.length>2) head+=' +'+(list.length-2);
-      return head+' '+verb;
+      return head+verb;
     }
-    var out=[say(arr,list1(arr)),
-      say(turn,'change'+(turn.length===1?'s':'')),
-      say(move,'move'+(move.length===1?'s':'')),
-      say(leave,'leave'+(leave.length===1?'s':'')),
-      plays.slice(0,2).join(', ')]
+    function verb(w,l){return ' '+w+(l.length===1?'s':'');}
+    var out=[say(arr,verb('arrive',arr)),say(turn,verb('change',turn))]
+      .concat(Object.keys(named).map(function(n){
+        return n+': '+say(named[n],'');}))
+      .concat([say(move,verb('move',move)),say(leave,verb('leave',leave)),
+        plays.slice(0,2).join(', ')])
       .filter(Boolean).join(', ');
     return out||'nothing changes';
-    function list1(l){return l.length===1?'arrives':'arrive';}
   }
   /* one picture of the slide at stop k, painted by the SHOW's renderer
      (mode view, revealCount k) into an off-screen 1280-wide page and
@@ -472,7 +480,9 @@
         var a=s.annots[i];
         delete a.out;
         if(a.focus) delete a.focus;
-        delete a.paths;
+        /* what brings it in comes with it */
+        a.paths=(a.paths||[]).filter(function(p){return p&&p.in;});
+        if(!a.anim||!a.paths.length) delete a.paths;
         if(a.anim){delete a.anim.parts;delete a.anim.after;}
       });
       /* the click is found on the slide as it was: the new things are

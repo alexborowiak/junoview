@@ -148,6 +148,25 @@ def test_each_new_style_link_carries_only_what_it_names():
     assert got["shadow"]["shadow"] == "soft"
 
 
+def test_a_clone_moves_on_clicks_and_in_a_group_of_its_own():
+    got = _run("""
+      var src={k:'rect',cmp:'c1',cinst:'i1',anim:{type:'appear',order:3},
+        paths:[{at:3,k:'code','in':1,g:'m1',pts:[]},{at:4,k:'line',pts:[]}]};
+      function take(more){
+        var a=Object.assign({k:'rect',cmp:'c1',cinst:'i2'},more),n=20;
+        cmpCarry(a,{k:'rect',props:{}},src,{anim:true},function(){return n++;});
+        cmpCarry(a,{k:'rect',props:{}},src,{anim:true},function(){return n++;});
+        return [a.anim,a.paths.map(function(p){return [p.at,p.g||''];})];}
+      console.log(JSON.stringify([take({}),
+        take({anim:{type:'fade',order:7},paths:[{at:7},{at:8}]})]));
+    """)
+    # the one that brings it in is on its entrance's click
+    assert got[0] == [{"type": "appear", "order": 20},
+                      [[20, "m1~i2"], [21, ""]]]
+    assert got[1] == [{"type": "appear", "order": 7},
+                      [[7, "m1~i2"], [8, ""]]]
+
+
 def test_content_follows_when_its_switch_is_on():
     got = _run("""
       var src={k:'text',text:'Same words',html:'<b>Same</b> words',

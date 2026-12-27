@@ -550,12 +550,16 @@
       } else delete a.anim;
       if(typeof src.out!=='number') delete a.out;
       else if(typeof a.out!=='number') a.out=nextOrd();
-      /* its paths, each on the click the clone's own was on */
+      /* its paths, each on the click the clone's own was on; a move that
+         brings it in is on its entrance's. Those moved together are, in
+         each clone, a group of their own. */
       if(Array.isArray(src.paths)&&src.paths.length){
         var mine=Array.isArray(a.paths)?a.paths:[];
         a.paths=deep(src.paths);
         a.paths.forEach(function(p,j){
-          p.at=(mine[j]&&typeof mine[j].at==='number')?mine[j].at:nextOrd();});
+          p.at=(p.in&&a.anim)?a.anim.order
+            :(mine[j]&&typeof mine[j].at==='number')?mine[j].at:nextOrd();
+          if(p.g) p.g=String(p.g).split('~')[0]+'~'+(a.cinst||'');});
       } else delete a.paths;
     }
     if(L.content){

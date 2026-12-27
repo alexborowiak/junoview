@@ -1,7 +1,8 @@
-/* 48g-code-motion.js: how an object moves, written as JavaScript or Python.
+/* 48g-code-motion.js: a move, which is how an object goes about as worked
+   out by code: run, read and kept.
    Part of the deck editor's single IIFE (see 00-page.js); it does not
    parse on its own. */
-  /* ---- Code animation ----
+  /* ---- Moves ----
      A motion path of kind `code` (48e): the object carries the code that
      moves it, and what the code said. The code is one function,
 
@@ -9,7 +10,8 @@
 
      asked where the object is at moments from the start (t is 0) to the
      end (1). It answers with any of x, y, turn, scale, scaleX, scaleY and
-     opacity.
+     opacity. Most are picked from a gallery (48g2) and set with sliders
+     (48k); the code is there for who wants it (48g3, the pane).
 
      The code runs once, on Run, and never in a show. It runs where a code
      box's does (53c: a worker in a sandboxed frame with no origin of the
@@ -19,8 +21,11 @@
      without running anything of theirs, one written in Python presents with
      no Python, and a movement made of random numbers is the same each time.
 
-     p = {at, k:'code', lang, src, pts, tr, dur, ease, back, rep, dl,
-     after}: `lang` is `javascript` or `python`, `src` the code. */
+     p = {at, k:'code', lang, src, eg, g, in, pts, tr, dur, ease, back, rep,
+     dl, after}: `lang` is `javascript` or `python`, `src` the code, `eg` the
+     move of the gallery it began as. Objects given one together share `g`,
+     and are worked out together again when one of them is changed. `in`, and
+     the object's entrance is the move's: it is not there before it. */
 
   /* ---- The code, run and read (pure: tests/test_code_motion.py) -------- */
   var CDM_KEYS=['x','y','turn','scaleX','scaleY','opacity'];
@@ -39,12 +44,13 @@
     'if(typeof frame!=="function")',
     '  throw new Error("Write a function called frame: function frame(t, o) { return { x: 20 * t }; }");',
     'var K=J.keys,NO={x:0,y:0,turn:0,scaleX:1,scaleY:1,opacity:1};',
+    'var every=J.on.map(function(b){return {x:b.x,y:b.y,w:b.w,h:b.h};});',
     'function num(v,k,t){var n=typeof v==="boolean"?NaN:Number(v);',
     '  if(v===null||!isFinite(n)) throw new Error(k+" is not a number at t = "+Number(t.toFixed(3))+": "+String(v));',
     '  return Number(n.toFixed(4));}',
     'var all=J.on.map(function(b){var rows=[];',
     '  for(var i=0;i<J.count;i++){',
-    '    var t=i/(J.count-1),o=Object.assign({},b,{dur:J.dur,time:t*J.dur,aspect:J.aspect});',
+    '    var t=i/(J.count-1),o=Object.assign({},b,{all:every.slice(),dur:J.dur,time:t*J.dur,aspect:J.aspect});',
     '    var v=frame(t,o);',
     '    if(Array.isArray(v)) v={x:v[0],y:v[1]};',
     '    if(!v||typeof v!=="object") throw new Error("frame returned "+String(v)+" at t = "+Number(t.toFixed(3))+". Return something like { x: 20, y: 0 }");',
@@ -59,7 +65,7 @@
     '})('].join('\n');
   var CDM_PY=[
     'def _jv_motion(J):',
-    '    import json, math, sys, types',
+    '    import inspect, json, math, sys, types',
     '    f = globals().get("frame")',
     '    if not callable(f):',
     '        raise NameError("Write a function called frame: def frame(t, o): return dict(x=20 * t)")',
@@ -73,12 +79,19 @@
     '        if not math.isfinite(n):',
     '            raise ValueError("%s is not a number at t = %g: %r" % (k, round(t, 3), v))',
     '        return round(n, 4)',
+    '    try:                    # def frame(t) will do',
+    '        two = bool(inspect.signature(f).bind(0, None))',
+    '    except Exception:',
+    '        two = False',
+    '    box = types.SimpleNamespace',
+    '    every = [box(x=b["x"], y=b["y"], w=b["w"], h=b["h"]) for b in J["on"]]',
     '    out = []',
     '    for b in J["on"]:',
     '        rows = []',
     '        for i in range(J["count"]):',
     '            t = i / (J["count"] - 1)',
-    '            v = f(t, types.SimpleNamespace(dur=J["dur"], time=t * J["dur"], aspect=J["aspect"], **b))',
+    '            o = box(all=list(every), dur=J["dur"], time=t * J["dur"], aspect=J["aspect"], **b)',
+    '            v = f(t, o) if two else f(t)',
     '            if isinstance(v, (tuple, list)) and len(v) == 2:',
     '                v = dict(x=v[0], y=v[1])',
     '            if not isinstance(v, dict):',
@@ -93,7 +106,7 @@
     '    getattr(sys.stdout, "whole", print)(chr(10) + J["mark"] + json.dumps(out))',
     '_jv_motion(__import__("json").loads('].join('\n');
   function cdmProgram(lang,src,job){
-    var j={keys:CDM_KEYS,mark:CDM_MARK,count:job.count,dur:job.dur,
+    var j={keys:CDM_KEYS,mark:job.mark||CDM_MARK,count:job.count,dur:job.dur,
       aspect:job.aspect,on:job.on};
     /* JSON in a string is a Python string too: no escape of one means
        something else in the other */
@@ -144,163 +157,32 @@
     return Object.keys(tr).length?{pts:pts,tr:tr}:{pts:pts};
   }
 
-  /* ---- Examples to start from ----
-     [id, name, seconds, times (0: until the slide ends), what it does,
-     JavaScript, Python] */
-  var CDM_EG=[
-    ['bounce','Bounce',2.5,1,'Bounces across, lower each time',
-     ['// t goes from 0 to 1. x and y are percent of the slide',
-      'function frame(t, o) {',
-      '  const hop = Math.abs(Math.sin(4 * Math.PI * t));',
-      '  return {',
-      '    x: 40 * t,',
-      '    y: -30 * hop * (1 - t),',
-      '    scaleY: 0.85 + 0.15 * Math.min(1, 4 * hop + t)',
-      '  };','}'],
-     ['from math import pi, sin','',
-      '# t goes from 0 to 1. x and y are percent of the slide',
-      'def frame(t, o):',
-      '    hop = abs(sin(4 * pi * t))',
-      '    return dict(x=40 * t,',
-      '                y=-30 * hop * (1 - t),',
-      '                scaleY=0.85 + 0.15 * min(1, 4 * hop + t))']],
-    ['orbit','Orbit',5,0,'Round and round, always the same way up',
-     ['function frame(t, o) {',
-      '  const a = 2 * Math.PI * t, r = 16;',
-      '  // o.aspect keeps the circle round on a wide slide',
-      '  return { x: r * Math.sin(a) / o.aspect, y: r * (1 - Math.cos(a)) };',
-      '}'],
-     ['from math import cos, pi, sin','',
-      'def frame(t, o):',
-      '    a, r = 2 * pi * t, 16',
-      '    # o.aspect keeps the circle round on a wide slide',
-      '    return dict(x=r * sin(a) / o.aspect, y=r * (1 - cos(a)))']],
-    ['pendulum','Pendulum',6,1,'Swings from a point above it, and settles',
-     ['function frame(t, o) {',
-      '  const length = 40;',
-      '  const angle = 0.7 * Math.sin(8 * Math.PI * t) * Math.exp(-3 * t);',
-      '  return {',
-      '    x: length * Math.sin(angle) / o.aspect,',
-      '    y: length * (Math.cos(angle) - 1),',
-      '    turn: -angle * 180 / Math.PI','  };','}'],
-     ['from math import cos, degrees, exp, pi, sin','',
-      'def frame(t, o):',
-      '    length = 40',
-      '    angle = 0.7 * sin(8 * pi * t) * exp(-3 * t)',
-      '    return dict(x=length * sin(angle) / o.aspect,',
-      '                y=length * (cos(angle) - 1),',
-      '                turn=-degrees(angle))']],
-    ['spring','Spring',1.6,1,'Springs up to its size from nothing',
-     ['function frame(t, o) {',
-      '  const s = 1 - Math.exp(-6 * t) * Math.cos(16 * t);',
-      '  // exactly its own size at the end',
-      '  return { scale: t < 1 ? s : 1, opacity: Math.min(1, 6 * t) };',
-      '}'],
-     ['from math import cos, exp','',
-      'def frame(t, o):',
-      '    s = 1 - exp(-6 * t) * cos(16 * t)',
-      '    # exactly its own size at the end',
-      '    return dict(scale=s if t < 1 else 1, opacity=min(1, 6 * t))']],
-    ['wave','Wave',3,0,'Select several objects: each follows the one before',
-     ['function frame(t, o) {',
-      '  // o.i is which of the selected objects this is, o.n how many',
-      '  const a = 2 * Math.PI * (t - o.i / o.n);',
-      '  return { y: -6 * Math.sin(a), turn: 5 * Math.cos(a) };',
-      '}'],
-     ['from math import cos, pi, sin','',
-      'def frame(t, o):',
-      '    # o.i is which of the selected objects this is, o.n how many',
-      '    a = 2 * pi * (t - o.i / o.n)',
-      '    return dict(y=-6 * sin(a), turn=5 * cos(a))']],
-    ['spiral','Spiral in',2.5,1,'Spins in to its place',
-     ['function frame(t, o) {',
-      '  const r = 45 * (1 - t), a = 5 * Math.PI * (1 - t);',
-      '  return {',
-      '    x: r * Math.cos(a) / o.aspect,',
-      '    y: r * Math.sin(a),',
-      '    turn: 360 * (t - 1),',
-      '    scale: 0.2 + 0.8 * t,',
-      '    opacity: Math.min(1, 3 * t)','  };','}'],
-     ['from math import cos, pi, sin','',
-      'def frame(t, o):',
-      '    r, a = 45 * (1 - t), 5 * pi * (1 - t)',
-      '    return dict(x=r * cos(a) / o.aspect,',
-      '                y=r * sin(a),',
-      '                turn=360 * (t - 1),',
-      '                scale=0.2 + 0.8 * t,',
-      '                opacity=min(1, 3 * t))']],
-    ['throw','Throw',2,1,'Thrown up and away, turning as it falls',
-     ['function frame(t, o) {',
-      '  const across = 45, up = 120, gravity = 260;',
-      '  return {',
-      '    x: across * t,',
-      '    y: -up * t + gravity * t * t / 2,',
-      '    turn: 540 * t,',
-      '    opacity: Math.min(1, 5 * (1 - t))','  };','}'],
-     ['def frame(t, o):',
-      '    across, up, gravity = 45, 120, 260',
-      '    return dict(x=across * t,',
-      '                y=-up * t + gravity * t * t / 2,',
-      '                turn=540 * t,',
-      '                opacity=min(1, 5 * (1 - t)))']],
-    ['walk','Random walk',6,1,'A new walk each time it is run',
-     ['let x = 0, y = 0;','',
-      '// frame is asked in order, from t = 0, for each object',
-      'function frame(t, o) {',
-      '  if (t === 0) { x = 0; y = 0; }',
-      '  x += 1.5 * (Math.random() - 0.5);',
-      '  y += 1.5 * (Math.random() - 0.5) * o.aspect;',
-      '  return { x: x, y: y };','}'],
-     ['from random import gauss','',
-      'x = y = 0','',
-      '# frame is asked in order, from t = 0, for each object',
-      'def frame(t, o):',
-      '    global x, y',
-      '    if t == 0:',
-      '        x = y = 0',
-      '    x += gauss(0, 0.45)',
-      '    y += gauss(0, 0.45) * o.aspect',
-      '    return dict(x=x, y=y)']],
-    ['heart','Heartbeat',1.2,0,'Two quick beats, then a rest',
-     ['function beat(t, at) {',
-      '  return Math.exp(-(((t - at) / 0.06) ** 2));','}','',
-      'function frame(t, o) {',
-      '  return { scale: 1 + 0.18 * beat(t, 0.2) + 0.1 * beat(t, 0.45) };',
-      '}'],
-     ['from math import exp','',
-      'def beat(t, at):',
-      '    return exp(-(((t - at) / 0.06) ** 2))','',
-      'def frame(t, o):',
-      '    return dict(scale=1 + 0.18 * beat(t, 0.2) + 0.1 * beat(t, 0.45))']]];
-  function cdmEg(id){
-    return CDM_EG.filter(function(g){return g[0]===id;})[0]||null;
-  }
-  function cdmEgSrc(g,lang){return g[lang==='python'?6:5].join('\n')+'\n';}
-  /* the example this code still is, letter for letter */
-  function cdmIs(src,lang){
-    return CDM_EG.filter(function(g){
-      return cdmEgSrc(g,lang).trim()===String(src||'').trim();})[0]||null;
-  }
-
-  /* ---- Giving it to an object ----
+  /* ---- Whose it is ----
      An edit and a run both outlive the selection they began on (Python is
      downloaded the first time), so each names what it is for, {s, sid,
      on: [[object's id, its path's place], ...]}, and looks it up again when
      it has something to write. */
   var cdmLang='javascript';
-  /* an object's code path, {j, p}: the one looked at, or its first */
+  function cdmIsMove(o){return o.p.k==='code';}
+  /* an object's move, {j, p}: the one looked at, or its first */
   function cdmOf(a){
-    var mine=animPaths(a).filter(function(o){return o.p.k==='code';});
+    var mine=animPaths(a).filter(cdmIsMove);
     return mine.filter(function(o){return o.j===mopAt[a.oid];})[0]
       ||mine[0]||null;
   }
   function cdmSel(t){return t?cdmOf(t.a):null;}
+  /* the selected objects' moves, and those they were given together with */
   function cdmFor(t){
     ensureOids(t.s);
-    var on=[];
+    var on=[],g={},mine={};
     t.idxs.forEach(function(i){
       var a=t.s.annots[i],o=a&&cdmOf(a);
-      if(o) on.push([a.oid,o.j]);});
+      if(!o) return;
+      mine[a.oid+':'+o.j]=1;
+      if(o.p.g) g[o.p.g]=1;});
+    (t.s.annots||[]).forEach(function(a){
+      animPaths(a).filter(cdmIsMove).forEach(function(o){
+        if(mine[a.oid+':'+o.j]||g[o.p.g]) on.push([a.oid,o.j]);});});
     return {s:t.s,sid:t.s.sid,on:on};
   }
   function cdmSlide(w){
@@ -309,292 +191,212 @@
       if(!hit&&(s===w.s||(w.sid&&s.sid===w.sid))) hit=s;});
     return hit;
   }
-  /* [{a, i, p}], in the order the objects were selected in */
+  /* [{a, i, j, p}], those that are still there */
   function cdmFind(w){
     var s=w&&cdmSlide(w),out=[];
-    if(s) w.on.forEach(function(q,n){
+    if(s) w.on.forEach(function(q){
       (s.annots||[]).forEach(function(a,i){
         var p=a&&a.oid===q[0]&&Array.isArray(a.paths)?a.paths[q[1]]:null;
-        if(p&&p.k==='code') out.push({a:a,i:i,p:p,n:n});});});
+        if(p&&p.k==='code') out.push({a:a,i:i,j:q[1],p:p});});});
     return out;
   }
-  /* an example, on the selection: in the code path it has, or in a new one
-     on a click of its own. One undo step, made when its run is over. */
-  function cdmTake(g,fresh){
+  /* PURE. Objects with their boxes, [{r: {x, y, w, h}}], in the order they
+     stand in: from the left, or from the top when they are more above each
+     other than side by side */
+  function cdmRow(on,asp){
+    var ms=on.map(function(o){
+      return [(o.r.x+o.r.w/2)*asp,o.r.y+o.r.h/2].map(Math.round);});
+    function wide(c){
+      var v=ms.map(function(m){return m[c];});
+      return Math.max.apply(null,v)-Math.min.apply(null,v);}
+    var c=on.length&&wide(1)>wide(0)?1:0;
+    return on.map(function(o,n){return [ms[n][c],ms[n][1-c],n,o];})
+      .sort(function(p,q){return p[0]-q[0]||p[1]-q[1]||p[2]-q[2];})
+      .map(function(v){return v[3];});
+  }
+
+  /* where they go, each from its own place, as one line of an <svg> */
+  function cdmWays(t,layer){
+    return cdmFind(cdmFor(t)).map(function(o){
+      var r=annotRectPct(layer,t.s,o.i),b=mopBase(o.a,o.j);
+      return r?mopD(o.p,1,1,(r.l+r.r)/2+b[0],(r.t+r.b)/2+b[1]):'';
+    }).join(' ');
+  }
+
+  /* ---- Given and taken ----
+     A move that brings its object in is the object's entrance: one click,
+     one row in the Order list, and off together. */
+  function cdmIn(a){
+    return a&&a.anim&&(a.paths||[]).filter(function(p){
+      return p&&p.in&&mopOk(p);})[0]||null;
+  }
+  function cdmBring(a,p,at){
+    p.in=1;p.at=at;
+    a.anim=Object.assign(a.anim||{},{type:'appear',order:at});
+    delete a.anim.parts;delete a.anim.dur;
+  }
+  /* it is not the entrance any more, so there is none */
+  function cdmBringNot(a,p){
+    if(!p.in) return;
+    delete p.in;
+    if(a.anim&&a.anim.type==='appear') delete a.anim;
+  }
+  /* an object's entrance is taken off */
+  function animGoes(a){
+    delete a.anim;
+    if(!Array.isArray(a.paths)) return;
+    a.paths=a.paths.filter(function(p){return !(p&&p.in);});
+    if(!a.paths.length) delete a.paths;
+    delete mopAt[a.oid];
+  }
+  /* PURE. A move as it is picked for objects in these boxes: one that would
+     take them off the near side of the slide goes the other way */
+  function cdmFit(src,lang,e,boxes){
+    var k=knobsOf(src,lang).filter(function(x){return x.name===e[5].flip;})[0];
+    if(!k||!boxes.length) return src;
+    var c=e[5].flip==='high'?['y','h']:['x','w'],mid=boxes.reduce(function(n,b){
+      return n+b[c[0]]+b[c[1]]/2;},0)/boxes.length;
+    return mid>(c[0]==='y'?60:58)?knobSet(src,lang,k.name,-k.value):src;
+  }
+  /* A move of the gallery, on the selection: in place of the one looked at,
+     and of the ones that go with it, or a new one on a click of its own.
+     One undo step, made when its run is over. */
+  function cdmTake(e,fresh){
     var t=mopSel(); if(!t) return;
     if(typeof histSettle==='function') histSettle();
-    var src=cdmEgSrc(g,cdmLang),at=nextAnimOrder(t.s);
     ensureOids(t.s);
-    var w={s:t.s,sid:t.s.sid,on:[]};
+    var at=nextAnimOrder(t.s),on=[],seen={},had=!fresh&&!!cdmSel(t);
+    if(had) cdmFind(cdmFor(t)).forEach(function(o){
+      seen[o.a.oid]=1;on.push(o);});
     t.idxs.forEach(function(i){
-      var a=t.s.annots[i]; if(!mopMovable(a)) return;
-      var had=fresh?null:cdmOf(a),p=had&&had.p,j=had?had.j:0;
+      var a=t.s.annots[i],p;
+      if(!mopMovable(a)||seen[a.oid]) return;
+      if(!Array.isArray(a.paths)) a.paths=[];
+      /* what comes in comes in once */
+      if(e[5].in) p=cdmIn(a);
       if(!p){
-        p={at:at,k:'code',pts:[[0,0],[0,0]],ease:'linear'};
-        if(!Array.isArray(a.paths)) a.paths=[];
-        j=a.paths.push(p)-1;
+        p={at:had?on[0].p.at:at,k:'code',pts:[[0,0],[0,0]],ease:'linear'};
+        a.paths.push(p);
       }
-      p.lang=cdmLang;p.src=src;
-      mopPut(p,'dur',g[2]);mopPut(p,'rep',g[3]);
-      mopAt[a.oid]=j;w.on.push([a.oid,j]);
+      on.push({a:a,i:i,j:a.paths.indexOf(p),p:p});
     });
-    if(!w.on.length) return;
-    cdmSig='';
-    cdmRun(w);
+    if(!on.length) return;
+    var g=on.length>1?'m'+Math.random().toString(36).slice(2,8):'',
+      src=cdmFit(cdmEgSrc(e,cdmLang),cdmLang,e,cdmBoxes(t.s,on));
+    if(e[5].in) at=cdmDoor(t.s,on,had?on[0].p.at:at);
+    on.forEach(function(o){
+      var p=o.p;
+      p.lang=cdmLang;p.src=src;p.eg=e[0];p.ease='linear';
+      mopPut(p,'dur',e[3]);mopPut(p,'rep',e[4]);
+      mopPut(p,'back',e[5].back?1:0);
+      if(g) p.g=g; else delete p.g;
+      if(e[5].in) cdmBring(o.a,p,at); else cdmBringNot(o.a,p);
+      mopAt[o.a.oid]=o.j;
+    });
+    cdmRun({s:t.s,sid:t.s.sid,on:on.map(function(o){return [o.a.oid,o.j];})});
   }
+  /* The click on which a move brings them in: the one the first of them
+     arrives on, or one of its own before anything else they do */
+  function cdmDoor(s,on,at){
+    var first=Infinity;
+    on.forEach(function(o){
+      if(o.a.anim) at=Math.min(at,o.a.anim.order||0);});
+    on.forEach(function(o){
+      if(o.a.anim) return;
+      animOrders([Object.assign({},o.a,{paths:(o.a.paths||[]).filter(
+        function(p){return p!==o.p;}).map(function(p){
+          return Object.assign({},p);}),
+        focus:o.a.focus&&Object.assign({},o.a.focus)})],function(v){
+          first=Math.min(first,v);return v;});});
+    if(first>at) return at;
+    animOrders(s.annots,function(v){return v<first?v:v+1;});
+    return first;
+  }
+  /* taken off: the ones selected, and what they brought with them */
+  function cdmOff(){
+    var t=mopSel(),o=cdmSel(t);
+    if(o) mopRemove(o.j);
+  }
+
   /* ---- Run ----
-     cdmJob is the run in the pane: {w, id, lang, busy, ok, t}. */
-  var cdmJob=null;
+     cdmJob is the run going on, or the last one: {w, id, lang, busy, look,
+     ok, t}. One at a time, and the latest asked for after it (cdmAsk), so a
+     slider that is dragged is never behind by more than one. */
+  var cdmJob=null,cdmNext=null;
   function cdmStop(){
     var J=cdmJob,R=J&&J.busy&&cbRunners[J.lang];
+    cdmNext=null;
     if(R&&R.jobs[J.id]) cbRunnerStop(R,J.id,'Stopped.');
   }
-  function cdmRun(w){
+  /* `look`: only to see where it would go; nothing is kept as an edit */
+  function cdmAsk(w,look){
+    cdmNext={w:w,look:!!look};
+    if(!(cdmJob&&cdmJob.busy)) cdmGo();
+  }
+  function cdmGo(){
+    var n=cdmNext;
+    cdmNext=null;
+    if(n) cdmRun(n.w,n.look);
+  }
+  /* where each object is as its move begins: its own place, or where the
+     path before it left it */
+  function cdmBoxes(s,on){
+    var layer=stage&&stage.querySelector('.annot-layer');
+    return on.map(function(o){
+      var a=o.a,r=(layer&&annotRectPct(layer,s,o.i))
+        ||{l:a.x||0,t:a.y||0,r:(a.x||0)+(a.w||0),b:(a.y||0)+(a.h||0)},
+        b=mopBase(a,o.j);
+      function r2(v){return +(+v||0).toFixed(2);}
+      return {x:r2(r.l+b[0]),y:r2(r.t+b[1]),w:r2(r.r-r.l),h:r2(r.b-r.t)};
+    });
+  }
+  function cdmRun(w,look){
     var on=cdmFind(w); if(!on.length) return;
     var s=cdmSlide(w),lang=on[0].p.lang==='python'?'python':'javascript';
-    var src=String(on[0].p.src||''),dur=mopOpt(on[0].p).dur;
-    var layer=stage&&stage.querySelector('.annot-layer');
-    var was=on.map(function(o){return o.n;});   /* whose answers are which */
-    function r2(v){return +(+v||0).toFixed(2);}
-    var job={count:cdmCount(dur),dur:dur,aspect:+mopAsp(s).toFixed(4),
+    var src=String(on[0].p.src||''),dur=mopOpt(on[0].p).dur,asp=mopAsp(s);
+    /* those that are moved by the same code, one after another as they
+       stand */
+    on=on.filter(function(o){return o.p.src===src;});
+    cdmBoxes(s,on).forEach(function(r,n){on[n].r=r;});
+    on=cdmRow(on,asp);
+    var which={},job={count:cdmCount(dur),dur:dur,aspect:+asp.toFixed(4),
       on:on.map(function(o,n){
-        var r=(layer&&annotRectPct(layer,s,o.i))
-          ||{l:o.a.x||0,t:o.a.y||0,r:o.a.x||0,b:o.a.y||0};
-        return {i:n,n:on.length,x:r2(r.l),y:r2(r.t),w:r2(r.r-r.l),
-          h:r2(r.b-r.t)};})};
+        which[o.a.oid+':'+o.j]=n;
+        return {i:n,n:on.length,x:o.r.x,y:o.r.y,w:o.r.w,h:o.r.h};})};
+    var after=cdmNext;
     cdmStop();
-    var J=cdmJob={w:w,lang:lang,busy:true,
+    cdmNext=after;
+    var J=cdmJob={w:w,lang:lang,busy:true,look:!!look,
       t:lang==='python'?'Starting Python\u2026':'Running\u2026'};
     function say(text){if(cdmJob===J){J.t=text;cdmPaintOut();}}
     /* a fresh namespace: a frame() left by another run is not this one's */
     var run=cbRunCode(lang,cdmProgram(lang,src,job),function(){
       say('Running\u2026');},'',say);
     J.id=run.id;
-    cdmRender(true);
+    if(!look) cdmRender();
     run.done.then(chsThen(function(r){
       var got=cdmRead(r.out,job.on.length,job.count,
         src.split('\n').length);
       J.busy=false;J.ok=!!(r.ok&&got.rows);
       J.t=got.said;
-      if(J.ok&&!J.t) J.t='Done. The movement is kept with the object, so '
-        +'presenting it runs no code.';
+      if(J.ok&&!J.t&&!look) J.t='Done. The movement is kept with the object, '
+        +'so presenting it runs no code.';
       if(!J.ok&&!J.t) J.t='The code said nothing about where to go.';
       /* the objects may have changed while it ran: only one that still has
          this code takes its answers */
       var now=cdmFind(w).filter(function(o){return o.p.src===src;});
       if(J.ok) now.forEach(function(o){
-        var tk=cdmTrack(got.rows[was.indexOf(o.n)]);
+        var n=which[o.a.oid+':'+o.j];
+        if(n==null) return;
+        var tk=cdmTrack(got.rows[n]);
         o.p.pts=tk.pts;
         if(tk.tr) o.p.tr=tk.tr; else delete o.p.tr;
       });
-      if(now.length) mopCommit();
+      if(now.length){if(look) mopPaint(); else mopCommit();}
       cdmPaintOut();
       var t=mopSel();
-      if(J.ok&&t&&now.some(function(o){return o.a===t.a;})
-         &&mode==='edit') mopPreview(true);
+      if(J.ok&&!look&&!cdmNext&&t&&mode==='edit'
+         &&now.some(function(o){return o.a===t.a;})) mopPreview(true);
+      if(cdmJob===J) cdmGo();
     }));
-  }
-  /* the other language: an example is written in both, and anything else
-     stays as it was typed */
-  function cdmLangSet(lang){
-    cdmFlush();
-    cdmLang=lang;
-    var t=mopSel(),had=cdmSel(t);
-    if(!had||had.p.lang===lang){cdmRender(true);return;}
-    var g=cdmIs(had.p.src,had.p.lang);
-    if(typeof histSettle==='function') histSettle();
-    cdmFind(cdmFor(t)).forEach(function(o){
-      o.p.lang=lang;
-      if(g) o.p.src=cdmEgSrc(g,lang);});
-    markDirty();
-    cdmRender(true);
-  }
-
-  /* ---- The pane ----
-     The examples, then the code of the selected object, its Run and what
-     the run said. Built again only when it is about something else, never
-     under the caret. */
-  var cdmSig='';
-  function cdmPane(){return $('#cdmpane');}
-  /* what has been typed and not yet kept */
-  function cdmFlush(){
-    var ta=$('#cdmpane .scr-ta');
-    if(ta&&ta.__jvFlush) ta.__jvFlush();
-  }
-  /* `another`: a movement was asked for, and true, a new one */
-  function cdmOpen(another){
-    var p=cdmPane(),t=mopSel(); if(!p||!t) return;
-    var had=cdmSel(t);
-    paneShow('cdmpane');
-    if(another!=null) chcOn[t.a.oid]=false;
-    if(had&&another){cdmTake(cdmEg('bounce'),true);return;}
-    if(had) cdmFor(t).on.forEach(function(q){mopAt[q[0]]=q[1];});
-    cdmRender(true);
-    mopPaint();
-  }
-  function cdmClose(){
-    var p=cdmPane(); if(!p||p.hidden) return;
-    cdmFlush();
-    paneHide('cdmpane');
-  }
-  /* the ribbon's button and the pane, after every change of selection */
-  function cdmSync(t,can){
-    var b=$('#anim-code');
-    if(b){
-      b.disabled=!can&&!chcSel(t);
-      b.title=chcSel(t)?'Say how this moves, or what it turns into, in '
-        +'JavaScript or Python'
-        :can?'Say how this moves in JavaScript or Python'
-        :(t?'This cannot be moved by code'
-          :'Select something on the slide first');
-    }
-    cdmRender(false);
-  }
-  function cdmRender(force){
-    var pane=cdmPane(),body=$('#cdmpane-body');
-    if(!pane||!body) return;
-    if(pane.hidden){cdmSig='';return;}
-    /* a chart's steps (47e), or how what is selected moves */
-    var t=mopSel(),steps=chcHere(t),can=!!t&&mopMovable(t.a);
-    var had=can&&!steps?cdmSel(t):null;
-    var code=steps?t.a.gen:had&&had.p;
-    var mine=t&&(steps?chcKeyOf(t.a):had?t.a.oid+':'+had.j:'');
-    var sig=!t?'none':JSON.stringify([t.idxs.map(function(i){
-      return t.s.annots[i].oid;}),mine,can,code&&[code.lang,code.src]]);
-    var ta=body.querySelector('.scr-ta');
-    if(!force&&(sig===cdmSig||(ta&&ta===document.activeElement
-       &&mine&&ta.__cdmFor===mine))) return;
-    cdmSig=sig;
-    body.innerHTML='';
-    function note(text){
-      var p=document.createElement('p');p.className='scr-note';
-      p.textContent=text;body.appendChild(p);
-    }
-    if(!t){
-      note('Select something on the slide to say how it moves.');
-      return;
-    }
-    if(code) cdmLang=code.lang==='python'?'python':'javascript';
-    var who=document.createElement('div');who.className='cdm-h';
-    who.textContent=itemLabel(t.s,t.i)
-      +(t.idxs.length>1?' and '+(t.idxs.length-1)+' more':'');
-    body.appendChild(who);
-    chcTabs(body,t);
-    if(steps){chcRender(body,t);return;}
-    if(!can){
-      note('This stays where it is: it is locked, or it is attached to '
-        +'something else.');
-      return;
-    }
-    cdmLangs(body,cdmLangSet);
-    var h=document.createElement('div');h.className='cdm-h';
-    h.textContent='Start from an example';body.appendChild(h);
-    var eg=document.createElement('div');eg.className='cdm-eg';
-    var is=had?cdmIs(had.p.src,cdmLang):null;
-    CDM_EG.forEach(function(g){
-      cfgChip(eg,'',g[1],g===is,g[4],function(){cdmTake(g,false);});});
-    body.appendChild(eg);
-    if(!had){
-      note('Pick one and it plays on the slide, with its code here to change.');
-      return;
-    }
-    var w=cdmFor(t);
-    var acts=document.createElement('div');acts.className='scr-acts';
-    var run=scrBtn('play','Run','Run the code and play the movement '
-      +'(Shift+Enter while typing in it)',function(){
-      if(cdmBusy(w)) cdmStop(); else{cdmFlush();cdmRun(w);}});
-    run.classList.add('scr-run');
-    acts.appendChild(run);
-    acts.appendChild(scrBtn('exit','Remove','Take this movement off. The '
-      +'object stays on the slide',function(){mopRemove(had.j);}));
-    body.appendChild(acts);
-    var ed=scrTextarea({value:had.p.src,lang:cdmLang,
-      label:'How it moves, '+(cdmLang==='python'?'Python':'JavaScript')
-        +' code',
-      hint:cdmLang==='python'?'def frame(t, o): return dict(x=20 * t)'
-        :'function frame(t, o) { return { x: 20 * t }; }',
-      keep:function(v){
-        var on=cdmFind(w);
-        on.forEach(function(o){o.p.src=v;});
-        return on.length>0;
-      },
-      key:function(e,box){cdmKey(e,box,function(){cdmRun(w);});}});
-    ed.querySelector('.scr-ta').__cdmFor=mine;
-    body.appendChild(ed);
-    var out=document.createElement('div');out.className='scr-out';
-    out.setAttribute('role','status');
-    body.appendChild(out);
-    cdmPaintOut();
-    var ref=document.createElement('p');ref.className='cdm-ref';
-    ref.innerHTML='<code>frame(t, o)</code> says where the object is as '
-      +'<code>t</code> goes from 0 to 1. Return any of <code>x</code> and '
-      +'<code>y</code> (percent of the slide, from its own place), '
-      +'<code>turn</code> (degrees), <code>scale</code>, '
-      +'<code>scaleX</code>, <code>scaleY</code> and <code>opacity</code>. '
-      +'<code>o</code> has its box (<code>x y w h</code>), its place among '
-      +'the selected objects (<code>i</code> of <code>n</code>), '
-      +'<code>time</code> and <code>dur</code> in seconds, and '
-      +'<code>aspect</code>, the slide\u2019s width over its height.';
-    body.appendChild(ref);
-  }
-  function cdmBusy(w){
-    var J=cdmJob;
-    return !!(J&&J.busy&&String(J.w.on)===String(w.on));
-  }
-  /* the language, as two chips */
-  function cdmLangs(body,set){
-    var lg=document.createElement('div');lg.className='cdm-lang';
-    lg.setAttribute('role','group');lg.setAttribute('aria-label','Language');
-    [['javascript','JavaScript'],['python','Python']].forEach(function(l){
-      cfgChip(lg,'',l[1],cdmLang===l[0],l[0]==='python'
-        ?'Python is downloaded the first time it runs (about 7 MB)':'',
-        function(){set(l[0]);});});
-    body.appendChild(lg);
-  }
-  function cdmKey(e,ta,go,flush){
-    flush=flush||cdmFlush;
-    var mod=e.ctrlKey||e.metaKey;
-    if(e.key==='Escape'){
-      e.preventDefault();e.stopPropagation();ta.blur();return;}
-    if(mod&&!e.altKey&&(e.key==='s'||e.key==='S')){
-      e.preventDefault();e.stopPropagation();flush();
-      var sb=$('#dc-save'); if(sb) sb.click();
-      return;
-    }
-    keysHeld(e);
-    if(e.key==='Enter'&&(e.shiftKey||mod)&&!e.altKey){
-      e.preventDefault();flush();go();return;}
-    scrTypeKey(e,ta,cdmLang);
-  }
-  /* what the last run said, when it was this object's */
-  function cdmPaintOut(){
-    var t=mopSel();
-    if(!cdmSel(t)||chcHere(t)) return;
-    cdmShow(cdmJob&&String(cdmJob.w.on)===String(cdmFor(t).on)?cdmJob:null);
-  }
-  /* a run {busy, ok, t} in the pane, or null for none */
-  function cdmShow(J){
-    var body=$('#cdmpane-body'),out=body&&body.querySelector('.scr-out');
-    if(!out) return;
-    var run=body.querySelector('.scr-run'),busy=!!J&&J.busy;
-    if(run){
-      run.innerHTML=bic(busy?'stop':'play')+' '+(busy?'Stop':'Run');
-      run.classList.toggle('busy',busy);
-    }
-    out.hidden=!J;
-    out.className='scr-out'+(busy?' busy':(J&&!J.ok?' bad':''));
-    out.innerHTML='';
-    if(!J) return;
-    var pre=document.createElement('pre');pre.className='scr-out-tx';
-    pre.textContent=J.t;
-    out.appendChild(pre);
-  }
-  function cdmBoot(){
-    var b=$('#anim-code'),c=$('#cdmpane-close');
-    if(b) b.addEventListener('click',function(e){
-      e.stopPropagation();
-      var p=cdmPane();
-      if(p&&!p.hidden) cdmClose(); else cdmOpen();
-    });
-    if(c) c.addEventListener('click',cdmClose);
   }

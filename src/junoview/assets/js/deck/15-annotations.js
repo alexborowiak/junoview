@@ -2015,6 +2015,42 @@
         if(q.p.at>mx) mx=q.p.at;});});
     return mx+1;
   }
+  /* every order these objects have a claim on, given to `fn`, which says
+     what it is from now on */
+  function animOrders(list,fn){
+    function to(v){return typeof v==='number'?fn(v):v;}
+    list.forEach(function(a){
+      if(!a) return;
+      if(a.anim){
+        a.anim.order=to(a.anim.order||0);
+        if(Array.isArray(a.anim.parts)) a.anim.parts=a.anim.parts.map(to);
+      }
+      if(typeof a.out==='number') a.out=to(a.out);
+      if(a.focus&&typeof a.focus==='object') a.focus.at=to(a.focus.at);
+      if(Array.isArray(a.pgAt)) a.pgAt=a.pgAt.map(to);
+      if(Array.isArray(a.paths)) a.paths.forEach(function(p){
+        if(p) p.at=to(p.at);});
+    });
+  }
+  /* What is new to a slide, copied or from another one, takes clicks after
+     its last: what shared a click shares one again, and what came first
+     comes first. How it all moves is kept, and the copies of what moves
+     together move together. Before they are put on the slide. */
+  function animAnew(s,list){
+    var from=nextAnimOrder(s),at=[],gs={};
+    animOrders(list,function(v){
+      if(at.indexOf(v)<0) at.push(v);
+      return v;});
+    at.sort(function(x,y){return x-y;});
+    animOrders(list,function(v){return from+at.indexOf(v);});
+    list.forEach(function(a){
+      if(a&&Array.isArray(a.paths)) a.paths.forEach(function(p){
+        if(p&&p.g) (gs[p.g]||(gs[p.g]=[])).push(p);});});
+    Object.keys(gs).forEach(function(g){
+      var mark='m'+Math.random().toString(36).slice(2,8);
+      gs[g].forEach(function(p){
+        if(gs[g].length>1) p.g=mark; else delete p.g;});});
+  }
   /* ---- A piece on a click of its own ----
      A box built in pieces would otherwise spend a block of consecutive
      clicks on its one anim.order, with nothing else able to sit inside the
@@ -2093,8 +2129,9 @@
       }
       var o=animOut(a); if(o!=null) put(steps.map[o],{i:i,k:'out'});
       var f=animFocus(a); if(f) put(steps.map[f.at],{i:i,k:'focus'});
+      /* (a move that brings the object in is its entrance, not one more) */
       if(typeof animPaths==='function') animPaths(a).forEach(function(q){
-        put(steps.map[q.p.at],{i:i,k:'path',j:q.j});});
+        if(!(q.p.in&&a.anim)) put(steps.map[q.p.at],{i:i,k:'path',j:q.j});});
       flipTurnClaims(s,a).forEach(function(c,j){
         var b=steps.map[c.o];
         put(b==null?null:b+c.sub,{i:i,k:'page',j:j});});
@@ -2184,6 +2221,8 @@
       if(r.focus!=null&&a.focus) a.focus.at=r.focus;
       if(r.path&&Array.isArray(a.paths)) Object.keys(r.path)
         .forEach(function(j){if(a.paths[j]) a.paths[j].at=r.path[j];});
+      if(a.anim&&Array.isArray(a.paths)) a.paths.forEach(function(p){
+        if(p&&p.in) p.at=a.anim.order;});
       /* the turns in the order they happen: every turn is the next page,
          so the first to come is page 2 whichever row was moved */
       if(r.pg&&a.k==='flip'){

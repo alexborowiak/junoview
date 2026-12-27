@@ -136,7 +136,7 @@ DECK_PARTS = (
     "48d-advance",
     "48e-motion-path",
     "48f-motion-path-edit",
-    "48g-code-motion",
+    "48g-code-motion", "48g2-moves", "48g3-moves-pane",
     "48h-film-kit",
     "48i-film-code",
     "48j-film-gallery",

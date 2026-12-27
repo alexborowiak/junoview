@@ -3733,6 +3733,7 @@
       +'overflow:hidden;display:flex;align-items:center;'
       +'justify-content:center;min-height:0;min-width:0;}'
       +'.jvp-stage .slide{transform-origin:center center;}'
+      +'.jvp-stage :is(.annot-layer,.slide-mast){overflow:clip;}'
       /* a placeholder nothing is in is not on the room's screen */
       +'.jvp-stage .an-cell.empty,.jvp-thumb .an-cell.empty{display:none;}'
       +'.jvp-side{display:flex;flex-direction:column;gap:10px;min-height:0;'

@@ -7730,9 +7730,10 @@
     });
     if(loops) lost.push(loops+' looping motion'+(loops===1?'':'s')
       +' (left out: the object stays still)');
-    if(coded) lost.push(coded+' code animation'+(coded===1?'':'s')
-      +' (as a motion path at an even pace, without its turns, sizes and '
-      +'fades)');
+    if(coded) lost.push(coded+' move'+(coded===1?'':'s')
+      +(coded===1?' (as a motion path at an even pace, without its turns, '
+        +'sizes and fades)':' (as motion paths at an even pace, without '
+        +'their turns, sizes and fades)'));
     if(focus) lost.push(focus+' focus effect'+(focus===1?'':'s')
       +' (left out)');
     if(hl1) lost.push(hl1+' Highlight animation'+(hl1===1?'':'s')
@@ -7774,14 +7775,15 @@
       askYes({title:'Export .pptx?',
         what:'These will not come across:\n\n\u2022 '
           +lost.join('\n\u2022 '),
-        note:'PDF keeps all of it.',
+        note:'Standalone HTML keeps all of it.',
         help:'A .pptx has no live web pages and no chart bands; its '
           +'animations appear, fade or follow a path, with no focus or '
           +'highlight; and it shows text a paragraph at a time, '
           +'so these arrive simplified. A link inside an equation\u2019s '
           +'box arrives as plain words, and an HTML box as a picture of '
           +'the rendered HTML.\n\nExport '
-          +'a PDF to keep everything exactly as you see it.',
+          +'Standalone HTML to keep everything as it plays, or a PDF to '
+          +'keep how it looks.',
         ok:'Export .pptx',cancel:'Not now'},function(y){res(y===true);});
     });
   }

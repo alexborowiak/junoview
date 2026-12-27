@@ -3747,13 +3747,9 @@
     targets.forEach(function(ti){
       var target=pres.slides[ti];
       var copies=independentCopies(picked,target,source.grpmeta);
+      animAnew(target,copies);
       copies.forEach(function(cp){
-        if(cp.anim) cp.anim={type:cp.anim.type||'fade',
-          order:nextAnimOrder(target)};
         target.annots=target.annots||[];target.annots.push(cp);n++;
-        /* and its paths, each on a click of its own there */
-        if(Array.isArray(cp.paths)) cp.paths.forEach(function(p){
-          if(mopOk(p)){p.at=-1;p.at=nextAnimOrder(target);}});
       });
     });
     if(!n) return;

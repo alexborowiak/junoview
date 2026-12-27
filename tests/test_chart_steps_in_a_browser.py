@@ -403,7 +403,7 @@ def _said(pg):
 def test_an_example_runs_and_its_steps_are_kept(open_deck):
     pg = open_deck(_deck(_chart()))
     _open(pg)
-    assert "What it turns into" in pg.inner_text("#cdmpane")
+    assert "Steps as code" in pg.inner_text("#cdmpane")
     pg.click("#cdmpane .cdm-eg button:has-text('Change type')")
     _done(pg)
     a = _a(pg)
@@ -534,15 +534,16 @@ def test_one_chart_has_two_kinds_of_code(open_deck):
     _open(pg)
     pg.click("#cdmpane .cdm-eg button:has-text('Change type')")
     _done(pg)
-    pg.click("#cdmpane button:has-text('How it moves')")
+    # the ribbon's tile makes the same pane the one for its moves
+    pg.evaluate("document.getElementById('anim-code').click()")
     pg.wait_for_timeout(300)
-    assert "What it turns into" in pg.inner_text("#cdmpane")
-    pg.click("#cdmpane .cdm-eg button:has-text('Bounce')")
-    _done(pg)
+    assert "Steps as code" not in pg.inner_text("#cdmpane")
+    pg.click("#cdmpane .mv-tile[data-eg=bounce]")
+    pg.wait_for_function("(SemApp.deckPres().slides[0].annots[0].paths||[])"
+                         ".some(p=>p.pts.length>2)")
     a = _a(pg)
-    assert a["paths"][0]["k"] == "code" and len(a["states"]) == 2
-    pg.click("#cdmpane button:has-text('What it turns into')")
-    pg.wait_for_timeout(300)
+    assert a["paths"][0]["eg"] == "bounce" and len(a["states"]) == 2
+    _open(pg)
     assert "steps(chart)" in pg.input_value("#cdmpane .scr-ta")
     # an example is said again in the other language, and not run yet
     pg.click("#cdmpane button:has-text('Python')")

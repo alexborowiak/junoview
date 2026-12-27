@@ -231,6 +231,10 @@ _ICON_PATHS = {
     "motionpath": '<circle cx="3.4" cy="12.2" r="1.8"/>'
                   '<path d="M4.3 9.8C5.2 5.4 8.6 3.7 12.6 5.2"/>'
                   '<path d="M10.5 2.6l2.9 2.8-3.4 2.1"/>',
+    # a ball that bounces: the moves to pick from
+    "moves": '<circle cx="12" cy="5" r="2"/>'
+             '<path d="M2.2 13.2C2.6 8 5.2 8 5.8 13.2 6.3 9.6 8 8.2 9.4 7"/>'
+             '<path d="M2.2 13.6h11.6"/>',
     # a shape's yellow handle, dragged
     "adjust": '<path d="M2.4 13.4V8A4 4 0 0 1 6.4 4h7.2v9.4z"/>'
               '<circle cx="6.4" cy="4" r="1.9" fill="currentColor"/>',

@@ -563,38 +563,18 @@
     chcRun(w);
   }
 
-  /* ---- In the code pane ----
-     The pane is the one that says how an object moves (48g). For one that
-     can have steps it has two halves, and this is the second. */
-  var chcOn={};                 /* which half, by the object's own name */
+  /* ---- In the Moves pane's place ----
+     The pane is the one that has the moves (48g3), opened for this: the
+     code of the steps of the one object selected. */
+  var chcOn=false;
   /* the one object it can be about */
   function chcSel(t){
     var a=chsSel(t);
     return a&&chsNoun(a)!=='text'?a:null;}
-  /* is the pane on its steps? */
-  function chcHere(t){
-    var a=chcSel(t);
-    return !!a&&(a.oid in chcOn?chcOn[a.oid]:!!a.gen&&!cdmOf(a));
-  }
   function chcOpen(){
-    var t=mopSel(),a=chcSel(t); if(!a) return;
+    var t=mopSel(); if(!chcSel(t)) return;
     ensureOids(t.s);
-    chcOn[a.oid]=true;
-    paneShow('cdmpane');
-    cdmRender(true);
-  }
-  function chcTabs(body,t){
-    if(!chcSel(t)) return;
-    var r=document.createElement('div'),here=chcHere(t);
-    r.className='cdm-lang';r.setAttribute('role','group');
-    r.setAttribute('aria-label','What the code says');
-    [['How it moves',false],['What it turns into',true]].forEach(
-      function(q){cfgChip(r,'',q[0],here===q[1],'',function(){
-        cdmFlush();
-        ensureOids(t.s);
-        chcOn[t.a.oid]=q[1];
-        cdmRender(true);});});
-    body.appendChild(r);
+    cdmShowAs(true);
   }
   function chcRender(body,t){
     var a=t.a,w=chcFor(t.s,a),had=a.gen,lang=cdmLang,K=chcKind(a);
@@ -682,6 +662,6 @@
   function chcKeyOf(a){return a.oid+':steps';}
   function chcPaintOut(){
     var t=mopSel(),a=chcSel(t);
-    if(!a||!chcHere(t)) return;
+    if(!a||!chcOn) return;
     cdmShow(chcJob&&chcJob.w.oid===a.oid?chcJob:null);
   }
