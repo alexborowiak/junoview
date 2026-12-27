@@ -126,7 +126,9 @@ def test_the_side_it_is_on():
     x0, _, x1, _ = _ends(_draw("arrow", [{**BOX, "x": W - 55}]))
     assert x1 < W - 54
     # a tick goes after all of the line, not among the words after it
-    x0, *_ = _ends(_draw("tick", [{**LINE, "e": 120}], line=1))
+    # (tests/test_point_out.py has the other places)
+    x0, *_ = _ends(_draw("tick", [{**LINE, "n": {
+        "l": 30, "r": 44, "t": 1, "b": 1}}], line=1))
     assert x0 > 120
 
 

@@ -142,59 +142,6 @@
       b.setAttribute('aria-pressed',(on&&now===pr[0]).toString());
     });
   }
-  /* ---- Focus, on its click ----
-     Which of the selected things is the point of a click, and how: 15 has
-     what is kept, 48r draws it. */
-  function focusItem(){
-    var s=pres.slides[cur];
-    if(typeof selAnnot!=='number') return null;
-    return annotByIdx(s,selAnnot)||null;
-  }
-  function focusDone(){
-    markDirty();repaintAnimation();
-    if(typeof animRibbonSync==='function') animRibbonSync();
-    if(typeof animPaneSync==='function') animPaneSync();
-  }
-  /* give every selected thing this focus, on a click of its own at the
-     end (the exit's default); '' takes it away. A thing that already
-     has one keeps its click. */
-  function focusSet(fx){
-    var s=pres.slides[cur],n=0,list=[]; if(!s) return;
-    selIdxs().forEach(function(i){
-      var a=s.annots[i],q=a&&animFocuses(a)[0]; if(!a) return;
-      if(!fx){if(a.focus){delete a.focus;n++;}return;}
-      /* Run the code goes to code boxes that run, not to a box of coloured
-         code */
-      if(fx==='run'&&!cbExe(a)) return;
-      if(q) q.f.fx=fx; else focusAdd(a,{at:nextAnimOrder(s),fx:fx});
-      n++;
-      if(fx!=='run') list.push({i:i,f:{fx:fx}});
-    });
-    if(!n) return;
-    focusDone();
-    if(list.length) focusTry(list);
-  }
-  /* ...and when: on a click of its own, or on the click something
-     else arrives -- the exit menu's own rows, for the panel */
-  function focusWhenRows(host){
-    var s=pres.slides[cur],a=focusItem(),q=a&&animFocuses(a)[0];
-    if(!q) return;
-    var row=cfgRow(host);
-    /* the clicks, bullets included, not only the builds */
-    var ac=arrivalClicks(s,selAnnot,'focus',q.j);
-    var own=!ac.list.some(function(x){return x.c===ac.now;});
-    cfgChip(row,bic('locate'),'On a click of its own',own,
-      'Adds one click to highlight this object',function(){
-        if(own) return;
-        claimSet(s,ac.tl,selAnnot,'focus',null,q.j);focusDone();});
-    ac.list.forEach(function(x){
-      var who=x.who;
-      if(who.length>26) who=who.slice(0,25)+'\u2026';
-      cfgChip(row,bic('together'),'When '+who+' arrives',ac.now===x.c,
-        'Highlights on that object\u2019s click',function(){
-          claimSet(s,ac.tl,selAnnot,'focus',x.c,q.j);focusDone();});
-    });
-  }
   /* ---- Disappear, where animation is ----
      One verb with three doors: this tile, the panel's Configure tab and the
      Layers pane's column of clicks. The tile does what is wanted most of
@@ -1711,6 +1658,7 @@
       animOutSync();
       motionSync();
       if(typeof mopSync==='function') mopSync();
+      if(typeof ptoSync==='function') ptoSync();
       if(typeof pictureSync==='function') pictureSync();
       /* The slide transition belongs to the slide, not the selection. This
          is the one sync every path calls (selection changes, slide changes

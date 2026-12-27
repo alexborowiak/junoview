@@ -1437,8 +1437,8 @@
                galSync, which the selection already calls. -->
           <!-- Add animation, in the row. This gallery and the Build order
                buttons are always there; Timing and Disappear appear once
-               the thing has an animation; Focus and Motion are in the
-               Animation panel's Configure tab; Slide transition is on the
+               the thing has an animation; Motion is in the Animation
+               panel's Configure tab; Slide transition is on the
                Present tab; Whole slide is a single button. With room to
                spare the gallery is tiles, one click from nothing to an
                entrance. -->
@@ -1476,6 +1476,20 @@
               </span>
             </span>
             <span class="rbn-lab" id="anim-strip-lab">Add animation</span>
+          </span>
+          <!-- What makes one thing the point of a click: a mark drawn on it,
+               a light or a zoom, or a move where it stands. All of them,
+               and what they are on, are in one pop-up. -->
+          <span class="rbn-grp rbn-point" data-tab="animation"
+            data-fold-ic="pointout">
+            <span class="rbn-row">
+              <button class="fx-tile big-tile rbn-tall" id="anim-point" disabled
+                aria-haspopup="true" aria-expanded="false" aria-pressed="false"
+                title="Select something on the slide first"
+                ><i data-ic="pointout"></i><span>Point out &#9662;</span><span
+                  class="rbn-foldval" id="anim-point-say" hidden></span></button>
+            </span>
+            <span class="rbn-lab">Emphasis</span>
           </span>
           <!-- Everything on the slide, in one press: three actions about
                the whole slide, giving the effect Fade or what each thing
@@ -6707,6 +6721,12 @@
   <span class="deck-spring"></span>
   <button class="dbtn primary" id="mop-done" title="Enter">Done</button>
   <button class="dbtn" id="mop-cancel" title="Esc">Cancel</button>
+</div>
+<!-- while a part of something is picked, for Point out -->
+<div class="pickbar matchbar" id="ptobar" hidden>
+  <span><i data-ic="pointout"></i> <span id="pto-what"></span></span>
+  <span class="deck-spring"></span>
+  <button class="dbtn" id="pto-cancel" title="Esc">Cancel</button>
 </div>
 <div class="pickbar" id="pickbar" hidden>
   <span id="pick-what"><i data-ic="pin"></i> Click a card to place it</span>

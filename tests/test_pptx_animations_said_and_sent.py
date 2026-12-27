@@ -1,7 +1,7 @@
 """What a .pptx cannot carry of the animations is said, and what it can is
 sent.
 
-Looping motions, focus effects, Highlight-only builds and Typewriter are
+Looping motions, focuses, Highlight-only builds and Typewriter are
 reported as lost, and a Highlight-only box must not be left as a bullet
 build with its words missing until clicked. A bullet-by-bullet build is
 written with the writer's paragraph build reading `by` and `paras`.
@@ -25,7 +25,7 @@ def test_the_losses_name_every_animation_the_writer_drops():
     # an effect PowerPoint has no twin of is named with what it gets instead
     assert "var q=on?fxPptx(a,!!out):null;" in body
     for words in ("as the nearest PowerPoint has (",
-                  "looping motion", "focus effect",
+                  "looping motion", "lit up or moved in on (left out: ",
                   "the words are there from the start, without the "
                   "highlight", "bullet by bullet, without the highlight"):
         assert words in body, words

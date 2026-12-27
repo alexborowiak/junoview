@@ -62,6 +62,11 @@
       +'shuffle swap domino newton cradle explode fly apart deal gravity '
       +'physics random walk code animation programmed script javascript js '
       +'python custom',
+    'anim-point':'point out emphasis emphasise highlight highlighter '
+      +'circle ring underline box round arrow bracket tick cross out strike '
+      +'scribble mark draw on annotate zoom in magnify magnifying glass '
+      +'spotlight blur the rest focus glow shine pulse grow wobble shake '
+      +'jump spin blink draw attention words cell part',
     'anim-steps':'steps morph transform magic move turn into another '
       +'chart steps one chart into another build up race sort grow animate '
       +'chart bell curve equation steps derivation line by line solve '
@@ -87,9 +92,8 @@
     'fmt-film':'edit animated drawing sliders code play speed loop',
     'dc-html':'html box embed iframe custom html web code widget snippet '
       +'css render html markup',
-    /* Focus and Motion are in the animation panel, so their words find
-       it */
-    'vw-anim':'animation pane animations list focus blur zoom magnify '
+    /* Motion is in the animation panel, so its words find it */
+    'vw-anim':'animation pane animations list '
       +'motion movement wobble float pulse spin sway shake',
     'anim-rule':'animation rule apply animations to all slides every slide '
       +'selected slides same animation default animation animate slides '
@@ -401,7 +405,7 @@
   var CMD_NEED_BY_ID={'fmt-captie':'Select a picture and a text box first',
     'fmt-capnum':'Select a caption first','fmt-capuntie':'Select a caption first',
     'fmt-capref':'Select a text box first','fmt-pin':'Select one object first'};
-  var CMD_NEED_GRPS='.rbn-anim,.rbn-exit,.rbn-mop,.rbn-motion,.rbn-timing';
+  var CMD_NEED_GRPS='.rbn-anim,.rbn-point,.rbn-exit,.rbn-mop,.rbn-motion,.rbn-timing';
   /* the kind a hidden ribbon control is for, from showFmt's own table */
   function cmdNeedOf(b){
     if(typeof FMT_KINDS==='undefined') return '';

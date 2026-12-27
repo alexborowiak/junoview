@@ -846,16 +846,9 @@
      whole. The commands read it through tblPick(), which answers null when
      it is stale. */
   var tblSel=null;
-  function tblPick(a){
-    if(!tblSel||!a||a.k!=='table') return null;
-    var s=pres.slides[cur];
-    if(tblSel.s!==s||tblSel.i!==selAnnot||(s.annots||[])[tblSel.i]!==a)
-      return null;
-    var nr=tableRows(a).length,nc=(tableRows(a)[0]||[]).length;
-    var r0=Math.min(tblSel.r0,tblSel.r1),r1=Math.max(tblSel.r0,tblSel.r1);
-    var c0=Math.min(tblSel.c0,tblSel.c1),c1=Math.max(tblSel.c0,tblSel.c1);
-    if(r1>=nr||c1>=nc) return null;
-    /* grow until no region is cut by the edge */
+  /* PURE. The cells from r0, c0 to r1, c1, grown until no merged one is cut
+     by the edge: [r0, c0, r1, c1] */
+  function tblGrow(a,r0,c0,r1,c1){
     var grew=true,ms=tableMerges(a);
     while(grew){
       grew=false;
@@ -868,6 +861,19 @@
         if(m.c+m.cs-1>c1){c1=m.c+m.cs-1;grew=true;}
       });
     }
+    return [r0,c0,r1,c1];
+  }
+  function tblPick(a){
+    if(!tblSel||!a||a.k!=='table') return null;
+    var s=pres.slides[cur];
+    if(tblSel.s!==s||tblSel.i!==selAnnot||(s.annots||[])[tblSel.i]!==a)
+      return null;
+    var nr=tableRows(a).length,nc=(tableRows(a)[0]||[]).length;
+    var r0=Math.min(tblSel.r0,tblSel.r1),r1=Math.max(tblSel.r0,tblSel.r1);
+    var c0=Math.min(tblSel.c0,tblSel.c1),c1=Math.max(tblSel.c0,tblSel.c1);
+    if(r1>=nr||c1>=nc) return null;
+    var g=tblGrow(a,r0,c0,r1,c1);
+    r0=g[0];c0=g[1];r1=g[2];c1=g[3];
     return {r0:r0,c0:c0,r1:r1,c1:c1,
       n:(r1-r0+1)*(c1-c0+1),one:!!(function(){
         var m=tableMergeAt(a,r0,c0);

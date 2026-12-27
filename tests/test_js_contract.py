@@ -69,6 +69,9 @@ RUNTIME_IDS = {
     "mop-menu",
     # an effect's directions, made each time they open (48a3 fxpDirMenu)
     "fx-dir-menu",
+    # the Animation panel's button for Point out, made with the panel's
+    # section each time it is drawn (48s cfgPoint)
+    "cfg-point",
     # the sheet a slide is merged on, made when it opens (46d mgOpen)
     "mg-t", "mg-from", "mg-close", "mg-rail", "mg-frames", "mg-tools",
     "mg-list", "mg-say", "mg-undo", "mg-go",

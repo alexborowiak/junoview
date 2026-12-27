@@ -261,21 +261,44 @@
     mopRuns=[];
     cdmClock();
   }
+  /* one object goes as `m` (mopSpec) says, on the slide */
+  function mopRunOn(layer,i,m){
+    var W=layer.clientWidth,H=layer.clientHeight;
+    $$('.an-item[data-idx="'+i+'"],.an-arrow-line[data-idx="'+i+'"]',layer)
+      .forEach(function(el){
+        try{
+          var an=mopMove(el,m,W,H,0);
+          /* it stays at its end while the next one adds to it */
+          an.effect.updateTiming({fill:'forwards'});
+          el.classList.add('mop-going');
+          mopRuns.push({el:el,an:an});
+        }catch(e){}
+      });
+  }
+  /* some motion on objects, once: [{i, m}] */
+  function mopTry(list){
+    mopPreviewStop();
+    var layer=stage&&stage.querySelector('.annot-layer'),longest=0;
+    if(layer) list.forEach(function(q){
+      if(!q.m.n) q.m.n=2;
+      mopRunOn(layer,q.i,q.m);
+      longest=Math.max(longest,mopLen(q.m));});
+    if(mopRuns.length) mopRunT=setTimeout(mopPreviewStop,longest+700);
+  }
   function mopPreview(one){
     mopPreviewStop();
     var t=mopSel(),layer=stage&&stage.querySelector('.annot-layer');
     if(!t||!layer) return;
     /* a move plays with everything that makes it */
     if(one&&t.p&&t.p.k==='code'){cdmPlay(0);return;}
-    var asp=mopAsp(t.s),W=layer.clientWidth,H=layer.clientHeight,longest=0;
+    var asp=mopAsp(t.s),longest=0;
     t.idxs.slice(0,60).forEach(function(i){
       var a=t.s.annots[i],list=animPaths(a);
       if(!list.length) return;
       var first=list[0].j;
       if(one) list=list.filter(function(o){return o.j===t.j;});
       if(!list.length) return;
-      var at=0,els=$$('.an-item[data-idx="'+i+'"],'
-        +'.an-arrow-line[data-idx="'+i+'"]',layer);
+      var at=0;
       /* after its entrance, if it has one on a click before */
       if(!one&&a.anim&&list[0].p.at>(a.anim.order||0))
         at=(+a.anim.dur>0?Math.min(10,+a.anim.dur):0.5)*1000;
@@ -284,15 +307,7 @@
         var m=mopSpec(o.p,asp,[0,0],mopTrBase(a,one?first:o.j));
         if(!m.n) m.n=2;
         m.w+=at;
-        els.forEach(function(el){
-          try{
-            var an=mopMove(el,m,W,H,0);
-            /* it stays at its end while the next one adds to it */
-            an.effect.updateTiming({fill:'forwards'});
-            el.classList.add('mop-going');
-            mopRuns.push({el:el,an:an});
-          }catch(e){}
-        });
+        mopRunOn(layer,i,m);
         at=mopLen(m);
       });
       if(at>longest) longest=at;

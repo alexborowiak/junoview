@@ -240,6 +240,14 @@ know how each kind keeps its number.
   it, written by `fxPlan` (pptx.js) and read by `_effect_kind`
   (notebook/pptx_read.py). `EFFECTS` in notebook/deck_schema.py is the list for a
   file, and a test holds the two together.
+- **What points something out is one of three things**, and one pop-up
+  (deck/48s) offers them all. A *mark* (deck/48q) is a drawing with `mk`, which
+  says what it is on: an object, by its `oid`, and which words, cells or part of
+  it. Where that is comes from the page as it is drawn, so `mkFollow` runs after
+  a slide is painted and puts each mark where its object is; in the editor the
+  mark is changed, in a show only what is drawn of it. A *focus* (deck/48r) is
+  not an object: the slide zooms, blurs or glows for as long as it stays. A *move*
+  is a motion path that comes back to where it began (deck/48g2).
 - **Only a step forward plays.** A slide is drawn again on every click, on a
   step back and when the window changes size. `fxStage` says which of those a
   drawing is, and what is not new is drawn at rest.

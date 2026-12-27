@@ -192,9 +192,9 @@ def test_configure_says_where_the_object_is_in_the_order(pg):
     assert "Code — function test(a){" in cfg["who"]
     assert cfg["clicks"] == ("Click 1 arrives (Fade), "
                              "Click 2 the code runs")
-    assert "on a later click" in cfg["heads"]
+    assert "point it out, on a click" in cfg["heads"]
     assert "the whole slide" in cfg["heads"]
-    assert "Run the code" in cfg["chips"]
+    assert "Run the code, click 2" in cfg["chips"]
     # a caption has no code to run, so it is not offered
     pg.evaluate("document.getElementById('animpane-tab-ord').click()")
     pg.click("#animpane-body .anim-step:nth-child(4) .anim-name")

@@ -4256,6 +4256,9 @@
                 +'stays on the slide'));
           },dGone?'Keep it on the slide to the end'
             :'It leaves on its own click, after everything so far','exit');
+          row('Point it out\u2026','',function(){ptoOpen(null);},
+            'Circle it, underline it, light it up, zoom in on it or make it '
+            +'move, on a click','pointout');
           /* (a chart's and an equation's are with their other rows) */
           if(stpHas(dA)&&!isMaths(dA)) chsRow(dA,row);
         }
@@ -5523,6 +5526,9 @@
         /* on the bare page, the quick menu */
         var on=ev.target&&ev.target.closest&&ev.target.closest(
           '.an-item,.an-arrow-line,.an-lnk,.an-cmpchip,.an-linkpills');
+        /* on a mark, what it is and when it comes */
+        if(on&&on.classList.contains('an-mark')){
+          ev.preventDefault();ev.stopPropagation();ptoOpen(null);return;}
         /* on an empty panel, what can fill it, as a click on its words
            does */
         var pk=on&&!(ev.target.closest&&ev.target.closest('.an-cellpick'))

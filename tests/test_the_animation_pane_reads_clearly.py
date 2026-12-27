@@ -63,11 +63,11 @@ def test_the_slide_numbers_every_click_an_object_has(out):
 def test_configure_says_which_clicks_the_object_is_on(out):
     assert "    var cs=annotClicks(a,slideBuildSteps(s),flipPlan(s));" in out
     assert "wc.className='cfg-clicks';" in out
-    assert "    cfgHead(host,'on a later click');" in out
+    assert "    cfgHead(host,'point it out, on a click');" in out
     # Run the code only on a code box that runs; each has its own icon
-    assert ("      if(p[0]==='run'&&!(typeof cbExe==='function'&&cbExe(a)))"
-            " return;") in out
-    assert "      cfgChip(row,focusIcon(p[0]),p[1],now===p[0],p[2]," in out
+    assert ("    if(cbExe(a)&&!all.some(function(q){return q.id==='run';}))"
+            ) in out
+    assert "    if(k==='fc') return focusIcon(id);" in out
     # the whole-slide presets sit under a rule of their own
     assert ("    cfgHead(host,'the whole slide')"
             ".classList.add('cfg-slide');") in out

@@ -57,8 +57,8 @@
   /* ---- how each is drawn ----
      PURE. In a unit that is the same across and down, a hundredth of the
      page's height. `R` is what is marked, [{x, y, w, h}]: a box for each
-     line of words, with where the whole line ends (`e`), or one for an
-     object. `o`: {W: how wide the page is, line: they are lines of words,
+     line of words, with the other words round them (`n`, see mkNear), or one
+     for an object. `o`: {W: how wide the page is, line: they are lines of words,
      d: the side, n: the seed}. Returns
      {s: its strokes, [{p: [[x, y], ...], w: [pressure, ...]}], t: how thick
      a highlighter's are}. */
@@ -137,21 +137,41 @@
       return [cx+(q.a+far)*(c<0?-1:1)*Math.pow(Math.abs(c),2/q.e),
         cy+(q.b+far)*(s<0?-1:1)*Math.pow(Math.abs(s),2/q.e)];
     }
+    /* the other words round the ones that are marked, and the page's room */
+    var N={l:0,r:0,t:R[0].n&&R[0].n.t,b:last.n&&last.n.b},
+      room={r:W-U.x-U.w,l:U.x,t:U.y,b:H-U.y-U.h};
+    R.forEach(function(q){
+      if(!q.n) return;
+      N.l=Math.max(N.l,U.x-q.x+q.n.l);
+      N.r=Math.max(N.r,q.x+q.w+q.n.r-U.x-U.w);});
+    /* no other words on that side, for `k` over them or under */
+    function free(d,k){
+      return d==='l'||d==='r'?N[d]<0.8*last.h:N[d]==null||N[d]>=k;}
+    /* The side it is on: the one asked for, or one with room and no other
+       words in the way */
     function side(){
       if(/^[lrtb]$/.test(o.d||'')) return o.d;
-      if(f==='brace') return o.line&&R.length===1||U.w>2.2*U.h?'b':'r';
-      if(f!=='arrow') return (last.e||U.x+U.w)+7>W&&U.x>7?'l':'r';
-      /* an arrow comes from where there is room for it */
-      var room={r:W-U.x-U.w,l:U.x,t:U.y*0.9,b:(H-U.y-U.h)*0.9};
-      return ['r','l','t','b'].reduce(function(a,b){
-        return room[b]>room[a]+4?b:a;});
+      var k=f==='arrow'?9:f==='brace'?3:7,c;
+      function ok(d){return free(d,k)&&room[d]>=k;}
+      if(f==='brace') return o.line&&R.length===1||U.w>2.2*U.h
+        ?ok('b')||!ok('t')?'b':'t':ok('r')||!ok('l')?'r':'l';
+      c=['r','l','t','b'].filter(ok);
+      /* a tick in the middle of many words is after the whole line */
+      if(f!=='arrow') return c[0]
+        ||(last.x+last.w+(last.n?last.n.r:0)+k>W&&U.x>k?'l':'r');
+      /* an arrow comes from where there is most, and rather through other
+         lines than along its own */
+      if(!c.length) c=last.n?['t','b']:['r','l','t','b'];
+      return c.reduce(function(a,b){
+        return room[b]*(/[tb]/.test(b)?0.9:1)
+          >room[a]*(/[tb]/.test(a)?0.9:1)+4?b:a;});
     }
     /* the square a tick or a small cross is drawn in, beside it. Beside
-       some of a line's words is after the whole line, clear of the rest. */
+       some of a line's words is clear of the rest. */
     function beside(){
-      var q=o.line?last:U,d=side();
+      var q=o.line?last:U,d=side(),n=q.n||{l:0,r:0};
       var s=o.line?clamp(q.h*1.05,3.2,10):clamp(Math.min(U.w,U.h)*0.3,4,11);
-      var x=d==='l'?q.x-s-1.4:d==='r'?(o.line&&q.e||q.x+q.w)+1.4
+      var x=d==='l'?q.x-n.l-s-1.4:d==='r'?q.x+q.w+n.r+1.4
         :q.x+q.w/2-s/2;
       var y=d==='t'?U.y-s-1:d==='b'?U.y+U.h+1:q.y+q.h/2-s/2;
       return {x:clamp(x,0.8,W-s-0.8),y:clamp(y,0.8,H-s-0.8),s:s};
@@ -251,8 +271,9 @@
       /* it comes in at a slant, and turns to face what it points at */
       var way=d==='r'?0:d==='l'?Math.PI:d==='t'?-Math.PI/2:Math.PI/2;
       var lean=(d==='r'||d==='b'?-1:1)*(0.52+off(0.06));
-      if(d==='r'&&tip[1]-k*0.5<1||d==='l'&&tip[1]-k*0.5<1
-         ||d==='t'&&tip[0]+k*0.5>W-1||d==='b'&&tip[0]+k*0.5>W-1) lean=-lean;
+      /* (the other way at the edge of the page, or under other words) */
+      if(/[tb]/.test(d)?tip[0]+k*0.5>W-1
+        :tip[1]-k*0.5<1||!free('t',9)&&free('b',9)) lean=-lean;
       var tail=[clamp(tip[0]+Math.cos(way+lean)*k,0.8,W-0.8),
         clamp(tip[1]+Math.sin(way+lean)*k,0.8,H-0.8)];
       var mid=[tip[0]+Math.cos(way)*k*0.55,tip[1]+Math.sin(way)*k*0.55];
@@ -284,12 +305,18 @@
       var y=round(o.line?1.1:1.9),ring=[],b;
       for(b=0;b<=240;b++) ring.push(onRound(y,-1.5708+6.2832*b/240,0));
       var many=clamp(Math.round((y.a+y.b)*4/8),8,18);
-      var len=clamp(Math.min(U.w,U.h)*0.14+1.6,2.3,4.8);
+      var len=clamp(Math.min(U.w,U.h)*0.14+1.6,2.3,4.8),can={};
+      /* none of them through the words beside it or on the next line */
+      ['l','r','t','b'].forEach(function(d){can[d]=free(d,len+1);});
+      if(!can.l&&!can.r&&!can.t&&!can.b) can.t=can.b=true;
+      if(!can.l&&!can.r&&!(can.t&&can.b)) many=Math.round(many*1.6);
       even(ring,many+1).slice(0,many).forEach(function(q,j){
         /* they fan out: straight up over its middle, leaning at its ends */
         var nx=(q[0]-cx)/y.a,ny=(q[1]-cy)/y.b;
-        var N=Math.hypot(nx,ny)||1,z=len*(j%2?0.66:1)*(1+off(0.08));
-        nx/=N;ny/=N;
+        var L=Math.hypot(nx,ny)||1,z=len*(j%2?0.66:1)*(1+off(0.08));
+        nx/=L;ny/=L;
+        if(!can[q[1]<U.y+0.06*U.h?'t':q[1]>U.y+0.94*U.h?'b'
+          :nx<0?'l':'r']) return;
         out.push({p:[q,[q[0]+nx*z*0.5,q[1]+ny*z*0.5],
           [q[0]+nx*z,q[1]+ny*z]],w:[0.78,0.66,0.4]});
       });
@@ -479,6 +506,26 @@
       });
     return out;
   }
+  /* PURE. The other words round some of a text's, `q` the box of theirs on
+     one line and `all` the text's lines: {l, r: how much more of its line
+     there is before it and after it, t, b: the gap to the line over it and
+     to the one under it, left out where there is none}. `dot`: a list's dot
+     or number is before that line. */
+  function mkNear(q,all,dot){
+    var n={l:0,r:0};
+    all.forEach(function(l){
+      var by=Math.min(l.y+l.h,q.y+q.h)-Math.max(l.y,q.y);
+      if(by>0.5*Math.min(l.h,q.h)){
+        n.l=Math.max(n.l,q.x-l.x);n.r=Math.max(n.r,l.x+l.w-q.x-q.w);
+        return;
+      }
+      if(l.x>q.x+q.w||l.x+l.w<q.x) return;
+      var k=l.y<q.y?'t':'b',g=Math.max(0,k==='t'?q.y-l.y-l.h:l.y-q.y-q.h);
+      if(n[k]==null||g<n[k]) n[k]=g;
+    });
+    if(dot) n.l+=1.3*q.h;
+    return n;
+  }
   /* PURE. Where the words from a to b of `was` are in `now`, the same text
      edited: [a, b], empty when they are gone. `w`: those words, looked for
      where the text before is not known. */
@@ -592,12 +639,14 @@
           }
           mine=mkLines(u,at[0],at[1]).map(seen);
           isLine=h.maths?0:1;
-          /* a tick beside some of a line goes after all of it */
-          if(m.t&&/^(tick|wrong)$/.test(m.f)){
+          /* some of its words, and the others round them */
+          if(m.t&&isLine&&/^(arrow|brace|rays|tick|wrong)$/.test(m.f)){
             var all=mkLines(u,0,u.length).map(seen);
+            var dots=[].map.call(tx.querySelectorAll('[data-list]'),
+              function(p){return seen({t:p.getBoundingClientRect().top}).y;});
             mine.forEach(function(q){
-              all.forEach(function(l){
-                if(Math.abs(l.y+l.h/2-q.y-q.h/2)<l.h/2) q.e=l.x+l.w;});});
+              q.n=mkNear(q,all,dots.some(function(y){
+                return Math.abs(q.y-y)<0.6*q.h;}));});
           }
         });
         if(gone) return true;

@@ -285,6 +285,18 @@ _ICON_PATHS = {
     "moves": '<circle cx="12" cy="5" r="2"/>'
              '<path d="M2.2 13.2C2.6 8 5.2 8 5.8 13.2 6.3 9.6 8 8.2 9.4 7"/>'
              '<path d="M2.2 13.6h11.6"/>',
+    # a ring drawn round a word: Point out
+    "pointout": '<path d="M5.2 8h5.4" stroke-width="2"/>'
+                '<path d="M12.4 4.7C10.2 2.8 5 2.9 2.9 5.2.8 7.6 2 11.3 6 12.3'
+                'c4.2 1 8.6-1.1 8.3-4.4-.2-2.3-2.4-3.9-5.2-4.3"/>',
+    # off the ground and down again
+    "jump": '<circle cx="8" cy="4.6" r="2.6"/><path d="M3 13.4h10"/>'
+            '<path d="M6 9.4v1.6M10 9.4v1.6M8 9.8v1.8"/>',
+    # thrown up, over and over
+    "toss": '<rect x="6.2" y="2.2" width="5" height="5" rx=".8" '
+            'transform="rotate(24 8.7 4.7)"/>'
+            '<path d="M3 13.6c.2-3 .9-5.2 2.2-6.9M13 13.6c0-1.8-.2-3.3-.7-4.6"'
+            '/>',
     # one thing turning into another
     "steps": '<circle cx="3.9" cy="5.2" r="2.3"/>'
              '<rect x="9.4" y="8.4" width="4.8" height="4.8" rx=".8"/>'

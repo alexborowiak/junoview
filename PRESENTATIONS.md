@@ -229,6 +229,40 @@ its direction and length, and a `.pptx` you import brings its own in the same
 way. PowerPoint has nothing like Draw, Blur in, From dust, Assemble, Decode
 or Count up: those go as the nearest it has, and the export says so.
 
+### Point something out
+
+Select what you are going to talk about and press **Animation > Point out** (it
+is in the right-click menu, in the Animation panel, and in the bar over
+highlighted words). Point at a tile to see it on the slide, press it to use it.
+It comes on a click of its own.
+
+| | |
+| --- | --- |
+| Draw on it | Circle, Underline, Highlight, Box, Arrow, Bracket, Look here, Tick, Wrong, Strike out, Cross out, Scribble out |
+| Light it up, or move in on it | Shine, Glow, Blur the rest, Zoom in, Magnify |
+| Make it move | Pulse, Grow, Wobble, Shake, Jump, Spin, Flip over, Blink, Heartbeat, Jelly, Ta-da, Swing, Toss, Dim |
+
+- **Just a part of it** takes you to the slide to pick one: press a word, a
+  cell, a bar, a symbol of an equation or a line of code, or drag over several.
+  In anything else, drag round what you mean. With words highlighted or cells
+  picked before you press Point out, it is those.
+- **When** is on its own click, with something else, some seconds after what is
+  before it, or from the start. **Stays** is to the end of the slide, until the
+  next click, or for a number of clicks. A mark has a colour and a thickness,
+  and an arrow, a bracket or a tick a side to be on.
+- Press another tile to change it, or **Another** to have one more on the next
+  click. **Play it** shows it again and **Remove** takes it off.
+- A mark is a drawing that is on something. It moves, turns and grows with it,
+  stays on its words while you type round them, and is copied, hidden and
+  deleted with it. Drag it for another place on the same thing, or double-click
+  it for its settings.
+
+They are in the Animation panel's order with everything else, and in the show,
+the presenter's window, the scrolling page and a Standalone HTML file. A PDF
+with a page for each click has a page for each. In a `.pptx` a mark is a
+drawing that wipes in, and a move is PowerPoint's own; a zoom, a glow or a
+larger copy is not, and the export says so.
+
 ### Animated drawings
 
 **Insert > Animated drawing** opens a gallery of more than thirty things that

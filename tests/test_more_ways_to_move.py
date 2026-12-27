@@ -133,9 +133,10 @@ def test_a_focus_is_a_click_of_its_own(out):
     # painted at the end of a render, once everything is in its place
     assert ("    if(typeof focusPaint==='function') "
             "focusPaint(layer,s,focusHad);") in out
-    # the panel's section and its when-rows; the Order tab's row; Remove all
-    assert "    cfgHead(host,'on a later click');" in out
-    assert "    cfgChip(row,bic('locate'),'On a click of its own',own," in out
+    # the panel's section, the clicks it can go on; the Order tab's row;
+    # Remove all
+    assert "    cfgHead(host,'point it out, on a click');" in out
+    assert "    out=[{say:'On a click of its own',on:now>=0&&!shared" in out
     assert "        return focusName(f)+(fw?', after '" in out
     assert "function(){focusDrop(a,cl.j);renumber(s);commit(s);}" in out
     assert ("        if(a.focus){nf+=animFocuses(a).length;"

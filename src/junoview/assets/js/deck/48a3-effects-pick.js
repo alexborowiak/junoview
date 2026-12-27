@@ -254,14 +254,14 @@
       tile(group(f.g),[f.id,out?f.z:f.a,f.k||'',out?f.bye:f.say]);});
     list.addEventListener('pointerleave',function(){
       fxpHover(null);fxpSay();});
-    m.addEventListener('keydown',fxpKeys);
+    m.addEventListener('keydown',function(e){
+      fxpKeys(e,u.tiles,function(q){fxpHover(q.t);});});
     /* under them: what the one pointed at does, then which way and how long
        the chosen one takes */
     u.say=el('div','fxp-say',m);
     if(!quick){
       var ft=el('div','fxp-foot',m);
-      u.hint=el('span','fxp-hint',ft,
-        'Point at one to see it on the slide. Press it to use it.');
+      u.hint=el('span','fxp-hint',ft,fxpHint());
       u.dir=el('label','fxp-dir',ft,'Direction');
       u.dirSel=el('select','fp-tiesel',u.dir);
       u.dirSel.id='fxp-dir';
@@ -294,12 +294,12 @@
     try{at.b.focus({preventScroll:true});}catch(e){}
     fxpSay();
   }
-  /* the panel draws itself again under an open pop-up, so its button is
-     another one */
-  function fxpHang(btn){
-    if(!fxp||fxp.btn.id!==btn.id) return;
-    fxp.btn=btn;btn.setAttribute('aria-expanded','true');
-    overlayStack.forEach(function(o){if(o.menu===fxp.el) o.btn=btn;});
+  /* the panel draws itself again under an open pop-up `u` ({el, btn}), so
+     its button is another one */
+  function fxpHang(btn,u){
+    if(!u||!u.btn||u.btn.id!==btn.id) return;
+    u.btn=btn;btn.setAttribute('aria-expanded','true');
+    overlayStack.forEach(function(o){if(o.menu===u.el) o.btn=btn;});
   }
   function fxpNum(i,lo,hi,say,fn){
     i.type='number';i.min=lo;i.max=hi;i.step=0.1;i.title=say;
@@ -313,19 +313,22 @@
   }
   /* beside what is selected and not over it where there is room for that,
      under the ribbon, as near to the button as that leaves. Opened from low
-     down it stands higher, so that what is under its tiles is in view. */
-  function fxpPlace(btn,m){
+     down it stands higher, so that what is under its tiles is in view.
+     `more`: how much taller it may get, `idxs`: what it keeps off, when that
+     is not the selection. */
+  function fxpPlace(btn,m,more,idxs){
     floatMenu(btn,m);
     m.style.maxHeight='';m.style.overflowY='';
     m.style.top=Math.max(8,Math.min(m.getBoundingClientRect().top,
-      innerHeight-m.offsetHeight-8))+'px';
+      innerHeight-m.offsetHeight-(more||0)-8))+'px';
     floatBelowRibbon(m);
-    var w=m.offsetWidth,h=m.offsetHeight,top=m.getBoundingClientRect().top;
+    var w=m.offsetWidth,h=m.offsetHeight+(more||0),
+      top=m.getBoundingClientRect().top;
     var vw=Math.min(document.documentElement.clientWidth||innerWidth,
       innerWidth),pane=btn.closest&&btn.closest('#animpane,#selpane'),keep=[];
-    fxpSel().forEach(function(q){
+    (idxs||fxpSel().map(function(q){return q.i;})).forEach(function(i){
       var e=stage&&stage.querySelector('.annot-layer .an-item[data-idx="'
-        +q.i+'"]');
+        +i+'"]');
       if(e) keep.push(e.getBoundingClientRect());});
     if(pane) keep.push(pane.getBoundingClientRect());
     function over(x){
@@ -377,21 +380,38 @@
         :'On the slide from the start')
       :'They have different effects. Pick one for all of them.';
   }
-  /* the arrow keys go from tile to tile, and each one plays */
-  function fxpKeys(e){
+  /* what to do with the tiles; a finger has nothing to point at one with */
+  function fxpHint(){
+    return matchMedia('(hover:none)').matches?'Press one to use it.'
+      :'Point at one to see it on the slide. Press it to use it.';
+  }
+  /* Tab comes to one of the tiles, the one that is on or was come to last,
+     and goes on to what is under them */
+  function fxpTab(tiles,b){
+    var l=tiles.map(function(q){return q.b;}).filter(function(x){
+        return !x.hidden&&!x.disabled;}),
+      to=b||l.filter(function(x){return x===document.activeElement;})[0]
+        ||l.filter(function(x){return x.classList.contains('on');})[0]||l[0];
+    tiles.forEach(function(q){q.b.tabIndex=q.b===to?0:-1;});
+  }
+  /* The arrow keys go from tile to tile, and each one plays. `tiles`: [{b:
+     its button}], `hover` is given the one it comes to. */
+  function fxpKeys(e,tiles,hover){
     var d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],
       ArrowDown:[0,1]}[e.key],on=document.activeElement,best=null,far=1e9;
-    if(!d||!fxp||!on||!on.classList.contains('fx-tile')) return;
+    if(!d||!on||!on.classList.contains('fx-tile')) return;
     e.preventDefault();e.stopPropagation();
     var r=on.getBoundingClientRect();
-    fxp.tiles.forEach(function(q){
+    tiles.forEach(function(q){
       var b=q.b,p=b.getBoundingClientRect(),dx=p.left+p.width/2-r.left
         -r.width/2,dy=p.top+p.height/2-r.top-r.height/2;
       var along=dx*d[0]+dy*d[1],off=Math.abs(dx*d[1])+Math.abs(dy*d[0]);
       if(b===on||!p.width||along<6||d[0]&&off>8) return;
       if(along+off*2<far){far=along+off*2;best=q;}
     });
-    if(best){best.b.focus({preventScroll:true});fxpHover(best.t);}
+    if(best){fxpTab(tiles,best.b);
+      best.b.focus({preventScroll:true});hover(best);
+      if(best.b.scrollIntoView) best.b.scrollIntoView({block:'nearest'});}
   }
   function fxpBoot(){
     var d=$('#fx-dir'),n=$('#fx-dur');
@@ -432,6 +452,7 @@
       q.b.disabled=!u.quick&&!sel.length;
       q.b.hidden=!u.quick&&!!sel.length&&!fxpCan(sel,q.t);
     });
+    fxpTab(u.tiles);
     /* a heading stands over something */
     $$('.fxp-g',u.el).forEach(function(g){
       g.hidden=!g.querySelector('.fx-tile:not([hidden])');});

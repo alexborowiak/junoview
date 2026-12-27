@@ -17,6 +17,23 @@
   and a PDF show it at each click, and a .pptx has it as a GIF.
 - Save one as a GIF, or have it fill the slide.
 
+### Point something out
+
+- Animation > Point out: on a click, a circle, a line, a highlighter, an arrow,
+  a bracket, a tick or a cross is drawn on what you are talking about, by hand.
+  Twelve marks, each playing on the slide as you point at it.
+- Or light it up: a band of light, a glow, the rest blurred, a larger copy, or
+  the slide moving in on it. Or have it pulse, jump, wobble, flip or dim.
+- On all of a thing or on a part of it: a word, a few cells, one bar of a
+  chart, a symbol of an equation, a line of code, or a box dragged round any of
+  a picture.
+- A mark stays on what it is on. It moves, turns and grows with it, stays on
+  its words as the rest is typed, and is copied, hidden and deleted with it.
+- When it comes, how long it stays, its colour, line and side are in the same
+  place. An object can have several, one a click.
+- Zoom, blur, magnify, glow and shine show in the presenter's window, a PDF, the
+  scrolling page and an exported page too. They were only in the show.
+
 ### Ways in, and ways out
 
 - Twenty-four effects, in place of seven. New: Wipe, Draw, Split open, Circle,
@@ -74,7 +91,7 @@
 
 ### Moves
 
-- Animation > Moves: a gallery of thirty-one ways for an object to move, each
+- Animation > Moves: a gallery of forty ways for an object to move, each
   playing as you look at it. They go about the slide, stay on the spot, bring
   an object in or take it away. Eleven are for several objects together:
   dominoes, planets, a line-up, cards dealt out.
@@ -87,11 +104,15 @@
   place, turn, size and opacity from moment to moment. A value with a comment
   that says what it may be gets a slider.
 - The movement is kept with the object and copied with it. Presenting and an
-  exported web page play what was kept and run no code. A .pptx gets it as a
-  motion path, and says what it leaves out.
+  exported web page play what was kept and run no code.
+- A .pptx plays a move as it is here, with its turns, sizes and fades, and
+  PowerPoint's own Pulse, Grow/Shrink, Spin, Teeter, Blink and Transparency
+  come in as moves.
 
 ### Animation, put right
 
+- The Cancel and Done of the bar at the top, while something is matched or a
+  path is drawn, can be read in the light themes.
 - A copy of an animated object, or one pasted or repeated on another slide,
   keeps the click it leaves on, its paths and how its text comes in. It kept
   only its entrance.

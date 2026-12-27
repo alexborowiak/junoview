@@ -2408,6 +2408,7 @@ body.light .sw-menu>.hd-lab.bg-sec2{border-top-color:var(--chrome-line);}
 .rbn-trans{order:4;}
 .rbn-transpv{order:4;}    /* beside it */
 .rbn-anim{order:1;}
+.rbn-point{order:2;}      /* between coming in and going out */
 .rbn-exit{order:3;}
 .rbn-mop,.rbn-chs,.rbn-film{order:3;}   /* after Exit */
 .rbn-motion{order:4;}     /* after Leaves, before the slide */
@@ -7100,7 +7101,14 @@ body:not(.light) .deck.editing .deck-stage .slide.page-light{
   padding:9px 16px;font-size:13px;display:flex;gap:12px;
   align-items:center;box-shadow:0 6px 24px #00000055;}
 .pickbar[hidden]{display:none;}
-.pickbar .dbtn{border-color:#ffffff55;color:var(--on-accent-deep);}
+.pickbar .dbtn{border-color:#ffffff55;color:var(--on-accent-deep);
+  background:var(--cyan-deep);}
+.pickbar .dbtn:hover{border-color:var(--on-accent-deep);
+  background:color-mix(in srgb,var(--cyan-deep) 87%,var(--on-accent-deep));}
+.pickbar .dbtn.primary{background:var(--on-accent-deep);
+  border-color:var(--on-accent-deep);color:var(--cyan-deep);}
+.pickbar .dbtn.primary:hover{background:color-mix(in srgb,
+  var(--on-accent-deep) 88%,var(--cyan-deep));}
 body.picking .card{cursor:copy;}
 body.picking .card:hover{outline:2px solid #fff;outline-offset:2px;}
 /* the armed-match bar is a sibling of .deck, like the pickbar and every
@@ -10327,6 +10335,61 @@ body.light .sh-menu.strip-all{background:var(--chrome-2);
   font-size:12px;color:var(--chrome-ink-2);}
 .fxp-num[hidden],.fxp-dir[hidden]{display:none;}
 .fxp-num .fmt-num{width:58px;}
+
+/* ---- Point out ----
+   The effect chooser's pop-up with a line over the tiles, what is pointed
+   out, and what is on it already under them. In a low window the tiles are
+   what scrolls. */
+.fxp.pto .fxp-list{flex:0 1 auto;min-height:0;overflow-y:auto;
+  overscroll-behavior:contain;padding:5px;margin:-5px;}
+/* there are more above, or below */
+.pto .fxp-list.more-a{-webkit-mask-image:linear-gradient(transparent,#000 26px);
+  mask-image:linear-gradient(transparent,#000 26px);}
+.pto .fxp-list.more-b{
+  -webkit-mask-image:linear-gradient(#000 calc(100% - 34px),transparent);
+  mask-image:linear-gradient(#000 calc(100% - 34px),transparent);}
+.pto .fxp-list.more-a.more-b{-webkit-mask-image:linear-gradient(transparent,
+  #000 26px,#000 calc(100% - 34px),transparent);
+  mask-image:linear-gradient(transparent,#000 26px,#000 calc(100% - 34px),
+  transparent);}
+@media (max-height:800px){
+  .sh-menu.fxp.pto{gap:6px;}
+  .pto .fxp-list{row-gap:5px;}
+  .fxp.pto .fx-tile{height:43px;gap:1px;padding:2px;}
+  .fxp.pto .fx-tile .bic{width:18px;height:18px;}
+  .pto .fx-tile .pto-pic{width:38px;height:19px;}
+}
+/* its tile is as wide with a value line as without */
+.deck:not(.erc-tight) #anim-point{min-width:70px;}
+#anim-point>span:first-of-type{white-space:nowrap;}
+.fxp.pto>:not(.fxp-list){flex:none;}
+.pto .cfg-chips{margin:0;}
+.pto .cfg-chips[hidden]{display:none;}
+.pto .cfg-chip{font-size:12px;padding:4px 9px;max-width:100%;}
+.pto-pic{width:44px;height:22px;flex:none;}
+.pto-pic rect{fill:currentColor;opacity:.3;}
+.pto-pic path{fill:none;stroke-linecap:round;stroke-linejoin:round;}
+.cfg-chip .pto-pic{width:28px;height:14px;}
+.pto-foot{display:flex;flex-direction:column;gap:8px;padding-top:8px;
+  border-top:1px solid var(--chrome-line,#ffffff1c);}
+.pto-foot[hidden]{display:none;}
+.pto-set{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;}
+.pto-set[hidden]{display:none;}
+.pto-set .fp-tiesel{max-width:210px;}
+.pto-col .qk-sw{margin:0;}
+.pto-acts{display:inline-flex;gap:6px;margin-left:auto;}
+.pto-ghost{pointer-events:none;}
+.pto-away{visibility:hidden;}
+/* the words, cells or part it is about, and what a part is picked out of */
+.pto-it,.pto-edge{position:absolute;inset:0;pointer-events:none;}
+.pto-it{z-index:7;}
+.pto-it[hidden]{display:none;}
+.pto-it>span,.pto-edge>span{position:absolute;box-sizing:border-box;
+  border-radius:2px;}
+.pto-it>span{background:color-mix(in srgb,var(--accent) 24%,transparent);
+  outline:1.5px solid var(--accent);}
+.pto-edge>span{outline:1.5px dashed var(--accent);outline-offset:3px;}
+.mop-over.pto-over{cursor:pointer;}
 
 /* ---- New slide as a tile, and All images full screen ----
    The New slide button is a tall tile at the left of its strip, the shape

@@ -7801,9 +7801,12 @@
       +(note.turns===1?'':'s')+' (one replaces another, all at once)');
     /* An effect PowerPoint has nothing like leaves as the nearest it has,
        and each is named with what it becomes. The rest that moves and has
-       no twin there is counted: looping motions, focus effects and
+       no twin there is counted: looping motions, focuses (48r) and
        Highlight-only builds. */
-    var near={},nearN=0,loops=0,focus=0,hl1=0,hl2=0;
+    var near={},nearN=0,loops=0,lit={},litN=0,hl1=0,hl2=0;
+    function each(o){
+      return Object.keys(o).map(function(k){
+        return (o[k]>1?o[k]+' ':'')+k;}).join(', ');}
     (pres.slides||[]).forEach(function(sl,si){
       if(slideIsAlt(si)) return;
       (sl.annots||[]).forEach(function(a){
@@ -7815,20 +7818,21 @@
           near[say]=(near[say]|0)+1;nearN++;
         });
         if(a.motion) loops++;
-        focus+=animFocuses(a).filter(function(q){
-          return q.f.fx!=='run';}).length;
+        animFocuses(a).forEach(function(q){
+          if(q.f.fx==='run') return;
+          var say=focusName(q.f);
+          lit[say]=(lit[say]|0)+1;litN++;
+        });
         if(a.anim&&a.k==='text'&&a.anim.hl===1) hl1++;
         else if(a.anim&&a.k==='text'&&a.anim.hl===2) hl2++;
       });
     });
     if(nearN) lost.push(nearN+' animation'+(nearN===1?'':'s')
-      +' as the nearest PowerPoint has ('
-      +Object.keys(near).map(function(k){
-        return (near[k]>1?near[k]+' ':'')+k;}).join(', ')+')');
+      +' as the nearest PowerPoint has ('+each(near)+')');
     if(loops) lost.push(loops+' looping motion'+(loops===1?'':'s')
       +' (left out: the object stays still)');
-    if(focus) lost.push(focus+' focus effect'+(focus===1?'':'s')
-      +' (left out)');
+    if(litN) lost.push(litN+' thing'+(litN===1?'':'s')
+      +' lit up or moved in on (left out: '+each(lit)+')');
     if(hl1) lost.push(hl1+' Highlight animation'+(hl1===1?'':'s')
       +' (the words are there from the start, without the highlight)');
     if(hl2) lost.push(hl2+' Highlight animation'+(hl2===1?'':'s')
@@ -7869,10 +7873,10 @@
         what:'Not everything comes across as it is:\n\n\u2022 '
           +lost.join('\n\u2022 '),
         note:'Standalone HTML keeps all of it.',
-        help:'A .pptx has no live web pages and no chart bands; its '
-          +'animations appear, fade or follow a path, with no focus or '
-          +'highlight; and it shows text a paragraph at a time, '
-          +'so these arrive simplified. A link inside an equation\u2019s '
+        help:'A .pptx has no live web pages and no chart bands. Its '
+          +'animations are PowerPoint\u2019s own: nothing there blurs the '
+          +'rest, moves in on a thing or highlights words, and text comes a '
+          +'paragraph at a time. A link inside an equation\u2019s '
           +'box arrives as plain words, and an HTML box as a picture of '
           +'the rendered HTML.\n\nExport '
           +'Standalone HTML to keep everything as it plays, or a PDF to '

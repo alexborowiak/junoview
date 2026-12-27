@@ -573,7 +573,7 @@
       'Every effect, played on the object as you point at it',
       function(){fxpOpen(all,out);});
     all.id=out?'cfg-fx-out':'cfg-fx-in';
-    fxpHang(all);
+    fxpHang(all,fxp);
     var l=fxpLead(out);
     if(!l||!(l.x.s>0)) return;
     if(l.same&&l.f.d) cfgSelect(host,'Direction',fxpDirs(l.x,out),l.x.d,
@@ -598,26 +598,6 @@
     if(w[1].on) cfgRange(host,'Wait',w[1].after,0.1,Math.max(10,w[1].after),
       0.1,animAfterSay,'Seconds after what comes before it',
       function(v){fxpWhen()[1].set(v);fxpDone();});
-  }
-  /* the click on which it is the point */
-  function cfgFocus(host,a){
-    /* "Focus, on a click" did not say it is a later click or that Run the
-       code lives under it */
-    cfgHead(host,'on a later click');
-    var row=cfgRow(host);
-    var f=(animFocuses(a)[0]||{}).f,now=f?f.fx:'';
-    cfgChip(row,bic('none'),'Nothing',!f,'No highlight',
-      function(){focusSet('');animCfgSync();});
-    FOCUS_FX.forEach(function(p){
-      /* Run the code applies only to a runnable code box, as on the
-         ribbon */
-      if(p[0]==='run'&&!(typeof cbExe==='function'&&cbExe(a))) return;
-      cfgChip(row,focusIcon(p[0]),p[1],now===p[0],p[2],
-        function(){focusSet(p[0]);animCfgSync();});
-    });
-    if(!f) return;
-    cfgHead(host,'when');
-    focusWhenRows(host);
   }
   function cfgMotion(host,a){
     cfgHead(host,'movement, while it is on the slide');
@@ -772,7 +752,7 @@
     cfgArrival(host,a);
     cfgFilm(host,a);
     cfgSteps(host,a);
-    cfgFocus(host,a);
+    cfgPoint(host,a);
     cfgPath(host,a);
     cfgMotion(host,a);
     cfgLife(host);

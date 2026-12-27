@@ -394,9 +394,9 @@ def test_run_the_code_is_a_focus_only_a_code_box_may_have():
     assert "    ['run','Run the code'," in deck
     assert "      if(f.fx==='run'&&a.k!=='code') return;" in deck
     # and only a box that runs is given it, or offers it
-    assert "      if(fx==='run'&&!cbExe(a)) return;" in deck
-    assert ("      if(p[0]==='run'&&!(typeof cbExe==='function'&&cbExe(a))) "
-            "return;") in deck
+    assert "      if(id==='run'&&!cbExe(a)) return;" in deck
+    assert ("        :t.id==='run'&&(!!part||!V.idxs.some(function(i){\n"
+            "          return cbExe(s.annots[i]);}));") in deck
     # painting it runs the code, once an arrival
     assert "      if(q.f.fx==='run') cbShowRun(q.a);});" in deck
     src = _part()

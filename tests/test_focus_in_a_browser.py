@@ -9,7 +9,7 @@ the real app.
 * how long each stays, stepping back, reduced motion;
 * the same in the presenter's window, a saved page, the scrolling page and a
   PDF with a page for each click;
-* tried from the Animation panel, with nothing left behind;
+* chosen in the Point out pop-up, with nothing left behind;
 * the words one is on, as the rest is typed.
 
 Opt-in like every Chromium check (``JUNOVIEW_BROWSER_TESTS=1``).
@@ -374,30 +374,21 @@ def test_a_pdf_has_it_on_the_page_of_its_click(open_deck):
 
 # ---- The editor ------------------------------------------------------------------
 
-def _cfg(pg, i):
-    _click(pg, i)
-    _tab(pg, "animation")
-    pg.evaluate("document.getElementById('animpane').hidden&&"
-                "document.getElementById('vw-anim').click()")
-    pg.wait_for_timeout(250)
-    pg.evaluate("document.getElementById('animpane-tab-cfg').click()")
-    pg.wait_for_timeout(250)
-
-
-def _chip(pg, name):
-    pg.evaluate("n=>[...document.querySelectorAll('#animpane-cfg button')]"
-                ".filter(b=>b.textContent.trim()===n)[0].click()", name)
-
-
 def test_choosing_one_shows_it_and_leaves_nothing_behind(open_deck):
     pg = open_deck(_slide())
-    _cfg(pg, 1)
+    _click(pg, 1)
+    _tab(pg, "animation")
+    pg.click("#anim-point")
+    pg.wait_for_timeout(250)
     clean = pg.evaluate("document.querySelector('#deck-stage .slide')"
                         ".parentNode.style.clipPath")
     for name, fx in (("Zoom in", "zoom"), ("Magnify", "lens"),
                      ("Blur the rest", "spot"), ("Glow", "glow"),
                      ("Shine", "shine")):
-        _chip(pg, name)
+        # by its own click: no pointer stays over it, trying it again
+        assert pg.evaluate("f=>{const b=document.querySelector('#pto-pop "
+                           "[data-pto=fc-'+f+']');b.click();"
+                           "return b.textContent.trim();}", fx) == name
         pg.wait_for_timeout(350)
         assert _a(pg, 1)["focus"]["fx"] == fx
         got = _see(pg)
@@ -411,6 +402,7 @@ def test_choosing_one_shows_it_and_leaves_nothing_behind(open_deck):
         assert not got["glow"] and not got["lit"], name
         assert pg.evaluate("document.querySelector('#deck-stage .slide')"
                            ".parentNode.style.clipPath") == clean, name
+    pg.click("#pto-close")
     # five choices are five steps to undo
     for fx in ("glow", "spot", "lens", "zoom"):
         _undo(pg)

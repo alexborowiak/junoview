@@ -129,9 +129,9 @@ def test_a_move_is_picked_from_the_gallery_and_undone(open_deck):
     _open(pg)
     tiles = pg.evaluate("[...document.querySelectorAll('#cdmpane .mv-tile')]"
                         ".map(b=>[b.innerText.trim(),b.disabled])")
-    assert len(tiles) == 31 and all(t[0] for t in tiles)
+    assert len(tiles) == 40 and all(t[0] for t in tiles)
     # those for several objects wait for several
-    assert [t for t in tiles if t[1]] == tiles[20:]
+    assert [t for t in tiles if t[1]] == tiles[29:]
     assert "hold Shift and click" in pg.inner_text("#cdmpane-body")
     # each is a picture of itself, moving
     ink = """()=>{const c=document.querySelector('#cdmpane .mv-tile canvas');

@@ -65,6 +65,9 @@ def test_timing_and_disappear_wait_for_an_animation(out):
 def test_what_left_the_tab_is_still_reachable(out):
     # the panel sends anything away, whatever the ribbon shows
     assert "      cfgLeaves(host);" in out
-    # and command search takes Focus and Motion words to the panel
-    assert "'vw-anim':'animation pane animations list focus blur zoom magnify '" \
-        in out
+    # and command search takes the words for a motion to it
+    assert "'vw-anim':'animation pane animations list '\n" \
+        "      +'motion movement wobble float pulse spin sway shake'" in out
+    # (what was Focus is under Point out, on the tab)
+    assert "    'anim-point':'point out emphasis" in out
+    assert "+'spotlight blur the rest focus glow shine" in out

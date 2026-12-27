@@ -260,12 +260,14 @@
   }
   /* A move of the gallery, on the selection: in place of the one looked at,
      and of the ones that go with it, or a new one on a click of its own.
-     One undo step, made when its run is over. */
-  function cdmTake(e,fresh){
-    var t=mopSel(); if(!t) return;
+     One undo step, made when its run is over. `o`: {at, after, lang}, the
+     click a new one goes on, how long after it, and the language. */
+  function cdmTake(e,fresh,o){
+    var t=mopSel(),lang=o&&o.lang||cdmLang; if(!t) return;
     if(typeof histSettle==='function') histSettle();
     ensureOids(t.s);
-    var at=nextAnimOrder(t.s),on=[],seen={},had=!fresh&&!!cdmSel(t);
+    var at=o&&o.at!=null?o.at:nextAnimOrder(t.s),on=[],seen={},
+      had=!fresh&&!!cdmSel(t);
     if(had) cdmFind(cdmFor(t)).forEach(function(o){
       seen[o.a.oid]=1;on.push(o);});
     t.idxs.forEach(function(i){
@@ -276,17 +278,18 @@
       if(e[5].in) p=cdmIn(a);
       if(!p){
         p={at:had?on[0].p.at:at,k:'code',pts:[[0,0],[0,0]],ease:'linear'};
+        if(!had&&o&&o.after) p.after=o.after;
         a.paths.push(p);
       }
       on.push({a:a,i:i,j:a.paths.indexOf(p),p:p});
     });
     if(!on.length) return;
     var g=on.length>1?'m'+Math.random().toString(36).slice(2,8):'',
-      src=cdmFit(cdmEgSrc(e,cdmLang),cdmLang,e,cdmBoxes(t.s,on));
+      src=cdmFit(cdmEgSrc(e,lang),lang,e,cdmBoxes(t.s,on));
     if(e[5].in) at=cdmDoor(t.s,on,had?on[0].p.at:at);
     on.forEach(function(o){
       var p=o.p;
-      p.lang=cdmLang;p.src=src;p.eg=e[0];p.ease='linear';
+      p.lang=lang;p.src=src;p.eg=e[0];p.ease='linear';
       mopPut(p,'dur',e[3]);mopPut(p,'rep',e[4]);
       mopPut(p,'back',e[5].back?1:0);
       if(g) p.g=g; else delete p.g;
@@ -350,19 +353,53 @@
       return {x:r2(r.l+b[0]),y:r2(r.t+b[1]),w:r2(r.r-r.l),h:r2(r.b-r.t)};
     });
   }
+  /* What the code is told of objects [{a, i, j}], one after another as they
+     stand: {on, job} */
+  function cdmTell(s,on,dur){
+    var asp=mopAsp(s);
+    cdmBoxes(s,on).forEach(function(r,n){on[n].r=r;});
+    on=cdmRow(on,asp);
+    return {on:on,job:{count:cdmCount(dur),dur:dur,aspect:+asp.toFixed(4),
+      on:on.map(function(o,n){
+        return {i:n,n:on.length,x:o.r.x,y:o.r.y,w:o.r.w,h:o.r.h};})}};
+  }
+  /* A move of the gallery on objects that do not have it, to be looked at:
+     worked out for where they are and played, and nothing of it kept. `ok`
+     says whether it is still wanted by then. */
+  var cdmTried={key:'',rows:null};
+  function cdmTry(e,idxs,ok){
+    var s=pres.slides[cur],asp=mopAsp(s),lang='javascript',on=[],w,src,key;
+    idxs.forEach(function(i){
+      var a=s.annots[i],first=animPaths(a)[0];
+      if(mopMovable(a)) on.push({a:a,i:i,j:first?first.j:0});});
+    if(!on.length) return;
+    w=cdmTell(s,on,e[3]);
+    src=cdmFit(cdmEgSrc(e,lang),lang,e,w.on.map(function(o){return o.r;}));
+    key=JSON.stringify([src,w.job]);
+    function play(){
+      if(!ok()) return;
+      mopTry(w.on.map(function(o,n){
+        var p=Object.assign({k:'code',ease:'linear',dur:e[3],rep:e[4],
+          back:e[5].back?1:0},cdmTrack(cdmTried.rows[n]));
+        return {i:o.i,m:mopSpec(p,asp,[0,0],mopTrBase(o.a,o.j))};}));
+    }
+    if(cdmTried.key===key){play();return;}
+    cbRunCode(lang,cdmProgram(lang,src,w.job)).done.then(function(r){
+      var got=cdmRead(r.out,w.job.on.length,w.job.count,1e9);
+      if(!r.ok||!got.rows) return;
+      cdmTried={key:key,rows:got.rows};
+      play();
+    });
+  }
   function cdmRun(w,look){
     var on=cdmFind(w); if(!on.length) return;
     var s=cdmSlide(w),lang=on[0].p.lang==='python'?'python':'javascript';
-    var src=String(on[0].p.src||''),dur=mopOpt(on[0].p).dur,asp=mopAsp(s);
+    var src=String(on[0].p.src||'');
     /* those that are moved by the same code, one after another as they
        stand */
-    on=on.filter(function(o){return o.p.src===src;});
-    cdmBoxes(s,on).forEach(function(r,n){on[n].r=r;});
-    on=cdmRow(on,asp);
-    var which={},job={count:cdmCount(dur),dur:dur,aspect:+asp.toFixed(4),
-      on:on.map(function(o,n){
-        which[o.a.oid+':'+o.j]=n;
-        return {i:n,n:on.length,x:o.r.x,y:o.r.y,w:o.r.w,h:o.r.h};})};
+    var tell=cdmTell(s,on.filter(function(o){return o.p.src===src;}),
+      mopOpt(on[0].p).dur),job=tell.job,which={};
+    tell.on.forEach(function(o,n){which[o.a.oid+':'+o.j]=n;});
     var after=cdmNext;
     cdmStop();
     cdmNext=after;

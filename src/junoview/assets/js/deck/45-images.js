@@ -1974,8 +1974,9 @@
     var a=document.activeElement;
     if(!m||m.hidden||!a) return;
     var inMenu=m.contains(a);
-    if(inMenu?!!a.closest('.ck-grid'):(btn&&a!==btn
-      &&a!==document.body&&a.id!=='deck-stage')) return;
+    /* (tiles go up and down by their own rows: fxpKeys) */
+    if(inMenu?!!a.closest('.ck-grid')||k[0]==='A'&&!!a.closest('.fxp-list')
+      :(btn&&a!==btn&&a!==document.body&&a.id!=='deck-stage')) return;
     if(inMenu&&(a.isContentEditable||(/^(textarea|select)$/i.test(a.tagName))
        ||(a.tagName==='INPUT'&&!/^(radio|checkbox|button)$/.test(a.type))))
       return;

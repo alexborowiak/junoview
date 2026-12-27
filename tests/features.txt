@@ -102,7 +102,6 @@ door link: Link to note
 door link: Link…
 door link: Web links
 door locate: Its clones
-door locate: On a click of its own
 door lock: Lock figure
 door logbook: Logbook
 door logbook: New logbook
@@ -131,7 +130,6 @@ door next: Next
 door next: Next day
 door next: On a click
 door none: Keep current
-door none: Nothing
 door none: Still
 door notes: New notes page
 door notes: Note, of no type
@@ -262,7 +260,6 @@ door tick: Stop and keep
 door today: For daily notes
 door today: This month
 door today: Today
-door together: When
 door trash: Delete
 door trash: Delete for good
 door trash: Delete the folder
@@ -2772,3 +2769,12 @@ id fxp-dur
 id fxp-play
 id fxp-wait
 id fxp-when
+door undo: Put it back
+id anim-point
+id anim-point-say
+id cfg-point
+id pto-cancel
+id pto-colours
+id pto-pop
+id pto-what
+id ptobar
