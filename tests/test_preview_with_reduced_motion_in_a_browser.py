@@ -58,13 +58,16 @@ def test_preview_plays_an_entrance_and_stops(open_deck):
     _tab(pg, "animation")
     assert pg.evaluate(NAME, 0) == "none"
     pg.evaluate("document.getElementById('anim-preview').click()")
-    pg.wait_for_timeout(250)
-    assert pg.evaluate(NAME, 0) == "anIn-rise"
+    # over the slide, as the show plays it
+    there = """(()=>{const e=document.querySelector(
+      '#story-playing .an-item[data-idx="0"]'),a=e&&e.getAnimations()[0];
+      return a?[a.animationName,a.playState,a.effect.getTiming().duration]
+        :null})()"""
+    pg.wait_for_function(there)
     # at its own length, and part of the way there
-    assert pg.evaluate("""(()=>{const a=document.querySelector('.annot-layer '
-      +'.an-item[data-idx="0"]').getAnimations()[0];
-      return [a.playState,a.effect.getTiming().duration]})()""") == ["running", 3000]
-    pg.wait_for_timeout(3600)
+    assert pg.evaluate(there) == ["anIn-rise", "running", 3000]
+    pg.wait_for_function("!document.getElementById('story-playing')",
+                         timeout=8000)
     assert pg.evaluate(NAME, 0) == "none"
     assert not pg.evaluate("!!document.querySelector('.an-pv')")
 
@@ -114,6 +117,6 @@ def test_apply_to_slides_plays_its_preview(open_deck):
     for _ in range(8):
         pg.wait_for_timeout(200)
         seen |= set(pg.evaluate(
-            "[...document.querySelectorAll('#anr-pv [class*=an-anim-]')]"
+            "[...document.querySelectorAll('#anr-pv *')]"
             ".map(e=>getComputedStyle(e).animationName)"))
     assert any(x.startswith("anIn-") for x in seen), seen

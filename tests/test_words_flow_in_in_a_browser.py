@@ -62,7 +62,7 @@ def test_a_box_flows_in_word_by_word_on_one_click(open_deck):
     pg.keyboard.press("ArrowRight")
     pg.wait_for_function("document.querySelectorAll('#deck .deck-stage "
                          ".an-fl-w').length===5", timeout=4000)
-    # five words, each its own delay, each the box's own Float up
+    # five words, each its own delay, each the box's own Float in
     got = pg.evaluate("""Array.from(document.querySelectorAll(
       '#deck .deck-stage .an-fl-w')).map(e=>[e.textContent,
       e.style.animationDelay,e.classList.contains('an-fl-rise')])""")
@@ -106,12 +106,14 @@ def test_letters_flow_and_reduced_motion_keeps_the_timing(open_deck):
     n = pg.evaluate("document.querySelectorAll('#deck .deck-stage "
                     ".an-fl-l').length")
     assert n == len("Onetwothreefourfive")   # letters, never the spaces
-    # a letter stays inline (no break inside a word); under reduced motion
-    # each one fades -- the movement goes, the one-at-a-time stays
+    # a letter is a box, so that it can turn and grow, inside a word that
+    # never breaks; under reduced motion each one fades -- the movement
+    # goes, the one-at-a-time stays
     info = pg.evaluate("""(()=>{const l=Array.from(document.querySelectorAll(
       '#deck .deck-stage .an-fl-l'));const c=getComputedStyle(l[3]);
-      return [c.display,c.animationName,l[18].style.animationDelay];})()""")
-    assert info[0] == "inline"
+      return [c.display+' '+getComputedStyle(l[3].parentNode).whiteSpace,
+        c.animationName,l[18].style.animationDelay];})()""")
+    assert info[0] == "inline-block nowrap"
     assert info[1] == "anIn-fade"
     assert info[2] == "0.9s"
     pg.wait_for_timeout(120)

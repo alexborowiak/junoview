@@ -72,19 +72,23 @@ def test_it_costs_no_clicks_and_is_painted_at_render_time():
                              SRC.index("function piecePartsOf(")]
     # the reveal pass hands what arrives now to the painter, and the box
     # itself takes no entrance of its own while its words flow
-    assert ("            if(casc) cascPaint(el,ba,(typeof textBy==='function'"
-            in SRC)
-    assert "else if(atype!=='appear') el.classList.add('an-anim-'+atype);" in SRC
+    arrive = lift_fn(SRC, "fxArrive")
+    assert "    if(fxFlows(a)){cascPaint(el,a,now);return;}" in arrive
     # a Story picture is a still
-    assert "&&!(typeof storyPaint!=='undefined'&&storyPaint);" in SRC
+    assert "!fxStill()" in lift_fn(SRC, "fxFlows")
+    assert "storyPaint" in lift_fn(SRC, "fxStill")
     # the show's clock counts an After previous from the last word
     assert "    secs+=tail;" in SRC
     css = (Path(assets.__file__).parent / "css" / "deck.css").read_text(
         encoding="utf-8")
     assert ".an-fl{animation-fill-mode:both!important;}" in css
-    assert ".an-fl-w{display:inline-block;}" in css
+    # a word is a box, so it can turn and grow, and one whose letters come
+    # by themselves holds them together at a line's end
+    assert ".an-fl-w,.an-fl-g,.an-fl-g>.an-fl-l{display:inline-block;}" in css
+    assert ".an-fl-g{white-space:nowrap;}" in css
     # reduced motion keeps the one-at-a-time and drops the movement
-    assert ".an-fl.an-fl-turn{animation-name:anIn-fade!important;}" in css
+    assert (".an-fl:not(.story-play *,.an-pv *)"
+            "{animation-name:anIn-fade!important;}") in css
 
 
 @needs_js

@@ -1228,8 +1228,10 @@ def test_an_html_box_is_never_taken_for_a_code_box(browser, tmp_path):
         assert pg.evaluate(BOX)["tab"]
         # Run the code is offered for the code box, never the HTML box
         click(pg, "#rbn-tab-animation")
-        run = ("(()=>{const b=document.getElementById('anim-focus-run');"
-               "return !!b&&!b.hidden})()")
+        click(pg, "#vw-anim")
+        click(pg, "#animpane-tab-cfg")
+        run = ("[...document.querySelectorAll('#animpane-cfg button')]"
+               ".some(b=>b.textContent.trim()==='Run the code')")
         _press(pg, "#deck-stage .an-code .an-code-pre")
         assert pg.evaluate(run), "Run the code is not offered for code"
         _press(pg, "#deck-stage .an-html")

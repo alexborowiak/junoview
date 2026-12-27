@@ -489,6 +489,31 @@
     ['fills','inks','bolds'].forEach(function(k){
       if(Array.isArray(a[k])) fn(a[k],k==='bolds'?null:'');});
   }
+  /* PURE. The cells [r0, c0, r1, c1] of a table once a line has been put in
+     before `at` (`by` 1) or the one there has gone (-1). `k`: 0 for a row, 1
+     for a column. Null when none of them are left. */
+  function tblSpan(c,k,at,by){
+    var q=c.slice(),lo=q[k],hi=q[k+2];
+    if(by>0){if(at<=lo) lo++;if(at<=hi) hi++;}
+    else {if(at<lo) lo--;if(at<=hi) hi--;}
+    q[k]=lo;q[k+2]=hi;
+    return hi<lo?null:q;
+  }
+  /* What is on some of a table's cells, a focus (15) or a mark (48q), stays
+     on those, and goes with the last of them: a mark by being on none
+     (mkSweepSoon). */
+  function tblCellsMoved(a,what,at,by){
+    var k=what==='row'?0:1,s=mkSlide(a);
+    [].concat(a.focus||[]).map(function(f,j){
+      if(!f||!f.c) return -1;
+      var q=tblSpan(f.c,k,at,by);
+      if(q) f.c=q;
+      return q?-1:j;
+    }).reverse().forEach(function(j){if(j>=0) focusDrop(a,j);});
+    if(s) mkOn(s,a).forEach(function(i){
+      var m=s.annots[i].mk;
+      if(m.c) m.c=tblSpan(m.c,k,at,by)||[-1,-1,-1,-1];});
+  }
   /* insert one row or column before `at` (at === length appends) */
   function tblInsert(a,what,at){
     tableNormalise(a);
@@ -533,6 +558,7 @@
       });
     }
     tableMergeWrite(a,ms);
+    tblCellsMoved(a,what,at,1);
     tableNormalise(a);
     if(Array.isArray(a.fills)) tableFillSet(a,-1,-1,'');
   }
@@ -621,6 +647,7 @@
       }
     }
     tableMergeWrite(a,out);
+    tblCellsMoved(a,what,at,-1);
     tableNormalise(a);
     if(Array.isArray(a.fills)) tableFillSet(a,-1,-1,'');
     return true;
@@ -819,16 +846,9 @@
      whole. The commands read it through tblPick(), which answers null when
      it is stale. */
   var tblSel=null;
-  function tblPick(a){
-    if(!tblSel||!a||a.k!=='table') return null;
-    var s=pres.slides[cur];
-    if(tblSel.s!==s||tblSel.i!==selAnnot||(s.annots||[])[tblSel.i]!==a)
-      return null;
-    var nr=tableRows(a).length,nc=(tableRows(a)[0]||[]).length;
-    var r0=Math.min(tblSel.r0,tblSel.r1),r1=Math.max(tblSel.r0,tblSel.r1);
-    var c0=Math.min(tblSel.c0,tblSel.c1),c1=Math.max(tblSel.c0,tblSel.c1);
-    if(r1>=nr||c1>=nc) return null;
-    /* grow until no region is cut by the edge */
+  /* PURE. The cells from r0, c0 to r1, c1, grown until no merged one is cut
+     by the edge: [r0, c0, r1, c1] */
+  function tblGrow(a,r0,c0,r1,c1){
     var grew=true,ms=tableMerges(a);
     while(grew){
       grew=false;
@@ -841,6 +861,19 @@
         if(m.c+m.cs-1>c1){c1=m.c+m.cs-1;grew=true;}
       });
     }
+    return [r0,c0,r1,c1];
+  }
+  function tblPick(a){
+    if(!tblSel||!a||a.k!=='table') return null;
+    var s=pres.slides[cur];
+    if(tblSel.s!==s||tblSel.i!==selAnnot||(s.annots||[])[tblSel.i]!==a)
+      return null;
+    var nr=tableRows(a).length,nc=(tableRows(a)[0]||[]).length;
+    var r0=Math.min(tblSel.r0,tblSel.r1),r1=Math.max(tblSel.r0,tblSel.r1);
+    var c0=Math.min(tblSel.c0,tblSel.c1),c1=Math.max(tblSel.c0,tblSel.c1);
+    if(r1>=nr||c1>=nc) return null;
+    var g=tblGrow(a,r0,c0,r1,c1);
+    r0=g[0];c0=g[1];r1=g[2];c1=g[3];
     return {r0:r0,c0:c0,r1:r1,c1:c1,
       n:(r1-r0+1)*(c1-c0+1),one:!!(function(){
         var m=tableMergeAt(a,r0,c0);

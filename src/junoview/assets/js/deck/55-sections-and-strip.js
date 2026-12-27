@@ -2878,7 +2878,8 @@
         delete a.ref;delete a.part;delete a.lockver;delete a.emb;
       } else if(a.k==='image'||a.k==='flip'||a.k==='media'){
         var f={k:'cell',x:a.x,y:a.y,w:a.w,h:a.h};
-        ['anch','rot','grp','anim','oid','lnk','lid','hide'].forEach(function(p){
+        ['anch','rot','grp','anim','out','outfx','focus','motion','mo','paths',
+          'oid','lnk','lid','hide'].forEach(function(p){
           if(a[p]!=null) f[p]=a[p];});
         s.annots[n]=f;
       } else if(a.k==='table'&&Array.isArray(a.rows)){
@@ -4642,6 +4643,8 @@
       }
       more.addEventListener('click',function(e){
         e.stopPropagation();
+        /* the effects have a window of their own, that plays them */
+        if(strip.id==='anim-strip'){fxpOpen(more,false);return;}
         if(!panel) build();
         if(!panel.hidden){overlayHide(panel);return;}
         /* the frame keeps the strip's width while the strip is in the
@@ -5072,6 +5075,7 @@
       /* an HTML box opens its source */
       if(a&&a.k==='html') return hbEditOpen(layer,selAnnot);
       if(isMmd(a)) return mmdEdit(selAnnot);
+      if(isFilm(a)) return flmEdit(selAnnot);
       return false;
     }
     /* walk the objects, in the order the Layers pane lists them */

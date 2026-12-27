@@ -597,6 +597,8 @@
     +'#fsz-dlg,'   /* File size */
     +'#pic-dlg,'   /* a slide as a picture */
     +'#mmd-dlg,'    /* a diagram typed as text */
+    +'#fpk-dlg,'    /* an animated drawing, picked */
+    +'#wpk-dlg,'    /* a way for something to change, picked */
     +'#pdfin-dlg,'  /* the pages of a PDF */
     +'#dgm-dlg,#chart-data';
   /* A click on a dialog's shade closes it only while nothing in it has
@@ -4763,7 +4765,8 @@
       /* (the slide's own place, its number and its master's furniture) */
       function fill(){fillPrintPage(page,s,ent.i,pageOf(s));}
       /* a page of a lecture is the slide as it stood, with its ink */
-      if(ent.lec){lecPaint(ent,fill);lecInkOn(page,ent.ink);}
+      if(ent.lec){
+        lecPaint(ent,fill);fxFinish(page);lecInkOn(page,ent.ink);}
       else fill();
       page.setAttribute('data-jv-s',ent.i);
       if(isLogbook()) lbLinksOut(page,s);
@@ -5344,7 +5347,8 @@
   /* ---- A page for each click ----
      A slide with builds prints once before its first click and once after
      each, in its own place. The page that was already there is its last
-     step. A slide with no builds prints once, and a flip book's frames,
+     step, painted again where something has moved or gone by then. A slide
+     with no builds prints once, and a flip book's frames,
      already a page each, are left as they are. */
   function printStepsInline(root,ents,mixed){
     var pages=[].slice.call(root.querySelectorAll(':scope>.print-page'));
@@ -5364,24 +5368,34 @@
         /* a walkthrough's last step has a page of its own, because the
            page that was there has the code whole */
         var to=n+(cwOnSlide(s)?1:0);
-        for(var k=0;k<to;k++){
+        function still(page,k){
           revealCount=k;flipSeen={};flipTurn={};storyPaint=true;
+          fillPrintPage(page,s,ent.i,pageOf(s));
+          fxFinish(page);
+          storyPaint=false;
+        }
+        for(var k=0;k<to;k++){
           var page=document.createElement('div');
           page.className='print-page jv-step';
           if(mixed) page.dataset.page=pageOf(s).id;
           root.insertBefore(page,pg);
-          fillPrintPage(page,s,ent.i,pageOf(s));
+          still(page,k);
           page.setAttribute('data-jv-s',ent.i);
           page.setAttribute('data-jv-k',k);
-          storyPaint=false;added++;
+          added++;
         }
         pg.setAttribute('data-jv-k',n);
-        /* the last of them has what moved where it ends */
-        if(typeof mopAny==='function'&&mopAny(s)){
+        /* the last of them is without what has gone, with what the last click
+           points out, and has what moved where it ends */
+        if(to===n&&(s.annots||[]).some(function(a){
+          return a&&!a.hide&&(animOut(a)!=null||a.focus);})){
+          pg.innerHTML='';still(pg,n);
+        } else if(typeof mopAny==='function'&&mopAny(s)
+          ||typeof flmClicks==='function'&&(s.annots||[]).some(flmClicks)){
           pg.innerHTML='';
-          printAll=saved.all;mopWhole=true;
+          printAll=saved.all;mopWhole=flmWhole=true;
           try{fillPrintPage(pg,s,ent.i,pageOf(s));}
-          finally{mopWhole=false;}
+          finally{mopWhole=flmWhole=false;}
         }
       });
     } finally {
@@ -5404,7 +5418,8 @@
     var box=document.createElement('div');box.id='jv-frames';
     root.appendChild(box);
     var pages=[].slice.call(root.querySelectorAll(':scope>.print-page'));
-    var many={},done={},order=0;
+    var many={},done={},order=0,films=typeof flmMark==='function';
+    if(films) flmOut=[];
     ents.forEach(function(e){many[e.i]=(many[e.i]||0)+1;});
     /* how long each frame stays when the next one comes by itself, and
        that a press does not move its slide on */
@@ -5431,9 +5446,10 @@
       });
     }
     var saved={reveal:revealCount,all:printAll,force:flipForce,
-      seen:flipSeen,turn:flipTurn,nb:talkNoBuilds,story:storyPaint,cur:cur};
+      seen:flipSeen,turn:flipTurn,nb:talkNoBuilds,story:storyPaint,cur:cur,
+      rest:fxRest,tail:cascTail};
     try{
-      talkNoBuilds=0;
+      talkNoBuilds=0;fxRest=false;fxFrames=true;
       ents.forEach(function(ent,pi){
         if(done[ent.i]) return;
         done[ent.i]=1;
@@ -5444,28 +5460,36 @@
           pages[pi].setAttribute('data-jv-f',order++);
           timeIt(pages[pi],s,0,0);
           transIt(pages[pi],ent);
+          if(films) flmMark(pages[pi],s,0);
           return;
         }
         for(var k=0;k<=n;k++){
-          revealCount=k;flipSeen={};flipTurn={};storyPaint=true;
+          revealCount=k;flipSeen={};flipTurn={};storyPaint=true;cascTail=0;
           var page=document.createElement('div');
           page.className='print-page jv-frame';
           if(mixed) page.dataset.page=pageOf(s).id;
           box.appendChild(page);
           fillPrintPage(page,s,ent.i,pageOf(s));
+          /* how long what arrives or leaves on this click takes, seconds */
+          if(cascTail>0) page.setAttribute('data-jv-l',+cascTail.toFixed(2));
           page.setAttribute('data-jv-f',order++);
           page.setAttribute('data-jv-s',ent.i);
           page.setAttribute('data-jv-k',k);
           timeIt(page,s,k,n);
           transIt(page,ent);
           if(k&&typeof mopMark==='function') mopMark(page,s,k);
+          if(films) flmMark(page,s,k);
           storyPaint=false;
         }
+        /* and the page itself, which has the slide whole */
+        if(films) ents.forEach(function(e,j){
+          if(e.i===ent.i&&pages[j]) flmMark(pages[j],s,null);});
       });
     } finally {
       revealCount=saved.reveal;printAll=saved.all;flipForce=saved.force;
       flipSeen=saved.seen;flipTurn=saved.turn;talkNoBuilds=saved.nb;
       storyPaint=saved.story;cur=saved.cur;
+      fxRest=saved.rest;fxFrames=false;cascTail=saved.tail;
     }
     return order;
   }
@@ -5537,8 +5561,20 @@
      ITWEEN are itemMorph and itemTween (47g). One still going when the next
      click comes goes on as a movement does, unless what it is of has
      another change on that click. */
+  /* Animated drawings. FILMS has each once, for the colours of its slide;
+     KIT, SHOW and FRAME are the app's filmKit, filmShow and filmFrame. One
+     plays in the show as its frames say, and on the page, straight through,
+     from when it is first scrolled to. */
+  /* What arrives or leaves on a click plays when the show goes on to that
+     click, and only then: on a slide that is gone back to, or with motion
+     turned down, it is simply there, or gone (FINISH, fxFinish). What a
+     stylesheet cannot draw is marked on the frames (data-fx), and FX is the
+     app's fxKit, there when some is.
+     What is pointed out on a click (48r) is drawn on its frames as it looks
+     when it is there. GO and WAS, focusGo and focusWas, play it from how the
+     frame before was. */
   function htmlPlayer(W,IMGS,NARR,LOOP,DRAW,XFER,MOVE,MORPH,TWEEN,ITEM,
-      ITWEEN){
+      ITWEEN,FILMS,KIT,SHOW,FRAME,FINISH,FX,GO,WAS){
     var d=W.document;
     NARR=NARR||{};
     [].forEach.call(d.querySelectorAll('[data-jv-img]'),function(im){
@@ -5688,6 +5724,49 @@
       over();fit();
     }
     var ro=W.ResizeObserver?new W.ResizeObserver(refit):null;
+    var kit=FILMS&&KIT(),films=kit&&SHOW(kit),filmsOn={};
+    function calm(){
+      try{return W.matchMedia('(prefers-reduced-motion: reduce)').matches;}
+      catch(e){return false;}
+    }
+    function filmsPlay(box){
+      if(!films) return;
+      var was=filmsOn;
+      films.off(box);
+      filmsOn=FRAME(box,was,FILMS,kit,films,calm());
+      Object.keys(filmsOn).forEach(function(n){
+        var r=filmsOn[n];
+        if(r!==was[n]&&!r.rest&&r.part>0)
+          wait=Math.max(wait,films.lasts(FILMS[n],r.part)*1000);
+      });
+    }
+    function filmsInPage(){
+      if(!films||calm()||!W.IntersectionObserver) return;
+      var io=new W.IntersectionObserver(function(es){
+        es.forEach(function(e){
+          if(!e.isIntersecting) return;
+          io.unobserve(e.target);
+          FRAME(e.target,{},FILMS,kit,films,false);
+        });},{threshold:0.35});
+      [].forEach.call(d.querySelectorAll('#print-root>.print-page'),
+        function(p){if(p.querySelector('[data-jv-d]')) io.observe(p);});
+    }
+    var fx=FX&&FX();
+    function stepOn(a,b){
+      function k(f){return +f.getAttribute('data-jv-k')||0;}
+      return a.getAttribute('data-jv-s')===b.getAttribute('data-jv-s')
+        &&k(b)-k(a)===1;
+    }
+    function effects(box,f,on){
+      if(!on||calm()){FINISH(box);return;}
+      wait=Math.max(wait,(+f.getAttribute('data-jv-l')||0)*1000);
+      if(fx) [].forEach.call(box.querySelectorAll('[data-fx]'),fx.go);
+    }
+    function pointed(was,box,a,b){
+      var to=box.querySelector('.slide'),old=was&&a.getAttribute('data-jv-s')
+        ===b.getAttribute('data-jv-s')&&was.querySelector('.slide');
+      if(GO&&to&&!calm()) GO(to,old?WAS(old):null,!(was&&stepOn(a,b)));
+    }
     var going=[],turning=[],wait=0;
     function long(m){return m.n?m.w+m.d*m.n*(m.b?2:1):Infinity;}
     function glide(box,from,to){
@@ -5805,6 +5884,9 @@
       sheet.appendChild(c);box.appendChild(sheet);
       stage.insertBefore(box,was);fit();
       glide(box,was?from:null,frames[at]);
+      filmsPlay(box);
+      effects(box,frames[at],!!was&&stepOn(from,frames[at]));
+      pointed(was,box,from,frames[at]);
       var how=was?arrives(from,frames[at]):'';
       if(how) cross(was,box,how);
       else if(was) was.remove();
@@ -5981,6 +6063,7 @@
       ov.addEventListener('touchmove',moved,{passive:false});
       ov.addEventListener('pointerup',lifted);
       ov.addEventListener('pointercancel',lifted);
+      if(films) films.only(ov);
       room();
       if(finger) barUp();
       full(true);
@@ -6003,6 +6086,8 @@
       var sl=frames[at].getAttribute('data-jv-s');
       if(ro) ro.disconnect();
       ov.remove();ov=null;stage=null;
+      filmsOn={};
+      if(films) films.only(null);
       d.documentElement.style.overflow='';
       d.documentElement.style.overscrollBehavior='';
       var pg=d.querySelector('#print-root>.print-page[data-jv-s="'+sl+'"]');
@@ -6049,6 +6134,7 @@
       e.preventDefault();e.stopImmediatePropagation();
     },true);
     W.addEventListener('resize',refit);
+    filmsInPage();
     /* the browser's own Escape ends full screen first: the show stays,
        as a presentation program's does, and Escape again ends it */
     if(/^#present$/.test(W.location.hash)) start(0);
@@ -6138,6 +6224,12 @@
         &&typeof htmlBoard==='function';
       if(board) $$('[data-jv-f]',root).forEach(function(f){
         f.removeAttribute('data-jv-f');});
+      var films=!!root.querySelector('[data-jv-d]');
+      /* the app's own functions, for a page that has something for them */
+      function carry(sel,fns){
+        var on=!!root.querySelector(sel);
+        return fns.map(function(f){return on?String(f):'null';});
+      }
       var boardJs=board?'<scr'+'ipt>('+String(htmlBoard)+')(window,'
         +JSON.stringify(sbStart())+');</scr'+'ipt>':'';
       var nav='<scr'+'ipt>document.addEventListener("keydown",'
@@ -6182,14 +6274,16 @@
         +nav+root.outerHTML
         /* the pictures back in, and the player */
         +'<scr'+'ipt>('+String(htmlPlayer)+')(window,'
-        +JSON.stringify(pics).replace(/</g,'\\u003c')+','+JSON.stringify(narr)
-        +','+(pres.auto&&pres.auto.on?1:0)+','+String(transDraw)+','
-        +JSON.stringify(xfk?xfk+' '+transDefMs(xfk):'')+','
-        +String(mopMove)+(root.querySelector('[data-jv-c]')
-          ?','+String(chartMorph)+','+String(chartTween)
-          :root.querySelector('[data-jv-m]')?',null,null':'')
-        +(root.querySelector('[data-jv-m]')
-          ?','+String(itemMorph)+','+String(itemTween):'')
+        +[JSON.stringify(pics).replace(/</g,'\\u003c'),JSON.stringify(narr),
+          pres.auto&&pres.auto.on?1:0,String(transDraw),
+          JSON.stringify(xfk?xfk+' '+transDefMs(xfk):''),String(mopMove)]
+          .concat(carry('[data-jv-c]',[chartMorph,chartTween]),
+            carry('[data-jv-m]',[itemMorph,itemTween]),
+            films?JSON.stringify(flmOut).replace(/</g,'\\u003c'):'null',
+            carry('[data-jv-d]',[filmKit,filmShow,filmFrame]),
+            String(fxFinish),carry('[data-fx]',[fxKit]),
+            carry('.an-fc,.an-spotlit,[data-fc],[data-fz]',
+              [focusGo,focusWas])).join(',')
         +');</scr'+'ipt>'+boardJs+fitJs
         /* The deck rides inside. Without it a standalone page is pictures
            of slides and cannot be opened for editing again. It is the same
@@ -6331,6 +6425,15 @@
     }
     return null;
   }
+  /* PURE. A fraction on one line, with the brackets it needs to be read
+     right: b/(2a), (a + b)/c. A number, a letter or dx under the line needs
+     none. */
+  function texOver(num,den){
+    num=num.trim();den=den.trim();
+    return (/[\s+\-−±=<>\/,]/.test(num)?'('+num+')':num)+'/'
+      +(/^([\d.]+|[d∂]?[^\s\d+\-−±=<>\/(][²³¹⁰-⁹₀-₉']*)!?$/.test(den)
+        ?den:'('+den+')');
+  }
   function texScript(body,table){
     var out='';
     for(var i=0;i<body.length;i++){
@@ -6349,11 +6452,45 @@
         var name=m[1];
         /* the wrappers whose whole job is how a thing is set, not what
            it says: their contents are the text and they go away */
-        if(/^(text|mathrm|mathbf|mathbb|mathcal|mathit|operatorname|bar|overline|hat|vec|dot|ddot|tilde|underline|left|right|displaystyle)$/
+        if(/^(text|mathrm|mathbf|mathbb|mathcal|mathit|operatorname|bar|overline|hat|vec|dot|ddot|tilde|underline|boxed|cancel|left|right|displaystyle)$/
             .test(name)){
           if(name==='left'||name==='right'||name==='displaystyle') continue;
           g=texGroup(rest);
           if(g){out+=texPlain(g[0]);rest=g[1];}
+          continue;
+        }
+        /* a colour, and what is only there to take room */
+        if(/^(textcolor|color|phantom|hphantom|vphantom|end)$/.test(name)){
+          g=texGroup(rest);
+          if(g) rest=g[1];
+          continue;
+        }
+        /* a brace with its name: the name goes after it, in brackets */
+        if(name==='underbrace'||name==='overbrace'){
+          g=texGroup(rest);
+          if(!g) continue;
+          out+=texPlain(g[0]).trim();rest=g[1];
+          var tag=/^\s*[_^]\s*/.exec(rest);
+          g=tag&&texGroup(rest.slice(tag[0].length));
+          if(g){out+=' ('+texPlain(g[0]).trim()+') ';rest=g[1];}
+          continue;
+        }
+        /* a matrix, row by row; anything else set in lines, as its lines */
+        if(name==='begin'){
+          g=texGroup(rest);
+          if(!g) continue;
+          var env=g[0],stop=g[1].indexOf('\\end{'+env+'}');
+          rest=g[1];
+          if(stop<0) continue;
+          var br={matrix:['',''],pmatrix:['(',')'],bmatrix:['[',']'],
+            Bmatrix:['{','}'],vmatrix:['|','|'],Vmatrix:['‖','‖']}[
+              env.replace('*','')],lines=rest.slice(0,stop);
+          out+=br?br[0]+lines.split('\\\\').filter(function(l){
+              return l.trim();}).map(function(l){
+              return l.split('&').map(function(c){
+                return texPlain(c).trim();}).join(', ');}).join('; ')+br[1]
+            :texPlain(lines);
+          rest=rest.slice(stop+env.length+6);
           continue;
         }
         if(name==='frac'||name==='binom'){
@@ -6361,9 +6498,11 @@
           if(!g){out+=name;continue;}
           var num=texPlain(g[0]),g2=texGroup(g[1]);
           if(!g2){out+=num;rest=g[1];continue;}
-          out+=(name==='frac')?('('+num+')/('+texPlain(g2[0])+')')
+          out+=(name==='frac')?texOver(num,texPlain(g2[0]))
                               :('C('+num+', '+texPlain(g2[0])+')');
           rest=g2[1];
+          /* what it is multiplied by is not under the line */
+          if(name==='frac'&&/^[A-Za-z0-9\\({]/.test(rest)) out+=' ';
           continue;
         }
         if(name==='sqrt'){
@@ -6859,7 +6998,8 @@
           note.far=(note.far|0)+1;
         else if(pSrc) items.push({t:'image',x:pBox.x,y:pBox.y,w:pBox.w,h:pBox.h,
           rot:a.rot,op:a.op,src:pptxSrc(note,pSrc),
-          svg:/^data:image\/svg/.test(pSrc)&&pptxSrc(note,pSrc)!==pSrc?pSrc:'',
+          svg:/^data:image\/svg/.test(pSrc)&&pptxSrc(note,pSrc)!==pSrc
+            &&!isFilm(a)?pSrc:'',      /* (a drawing is a GIF, which moves) */
           /* what the picture shows, for PowerPoint's accessibility checker
              and for a screen reader opening the deck */
           alt:mmdAlt(a),dec:a.dec,
@@ -7051,8 +7191,8 @@
         note.cam=(note.cam||0)+1;
       } else if(a.k==='cell') pptxCellItems(a,box,items,note,ink,s);
       /* Build timing and click actions ride on whatever the branch above
-         pushed for this annot. rise and zoom have no honest entrance twin,
-         so they leave as fades, counted in the export dialog. A link to a
+         pushed for this annot, each effect as PowerPoint's own (fxPptx) or
+         the nearest it has, which the export dialog says. A link to a
          slide leaves as the deck index here, and the builder maps it to the
          output page, because a flip book explodes one slide into several. */
       /* A series tie leaves as a real build: the words arrive on the click
@@ -7096,6 +7236,13 @@
         if(gstep!=null&&items[pq].cwOut==null){
           items[pq].exitStep=gstep;
           items[pq].exitStop=!xtied&&bstop[gstep]!=null?bstop[gstep]:gstep;
+          var goes=fxPptx(a,true);
+          items[pq].exitType=goes.t;items[pq].exitDir=goes.d;
+          items[pq].exitDur=goes.s;
+          if(goes.casc&&items[pq].t==='text'){
+            items[pq].exitCasc=goes.casc;items[pq].exitFor=goes.over;}
+          if(a.outfx&&a.outfx.after)
+            items[pq].exitAfter=animAfterSec(a.outfx.after);
         }
         if(xtied) items[pq].tied=1;
         pptxPicItem(a,items[pq],note);
@@ -7115,8 +7262,12 @@
            stays behind. */
         var hlOnly=a.anim&&a.k==='text'&&a.anim.hl===1;
         if(a.anim&&!hlOnly){
+          var comes=fxPptx(a);
           items[pq].animStep=bsteps[a.anim.order||0];
-          items[pq].animType=a.anim.type||'fade';
+          items[pq].animType=comes.t;
+          if(comes.d) items[pq].animDir=comes.d;
+          if(comes.casc&&items[pq].t==='text'){
+            items[pq].casc=comes.casc;items[pq].cascFor=comes.over;}
           /* the stop it arrives on. A paragraph build's stops are read from
              here per paragraph (narrPptxTimes). */
           var bst=items[pq].animStep;
@@ -7135,8 +7286,10 @@
           if(a.anim.after) items[pq].after=animAfterSec(a.anim.after);
           /* words that flow in: PowerPoint's Animate text */
           if(cascOf(a)){items[pq].casc=cascOf(a);items[pq].cascGap=cascGap(a);}
-          /* and its length, which PowerPoint calls the duration */
-          if(+a.anim.dur>0) items[pq].animDur=Math.min(10,+a.anim.dur);
+          /* and its length, which PowerPoint calls the duration. A plain
+             fade that names none has PowerPoint's own. */
+          if(comes.t!=='appear'&&(comes.t!=='fade'||+a.anim.dur>0||comes.like))
+            items[pq].animDur=comes.s;
         }
         /* and the paths it moves along */
         var mops=mopPptxList(a,bsteps,bstop);
@@ -7483,6 +7636,7 @@
         jobs.push(mediaGet(nv).then(function(r){if(r&&r.src) out[nv]=r.src;}));
       }
     });
+    flmPptx(out,jobs);
     mmdOriginals(out,jobs);
     omOriginals(out,jobs);
     fpOriginals(out,jobs);
@@ -7645,44 +7799,40 @@
       +(note.steps===1?'':'s')+' (one chart replaces another, all at once)');
     if(note.turns) lost.push(note.turns+' equation or shape step'
       +(note.turns===1?'':'s')+' (one replaces another, all at once)');
-    /* builds travel; what is still approximate is the entrance on the two
-       effects PowerPoint spells differently */
-    var soft=0;
-    (pres.slides||[]).forEach(function(sl){
-      (sl.annots||[]).forEach(function(a){
-        if(a&&a.anim&&(a.anim.type==='rise'||a.anim.type==='zoom'))
-          soft++;});
-    });
-    if(soft) lost.push(soft+' Rise or Zoom animation'
-      +(soft===1?'':'s')+' (as fades)');
-    /* Every other thing that moves, named. The writer has two entrances,
-       appear and fade, and nothing else, so looping motions, focus
-       effects, Highlight-only builds and Typewriter are counted. */
-    var moreFx={slide:0,turn:0,type:0},loops=0,focus=0,hl1=0,hl2=0,coded=0;
-    (pres.slides||[]).forEach(function(sl){
+    /* An effect PowerPoint has nothing like leaves as the nearest it has,
+       and each is named with what it becomes. The rest that moves and has
+       no twin there is counted: looping motions, focuses (48r) and
+       Highlight-only builds. */
+    var near={},nearN=0,loops=0,lit={},litN=0,hl1=0,hl2=0;
+    function each(o){
+      return Object.keys(o).map(function(k){
+        return (o[k]>1?o[k]+' ':'')+k;}).join(', ');}
+    (pres.slides||[]).forEach(function(sl,si){
+      if(slideIsAlt(si)) return;
       (sl.annots||[]).forEach(function(a){
         if(!a||a.hide) return;
-        if(a.anim&&a.anim.type in moreFx) moreFx[a.anim.type]++;
+        [a.anim&&a.anim.hl!==1,animOut(a)!=null].forEach(function(on,out){
+          var q=on?fxPptx(a,!!out):null;
+          if(!q||!q.like) return;
+          var say=fxName(fxNow(a,!!out).t,out)+' as '+q.like;
+          near[say]=(near[say]|0)+1;nearN++;
+        });
         if(a.motion) loops++;
-        if(typeof animPaths==='function') animPaths(a).forEach(function(o){
-          if(o.p.k==='code') coded++;});
-        if(typeof animFocus==='function'&&animFocus(a)) focus++;
+        animFocuses(a).forEach(function(q){
+          if(q.f.fx==='run') return;
+          var say=focusName(q.f);
+          lit[say]=(lit[say]|0)+1;litN++;
+        });
         if(a.anim&&a.k==='text'&&a.anim.hl===1) hl1++;
         else if(a.anim&&a.k==='text'&&a.anim.hl===2) hl2++;
       });
     });
-    [['slide','Fly in animation'],['turn','Page turn animation'],
-     ['type','Typewriter animation']].forEach(function(p){
-      var n=moreFx[p[0]];
-      if(n) lost.push(n+' '+p[1]+(n===1?'':'s')+' (as fades)');
-    });
+    if(nearN) lost.push(nearN+' animation'+(nearN===1?'':'s')
+      +' as the nearest PowerPoint has ('+each(near)+')');
     if(loops) lost.push(loops+' looping motion'+(loops===1?'':'s')
       +' (left out: the object stays still)');
-    if(coded) lost.push(coded+' code animation'+(coded===1?'':'s')
-      +' (as a motion path at an even pace, without its turns, sizes and '
-      +'fades)');
-    if(focus) lost.push(focus+' focus effect'+(focus===1?'':'s')
-      +' (left out)');
+    if(litN) lost.push(litN+' thing'+(litN===1?'':'s')
+      +' lit up or moved in on (left out: '+each(lit)+')');
     if(hl1) lost.push(hl1+' Highlight animation'+(hl1===1?'':'s')
       +' (the words are there from the start, without the highlight)');
     if(hl2) lost.push(hl2+' Highlight animation'+(hl2===1?'':'s')
@@ -7720,16 +7870,17 @@
     if(!lost.length) return Promise.resolve(true);
     return new Promise(function(res){
       askYes({title:'Export .pptx?',
-        what:'These will not come across:\n\n\u2022 '
+        what:'Not everything comes across as it is:\n\n\u2022 '
           +lost.join('\n\u2022 '),
-        note:'PDF keeps all of it.',
-        help:'A .pptx has no live web pages and no chart bands; its '
-          +'animations appear, fade or follow a path, with no focus or '
-          +'highlight; and it shows text a paragraph at a time, '
-          +'so these arrive simplified. A link inside an equation\u2019s '
+        note:'Standalone HTML keeps all of it.',
+        help:'A .pptx has no live web pages and no chart bands. Its '
+          +'animations are PowerPoint\u2019s own: nothing there blurs the '
+          +'rest, moves in on a thing or highlights words, and text comes a '
+          +'paragraph at a time. A link inside an equation\u2019s '
           +'box arrives as plain words, and an HTML box as a picture of '
           +'the rendered HTML.\n\nExport '
-          +'a PDF to keep everything exactly as you see it.',
+          +'Standalone HTML to keep everything as it plays, or a PDF to '
+          +'keep how it looks.',
         ok:'Export .pptx',cancel:'Not now'},function(y){res(y===true);});
     });
   }

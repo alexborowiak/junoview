@@ -39,17 +39,6 @@
      cleared when it ends, and swallowed so a digit cannot also mean what
      it means elsewhere in the editor. */
   var seqDigit=0;
-  /* The effect the next click gives, and the letter that picks it. Keys
-     are the first letter of what is on screen wherever that is free: F
-     fade, A appear, N none, G grow (zoom's word collides with the canvas
-     magnifier), U float up. Every one is printed on its button, because
-     a mode whose shortcuts are invisible has none. */
-  var SEQ_FX=[['none','From start','N'],['appear','Appear','A'],
-    ['fade','Fade','F'],['rise','Float up','U'],['zoom','Grow','G'],
-    /* more ways in. Typewriter is for words: on anything else it plays as
-       a fade. */
-    ['slide','Fly in','L'],['turn','Page turn','P'],
-    ['type','Typewriter','T']];
   /* ---- Motion that keeps going ----
      An entrance plays once. These loop for as long as the object is on
      the slide, in the show only. Stored as a.motion; the renderer puts
@@ -95,10 +84,11 @@
     });
     motionPvEls=[];
   }
-  function motionPreview(v){
+  /* `on`: these objects, not the selected ones */
+  function motionPreview(v,on){
     motionPreviewStop();
     var layer=stage&&stage.querySelector('.annot-layer'); if(!layer) return;
-    selIdxs().slice(0,8).forEach(function(i){
+    (on||selIdxs().slice(0,8)).forEach(function(i){
       var el=layer.querySelector('.an-item[data-idx="'+i+'"]');
       if(!el) return;
       var s2=pres.slides[cur],a2=(s2&&s2.annots||[])[i];
@@ -153,261 +143,11 @@
       b.setAttribute('aria-pressed',(on&&now===pr[0]).toString());
     });
   }
-  /* ---- The typewriter ----
-     The words are already in the DOM (the model is never split); the
-     effect empties every text node under the item and puts the
-     characters back a few at a time, so bold runs, links and bullets
-     type out in place. The time is bounded (TYPE_MAX_MS) however long the
-     box is, and every text node is restored whole at the end, or at once
-     if the item leaves the page. One run at a time: a re-render part way
-     starts again from the newest state. */
-  var typeRun=null;
-  function typeStop(){
-    if(!typeRun) return;
-    clearInterval(typeRun.t);
-    typeRun.nodes.forEach(function(n){n.node.textContent=n.text;});
-    typeRun.el.classList.remove('an-typing');
-    typeRun=null;
-  }
-  /* Typing runs at about thirty characters a second, and a long box
-     speeds up so it never takes more than four seconds. `part` types one
-     piece of a box built bullet by bullet (the piece whose click this
-     is), not the whole box including the bullets still hidden. */
-  var TYPE_TICK=33,TYPE_MAX_MS=4000,TYPE_MIN_MS=1200;
-  function typeInto(el,part){
-    typeStop();
-    if(!el||!motionOK()) return;
-    var host=el.querySelector('.an-tx')||el;
-    var roots=(part==null)?[host]:$$('[data-part="'+part+'"]',host);
-    var nodes=[];
-    roots.forEach(function(root){
-      var walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);
-      var n;
-      while((n=walker.nextNode())){
-        if(!n.textContent) continue;
-        /* a piece still to come is hidden; typing it types nothing */
-        var pe=n.parentNode&&n.parentNode.closest
-          ?n.parentNode.closest('[data-part]'):null;
-        if(part==null&&pe&&pe.style.visibility==='hidden') continue;
-        nodes.push({node:n,text:n.textContent,shown:0});
-      }
-    });
-    var total=0;
-    nodes.forEach(function(x){total+=x.text.length;});
-    if(!total) return;
-    nodes.forEach(function(x){x.node.textContent='';});
-    var per=Math.max(1,Math.ceil(total/(TYPE_MAX_MS/TYPE_TICK))),shown=0;
-    /* a short line slows down, so three words are still a typing */
-    var tick=Math.max(TYPE_TICK,Math.min(70,Math.round(TYPE_MIN_MS/total)));
-    el.classList.add('an-typing');
-    typeRun={el:el,nodes:nodes,t:0};
-    typeRun.t=setInterval(function(){
-      if(!el.isConnected){typeStop();return;}
-      shown+=per;
-      var left=shown;
-      nodes.forEach(function(x){
-        var take=Math.max(0,Math.min(x.text.length,left));
-        if(take!==x.shown){x.node.textContent=x.text.slice(0,take);x.shown=take;}
-        left-=x.text.length;
-      });
-      if(shown>=total) typeStop();
-    },tick);
-  }
-  /* ---- Focus, on its click ----
-     Three ways to make one thing the point for one click. `spot` blurs
-     and dims every other item on the layer; `zoom` scales the stage
-     (which survives a re-render, so the zoom in and the zoom back both
-     move) about the item and slides it to the middle; `lens` floats a
-     scaled copy of the item over the page. All three are painted by the
-     reveal pass on the focus's stop and undone by the next render, which
-     is the next click. focusSettle clears a zoom the stage still wears
-     once nothing is focusing. */
-  function focusClear(){
-    if(!stage) return;
-    if(stage.style.transform){stage.style.transform='';}
-  }
-  function focusPaint(layer,el,a){
-    var f=animFocus(a); if(!f||!layer||!el) return;
-    /* A thumbnail is a still. The zoom branch below moves the global
-       stage; painted from a Story thumbnail it would throw the editor's
-       page far off screen, and the strip's observer, watching the stage's
-       style, would re-render the strip forever. The lens and the spot are
-       DOM on the layer, harmless in a still; the zoom is the stage's
-       alone. */
-    if(typeof storyPaint!=='undefined'&&storyPaint&&f.fx==='zoom') return;
-    /* Run paints nothing: the code runs, and its output is what arrives
-       (53c-code-run.js) */
-    if(f.fx==='run'){if(a.k==='code') cbShowRun(a);return;}
-    layer.setAttribute('data-focus',f.fx);
-    if(f.fx==='spot'){
-      el.classList.add('an-spot');
-      /* a frame later, so the softening is a transition rather than a cut */
-      requestAnimationFrame(function(){
-        if(layer.isConnected&&el.parentNode===layer&&layer.getAttribute('data-focus')==='spot')
-          layer.classList.add('an-spotlit');
-      });
-    } else if(f.fx==='zoom'){
-      var sr=stage.getBoundingClientRect(),r=el.getBoundingClientRect();
-      if(!sr.width||!r.width) return;
-      /* the stage may already be zoomed from a re-render: measure the
-         item where it would be unzoomed */
-      var cur2=stage.style.transform;
-      if(cur2){stage.style.transition='none';stage.style.transform='';
-        sr=stage.getBoundingClientRect();r=el.getBoundingClientRect();
-        void stage.offsetWidth;stage.style.transition='';}
-      var cx=r.left+r.width/2-sr.left,cy=r.top+r.height/2-sr.top;
-      var k=Math.min(3,0.78*sr.width/r.width,0.78*sr.height/r.height);
-      k=Math.max(1.15,k);
-      stage.style.transformOrigin=cx.toFixed(1)+'px '+cy.toFixed(1)+'px';
-      var tf='translate('+(sr.width/2-cx).toFixed(1)+'px,'
-        +(sr.height/2-cy).toFixed(1)+'px) scale('+k.toFixed(3)+')';
-      if(cur2===tf){stage.style.transform=tf;return;}
-      requestAnimationFrame(function(){
-        /* A second click can settle focus before this frame runs. */
-        if(layer.isConnected&&el.parentNode===layer&&layer.getAttribute('data-focus')==='zoom')
-          stage.style.transform=tf;
-      });
-    } else if(f.fx==='lens'){
-      var old=layer.querySelector('.an-lens'); if(old) old.remove();
-      var c=el.cloneNode(true);
-      c.classList.remove('sel','grpsel','an-prebuild','an-ingrp');
-      c.classList.add('an-lens');
-      c.removeAttribute('data-idx');
-      $$('.an-resize,.an-handle,.an-rotate,.an-rotz,.an-adj,.an-buildno,.an-readno,'
-        +'.an-cellbtn,.cellparts,.an-endpt',c).forEach(function(n){n.remove();});
-      var lr=layer.getBoundingClientRect(),r2=el.getBoundingClientRect();
-      if(!lr.width||!r2.width) return;
-      var k2=Math.max(1.3,Math.min(2.4,0.8*lr.width/r2.width,
-        0.8*lr.height/r2.height));
-      var cx2=r2.left+r2.width/2-lr.left,cy2=r2.top+r2.height/2-lr.top;
-      c.style.transformOrigin='center center';
-      c.style.transform='translate('+(lr.width/2-cx2).toFixed(1)+'px,'
-        +(lr.height/2-cy2).toFixed(1)+'px) scale('+k2.toFixed(3)+')';
-      c.style.animation='';
-      layer.appendChild(c);
-      requestAnimationFrame(function(){
-        if(c.parentNode===layer) c.classList.add('an-lens-in');
-      });
-    }
-  }
-  function focusSettle(layer){
-    /* Lazy Story thumbnails are stills, never commands to the live stage. */
-    if(typeof storyPaint!=='undefined'&&storyPaint) return;
-    if(!layer||layer.getAttribute('data-focus')==='zoom') return;
-    focusClear();
-  }
-  /* the ribbon strip: None / Blur the rest / Zoom in / Magnify, on the
-     selection, with the shared Preview button for the real object */
-  function focusItem(){
-    var s=pres.slides[cur];
-    if(typeof selAnnot!=='number') return null;
-    return annotByIdx(s,selAnnot)||null;
-  }
-  var focusPvT=null,focusPvLayer=null;
-  function focusPreviewStop(){
-    if(focusPvT){clearTimeout(focusPvT);focusPvT=null;}
-    var layer=focusPvLayer; focusPvLayer=null;
-    if(layer){
-      layer.classList.remove('an-spotlit');
-      layer.removeAttribute('data-focus');
-      $$('.an-spot',layer).forEach(function(n){n.classList.remove('an-spot');});
-      var l=layer.querySelector('.an-lens'); if(l) l.remove();
-    }
-    focusClear();
-  }
-  function focusPreview(fx){
-    focusPreviewStop();
-    if(!fx) return;
-    var a=focusItem(); if(!a) return;
-    var layer=stage&&stage.querySelector('.annot-layer'); if(!layer) return;
-    var el=layer.querySelector('.an-item[data-idx="'+selAnnot+'"]');
-    if(!el) return;
-    focusPvLayer=layer;
-    focusPaint(layer,el,{focus:{at:0,fx:fx}});
-    focusPvT=setTimeout(focusPreviewStop,1800);
-  }
-  function focusBoot(){
-    var strip=$('#anim-focus-strip'); if(!strip) return;
-    [['','none']].concat(FOCUS_FX).forEach(function(pr){
-      var b=$('#anim-focus-'+(pr[0]||'none')); if(!b) return;
-      b.addEventListener('click',function(e){
-        e.stopPropagation();focusPreviewStop();
-        focusSet(pr[0]);
-      });
-    });
-  }
-  /* give every selected thing this focus, on a click of its own at the
-     end (the exit's default); '' takes it away. A thing that already
-     has one keeps its click. */
-  function focusSet(fx){
-    var s=pres.slides[cur]; if(!s) return;
-    var n=0;
-    selIdxs().forEach(function(i){
-      var a=s.annots[i]; if(!a) return;
-      var f=animFocus(a);
-      if(!fx){if(f){delete a.focus;n++;}return;}
-      /* Run the code goes to code boxes that run, not to a box of coloured
-         code */
-      if(fx==='run'&&!cbExe(a)) return;
-      a.focus={at:f?f.at:nextAnimOrder(s),fx:fx};
-      n++;
-    });
-    if(!n) return;
-    markDirty();repaintAnimation();
-    if(typeof animRibbonSync==='function') animRibbonSync();
-    if(typeof animPaneSync==='function') animPaneSync();
-  }
-  /* ...and when: on a click of its own, or on the click something
-     else arrives -- the exit menu's own rows, for the panel */
-  function focusWhenRows(host){
-    var s=pres.slides[cur],a=focusItem(); if(!a) return;
-    var f=animFocus(a); if(!f) return;
-    function put(){
-      markDirty();repaintAnimation();
-      if(typeof animRibbonSync==='function') animRibbonSync();
-      if(typeof animPaneSync==='function') animPaneSync();
-    }
-    var row=cfgRow(host);
-    /* the clicks, bullets included, not only the builds */
-    var ac=arrivalClicks(s,selAnnot,'focus');
-    var own=!ac.list.some(function(x){return x.c===ac.now;});
-    cfgChip(row,bic('locate'),'On a click of its own',own,
-      'Adds one click to highlight this object',function(){
-        if(!own){claimSet(s,ac.tl,selAnnot,'focus',null);put();}});
-    ac.list.forEach(function(x){
-      var who=x.who;
-      if(who.length>26) who=who.slice(0,25)+'…';
-      cfgChip(row,bic('together'),'When '+who+' arrives',ac.now===x.c,
-        'Highlights on that object’s click',function(){
-          claimSet(s,ac.tl,selAnnot,'focus',x.c);put();});
-    });
-  }
-  function focusSync(){
-    var a=focusItem();
-    var strip=$('#anim-focus-strip'); if(!strip) return;
-    var on=!!a,f=on?animFocus(a):null,now=f?f.fx:'';
-    [['','none']].concat(FOCUS_FX).forEach(function(pr){
-      var b=$('#anim-focus-'+(pr[0]||'none')); if(!b) return;
-      /* Run the code is for a code box that runs */
-      if(pr[0]==='run') b.hidden=!(a&&cbExe(a));
-      b.disabled=!on;
-      b.setAttribute('aria-pressed',(on&&now===pr[0]).toString());
-    });
-    var say=$('#anim-focus-say');
-    if(say){
-      var s=pres.slides[cur];
-      var inf=(f&&typeof spStepInfo==='function')?spStepInfo(s,a):null;
-      var bs=f?slideBuildSteps(s):null,st=(bs&&bs.map[f.at]);
-      var sp=(st!=null)?flipPlan(s).stop[st]:null;
-      say.textContent=f?('on click '+(((sp==null?st:sp)|0)+1)):'';
-      say.hidden=!f;
-    }
-  }
   /* ---- Disappear, where animation is ----
-     The exit also has a route in the pane's build column (a popover in
-     the Layers pane). The verb and its choices are the pane's: one
-     implementation, two routes. The button does the case you want most of
-     the time. */
+     One verb with three doors: this tile, the panel's Configure tab and the
+     Layers pane's column of clicks. The tile does what is wanted most of
+     the time, a click of its own at the end; the arrow beside it opens the
+     ways out and when it goes (fxpOpen, 48a3). */
   function animOutItem(){
     var s=pres.slides[cur];
     if(typeof selAnnot!=='number') return null;
@@ -417,56 +157,12 @@
     var b=$('#anim-out');
     if(b) b.addEventListener('click',function(e){
       e.stopPropagation();
-      var s=pres.slides[cur],a=animOutItem(); if(!a) return;
-      if(animOut(a)!=null) delete a.out;
-      else a.out=nextAnimOrder(s);
-      markDirty();repaintAnimation();
-      /* refresh() does not re-run the ribbon's own sync -- that
-         happens on a selection change, and this is not one, so the
-         button reported the state it had before its own click */
-      animRibbonSync();
-      if(typeof animPaneSync==='function') animPaneSync();
+      var a=animOutItem(); if(!a) return;
+      animOutSet(animOut(a)!=null?'none':'fade');
     });
-    var c=$('#anim-out-caret'),m=$('#anim-out-menu');
-    if(c&&m) c.addEventListener('click',function(e){
-      e.stopPropagation();
-      if(!m.hidden){overlayHide(m);return;}
-      animOutMenu(m);
-      overlayShow(c,m);floatMenu(c,m);
-    });
-  }
-  function animOutMenu(m){
-    m.innerHTML='';
-    var s=pres.slides[cur],a=animOutItem(); if(!a) return;
-    var now=animOut(a);
-    function row(txt,tip,ic,on,fn){
-      var b=document.createElement('button');
-      b.className='dbtn sh-opt';b.type='button';
-      b.innerHTML=bic(ic)+' '+esc(txt);
-      b.title=tip;
-      b.setAttribute('aria-pressed',on?'true':'false');
-      b.addEventListener('click',function(e){
-        e.stopPropagation();overlayHide(m);fn();
-        markDirty();repaintAnimation();animRibbonSync();
-        if(typeof animPaneSync==='function') animPaneSync();
-      });
-      m.appendChild(b);
-    }
-    menuHead(m,'when this object leaves');
-    row('Stays on the slide',
-      'It does not leave until the slide changes','none',now==null,
-      function(){delete a.out;});
-    /* every click something arrives on, bullets included */
-    var idx=selAnnot,ac=arrivalClicks(s,idx,'out'),hit=false;
-    ac.list.forEach(function(x){
-      if(ac.now===x.c) hit=true;
-      row('Goes when '+x.who.slice(0,34)+' arrives',
-        'On one click, that appears and this leaves','exit',ac.now===x.c,
-        function(){claimSet(s,ac.tl,idx,'out',x.c);});
-    });
-    row('Goes on one more click at the end',
-      'Leaves on a click of its own','exit',now!=null&&!hit,
-      function(){claimSet(s,ac.tl,idx,'out',null);});
+    var c=$('#anim-out-caret');
+    if(c) c.addEventListener('click',function(e){
+      e.stopPropagation();fxpOpen(c,true);});
   }
   function animOutSync(){
     var wrap=$('#anim-outwrap'),say=$('#anim-out-say');
@@ -503,9 +199,9 @@
      book. a.fanim lets a page arrive rather than simply replace the one
      before. The renderer turns it into one CSS keyframe on the frame that
      changed, so it plays in the show and in an exported page alike. The
-     words are SEQ_FX's, minus Appear: for a page turn "appear" and "none"
-     are the same. */
-  var FLIP_FX=[['','None'],['fade','Fade'],['rise','Float up'],
+     words are the effects' (48a), minus Appear: for a page turn "appear"
+     and "none" are the same. */
+  var FLIP_FX=[['','None'],['fade','Fade'],['rise','Float in'],
     ['zoom','Grow'],
     /* a page that turns, and one that pushes the last one out */
     ['turn','Page turn'],['push','Push']];
@@ -584,8 +280,9 @@
       seqDigit=+e.key;e.preventDefault();e.stopImmediatePropagation();
       seqSync();return;
     }
+    /* (an effect without a letter is picked in the panel) */
     var k=String(e.key||'').toUpperCase();
-    for(var q=0;q<SEQ_FX.length;q++) if(SEQ_FX[q][2]===k){
+    for(var q=0;q<SEQ_FX.length;q++) if(k&&SEQ_FX[q][2]===k){
       seqType=SEQ_FX[q][0];e.preventDefault();e.stopImmediatePropagation();
       seqSync();return;
     }
@@ -682,9 +379,9 @@
        picking an effect is an instruction. */
     /* pointing at a box says "this arrives now", as a block; any clicks
        its pieces had of their own were about another order */
-    if(a.anim) {a.anim.order=ord;a.anim.type=seqType;delete a.anim.parts;}
+    if(a.anim){a.anim.order=ord;fxChange(a.anim,seqType);delete a.anim.parts;}
     else a.anim={type:seqType,order:ord};
-    if(seqType==='none') delete a.anim;
+    if(seqType==='none') animGoes(a);
     seqApplyBy(a);
     /* The digit sets the delay: hold down 5 and click, and it appears five
        seconds after the last. 0 clears one, which takes a delay back
@@ -706,7 +403,7 @@
     if(!seqArm||!seqArm.hits.length) return;
     var h=seqArm.hits.pop();
     var s=pres.slides[seqArm.slide],a=(s&&s.annots||[])[h.i];
-    if(a&&a.anim) delete a.anim;
+    if(a&&a.anim) animGoes(a);
     /* only step the counter back when that click had taken a NEW stop --
        a shift-click shared one and never advanced it */
     var still=seqArm.hits.some(function(x){return x.o===h.o;});
@@ -734,106 +431,84 @@
     var arb=$('#anim-rule'); if(arb) arb.hidden=on;
     if(typeof syncRibbonGroups==='function') syncRibbonGroups();
   }
-  /* ---- The effect gallery ----
-     One route, never hidden, opening a row of cards. SEQ_FX is the same
-     list the sequencing bar uses, so the two cannot drift into two
-     vocabularies.
-     Picking with nothing selected applies the effect to the whole slide,
-     one build each in reading order, so the button always does something.
-     The footer says which it will be before you click, because a large
-     silent edit from one card would be worse than no shortcut. */
-  /* the gallery is a strip of tiles in the row, so nothing is ever
-     "open"; the Animation tab keeps the selection by name in showFmt
-     instead */
+  /* ---- The effects in the ribbon ----
+     A row of tiles, icon over word, the selection's one lit. Show all opens
+     the pop-up of every effect instead of a taller strip (fxpOpen, 48a3).
+     An effect the selection cannot do is not in the row. */
+  /* the tiles are in the row, so there is nothing to be open; the Animation
+     tab keeps the selection by name in showFmt instead */
   function animGalleryOpen(){return false;}
   /* Icons, named literally. bic() with a computed key works at runtime
      but is invisible to the icon contract, which scans for literal
      one-argument icon calls. Written out, the table is also the one place
      to read what a card looks like. */
-  var FX_IC={none:'none',appear:'appear',fade:'fade',rise:'rise',
-    zoom:'zoom',slide:'flyin',turn:'pageturn',type:'typewriter'};
   function fxIcon(t){
     if(t==='none') return bic('none');
     if(t==='appear') return bic('appear');
     if(t==='rise') return bic('rise');
     if(t==='zoom') return bic('zoom');
     if(t==='slide') return bic('flyin');
+    if(t==='wipe') return bic('wipe');
+    if(t==='draw') return bic('drawon');
+    if(t==='split') return bic('splitopen');
+    if(t==='iris') return bic('iris');
+    if(t==='clock') return bic('clockwipe');
+    if(t==='pop') return bic('popin');
+    if(t==='drop') return bic('dropin');
+    if(t==='swing') return bic('hang');
+    if(t==='spin') return bic('spinin');
+    if(t==='roll') return bic('rollin');
+    if(t==='flip') return bic('flipover');
     if(t==='turn') return bic('pageturn');
+    if(t==='blur') return bic('blurin');
+    if(t==='neon') return bic('neon');
+    if(t==='dust') return bic('dust');
+    if(t==='bits') return bic('shatter');
     if(t==='type') return bic('typewriter');
+    if(t==='code') return bic('scramble');
+    if(t==='count') return bic('countup');
     return bic('fade');
   }
-  var galPvEls=[],galPvT=null;
-  function galPreviewStop(){
-    if(galPvT){clearTimeout(galPvT);galPvT=null;}
-    galPvEls.forEach(function(el){
-      el.classList.remove('an-pv','an-anim-fade','an-anim-rise','an-anim-zoom',
-        'an-anim-slide','an-anim-turn','an-anim-type');
-      el.style.animationDuration='';});
-    galPvEls=[];
-    typeStop();
+  /* Preview: the slide over itself, as the show plays it (storyPlay, 56),
+     whatever the computer asks of motion. What is selected has its clicks
+     played, or, if there are none, moves for a moment as it does all the
+     time; otherwise the whole slide plays. Nothing is stored, so there is
+     nothing to undo. */
+  function galPreview(){
+    var s=pres.slides[cur],l=[],n,k;
+    if(storyPlayRun){storyPlayStop();return;}
+    if(!s) return;
+    n=storyCount(s);
+    l=storyClicksOf(s,selIdxs());
+    if(!l.length&&galMoves(s,selIdxs()).length){motionPreview();return;}
+    if(!l.length) for(k=1;k<=n;k++) l.push(k);
+    if(n) storyPlay(l); else motionPreview('',galMoves(s));
   }
-  /* the preview runs the real keyframe on the real object, so what you
-     see is what you get. Nothing is stored, so there is nothing to undo.
-     It plays in full whatever the computer asks of motion (an-pv, which
-     the reduced-motion rule leaves alone). */
-  function galPreview(type){
-    galPreviewStop();
-    if(type==='none'||type==='appear') return;
-    var s=pres.slides[cur],layer=stage&&stage.querySelector('.annot-layer');
-    if(!s||!layer) return;
-    var idxs=selIdxs();
-    if(!idxs.length) idxs=(s.annots||[]).map(function(_,i){return i;});
-    var previews=[];
-    idxs.slice(0,8).forEach(function(i){
-      var a=(s.annots||[])[i]; if(!a||a.hide) return;
-      var el=layer.querySelector('.an-item[data-idx="'+i+'"]');
-      if(!el) return;
-      var fx=type||(a.anim&&a.anim.type)||'none';
-      if(fx==='none'||fx==='appear') return;
-      el.classList.remove('an-anim-'+fx);
-      previews.push({el:el,a:a,fx:fx});
-    });
-    /* Restart every selected entrance with one layout flush. */
-    if(previews.length) void layer.offsetWidth;
-    previews.forEach(function(p){
-      /* at its own length, when it has one */
-      var d=p.a.anim&&+p.a.anim.dur;
-      if(d>0) p.el.style.animationDuration=Math.min(10,d)+'s';
-      p.el.classList.add('an-pv','an-anim-'+p.fx);galPvEls.push(p.el);
-      if(p.fx==='type'&&p.a.k==='text')
-        motionAsk(function(){typeInto(p.el);});
-    });
-    /* animationend is not reliable enough to be the only cleanup */
-    galPvT=setTimeout(galPreviewStop,
-      previews.some(function(p){return p.fx==='type';})?2800:900);
-    /* an entrance with a length of its own runs to its end */
-    var longest=0;
-    previews.forEach(function(p){
-      var d=p.a.anim&&+p.a.anim.dur; if(d>longest) longest=Math.min(10,d);});
-    if(longest*1000+300>900){
-      clearTimeout(galPvT);
-      galPvT=setTimeout(galPreviewStop,Math.max(longest*1000+300,
-        previews.some(function(p){return p.fx==='type';})?2800:900));
-    }
+  /* which of a slide's objects, or of `on`, move all the time */
+  function galMoves(s,on){
+    return (on||(s.annots||[]).map(function(a,i){return i;}))
+      .filter(function(i){
+        var a=(s.annots||[])[i];return !!(a&&a.motion&&!a.hide);});}
+  function galPreviewSync(){
+    var b=$('#anim-preview'),s=pres&&pres.slides&&pres.slides[cur],
+      on=!!storyPlayRun,say=on?'Stop':'Preview';
+    if(!b) return;
+    b.disabled=!on&&!(s&&(storyCount(s)||galMoves(s).length));
+    b.classList.toggle('on',on);
+    if(b.textContent.trim()!==say) b.innerHTML=on?bic('stop')+' Stop'
+      :bic('play')+' Preview';
+    b.title=b.disabled?'Nothing on this slide has an animation yet'
+      :'Play what the selected objects do, or the whole slide when nothing '
+        +'is selected';
   }
-  /* The strip: tiles in the ribbon's own row, icon over word, the one
-     that is on lit. The buttons are reused so selection updates do not
-     rebuild their markup or handlers. Disabled with nothing selected: an
-     effect is a fact about a thing, and the whole-slide builds are the
-     two worded buttons beside the strip. */
   function galSync(){
     var strip=$('#anim-strip'); if(!strip) return;
-    var s=pres.slides[cur],a=annotByIdx(s,selAnnot);
-    var on=!!a&&typeof selAnnot==='number';
-    var now=(a&&a.anim)?(a.anim.type||'fade'):(a?'none':null);
-    if(selIdxs().some(function(i){var x=s.annots[i];
-      return x&&((x.anim?(x.anim.type||'fade'):'none')!==now);
-    })) now='mixed';
+    var sel=typeof selAnnot==='number'?fxpSel():[],on=sel.length>0;
+    var now=on?(fxpNow(false)||'mixed'):null;
     var grp=strip.closest('.strip-frame');
-    var label=now==='mixed'?'Mixed':((SEQ_FX.find(function(f){
-      return f[0]===now;})||[])[1]||'');
+    var label=now==='mixed'?'Mixed':now?fxName(now):'';
     if(grp.getAttribute('data-say')!==label) grp.setAttribute('data-say',label);
-    var preview=$('#anim-preview');if(preview) preview.disabled=!on;
+    galPreviewSync();
     SEQ_FX.forEach(function(f){
       var b=strip.querySelector('[data-effect="'+f[0]+'"]');
       var fresh=!b;
@@ -841,14 +516,12 @@
       b.className='fx-tile'+(on&&now===f[0]?' on':'');
       b.type='button';
       b.disabled=!on;
+      b.hidden=on&&!fxpCan(sel,f[0]);
       b.setAttribute('aria-pressed',on&&now===f[0]?'true':'false');
       if(fresh) b.innerHTML=fxIcon(f[0])+'<span>'+f[1]+'</span>';
-      b.title=on
-        ?(f[0]==='none'?'No entrance \u2014 on the slide from the start'
-          :f[0]==='appear'?'Appear instantly at its assigned step':f[1])
-        :'Select something on the slide first';
+      b.title=on?f[3]:'Select something on the slide first';
       if(fresh) b.addEventListener('click',function(e){
-        e.stopPropagation();galPreviewStop();
+        e.stopPropagation();fxTryStop();
         if(!b.disabled) animSetType(f[0]);});
       if(fresh) strip.appendChild(b);
     });
@@ -856,34 +529,16 @@
     /* the noun says what this chooser changes; Start says when, beside
        it */
     if(lab) lab.textContent='Add animation';
+    fxpSync();
   }
   function galBoot(){
     var strip=$('#anim-strip');
     if(!strip) return;
+    fxpBoot();
     galSync();
     var preview=$('#anim-preview');
     if(preview) preview.addEventListener('click',function(e){
-      e.stopPropagation();galPreview();motionPreview();
-      if(typeof mopPreview==='function') mopPreview();
-      var a=focusItem();if(a&&animFocus(a)) focusPreview(a.focus.fx);
-    });
-    return;
-    /* what follows is the popover's own wiring, kept only as the
-       record of why the strip is not built through wireMenuToggle */
-    var btn=null,menu=null;
-    if(!btn||!menu) return;
-    /* Wired here rather than through wireMenuToggle, which takes id
-       strings and builds a selector from them; handed elements it throws a
-       SyntaxError, and a throw in the boot sequence takes the rest of this
-       IIFE with it. The gallery also has to redraw as it opens, since the
-       ticked effect is a fact about the current selection, which is the
-       other reason it does not share that helper. */
-    btn.addEventListener('click',function(e){
-      e.stopPropagation();
-      if(menu.hidden){galSync();overlayShow(btn,menu);floatMenu(btn,menu);}
-      else overlayHide(menu);
-    });
-    menu.addEventListener('mouseleave',galPreviewStop);
+      e.stopPropagation();galPreview();});
   }
   function seqBoot(){
     /* the three verbs are the panel's buttons (cfgSeq); the key that gets
@@ -949,7 +604,7 @@
        sync belongs here and not at each caller. */
     function commit(s){markDirty();rerender();render();
       if(typeof animRibbonSync==='function') animRibbonSync();}
-    animSetType=function(t){setType(t);};
+    animSetType=function(t){setType(t);animCfgSync();};
     /* ---- Start, sequence, and what each text step does ----
        PowerPoint's Start box, on the model this deck already has: On
        click is a stop of its own; With previous is the pane's "Appear
@@ -1004,7 +659,7 @@
         ?a.anim.casc:'';
       return {on:true,si:si,after:after,shared:shared,
         casc:casc,gap:casc?(cascGap(a)||CASC_GAP[casc]):0,
-        typing:a.anim.type==='type',hlall:a.anim.hl===1||a.anim.hl===true,
+        drawn:(fxDef(a.anim.type)||{}).js?a.anim.type:'',hlall:a.anim.hl===1||a.anim.hl===true,
         words:cascCount(a),
         mode:after?'after':(shared?'with':'click'),
         text:a.k==='text',
@@ -1104,9 +759,8 @@
       }
       var cn=$('#anim-casc-note');
       if(cn){
-        cn.hidden=!(st.on&&st.text&&(st.typing||st.hlall));
-        cn.textContent=st.typing
-          ?'The typewriter types letter by letter already'
+        cn.hidden=!(st.on&&st.text&&(st.drawn||st.hlall));
+        cn.textContent=st.drawn?fxCascSay(st.drawn)
           :(st.hlall?'Highlight only is all there from the start':'');
       }
       /* a figure or a picture arrives in panels, the way a text box
@@ -1196,6 +850,12 @@
       }
       var lab=$('#anim-sequence-lab');
       if(lab) lab.textContent=st.fig?'Panel sequence':'Text sequence';
+      /* folded, its one button says when it starts: all the answers in the
+         group would be too long for it */
+      var tg=$('#anim-timing-group'),say=!st.on?'':st.mode==='after'
+        ?'After previous':st.mode==='with'?'With previous':'On click';
+      if(tg&&tg.getAttribute('data-say')!==say)
+        tg.setAttribute('data-say',say);
     }
     /* figure k with piece k. Set on every selected box built in pieces;
        '' takes it off. The book keeps whatever entrance it has. */
@@ -1342,9 +1002,9 @@
     }
     /* Words flow in: 'word' or 'letter' on every selected text box; ''
        takes it off. A box with no entrance gets a Fade on a fresh click
-       (the flow is how it arrives, so it has to arrive); a typewriter
-       becomes a Fade (it types letters already), and Highlight only (all
-       there from the start) becomes Reveal. */
+       (the flow is how it arrives, so it has to arrive); an effect that
+       brings the words in its own way becomes a Fade, and Highlight only
+       (all there from the start) becomes Reveal. */
     function setCasc(c){
       var s=pres.slides[cur]; if(!s) return;
       var n=0,no=nextAnimOrder(s);
@@ -1353,7 +1013,7 @@
         if(!a||a.k!=='text') return;
         if(c==='word'||c==='letter'){
           if(!a.anim) a.anim={type:'fade',order:no};
-          if(a.anim.type==='type') a.anim.type='fade';
+          if((fxDef(a.anim.type)||{}).js) fxChange(a.anim,'fade');
           if(a.anim.hl===1||a.anim.hl===true) delete a.anim.hl;
           /* a letter's gap is not a word's */
           if(a.anim.casc!==c) delete a.anim.gap;
@@ -1397,17 +1057,12 @@
       var idxs=selIdxs();
       var no=nextAnimOrder(s);            /* new anims share one build step */
       idxs.forEach(function(i){var a=s.annots[i]; if(!a) return;
-        if(type==='none') delete a.anim;
-        else if(a.anim) a.anim.type=type;
-        else {
-          a.anim={type:type,order:no};
-          /* a focus that would now sit before the entrance moves to a
-             click of its own, after it */
-          if(a.focus&&typeof a.focus.at==='number'&&a.focus.at<no)
-            a.focus.at=nextAnimOrder(s);
-        }});
+        if(type==='none') animGoes(a);
+        else if(a.anim) fxChange(a.anim,type);
+        else a.anim={type:type,order:no};});
       mopLate(s);
       commit(s);
+      if(type!=='none') fxpPlay(false);   /* what was picked, seen at once */
     }
     /* Start's two answers, on the list of clicks: With previous puts the
        object's arrival on the click before; On click gives it a click of
@@ -1439,7 +1094,7 @@
       var s=pres.slides[cur],a=(s.annots||[])[i];
       if(!a||!a.anim) return;
       var name=itemLabel(s,i);
-      delete a.anim;
+      animGoes(a);
       renumber(s);commit(s);
       toast('Animation removed \u2014 '+name+' is still on the slide');
     }
@@ -1449,10 +1104,6 @@
        and Later move it. A flip book's pages are rows of their own,
        numbered with their click, and say that they follow the book. The
        controls live on the ribbon, once, not in the pane. */
-    function fxWord(t){
-      var w='';SEQ_FX.forEach(function(f){if(f[0]===t) w=f[1];});
-      return w||'Fade';
-    }
     function short(t,n){
       t=String(t||'').replace(/\s+/g,' ').trim();
       return t.length>n?(t.slice(0,n-1)+'\u2026'):t;
@@ -1481,26 +1132,35 @@
         return 'Panel '+(cl.j+1)+' of '+(g?g.c*g.r:'?')+', '
           +itemLabel(s,cl.i);
       }
-      /* an exit's and a focus's row is named like any other; the tag
-         beside it says what happens, so the name does not say it twice */
-      return itemLabel(s,cl.i);
+      /* The tag beside it says what happens, so the name does not say it
+         twice. What only points something out is named by that. */
+      var f=cl.k==='focus'&&[].concat(a.focus)[cl.j],m=mkOf(a);
+      if(!f&&!(m&&!a.name)) return itemLabel(s,cl.i);
+      return mkWhat(s,f?[cl.i]:mkHosts(s,a),f||m)
+        .replace(/^./,function(c){return c.toUpperCase();});
     }
     function claimTag(s,cl,first){
       var a=s.annots[cl.i];
       if(cl.k==='page') return 'Next';
-      if(cl.k==='out') return 'Disappear';
+      if(cl.k==='out'){
+        var ow=animAfterSec((a.outfx||{}).after);
+        return 'Leaves: '+fxName(fxNow(a,true).t,true)
+          +(ow?', after '+animAfterSay(ow):'');
+      }
       if(cl.k==='focus'){
-        var f=animFocus(a);
-        return (FOCUS_FX.filter(function(p){
-          return p[0]===(f&&f.fx);})[0]||[])[1]||'Focus';
+        var f=[].concat(a.focus)[cl.j],fw=animAfterSec(f.after);
+        return focusName(f)+(fw?', after '+animAfterSay(fw):'');
       }
       if(cl.k==='path'){
         var mp=a.paths[cl.j],mw=animAfterSec(mp&&mp.after);
-        return 'Path: '+mopKindName(mp&&mp.k).toLowerCase()
+        return (mp&&mp.k==='code'?'Move: ':'Path: ')
+          +mopName(mp).replace(/^./,function(c){
+            return mp&&mp.k==='code'?c:c.toLowerCase();})
           +(mw?', after '+animAfterSay(mw):'');
       }
-      var t=a.anim.hl?'Highlight'
-        :(first?fxWord(a.anim.type)
+      var mv=first&&cdmIn(a),t=a.anim.hl?'Highlight'
+        :(first?mv?'Move: '+cdmName(mv)
+            :mkOf(a)?mkDef(a.mk.f)[2]:fxName(fxNow(a).t)
           :(textBy(a)==='sent'?'sentence':textBy(a)?'bullet':'panel'));
       if(first&&a.anim.after) t+=', after '+animAfterSay(a.anim.after);
       return t;
@@ -1746,6 +1406,11 @@
             var pg=textPages(a);
             for(var t=1;t<pg.length;t++)
               row(base+t,[['Page '+(t+1),p.i]],'page',{sub:true,cur:cur2});
+          } else if(a.film){
+            /* where an animated drawing waits for a click */
+            for(var fc=1;fc<=flmClicks(a);fc++)
+              row(base+fc,[[itemLabel(s,p.i)+', '+flmSay(a,fc),p.i]],'drawing',
+                {sub:true,cur:cur2});
           }
           /* and then what it turns into (47c) */
           for(var cs=1;cs<=chsClicks(a);cs++)
@@ -1774,12 +1439,12 @@
              stays ("None" and "Stays" read as states, not verbs) */
           if(cl.k==='out') acts.push(['\u2715 Remove',
             'Remove this click; the object stays to the end',
-            function(){delete a.out;renumber(s);commit(s);},false]);
+            function(){animStays(a);renumber(s);commit(s);},false]);
           else if(cl.k==='focus') acts.push(['\u2715 Remove',
             'Remove this click; the object stays as it is',
-            function(){delete a.focus;renumber(s);commit(s);},false]);
+            function(){focusDrop(a,cl.j);renumber(s);commit(s);},false]);
           else if(cl.k==='path') acts.push(['\u2715 Remove',
-            'Take this path off \u2014 the object stays on the slide',
+            'Take this off \u2014 the object stays on the slide',
             function(){a.paths.splice(cl.j,1);
               if(!a.paths.length) delete a.paths;
               renumber(s);commit(s);},false]);
@@ -1809,7 +1474,7 @@
          appearing bullet by bullet */
       var sa=(typeof selAnnot==='number')?(s.annots||[])[selAnnot]:null;
       if(sa&&!sa.anim&&!sa.hide&&(sa.k!=='flip'||!flipFrames(sa).length)
-         &&!animPaths(sa).length){
+         &&!animPaths(sa).length&&!chsClicks(sa)&&!flmClicks(sa)){
         var sr=document.createElement('div');
         sr.className='anim-step anim-off cur';
         var sn=document.createElement('span');
@@ -1822,7 +1487,8 @@
         var sc=document.createElement('span');
         sc.className='anim-stepctr row';
         var acts=[['Appear',function(){setType('appear');}]];
-        if(sa.k==='text') acts.push(['By bullet',function(){setBy('para');}]);
+        if(sa.k==='text'&&!isMaths(sa))
+          acts.push(['By bullet',function(){setBy('para');}]);
         acts.forEach(function(m){
           var b=document.createElement('button');b.type='button';
           b.className='anim-mini';b.textContent=m[0];
@@ -1929,20 +1595,24 @@
          are the steps of a chart, an equation or a shape. */
       /* "Remove all" removes entrances, exits and movements. The flip
          book's pages stay, and the message names what actually remains. */
-      var n=0,nx=0,nm=0,nf=0,np=0,cs=0,what='';
+      var n=0,nx=0,nm=0,nf=0,np=0,nv=0,cs=0,what='';
       (s.annots||[]).forEach(function(a){
         if(!a) return;
-        if(chsClicks(a)){
-          what=!cs++||what===chsNoun(a)?chsNoun(a):'object';}
-        if(a.anim){delete a.anim;n++;}
-        if(animOut(a)!=null){delete a.out;nx++;}
+        if(chsClicks(a)||flmClicks(a)){
+          var noun=flmClicks(a)?'drawing':chsNoun(a);
+          what=!cs++||what===noun?noun:'object';}
+        /* an entrance that is a move is counted as that */
+        if(a.anim){if(!cdmIn(a)) n++;delete a.anim;}
+        if(animOut(a)!=null){animStays(a);nx++;}
         if(a.motion){delete a.motion;delete a.mo;nm++;}
-        if(animFocus(a)){delete a.focus;nf++;}
+        if(a.focus){nf+=animFocuses(a).length;delete a.focus;}
         if(Array.isArray(a.paths)){
-          np+=animPaths(a).length;delete a.paths;}
+          animPaths(a).forEach(function(o){
+            if(o.p.k==='code') nv++; else np++;});
+          delete a.paths;}
       });
       var left=slideStops(s);   /* the clicks still in the slide */
-      var all=n+nx+nm+nf+np;
+      var all=n+nx+nm+nf+np+nv;
       if(!all){
         toast(left
           ?('Nothing here is animated. The slide still takes '
@@ -1958,6 +1628,7 @@
       if(nx) parts.push(nx+(nx===1?' exit':' exits'));
       if(nm) parts.push(nm+(nm===1?' movement':' movements'));
       if(nf) parts.push(nf+(nf===1?' focus':' focuses'));
+      if(nv) parts.push(nv+(nv===1?' move':' moves'));
       if(np) parts.push(np+(np===1?' motion path':' motion paths'));
       toast('Cleared '+parts.join(', ')
         +(left?(' — '+left+' click'+(left===1?'':'s')
@@ -1995,8 +1666,8 @@
       flipFxSync();
       animOutSync();
       motionSync();
-      focusSync();
       if(typeof mopSync==='function') mopSync();
+      if(typeof ptoSync==='function') ptoSync();
       if(typeof pictureSync==='function') pictureSync();
       /* The slide transition belongs to the slide, not the selection. This
          is the one sync every path calls (selection changes, slide changes

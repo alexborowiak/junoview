@@ -392,17 +392,18 @@ def test_a_tool_in_hand_draws_from_the_output():
 def test_run_the_code_is_a_focus_only_a_code_box_may_have():
     deck = assets.deck_js()
     assert "    ['run','Run the code'," in deck
-    assert "    if(f.fx==='run'&&a.k!=='code') return null;" in deck
+    assert "      if(f.fx==='run'&&a.k!=='code') return;" in deck
     # and only a box that runs is given it, or offers it
-    assert "      if(fx==='run'&&!cbExe(a)) return;" in deck
-    assert "      if(pr[0]==='run') b.hidden=!(a&&cbExe(a));" in deck
+    assert "      if(id==='run'&&!cbExe(a)) return;" in deck
+    assert ("        :t.id==='run'&&(!!part||!V.idxs.some(function(i){\n"
+            "          return cbExe(s.annots[i]);}));") in deck
     # painting it runs the code, once an arrival
-    assert "    if(f.fx==='run'){if(a.k==='code') cbShowRun(a);return;}" in deck
+    assert "      if(q.f.fx==='run') cbShowRun(q.a);});" in deck
     src = _part()
     assert "    var at=cur+':'+revealCount;" in src
     assert "    if(cbShowRan.get(a)===at) return;" in src
     html = assets.deck_html()
-    assert 'id="anim-focus-run"' in html and 'id="cb-runclick"' in html
+    assert 'id="cb-runclick"' in html
 
 
 def test_the_output_waits_for_its_click_in_the_show_only():

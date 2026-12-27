@@ -194,15 +194,171 @@ on saved copies and frames that would be blank because no copy exists.
 
 ## Animate a slide
 
-The Animation tab gives objects an entrance effect and a click order. A text
-box can arrive as a whole, by bullet or by sentence; **Highlight** keeps all
-the text visible and emphasises the current step.
+The Animation tab says how each object arrives, on which click, and how it
+leaves. A text box can arrive as a whole, by bullet or by sentence;
+**Highlight** keeps all the text visible and emphasises the current step.
 
-### Movement written as code
+**Preview** plays the slide where it is, as the show will. With something
+selected it plays only the clicks on which that does something, and otherwise
+all of them. Press it again, or the slide, or Esc, to stop.
 
-**Animation > Code animation** moves the selected object by a function you
-write in JavaScript or Python. Pick an example to start from, or write your
-own:
+### How things arrive and leave
+
+Select something and pick an effect in **Add animation**. The arrow at the end
+of the gallery opens all of them: point at one to see it play on the slide,
+press it to use it.
+
+| | Coming in | Going out |
+| --- | --- | --- |
+| Plain | Appear, Fade, Float in, Grow, Fly in | At once, Fade, Float away, Shrink, Fly out |
+| Uncover | Wipe, Draw, Split open, Circle, Clock | Wipe away, Rub out, Close up, Circle, Clock |
+| Lively | Pop, Drop in, Swing in, Spin in, Roll in, Flip, Page turn | Pop, Fall off, Come loose, Spin out, Roll out, Flip, Page turn |
+| Special | Blur in, Flicker on, From dust, Assemble | Blur away, Flicker out, To dust, Shatter |
+| Words and numbers | Typewriter, Decode, Count up | Backspace, Scramble, Count down |
+
+- **Direction** and **Duration** are beside the gallery, for the effects that
+  have them: Fly in from any side or corner, Page turn on any edge.
+- **Draw** draws an arrow, a shape or a chart's lines and writes words out as
+  if by hand. **Count up** runs the numbers in a text box up to what they are.
+- **Disappear** has the object leave on a click. The arrow beside it has how it
+  goes and when: on its own click, some seconds after what is before it, or
+  when something else arrives, which is how one picture replaces another.
+- Going back a click shows the slide as it was, and plays nothing.
+- With your computer set to reduce motion, everything is there, or gone, at
+  once.
+
+They play in the show, the presenter's window, the Story, the scrolling page
+and a Standalone HTML file. A `.pptx` has PowerPoint's own effect for each, with
+its direction and length, and a `.pptx` you import brings its own in the same
+way. PowerPoint has nothing like Draw, Blur in, From dust, Assemble, Decode
+or Count up: those go as the nearest it has, and the export says so.
+
+### Point something out
+
+Select what you are going to talk about and press **Animation > Point out** (it
+is in the right-click menu, in the Animation panel, and in the bar over
+highlighted words). Point at a tile to see it on the slide, press it to use it.
+It comes on a click of its own.
+
+| | |
+| --- | --- |
+| Draw on it | Circle, Underline, Highlight, Box, Arrow, Bracket, Look here, Tick, Wrong, Strike out, Cross out, Scribble out |
+| Light it up, or move in on it | Shine, Glow, Blur the rest, Zoom in, Magnify |
+| Make it move | Pulse, Grow, Wobble, Shake, Jump, Spin, Flip over, Blink, Heartbeat, Jelly, Ta-da, Swing, Toss, Dim |
+
+- **Just a part of it** takes you to the slide to pick one: press a word, a
+  cell, a bar, a symbol of an equation or a line of code, or drag over several.
+  In anything else, drag round what you mean. With words highlighted or cells
+  picked before you press Point out, it is those.
+- **When** is on its own click, with something else, some seconds after what is
+  before it, or from the start. **Stays** is to the end of the slide, until the
+  next click, or for a number of clicks. A mark has a colour and a thickness,
+  and an arrow, a bracket or a tick a side to be on.
+- Press another tile to change it, or **Another** to have one more on the next
+  click. **Play it** shows it again and **Remove** takes it off.
+- A mark is a drawing that is on something. It moves, turns and grows with it,
+  stays on its words while you type round them, and is copied, hidden and
+  deleted with it. Drag it for another place on the same thing, or double-click
+  it for its settings.
+
+They are in the Animation panel's order with everything else, and in the show,
+the presenter's window, the scrolling page and a Standalone HTML file. A PDF
+with a page for each click has a page for each. In a `.pptx` a mark is a
+drawing that wipes in, and a move is PowerPoint's own; a zoom, a glow or a
+larger copy is not, and the export says so.
+
+### Animated drawings
+
+**Insert > Animated drawing** opens a gallery of more than thirty things that
+move by themselves: a circle that draws a wave, Fourier circles, a gas in a
+box, a double pendulum, a sort, samples piling up into a bell curve, a random
+walk, a network that lights up, falling snow, a countdown. Point at one to see
+it play, press it, and it is on the slide.
+
+There it is a picture. Move it, size it, copy it, give it an entrance or a
+motion path. Its pane has what can be changed about it as sliders, and how it
+plays: how many seconds, over and over or a number of times, there and back,
+from when it appears or from a click. **Fill the slide** makes it the slide's
+background.
+
+Each is a few lines of JavaScript or Python, under **Its code**, and any of
+them can be changed or written from nothing:
+
+```python
+from math import pi, sin
+
+turns = 2             # 1 to 4, waves in view
+color = "accent"      # colour, the colour of the wave
+
+def draw(t):
+    # t goes from 0 to 1
+    view(0, 10, -2, 2)
+    xs = [10 * t * i / 100 for i in range(101)]
+    path(xs, [sin(turns * pi * x / 5) for x in xs], line=color, width=4)
+    dot(xs[-1], sin(turns * pi * xs[-1] / 5), size=14, fill=color)
+```
+
+- A line at the start of the code with a comment that says what the value may
+  be is a control in the pane: `# 1 to 4, waves in view` a slider,
+  `# on or off, leave a trail` a tick, `# heart | star, what it draws` a menu,
+  `# colour, the colour of the wave` a colour, `# words, under it` a box to type in.
+- `accent`, `ink`, `page`, `quiet` and the chart colours `c1` to `c6` are the
+  presentation's own, so the drawing changes with its theme and is right on a
+  dark slide. `blue`, `#ff8800` and `mix('blue', 'red', 0.3)` are what they
+  say.
+- `wait(0.5)` has the show stop halfway until the next click. A drawing with
+  three of them takes three clicks, each on the slide's click order.
+- What it can draw with is listed under the code: circles, lines, arrows,
+  paths, areas, text, grids of colour, the axes of a graph, and points in
+  space.
+
+The code runs when you press Run or move a slider, in the sealed-off place
+code boxes run, and what it drew is kept. That is what plays: in the show, the
+presenter's window, the scrolling page and an exported web page, on computers
+with no Python and without running anybody's code. A PDF shows one moment of it
+(**Use this moment as its picture** picks which) or a page for each click. A
+`.pptx` gets a GIF, and **Save as GIF** gives you one for anywhere else.
+
+### Moves
+
+**Animation > Moves** makes what you select bounce, swing, roll, fall or fly
+apart. Select one object or several and pick a move; each one plays in the
+gallery as you look at it.
+
+| For | Moves |
+| --- | --- |
+| going about the slide | Bounce, Roll, Orbit, Figure of eight, Bump about, Random walk |
+| staying on the spot | Pulse, Grow, Wobble, Shake, Jump, Spin, Flip over, Blink, Heartbeat, Jelly, Ta-da, Swing, Toss, Dim |
+| coming in | Drop in, Spring up, Swoop in, Spiral in, Like a leaf |
+| going away | Throw away, Come loose, Lift off, Down the drain |
+| several objects together | Wave, Change places, Shuffle, Line up, Merry-go-round, Planets, Newton's cradle, Dominoes, Come together, Deal them out, Fly apart |
+
+- What can be changed about a move is a slider in the pane: how high, how far,
+  how many times. The line on the slide shows where it will go as you drag.
+  **Play** plays it on the slide, and the slider beside Play stops it at any
+  moment.
+- Under **How it plays** are when it starts, its seconds, how many times, and
+  there and back. With several objects, **Each after the one before** sets
+  them off in turn.
+- **Then another move** adds one on the click after, from where this one leaves
+  the object. **Change** puts another in its place, and **Take it off** leaves
+  the object where it is on the slide.
+- A move that comes in is the object's entrance: the object is not there until
+  its click. One that goes away leaves it off the slide or out of sight.
+- Objects given a move together stay together: select any one of them, and what
+  you change is changed for all of them.
+
+A move is on a click, in the Animation panel's order with everything else. It
+plays in the show, the presenter's window, the scrolling page and a Standalone
+HTML file. In a `.pptx` it plays as it does here, turns, sizes and fades
+too: Pulse, Grow, Spin, Wobble, Blink and Dim are PowerPoint's own emphasis
+effects of that kind, and the rest are there as Custom. PowerPoint's Pulse,
+Grow/Shrink, Spin, Teeter, Blink and Transparency come in as moves in turn.
+
+### A move of your own
+
+Every move is a few lines of JavaScript or Python, under **Its code**. Change
+them, or press **Write your own** in the gallery:
 
 ```python
 from math import exp, pi, sin
@@ -223,44 +379,78 @@ any of:
 | `opacity` | 0 to 1 | 1 |
 
 `o` says what the function may need to know: `o.i` and `o.n` (which of the
-selected objects this is, and how many), `o.x`, `o.y`, `o.w` and `o.h` (its box,
-percent of the slide), `o.time` and `o.dur` (seconds) and `o.aspect` (the
-slide's width over its height).
+objects this is, counted from the left, and how many), `o.x`, `o.y`, `o.w` and
+`o.h` (its box, percent of the slide), `o.all` (every one's box), `o.time` and
+`o.dur` (seconds) and `o.aspect` (the slide's width over its height).
+
+A line at the start with a comment that says what the value may be is a slider
+in the pane, as in a drawing: `high = 25  # 5 to 80, how high`.
 
 Run works the movement out once, in the same sealed-off place code boxes run,
 and keeps it with the object. Presenting plays what was kept, so it needs no
 Python and runs nobody's code, and a random movement is the same every time.
-Run it again after changing the code, or after moving an object whose code
-reads its place. It is on a click and has a duration, a start and a repeat, as
-a motion path does. In a `.pptx` it is a motion path, without its turns, sizes
-and fades.
+Run it again after moving an object whose code reads its place.
 
-### Charts that turn into other charts
+### Turn one thing into another
 
-A chart can have **steps**: on each click it turns into its next one. The bars
-become the points of a line, a category slides to its new place, a number
-counts up, and an axis stretches to its new range. A step can have another
-type, other numbers, another title, other colours or other axis limits.
+On a click, a chart, an equation, a shape or a text box can turn into something
+else. Bars become the points of a line, a symbol goes from one side of an
+equation to the other, a square flows into a star, and words that two sentences
+share go from their old place to their new one.
 
-Select a chart and press **Animation > Chart steps** (or **Chart options**, or
-right-click it). **Add a step**, and everything under the row of steps changes
-that step alone. Press a number to look at a step, or **Play** to see them all;
-taking hold of something on the slide stops it. A step can wait for a click,
-come by itself, or run straight on from the one before it. A step keeps only
-what is different in it, so a number put right in the first chart is right in
-all of them.
+Select one thing and press **Animation > Turn into** (it is in its right-click
+menu and in the Animation panel too), then **Pick a way**. Every way plays on
+the thing you have selected, so you see what you will get before you pick it.
 
-The show, the presenter's window, the Story, the scrolling page and an exported
-web page all play the change. A PDF has the last chart, or every one of them
-with *A page for each click*, and a saved video has the last. PowerPoint cannot
-turn one chart into another: it gets each as a chart of its own, one replacing
-the other on the click, and the export says so.
+| For | Ways |
+| --- | --- |
+| a chart, with your numbers | Grow from nothing, One by one, Highlight each, One series at a time, Put in order, Race, Against the average, What if, Add it up, Side by side, stacked, shares, Change since the start, Into their average, Smooth it out, Fit a line, Then the error bars, Zoom in, Change type |
+| a chart, from a formula | Turn a dial, Waves add up, A bell curve spreads, Correlation, Samples pile up, Random walks, An outbreak |
+| an equation you have | Write it out, Light up each part, Follow each letter, Say what each part is, Put numbers in, Swap the sides, The same to both sides |
+| an equation to start from | Line by line, Solve a quadratic, Multiply out, Pythagoras, A derivative, Euler's identity, One more term, Closer and closer, A fraction without end, Turn a matrix |
+| a shape you have | Other shapes, Grow from nothing, Progress bar, Fill like a pie, Change colour, Count down, Say one thing, then another, Turn it over, Come to the front |
+| a shape, from a formula | More and more sides, Between a square and a circle, Points grow out of it, Blob, Gear, Flower, Snowflake, Flag in the wind |
+| a text box | Say something else, Change the last word, Count up, Fall into place, Rearrange the letters, Decode, Come to the front |
 
-### Chart steps written as code
+- What can be changed about a way is a slider, a list or a colour in the pane,
+  and its steps follow as you drag.
+- **Steps** has a small picture of each step. Press one to see it on the slide,
+  or **Play** to see them all. Taking hold of something on the slide stops it.
+- The step that is lit can go earlier or later, be copied or taken out, start
+  on a click or by itself so many seconds after the one before, and take as
+  long as you say. **All steps like this** gives the others its timing.
+- **Change** puts another way in its place, and **Take the steps off** leaves
+  the thing as it is by itself.
 
-**Write them as code**, in the same row, makes the steps with a function you
-write in JavaScript or Python. Pick an example to start from (Change type,
-Build up, One at a time, Race, Turn a dial, Samples), or write your own:
+You can make the steps by hand, too, or change the ones you picked:
+
+- **A chart, a shape or a text box:** **Add a step** is a step that is the same
+  as the one before it. Change what is on the slide while it is lit, with
+  whatever you would change it with: drag it, turn it, recolour it, write other
+  words, press **Another shape**, or press **Change its look** for a chart's
+  type, numbers, title and axes.
+- **An equation:** its steps are lines of LaTeX, one under another. Press Enter
+  to write the next: it begins as a copy of the line before, picked whole, so
+  type another or press an arrow key and change it. A derivation pasted in
+  becomes a step for each of its lines. **Equation editor** opens the line on
+  the slide in the usual editor.
+
+A step keeps only what is different in it, so a number put right in the first
+chart is right in all of them. **Same place in every step** puts all of them
+where the one on the slide is.
+
+Steps play in the show, the presenter's window, the Story, the scrolling page
+and a Standalone HTML file. A PDF has the last step, or every one of them with
+*A page for each click*, and a saved video has the last. PowerPoint cannot turn
+one thing into another: it gets an object for each step, one replacing the other
+on the click, and the export says so. A starboard and a logbook have no clicks,
+so there each thing is as it arrives.
+
+### Steps written as code
+
+Every way is a few lines of JavaScript or Python, under **Its code**. Change
+them, or press **Write your own** in the gallery. **Write them as code** turns
+steps made by hand into code to go on from.
 
 ```python
 def steps(chart):
@@ -273,10 +463,22 @@ def steps(chart):
 ```
 
 In JavaScript it is `function steps(chart) { return [chart, { type: 'line' }]; }`.
-The list it returns is the charts the chart goes through: how it arrives, and
-then one for each click. A list inside the list plays through on one click, so a
-curve can build up or a value can sweep. A chart says only what is different
-from the one before it, with any of:
+The list it returns is what the thing goes through: how it arrives, and then one
+for each click. A list inside the list plays through on one click, so a curve
+can build up or a value can sweep. The first in the list may be such a run too:
+it plays by itself as the slide comes up. Each says only what is different from
+the one before it.
+
+A line at the start with a comment that says what the value may be is a slider
+in the pane, as in a drawing or a move:
+
+```python
+top = 80         # 10 to 200, the highest value
+kind = "line"    # line | area | bar, turns into
+hue = "warm"     # colour, of the bar that is lit
+```
+
+A chart has any of:
 
 | Key | What it is |
 | --- | --- |
@@ -287,58 +489,22 @@ from the one before it, with any of:
 | `xlog`, `ylog`, `labels` | true or false |
 | `stack` | true, or `"percent"` |
 | `legend` | `"top"`, `"right"`, `"bottom"`, `"left"`, `"inside"` or false |
-| `colors` | a colour, or one for each series by its name |
+| `colors` | a colour, or `{name: colour}`. The name of a series colours all of it, and the name of a category the bar, point or slice there |
 | `hide` | the names of the series not to draw |
+| `trend` | the names of the series with a straight line through them, or true for all |
+| `over` | the names of the series drawn as a line over the bars |
+| `errors` | `{name: numbers}`: how far each error bar reaches, or one number for all of them |
+| `band` | `{name: [lowest, highest]}`: a band behind the line, each a list of numbers |
 | `bins` | how many, on a histogram |
 | `seconds` | how long the change takes |
 | `after` | seconds it waits, to come with no click |
 
 `chart` is the chart as it was before any of this, with the same keys, so
-`chart.y` has its numbers to work from. What the presentation's code boxes have
-made is there by name, and Python can read the data folder. The code is not
-given the variables of a notebook, because Junoview does not run notebooks: a
-chart made from a notebook's table has that table's numbers.
+`chart.y` has its numbers to work from. It has two more that are only to read:
+`chart.yaxis` is what the values are read against now, for a `ylim` that keeps
+the axis still, and `chart.palette` the presentation's colours for charts.
 
-Run works the charts out once, in the same sealed-off place code boxes run, and
-keeps them with the chart. Presenting plays what was kept and runs nobody's
-code. The chart's own numbers are never changed by it, so it can always be run
-again, and the pane says when the numbers or the code have changed since the
-last run. **Remove code** leaves the steps to be changed by hand.
-
-### Equations and shapes that turn into others
-
-An equation can turn into its next line on a click. Each symbol that both lines
-have goes from its old place to its new one, and the others fade out or in, so
-the room can see what was moved and what was cancelled. A shape can turn into
-another shape, go somewhere else, or change its size, its turn, its colours or
-its words, and its outline flows from one to the other.
-
-Select one and press **Animation > Equation steps** or **Shape steps** (or
-right-click it). The pane it opens has the steps:
-
-- An equation's steps are lines of LaTeX, one under another. Press Enter to
-  write the next: it begins as a copy of the line before, picked whole, so type
-  another or press an arrow key and change it. A derivation pasted in becomes a
-  step for each of its lines. **Equation editor** opens the line on the slide in
-  the usual editor.
-- **Add a step** gives a shape a step that is the same as the one before it.
-  Then change the shape on the slide, with whatever you would change it with:
-  drag it, turn it, recolour it, or press **Another shape**. A step keeps only
-  what is different in it, so what you change in the first is changed in the
-  steps that do not say otherwise.
-- **Every step here** puts all of them where the one on the slide is.
-
-They play wherever a chart's steps do. A PDF has the last step, or every one of
-them with *A page for each click*, and a saved video has the last. PowerPoint
-cannot turn one into another: it gets an object for each, one replacing the
-other on the click, and the export says so. A starboard and a logbook have
-no clicks, so there each is the one it arrives as.
-
-### Equation and shape steps written as code
-
-**Write them as code** makes them with a function, as it does a chart's. An
-equation's is given its LaTeX and returns LaTeX. Examples to start from: Line by
-line, Solve, Multiply out, Count up and In colour.
+An equation's function is given its LaTeX and returns LaTeX:
 
 ```python
 def steps(eq):
@@ -359,8 +525,7 @@ The `r` keeps Python's hands off the backslashes; in JavaScript it is
 ``String.raw`...` ``. In Python an equation can also be anything a notebook shows
 as LaTeX, such as one made with SymPy, returned as it is.
 
-A shape's is given the shape and returns what is different in each. Examples:
-Other shapes, With words, More sides, Snowflake and Flower.
+A shape's is given the shape, and a text box's the box:
 
 ```python
 from math import cos, pi, sin
@@ -386,22 +551,32 @@ def steps(shape):
 | `tex` | equation | its LaTeX; LaTeX by itself is `{tex: ...}` |
 | `type` | shape | the name of a shape in the gallery, such as `"circle"`, `"star"` or `"right arrow"` |
 | `points` | shape | an outline of its own: three or more `[x, y]`, from `[0, 0]` at the top left of its box to `[1, 1]`, or a list of such outlines, one inside another for a hole |
-| `fill`, `line` | shape | colours, or `None` or `null` for none |
-| `weight` | shape | its line's, in points |
-| `text` | shape | the words in it |
-| `size`, `color` | equation, shape | the size in points and the colour of the equation, or of the shape's words |
-| `x`, `y`, `w` | equation, shape | percent of the slide |
+| `fill`, `line` | shape, text box | colours, or `None` or `null` for none |
+| `weight` | shape, text box | its line's, in points |
+| `text` | shape, text box | the words in it; for a text box, words by themselves are `{text: ...}` |
+| `size`, `color` | equation, shape, text box | the size in points and the colour, of the equation or of the words |
+| `x`, `y`, `w` | equation, shape, text box | percent of the slide |
 | `h` | shape | percent of the slide |
-| `turn` | equation, shape | degrees, clockwise |
-| `opacity` | equation, shape | 0 to 1 |
-| `seconds` | equation, shape | how long the change takes |
-| `after` | equation, shape | seconds it waits, to come with no click |
+| `turn` | equation, shape, text box | degrees, clockwise |
+| `opacity` | equation, shape, text box | 0 to 1 |
+| `seconds` | equation, shape, text box | how long the change takes |
+| `after` | equation, shape, text box | seconds it waits, to come with no click |
 
-A colour is one CSS knows, or one of the presentation's own: `"accent"`,
-`"warm"`, `"lift"`, `"calm"` or `"quiet"`. Everything else is as it is for a
-chart's code: it runs when you press Run and not when you present, a list inside
-the list plays through on one click, and `eq` or `shape` in the list is the one
-it was before any of this, whole.
+A colour is one CSS knows, or one of the presentation's own, which follow its
+theme: `"accent"`, `"warm"`, `"lift"`, `"calm"`, `"quiet"`, `"ink"`,
+`"heading"`, `"surface"`, `"line"` or `"page"`.
+
+What the presentation's code boxes have made is there by name, and Python can
+read the data folder. The code is not given the variables of a notebook, because
+Junoview does not run notebooks: a chart made from a notebook's table has that
+table's numbers.
+
+Run works the steps out once, in the same sealed-off place code boxes run, and
+keeps them with the thing. Presenting plays what was kept and runs nobody's
+code. The thing itself is never changed by it, so it can always be run again.
+When its numbers or its words have changed since the last run, the pane says so,
+and **Make them anew** runs the code on what is there now. Steps changed by hand
+stay as you left them until you do.
 
 Slide transitions and object builds are used in Present mode. Compatible
 build timing and transitions are also written to `.pptx`; effects without a

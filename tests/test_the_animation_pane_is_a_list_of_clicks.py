@@ -12,7 +12,7 @@ from junoview import assets
 
 
 def test_no_second_effect_chooser_in_the_pane(out):
-    start = out.index("    function fxWord(t){")
+    start = out.index("    function claimName(s,cl){")
     body = out[start:out.index("    /* The only way into the animation pane is View's A"
                                "nimations. The pane's", start)]
     assert "anim-effb" not in body
@@ -25,7 +25,7 @@ def test_no_second_effect_chooser_in_the_pane(out):
 
 
 def test_one_row_per_thing_numbered_by_the_space_bar(out):
-    start = out.index("    function fxWord(t){")
+    start = out.index("    function claimName(s,cl){")
     body = out[start:out.index("    /* The only way into the animation pane is View's A"
                                "nimations. The pane's", start)]
     # the heading is a count, and a row is number + name + effect
@@ -50,8 +50,9 @@ def test_one_row_per_thing_numbered_by_the_space_bar(out):
     # onto it
     assert "        sr.className='anim-step anim-off cur';" in body
     assert "        var acts=[['Appear',function(){setType('appear');}]];" in body
-    assert ("        if(sa.k==='text') acts.push(['By bullet',"
-            "function(){setBy('para');}]);") in body
+    assert ("        if(sa.k==='text'&&!isMaths(sa))\n"
+            "          acts.push(['By bullet',function(){setBy('para');}]);"
+            ) in body
     # the mover buttons are words, never a bare arrow
     assert "          ['\\u2191 Earlier','One step earlier',function(){" in body
     assert "          ['\\u2193 Later','One step later',function(){" in body
@@ -61,7 +62,7 @@ def test_one_row_per_thing_numbered_by_the_space_bar(out):
 
 
 def test_a_flip_books_pages_are_rows_with_their_own_click(out):
-    start = out.index("    function fxWord(t){")
+    start = out.index("    function claimName(s,cl){")
     body = out[start:out.index("    /* The only way into the animation pane is View's A"
                                "nimations. The pane's", start)]
     assert "      function stepperRows(ps){" in body

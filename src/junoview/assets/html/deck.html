@@ -1437,8 +1437,8 @@
                galSync, which the selection already calls. -->
           <!-- Add animation, in the row. This gallery and the Build order
                buttons are always there; Timing and Disappear appear once
-               the thing has an animation; Focus and Motion are in the
-               Animation panel's Configure tab; Slide transition is on the
+               the thing has an animation; Motion is in the Animation
+               panel's Configure tab; Slide transition is on the
                Present tab; Whole slide is a single button. With room to
                spare the gallery is tiles, one click from nothing to an
                entrance. -->
@@ -1453,10 +1453,43 @@
                   <button class="strip-next" type="button" id="anim-strip-next"
                     title="Next row" aria-label="Next row">&#9660;</button>
                   <button class="strip-more" type="button" id="anim-strip-more"
-                    aria-expanded="false" title="Show all"
-                    aria-label="Show every effect">&#9662;</button></span></span>
+                    aria-expanded="false" title="Show all: point at one to see
+ it on the slide" aria-label="Show every effect">&#9662;</button></span></span>
+              <!-- which way it comes and how long it takes, for the effects
+                   that have a choice, as beside the slide transitions -->
+              <span class="tm-sec" id="fx-opts" role="group"
+                aria-label="Direction and duration" hidden>
+                <span class="sh-drop rbn-cell" id="fx-dirwrap" hidden>
+                  <button class="dbtn rbn-sm" id="fx-dir" type="button"
+                    aria-haspopup="true" aria-expanded="false"
+                    ><span class="fx-dirico"><i data-ic="down"></i></span>
+                    Direction &#9662;</button>
+                </span>
+                <span class="rbn-cell rbn-seg" id="fx-durcell"
+                  role="group" aria-label="Duration">
+                  <span class="cell-lab">Duration</span>
+                  <input class="trans-dur" id="fx-dur" type="number"
+                    min="0.1" max="10" step="0.1"
+                    aria-label="Duration in seconds">
+                  <span class="cell-unit">s</span>
+                </span>
+              </span>
             </span>
             <span class="rbn-lab" id="anim-strip-lab">Add animation</span>
+          </span>
+          <!-- What makes one thing the point of a click: a mark drawn on it,
+               a light or a zoom, or a move where it stands. All of them,
+               and what they are on, are in one pop-up. -->
+          <span class="rbn-grp rbn-point" data-tab="animation"
+            data-fold-ic="pointout">
+            <span class="rbn-row">
+              <button class="fx-tile big-tile rbn-tall" id="anim-point" disabled
+                aria-haspopup="true" aria-expanded="false" aria-pressed="false"
+                title="Select something on the slide first"
+                ><i data-ic="pointout"></i><span>Point out &#9662;</span><span
+                  class="rbn-foldval" id="anim-point-say" hidden></span></button>
+            </span>
+            <span class="rbn-lab">Emphasis</span>
           </span>
           <!-- Everything on the slide, in one press: three actions about
                the whole slide, giving the effect Fade or what each thing
@@ -1490,19 +1523,19 @@
                   class="rbn-foldval" id="anim-out-say" hidden
                   title="Disappears on a click"></span></button>
                 <button class="dbtn rbn-sm tx-caret" id="anim-out-caret"
-                  aria-label="When it goes" aria-haspopup="true"
+                  aria-label="How and when it leaves" aria-haspopup="true"
                   aria-expanded="false"
-                  title="When it goes: on its own click, or as another object
- arrives">&#9662;</button>
-                <div class="sh-menu" id="anim-out-menu" hidden></div>
+                  title="How it leaves, and when: on its own click, by itself,
+ or as another object arrives">&#9662;</button>
               </span>
             </span>
             <span class="rbn-lab">Exit</span>
           </span>
-          <!-- Motion paths. The tile opens every kind, drawn, and the paths
-               the selected object has; the numbers of the path being looked
-               at are beside it once there is one, and the rest in the
-               Animation panel (48f-motion-path-edit.js). -->
+          <!-- Motion paths and moves. The first tile opens every kind of
+               path, drawn, and what the selected object has; the second the
+               Moves pane (48g3-moves-pane.js). The numbers of the one being
+               looked at are beside them once there is one, and the rest in
+               the Animation panel (48f-motion-path-edit.js). -->
           <span class="rbn-grp rbn-mop" id="anim-mop-group"
             data-tab="animation" data-fold-ic="motionpath">
             <span class="rbn-row">
@@ -1511,20 +1544,24 @@
                 aria-pressed="false" title="Select something on the slide
  first"><i data-ic="motionpath"></i><span>Motion path &#9662;</span><span
                 class="rbn-foldval" id="anim-mop-say" hidden></span></button>
+              <button class="fx-tile big-tile rbn-tall" id="anim-code" disabled
+                type="button" aria-pressed="false"
+                title="Select something on the slide first"
+                ><i data-ic="moves"></i><span>Moves</span><span
+                class="rbn-foldval" id="anim-code-say" hidden></span></button>
               <span class="rbn-cell rbn-seg" id="anim-mop-durcell" hidden>
                 <span class="cell-lab">Duration</span>
                 <input class="trans-dur" id="anim-mop-dur" type="number"
-                  min="0.1" max="60" step="0.1" aria-label="Seconds along the
- path"
-                  title="Seconds to go along the path once">
+                  min="0.1" max="60" step="0.1" aria-label="Seconds it takes"
+                  title="Seconds to go once">
                 <span class="cell-unit">s</span>
               </span>
               <span class="rbn-cell" id="anim-mop-startcell" hidden>
-                <span class="fmt-szwrap mop-sel" title="When it starts along
- the path: on its own click, with the one before, or by itself"><span
+                <span class="fmt-szwrap mop-sel" title="When it goes: on its
+ own click, with the one before, or by itself"><span
                   class="cell-lab">Start</span>
                   <select class="fp-tiesel" id="anim-mop-start"
-                    aria-label="When it starts along the path">
+                    aria-label="When it goes">
                     <option value="click">On click</option>
                     <option value="with">With previous</option>
                     <option value="after">After previous</option>
@@ -1539,86 +1576,45 @@
                 <span class="cell-unit">s</span>
               </span>
               <span class="rbn-cell" id="anim-mop-repcell" hidden>
-                <span class="fmt-szwrap mop-sel" title="How many times it goes
- along the path"><span class="cell-lab">Repeat</span>
+                <span class="fmt-szwrap mop-sel" title="How many times it
+ goes"><span class="cell-lab">Repeat</span>
                   <select class="fp-tiesel" id="anim-mop-rep"
                     aria-label="How many times"></select></span>
               </span>
               <span class="rbn-cell" id="anim-mop-backcell" hidden>
                 <button class="dbtn rbn-sm" id="anim-mop-back" type="button"
                   aria-pressed="false"
-                  title="It goes along the path and comes back"
+                  title="It goes, and then comes back the same way"
                   ><i data-ic="swap"></i> Back and forth</button>
               </span>
             </span>
-            <span class="rbn-lab">Motion path</span>
+            <span class="rbn-lab">Motion</span>
           </span>
-          <!-- how it moves, written in JavaScript or Python: opens the pane
-               (48g-code-motion.js) -->
-          <span class="rbn-grp rbn-cdm" id="anim-code-group" data-tab="animation"
-            data-fold-ic="code">
-            <span class="rbn-row">
-              <button class="fx-tile big-tile rbn-tall" id="anim-code" disabled
-                type="button" aria-pressed="false"
-                title="Select something on the slide first"
-                ><i data-ic="code"></i><span>Code animation</span></button>
-            </span>
-            <span class="rbn-lab">Code</span>
-          </span>
-          <!-- what a chart, an equation or a shape turns into, a click at a
-               time: opens the Chart pane, or the Steps pane. There while one
-               of them is selected, and named for it (47c-chart-steps.js) -->
+          <!-- what a chart, an equation, a shape or a text box turns into,
+               a click at a time: opens the Chart pane, or the Steps pane
+               (47c-chart-steps.js) -->
           <span class="rbn-grp rbn-chs" id="anim-steps-group"
-            data-tab="animation" data-fold-ic="plots">
+            data-tab="animation" data-fold-ic="steps">
             <span class="rbn-row">
-              <button class="fx-tile big-tile rbn-tall" id="anim-steps" hidden
-                type="button" aria-pressed="false" title="On a click, this chart turns into another:
- another type, other numbers or colours"
-                ><i data-ic="plots"></i><span>Chart steps</span></button>
+              <button class="fx-tile big-tile rbn-tall" id="anim-steps"
+                type="button" aria-pressed="false" disabled title="Select a
+ chart, an equation, a shape or a text box. On a click it turns into another"
+                ><i data-ic="steps"></i><span>Turn into</span></button>
             </span>
             <span class="rbn-lab">Steps</span>
           </span>
-          <!-- Focus, on its click. A thing already on the slide gets a click
-               on which it is the point; the click is its own at the end, or
-               the one something else arrives on (the Configure panel). -->
-          <!-- In the Animation panel only. data-tab="panel" is no tab, so
-               the group never shows on the ribbon; its controls stay in the
-               page for ribbon layouts that place them. The Configure tab's
-               Focus section is the way in. -->
-          <span class="rbn-grp rbn-focus rbn-compact" data-tab="panel"
-            data-fold-ic="expand">
+          <!-- a drawing that moves by itself, picked from the gallery
+               (48n-film-pick.js); the same as Insert > Animated drawing -->
+          <span class="rbn-grp rbn-film" id="anim-film-group"
+            data-tab="animation" data-fold-ic="drawing">
             <span class="rbn-row">
-              <span class="rbn-tall strip-frame" id="anim-focus">
-                <span class="fx-strip trans-strip" id="anim-focus-strip"
-                  role="group" aria-label="Focus on it, on a click">
-                <button class="fx-tile" id="anim-focus-none"
-                  aria-pressed="false" disabled
-                  title="No focus effect"
-                  ><i data-ic="none"></i><span>None</span></button>
-                <button class="fx-tile" id="anim-focus-spot"
-                  aria-pressed="false" disabled
-                  title="On its click everything else dims and this stays
- sharp"
-                  ><i data-ic="eye"></i><span>Blur the rest</span></button>
-                <button class="fx-tile" id="anim-focus-zoom"
-                  aria-pressed="false" disabled
-                  title="On its click the page zooms in on this"
-                  ><i data-ic="expand"></i><span>Zoom in</span></button>
-                <button class="fx-tile" id="anim-focus-lens"
-                  aria-pressed="false" disabled
-                  title="On its click a larger copy floats over the slide"
-                  ><i data-ic="find"></i><span>Magnify</span></button>
-                <!-- a code box's own: on its click the code runs and its
-                     output appears; shown for a code box only -->
-                <button class="fx-tile" id="anim-focus-run"
-                  aria-pressed="false" disabled hidden
-                  title="On its click the code runs and its output appears under it"
-                  ><i data-ic="play"></i><span>Run the code</span></button>
-                </span>
-              </span>
+              <button class="fx-tile big-tile rbn-tall" id="anim-film"
+                type="button" aria-haspopup="dialog"
+                title="Add a drawing that moves: a wave, an orbit, a
+ simulation, a graph that draws itself. Pick one and change it"
+                ><i data-ic="drawing"></i><span>Animated drawing</span></button>
             </span>
-            <span class="rbn-lab">Focus <span class="rbn-foldval"
-              id="anim-focus-say" hidden></span></span>
+            <span class="rbn-lab">Drawings</span>
           </span>
           <!-- A flip book's pages are already animation. Every figure after
                the first is a click in the show (flipPlan puts them in one
@@ -1791,7 +1787,7 @@
                 <button class="dbtn rbn-sm" id="anim-flip-rise"
                   aria-pressed="false"
                   title="Each figure floats up into
- place"><i data-ic="rise"></i> Float up</button>
+ place"><i data-ic="rise"></i> Float in</button>
                 <button class="dbtn rbn-sm" id="anim-flip-zoom"
                   aria-pressed="false"
                   title="Each figure grows into
@@ -1910,7 +1906,7 @@
           <span class="rbn-grp rbn-order rbn-nofold" data-tab="animation" data-fold-ic="play">
             <span class="rbn-row">
               <button class="dbtn rbn-sm" id="anim-preview" disabled
-                title="Preview the selected objects' entrance, motion and focus"
+                title="Play what the selected objects do, or the whole slide when nothing is selected"
                 ><i data-ic="play"></i> Preview</button>
               <button class="dbtn rbn-sm" id="anim-seq" aria-pressed="false"
                 title="Click objects in the order they should appear"
@@ -1965,7 +1961,7 @@
               </span>
               <span class="rbn-cell" id="anim-delaycell">
                 <span class="fmt-szwrap anim-delaywrap" id="anim-delaywrap"
-                  title="Seconds after the previous animation, in tenths"><span class="cell-lab">Delay</span>
+                  title="Seconds after the previous animation, in tenths"><span class="cell-lab">Wait</span>
                   <input class="fmt-num" id="anim-delay" type="number"
                     min="0.1" max="60" step="0.1" value="1"
                     aria-label="Seconds after the previous animation">
@@ -2135,6 +2131,13 @@
               <button class="fx-tile big-tile rbn-tall" id="et-media"
                 title="Add a video or audio clip from your computer"
                 ><i data-ic="film"></i><span>Video / audio</span></button>
+              <!-- a drawing that moves, picked from the gallery and changed
+                   with sliders or in its code (48n-film-pick.js) -->
+              <button class="fx-tile big-tile rbn-tall" id="et-film"
+                aria-haspopup="dialog"
+                title="Add a drawing that moves: a wave, an orbit, a
+ simulation, a graph that draws itself. Pick one and change it"
+                ><i data-ic="drawing"></i><span>Animated drawing</span></button>
               <!-- a live web page, by address. Sandboxed; live in the show
                    and in an exported page. -->
               <button class="fx-tile big-tile rbn-tall" id="et-web"
@@ -4899,6 +4902,12 @@
                 title="Change the Mermaid text this diagram is drawn from
  (double-click the diagram)"
                 ><i data-ic="diagram"></i> Edit diagram</button>
+              <!-- an animated drawing's sliders and code -->
+              <button class="dbtn etm" id="fmt-film" hidden
+                aria-pressed="false" aria-controls="flmpane"
+                title="Play this drawing, and change it with sliders or in
+ its code (or double-click it)"
+                ><i data-ic="drawing"></i> Edit drawing</button>
               <button class="dbtn etm" id="fmt-imgrefresh" hidden
                 title="Re-read this picture from its file or address"
                 ><i data-ic="reload"></i> Refresh from file</button>
@@ -5667,10 +5676,22 @@
           <button class="dbtn dc-icon" id="chartpane-close"
             aria-label="Close"
             title="Close"><i data-ic="exit"></i></button></div>
+        <div class="anim-tabs" id="chartpane-tabs" role="tablist"
+          aria-label="Chart pane">
+          <button class="anim-tab" id="chartpane-tab-look" type="button"
+            role="tab" aria-selected="true" aria-controls="chartpane-body"
+            title="Its type, numbers, title, axes and colours"
+            ><i data-ic="style"></i> Look</button>
+          <button class="anim-tab" id="chartpane-tab-steps" type="button"
+            role="tab" aria-selected="false" aria-controls="chartpane-body"
+            title="What it turns into, a click at a time"
+            ><i data-ic="steps"></i> Steps</button>
+        </div>
         <div class="selpane-list" id="chartpane-body"></div>
       </aside>
-      <!-- an equation's and a shape's steps (47h-steps-pane.js) -->
-      <aside class="selpane chartpane" id="stppane" hidden
+      <!-- the steps of an equation, a shape and a text box
+           (47h-steps-pane.js) -->
+      <aside class="selpane chartpane own-w" id="stppane" hidden
         aria-label="Steps">
         <div class="selpane-h"><span>Steps</span>
           <button class="dbtn dc-icon" id="stppane-close"
@@ -5859,13 +5880,23 @@
             title="Close"><i data-ic="exit"></i></button></div>
         <div class="selpane-list" id="valpane-body"></div>
       </aside>
-      <!-- how an object moves, written as code (48g-code-motion.js) -->
-      <aside class="selpane scrpane" id="cdmpane" hidden
-        aria-label="Code animation">
-        <div class="selpane-h"><span>Code animation</span>
+      <!-- how an object moves: the moves to pick from, their sliders and
+           their code (48g3-moves-pane.js) -->
+      <aside class="selpane scrpane own-w" id="cdmpane" hidden
+        aria-label="Moves">
+        <div class="selpane-h"><span>Moves</span>
           <button class="dbtn dc-icon" id="cdmpane-close" aria-label="Close"
             title="Close"><i data-ic="exit"></i></button></div>
         <div class="selpane-list scr-body" id="cdmpane-body"></div>
+      </aside>
+      <!-- an animated drawing: played, changed, written
+           (48o-film-pane.js) -->
+      <aside class="selpane scrpane own-w" id="flmpane" hidden
+        aria-label="Animated drawing">
+        <div class="selpane-h"><span>Animated drawing</span>
+          <button class="dbtn dc-icon" id="flmpane-close" aria-label="Close"
+            title="Close"><i data-ic="exit"></i></button></div>
+        <div class="selpane-list scr-body" id="flmpane-body"></div>
       </aside>
       <!-- The scripts pane: the presentation's .py, .js and .R files. A
            list with Run at start, the selected file's editor (full screen
@@ -6690,6 +6721,12 @@
   <span class="deck-spring"></span>
   <button class="dbtn primary" id="mop-done" title="Enter">Done</button>
   <button class="dbtn" id="mop-cancel" title="Esc">Cancel</button>
+</div>
+<!-- while a part of something is picked, for Point out -->
+<div class="pickbar matchbar" id="ptobar" hidden>
+  <span><i data-ic="pointout"></i> <span id="pto-what"></span></span>
+  <span class="deck-spring"></span>
+  <button class="dbtn" id="pto-cancel" title="Esc">Cancel</button>
 </div>
 <div class="pickbar" id="pickbar" hidden>
   <span id="pick-what"><i data-ic="pin"></i> Click a card to place it</span>

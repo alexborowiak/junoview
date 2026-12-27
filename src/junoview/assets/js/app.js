@@ -326,8 +326,9 @@
        list, shown only while the editor is. */
     /* #welcome-newfolder (a new folder) and #welcome-folders (the folders'
        rows, and the files' folder badges) */
-    var DOORS='#deck,#matchbar,#mopbar,#pickbar,#eq-dlg,#md-dlg,#aa-dlg,#ar-dlg,'
-      +'#ss-dlg,#ms-dlg,#ts-dlg,#dgm-dlg,#anr-dlg,#find-pop,#color-pop,'
+    var DOORS='#deck,#matchbar,#mopbar,#ptobar,#pickbar,#eq-dlg,#md-dlg,'
+      +'#aa-dlg,#ar-dlg,#ss-dlg,#ms-dlg,#ts-dlg,#dgm-dlg,#anr-dlg,'
+      +'#find-pop,#color-pop,'
       +'#presentation-hub,#app-file-menu .dc-mi[data-for],'
       +'#ot-open,#ab-collect,.cell-collect,.plot-trace-btn,.var-trace,'
       +'#ot-home,'

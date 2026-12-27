@@ -55,12 +55,26 @@
       +'plot insert chart turn table into chart scatter horizontal bar '
       +'stacked area histogram distribution box plot box and whisker '
       +'boxplot doughnut donut waterfall bridge',
-    'anim-code':'code animation programmed script javascript js python '
-      +'orbit pendulum spring spiral custom movement',
+    'anim-code':'moves movement motion bounce swing pendulum roll orbit '
+      +'pulse grow shrink wobble spin rotate flip blink flash jelly ta-da '
+      +'dim emphasis emphasise '
+      +'spiral spring drop fall leaf throw rocket shake heartbeat wave '
+      +'shuffle swap domino newton cradle explode fly apart deal gravity '
+      +'physics random walk code animation programmed script javascript js '
+      +'python custom',
+    'anim-point':'point out emphasis emphasise highlight highlighter '
+      +'circle ring underline box round arrow bracket tick cross out strike '
+      +'scribble mark draw on annotate zoom in magnify magnifying glass '
+      +'spotlight blur the rest focus glow shine pulse grow wobble shake '
+      +'jump spin blink draw attention words cell part',
     'anim-steps':'steps morph transform magic move turn into another '
-      +'chart steps one chart into another build up race animate chart '
-      +'equation steps derivation line by line algebra maths animate '
-      +'equation shape steps one shape into another animate shape',
+      +'chart steps one chart into another build up race sort grow animate '
+      +'chart bell curve equation steps derivation line by line solve '
+      +'algebra maths animate equation shape steps one shape into another '
+      +'animate shape progress bar countdown count up scramble decode words '
+      +'text',
+    'anim-mop':'motion path move along a path line curve arc circle loop '
+      +'fly draw a path custom path',
     'fmt-chart':'chart type change kind legend position axis limits minimum '
       +'maximum least most log axis bins hole',
     'dc-diagram':'smartart diagram process cycle list hierarchy org chart '
@@ -70,11 +84,16 @@
       +'steps step through code dim lines spotlight lines',
     'anim-walk':'code walkthrough line by line highlight lines steps',
     'fmt-mmd':'edit mermaid text diagram source flowchart',
+    'et-film':'animated drawing animation simulation physics maths wave '
+      +'pendulum fourier orbit globe planet 3d surface particles fireworks '
+      +'moving picture gif manim p5 processing sketch',
+    'anim-film':'animated drawing animation simulation physics maths wave '
+      +'moving picture gif manim',
+    'fmt-film':'edit animated drawing sliders code play speed loop',
     'dc-html':'html box embed iframe custom html web code widget snippet '
       +'css render html markup',
-    /* Focus and Motion are in the animation panel, so their words find
-       it */
-    'vw-anim':'animation pane animations list focus blur zoom magnify '
+    /* Motion is in the animation panel, so its words find it */
+    'vw-anim':'animation pane animations list '
       +'motion movement wobble float pulse spin sway shake',
     'anim-rule':'animation rule apply animations to all slides every slide '
       +'selected slides same animation default animation animate slides '
@@ -356,9 +375,10 @@
     ['Refresh from its table','refresh chart table update linked chart',
       'Select a chart made from a table first'],
     ['Edit numbers','chart data numbers edit','Select a chart first'],
-    ['Turn into another chart on a click','chart steps morph transform '
-      +'magic move build up race one chart into another','Select a chart first',
-      /^(turn into another chart|its steps)/],
+    ['Turn into something else on a click','steps morph transform magic '
+      +'move chart equation shape words build up race one into another',
+      'Select a chart, an equation, a shape or a text box first',
+      /^(turn into (another|other) |its steps)/],
     ['Chart type','change chart type kind bar line area pie doughnut '
       +'histogram box plot waterfall','Select a chart first'],
     ['Disappear on a click','exit disappear hide go away leave',
@@ -385,8 +405,7 @@
   var CMD_NEED_BY_ID={'fmt-captie':'Select a picture and a text box first',
     'fmt-capnum':'Select a caption first','fmt-capuntie':'Select a caption first',
     'fmt-capref':'Select a text box first','fmt-pin':'Select one object first'};
-  var CMD_NEED_GRPS='.rbn-anim,.rbn-exit,.rbn-mop,.rbn-focus,.rbn-motion,'
-    +'.rbn-timing';
+  var CMD_NEED_GRPS='.rbn-anim,.rbn-point,.rbn-exit,.rbn-mop,.rbn-motion,.rbn-timing';
   /* the kind a hidden ribbon control is for, from showFmt's own table */
   function cmdNeedOf(b){
     if(typeof FMT_KINDS==='undefined') return '';

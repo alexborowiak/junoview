@@ -159,13 +159,14 @@ def test_every_kind_is_drawn_by_what_it_is_handed():
 
 def test_the_exported_page_carries_the_drawing_and_how_each_slide_arrives():
     exp = lift_fn(DECK, "exportDeckHtml")
-    assert "+String(transDraw)+" in exp
+    assert "String(transDraw)," in exp
     assert "</" not in lift_fn(DECK, "transDraw")
     fr = lift_fn(DECK, "printFrames")
     assert "page.setAttribute('data-jv-t',k+' '+transDurMs(ent.i));" in fr
     pl = lift_fn(DECK, "htmlPlayer")
     assert pl.startswith("function htmlPlayer(W,IMGS,NARR,LOOP,DRAW,XFER,MOVE,"
-                         "MORPH,TWEEN,ITEM,\n      ITWEEN){")
+                         "MORPH,TWEEN,ITEM,\n      ITWEEN,FILMS,KIT,SHOW,"
+                         "FRAME,FINISH,FX,GO,WAS){")
     assert "prefers-reduced-motion: reduce" in pl
     assert "ending=DRAW(sheet,now,kind,ms," in pl
 

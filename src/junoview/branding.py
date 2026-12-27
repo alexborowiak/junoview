@@ -47,6 +47,56 @@ _ICON_PATHS = {
             '1v6.8a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1Z"/>',
     "reload": '<path d="M13.4 8a5.4 5.4 0 1 1-1.6-3.8"/>'
               '<path d="M13.6 2.2v3.1h-3.1"/>',
+    # ways in and out: each a sketch of what it does
+    "splitopen": '<rect x="2" y="3.4" width="12" height="9.2" rx="1"/>'
+                 '<path d="M6.4 3.4v9.2M9.6 3.4v9.2"/>'
+                 '<path d="M4.9 8H3.6M11.1 8h1.3"/>',
+    "iris": '<rect x="2" y="3" width="12" height="10" rx="1"/>'
+            '<circle cx="8" cy="8" r="2.9"/>',
+    "clockwipe": '<circle cx="8" cy="8" r="5.8"/>'
+                 '<path d="M8 2.2V8l4.1 4.1A5.8 5.8 0 0 0 8 2.2Z" '
+                 'fill="currentColor" fill-opacity=".45"/>',
+    "drawon": '<path d="M2 11.6c1.4-5 3-5 3.6-2s2 2.6 2.8.2"/>'
+              '<path d="m8.6 9.6.5-2.4 4.1-4.1 1.8 1.8-4.1 4.1z"/>',
+    "popin": '<rect x="5" y="5" width="6" height="6" rx="1"/>'
+             '<path d="M8 1.6v1.6M8 12.8v1.6M1.6 8h1.6M12.8 8h1.6"/>'
+             '<path d="m3.5 3.5 1 1M11.5 11.5l1 1M12.5 3.5l-1 1'
+             'M4.5 11.5l-1 1"/>',
+    "dropin": '<path d="M2 13.6h12"/>'
+              '<rect x="4.6" y="7.2" width="6.8" height="4.6" rx=".9"/>'
+              '<path d="M8 1.8v3.6M6.4 3.9 8 5.5l1.6-1.6"/>',
+    "hang": '<circle cx="8" cy="2.6" r=".9"/>'
+            '<path d="M8 3.5 3.4 6.4M8 3.5l3.9 3.8"/>'
+            '<path d="m3.2 6.2 9 .9-.6 5.4-9-.9z"/>',
+    "spinin": '<path d="M13.6 8A5.6 5.6 0 1 1 11.4 3.6"/>'
+              '<path d="M11.9 1.4v2.6H9.3"/>'
+              '<rect x="6" y="6" width="4" height="4" rx=".7"/>',
+    "rollin": '<path d="M1.8 13.6h12.4"/><circle cx="10" cy="9.2" r="3.4"/>'
+              '<path d="M10 9.2V5.8M1.8 7h2.8M1.8 10h2"/>',
+    "flipover": '<path d="M8 1.8v12.4" stroke-dasharray="1.8 1.6"/>'
+                '<path d="M6 4 2.2 5.4v5.2L6 12z"/>'
+                '<path d="m10 4 3.8 1.4v5.2L10 12z" fill="currentColor" '
+                'fill-opacity=".45"/>',
+    "blurin": '<rect x="5.4" y="5.4" width="5.2" height="5.2" rx="1"/>'
+              '<rect x="2" y="2" width="12" height="12" rx="2.4" '
+              'stroke-dasharray="1.2 2.1"/>',
+    "neon": '<path d="M5.6 12.4V6.2a2.4 2.4 0 0 1 4.8 0v6.2"/>'
+            '<path d="M4.4 12.4h2.4M9.2 12.4h2.4"/>'
+            '<path d="M8 1v1.2M2.9 3l.9.9M13.1 3l-.9.9M1.8 7.4H3'
+            'M13 7.4h1.2"/>',
+    "dust": '<path d="M2 3.4h4.6v9.2H2z"/>'
+            '<path d="M8.6 4.6h.9M9 8h1M8.6 11.4h.9M11.2 3.6h.6M11.6 6.4h.6'
+            'M11.4 9.8h.6M13.6 5h.4M13.8 8.4h.4M13.4 11.6h.4"/>',
+    "shatter": '<path d="M2.4 2.4h6L6.6 6.6 2.4 8.2z"/>'
+               '<path d="M10.6 2.8h3v4.4L9 6.6z"/>'
+               '<path d="m2.6 10.4 4.6-1.8.8 4.8H3.4z"/>'
+               '<path d="m9.6 8.8 4 .8-1.4 4h-1.8z"/>',
+    "scramble": '<path d="M1.8 12 4.2 5.4 6.6 12M2.7 9.8h3"/>'
+                '<path d="M9.2 6.2h5M9.2 9h5M10.7 4.6 9.9 10.8'
+                'M13.5 4.6l-.8 6.2"/>',
+    "countup": '<path d="m2 6.2 1.6-1.4V12M2 12h3.2"/>'
+               '<path d="M7 6.4c.2-2 3.2-2 3.2 0C10.2 8 7 9.6 7 12h3.4"/>'
+               '<path d="M13.4 12V4.6M11.9 6.1l1.5-1.5 1.5 1.5"/>',
     # three more entrances and three loops
     "flyin": '<path d="M1.8 8h8.4"/><path d="M7.2 5l3 3-3 3"/>'
              '<path d="M12.2 3.4h2v9.2h-2"/>',
@@ -73,6 +123,9 @@ _ICON_PATHS = {
     "flicker": '<circle cx="8" cy="8" r="2.4"/><path d="M8 1.8v2.2"/>'
                '<path d="M12.4 8h1.8"/><path d="M4.8 4.8l1.5 1.5"/>'
                '<path d="M8 12v2.2"/>',
+    # an animated drawing: a point on its way along a curve
+    "drawing": '<path d="M1.6 11.4c1.9-8.4 4.4-8 6.4-3.4s4.5 5 6.4-3.4"/>'
+               '<circle cx="8" cy="8" r="1.9" fill="currentColor"/>',
     # the animation story: three frames of a strip
     "story": '<path d="M1.6 4.2h3.6v7.6H1.6z"/><path d="M6.2 4.2h3.6v7.6H6.2z"/>'
              '<path d="M10.8 4.2h3.6v7.6h-3.6z"/>',
@@ -228,6 +281,27 @@ _ICON_PATHS = {
     "motionpath": '<circle cx="3.4" cy="12.2" r="1.8"/>'
                   '<path d="M4.3 9.8C5.2 5.4 8.6 3.7 12.6 5.2"/>'
                   '<path d="M10.5 2.6l2.9 2.8-3.4 2.1"/>',
+    # a ball that bounces: the moves to pick from
+    "moves": '<circle cx="12" cy="5" r="2"/>'
+             '<path d="M2.2 13.2C2.6 8 5.2 8 5.8 13.2 6.3 9.6 8 8.2 9.4 7"/>'
+             '<path d="M2.2 13.6h11.6"/>',
+    # a ring drawn round a word: Point out
+    "pointout": '<path d="M5.2 8h5.4" stroke-width="2"/>'
+                '<path d="M12.4 4.7C10.2 2.8 5 2.9 2.9 5.2.8 7.6 2 11.3 6 12.3'
+                'c4.2 1 8.6-1.1 8.3-4.4-.2-2.3-2.4-3.9-5.2-4.3"/>',
+    # off the ground and down again
+    "jump": '<circle cx="8" cy="4.6" r="2.6"/><path d="M3 13.4h10"/>'
+            '<path d="M6 9.4v1.6M10 9.4v1.6M8 9.8v1.8"/>',
+    # thrown up, over and over
+    "toss": '<rect x="6.2" y="2.2" width="5" height="5" rx=".8" '
+            'transform="rotate(24 8.7 4.7)"/>'
+            '<path d="M3 13.6c.2-3 .9-5.2 2.2-6.9M13 13.6c0-1.8-.2-3.3-.7-4.6"'
+            '/>',
+    # one thing turning into another
+    "steps": '<circle cx="3.9" cy="5.2" r="2.3"/>'
+             '<rect x="9.4" y="8.4" width="4.8" height="4.8" rx=".8"/>'
+             '<path d="M8 3.4h2.4a1.6 1.6 0 0 1 1.6 1.6v1"/>'
+             '<path d="M10.6 4.9 12 6.3l1.4-1.4"/>',
     # a shape's yellow handle, dragged
     "adjust": '<path d="M2.4 13.4V8A4 4 0 0 1 6.4 4h7.2v9.4z"/>'
               '<circle cx="6.4" cy="4" r="1.9" fill="currentColor"/>',
@@ -374,6 +448,15 @@ _ICON_PATHS = {
               '<path d="m6.2 5.4 4.4 4.4"/><path d="M8.6 13.4H14"/>',
     # a highlighter's chisel tip over the band it lays down, and the tick
     # that puts a tool down
+    # what a click can do to one thing: it lights up, a band goes across it
+    "glow": '<circle cx="8" cy="8" r="2.7" fill="currentColor" '
+            'fill-opacity=".45"/>'
+            '<path d="M8 1.6v1.8M8 12.6v1.8M1.6 8h1.8M12.6 8h1.8'
+            'M3.5 3.5l1.2 1.2M11.3 11.3l1.2 1.2M12.5 3.5l-1.2 1.2'
+            'M4.7 11.3l-1.2 1.2"/>',
+    "shine": '<rect x="2" y="3" width="12" height="10" rx="1.2"/>'
+             '<path d="M4.6 13 9 3h2.8L7.4 13z" fill="currentColor" '
+             'fill-opacity=".45"/>',
     "highlighter": '<path d="m5.4 9.4 5.4-5.4 2.2 2.2-5.4 5.4Z"/>'
                    '<path d="m5.4 9.4-1.6 2.8 1.2 1.2 2.8-1.6"/>'
                    '<path d="M2 14h12" stroke-width="2.2" opacity=".5"/>',

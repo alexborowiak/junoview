@@ -147,7 +147,8 @@ SLIDE = {"annots": [
     {"k": "rect", "out": 4}]}
 LIFT = ("slideBuildSteps", "nextAnimOrder", "timelineOf", "tlFix", "tlMove",
         "timelineWrite", "pieceClaims", "pieceClaimsN", "animOut",
-        "animFocus", "emptySlot")
+        "animOutPut",
+        "animFocuses", "emptySlot")
 PRE = ("var talkNoBuilds=0;function textBy(){return ''}"
        "function presKind(){return ''}var pres={};var FOCUS_FX=[];")
 
@@ -188,6 +189,57 @@ def test_a_move_in_the_order_moves_the_path():
           "return [a.anim.order,(a.paths||[]).map(function(p){"
           "return p.at})]})));")
     assert got == [[1, [1]], [0, []]]
+
+
+BY = {"at": 0, "k": "code", "in": 1, "pts": [[0, -90], [0, 0]]}
+
+
+def test_a_move_that_brings_its_object_in_is_its_entrance():
+    """one click and one row in the order, wherever the entrance goes"""
+    s = {"annots": [
+        {"k": "rect", "anim": {"type": "appear", "order": 2},
+         "paths": [{**BY, "at": 7}, {**LINE, "at": 3}]},
+        {"k": "rect", "anim": {"type": "fade", "order": 0}}]}
+    got = _run(
+        PRE + "".join(lift_fn(JS, n) + "\n" for n in LIFT)
+        + f"var s={json.dumps(s)},a=s.annots[0];"
+          "var out=[timelineOf(s),animPaths(a).map(function(o){return o.p.at;})];"
+          "timelineWrite(s,tlMove(timelineOf(s),1,0,0,'before'));"
+          "out.push(a.anim.order,a.paths.map(function(p){return p.at;}));"
+          "console.log(JSON.stringify(out));")
+    assert got[0] == [[{"i": 1, "k": "in"}], [{"i": 0, "k": "in"}],
+                      [{"i": 0, "k": "path", "j": 1}]]
+    assert got[1] == [2, 3]
+    assert got[2:] == [0, [0, 2]]
+
+
+def test_a_copy_keeps_how_it_comes_goes_and_moves():
+    """After the slide's last click, sharing the clicks that were shared, and
+    what moved together moving together."""
+    s = {"annots": [{"k": "rect", "anim": {"type": "fade", "order": 0}},
+                    {"k": "rect", "out": 5}]}
+    new = [
+        {"k": "text", "anim": {"type": "type", "order": 1, "by": "para",
+                               "parts": [1, 4]}, "out": 9,
+         "focus": {"at": 4, "fx": "spot"},
+         "paths": [{**BY, "at": 1, "g": "a"}, {**LINE, "at": 9, "g": "b"}]},
+        {"k": "rect", "paths": [{**LINE, "at": 1, "g": "a"},
+                                {**LINE, "at": 9, "g": "c"}]}]
+    lift = (*LIFT, "flipTurnClaims", "animOrders", "animAnew")
+    got = _run(
+        PRE + "".join(lift_fn(JS, n) + "\n" for n in lift
+                      if n != "flipTurnClaims")
+        + f"var s={json.dumps(s)},n={json.dumps(new)};animAnew(s,n);"
+          "console.log(JSON.stringify(n));")
+    a, b = got
+    assert a["anim"] == {"type": "type", "order": 6, "by": "para",
+                         "parts": [6, 7]}
+    assert a["out"] == 8 and a["focus"] == {"at": 7, "fx": "spot"}
+    assert [p["at"] for p in a["paths"]] == [6, 8]
+    assert [p["at"] for p in b["paths"]] == [6, 8]
+    # a group of their own, and none for one that is alone in it
+    assert a["paths"][0]["g"] == b["paths"][0]["g"] != "a"
+    assert "g" not in a["paths"][1] and "g" not in b["paths"][1]
 
 
 def test_a_path_can_start_by_itself():
@@ -346,7 +398,8 @@ def test_the_exported_page_carries_the_mover_itself():
     body = JS.split("  function exportDeckHtml(){")[1].split(
         "\n  function ")[0]
     # and after it, for a page with one, what plays a chart's steps (47d)
-    assert "+String(mopMove)+(root.querySelector('[data-jv-c]')" in body
+    assert "String(mopMove)]\n" in body
+    assert "carry('[data-jv-c]',[chartMorph,chartTween])" in body
     # on its own feet, and with nothing that ends a script
     fn = lift_fn(JS, "mopMove")
     assert "</" not in fn

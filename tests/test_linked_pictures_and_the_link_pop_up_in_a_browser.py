@@ -54,8 +54,9 @@ TWO = [{"layout": "blank", "sid": "s0", "annots": [
 def open_deck(browser, tmp_path):  # noqa: F811
     made: list = []
 
-    def go(slides, seen=None, cdn=None):
-        decks = as_presentations([{"name": "talk", "slides": slides}])
+    def go(slides, seen=None, cdn=None, more=None):
+        decks = as_presentations([{"name": "talk", "slides": slides,
+                                   **(more or {})}])
         (tmp_path / _PROJECT_FILE).write_text(json.dumps(
             {"presentations": decks, "open": [], "recent": []}),
             encoding="utf-8")

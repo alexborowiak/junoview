@@ -735,6 +735,8 @@ MOUNT_BUILT = "mount:" + BUILT + ":example_climate_analysis.ipynb"
 
 
 def _open_case(tmp_path, setup: str, wait_ms: int = 50) -> list[str]:
+    """What an open did, read once none is under way and nothing has been
+    logged for ``wait_ms``: a busy machine takes its time."""
     src = assets.app_js()
     code = ("var BUILT=" + json.dumps(BUILT) + ";\n" + _OPEN_ENV
             + "\n".join(lift_fn(src, n) for n in (
@@ -744,9 +746,15 @@ def _open_case(tmp_path, setup: str, wait_ms: int = 50) -> list[str]:
         "nbHeldFor"))
             + "\n" + setup
         + r"""
-setTimeout(function(){console.log(JSON.stringify(
-  log.concat(Object.keys(OPENBUSY).map(function(k){return 'left:'+k;}))));},
-  WAIT);
+(function read(had,rounds){
+  setTimeout(function(){
+    var busy=Object.keys(OPENBUSY);
+    if((busy.length||log.length>had)&&rounds) return read(log.length,rounds-1);
+    console.log(JSON.stringify(
+      log.concat(busy.map(function(k){return 'left:'+k;}))));
+    process.exit(0);
+  },WAIT);
+})(log.length,Math.ceil(20000/WAIT));
 """.replace("WAIT", str(wait_ms)))
     return run_js(tmp_path, code)
 
@@ -770,7 +778,7 @@ var go;mjReady=new Promise(function(r){go=r;});
 responses['ex.shell.html']={status:200,text:shellText};
 webOpenUrl('example_climate_analysis.ipynb',false);
 setTimeout(function(){log.push('mathjax ready');go();},200);
-""", wait_ms=400)
+""")
     assert late.index("mathjax ready") \
         < late.index(MOUNT_BUILT)
     # MathJax never arriving (a blocked CDN): mounted after 1.5 s anyway
@@ -779,7 +787,7 @@ mjReady=new Promise(function(){});
 responses['ex.shell.html']={status:200,text:shellText};
 webOpenUrl('example_climate_analysis.ipynb',false);
 setTimeout(function(){log.push('1.4 s');},1400);
-""", wait_ms=1700)
+""")
     assert never.index("1.4 s") \
         < never.index(MOUNT_BUILT)
     assert never[-1] == "release"

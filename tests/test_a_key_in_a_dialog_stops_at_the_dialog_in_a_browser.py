@@ -73,13 +73,15 @@ def _dialogs() -> list[str]:
     return ids
 
 
-def _make_the_late_ones(pg):
-    """Two of the dialogs are made the first time they open. Each is opened
+def _make_the_late_ones(pg, turn=True):
+    """Some of the dialogs are made the first time they open. Each is opened
     through its door once and cancelled, so it is in the page like the
     dialogs that are there from the start: the Mermaid window (Diagram, then
-    Mermaid text), and the pages of a PDF (a file handed over as a drop
-    hands it; the library that reads it is not reached here, and the window
-    says so and stays up)."""
+    Mermaid text), the gallery of animated drawings, the ways a text box can
+    turn into something else (`turn`: nothing does where there are no
+    clicks), and the pages of a PDF (a file handed over as a drop hands it;
+    the library that reads it is not reached here, and the window says so
+    and stays up)."""
     pg.evaluate("document.getElementById('dc-diagram').click()")
     pg.wait_for_selector("#dgm-dlg .dgm-mmd")
     pg.evaluate("document.querySelector('#dgm-dlg .dgm-mmd').click()")
@@ -87,6 +89,22 @@ def _make_the_late_ones(pg):
     assert pg.evaluate("document.getElementById('dgm-dlg').hidden")
     pg.evaluate("document.querySelector('#mmd-dlg .aa-head button').click()")
     pg.wait_for_function("document.getElementById('mmd-dlg').hidden")
+    pg.evaluate("document.getElementById('et-film').click()")
+    pg.wait_for_selector("#fpk-dlg:not([hidden])")
+    pg.evaluate("document.querySelector('#fpk-dlg [data-dlg-cancel]')"
+                ".click()")
+    pg.wait_for_function("document.getElementById('fpk-dlg').hidden")
+    if turn:
+        _click(pg, 1)
+        pg.evaluate("document.getElementById('anim-steps').click()")
+        pg.wait_for_selector("#stppane [data-ck='chs-pick']")
+        pg.evaluate("document.querySelector(\"#stppane [data-ck='chs-pick']"
+                    "\").click()")
+        pg.wait_for_selector("#wpk-dlg:not([hidden])")
+        pg.evaluate("document.querySelector('#wpk-dlg [data-dlg-cancel]')"
+                    ".click()")
+        pg.wait_for_function("document.getElementById('wpk-dlg').hidden")
+        pg.evaluate("document.getElementById('stppane-close').click()")
     pg.evaluate("""()=>{window.__pdf=undefined;
       SemApp.deckImportPdf(new File([new Uint8Array([37,80,68,70])],'a.pdf',
         {type:'application/pdf'})).then(x=>{window.__pdf=!!x;},
@@ -283,7 +301,7 @@ def test_on_a_starboard_a_dialogs_keys_are_not_the_boards(open_deck):
     pg.wait_for_timeout(300)
     assert pg.evaluate(
         "document.getElementById('deck').dataset.kind") == "starboard"
-    _make_the_late_ones(pg)
+    _make_the_late_ones(pg, turn=False)
     # the board moved away from its starting point
     home = pg.evaluate(BOARD)
     pg.evaluate("""(()=>{const g=document.getElementById('deck-stage');
@@ -334,7 +352,7 @@ def test_on_a_starboard_a_dialogs_keys_are_not_the_boards(open_deck):
     # every other dialog of the shared keys, on a button of it
     done = []
     for dlg in _dialogs():
-        if dlg in ("chart-data", "fsz-dlg"):
+        if dlg in ("chart-data", "fsz-dlg", "wpk-dlg"):
             continue
         ok = pg.evaluate("""(id)=>{const d=document.getElementById(id);
           if(!d) return false;

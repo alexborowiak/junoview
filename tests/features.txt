@@ -102,7 +102,6 @@ door link: Link to note
 door link: Link…
 door link: Web links
 door locate: Its clones
-door locate: On a click of its own
 door lock: Lock figure
 door logbook: Logbook
 door logbook: New logbook
@@ -131,8 +130,6 @@ door next: Next
 door next: Next day
 door next: On a click
 door none: Keep current
-door none: Nothing
-door none: Stays
 door none: Still
 door notes: New notes page
 door notes: Note, of no type
@@ -263,7 +260,6 @@ door tick: Stop and keep
 door today: For daily notes
 door today: This month
 door today: Today
-door together: When
 door trash: Delete
 door trash: Delete for good
 door trash: Delete the folder
@@ -381,14 +377,6 @@ id anim-flip-run
 id anim-flip-say
 id anim-flip-turn
 id anim-flip-zoom
-id anim-focus
-id anim-focus-lens
-id anim-focus-none
-id anim-focus-run
-id anim-focus-say
-id anim-focus-spot
-id anim-focus-strip
-id anim-focus-zoom
 id anim-gap
 id anim-gapcell
 id anim-gapsay
@@ -417,7 +405,6 @@ id anim-move-wobble
 id anim-onclick
 id anim-out
 id anim-out-caret
-id anim-out-menu
 id anim-out-say
 id anim-outwrap
 id anim-panels
@@ -2719,7 +2706,6 @@ door paste: Paste as a note
 door width: Size
 id mi-projname
 id anim-code
-id anim-code-group
 id cdmpane
 id cdmpane-body
 id cdmpane-close
@@ -2747,3 +2733,48 @@ id fc-set-top
 id jvp-anims
 id qat-proj
 id rbn-tab-fcset
+id an-morph-
+id anim-film
+id anim-film-group
+id et-film
+id flmpane
+id flmpane-body
+id flmpane-close
+id fmt-film
+id fpk-dlg
+id jvp-mjx
+id kn
+id stp-shapes
+id stppane
+id stppane-body
+id stppane-close
+id anim-code-say
+door plus: Add a line
+id chartpane-tab-look
+id chartpane-tab-steps
+id chartpane-tabs
+id wpk-dlg
+door play: Play it
+id cfg-fx-quick
+id fx-dir
+id fx-dir-menu
+id fx-dirwrap
+id fx-dur
+id fx-durcell
+id fx-opts
+id fx-pop
+id fxp-close
+id fxp-dir
+id fxp-dur
+id fxp-play
+id fxp-wait
+id fxp-when
+door undo: Put it back
+id anim-point
+id anim-point-say
+id cfg-point
+id pto-cancel
+id pto-colours
+id pto-pop
+id pto-what
+id ptobar

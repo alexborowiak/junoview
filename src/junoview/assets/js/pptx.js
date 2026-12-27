@@ -1709,8 +1709,21 @@ window.JunoPptx = (function () {
     if (!pal.length) return '';
     return (se.ys || []).map(function (_, i) {
       return '<c:dPt><c:idx val="' + i + '"/><c:bubble3D val="0"/><c:spPr>'
-        + solidFill(pal[i % pal.length], null, '4FB3D9')
-        + '</c:spPr></c:dPt>';
+        + solidFill((se.pts && se.pts[i]) || pal[i % pal.length], null,
+          '4FB3D9') + '</c:spPr></c:dPt>';
+    }).join('');
+  }
+  /* the bars, or the points (`size` of one's mark), that have a colour of
+     their own */
+  function chartPoints(se, size) {
+    return (se.pts || []).map(function (c, i) {
+      if (!c || i >= (se.ys || []).length) return '';
+      var sp = '<c:spPr>' + solidFill(c, null, '4FB3D9') + '</c:spPr>';
+      return '<c:dPt><c:idx val="' + i + '"/>' + (size
+        ? '<c:marker><c:symbol val="circle"/><c:size val="' + size + '"/>'
+          + sp + '</c:marker><c:bubble3D val="0"/>'
+        : '<c:invertIfNegative val="0"/><c:bubble3D val="0"/>' + sp)
+        + '</c:dPt>';
     }).join('');
   }
   /* A chart's parts, for a slide or for a logbook's Word file
@@ -2188,7 +2201,8 @@ window.JunoPptx = (function () {
               /* a bar below zero is its own colour too: unsaid, it is
                  inverted to white */
               + '<c:invertIfNegative val="0"/>'
-              + (se.nofill ? '' : chartSerExtras(item, se, errCol(se)))
+              + (se.nofill ? '' : chartPoints(se)
+                + chartSerExtras(item, se, errCol(se)))
               + cats + val(se)
               + '</c:ser>';
           }).join('')
@@ -2211,7 +2225,7 @@ window.JunoPptx = (function () {
               + (markerOnly ? mk : '<c:spPr>' + chartLine(item, se.color, 2)
                 + '</c:spPr>')
               + '<c:marker><c:symbol val="circle"/><c:size val="5"/>'
-              + fill(se.color) + '</c:marker>'
+              + fill(se.color) + '</c:marker>' + chartPoints(se, 5)
               + chartSerExtras(item, se, errCol(se)) + cats + val(se)
               + '<c:smooth val="0"/></c:ser>';
           }).join('')
@@ -2242,7 +2256,7 @@ window.JunoPptx = (function () {
             return '<c:ser>' + chartSerHead(item, idx(se))
               + '<c:spPr><a:ln w="19050"><a:noFill/></a:ln></c:spPr>'
               + '<c:marker><c:symbol val="circle"/><c:size val="7"/>'
-              + fill(se.color) + '</c:marker>'
+              + fill(se.color) + '</c:marker>' + chartPoints(se, 7)
               + chartSerExtras(item, se, errCol(se))
               + '<c:xVal><c:numRef>' + chartNumCache('A', item.cats)
               + '</c:numRef></c:xVal><c:yVal><c:numRef>'
@@ -2322,8 +2336,9 @@ window.JunoPptx = (function () {
 
   /* how many words (or letters) of a box, or of paragraph `pi`, flow in,
      for how long its effect runs */
-  function flowUnits(item, pi) {
-    if (item.casc !== 'word' && item.casc !== 'letter') return 0;
+  function flowUnits(item, pi, casc) {
+    casc = casc || item.casc;
+    if (casc !== 'word' && casc !== 'letter') return 0;
     var paras = Array.isArray(item.paras) ? item.paras : null;
     var t;
     if (paras) {
@@ -2336,19 +2351,186 @@ window.JunoPptx = (function () {
       t = pi < 0 ? lines.join(' ') : (lines[pi] || '');
     }
     var w = t.match(/\S+/g) || [];
-    if (item.casc === 'word') return w.length;
+    if (casc === 'word') return w.length;
     var n = 0;
     w.forEach(function (x) { n += Array.from(x).length; });
     return n;
   }
+  /* words typed in `secs` seconds, whatever their number: how far apart
+     the letters come. A box of no letters is there at once. */
+  function spell(an, secs) {
+    if (!(+secs > 0)) return;
+    if (an.units > 0) an.gap = Math.max(0.01, secs / an.units);
+    else an.casc = '';
+  }
+  /* ---- Ways in and out ----
+     An effect as PowerPoint plays it. `p` and `u` are its preset and the
+     preset's subtype, which are what PowerPoint calls it and the direction
+     its Effect Options show; preset 0 is Custom, for a movement it has no
+     name for. What moves is in the rest:
+
+       f     a filter (wipe, circle, dissolve), PowerPoint's own names
+       m     tracks: {a: attribute, k: [[share of the time, value], ...]},
+             a third thing in a key being a formula; `at` and `n` where a
+             track is not the whole length, `num` 0 for words that jump
+       acc   it speeds up all the way (dec: it slows down)
+
+     #ppt_x and #ppt_y are where the shape's middle stands and #ppt_w and
+     #ppt_h its size, in shares of the slide; on its way out they are where
+     it is (ppt_x), which a motion path may have changed. `asp` is the
+     slide's width over its height: a turn about an edge moves the middle,
+     and the two shares are not the same length. */
+  var FX_SIDE = { t: 1, r: 2, b: 4, l: 8, tl: 9, tr: 3, bl: 12, br: 6 };
+  var FX_WIPE = { l: 'left', r: 'right', t: 'up', b: 'down' };
+  var FX_OPPOSITE = { l: 'r', r: 'l', t: 'b', b: 't' };
+  /* PowerPoint's Grow/Shrink, Spin, Transparency, Pulse, Teeter and Blink,
+     by the move that is the like of each */
+  var FX_MOVES = { grow: 6, spin: 8, dim: 9, pulse: 26, wobble: 32, blink: 35 };
+  /* a number as a formula has it, with no more digits than say anything */
+  function fxNum(v) { return String(+(+v).toFixed(5)); }
+  /* a movement with its own pace, as points close enough for straight
+     lines: [share, number, how it goes on from there] */
+  function fxTrack(attr, pts, say) {
+    var k = [], pace = {
+      'in': function (s) { return s * s; },
+      out: function (s) { return 1 - (1 - s) * (1 - s); },
+      both: function (s) { return s * s * (3 - 2 * s); } };
+    pts.forEach(function (p, i) {
+      var q = pts[i + 1];
+      k.push([p[0], say(p[1])]);
+      if (q && p[2]) [0.25, 0.5, 0.75].forEach(function (s) {
+        k.push([p[0] + (q[0] - p[0]) * s,
+          say(p[1] + (q[1] - p[1]) * pace[p[2]](s))]);
+      });
+    });
+    return { a: attr, k: k };
+  }
+  /* `v` times a length, put after a place: '#ppt_x-#ppt_h*0.12' */
+  function fxPlus(v, len) {
+    var n = Math.round(v * 10000) / 10000;
+    return n ? (n < 0 ? '-' : '+') + len + '*' + Math.abs(n) : '';
+  }
+  function fxPlan(t, d, out, asp) {
+    var X = out ? 'ppt_x' : '#ppt_x', Y = out ? 'ppt_y' : '#ppt_y';
+    var W = out ? 'ppt_w' : '#ppt_w', H = out ? 'ppt_h' : '#ppt_h';
+    var dx = /l/.test(d) ? -1 : /r/.test(d) ? 1 : 0;
+    var dy = /^t/.test(d) ? -1 : /^b/.test(d) ? 1 : 0;
+    var turn = 'style.rotation';
+    /* from somewhere to where it stands, or the other way */
+    function go(a, from, rest) {
+      return { a: a, k: out ? [[0, rest], [1, from]] : [[0, from], [1, rest]] };
+    }
+    function past(v, len) {
+      return v < 0 ? '0-' + len + '/2' : '1+' + len + '/2'; }
+    /* turned by an angle about a point of its own, `hx` and `hy` half
+       widths and half heights from the middle: where the middle goes */
+    function hinge(pts, hx, hy) {
+      function at(deg, i) {
+        var r = deg * Math.PI / 180, c = 1 - Math.cos(r), s = Math.sin(r);
+        return i ? Y + fxPlus(hy * c / 2, H) + fxPlus(-hx * s / 2 * asp, W)
+          : X + fxPlus(hx * c / 2, W) + fxPlus(hy * s / 2 / asp, H);
+      }
+      return [fxTrack(turn, pts, function (v) {
+        return Math.round(v * 100) / 100; }),
+      fxTrack('ppt_x', pts, function (v) { return at(v, 0); }),
+      fxTrack('ppt_y', pts, function (v) { return at(v, 1); })];
+    }
+    var side = out ? FX_OPPOSITE[d] : d;
+    if (t === 'appear') return { p: 1, u: 0, m: [] };
+    if (t === 'rise') return { p: d === 't' ? 47 : 42, u: 0, f: 'fade',
+      m: [go('ppt_x', X + (dx ? (dx < 0 ? '-.1' : '+.1') : ''), X),
+        go('ppt_y', Y + (dy ? (dy < 0 ? '-.1' : '+.1') : ''), Y)] };
+    if (t === 'zoom') return { p: 53, u: out ? 32 : 16, f: 'fade',
+      m: [go('ppt_w', 0, W), go('ppt_h', 0, H)] };
+    if (t === 'slide') return { p: 2, u: FX_SIDE[d] || 8, add: 1,
+      dec: !out, acc: out,
+      m: [go('ppt_x', dx ? past(dx, W) : X, X),
+        go('ppt_y', dy ? past(dy, H) : Y, Y)] };
+    if (t === 'wipe' || t === 'draw') return { p: 22, u: FX_SIDE[side] || 8,
+      f: 'wipe(' + (FX_WIPE[side] || 'left') + ')', m: [] };
+    if (t === 'split') return { p: 16, m: [],
+      u: d === 'y' ? (out ? 26 : 42) : (out ? 21 : 37),
+      f: 'barn(' + (out ? 'in' : 'out')
+        + (d === 'y' ? 'Horizontal' : 'Vertical') + ')' };
+    if (t === 'iris') return { p: 6, u: out ? 16 : 32, m: [],
+      f: 'circle(' + (out ? 'in' : 'out') + ')' };
+    if (t === 'clock') return { p: 21, u: 1, f: 'wheel(1)', m: [] };
+    if (t === 'pop') {
+      var pop = out ? [[0, 1, 'both'], [0.3, 1.1, 'in'], [1, 0]]
+        : [[0, 0, 'out'], [0.52, 1.12, 'both'], [0.76, 0.955, 'both'],
+          [0.92, 1.015], [1, 1]];
+      return { p: 53, u: out ? 32 : 16,
+        m: [['ppt_w', W], ['ppt_h', H]].map(function (q) {
+          return fxTrack(q[0], pop, function (v) {
+            return !v ? 0 : v === 1 ? q[1]
+              : q[1] + '*' + Math.round(v * 1000) / 1000; });
+        }) };
+    }
+    if (t === 'drop') return out
+      ? { p: 2, u: 4, m: [{ a: 'ppt_y', at: 0, n: 0.14,
+        k: [[0, Y], [1, Y + '-.03']] },
+      { a: 'ppt_y', at: 0.14, n: 0.86, acc: 1,
+        k: [[0, Y + '-.03'], [1, '1+' + H + '/2']] },
+      { a: turn, k: [[0, 0], [1, 12]] }] }
+      /* the fall, and two bounces as PowerPoint's own Bounce has them */
+      : { p: 26, u: 0, m: [{ a: 'ppt_y', at: 0, n: 0.38, acc: 1,
+        k: [[0, '0-' + H + '/2'], [1, Y]] },
+      { a: 'ppt_y', at: 0.4, n: 0.36,
+        k: [[0, 0, Y + '-sin(pi*$)/10'], [1, 1]] },
+      { a: 'ppt_y', at: 0.78, n: 0.22,
+        k: [[0, 0, Y + '-sin(pi*$)/40'], [1, 1]] }] };
+    if (t === 'swing') return out
+      ? { p: 0, u: 0, m: hinge([[0, 0, 'both'], [0.24, 74, 'both'],
+        [0.4, 50, 'both'], [0.54, 66]], -1, -1).map(function (q) {
+        /* hung by its corner, and then it falls */
+        q.k.forEach(function (p) { p[0] /= 0.54; });
+        q.at = 0; q.n = 0.54; q.hold = 1;
+        return q;
+      }).concat({ a: 'ppt_y', at: 0.54, n: 0.46, acc: 1,
+        k: [[0, Y + fxPlus((1 - Math.cos(1.152)) / -2, H)
+          + fxPlus(Math.sin(1.152) / 2 * asp, W)],
+        [1, '1+' + W + '+' + H]] }) }
+      : { p: 0, u: 0, f: 'fade', fn: 0.14,
+        m: hinge([[0, 34, 'out'], [0.3, -20, 'both'], [0.5, 12, 'both'],
+          [0.68, -6.5, 'both'], [0.85, 2.5, 'both'], [1, 0]], 0, -1) };
+    if (t === 'spin') return { p: 31, u: 0, f: 'fade', dec: !out, acc: out,
+      m: [go('ppt_w', 0, W), go('ppt_h', 0, H),
+        go(turn, (d === 'a') !== !!out ? 200 : -200, 0)] };
+    if (t === 'roll') return { p: 0, u: 0, dec: !out, acc: out,
+      m: [go('ppt_x', past(dx || -1, W), X), go('ppt_y', Y, Y),
+        go(turn, (dx || -1) * 360, 0)] };
+    if (t === 'flip') {
+      var flat = d === 'y' ? ['ppt_h', H] : ['ppt_w', W];
+      return { p: 19, u: d === 'y' ? 5 : 10, m: [{ a: flat[0], k: out
+        ? [[0, 1, flat[1] + '*sin(.5*pi*$)'], [1, 0]]
+        : [[0, 0, flat[1] + '*sin(.5*pi*$)'], [1, 1]] }] };
+    }
+    if (t === 'turn') {
+      var up = d === 't' || d === 'b';
+      return { p: 17, u: FX_SIDE[d] || 8, dec: !out, acc: out,
+        m: [up ? go('ppt_h', 0, H) : go('ppt_w', 0, W),
+          up ? go('ppt_y', Y + (dy < 0 ? '-' : '+') + H + '/2', Y)
+            : go('ppt_x', X + (dx > 0 ? '+' : '-') + W + '/2', X)] };
+    }
+    if (t === 'neon') {
+      /* a tube that catches: on and off, and then on */
+      var lit = [[0, 0], [0.09, 1], [0.13, 0], [0.24, 1], [0.28, 0],
+        [0.31, 1], [0.35, 0], [0.5, 1]];
+      return { p: 0, u: 0, m: [{ a: 'style.visibility', num: 0,
+        k: (out ? lit.map(function (q, i) {
+          return [i ? 1 - lit[lit.length - i][0] : 0,
+            lit[lit.length - 1 - i][1]]; }) : lit).map(function (q) {
+          return [q[0], q[1] ? 'visible' : 'hidden']; }) }] };
+    }
+    if (t === 'dust') return { p: 9, u: 0, f: 'dissolve', m: [] };
+    if (t === 'bits') return { p: 5, u: 10, f: 'checkerboard(across)', m: [] };
+    return { p: 10, u: 0, f: 'fade', m: [] };
+  }
   /* ---- Build timing ----
      Junoview's builds leave as a real <p:timing> main sequence: one click
      per build step, every shape on the step revealed together, the same
-     grouping the editor's badges and playback use. Appear and fade are
-     exact; rise and zoom leave as fades, and the export dialog counts
-     them (an entrance spelled as position behaviours is a much bigger
-     structure than two effects deserve). The set/animEffect pair per
-     shape is what PowerPoint itself writes for a fade. */
+     grouping the editor's badges and playback use. The set/animEffect pair
+     per shape is what PowerPoint itself writes for a fade. */
   /* `narr` is the slide's narration, {spid, dur, clk, n0}. Its sound
      plays by itself when the slide comes up: PowerPoint's own Play (a
      mediacall effect) in a first group that starts with the slide
@@ -2360,18 +2542,18 @@ window.JunoPptx = (function () {
   /* A path that springs at its end is PowerPoint's Bounce end, an
      attribute of 2010's. It is written as PowerPoint writes it: the whole
      timing twice, with it and without. */
-  function timingXml(anims, narr) {
-    var plain = timingPlain(anims, narr, false);
+  function timingXml(anims, narr, asp) {
+    var plain = timingPlain(anims, narr, false, asp);
     if (!anims.some(function (an) { return an.path && springy(an.path); }))
       return plain;
     return '<mc:AlternateContent xmlns:mc="' + MC_NS + '"><mc:Choice '
       + 'xmlns:p14="http://schemas.microsoft.com/office/powerpoint/2010/main" '
-      + 'Requires="p14">' + timingPlain(anims, narr, true)
+      + 'Requires="p14">' + timingPlain(anims, narr, true, asp)
       + '</mc:Choice><mc:Fallback>' + plain
       + '</mc:Fallback></mc:AlternateContent>';
   }
   function springy(m) { return /^cubic-bezier/.test(m.ease || ''); }
-  function timingPlain(anims, narr, p14) {
+  function timingPlain(anims, narr, p14, asp) {
     if (!anims.length && !narr) return '';
     var timed = !!(narr && Array.isArray(narr.clk));
     var steps = {}, autos = [];
@@ -2388,7 +2570,8 @@ window.JunoPptx = (function () {
          pane and the clicks in PowerPoint match. */
       if (an.by === 'para' && an.paras > 1) {
         for (var p = 0; p < an.paras; p++)
-          put(an.step + p, { spid: an.spid, type: an.type, para: p,
+          put(an.step + p, { spid: an.spid, type: an.type, dir: an.dir,
+                    para: p,
                     /* the wait rides along, or the group loop below reads
                        nothing and the delay is silently dropped */
                     after: +an.after || 0, dur: an.dur || 0,
@@ -2396,7 +2579,7 @@ window.JunoPptx = (function () {
                     units: (an.paraUnits || [])[p] || 0,
                     narrT: Array.isArray(an.narrT) ? an.narrT[p] : an.narrT });
       } else {
-        put(an.step, { spid: an.spid, type: an.type, para: -1,
+        put(an.step, { spid: an.spid, type: an.type, dir: an.dir, para: -1,
             after: +an.after || 0, dur: an.dur || 0, narrT: an.narrT,
             casc: an.casc || '', gap: an.gap || 0, units: an.units || 0 });
       }
@@ -2407,27 +2590,96 @@ window.JunoPptx = (function () {
     function nid() { tid++; return tid; }
     /* one shape's (or paragraph's) entrance: `kind` its nodeType, `at`
        its delay in milliseconds from the start of its group */
+    /* what an effect moves (fxPlan's tracks) on `tgt`, in `ms` of it */
+    function tracks(m, ms, tgt, add) {
+      return m.map(function (q) {
+        var from = Math.round(ms * (q.at || 0));
+        return '<p:anim calcmode="' + (q.num === 0 ? 'discrete' : 'lin')
+          + '" valueType="' + (q.num === 0 ? 'str' : 'num') + '"><p:cBhvr'
+          + (add ? ' additive="base"' : '') + '><p:cTn id="' + nid()
+          + '" dur="' + Math.max(1, Math.round(ms * (q.n || 1))) + '"'
+          + (q.acc ? ' accel="100000"' : '')
+          + (q.at == null || q.hold ? ' fill="hold"' : '')
+          + (q.at != null ? '><p:stCondLst><p:cond delay="' + from
+            + '"/></p:stCondLst></p:cTn>' : '/>')
+          + tgt + '<p:attrNameLst><p:attrName>' + q.a
+          + '</p:attrName></p:attrNameLst></p:cBhvr><p:tavLst>'
+          + q.k.map(function (k) {
+            return '<p:tav tm="' + Math.round(k[0] * 100000) + '"'
+              + (k[2] ? ' fmla="' + k[2] + '"' : '') + '><p:val>'
+              + (typeof k[1] === 'number' ? '<p:fltVal val="' + k[1] + '"/>'
+                : '<p:strVal val="' + k[1] + '"/>') + '</p:val></p:tav>';
+          }).join('') + '</p:tavLst></p:anim>';
+      }).join('');
+    }
+    /* the head of an effect that goes along a path or moves as a move does:
+       how often, there and back or not, and when. `more` is PowerPoint's
+       own attributes for a path. */
+    function goes(an, kind, at, preset, cls, more) {
+      var m = an.path;
+      return '<p:par><p:cTn id="' + nid() + '" presetID="' + preset
+        + '" presetClass="' + cls + '" presetSubtype="0"'
+        + (m.rep === 0 ? ' repeatCount="indefinite"'
+          : m.rep > 1 ? ' repeatCount="' + m.rep * 1000 + '"' : '')
+        + more + (m.back ? ' autoRev="1"' : '') + ' fill="hold" nodeType="'
+        + kind + '"';
+    }
+    function goesAt(m, at) {
+      return '<p:stCondLst><p:cond delay="'
+        + (+at + Math.round((+m.dl || 0) * 1000)) + '"/></p:stCondLst>'
+        + '<p:childTnLst>';
+    }
+    /* a move (kind `code`) as it plays, moment by moment: tracks of its
+       place, turn and size, and a fade out as far as it is faint at each
+       (tmFilter, which is how PowerPoint's Pulse has it). One of the gallery
+       goes by the name PowerPoint has for the like of it; the rest are
+       Custom. */
+    function move(an, kind, at) {
+      var m = an.path, k = m.keys, ms = Math.round(m.dur * 1000), list = [];
+      var tgt = '<p:tgtEl><p:spTgt spid="' + an.spid + '"/></p:tgtEl>';
+      function put(name, from, say) {
+        if (k[from]) list.push({ a: name, k: k[from].map(function (q) {
+          return [q[0], say(q[1])]; }) });
+      }
+      function place(len) {
+        return function (v) {
+          return len + (v ? (v < 0 ? '-' : '+') + fxNum(Math.abs(v)) : ''); };
+      }
+      function size(len) {
+        return function (v) {
+          return !v ? 0 : v === 1 ? len : (v < 0 ? '0-' : '') + len + '*'
+            + fxNum(Math.abs(v)); };
+      }
+      put('ppt_x', 'x', place('#ppt_x'));
+      put('ppt_y', 'y', place('#ppt_y'));
+      put('style.rotation', 'turn', function (v) { return v; });
+      put('ppt_w', 'w', size('#ppt_w'));
+      put('ppt_h', 'h', size('#ppt_h'));
+      return goes(an, kind, at, FX_MOVES[m.eg] || 0, 'emph', '') + '>'
+        + goesAt(m, at) + tracks(list, ms, tgt)
+        + (!k.op ? '' : '<p:animEffect transition="out" filter="fade">'
+          + '<p:cBhvr><p:cTn id="' + nid() + '" dur="' + ms + '"'
+          + (k.op[k.op.length - 1][1] < 1 && !m.back ? ' fill="hold"' : '')
+          + ' tmFilter="' + k.op.map(function (q) {
+            return fxNum(q[0]) + ',' + fxNum(1 - q[1]); }).join('; ')
+          + '"/>' + tgt + '</p:cBhvr></p:animEffect>')
+        + '</p:childTnLst></p:cTn></p:par>';
+    }
     /* a motion path: PowerPoint's own custom path (or its Circle), in
        shares of the slide from where the shape is on it. A reversed one
        comes back (autoRev), and it is the shape's, so it needs no line in
        the build list. */
     function motion(an, kind, at) {
+      if (an.path.keys) return move(an, kind, at);
       var m = an.path, b = p14 && springy(m);
       var acc = { '': [50, 50], 'ease-in-out': [50, 50], 'ease-in': [100, 0],
         'ease-out': [0, 100], linear: [0, 0] }[m.ease || ''] || [0, 100];
       if (b) acc = [0, 0];
-      return '<p:par><p:cTn id="' + nid() + '" presetID="'
-        + (m.k === 'circle' ? 1 : 0) + '" presetClass="path" '
-        + 'presetSubtype="0"'
-        + (m.rep === 0 ? ' repeatCount="indefinite"'
-          : m.rep > 1 ? ' repeatCount="' + m.rep * 1000 + '"' : '')
-        + (acc[0] ? ' accel="' + acc[0] * 1000 + '"' : '')
-        + (acc[1] ? ' decel="' + acc[1] * 1000 + '"' : '')
-        + (m.back ? ' autoRev="1"' : '') + ' fill="hold" nodeType="' + kind
-        + '"' + (b ? ' p14:presetBounceEnd="50000"' : '') + '>'
-        + '<p:stCondLst><p:cond delay="'
-        + (+at + Math.round((+m.dl || 0) * 1000)) + '"/></p:stCondLst>'
-        + '<p:childTnLst><p:animMotion origin="layout" path="' + m.d
+      return goes(an, kind, at, m.k === 'circle' ? 1 : 0, 'path',
+        (acc[0] ? ' accel="' + acc[0] * 1000 + '"' : '')
+        + (acc[1] ? ' decel="' + acc[1] * 1000 + '"' : ''))
+        + (b ? ' p14:presetBounceEnd="50000"' : '') + '>' + goesAt(m, at)
+        + '<p:animMotion origin="layout" path="' + m.d
         + '" pathEditMode="relative"'
         + (b ? ' p14:bounceEnd="50000"' : '') + '><p:cBhvr><p:cTn id="'
         + nid() + '" dur="' + Math.round(m.dur * 1000) + '" fill="hold"/>'
@@ -2438,25 +2690,38 @@ window.JunoPptx = (function () {
     }
     function entrance(an, kind, at) {
       if (an.path) return motion(an, kind, at);
-      if (an.gone) return exitXml(an, kind, at);
-      var preset = an.type === 'appear' ? 1 : 10;
+      var out = !!an.gone, now = an.type === 'appear';
+      var fx = fxPlan(an.type, an.dir || '', out, asp || 16 / 9);
+      var ms = Math.max(2, Math.round((an.dur > 0 ? an.dur : 0.5) * 1000));
       /* one paragraph of a shape, or the whole shape. <p:txEl> with a
-         single-paragraph <p:pRange> is the only sub-shape target
+         single-paragraph <p:pRg> is the only sub-shape target
          PowerPoint has, which is also why a sentence build cannot go
          this way and is reported instead. */
       var tgt = '<p:tgtEl><p:spTgt spid="' + an.spid + '"'
         + (an.para >= 0
-          ? '><p:txEl><p:pRange st="' + an.para + '" end="' + an.para
+          ? '><p:txEl><p:pRg st="' + an.para + '" end="' + an.para
             + '"/></p:txEl></p:spTgt>'
           : '/>')
         + '</p:tgtEl>';
-      var eff = an.type === 'appear' ? ''
-        : '<p:animEffect transition="in" filter="fade"><p:cBhvr>'
-          /* the entrance's own length, when the deck gives one */
-          + '<p:cTn id="' + nid() + '" dur="'
-          + (an.dur > 0 ? String(Math.round(an.dur * 1000)) : '500') + '"/>'
-          + tgt
-          + '</p:cBhvr></p:animEffect>';
+      /* it is there, or it is not: first of all coming in, last going out */
+      function set() { return '<p:set><p:cBhvr><p:cTn id="' + nid()
+        + '" dur="1" fill="hold"><p:stCondLst>'
+        + '<p:cond delay="' + (out && !now ? ms - 1 : 0)
+        + '"/></p:stCondLst></p:cTn>'
+        + tgt
+        + '<p:attrNameLst><p:attrName>style.visibility</p:attrName>'
+        + '</p:attrNameLst></p:cBhvr>'
+        + '<p:to><p:strVal val="' + (out ? 'hidden' : 'visible')
+        + '"/></p:to></p:set>';
+      }
+      var head = '<p:par><p:cTn id="' + nid() + '" presetID="';
+      var first = out ? '' : set();
+      var eff = !fx.f ? ''
+        : '<p:animEffect transition="' + (out ? 'out' : 'in')
+          + '" filter="' + fx.f + '"><p:cBhvr><p:cTn id="' + nid()
+          + '" dur="' + Math.round(ms * (fx.fn || 1)) + '"/>'
+          + tgt + '</p:cBhvr></p:animEffect>';
+      eff += tracks(fx.m, ms, tgt, fx.add);
       /* Animate text by word or by letter: PowerPoint's <p:iterate>,
          after the start condition and before the children
          (CT_TLCommonTimeNodeData). A fade's gap is a share of its own
@@ -2466,45 +2731,25 @@ window.JunoPptx = (function () {
       var iter = '';
       if (an.casc === 'word' || an.casc === 'letter') {
         var gapMs = Math.round((+an.gap > 0 ? +an.gap : 0.1) * 1000);
-        var effMs = an.dur > 0 ? Math.round(an.dur * 1000) : 500;
-        var pct = Math.round(gapMs / effMs * 100000);
-        iter = '<p:iterate type="' + (an.casc === 'word' ? 'wd' : 'lt') + '">'
-          + (an.type === 'appear' || pct > 100000
+        var pct = Math.round(gapMs / ms * 100000);
+        iter = '<p:iterate type="' + (an.casc === 'word' ? 'wd' : 'lt') + '"'
+          + (an.last ? ' backwards="1"' : '') + '>'
+          + (now || pct > 100000
             ? '<p:tmAbs val="' + gapMs + '"/>'
             : '<p:tmPct val="' + pct + '"/>')
           + '</p:iterate>';
       }
-      return '<p:par><p:cTn id="' + nid() + '" presetID="' + preset
-        + '" presetClass="entr" presetSubtype="0" fill="hold" '
-        + 'grpId="0" nodeType="' + kind + '">'
+      /* going, it is the shape's second group of effects (grpId), its
+         first being what brought it on */
+      return head + fx.p
+        + '" presetClass="' + (out ? 'exit' : 'entr') + '" presetSubtype="'
+        + fx.u + '"' + (fx.acc ? ' accel="100000"' : '')
+        + (fx.dec ? ' decel="100000"' : '') + ' fill="hold" '
+        + 'grpId="' + (out ? 1 : 0) + '" nodeType="' + kind + '">'
         + '<p:stCondLst><p:cond delay="' + at + '"/></p:stCondLst>'
         + iter
-        + '<p:childTnLst>'
-        + '<p:set><p:cBhvr><p:cTn id="' + nid()
-        + '" dur="1" fill="hold"><p:stCondLst>'
-        + '<p:cond delay="0"/></p:stCondLst></p:cTn>'
-        + tgt
-        + '<p:attrNameLst><p:attrName>style.visibility</p:attrName>'
-        + '</p:attrNameLst></p:cBhvr>'
-        + '<p:to><p:strVal val="visible"/></p:to></p:set>'
-        + eff + '</p:childTnLst></p:cTn></p:par>';
-    }
-    /* PowerPoint's own Fade, going: the shape's second group of effects,
-       its first being what brought it on */
-    function exitXml(an, kind, at) {
-      var ms = Math.max(2, Math.round((+an.dur || 0.5) * 1000));
-      var tgt = '<p:tgtEl><p:spTgt spid="' + an.spid + '"/></p:tgtEl>';
-      return '<p:par><p:cTn id="' + nid() + '" presetID="10" '
-        + 'presetClass="exit" presetSubtype="0" fill="hold" grpId="1" '
-        + 'nodeType="' + kind + '"><p:stCondLst><p:cond delay="' + at
-        + '"/></p:stCondLst><p:childTnLst>'
-        + '<p:animEffect transition="out" filter="fade"><p:cBhvr><p:cTn id="'
-        + nid() + '" dur="' + ms + '"/>' + tgt + '</p:cBhvr></p:animEffect>'
-        + '<p:set><p:cBhvr><p:cTn id="' + nid() + '" dur="1" fill="hold">'
-        + '<p:stCondLst><p:cond delay="' + (ms - 1) + '"/></p:stCondLst>'
-        + '</p:cTn>' + tgt + '<p:attrNameLst><p:attrName>style.visibility'
-        + '</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal '
-        + 'val="hidden"/></p:to></p:set></p:childTnLst></p:cTn></p:par>';
+        + '<p:childTnLst>' + first + eff + (out ? set() : '')
+        + '</p:childTnLst></p:cTn></p:par>';
     }
     /* the group that starts with the slide: the narration's Play, then
        each recorded build at its time */
@@ -2590,7 +2835,7 @@ window.JunoPptx = (function () {
     flushGroup();
     var blds = anims.filter(function (an) { return !an.path; })
       .map(function (an) {
-      /* build="p" is what makes the pRange targets above mean anything:
+      /* build="p" is what makes the pRg targets above mean anything:
          without it PowerPoint treats the shape as one object and the
          paragraph timing is ignored. One bldP per SHAPE, which is why
          this maps the original list and not the expanded steps. */
@@ -2976,7 +3221,7 @@ window.JunoPptx = (function () {
         /* only a shape that actually landed can be animated */
         if (body.length > emitted && item.animStep != null) {
           anims.push({ spid: id, step: item.animStep,
-            type: item.animType || 'fade',
+            type: item.animType || 'fade', dir: item.animDir || '',
             /* a bullet-by-bullet build, one click per paragraph */
             by: item.animBy || '',
             paras: (item.paras || []).length,
@@ -2990,14 +3235,21 @@ window.JunoPptx = (function () {
               .map(function (p, pi) { return flowUnits(item, pi); }) });
           /* and how long the entrance takes, when it says */
           if (+item.animDur > 0) anims[anims.length - 1].dur = +item.animDur;
+          spell(anims[anims.length - 1], item.cascFor);
           /* when it came in the slide's recorded narration */
           if (item.narrT != null) anims[anims.length - 1].narrT = item.narrT;
           if (item.exitStep != null) anims[anims.length - 1].goes = 1;
         }
         /* and the click it goes away on */
         if (body.length > emitted && item.exitStep != null) {
-          anims.push({ spid: id, step: item.exitStep, gone: 1, type: 'fade',
-            dur: 0.4, after: 0 });
+          anims.push({ spid: id, step: item.exitStep, gone: 1,
+            type: item.exitType || 'fade', dir: item.exitDir || '',
+            dur: item.exitType === 'appear' ? 0 : +item.exitDur || 0.4,
+            after: +item.exitAfter || 0, casc: item.exitCasc || '',
+            /* the last letter first */
+            last: item.exitCasc ? 1 : 0,
+            units: item.exitCasc ? flowUnits(item, -1, item.exitCasc) : 0 });
+          spell(anims[anims.length - 1], item.exitFor);
           if (item.exitT != null) anims[anims.length - 1].narrT = item.exitT;
         }
         /* and the paths it moves along, each an effect of its own */
@@ -3054,7 +3306,8 @@ window.JunoPptx = (function () {
                 clk: slide.narr.clk || (slide.timed && slide.timed.clk),
                 n0: slide.narr.n0 | 0 }
             : slide.timed && anims.length
-              ? { spid: 0, dur: 0, clk: slide.timed.clk, n0: 0 } : null)
+              ? { spid: 0, dur: 0, clk: slide.timed.clk, n0: 0 } : null,
+          page.wEmu / page.hEmu)
           + '</p:sld>' };
     });
 

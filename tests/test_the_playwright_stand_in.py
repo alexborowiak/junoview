@@ -53,6 +53,21 @@ def test_a_route_glob_reads_as_playwrights_does():
     assert either("http://h/a.css") and not either("http://h/a.png")
 
 
+def test_a_selector_may_end_in_words_and_in_which():
+    of = shim._steps_of
+    assert of("#a .b > button") == [["#a .b > button", None, None]]
+    assert of("#a button:has-text('Say \"x\" (2)')") == [
+        ["#a button", 'Say "x" (2)', None]]
+    assert of('#a button:has-text("One") >> nth=1') == [
+        ["#a button", "One", 1]]
+    assert of("li >> nth=-1") == [["li", None, -1]]
+    assert of("text=Say it >> nth=0") == [["*", {"own": "Say it"}, 0]]
+    assert of(r"#a b:text-matches('^\\d$')") == [
+        ["#a b", {"re": r"^\d$", "flags": ""}, None]]
+    assert of("li:not(.x)", "words") == [["li:not(.x)", None, None],
+                                         [None, "words", None]]
+
+
 def test_a_key_combo_splits_into_its_keys():
     split = shim._split_combo
     assert split("Control+Shift+ArrowRight") == [
@@ -154,7 +169,12 @@ def test_a_page_is_driven_as_playwright_drives_one(site):
     assert pg.select_option("#s", "Banana") == ["b"]
     pg.click("#b")
     pg.locator("button", has_text="press").click()   # case-insensitive
-    assert pg.get_attribute("#b", "data-n") == "2"
+    pg.click("button:has-text('PRESS') >> nth=0")
+    assert pg.get_attribute("#b", "data-n") == "3"
+    assert pg.query_selector("button:has-text('nothing')") is None
+    # the button itself, not the page around it
+    assert pg.get_attribute("text=pres", "id") == "b"
+    assert pg.locator("button:text-matches('^Pre')").count() == 1
     h = pg.query_selector("#b")
     assert pg.evaluate("e=>e.nodeName", h) == "BUTTON"
     assert pg.evaluate("function(){return 7}") == 7

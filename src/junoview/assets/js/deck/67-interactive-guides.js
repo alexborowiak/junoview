@@ -557,7 +557,7 @@
          gdTile(30,36,40,26,'Arrives on a click','Box','#7a5c9e')];
      },
      steps:gdPickSteps('Box','box','animation','Animation').concat([
-      {say:'Click Float up',at:'#anim-strip [data-effect="rise"]',
+      {say:'Click Float in',at:'#anim-strip [data-effect="rise"]',
        needs:function(){return gdPicked(['Box'])&&gdOnTab('animation');},
        done:function(){var o=gdObj('Box');return !!(o&&o.a.anim);}},
       {say:'Click Preview',at:'#anim-preview',click:1,

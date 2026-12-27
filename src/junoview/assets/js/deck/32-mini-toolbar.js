@@ -39,7 +39,9 @@
     ['#fmt-sub','x\u2082','Subscript (Ctrl+=)',''],
     ['#tx-link','Link','Link the highlighted words (Ctrl+K)','mini-link'],
     ['#fmt-clear','Clear','Clear the highlighted words’ formatting '
-      +'(Ctrl+Space)','mini-clear']
+      +'(Ctrl+Space)','mini-clear'],
+    ['#anim-point','Point out','Circle, underline or light up the highlighted '
+      +'words, on a click','mini-point']
   ];
   var miniEl=null,miniPend=false;
   /* the words the bar is over are an editor's own (a note's) */
@@ -430,6 +432,9 @@
        to a page or to a slide while presenting, is not theirs */
     var lk=miniEl.querySelector('.mini-link');
     if(lk) lk.hidden=miniOwn;
+    /* (nothing comes on a click there) */
+    var po=miniEl.querySelector('.mini-point');
+    if(po) po.hidden=miniOwn||!!presKind(pres);
     var bx=miniEl.querySelector('.mini-boxrow');
     if(bx) bx.hidden=miniOwn||isLogbook();
     $$('.mini-btn',miniEl).forEach(function(b){
@@ -544,8 +549,10 @@
        which closes the box the bar sits over */
     if(miniEl&&!miniEl.hidden&&cpEl&&!cpEl.hidden) return 'keep';
     /* an object is about to be pointed at (Match, Paint style): the bar
-       would lie over the ones beside this */
-    if(miniHeld||matchArm) return null;
+       would lie over the ones beside this. So would it over a part that is
+       to be picked, under the Point out pop-up, and over the slide while it
+       is played. */
+    if(miniHeld||matchArm||pto||prtArm||storyPlayRun) return null;
     var el=activeTextEditable(); if(!el) return miniBoxAlone();
     var sel=window.getSelection();
     if(!sel||!sel.rangeCount) return null;

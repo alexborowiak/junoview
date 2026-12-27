@@ -48,6 +48,7 @@
     animCfgBoot();              /* the Animation panel */
     mopBoot();                  /* motion paths */
     cdmBoot();                  /* movement written as code */
+    ptoBoot();                  /* pointing something out */
     chsBoot();                  /* a chart's steps */
     animRuleBoot();             /* one rule for many slides */
     seqBoot();       /* the sequencing mode's bar */
@@ -64,6 +65,7 @@
     shbBoot();                  /* Merge shapes, on the Object tab */
     diagramBoot();              /* Diagram, and its dialog */
     mermaidBoot();              /* a diagram typed as text */
+    filmBoot();                 /* animated drawings */
     imgPaneBoot();
     quickSwatchBoot();          /* the deck's six colours, on the row */
   },function(){
@@ -99,7 +101,6 @@
     scriptsBoot();              /* the presentation's scripts */
     storyBoot();                /* the animation story */
     animOutBoot();              /* Disappear, on the Animation tab */
-    focusBoot();                /* focus, on its click */
   },function(){
     versionDoorsBoot();         /* History and Checkpoint, on Home */
     whereBoot();                /* "Slide 3 of 14", atop the slides */

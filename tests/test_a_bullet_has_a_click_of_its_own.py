@@ -120,7 +120,7 @@ def test_the_write_back_keeps_the_block_when_it_can():
     if eng is None:
         pytest.skip("JavaScript engine unavailable")
     code = "\n".join(lift_fn(SRC, n) for n in (
-        "tlFix", "timelineWrite")) + r"""
+        "tlFix", "animOutPut", "timelineWrite")) + r"""
 function run(clicks){
   var s={annots:[{k:'text',anim:{order:9,parts:[9,8,7]}},
                  {k:'image',anim:{order:9}}]};
@@ -157,7 +157,7 @@ console.log(JSON.stringify([block,mixed,split]));
 
 def test_every_order_writer_that_is_not_the_list_clears_it(out):
     # Quick animate says "this arrives now", as a block
-    assert ("    if(a.anim) {a.anim.order=ord;a.anim.type=seqType;"
+    assert ("    if(a.anim){a.anim.order=ord;fxChange(a.anim,seqType);"
             "delete a.anim.parts;}") in out
     # the swap gives the incoming object a fresh order
     assert "                delete comes.anim.parts;" \

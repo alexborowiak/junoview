@@ -650,6 +650,47 @@ def test_animations_can_be_locked_on_an_edit_link(srv):
     assert st == 200
 
 
+def test_what_points_at_words_goes_where_they_go():
+    """Typing before words that are marked, or that are zoomed in on, moves
+    the mark and tells the focus where they are now, in the same save. A
+    link that may change the words, or anything but the animations, was
+    refused for that, and the typing undone."""
+    def deck(words, at, mark=None, focus=None):
+        return json.loads(_deck(_sl(
+            "s1", _ob("a", words, focus=[
+                {"fx": "glow", "at": 1, "t": [at, at + 4], "w": "crop",
+                 **(focus or {})}]),
+            {"k": "draw", "oid": "m", "x": at, "y": 2, "w": 9, "h": 4,
+             "pts": [[0, at / 100], [1, 1]], "color": "@warm",
+             "anim": {"type": "draw", "order": 2},
+             "mk": {"f": "circle", "on": "a", "t": [at, at + 4],
+                    "w": "crop", "b": [at, 2, 9, 4], "n": 7},
+             **(mark or {})})))
+    old, new = deck("The crop", 4), deck("The whole crop", 10)
+    assert live.refused(old, new, "text", True) == ""
+    assert live.refused(old, new, "edit", False) == ""
+    assert live.changes(old, new) == ["slide 1: words"]
+    # ...and what the mark is, or what the words do, is still not theirs
+    mk = {"f": "box", "on": "a", "t": [10, 14], "w": "crop", "n": 7}
+    assert live.refused(old, deck("The whole crop", 10, {"mk": mk}),
+                        "text", True).endswith("(slide 1: an object's mk)")
+    assert live.refused(
+        old, deck("The whole crop", 10, {"color": "#f00"}), "text",
+        True).endswith("(slide 1: an object's color)")
+    zoom = deck("The whole crop", 10, focus={"fx": "zoom"})
+    assert live.refused(old, zoom, "text", True).endswith(
+        "(slide 1: an object's focus)")
+    assert live.refused(old, zoom, "edit", False).startswith(
+        "animations are locked")
+    assert live.changes(old, zoom) == ["slide 1: words, animations"]
+    # a mark that is not one any more is somebody's edit
+    plain = deck("The crop", 4)
+    del plain["slides"][0]["annots"][1]["mk"]
+    assert live.refused(old, plain, "text", True)
+    # and a comments link's page writes none of it
+    assert live.refused(old, new, "comment", True)
+
+
 def test_only_admins_manage_links_and_can_make_more_admins(srv):
     url, store, _ = srv
     j = _roomed(url, store, {"role": "edit"})

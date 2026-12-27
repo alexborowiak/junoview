@@ -2,52 +2,128 @@
 
 ## Unreleased
 
-### Equations and shapes that turn into others
+### Animated drawings
 
-- Animation > Equation steps: on each click an equation turns into its next
-  line. The symbols both have go from their old place to their new one, and
-  the others fade. The lines are written one under another in a pane, Enter
-  for the next, or pasted in as a whole derivation.
-- Animation > Shape steps: on each click a shape turns into another shape, or
-  takes another place, size, turn, colour or words. A step is changed on the
-  slide, as any shape is, and keeps only what is different in it.
-- Write them as code: a JavaScript or Python function returns the LaTeX an
-  equation goes through (or, in Python, SymPy's own equations), or what a
-  shape is like at each step, with an outline worked out from a formula if
-  you like. Ten examples, among them solve, multiply out, count up, snowflake
-  and flower.
-- They play where a chart's steps do, and arrows tied to a shape follow it. A
-  .pptx has an object for each step, one replacing the other.
+- Insert > Animated drawing: a gallery of thirty-three things that move, for
+  maths, physics, chance and data, computing, nature and show. One press puts
+  one on the slide.
+- What can be changed about a drawing is a slider, a tick, a menu or a colour
+  in its pane, drawn again as you drag.
+- Or write your own in JavaScript or Python: one function, `draw(t)`, with
+  circles, lines, paths, text, graphs, grids of colour and points in space. A
+  value with a comment that says what it may be gets a slider of its own.
+- A drawing can wait for clicks. It plays in the show, the presenter's window,
+  the scrolling page and an exported web page, where no code runs. The Story
+  and a PDF show it at each click, and a .pptx has it as a GIF.
+- Save one as a GIF, or have it fill the slide.
+
+### Point something out
+
+- Animation > Point out: on a click, a circle, a line, a highlighter, an arrow,
+  a bracket, a tick or a cross is drawn on what you are talking about, by hand.
+  Twelve marks, each playing on the slide as you point at it.
+- Or light it up: a band of light, a glow, the rest blurred, a larger copy, or
+  the slide moving in on it. Or have it pulse, jump, wobble, flip or dim.
+- On all of a thing or on a part of it: a word, a few cells, one bar of a
+  chart, a symbol of an equation, a line of code, or a box dragged round any of
+  a picture.
+- A mark stays on what it is on. It moves, turns and grows with it, stays on
+  its words as the rest is typed, and is copied, hidden and deleted with it.
+- When it comes, how long it stays, its colour, line and side are in the same
+  place. An object can have several, one a click.
+- Zoom, blur, magnify, glow and shine show in the presenter's window, a PDF, the
+  scrolling page and an exported page too. They were only in the show.
+
+### Ways in, and ways out
+
+- Twenty-four effects, in place of seven. New: Wipe, Draw, Split open, Circle,
+  Clock, Pop, Drop in, Swing in, Spin in, Roll in, Flip, Blur in, Flicker
+  on, From dust, Assemble, Decode and Count up.
+- Each is a way to leave as well: Float away, Fall off, Come loose, Shatter, To
+  dust, Backspace. Until now a thing that left could only fade.
+- The arrow beside Add animation opens all of them; point at one and it plays
+  on the slide. The arrow beside Disappear does the same for leaving, with
+  when: on a click, by itself, or when something else arrives.
+- Direction and Duration are on the ribbon, for the effects that have them.
+- Fly in comes from past the edge of the slide, Page turn turns on an edge, and
+  Grow starts from nothing. Float up is now called Float in.
+- Going back a click, or a slide drawn again, no longer plays what had already
+  come in.
+- A .pptx has PowerPoint's own effect for each, with its direction and length,
+  and an imported one keeps its own, exits too. A text box that arrives a bullet
+  at a time now does so in PowerPoint.
+- A code box made to disappear keeps its output.
+- The step menu of the Layers list opens beside its row, not in the corner of
+  the window.
+- A folded Timing says when the object starts. The seconds before something
+  starts by itself are called Wait everywhere.
+
+### Turn one thing into another
+
+- Animation > Turn into: on each click a chart, an equation, a shape or a text
+  box turns into something else. Bars become the points of a line or the
+  slices of a pie, the symbols two lines of maths share go from their old
+  place to their new one, an outline flows into another, and words change
+  places.
+- A gallery of more than sixty ways, each playing on the thing you selected
+  before you pick it: grow, race, put in order, what if and a bell curve for
+  charts; light up each part, put numbers in, solve and multiply out for
+  equations; a progress bar, a flower and a gear for shapes; count up, decode
+  and rearrange the letters for words. What can be changed about one is a
+  slider.
+- The pane has a small picture of each step. A step starts on a click or some
+  seconds after the one before, and keeps only what is different in it, so a
+  number corrected in the first chart is right in every step.
+- Or make them by hand: change the thing on the slide while a step is lit, and
+  write an equation's lines one under another, or paste a whole derivation.
+- Every way is a few lines of JavaScript or Python to change, and steps made by
+  hand can be written out as code. In Python, SymPy's own equations will do.
+  What the code made is kept, so presenting runs no code.
+- The show, the presenter's window, the Story, the scrolling page and an
+  exported web page play the change, and arrows tied to a shape follow it. A
+  PDF can have a page for each click. A .pptx has an object for each step, a
+  real chart for a chart's, one replacing the other.
+- One bar, point or slice of a chart can have a colour of its own: right-click
+  it, or pick it in Chart options.
+- Right-clicking an equation opens the editor's menu, not the maths library's.
 - The presenter's window has every symbol of an equation. One that was first
   drawn after the window opened was missing there.
 
-### Charts that turn into other charts
+### Moves
 
-- Animation > Chart steps: on each click a chart turns into its next step,
-  with another type, other numbers, colours, title or axes. Bars become the
-  points of a line or the slices of a pie, categories slide to their new
-  places and numbers count.
-- A step waits for a click, comes by itself, or runs straight on from the one
-  before. It keeps only what is different in it, so a number corrected in the
-  first chart is right in every step.
-- Write them as code: a JavaScript or Python function returns the charts a
-  chart goes through, worked out from its numbers or from a formula. Six
-  examples: change type, build up, one at a time, race, turn a dial, samples.
-  The charts are kept, so presenting runs no code.
-- The show, the presenter's window, the Story, the scrolling page and an
-  exported web page play the change. A PDF can have a page for each click. A
-  .pptx has a real chart for each step, one replacing the other.
-
-### Movement written as code
-
-- Animation > Code animation: say how an object moves in JavaScript or
-  Python, starting from one of nine examples (bounce, orbit, pendulum, spring,
-  wave, spiral, throw, random walk, heartbeat). A function returns its place,
-  turn, size and opacity from moment to moment; several objects can each move
-  their own way from one function.
+- Animation > Moves: a gallery of forty ways for an object to move, each
+  playing as you look at it. They go about the slide, stay on the spot, bring
+  an object in or take it away. Eleven are for several objects together:
+  dominoes, planets, a line-up, cards dealt out.
+- What can be changed about a move is a slider, and the line on the slide
+  follows as you drag. Play plays it there; the slider beside it stops it at
+  any moment.
+- A move that brings an object in is its entrance, one row in the order of
+  clicks. Objects given a move together are changed together.
+- Or write your own in JavaScript or Python: a function returns the object's
+  place, turn, size and opacity from moment to moment. A value with a comment
+  that says what it may be gets a slider.
 - The movement is kept with the object and copied with it. Presenting and an
-  exported web page play what was kept and run no code. A .pptx gets it as a
-  motion path, and says what it leaves out.
+  exported web page play what was kept and run no code.
+- A .pptx plays a move as it is here, with its turns, sizes and fades, and
+  PowerPoint's own Pulse, Grow/Shrink, Spin, Teeter, Blink and Transparency
+  come in as moves.
+
+### Animation, put right
+
+- Preview plays the slide over itself as the show does, with the number of the
+  click under it: the clicks of what is selected, or all of them when nothing
+  is. It left out words arriving a piece at a time, marks and an object turning
+  into another, and could not be stopped.
+- The Cancel and Done of the bar at the top, while something is matched or a
+  path is drawn, can be read in the light themes.
+- A copy of an animated object, or one pasted or repeated on another slide,
+  keeps the click it leaves on, its paths and how its text comes in. It kept
+  only its entrance.
+- What is past the edge of the slide is no longer seen in the bands beside it
+  in the show and in the presenter's window.
+- A pane made wide for its code no longer leaves the panes opened after it as
+  wide.
 
 ### Projects: one file by itself, previews and settings
 

@@ -22,10 +22,12 @@ popup blocking), a light colour scheme, reduced motion off, forced colours
 off (a Windows contrast theme would otherwise turn them on in Edge), a
 beforeunload accepted and every other dialog dismissed when no listener
 takes it (a reload past the leave guard hangs otherwise), and clicks that
-wait for the element to be visible, enabled, still and not covered. It does
-not support frames, shadow-piercing selectors, Playwright's own selector
-engines (``text=``, ``>>``), or init scripts and routes on a popup before
-its first document (it is attached to once it exists).
+wait for the element to be visible, enabled, still and not covered. A
+selector may be ``text=words``, or CSS that ends in ``:has-text('...')`` or
+``:text-matches('...')``, and then ``>> nth=0``. It does not support frames,
+shadow-piercing selectors, a longer chain of ``>>``, or init scripts and
+routes on a popup before its first document (it is attached to once it
+exists).
 
 Its browsers' profiles are named ``jv-pwshim-*``, not ``jvd-edge-*``, so a
 cleanup of those does not kill a run. (tests/test_the_playwright_stand_in.py
@@ -871,19 +873,23 @@ class Touchscreen:
 
 # What a locator's steps pick out, and Playwright's idea of visible: a box
 # of some size, not visibility:hidden, display:contents by its children.
-# A step is [css or null (a filter of the last), has_text, nth].
+# A step is [css or null (a filter of the last), has_text, nth, visible].
+# Words that are {own} are looked for in the smallest element that has them.
 _JS = r"""({
 q(steps){let els=[document];
  const norm=s=>(s||'').replace(/\s+/g,' ').trim();
- for(const [sel,txt,nth] of steps){
+ for(const [sel,txt,nth,see] of steps){
   let next=els;
   if(sel!=null){const seen=new Set();next=[];
    for(const r of els) for(const e of r.querySelectorAll(sel))
     if(!seen.has(e)){seen.add(e);next.push(e)}}
   if(txt!=null){const rx=txt.re!=null?new RegExp(txt.re,txt.flags):null;
-   const want=rx?null:norm(txt).toLowerCase();
-   next=next.filter(e=>rx?rx.test(norm(e.textContent))
-    :norm(e.textContent).toLowerCase().includes(want))}
+   const want=rx?null:norm(txt.own||txt).toLowerCase();
+   const has=e=>rx?rx.test(norm(e.textContent))
+    :norm(e.textContent).toLowerCase().includes(want);
+   next=next.filter(e=>has(e)&&!(txt.own&&([...e.children].some(has)
+    ||/^(html|head|script|style|template)$/.test(e.localName))))}
+  if(see!=null)next=next.filter(e=>this.vis(e)===see);
   if(nth!=null){const k=nth<0?next.length+nth:nth;
    next=next[k]?[next[k]]:[]}
   els=next}
@@ -926,6 +932,29 @@ def _text_arg(has_text):
         return has_text
     flags = "i" if has_text.flags & re.IGNORECASE else ""
     return {"re": has_text.pattern, "flags": flags}
+
+
+_ENDS = re.compile(r"""^(?: text=(?P<own>.+?) | (?P<css>.+?)
+      (?: :(?P<how>has-text|text-matches)
+          \( (?P<q>['"]) (?P<says>.*?) (?P=q) \) )? )
+    (?: \s*>>\s*nth=(?P<nth>-?\d+) )?$""", re.S | re.X)
+
+
+def _steps_of(selector, has_text=None):
+    """a selector as steps: its CSS, the words at its end, which of them,
+    and the words asked for beside it"""
+    m = _ENDS.match(selector)
+    assert m is not None
+    says = m["says"]
+    if m["own"] is not None:
+        says = {"own": m["own"]}
+    elif m["how"] == "text-matches":     # escaped as a CSS string is
+        says = {"re": says.replace("\\\\", "\\"), "flags": ""}
+    nth = None if m["nth"] is None else int(m["nth"])
+    steps = [[m["css"] or "*", says, nth]]
+    if has_text is not None:
+        steps.append([None, _text_arg(has_text), None])
+    return steps
 
 
 class JSHandle:
@@ -1136,16 +1165,19 @@ class Locator:
     def __init__(self, page, steps, strict=True):
         self.page, self._steps, self._strict = page, steps, strict
 
-    def _then(self, sel=None, has_text=None, nth=None):
+    def _then(self, sel=None, has_text=None, nth=None, visible=None):
         return Locator(self.page,
-                       [*self._steps, [sel, _text_arg(has_text), nth]],
+                       [*self._steps, [sel, _text_arg(has_text), nth,
+                                       visible]],
                        self._strict)
 
     def locator(self, selector, has_text=None):
-        return self._then(selector, has_text)
+        return Locator(self.page,
+                       [*self._steps, *_steps_of(selector, has_text)],
+                       self._strict)
 
-    def filter(self, has_text=None, **_):
-        return self._then(None, has_text)
+    def filter(self, has_text=None, visible=None):
+        return self._then(None, has_text, visible=visible)
 
     @property
     def first(self):
@@ -1601,22 +1633,22 @@ class Page:
     # -- elements
 
     def locator(self, selector, has_text=None):
-        return Locator(self, [[selector, _text_arg(has_text), None]])
+        return Locator(self, _steps_of(selector, has_text))
 
     def _first(self, selector, timeout=None):
         return self._loose(selector)._handle(timeout=timeout)
 
     def _loose(self, selector):
         # a page's own actions take the first match, not the only one
-        return Locator(self, [[selector, None, None]], strict=False)
+        return Locator(self, _steps_of(selector), strict=False)
 
     def query_selector(self, selector):
         return self._element(
-            "s=>document.querySelector(s)", selector)
+            "s=>(" + _JS + ").q(s)[0]||null", _steps_of(selector))
 
     def query_selector_all(self, selector):
         return self._elements(
-            "s=>[...document.querySelectorAll(s)]", selector)
+            "s=>(" + _JS + ").q(s)", _steps_of(selector))
 
     def wait_for_selector(self, selector, state="visible", timeout=None):
         loc = self._loose(selector)
@@ -1679,6 +1711,12 @@ class Page:
 
     def is_hidden(self, selector):
         return not self.is_visible(selector)
+
+    def is_enabled(self, selector, timeout=None):
+        return self._first(selector, timeout).is_enabled()
+
+    def is_disabled(self, selector, timeout=None):
+        return not self.is_enabled(selector, timeout)
 
     def is_checked(self, selector, timeout=None):
         return self._first(selector, timeout).is_checked()

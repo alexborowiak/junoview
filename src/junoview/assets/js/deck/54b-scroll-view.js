@@ -255,7 +255,7 @@
       var m=mode,sa=selAnnot,ss=selSet,kp=pres,ps=paintSlide;
       mode='view';selAnnot=null;selSet=[];paintSlide=s;
       if(layer._lookPres) pres=layer._lookPres;
-      try{redrawArrows(layer,s,false,true);}
+      try{redrawArrows(layer,s,false,true);mkFollow(layer,s);}
       finally{mode=m;selAnnot=sa;selSet=ss;pres=kp;paintSlide=ps;}
     },0);
   }
@@ -358,6 +358,7 @@
       var ci=capOfFig(s,s.annots[i]);
       if(ci>=0&&take.indexOf(ci)<0) take.push(ci);
     });
+    take=mkWith(s,take);
     take=take.filter(function(i){return !!s.annots[i];})
       .sort(function(p,q){return p-q;});
     var moving=take.map(function(i){return s.annots[i];});
@@ -365,6 +366,8 @@
     dest.annots=dest.annots||[];
     var base=dest.annots.length,at={};
     take.forEach(function(i,n){at[i]=base+n;});
+    /* clicks of their own in that slide's build */
+    animAnew(dest,moving);
     moving.forEach(function(a){
       if(a.k==='arrow'){
         a.x1=X(a.x1);a.y1=Y(a.y1);a.x2=X(a.x2);a.y2=Y(a.y2);
@@ -384,8 +387,6 @@
         if(typeof a.w==='number') a.w=a.w*kx;
         if(typeof a.h==='number') a.h=a.h*ky;
       }
-      /* its own step in that slide's build */
-      if(a.anim) a.anim={type:a.anim.type,order:nextAnimOrder(dest)};
       /* a group's look travels with its members */
       if(a.grp!=null&&s.grpmeta&&s.grpmeta[a.grp]){
         dest.grpmeta=dest.grpmeta||{};

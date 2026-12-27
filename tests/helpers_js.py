@@ -87,6 +87,35 @@ def shapes_js() -> str:
             + assets.load("js/deck/13b-shape-words.js"))
 
 
+def effects_js() -> str:
+    """The ways in and out, whole: the list of effects and what is kept of
+    one on an object. It only declares, so a harness that lifts a function
+    which names an effect, or takes an exit off, can have it in front."""
+    from junoview import assets
+    src = assets.load("js/deck/15-annotations.js")
+    pick = assets.load("js/deck/48a3-effects-pick.js")
+    return (assets.load("js/deck/48a-effects.js")
+            + "\n".join([lift_fn(src, "animOut"), lift_fn(src, "animOutPut"),
+                         lift_fn(pick, "animStays")]) + "\n")
+
+
+def run_json(code: str) -> object:
+    """What a script prints, read as JSON. The test is skipped where there
+    is no JS engine."""
+    import pytest
+    eng = js_engine()
+    if eng is None:
+        pytest.skip("no JS engine")
+    cmd, env = eng
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "run.js"
+        p.write_text(code, encoding="utf-8")
+        r = subprocess.run(cmd + [str(p)], capture_output=True, text=True,
+                           encoding="utf-8", env=env, timeout=60)
+    assert r.returncode == 0, r.stderr[:3000]
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
 def run_fn(src: str, name: str, calls: list[list[object]]) -> list[object]:
     """Run one lifted function over a list of argument lists.
 

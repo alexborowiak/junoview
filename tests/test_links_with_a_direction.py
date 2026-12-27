@@ -20,7 +20,13 @@ from pathlib import Path
 
 import pytest
 
-from helpers_js import js_engine, lift_fn, lift_var, shapes_js
+from helpers_js import (
+    effects_js,
+    js_engine,
+    lift_fn,
+    lift_var,
+    shapes_js,
+)
 from junoview import assets
 
 LIFT_VARS = ("MATCH_PROPS", "CMP_SKIP", "CMP_SWITCHES", "CMP_FIELDS",
@@ -61,6 +67,7 @@ def _run(script: str):
     src = assets.deck_js()
     lifted = shapes_js() + "\n".join(
         [lift_var(src, v) for v in LIFT_VARS]
+        + [effects_js()]
         + [lift_fn(src, f) for f in LIFT_FNS])
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "run.js"

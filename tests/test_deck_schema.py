@@ -19,13 +19,16 @@ from junoview.notebook.deck_schema import (
     ANNOT_COMMON,
     ANNOT_KINDS,
     DECK_KEYS,
+    FOCUSES,
     LAYOUTS,
+    MARKS,
     SLIDE_KEYS,
     validate_deck,
 )
 from junoview.notebook.presentations import as_presentations
 
 DOC = Path(__file__).resolve().parent.parent / "DECK-FORMAT.md"
+JS = DOC.parent / "src" / "junoview" / "assets" / "js" / "deck"
 
 
 # ---------------------------------------------------------------------------
@@ -237,6 +240,73 @@ def test_picture_corrections_out_of_range_warn():
     assert [p.level for p in _item({"pfx": {"c": "x"}})] == ["error"]
     assert [p.level for p in _item({"pfx": {"s": 401}})] == ["warn"]
     assert [p.level for p in _item({"pfx": 3})] == ["error"]
+
+
+def test_an_animated_drawing_is_what_it_drew():
+    """its code may be missing, for it is never what is played; what it
+    drew may not"""
+    good = {"d": "41hA", "n": 2, "s": ["#ff0000"], "h": 5000, "dur": 4,
+            "stops": [0.2, 0.8]}
+    assert _item({"k": "image", "src": "x", "film": good}) == []
+    for bad, at in (({"d": ""}, "d"), ({"s": "red"}, "s"),
+                    ({"s": [1]}, "s"), ({"n": "2"}, "n"),
+                    ({"stops": [0.2, 3]}, "stops"), ({"dur": None}, "dur")):
+        got = _item({"k": "image", "src": "x", "film": {**good, **bad}})
+        assert [p.level for p in got] == ["error"], bad
+        assert got[0].path.endswith(".film." + at)
+    got = _item({"film": good})
+    assert [p.level for p in got] == ["warn"]
+    assert "only a picture" in got[0].message
+
+
+def test_what_points_an_object_out():
+    """a focus or a list of them, on all of it or on a part"""
+    one = {"at": 2, "fx": "zoom", "stay": 0, "dur": 0.8,
+           "r": [0.1, 0.2, 0.3, 0.4]}
+    two = {"at": 3, "fx": "glow", "t": [4, 8], "w": "crop"}
+    for good in (one, [one, two], {"at": 1, "fx": "run"}):
+        assert _item({"k": "code", "focus": good}) == [], good
+    for bad, at, level in (
+            ({"at": None}, ".focus.at", "error"),
+            ({"fx": "pulse"}, ".focus.fx", "warn"),
+            ({"r": [1, 2]}, ".focus.r", "error"),
+            ({"t": "crop"}, ".focus.t", "error"),
+            ({"stay": -1}, ".focus.stay", "error"),
+            ({"dur": "1s"}, ".focus.dur", "error")):
+        got = _item({"focus": {**one, **bad}})
+        assert [(p.level, p.path.endswith(at)) for p in got] \
+            == [(level, True)], bad
+    got = _item({"focus": [one, "zoom", {"at": 1, "fx": "run"}]})
+    assert [(p.level, p.path.split(".", 3)[-1]) for p in got] \
+        == [("error", "focus[1]"), ("warn", "focus[2].fx")]
+
+
+def test_a_mark_knows_what_it_is_on():
+    good = {"f": "circle", "on": "o1", "t": [0, 4], "w": "crop", "n": 7,
+            "b": [1, 2, 3, 4]}
+    draw = {"k": "draw", "pts": [[0, 0], [1, 1]]}
+    assert _item({**draw, "mk": good}) == []
+    assert _item({**draw, "mk": {**good, "on": ["o1", "o2"]}}) == []
+    for bad, at, level in (
+            ({"f": "wiggle"}, ".mk.f", "warn"), ({"on": ""}, ".mk.on", "error"),
+            ({"on": [1]}, ".mk.on", "error"), ({"c": [1]}, ".mk.c", "error"),
+            ({"p": [1, 2, 3]}, ".mk.p", "error")):
+        got = _item({**draw, "mk": {**good, **bad}})
+        assert [(p.level, p.path.endswith(at)) for p in got] \
+            == [(level, True)], bad
+    got = _item({"mk": good})
+    assert [p.level for p in got] == ["warn"] and "drawing" in got[0].message
+
+
+def test_the_schema_has_the_editors_marks_and_focuses():
+    src = {n: (JS / n).read_text(encoding="utf-8")
+           for n in ("15-annotations.js", "48q-marks.js")}
+
+    def ids(name, table):
+        rows = src[name].split(f"  var {table}=[")[1].split("]];")[0]
+        return tuple(re.findall(r"^\s*\['(\w+)'", rows, re.M))
+    assert ids("15-annotations.js", "FOCUS_FX") == FOCUSES
+    assert ids("48q-marks.js", "MARKS") == MARKS
 
 
 def test_a_view_is_not_a_deck_and_is_not_asked_for_slides():

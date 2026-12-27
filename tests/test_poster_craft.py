@@ -143,8 +143,8 @@ def test_spellcheck_is_on_for_editable_text(out):
     assert "el.spellcheck=false" not in out
     # the canvas must not suppress the native menu that carries spelling
     # suggestions while the caret is in text or a table cell
-    menu = out[out.index("layer.addEventListener('contextmenu',function(ev){"):
-               out.index("layer.addEventListener('mousedown',function(ev){")]
+    menu = out[out.index("    function menuAt(ev){"):
+               out.index("    layer.addEventListener('contextmenu',menuAt);")]
     assert "ev.target.closest(" in menu
     assert ('[contenteditable="true"],'
             '[contenteditable="plaintext-only"]') in menu

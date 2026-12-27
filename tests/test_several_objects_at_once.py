@@ -226,7 +226,7 @@ say({log:log,left:Object.keys(on),locked:press({i:1,ctrlKey:true})});""")
     assert got["left"] == [] and got["locked"] is False
 
 
-CELLS = ("tblPick", "tblBlock", "tblBlockClear", "tblBlockCopy",
+CELLS = ("tblPick", "tblGrow", "tblBlock", "tblBlockClear", "tblBlockCopy",
          "tblBlockCut", "tableRows", "tableMerges", "tableMergeAt")
 CELL_STUBS = """
 var tblSel=null,kept=[],clipBuf=[1],clipGrpMeta={},cellClip=1,slideClip=1,

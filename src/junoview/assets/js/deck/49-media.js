@@ -282,8 +282,7 @@
       var k=Math.min(p.w/w,p.h/h),pp=anchorPos(p,p.w,p.h);
       a.w=w*k;a.h=h*k;
       a.x=pp.x+(p.w-a.w)/2;a.y=pp.y+(p.h-a.h)/2;
-      ['slot','anim','out','focus','paths','lid','oid','zk']
-        .forEach(function(n){if(p[n]!=null) a[n]=p[n];});
+      panelInto(a,p);
       s.annots[i]=a;
     } else {
       var at=freeSpot(a.x,a.y,w,h);a.x=at.x;a.y=at.y;

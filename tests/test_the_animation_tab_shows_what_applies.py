@@ -31,8 +31,7 @@ def test_the_tab_holds_four_groups_to_begin_with():
     assert "rbn-compact" not in _tag(html, "rbn-anim")
     assert '<span class="rbn-lab" id="anim-strip-lab">Add animation</span>' \
         in html
-    # Focus and Motion are the panel's: data-tab="panel" is no tab
-    assert 'data-tab="panel"' in _tag(html, "rbn-focus")
+    # Motion is the panel's: data-tab="panel" is no tab
     assert 'data-tab="panel"' in _tag(html, "rbn-motion")
     # the transition is the talk's
     assert 'data-tab="present"' in _tag(html, "rbn-trans")
@@ -66,6 +65,9 @@ def test_timing_and_disappear_wait_for_an_animation(out):
 def test_what_left_the_tab_is_still_reachable(out):
     # the panel sends anything away, whatever the ribbon shows
     assert "      cfgLeaves(host);" in out
-    # and command search takes Focus and Motion words to the panel
-    assert "'vw-anim':'animation pane animations list focus blur zoom magnify '" \
-        in out
+    # and command search takes the words for a motion to it
+    assert "'vw-anim':'animation pane animations list '\n" \
+        "      +'motion movement wobble float pulse spin sway shake'" in out
+    # (what was Focus is under Point out, on the tab)
+    assert "    'anim-point':'point out emphasis" in out
+    assert "+'spotlight blur the rest focus glow shine" in out

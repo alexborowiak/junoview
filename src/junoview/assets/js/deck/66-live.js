@@ -1147,6 +1147,16 @@
        slide:pres.name===LIVE.name?cur:0},LIVE.token)
       .then(function(j){livePill(j.people);}).catch(function(){});
   }
+  /* What this page may write of what a slide keeps up by itself: where the
+     marks and focuses on words are, as those are typed (1), and taking off
+     the ones whose words have gone as well (2). A save is refused for what
+     its link may not change, and with it whatever was typed. */
+  function liveUpkeep(){
+    var L=LIVE;
+    if(!L||!pres||pres.name!==L.name||/^(admin|present)$/.test(L.role)
+      ||L.role==='edit'&&L.anim!==false) return 2;
+    return L.role==='edit'||L.role==='text'?1:0;
+  }
   /* ---- edits out ----------------------------------------------------- */
   /* markDirty's hook: a committed edit to the live deck goes up soon */
   function liveEdited(){

@@ -180,7 +180,7 @@ def test_what_a_step_is_called():
         "New numbers", "A new look", "No change yet"]
     a["states"][0]["first"] = 1
     r = say("[0,1,2].map(k=>[chsNo(a,k),chsSay(a,k)])", a=a)
-    assert [x[0] for x in r] == ["Numbers", "1", "2"]
+    assert [x[0] for x in r] == ["Its numbers", "1", "2"]
     assert r[1][1] == "As it arrives"
 
 

@@ -153,6 +153,7 @@
     wrap.addEventListener('click',function(e){
       e.stopPropagation();closeSpot();});
     document.body.appendChild(wrap);
+    if(typeof flmTwin==='function') flmTwin(item,clone);
     document.body.classList.add('jv-spot');
     spotEl=wrap;
     /* now FLIP it to the middle, as big as it can be without distorting */
@@ -859,14 +860,19 @@
        slide, and a repaint is not a request to go anywhere: the view moves
        only when you scroll, zoom or change slide. */
     var sameSlide=stage._shows===pres&&stage._showsAt===cur;
-    stage._shows=pres;stage._showsAt=cur;
+    /* ...and it is not arriving either: only a slide that was not there
+       comes in */
+    var stays=sameSlide&&stage._showsIn===mode;
+    stage._shows=pres;stage._showsAt=cur;stage._showsIn=mode;
     if(typeof storyOpen==='function'&&storyOpen()
        &&(storySource!==s||storyDeck!==pres)){
       storyAt=null;storySlide=cur;storySoon();
     }
     var live=buildOnly&&mode==='view'&&stage.querySelector('.annot-layer');
+    /* what comes in and goes out is worked out for the stage alone (48a) */
+    var play=typeof fxStage==='function'?fxStage:function(f){f();};
     if(live&&live._paintSlide===s&&live._paintMode===mode){
-      renderAnnots(live,s,true);
+      play(function(){renderAnnots(live,s,true);});
       stage.scrollTop=0;updateVNav();syncBuildNav(s);
       if(typeof lecTrack==='function') lecTrack();
       return;
@@ -923,6 +929,7 @@
       stage.appendChild(bs);
     }
     var slideEl=stage.firstElementChild;
+    if(slideEl&&stays) slideEl.classList.add('slide-stays');
     if(s&&slideEl){
       /* size the page before annots render, so % geometry, fonts and
          figure fits all read the final canvas dimensions */
@@ -930,7 +937,7 @@
       /* every mode: playback letterboxes to the page too. `true`: the
          furniture is painted below, after the annots */
       applyZoom(true);
-      attachAnnots(slideEl,s);
+      play(function(){attachAnnots(slideEl,s);});
       /* the layer marks only selAnnot as it builds; the rest of a
          surviving selection (its other members, a group's frame, the
          small-item handles) is paintSel's. The deferred re-fit that used
@@ -1012,6 +1019,7 @@
         });
       }
       paintFurniture(slideEl,cur);
+      if(typeof flmBack==='function') flmBack(slideEl,s);
       /* a linked slide's tab and read-only cover */
       if(mode==='edit'&&typeof partShield==='function') partShield(slideEl);
       syncOtherSlideGhosts();
@@ -1043,6 +1051,8 @@
         var page=document.createElement('div');
         page.className='vpage';
         while(stage.firstChild) page.appendChild(stage.firstChild);
+        /* (what keeps a zoomed page in its frame, 48r) */
+        page.style.clipPath=stage.style.clipPath;stage.style.clipPath='';
         stage.appendChild(page);
         stage.appendChild(buildTrace(s));
         stage.classList.add('scrolly');
@@ -1286,6 +1296,7 @@
     if(a.k==='chart'&&a.anim&&a.anim.by==='series')
       return chartSeriesCount(a);
     if(a.k==='code') return cwClicks(a);   /* a walkthrough's steps */
+    if(a.film) return flmClicks(a);   /* where a drawing waits (48l) */
     return 0;
   }
   /* ---- Which figure each page belongs to ----
@@ -1522,10 +1533,20 @@
     (s.annots||[]).forEach(function(a){
       if(!a||a.hide) return;
       if(a.anim&&steps.map[a.anim.order||0]===b) see(a.anim.after);
+      if(a.outfx&&animOut(a)!=null&&steps.map[animOut(a)]===b)
+        see(a.outfx.after);
+      if(a.focus) animFocuses(a).forEach(function(q){
+        if(steps.map[q.f.at]===b) see(q.f.after);});
       if(typeof animPaths==='function') animPaths(a).forEach(function(o){
         if(steps.map[o.p.at]===b) see(o.p.after);});
     });
     return out;
+  }
+  /* The stop of the n-th click after the stop `c`. What comes by itself
+     is not a click. */
+  function stopClicks(s,c,n){
+    for(;n>0;n--) do c++; while(autoAfter(s,c)>0);
+    return c;
   }
   function slideStops(s){
     return flipPlan(s).count;
@@ -1778,11 +1799,13 @@
      stepper and forget an old one. flipShows already returns true for an
      item with no a.fb. */
   function stepShows(s,a){
+    if(typeof mkShows==='function'&&!mkShows(s,a)) return false;
     return flipShows(s,a)&&seriesShows(s,a)&&!animGone(s,a);
   }
   /* does this item point at any moment at all -- the fast path the hide
      pass takes on the ordinary item, which is nearly every item */
   function stepTied(a){
+    if(typeof mkOf==='function'&&mkOf(a)) return true;
     return !!(a&&(a.fb||seriesTie(a)||animOut(a)!=null));
   }
   /* step a flip book's arrows. In playback the frames are stops in the one
@@ -1961,8 +1984,8 @@
         var need=c.sub+1;
         if(!(c.o in seen)||need>seen[c.o]) seen[c.o]=need;});
       /* and a focus, which is a click of its own in the same way */
-      var f=animFocus(a);
-      if(f&&!(f.at in seen)) seen[f.at]=1;
+      animFocuses(a).forEach(function(q){
+        if(!(q.f.at in seen)) seen[q.f.at]=1;});
       /* and a path it moves along */
       if(typeof animPaths==='function') animPaths(a).forEach(function(o){
         if(!(o.p.at in seen)) seen[o.p.at]=1;});});
@@ -2003,10 +2026,48 @@
          object would leave on the first one's click */
       var o=animOut(a); if(o!=null&&o>mx) mx=o;
       flipTurnClaims(s,a).forEach(function(c){if(c.o>mx) mx=c.o;});
-      var f=animFocus(a); if(f&&f.at>mx) mx=f.at;
+      animFocuses(a).forEach(function(q){if(q.f.at>mx) mx=q.f.at;});
       if(typeof animPaths==='function') animPaths(a).forEach(function(q){
         if(q.p.at>mx) mx=q.p.at;});});
     return mx+1;
+  }
+  /* every order these objects have a claim on, given to `fn`, which says
+     what it is from now on */
+  function animOrders(list,fn){
+    function to(v){return typeof v==='number'?fn(v):v;}
+    list.forEach(function(a){
+      if(!a) return;
+      if(a.anim){
+        a.anim.order=to(a.anim.order||0);
+        if(Array.isArray(a.anim.parts)) a.anim.parts=a.anim.parts.map(to);
+      }
+      if(typeof a.out==='number') a.out=to(a.out);
+      if(a.outfx&&a.outfx.at!=null) a.outfx.at=to(a.outfx.at);
+      [].concat(a.focus||[]).forEach(function(f){
+        if(f&&typeof f==='object') f.at=to(f.at);});
+      if(Array.isArray(a.pgAt)) a.pgAt=a.pgAt.map(to);
+      if(Array.isArray(a.paths)) a.paths.forEach(function(p){
+        if(p) p.at=to(p.at);});
+    });
+  }
+  /* What is new to a slide, copied or from another one, takes clicks after
+     its last: what shared a click shares one again, and what came first
+     comes first. How it all moves is kept, and the copies of what moves
+     together move together. Before they are put on the slide. */
+  function animAnew(s,list){
+    var from=nextAnimOrder(s),at=[],gs={};
+    animOrders(list,function(v){
+      if(at.indexOf(v)<0) at.push(v);
+      return v;});
+    at.sort(function(x,y){return x-y;});
+    animOrders(list,function(v){return from+at.indexOf(v);});
+    list.forEach(function(a){
+      if(a&&Array.isArray(a.paths)) a.paths.forEach(function(p){
+        if(p&&p.g) (gs[p.g]||(gs[p.g]=[])).push(p);});});
+    Object.keys(gs).forEach(function(g){
+      var mark='m'+Math.random().toString(36).slice(2,8);
+      gs[g].forEach(function(p){
+        if(gs[g].length>1) p.g=mark; else delete p.g;});});
   }
   /* ---- A piece on a click of its own ----
      A box built in pieces would otherwise spend a block of consecutive
@@ -2066,9 +2127,9 @@
   }
   /* The slide as a list of clicks. clicks[b] is everything that happens on
      build step b: {i, k:'in'} an entrance, {i, k:'p', j} piece j of a box,
-     {i, k:'out'} an exit, {i, k:'focus'} a focus, {i, k:'path', j} its
-     j-th motion path, {i, k:'page', j} a split flip book's (j+1)-th page
-     turn. The pane, the Story and Start all rearrange this
+     {i, k:'out'} an exit, {i, k:'focus', j} its j-th focus, {i, k:'path',
+     j} its j-th motion path, {i, k:'page', j} a split flip book's (j+1)-th
+     page turn. The pane, the Story and Start all rearrange this
      list and hand it to timelineWrite, so there is one way to move a click
      and it keeps parts, exits and focuses in step. */
   function timelineOf(s){
@@ -2085,9 +2146,11 @@
         else put(steps.map[a.anim.order||0],{i:i,k:'in'});
       }
       var o=animOut(a); if(o!=null) put(steps.map[o],{i:i,k:'out'});
-      var f=animFocus(a); if(f) put(steps.map[f.at],{i:i,k:'focus'});
+      animFocuses(a).forEach(function(q){
+        put(steps.map[q.f.at],{i:i,k:'focus',j:q.j});});
+      /* (a move that brings the object in is its entrance, not one more) */
       if(typeof animPaths==='function') animPaths(a).forEach(function(q){
-        put(steps.map[q.p.at],{i:i,k:'path',j:q.j});});
+        if(!(q.p.in&&a.anim)) put(steps.map[q.p.at],{i:i,k:'path',j:q.j});});
       flipTurnClaims(s,a).forEach(function(c,j){
         var b=steps.map[c.o];
         put(b==null?null:b+c.sub,{i:i,k:'page',j:j});});
@@ -2117,7 +2180,7 @@
   /* PURE. Nothing leaves before it has arrived: an exit dragged onto or
      before its object's entrance gets a click of its own straight after
      the object's last piece, and a focus before the arrival joins it --
-     rather than being silently ignored by animOut / animFocus, which is
+     rather than being silently ignored by animOut / animFocuses, which is
      what fails open means for a deck but is not what a drag meant. */
   function tlFix(clicks){
     var out=clicks.map(function(c){return c.slice();}),first={},last={},bad=[];
@@ -2139,19 +2202,55 @@
       .forEach(function(cl){out.splice(last[cl.i]+1,0,[cl]);});
     return out.filter(function(c){return c.length;});
   }
+  /* PURE. ...and a mark (48q) is drawn on something that is there: one
+     before what it is on has come, or after it has gone, gets a click of
+     its own straight after the one or before the other. So does a focus on
+     words, or on anything that leaves. What shared a click stays together.
+     `on`: {the mark, or 'object/its j-th focus': [[the object it is on,
+     which piece of it]]}. */
+  function tlMarks(clicks,on){
+    var out=clicks.map(function(c){return c.slice();}),at={},gone={},put=[];
+    out.forEach(function(c,k){c.forEach(function(cl){
+      if(cl.k==='in'||cl.k==='p'&&!(cl.i in at)) at[cl.i]=k;
+      if(cl.k==='p') at[cl.i+'/'+cl.j]=k;
+      if(cl.k==='out') gone[cl.i]=k;});});
+    function most(v){return Math.max.apply(null,v);}
+    out.forEach(function(c,k){
+      var move={};
+      for(var x=c.length-1;x>=0;x--){
+        var cl=c[x],h=cl.k==='in'?on[cl.i]
+          :cl.k==='focus'?on[cl.i+'/'+cl.j]:null;
+        if(!h) continue;
+        var from=most(h.map(function(q){
+          var v=at[q[0]+'/'+q[1]];
+          if(v==null) v=at[q[0]];
+          return v==null?-1:v;}));
+        var to=most(h.map(function(q){
+          return q[0] in gone?gone[q[0]]:Infinity;}));
+        var n=k<from?from+1:k>=to&&to>from?to:null;
+        if(n!=null) (move[n]||(move[n]=[])).unshift(c.splice(x,1)[0]);
+      }
+      Object.keys(move).forEach(function(n){
+        put.push({n:+n,k:k,c:move[n]});});
+    });
+    put.sort(function(p,q){return q.n-p.n||q.k-p.k;})
+      .forEach(function(q){out.splice(q.n,0,q.c);});
+    return out.filter(function(c){return c.length;});
+  }
   /* Writes a list of clicks back: click k is order k, for everything. A box
      whose pieces ended up on consecutive clicks with nothing else on the
      later ones goes back to a plain block (no `parts`), so a deck only
      carries the list when it says something. */
   function timelineWrite(s,clicks){
-    clicks=tlFix(clicks);
+    var on=typeof mkTies==='function'?mkTies(s):null;
+    clicks=tlFix(on?tlMarks(clicks,on):clicks);
     var per={};
     clicks.forEach(function(c,k){c.forEach(function(cl){
-      var r=per[cl.i]||(per[cl.i]={p:[],inn:null,out:null,focus:null});
+      var r=per[cl.i]||(per[cl.i]={p:[],inn:null,out:null});
       if(cl.k==='p') r.p[cl.j]=k;
       else if(cl.k==='in') r.inn=k;
       else if(cl.k==='out') r.out=k;
-      else if(cl.k==='focus') r.focus=k;
+      else if(cl.k==='focus') (r.focus||(r.focus={}))[cl.j|0]=k;
       else if(cl.k==='path') (r.path||(r.path={}))[cl.j]=k;
       else if(cl.k==='page') (r.pg||(r.pg=[]))[cl.j]=k;
     });});
@@ -2173,10 +2272,13 @@
           a.anim.order=r.inn;delete a.anim.parts;
         }
       }
-      if(r.out!=null) a.out=r.out;
-      if(r.focus!=null&&a.focus) a.focus.at=r.focus;
+      if(r.out!=null) animOutPut(a,r.out);
+      if(r.focus) [].concat(a.focus||[]).forEach(function(f,j){
+        if(f&&r.focus[j]!=null) f.at=r.focus[j];});
       if(r.path&&Array.isArray(a.paths)) Object.keys(r.path)
         .forEach(function(j){if(a.paths[j]) a.paths[j].at=r.path[j];});
+      if(a.anim&&Array.isArray(a.paths)) a.paths.forEach(function(p){
+        if(p&&p.in) p.at=a.anim.order;});
       /* the turns in the order they happen: every turn is the next page,
          so the first to come is page 2 whichever row was moved */
       if(r.pg&&a.k==='flip'){
@@ -2190,14 +2292,14 @@
   }
   /* The clicks something could go on: every click after this object's own
      arrival on which something else arrives, bullets included, named by
-     what arrives. `now` is the click this object's `kind` claim is on, or
-     -1. */
-  function arrivalClicks(s,idx,kind){
+     what arrives. `now` is the click this object's `kind` claim (the j-th,
+     of what it can have several of) is on, or -1. */
+  function arrivalClicks(s,idx,kind,j){
     var tl=timelineOf(s),mine=-1,now=-1,list=[];
     tl.forEach(function(c,k){c.forEach(function(cl){
       if(cl.i!==idx) return;
       if((cl.k==='in'||cl.k==='p')&&mine<0) mine=k;
-      if(cl.k===kind) now=k;});});
+      if(cl.k===kind&&cl.j===j) now=k;});});
     tl.forEach(function(c,k){
       if(k<=mine) return;
       var who=[];
@@ -2216,11 +2318,13 @@
   }
   /* ...and put this object's exit or focus on click c of that list, or
      on a click of its own at the end when c is null */
-  function claimSet(s,tl,idx,kind,c){
-    var next=tl.map(function(cl){
-      return cl.filter(function(x){return !(x.i===idx&&x.k===kind);});});
-    if(c==null||!next[c]) next.push([{i:idx,k:kind}]);
-    else next[c].push({i:idx,k:kind});
+  function claimSet(s,tl,idx,kind,c,j){
+    var me={i:idx,k:kind},next=tl.map(function(cl){
+      return cl.filter(function(x){
+        return !(x.i===idx&&x.k===kind&&x.j===j);});});
+    if(j!=null) me.j=j;
+    if(c==null||!next[c]) next.push([me]);
+    else next[c].push(me);
     timelineWrite(s,next.filter(function(cl){return cl.length;}));
   }
   /* ---- The walk-through ----
@@ -2275,8 +2379,9 @@
       +(spare?(' \u2014 '+spare+' still free'):''));
   }
   /* ---- Leaving ----
-     `a.anim.out` is a build order: the click on which this object goes away
-     again. Absent means it stays.
+     `a.out` is a build order: the click on which this object goes away
+     again. Absent means it stays. A code box's `out` is what its last run
+     printed, so its click is with how it leaves, in `a.outfx.at`.
 
      It lets one picture replace another: A goes on the click B arrives, and
      the Layers pane says so on both rows. It is an order, not a stop,
@@ -2284,7 +2389,7 @@
      swap that drifted apart would be worse than none. */
   function animOut(a){
     if(!a) return null;
-    var o=a.out;
+    var o=a.k==='code'&&a.outfx&&a.outfx.at!=null?a.outfx.at:a.out;
     if(typeof o!=='number'||!isFinite(o)||o<0) return null;
     /* A peer of `anim`, not part of it. The commonest swap is "this
        picture is simply there, and that one replaces it on the first
@@ -2296,16 +2401,31 @@
     if(a.anim&&o<=(a.anim.order||0)) return null;
     return o|0;
   }
+  function animOutPut(a,at){
+    if(a.k!=='code'){a.out=at;return;}
+    if(typeof a.out==='number') delete a.out;
+    (a.outfx||(a.outfx={type:'fade'})).at=at;
+  }
+  /* The stop it goes on, null when it stays: its own exit, or, for a mark
+     (48q), also the click after it came or the one its object goes on */
+  function animOutStop(s,a){
+    var o=animOut(a),sp=null;
+    if(o!=null){
+      var st=slideBuildSteps(s).map[o];
+      if(st!=null){             /* (the build went: it stays) */
+        sp=flipPlan(s).stop[st];
+        if(sp==null) sp=st;
+      }
+    }
+    return typeof mkOutStop==='function'?mkOutStop(s,a,sp):sp;
+  }
   /* has this object's exit been reached? Editing and export are every
      moment at once, so neither is a moment this can be asked about --
      the same reason seriesShows fails open there. */
   function animGone(s,a){
-    var o=animOut(a); if(o==null) return false;
     if(mode!=='view'||printAll) return false;
-    var st=slideBuildSteps(s).map[o];
-    if(st==null) return false;             /* the build went: it stays */
-    var sp=flipPlan(s).stop[st];
-    if(sp==null) sp=st;
+    var sp=animOutStop(s,a);
+    if(sp==null) return false;
     /* The click it goes on keeps the element, so leaving can be an effect
        rather than a cut: the renderer fades it out there and it is
        opacity:0 and inert from then on. Every later stop drops it for real,
@@ -2318,53 +2438,97 @@
      "zoom in here", "magnify this box"). Like the exit it is a peer of
      `anim`, not part of it, since the commonest case is a figure that is
      simply there and is wanted in focus three clicks in.
-     `a.focus={at:order,fx}`: `at` claims a stop the way `a.out` does, `fx`
-     is one of FOCUS_FX. It lasts one stop: the next click, whatever else
-     it does, puts the slide back. */
+
+     `a.focus` is one of these, or a list of them:
+
+       at     the order it comes on, which claims a stop as `a.out` does
+       fx     what it does, one of FOCUS_FX
+       after  seconds: it comes by itself, that long after what is before it
+       stay   how many clicks it lasts: 1 when it is left out, and 0 is to
+              the end of the slide
+       dur    how many seconds a zoom takes
+       color  what a glow is in
+       t w k  the words it is on, or
+       c      the cells of a table, or
+       r      the part, all as a mark has them (48q). With none of these it
+              is on the whole object
+
+     When it is over the slide is as it was. 48r-focus.js draws them. */
   var FOCUS_FX=[
-    ['spot','Blur the rest',
-     'Everything else on the slide softens and dims; this stays sharp'],
-    ['zoom','Zoom in',
-     'Zooms in on this until the next click'],
-    ['lens','Magnify',
-     'A larger copy floats over the slide until the next click'],
+    ['zoom','Zoom in','The page moves in on it'],
+    ['lens','Magnify','A larger copy of it floats over the slide'],
+    ['spot','Blur the rest','Everything else softens and dims'],
+    ['glow','Glow','It lights up, brighter and dimmer'],
+    ['shine','Shine','A band of light goes across it, once'],
     /* for a code box only: on its click the code runs and its output
-       appears (53c-code-run.js, cbShowRun). Unlike the three above it
-       leaves the output behind and puts nothing back on the next click.
+       appears (53c-code-run.js, cbShowRun). Unlike the others it leaves
+       the output behind and puts nothing back on the next click.
        (No apostrophes in here: lift_var, which tests lift this table with,
        reads quotes and not comments.) */
-    ['run','Run the code',
-     'The code runs and its output appears under it']];
-  function animFocus(a){
-    if(!a||!a.focus||typeof a.focus!=='object') return null;
-    var f=a.focus;
-    if(typeof f.at!=='number'||!isFinite(f.at)||f.at<0) return null;
-    if(!FOCUS_FX.some(function(p){return p[0]===f.fx;})) return null;
-    /* only a code box has code to run */
-    if(f.fx==='run'&&a.k!=='code') return null;
-    /* a focus before the object has arrived is a focus on nothing, the same
-       rule animOut has for an exit */
-    if(a.anim&&f.at<(a.anim.order||0)) return null;
-    return f;
+    ['run','Run the code','The code runs and its output appears under it']];
+  /* the ones an object has that can happen, [{j: its place in the list, f}] */
+  function animFocuses(a){
+    var out=[];
+    if(!a||!a.focus) return out;
+    [].concat(a.focus).forEach(function(f,j){
+      if(!f||typeof f!=='object') return;
+      if(typeof f.at!=='number'||!isFinite(f.at)||f.at<0) return;
+      if(!FOCUS_FX.some(function(p){return p[0]===f.fx;})) return;
+      /* only a code box has code to run */
+      if(f.fx==='run'&&a.k!=='code') return;
+      /* a focus before the object has arrived is a focus on nothing, the
+         same rule animOut has for an exit */
+      if(a.anim&&f.at<(a.anim.order||0)) return;
+      out.push({j:j,f:f});
+    });
+    return out;
   }
-  /* the one stop where it is the point */
-  function animFocusing(s,a){
-    var f=animFocus(a); if(!f) return false;
-    if(mode!=='view'||printAll) return false;
-    var st=slideBuildSteps(s).map[f.at];
-    if(st==null) return false;
-    var sp=flipPlan(s).stop[st];
-    if(sp==null) sp=st;
-    return revealCount===sp+1;
+  /* one more, or one fewer: a list only while there are several. The new
+     one's place in it is returned. */
+  function focusAdd(a,f){
+    var l=[].concat(a.focus||[],f);
+    a.focus=l.length>1?l:f;
+    return l.length-1;
+  }
+  function focusDrop(a,j){
+    var l=[].concat(a.focus||[]);
+    l.splice(j,1);
+    if(l.length) a.focus=l.length>1?l:l[0]; else delete a.focus;
+  }
+  function focusName(f){
+    return (FOCUS_FX.filter(function(p){return p[0]===f.fx;})[0]||[])[1]||'';}
+  /* The focuses a slide shows where the show is, [{i, a, j, f, at: the stop
+     it came on}]. One lasts until its clicks have been, or until another of
+     its kind comes, so a zoom goes from one thing straight to the next. Code
+     runs once. */
+  function focusNow(s){
+    var l=[],top={},map,stop;
+    if(mode!=='view'||printAll) return l;
+    ((s&&s.annots)||[]).forEach(function(a,i){
+      if(a&&a.focus&&!a.hide) animFocuses(a).forEach(function(q){
+        l.push({i:i,a:a,j:q.j,f:q.f});});});
+    if(!l.length) return l;
+    map=slideBuildSteps(s).map;stop=flipPlan(s);
+    if(revealCount>stop.count) return [];      /* a slide drawn whole */
+    stop=stop.stop;
+    l=l.filter(function(q){
+      var st=map[q.f.at],n=q.f.stay==null?1:+q.f.stay||0;
+      if(st==null) return false;
+      q.at=stop[st]==null?st:stop[st];
+      if(revealCount<=q.at) return false;
+      if(q.f.fx==='run'){if(revealCount>q.at+1) return false;}
+      else if(animGone(s,q.a)||n&&revealCount>stopClicks(s,q.at,n))
+        return false;
+      if(!(q.at<=top[q.f.fx])) top[q.f.fx]=q.at;
+      return true;
+    });
+    return l.filter(function(q){return q.at===top[q.f.fx];});
   }
   /* ...and the one stop where it is on its way out */
   function animGoing(s,a){
-    var o=animOut(a); if(o==null) return false;
     if(mode!=='view'||printAll) return false;
-    var st=slideBuildSteps(s).map[o];
-    if(st==null) return false;
-    var sp=flipPlan(s).stop[st];
-    if(sp==null) sp=st;
+    var sp=animOutStop(s,a);
+    if(sp==null) return false;
     return revealCount===sp+1;
   }
   /* what an object is tied to, in words, for a surface that has to say
@@ -2390,6 +2554,7 @@
     if(a.k==='text'&&a.maths) return 'Equation';
     if(a.k==='text') return labelCut(a.text,18)||'Text';
     if(a.name) return a.name;
+    if(typeof mkOf==='function'&&mkOf(a)) return mkName(s,a);
     if(a.k==='rect') return a.shape?shpNameOf(a.shape):'Shape';
     if(a.k==='cell'){var it=a.ref&&resolveRef(a.ref);
       return it&&it.title?labelCut(it.title,18):'Empty frame';}

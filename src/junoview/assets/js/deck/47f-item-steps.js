@@ -1,8 +1,8 @@
-/* 47f-item-steps.js: an equation that turns into other equations, and a
-   shape into other shapes, a click at a time.
+/* 47f-item-steps.js: an equation that turns into other equations, a shape
+   into other shapes and words into other words, a click at a time.
    Part of the deck editor's single IIFE (see 00-page.js); it does not
    parse on its own. */
-  /* ---- The steps of an equation or a shape ----
+  /* ---- The steps of an equation, a shape or a text box ----
      They are kept as a chart's are (47c): `a.states` is what the object
      turns into on its clicks, in order, an entry holds only what is
      different from the step before it, and the same four keys say how it
@@ -29,9 +29,6 @@
     return !!a&&(a.k==='rect'||a.k==='text')&&!a.flow&&!a.bib
       &&!(Array.isArray(a.pg)&&a.pg.length);
   }
-  /* ...and is it one that is offered them? */
-  function stpCan(a){
-    return stpHas(a)&&(chsOf(a).length>0||isShp(a)||isMaths(a));}
   function stpCopy(v){return v&&typeof v==='object'?deep(v):v;}
   /* `v` made what the first `n` of these steps make of it. What it was made
      from is not touched. */
@@ -83,8 +80,8 @@
     Object.keys(st).forEach(function(q){if(!STP_IS[q]) o[q]=st[q];});
     return o;
   }
-  /* The object by itself again, in place. A step's entry stays the same
-     object: the pane's boxes for how it comes hold on to it. */
+  /* The object by itself again, in place, and each entry the object it
+     was */
   function stpOff(a){
     if(!a||!a.stp) return a;
     var b=stpBare(a),st=a.states,k=(a.stp.k|0)-1;
@@ -246,7 +243,9 @@
       return 'Turns into: '+shpNameOf(y.shape||'rect').toLowerCase();
     if(d.text!=null){
       var t=String(d.text).replace(/\s+/g,' ').trim();
-      if(isMaths(y)) t=t.replace(/^\$+\s*|\s*\$+$/g,'');
+      /* (an equation as it reads, not as it is written) */
+      if(isMaths(y)) t=texPlain(t.replace(/^\$+\s*|\s*\$+$/g,''))
+        .replace(/\s+/g,' ').trim();
       if(t) return '\u201c'+(t.length>40?t.slice(0,39)+'\u2026':t)
         +'\u201d';
     }
@@ -305,25 +304,33 @@
      The object at one of its steps, drawn by itself for the change to be
      read off: beside its layer, in a layer of its own, by the renderer that
      draws the slide. Null when it has an equation that is not typeset. */
-  var STP_STILL=('anim out paths focus motion mo fanim fb fbf fbm tie hide '
+  var STP_STILL=('anim out outfx paths focus motion mo fanim fb fbf fbm tie hide '
     +'priv lock grp sync anch').split(' ');
   function stpDraw(a,s,k,layer){
     var sl=stpSheet(s,[stpAt(a,k)]),el=null,L=document.createElement('div');
-    var was=[mode,selAnnot,selSet,storyPaint];
-    L.className='annot-layer';L._alone=true;
+    L.className='annot-layer';
     L.style.visibility='hidden';L.style.pointerEvents='none';
     layer.parentNode.insertBefore(L,layer.nextSibling);
     try{
-      mode='view';selAnnot=null;selSet=[];storyPaint=true;
-      renderAnnots(L,sl);
-      el=L.querySelector('.an-item[data-idx="0"]');
+      el=stpAlone(L,sl);
       if(el&&hasMaths(sl.annots[0])&&!el.querySelector('mjx-container')) el=null;
-    } finally {
-      mode=was[0];selAnnot=was[1];selSet=was[2];storyPaint=was[3];
-      L.remove();
-    }
+    } finally {L.remove();}
     if(el) el.removeAttribute('data-idx');
     return el;
+  }
+  /* A slide drawn in a layer that is no part of the editor, as the show has
+     it at its start; and the first thing on it */
+  function stpAlone(L,sl){
+    var was=[mode,selAnnot,selSet,storyPaint,revealCount];
+    L._alone=true;
+    try{
+      mode='view';selAnnot=null;selSet=[];storyPaint=true;revealCount=0;
+      renderAnnots(L,sl);
+    } finally {
+      mode=was[0];selAnnot=was[1];selSet=was[2];storyPaint=was[3];
+      revealCount=was[4];
+    }
+    return L.querySelector('.an-item[data-idx="0"]');
   }
   /* The change that ends as `el`, from the steps `ks` before it */
   function stpRun(el,s,a,ks,ms,at){

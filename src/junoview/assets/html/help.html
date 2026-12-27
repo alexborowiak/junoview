@@ -351,7 +351,7 @@ the next; <kbd>&larr;</kbd> or <b>Back</b> takes the last away again,
 shows every box. <kbd>Esc</kbd> or <b>Stop</b> ends it, every box back
 where it was &mdash; nothing moves while it plays, and a click on an
 outline row brings in every box up to that one. <b>Play options</b>
-chooses how each box comes in (Appear, Fade, Float up, Grow, Fly in or
+chooses how each box comes in (Appear, Fade, Float in, Grow, Fly in or
 Page turn, the slides' own), whether the next waits for a click or comes
 <b>by itself</b> a few seconds later, and <b>Follow each box</b>: the view
 travels to each box as it comes, at the zoom you are at (also
@@ -543,9 +543,42 @@ numbers</i>.</li>
 <li><b>Animation, one question at a time:</b> the Animation tab starts
 with <b>Build order</b> (Preview, the Animation panel, Quick animate,
 Layers) and the <b>Add animation</b> gallery. Pick an effect and
-<b>Timing</b> and <b>Disappear</b> appear beside it; Focus and Motion are
-in the Animation panel&rsquo;s Configure tab, and how a slide arrives is
-<b>Slide transition</b> on the Present tab.</li>
+<b>Timing</b> appears beside it: when it starts. A movement that never stops
+(Motion) is in the Animation panel&rsquo;s Configure tab, and how a slide
+arrives is <b>Slide transition</b> on the Present tab.</li>
+<li><b>Preview</b> plays the slide where it is, as the show will: the clicks of
+what is selected, or all of them when nothing is. Press it again, or the slide,
+or Esc, to stop.</li>
+<li><b>How a thing arrives.</b> Select it and pick an effect in <b>Add
+animation</b>. The arrow at the end of the gallery opens all of them: point at
+one and it plays on the slide, press it to use it. A <b>plain</b> one fades,
+floats, grows or flies in. Others <b>uncover</b> it: a wipe, a line drawn, a
+split down the middle, a circle, a clock. A <b>lively</b> one pops, drops in,
+swings, rolls, flips or turns like a page. The <b>special</b> ones come out of
+a blur, flicker on like a neon sign, gather from dust or are put together from
+pieces. Words can be typed, <b>decoded</b> letter by letter, or have their
+numbers <b>count up</b>. <b>Direction</b> and <b>Duration</b> stand beside the
+gallery for the effects that have them.</li>
+<li><b>How a thing leaves.</b> Select it and press
+<b><i data-ic="exit"></i> Disappear</b> on the Animation tab, or right-click it
+&rsaquo; <i>Disappear on a click</i>. It fades out on a click of its own, and
+the button says which click. The arrow beside the button has how it goes, the
+same effects the other way round (it floats away, falls off the slide, comes
+loose, shatters, turns to dust), and when: on its own click, some seconds after
+what is before it, or when something else arrives, which is how one picture
+replaces another. <b>Stays</b> keeps it on the slide.</li>
+<li><b>Point something out.</b> Select what you will talk about and press
+<b><i data-ic="pointout"></i> Point out</b> on the Animation tab (or right-click
+it &rsaquo; <i>Point it out</i>). On a click of its own a circle, a line, a
+highlighter, an arrow, a tick or a cross is drawn on it; or it shines or glows,
+the rest blurs, or the slide moves in on it; or it pulses, jumps, wobbles or
+flips. Point at a tile to see it on the slide, press it to use it.
+<b>Just a part of it</b> has you press a word, a cell, a bar, a symbol or a line
+of code, or drag round what you mean; words you have highlighted are taken
+as they are. Under the tiles are when it comes, how long it stays, its colour,
+its line and its side. A mark stays on its thing: move the thing, turn it or
+type round the words, and the mark goes with it. Double-click a mark for its
+settings.</li>
 <li><b>Motion paths.</b> <i>Animation &rsaquo; Motion path &#9662;</i>: a line,
 a curve, an arc, a circle, a loop, or a path you draw (drag for a curve, or
 click each corner and press <kbd>Enter</kbd>). The object goes along the path
@@ -555,36 +588,56 @@ the line for another point and a point to take it out. Duration, Start, Easing,
 Repeat and <b>Back and forth</b> are beside the tile; the Animation panel has
 them too, with a wait and the other way round. A .pptx has PowerPoint's own
 motion paths.</li>
-<li><b>Code animation.</b> <i>Animation &rsaquo; Code animation</i>: say how an
-object moves in JavaScript or Python. Start from an example (Bounce, Orbit,
-Pendulum, Spring, Wave and more) and change it: one function,
-<code>frame(t, o)</code>, returns where the object is, how it is turned, how
-big and how solid, as <code>t</code> goes from 0 to 1. <b>Run</b>, or
-<kbd>Shift</kbd>+<kbd>Enter</kbd>, works the movement out and plays it. It is
-kept with the object, so it is copied with it, and presenting runs no code.
-With several objects selected, each knows which of them it is. Duration, Start
-and Repeat are the motion path's own.</li>
-<li><b>Chart steps.</b> Select a chart and press <i>Animation &rsaquo; Chart
-steps</i>: on each click the chart turns into its next step, with another
-type, other numbers, colours, title or axes. <b>Add a step</b>, then change it
-with everything under it in the pane. A step waits for a click, comes by
-itself, or runs straight on from the one before. <b>Write them as code</b>
-makes them with a JavaScript or Python function, <code>steps(chart)</code>,
-that returns the charts it goes through; a list inside the list plays on one
-click. Start from an example (Change type, Build up, Race, Turn a dial and
-more). The charts are kept, so presenting runs no code. A .pptx has a chart
-for each step.</li>
-<li><b>Equation steps and shape steps.</b> With an equation selected, the same
-button on <i>Animation</i> reads <b>Equation steps</b>: on each click the
-equation turns into its next line, the symbols both have going from their old
-place to their new one. Write the lines as LaTeX in the pane, <kbd>Enter</kbd>
-for the next, or paste a derivation. With a shape selected it reads <b>Shape
-steps</b>, and the shape turns into another, or gets another place, size, turn,
-colour or words: <b>Add a step</b>, then change the shape on the slide. <b>Write them as code</b> makes either with a JavaScript or
-Python function (<code>steps(eq)</code> returns LaTeX, <code>steps(shape)</code>
-what is different in each shape, down to an outline of its own), starting from
-an example such as Solve, Multiply out, Snowflake or Flower. A .pptx has an
-object for each step.</li>
+<li><b>Moves.</b> <i>Animation &rsaquo; Moves</i>: pick how the selected object
+moves from a gallery (Pulse, Spin, Bounce, Drop in, Throw away and more), or, with
+several selected, how they move together (Dominoes, Planets, Line up, Fly
+apart). What can be changed about it is a slider in the pane, and when it
+starts, its seconds and how many times are under <b>How it plays</b>.
+<b>Then another move</b> adds one on the next click. Under <b>Its code</b> are
+the few lines of JavaScript or Python that make it: change them, or press
+<b>Write your own</b> in the gallery. One function, <code>frame(t, o)</code>,
+returns where the object is, how it is turned, how big and how solid, as
+<code>t</code> goes from 0 to 1. The movement is kept with the object, so it is
+copied with it, and presenting runs no code. A .pptx keeps it as it plays, and
+PowerPoint&rsquo;s own Grow/Shrink, Spin, Pulse, Teeter and Blink come in as
+moves.</li>
+<li><b>Turn one thing into another.</b> Select a chart, an equation, a shape or
+a text box and press <i>Animation &rsaquo; Turn into</i>, then <b>Pick a
+way</b>. Each way plays on the thing itself: a chart&rsquo;s bars grow, race,
+change places or become a line; an equation lights up part by part, gets
+numbers or is solved line by line; a shape becomes another, fills like a pie or
+opens like a flower; words change places or count up. What can be changed about
+it is a slider in the pane, and <b>Steps</b> has a small picture of each
+step.</li>
+<li><b>Steps by hand.</b> <b>Add a step</b> begins as a copy of the one before;
+then change the chart, the shape or the text box while that step is lit. An
+equation&rsquo;s steps are lines of LaTeX: <kbd>Enter</kbd> for the next, or
+paste a whole derivation. Each step starts on a click or some seconds after the
+one before, and takes as long as you say. A .pptx has an object for each
+step.</li>
+<li><b>Steps as code.</b> Under <b>Its code</b> are the few lines of JavaScript
+or Python that make the steps: one function, <code>steps(chart)</code>, returns
+what the thing goes through, one for each click, and a list inside the list
+plays on one click. Change them, press <b>Write your own</b> in the gallery, or
+have steps made by hand turned into code with <b>Write them as code</b>. What
+they made is kept, so presenting runs no code.</li>
+<li><b>Animated drawings.</b> <i>Insert &rsaquo; Animated drawing</i>, or the
+same button on <i>Animation</i>: pick one of more than thirty things that move
+(a sine wave drawn by a circle, a gas in a box, a sort, a random walk, a
+network, fireworks and more). It goes on the slide as a picture that plays, and
+you place, size, copy and animate it as one. Its pane has a slider for each
+thing there is to change, how long it is, how often it plays and whether it
+waits for a click. <b>Fill the slide</b> puts it behind everything, <b>Save as
+GIF</b> gives you a file, and <b>Its code</b> is the few lines that draw it, in
+JavaScript or Python: change them, or start from <b>Write your own</b>. One
+function, <code>draw(t, o)</code>, draws with <code>circle</code>,
+<code>line</code>, <code>path</code>, <code>text</code>, <code>plot</code> and
+the rest of <b>What it can draw with</b>, as <code>t</code> goes from 0 to 1. A
+line such as <code>const turns = 2; // 1 to 4, waves in view</code> gives you a
+slider of your own, and <code>wait(0.5)</code> has the show wait there for a
+click. What it drew is kept, so presenting, an exported web page and the
+presenter&rsquo;s window play it and run no code. A PDF has the moment you
+choose, or a page for each click; a .pptx has it as a GIF.</li>
 <li><b>One rule for many slides:</b> <i>Animation &rsaquo; Animate
 slides</i> says once how each kind of thing arrives (titles, text
 -- whole or a bullet at a time -- figures, pictures, tables, code, shapes):
@@ -656,13 +709,6 @@ slide as it is at that point; <b>Whole slide</b>, the lit card again, or
 <kbd>Esc</kbd> brings everything back. Drag a card to change when that
 click happens &mdash; onto the middle of another card and the two happen
 together.</li>
-<li><b>Making something disappear:</b> select it and press
-<b><i data-ic="exit"></i> Disappear</b> on the Animation tab once it has an
-effect (or, for anything at all, right-click it &rsaquo; <i>Disappear on a
-click</i>, or the Animation panel&rsquo;s <i>when it leaves</i>). It goes on a click of
-its own; the caret beside the button makes it go on the click something
-else arrives instead &mdash; which is how one picture replaces another.
-The tile reads <i>never</i> or the click it goes on.</li>
 <li><b>Page size</b> on the Design tab sets the page of the slide you are on or
 of every slide; the button beside the sizes says which. A poster starts on
 <b>This slide</b>, so one slide can be an A0 and the next an A1, one portrait
@@ -1157,8 +1203,8 @@ slide too); the search under the notes takes a number as well.</li>
 button) puts every slide
 one under the next, so you scroll through the talk instead of clicking;
 each slide&rsquo;s clicks play the first time it comes into view, one
-after another as in the show &mdash; bullets one at a time, focus effects,
-things leaving &mdash; and the slide then stays as the show leaves it.
+after another as in the show &mdash; bullets one at a time, what is pointed
+out, things leaving &mdash; and the slide then stays as the show leaves it.
 <i>Between slides</i> in its top bar runs them edge to edge with a
 <i>Faint</i> or <i>Strong</i> line at each join, <i>None</i>, or
 <i>Spaced</i> as separate cards; the choice is remembered. <i>Down</i>
@@ -2051,8 +2097,10 @@ Microsoft PowerPoint; figures and images come across as pictures, boxes
 and arrows become shapes, placed tables become editable tables, and
 a placed <b>chart</b> leaves as an editable chart &mdash; numbers, series
 colours and legend, ready to restyle &mdash; and speaker notes land on each slide's Notes
-page. <b>Builds travel</b>: each click reveals the same objects it does
-here (rise and zoom arrive as fades &mdash; the click timing is exact).
+page. <b>Animations travel</b>, both ways: what comes in and what leaves on
+each click, with PowerPoint&rsquo;s own effect, direction and length. One it has
+nothing like goes as the nearest it has (<i>Draw</i> as Wipe, <i>Shatter</i> as
+Checkerboard), and the export says how many did.
 <b>Links travel</b>: a click action opens its page or jumps to its
 slide in the exported presentation too, and so does a link on words. Cropped pictures keep their trim and
 their shape, and slide transitions come across with their direction and length

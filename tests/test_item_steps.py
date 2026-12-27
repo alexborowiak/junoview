@@ -101,15 +101,15 @@ def test_what_belongs_to_the_object_is_in_no_step():
     {"k": "text", "text": "a", "pg": [{"text": "b"}], "states": [{"x": 5}]},
 ])
 def test_what_has_no_steps(a):
-    assert js("[chsOf(a),chsClicks(a),stpCan(a)]", a=a) == [[], 0, False]
+    assert js("[chsOf(a),chsClicks(a),stpHas(a)]", a=a) == [[], 0, False]
 
 
 def test_who_is_offered_them():
-    """A shape and an equation; words only once they have some."""
-    assert js("[stpCan(a),stpCan(b),stpCan({k:'text',text:'Hi'}),"
-              "stpCan({k:'text',text:'Hi',states:[{text:'Bye'}]}),"
-              "stpCan({k:'text',text:'$x^2$'}),stpCan(null)]",
-              a=shape(), b=eqn("x")) == [True, True, False, True, True, False]
+    """A shape, an equation and a text box."""
+    assert js("[a,b,{k:'text',text:'Hi'},{k:'text',text:'$x^2$'},"
+              "{k:'rect',film:1},null].map(function(a){"
+              "return !!stpHas(a)})",
+              a=shape(), b=eqn("x")) == [True, True, True, True, True, False]
 
 
 def test_an_equations_clicks_are_counted_as_a_charts_are():

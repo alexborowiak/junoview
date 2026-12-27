@@ -256,6 +256,12 @@
         if(!col) col=themed(dxcOne(s,'marker/spPr'));
         if(!col) col=theme['accent'+(series.length%6+1)]||'';
         if(col) o.color=col;
+        dxuKids(s,'dPt').forEach(function(q){
+          var i=dxcNum(dxcVal(q,'idx')),c=themed(dxcOne(q,'spPr'))
+            ||themed(dxcOne(q,'marker/spPr'));
+          if(!c||c===col||!(i>=0&&i<ys.length)) return;
+          o.pts=o.pts||ys.map(function(){return '';});
+          o.pts[i]=c;});
         if(onRight) o.axis='y2';
         if(k==='line') o._ln=1;
         if(dxcOne(s,'trendline')) o.trend='linear';

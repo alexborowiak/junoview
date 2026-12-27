@@ -202,8 +202,8 @@
     x2:'place',y2:'place',mid:'place',c1:'place',c2:'place',curve:'place',
     bend:'place',w:'size',h:'size',fh:'size',rot:'turn',flipH:'turn',
     flipV:'turn'};
-  var MG_ANIM={anim:'in',out:'out',after:'in',motion:'motion',mo:'motion',
-    focus:'focus',paths:'path',tie:'in'};
+  var MG_ANIM={anim:'in',out:'out',outfx:'out',after:'in',motion:'motion',
+    mo:'motion',focus:'focus',paths:'path',tie:'in'};
   var MG_LINK={lnk:'lnk',link:'click',cmp:'clone',ci:'clone',cinst:'clone',
     cap:'cap',capOf:'cap',note:'note'};
   var MG_SET={name:1,alt:1,dec:1,lock:1,lkLock:1,hide:1,priv:1,lbl:1,lockar:1,
@@ -260,9 +260,13 @@
       Object.keys(R).forEach(function(k){
         if(k.charAt(0)==='p'&&k.charAt(1)===':') o.anim[k]=R[k];});
     }
-    if(a.out!=null) o.out=at('out');
+    if(a.outfx&&a.outfx.at!=null){
+      o.outfx=deep(a.outfx);o.outfx.at=at('out');
+    } else if(a.out!=null) o.out=at('out');
     if(a.focus&&typeof a.focus==='object'){
-      o.focus=deep(a.focus);o.focus.at=at('focus');}
+      o.focus=deep(a.focus);
+      [].concat(o.focus).forEach(function(f,j){
+        if(f&&typeof f==='object') f.at=at('focus:'+j);});}
     if(Array.isArray(a.paths)) o.paths=a.paths.map(function(p,j){
       var q=deep(p);q.at=at('path:'+j);return q;});
     return o;

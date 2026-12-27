@@ -467,7 +467,8 @@
     /* builds: the click each shape arrives on, exactly as PowerPoint had
        it, and the click it leaves on (`out`) */
     if(it.animStep!=null){
-      a.anim={type:it.animType||'fade',order:it.animStep};
+      a.anim=fxRead(a,{type:'fade',order:it.animStep},it.animType,
+        it.animDir,it.animDur);
       if(it.animBy==='para'&&a.k==='text') a.anim.by='para';
       if(it.after) a.anim.after=animAfterSec(it.after);
       /* Animate text by word or by letter */
@@ -479,9 +480,22 @@
     }
     /* (a walkthrough's code leaves with its steps' boxes in a .pptx: the
        code box has the steps) */
-    if(it.outStep!=null&&!(a.k==='code'&&a.walk)) a.out=it.outStep;
+    if(it.outStep!=null&&!(a.k==='code'&&a.walk)){
+      var ox=fxRead(a,{},it.outType,it.outDir,it.outDur,true);
+      if(it.outAfter) ox.after=animAfterSec(it.outAfter);
+      if(ox.type!=='fade'||ox.dur||ox.after) a.outfx=ox;
+      animOutPut(a,it.outStep);
+    }
     /* the paths it moves along */
-    if(it.paths){var mops=mopFromList(it.paths);if(mops.length) a.paths=mops;}
+    if(it.paths){
+      var mops=mopFromList(it.paths);
+      if(mops.length) a.paths=mops;
+      /* a move it appears with is what brings it in */
+      mops.some(function(p){
+        if(p.k!=='code'||p.dl||p.after||!a.anim||a.anim.type!=='appear'
+          ||p.at!==(a.anim.order||0)) return false;
+        p.in=1;return true;});
+    }
     return a;
   }
   /* a code box from what pptx.js kept of it (53b cbJvOf), or null */
@@ -547,7 +561,7 @@
         var props={},rel;
         Object.keys(a).forEach(function(k){
           if(k==='x'||k==='y'||k==='w'||k==='h'||k==='x1'||k==='y1'
-             ||k==='x2'||k==='y2'||k==='anim'||k==='out'
+             ||k==='x2'||k==='y2'||k==='anim'||k==='out'||k==='outfx'
              ||k==='paths') return;
           props[k]=a[k];
         });
@@ -649,7 +663,7 @@
     if(!lost.length) return Promise.resolve(true);
     return new Promise(function(res){
       askYes({title:(word?'Open':'Import')+' \u201c'+name+'\u201d?',
-        what:'These will not come across:\n\n\u2022 '
+        what:'Not everything comes across as it is:\n\n\u2022 '
           +lost.join('\n\u2022 '),
         note:word?'The Word file itself is not changed.'
           :'The .pptx itself is not changed.',

@@ -331,6 +331,7 @@
             :st==='path'?String(a.psrc)
             :st==='file'?(a.fname||'a file on this computer')
             :a.mmd?'drawn from its Mermaid text'   /* a Mermaid diagram */
+            :a.film?'drawn by its code'
             :'pasted or dropped — the file holds the only copy'});
       }
       /* A notebook cell can be prose, code, output or a figure. Only the
@@ -1533,6 +1534,12 @@
     return an.filter(function(a){
       return ok(a)&&a.slot&&(!a.want||a.want===kind);})[0]||null;
   }
+  /* what an object that takes an empty panel's place has from it: its slot,
+     its place in the order and how it moves */
+  function panelInto(n,p){
+    ['slot','anim','out','outfx','focus','paths','lid','oid','zk']
+      .forEach(function(k){if(p[k]!=null) n[k]=p[k];});
+  }
   /* Aim the next picture at an empty frame: frame `a` again after a wait
      (a project file being written; found by itself, as its index may have
      moved), or else the selected frame, so a picture pasted while an empty
@@ -1967,8 +1974,9 @@
     var a=document.activeElement;
     if(!m||m.hidden||!a) return;
     var inMenu=m.contains(a);
-    if(inMenu?!!a.closest('.ck-grid'):(btn&&a!==btn
-      &&a!==document.body&&a.id!=='deck-stage')) return;
+    /* (tiles go up and down by their own rows: fxpKeys) */
+    if(inMenu?!!a.closest('.ck-grid')||k[0]==='A'&&!!a.closest('.fxp-list')
+      :(btn&&a!==btn&&a!==document.body&&a.id!=='deck-stage')) return;
     if(inMenu&&(a.isContentEditable||(/^(textarea|select)$/i.test(a.tagName))
        ||(a.tagName==='INPUT'&&!/^(radio|checkbox|button)$/.test(a.type))))
       return;
@@ -3475,14 +3483,14 @@
   /* `priv` is opt-in, so the default is the safe one: a render path added
      later shows nothing private unless it asks for it. */
   /* `rv` draws it at that click (0: as it arrives); left out, it is drawn
-     fully built */
+     fully built. It shows where things stand: nothing on it arrives. */
   function buildSlideNode(i,priv,rv){
     var sl=(pres.slides||[])[i];
     if(!sl) return null;
     var savedMode=mode,savedReveal=revealCount,savedCur=cur;
-    var savedPriv=privCtx;
+    var savedPriv=privCtx,savedRest=fxRest,savedTail=cascTail;
     var savedSel=selAnnot,savedSet=selSet;
-    privCtx=!!priv;
+    privCtx=!!priv;fxRest=true;
     selAnnot=null;selSet=[];   /* what is selected is the editor's */
     mode='view';revealCount=(rv==null?99999:rv);cur=i;
     var host=document.createElement('div');
@@ -3508,8 +3516,18 @@
     try{attachAnnots(el,sl);paintFurniture(el,i);}catch(err){}
     mode=savedMode;revealCount=savedReveal;cur=savedCur;
     privCtx=savedPriv;selAnnot=savedSel;selSet=savedSet;
+    fxRest=savedRest;cascTail=savedTail;
     host.removeChild(el);
     host.remove();
+    /* a page that is zoomed in on (48r) is in a frame of its own size, for
+       whoever scales what they are given */
+    if(el.style.transform){
+      var fr=document.createElement('div');
+      fr.style.cssText='width:'+wh[0]+'px;height:'+wh[1]
+        +'px;position:relative;overflow:hidden;';
+      fr.appendChild(el);
+      return fr;
+    }
     return el;
   }
   /* MathJax writes the rule of a symbol when it first draws one, which can
@@ -3588,6 +3606,8 @@
         /* motion shown in the room is mirrored here */
         if(pr[0]==='jvp-now'&&inShow&&typeof mopCopy==='function')
           mopCopy(im,sl,parseFloat(im.style.width),540);
+        if(pr[0]==='jvp-now'&&inShow&&typeof flmCopy==='function')
+          flmCopy(im,sl);
         /* the ink on the slide the room is looking at */
         if(pr[0]==='jvp-now'&&inkL.length&&typeof inkStrokeEl==='function'){
           var sv=doc.createElementNS(SVGNS,'svg');
@@ -3598,7 +3618,7 @@
             +'width:100%;height:100%;pointer-events:none;');
           inkL.forEach(function(st){
             sv.appendChild(doc.importNode(inkStrokeEl(st,540*(k||0.5)),true));});
-          im.appendChild(sv);
+          (im.querySelector('.slide')||im).appendChild(sv);
         }
       }
       else if(!over||pr[0]==='jvp-now')
@@ -3730,6 +3750,7 @@
       +'overflow:hidden;display:flex;align-items:center;'
       +'justify-content:center;min-height:0;min-width:0;}'
       +'.jvp-stage .slide{transform-origin:center center;}'
+      +'.jvp-stage :is(.annot-layer,.slide-mast){overflow:clip;}'
       /* a placeholder nothing is in is not on the room's screen */
       +'.jvp-stage .an-cell.empty,.jvp-thumb .an-cell.empty{display:none;}'
       +'.jvp-side{display:flex;flex-direction:column;gap:10px;min-height:0;'

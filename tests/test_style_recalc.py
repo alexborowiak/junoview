@@ -532,11 +532,16 @@ paneWSet('300px');
 var out={vals:[st,zb,p1,p2,tabs,deckEl].map(function(e){
   return e.style.getPropertyValue('--pane-w');}),now:paneWNow};
 WRITES=0;paneWSet('300px');out.again=WRITES;
+paneWSet('540px',true);
+out.own=[st,p1,p2,tabs].map(function(e){
+  return e.style.getPropertyValue('--pane-w');});
 console.log(JSON.stringify(out));
 """)
     # the zoom bar is in the tab row and is no longer written
     assert got["vals"] == ["300px", "", "300px", "300px", "300px", ""]
     assert got["now"] == "300px" and got["again"] == 0
+    # a pane that is wide of its own (one with code in it) makes no other so
+    assert got["own"] == ["540px", "300px", "300px", "540px"]
     assert "deckEl.style.setProperty('--pane-w'" not in js
     # every rule that reads --pane-w is on an element paneWSet writes
     css = _strip_comments(assets.deck_css())

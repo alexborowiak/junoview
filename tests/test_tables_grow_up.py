@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers_js import build_pptx, js_engine, lift_fn
+from helpers_js import build_pptx, js_engine, lift_fn, lift_var
 from junoview import assets
 from junoview.notebook.pptx_read import read_pptx
 
@@ -28,7 +28,8 @@ MODEL = ("tableRows", "tableCols", "tableNormalise", "tableMerges",
          "tableCover", "tableMergeAt", "tableMergeWrite", "tableFillAt",
          "tableFillSet", "tableCellSet", "tblCells", "tblCellLists",
          "tblLookCopy", "tblInsert", "tblLineLook", "tblDelete", "tableMerge",
-         "tableUnmerge", "tableSplit", "tableGrow")
+         "tableUnmerge", "tableSplit", "tableGrow", "tblSpan",
+         "tblCellsMoved", "focusDrop", "mkOn", "mkOf", "mkIds", "mkDef")
 
 
 def _run(script: str) -> object:
@@ -37,7 +38,9 @@ def _run(script: str) -> object:
         pytest.skip("no JS engine")
     cmd, env = eng
     js = assets.deck_js()
-    src = "\n".join(lift_fn(js, n) for n in MODEL) + "\n" + script
+    src = ("var SLIDE=null;function mkSlide(){return SLIDE;}\n"
+           + lift_var(js, "MARKS") + "\n"
+           + "\n".join(lift_fn(js, n) for n in MODEL) + "\n" + script)
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "t.js"
         p.write_text(src, encoding="utf-8", newline="\n")
@@ -176,6 +179,34 @@ console.log(JSON.stringify({mid:mid,merge:a.merge||null,
     # the words of the region's corner moved down with it
     assert got["rows"][2][1] == "e f h i"
     assert got["fills"][2][0] == "#ff0000"
+
+
+def test_what_points_at_some_cells_stays_on_them():
+    """a focus and a mark on cells, as lines come before, among and after
+    them, and as the lines they are on go"""
+    got = _run("""var a={k:'table',oid:'t',rows:[1,2,3,4].map(function(r){
+        return [1,2,3].map(function(c){return r+'.'+c;});}),
+      focus:[{at:0,fx:'spot',c:[1,0,1,2]},{at:1,fx:'zoom'},
+        {at:2,fx:'lens',c:[1,1,2,1]}]};
+      SLIDE={annots:[a,{k:'draw',mk:{f:'circle',on:'t',c:[2,2,2,2]}},
+        {k:'draw',mk:{f:'box',on:'t'}}]};
+      var o=[];function say(){o.push(JSON.parse(JSON.stringify([
+        [].concat(a.focus).map(function(f){return f.c||f.fx;}),
+        SLIDE.annots[1].mk.c,SLIDE.annots[2].mk.c||null])));}
+      tblInsert(a,'row',0);say();        /* before them all */
+      tblInsert(a,'row',3);say();        /* among the third's */
+      tblInsert(a,'row',a.rows.length);say();
+      tblInsert(a,'col',1);say();
+      tblDelete(a,'row',2);say();        /* all of the first's */
+      tblDelete(a,'col',3);say();        /* the mark's */
+      console.log(JSON.stringify(o));""")
+    assert got == [
+        [[[2, 0, 2, 2], "zoom", [2, 1, 3, 1]], [3, 2, 3, 2], None],
+        [[[2, 0, 2, 2], "zoom", [2, 1, 4, 1]], [4, 2, 4, 2], None],
+        [[[2, 0, 2, 2], "zoom", [2, 1, 4, 1]], [4, 2, 4, 2], None],
+        [[[2, 0, 2, 3], "zoom", [2, 2, 4, 2]], [4, 3, 4, 3], None],
+        [["zoom", [2, 2, 3, 2]], [3, 3, 3, 3], None],
+        [["zoom", [2, 2, 3, 2]], [-1, -1, -1, -1], None]]
 
 
 def test_a_merged_part_keeps_its_look_when_its_first_line_goes():

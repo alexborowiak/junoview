@@ -140,6 +140,7 @@
     +'#fmt-bigger #fmt-bold #fmt-ital #fmt-under #fmt-strike #fmt-font '
     +'#fmt-parawrap #fmt-boxwrap '
     +'#fmt-mmd '   /* a Mermaid diagram's text */
+    +'#fmt-film '  /* an animated drawing's pane */
     +'#fmt-replace #fmt-locate #fmt-revert #fmt-lockver #fmt-parts '
     +'#fmt-caption #fmt-alt #fmt-prov #fmt-lockar '
     /* a caption's other verbs, and Pinned to */
@@ -225,6 +226,7 @@
     if(typeof scrRender==='function') scrRender();
     if(typeof chartPaneSync==='function') chartPaneSync();
     if(typeof stpPaneSync==='function') stpPaneSync();
+    if(typeof fpnSync==='function') fpnSync();
     if(typeof cwPaneSync==='function') cwPaneSync();
     if(typeof tablePaneSync==='function') tablePaneSync();
     var hp=$('#objhist');
@@ -808,6 +810,7 @@
       :'Merge cells: click one, then Shift+click another';
     show('#fmt-replace',kind==='cell');
     show('#fmt-mmd',isNum&&isMmd(a));
+    show('#fmt-film',isNum&&isFilm(a));
     show('#fmt-locate',kind==='cell'&&!!a.ref);
     /* for anything that came out of a notebook, which means a flip book as
        well as a placed cell. Beside Source, which opens the same pane for
@@ -989,6 +992,7 @@
            than "this one has none". */
         if(!from) from='pasted or dropped',none='no file behind it';
         if(isMmd(a)){from='Mermaid text';none='';}
+        if(isFilm(a)){from='its code';none='';}
       }
       else if(isNum&&provRef(a)){
         var pref=provRef(a),ci2=resolveRef(pref),po=provOf(a);
@@ -1640,7 +1644,8 @@
   function snapTargets(layer,s,skip){
     var xs=[0,50,100],ys=[0,50,100];
     (s.annots||[]).forEach(function(a,i){
-      if(skip.indexOf(i)>=0||a.hide) return;
+      /* (nothing lines up with a mark drawn by hand on something) */
+      if(skip.indexOf(i)>=0||a.hide||mkOf(a)) return;
       var r=annotRectPct(layer,s,i);
       if(!r) return;
       xs.push(r.l,(r.l+r.r)/2,r.r);
@@ -1670,7 +1675,7 @@
   function gapCands(layer,s,skip,bb,horiz){
     var boxes=[];
     (s.annots||[]).forEach(function(a,i){
-      if(skip.indexOf(i)>=0||!a||a.hide||a.k==='arrow') return;
+      if(skip.indexOf(i)>=0||!a||a.hide||a.k==='arrow'||mkOf(a)) return;
       var r=annotRectPct(layer,s,i); if(!r) return;
       /* only items on the same band count: a figure three columns over
          is not "next to" anything */
@@ -1849,6 +1854,8 @@
     if(typeof idx==='number'&&movers.indexOf(idx)<0) movers=[idx];
     movers=movers.filter(function(i){
       var m=(s.annots||[])[i];return m&&!pinned(m)&&!stays(m);});
+    /* a mark is taken along by what it is on (mkFollow) */
+    movers=mkFree(s,movers);
     var origs={};
     movers.forEach(function(i){
       origs[i]=deep((s.annots||[])[i]);});
@@ -2019,6 +2026,7 @@
       });
       /* live: the selection is not changing mid-move (redrawArrows) */
       if(anyArrow) redrawArrows(layer,s,true);
+      mkFollow(layer,s);
       if(typeof mopPaint==='function') mopPaint();   /* its path moves too */
       drawSnapGuides(layer,sx,sy);
       drawGapMarks(layer,gapMarks);
@@ -2282,6 +2290,7 @@
         shpLive(layer,s,a,el);   /* a shape is drawn for its box */
       }
       if(anyArrow) redrawArrows(layer,s);
+      mkFollow(layer,s);
       drawSnapGuides(layer,sx,sy);
       /* the numbers move with the drag, so the readout is right for the
          whole gesture and not just after mouseup */
@@ -2487,7 +2496,8 @@
   /* what a gesture on the frame moves: the unpinned, with each one's
      place as it started (every move is computed from it, never added up) */
   function selFrameStart(layer,s){
-    var idxs=selFrameIdxs(s).filter(function(i){return !pinned(s.annots[i]);});
+    var idxs=mkFree(s,selFrameIdxs(s).filter(function(i){
+      return !pinned(s.annots[i]);}));
     var U=selFrameBox(layer,s,selFrameIdxs(s));
     if(!idxs.length||!U) return null;
     var o={},r={};
@@ -3709,7 +3719,8 @@
      avoids needing a separate slide picker. */
   function repeatSelection(scope){
     var source=pres.slides[cur],srcs=(source&&source.annots||[]);
-    var picked=selIdxs().filter(function(i){return srcs[i]&&!lockedAll(srcs[i]);})
+    var picked=mkWith(source,selIdxs().filter(function(i){
+      return srcs[i]&&!lockedAll(srcs[i]);}))
       .map(function(i){return srcs[i];});
     if(!picked.length){toast('Select an unlocked object first');return;}
     var targets=[],i;
@@ -3743,13 +3754,9 @@
     targets.forEach(function(ti){
       var target=pres.slides[ti];
       var copies=independentCopies(picked,target,source.grpmeta);
+      animAnew(target,copies);
       copies.forEach(function(cp){
-        if(cp.anim) cp.anim={type:cp.anim.type||'fade',
-          order:nextAnimOrder(target)};
         target.annots=target.annots||[];target.annots.push(cp);n++;
-        /* and its paths, each on a click of its own there */
-        if(Array.isArray(cp.paths)) cp.paths.forEach(function(p){
-          if(mopOk(p)){p.at=-1;p.at=nextAnimOrder(target);}});
       });
     });
     if(!n) return;
@@ -3772,11 +3779,10 @@
   /* One flag, set on every selected item, as setLockSel does. */
   function setPrivSel(on){
     var s2=pres.slides[cur]; if(!s2) return;
-    var n=0;
-    selIdxs().forEach(function(i){
+    var n=selIdxs().filter(function(i){return !!(s2.annots||[])[i];}).length;
+    mkWith(s2,selIdxs()).forEach(function(i){
       var a=(s2.annots||[])[i]; if(!a) return;
       if(on) a.priv=1; else delete a.priv;
-      n++;
     });
     if(!n) return;
     markDirty();renderSlide();presenterSync&&presenterSync();
@@ -3925,6 +3931,15 @@
           row('Text as a code box','',function(){mmdToCode(mi);},
             'Show the Mermaid text as a code box below',
             'code');
+        } else if(isFilm(ma)){
+          menuHead(m,'drawing');
+          row('Play and change it','',function(){flmEdit(mi);},
+            'Open its sliders and its code (or double-click)','drawing');
+          row('Another drawing','',function(){fpkOpen({over:ma});},
+            'Put another drawing in place of this one','swap');
+          row('Save as GIF','',function(){flmGifSave(ma,pres.slides[cur]);},
+            'A moving picture for a message, a web page or another program',
+            'download');
         } else if(ma&&ma.k==='code'&&mmdLooks(ma.text)){
           menuHead(m,'diagram');
           row('Draw as a diagram','',function(){mmdFromCode(mi);},
@@ -4196,7 +4211,7 @@
                 comes.anim.order=nextAnimOrder(s5);
                 delete comes.anim.parts;
               }
-              gone.out=comes.anim.order||0;
+              animOutPut(gone,comes.anim.order||0);
               markDirty();renderSlide();renderFilm();
               if(typeof animPaneSync==='function') animPaneSync();
               if(typeof renderSelPane==='function') renderSelPane();
@@ -4229,8 +4244,8 @@
               :'It arrives on its own click, after everything so far','stagger');
           row(dGone?'Stay on the slide':'Disappear on a click','',function(){
             var s6=pres.slides[cur];
-            if(animOut(dA)!=null) delete dA.out;
-            else dA.out=nextAnimOrder(s6);
+            if(animOut(dA)!=null) animStays(dA);
+            else animOutPut(dA,nextAnimOrder(s6));
             markDirty();repaintAnimation();
             if(typeof animRibbonSync==='function') animRibbonSync();
             if(typeof animPaneSync==='function') animPaneSync();
@@ -4241,8 +4256,11 @@
                 +'stays on the slide'));
           },dGone?'Keep it on the slide to the end'
             :'It leaves on its own click, after everything so far','exit');
+          row('Point it out\u2026','',function(){ptoOpen(null);},
+            'Circle it, underline it, light it up, zoom in on it or make it '
+            +'move, on a click','pointout');
           /* (a chart's and an equation's are with their other rows) */
-          if(stpCan(dA)&&!isMaths(dA)) chsRow(dA,row);
+          if(stpHas(dA)&&!isMaths(dA)) chsRow(dA,row);
         }
       }
       /* Pinned to which corner. Offered for one object at a time: an
@@ -4287,6 +4305,19 @@
               chartPaneSync(true);});},
             'Every type of chart, as a picture. This one is '
             +chartKindName(cv).toLowerCase()+'.','plots');
+          /* the one bar that was clicked, picked out of the rest */
+          var cm=chartMarkAt(cv,pres.slides[cur],ev);
+          if(cm){
+            var cw=chartMarkWord(chartKind(cv)),
+              cc=(cv.series[cm.si]||{}).cols;
+            row('Colour this '+cw,'',function(){
+              chartMarkPick(cv,cm.si,cm.c,ev);},
+              '\u201c'+cm.c+'\u201d in a colour of its own','palette');
+            if(cc&&cc[cm.c]) row('Its colour as the rest','',function(){
+              chartMarkSet(cv,cm.si,cm.c,'');chsWrite(cv);
+              markDirty();renderSlide();chartPaneSync(true);},
+              'Back to the colour it would have','undo');
+          }
           row('Edit numbers','',function(){
             window.SemDeckChart.dataDlg(ci[0]);},
             'The chart’s numbers. Editing them unlinks it from its table.','pen');
@@ -5027,7 +5058,7 @@
   var CM_KEEP={'this object':1,'2 objects':1,'arrange':1,'link':1,'links':1,
     'what it shows':1,'figure':1,'refer to a figure':1,'paste':1,
     'chart':1,'shows with':1,'repeat on slides':1,
-    'diagram':1,'code':1,'table':1,
+    'diagram':1,'code':1,'table':1,'equation':1,
     'linked note':1,
     'this slide':1,'this section':1,'animation':1,
     /* the bare page's two, which only it has */
@@ -5190,7 +5221,7 @@
     /* Editable words keep the browser's native menu: it owns spelling
        suggestions and corrections. A right-click on a corner takes it
        out; anywhere else on the canvas opens our object menu. */
-    layer.addEventListener('contextmenu',function(ev){
+    function menuAt(ev){
       if(ev.target&&ev.target.closest&&ev.target.closest(
         '[contenteditable="true"],[contenteditable="plaintext-only"]')) return;
       if(ev.target&&ev.target.classList
@@ -5199,7 +5230,16 @@
       ev.preventDefault();
       tblPickAt(ev);
       openCanvasMenu(layer,s,ev);
-    });
+    }
+    layer.addEventListener('contextmenu',menuAt);
+    /* MathJax puts a menu of its own on every equation. On a slide the one
+       that is wanted is the object's. */
+    layer.addEventListener('contextmenu',function(ev){
+      var t=ev.target;
+      if(!t||!t.closest||!t.closest('mjx-container')) return;
+      ev.stopPropagation();
+      menuAt(ev);
+    },true);
     layer.addEventListener('mousedown',function(ev){
       if(mode!=='edit') return;
       var t=ev.target;
@@ -5486,6 +5526,9 @@
         /* on the bare page, the quick menu */
         var on=ev.target&&ev.target.closest&&ev.target.closest(
           '.an-item,.an-arrow-line,.an-lnk,.an-cmpchip,.an-linkpills');
+        /* on a mark, what it is and when it comes */
+        if(on&&on.classList.contains('an-mark')){
+          ev.preventDefault();ev.stopPropagation();ptoOpen(null);return;}
         /* on an empty panel, what can fill it, as a click on its words
            does */
         var pk=on&&!(ev.target.closest&&ev.target.closest('.an-cellpick'))
@@ -6024,6 +6067,7 @@
     var kept=idxs.filter(function(i){
       return !lockedAll((s.annots||[])[i]);});
     var held=idxs.length-kept.length;
+    kept=mkWith(s,kept);          /* the marks on it go with it */
     if(!kept.length){
       toast(held===1?'That item is fully locked — unlock it first'
         :'Those '+held+' items are fully locked — unlock them first');

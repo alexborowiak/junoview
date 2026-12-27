@@ -433,8 +433,7 @@
     if(want==='text'){
       n=textBorn({x:a.x,y:a.y});
       n.w=a.w;
-      ['slot','anim','out','focus','paths','lid','oid','zk'].forEach(function(k){
-        if(a[k]!=null) n[k]=a[k];});
+      panelInto(n,a);
       s.annots[i]=n;
       markDirty();
       var tl=stage.querySelector('.annot-layer');
@@ -450,8 +449,7 @@
       n={k:'chart',ct:'bar',x:a.x,y:a.y,w:a.w,h:a.h,cats:d.cats,
         series:d.series};
     } else return;
-    ['slot','anim','out','focus','paths','lid','oid','zk'].forEach(function(k){
-      if(a[k]!=null) n[k]=a[k];});
+    panelInto(n,a);
     s.annots[i]=n;
     markDirty();
     var l=stage.querySelector('.annot-layer');

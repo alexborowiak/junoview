@@ -96,6 +96,8 @@
         if(se&&se.trend) o.trend='linear';
         if(se&&se.ct==='line') o.ct='line';
         if(se&&se.hide) o.hide=1;
+        if(se&&se.cols&&typeof se.cols==='object'&&!blanks&&kd!=='area')
+          o.cols=se.cols;
         if(se&&Array.isArray(se.err)&&se.err.length) o.err=numsOrNull(se.err);
         if(se&&se.band&&Array.isArray(se.band.lo)&&Array.isArray(se.band.hi))
           o.band={lo:numsOrNull(se.band.lo),hi:numsOrNull(se.band.hi)};
@@ -110,6 +112,18 @@
     var n=cats.length;
     series.forEach(function(se){n=Math.max(n,se.ys.length);});
     while(cats.length<n) cats.push(String(cats.length+1));
+    /* One of a series' bars, points or slices may have a colour of its
+       own: `cols`, {category: colour}, by the category's name for the
+       reason a series is known by its. `pts` is what they come to, a
+       colour or '' for each category. */
+    series.forEach(function(o){
+      var c=o.cols; if(!c) return;
+      delete o.cols;
+      var pts=cats.map(function(k){
+        return Object.prototype.hasOwnProperty.call(c,k)&&c[k]
+          ?tokVal(String(c[k])):'';});
+      if(pts.some(Boolean)) o.pts=pts;
+    });
     var stack=(a&&a.stack==='pct')?'pct':((a&&a.stack)?'std':'');
     var ylog=!!(a&&a.ylog);
     if((stack&&/^(bar|hbar|area)$/.test(kd))||blanks) ylog=false;
@@ -138,6 +152,10 @@
       hole:Math.max(10,Math.min(90,lim(a&&a.hole)||60)),
       rev:!!(a&&a.rev),mean:!!(a&&a.mean)};
   }
+  /* what colour the i-th mark of a series is, and the i-th slice of one */
+  function chartHueAt(se,i){return (se.pts&&se.pts[i])||se.color;}
+  function chartSliceHue(se,i,pal){
+    return (se&&se.pts&&se.pts[i])||pal[i%pal.length];}
   function chartStep(range){
     if(!(range>0)) return 1;
     var raw=range/4,mag=Math.pow(10,Math.floor(Math.log(raw)/Math.LN10));
@@ -487,7 +505,7 @@
         p.setAttribute('d','M'+cx+' '+cy+' L'+x0+' '+y0
           +' A'+r+' '+r+' 0 '+((a1-a0)>Math.PI?1:0)+' 1 '
           +x1+' '+y1+' Z');
-        p.setAttribute('fill',pal[i%pal.length]);
+        p.setAttribute('fill',chartSliceHue(shown[0],i,pal));
         svg.appendChild(tag(p,'v',i,{s:shown[0].name,
           arc:[cx,cy,0,r,a0,a1].join(' ')}));
         /* a slice's share, when labels are on */
@@ -807,7 +825,7 @@
         var y=Y(v,se); if(!isFinite(y)||!inY(y)) return;
         var c=svgEl('circle');
         c.setAttribute('cx',xAt(i));c.setAttribute('cy',y);
-        c.setAttribute('r',2.6);c.setAttribute('fill',se.color);
+        c.setAttribute('r',2.6);c.setAttribute('fill',chartHueAt(se,i));
         gl2.appendChild(tag(c,'v',i));
         label(se,xAt(i),y,v,true,i);
       });
@@ -879,7 +897,7 @@
           var y=Y(v,se); if(!isFinite(y)||!inY(y)||!inX(X(i))) return;
           var c=svgEl('circle');
           c.setAttribute('cx',X(i));c.setAttribute('cy',y);
-          c.setAttribute('r',3.4);c.setAttribute('fill',se.color);
+          c.setAttribute('r',3.4);c.setAttribute('fill',chartHueAt(se,i));
           gs.appendChild(tag(c,'v',i));
           label(se,X(i),y,v,true,i);
         });
@@ -902,7 +920,7 @@
             b.setAttribute('y',Math.min(y0,y1));
             b.setAttribute('width',Math.max(1,bw0-1));
             b.setAttribute('height',Math.max(0.5,Math.abs(y1-y0)));
-            b.setAttribute('fill',se.color);
+            b.setAttribute('fill',chartHueAt(se,i));
             gb.appendChild(tag(b,'v',i,{z:y0}));
             if(sg.v) label(se,xMid(i),(y0+y1)/2,
               d.stack==='pct'?Math.round(sg.v):se.ys[i],'mid',i);
@@ -933,7 +951,7 @@
               b.setAttribute('y',Math.min(y,z));
               b.setAttribute('width',Math.max(1,bw2-1));
               b.setAttribute('height',Math.max(0.5,Math.abs(y-z)));
-              b.setAttribute('fill',se.color);
+              b.setAttribute('fill',chartHueAt(se,i));
               gb.appendChild(tag(b,'v',i,{z:z}));
             });
           });
@@ -957,7 +975,7 @@
             b.setAttribute('y',Math.min(y,z));
             b.setAttribute('width',Math.max(1,bw-1));
             b.setAttribute('height',Math.max(0.5,Math.abs(y-z)));
-            b.setAttribute('fill',se.color);
+            b.setAttribute('fill',chartHueAt(se,i));
             gb.appendChild(tag(b,'v',i,{z:z}));
             label(se,xAt(i),Math.min(y,z),v,true,i);
           });
@@ -1193,8 +1211,9 @@
     /* in an empty panel's place, it keeps the panel's slot and motion */
     var at=o.into?s.annots.indexOf(o.into):-1;
     if(at>=0){
-      ['x','y','w','h','slot','anim','out','focus','paths','lid','oid','zk']
-        .forEach(function(k){if(o.into[k]!=null) a[k]=o.into[k];});
+      ['x','y','w','h'].forEach(function(k){
+        if(o.into[k]!=null) a[k]=o.into[k];});
+      panelInto(a,o.into);
       s.annots[at]=a;
     } else s.annots.push(a);
     markDirty();refresh();
@@ -1373,7 +1392,7 @@
         /* only a colour the author chose; the built-in palette's at its
            own place is the palette's (seriesOwn) */
         if(seriesOwn(o,snap.series.indexOf(o))){se.color=o.color;se.own=1;}
-        ['axis','trend','ct','hide'].forEach(function(k){
+        ['axis','trend','ct','hide','cols'].forEach(function(k){
           if(o[k]) se[k]=o[k];});
       });
       return series;
@@ -1852,11 +1871,12 @@
     var raw=a.series||[],old={};
     chartParse(a).series.forEach(function(se,si){
       old[se.name]={own:seriesOwn(raw[si],si)?raw[si].color:'',
-        axis:se.axis,trend:se.trend,ct:se.ct,hide:se.hide};});
+        axis:se.axis,trend:se.trend,ct:se.ct,hide:se.hide,
+        cols:raw[si]&&raw[si].cols};});
     data.series.forEach(function(se){
       var o=old[se.name]; if(!o) return;
       if(o.own){se.color=o.own;se.own=1;}
-      ['axis','trend','ct','hide'].forEach(function(k){
+      ['axis','trend','ct','hide','cols'].forEach(function(k){
         if(o[k]) se[k]=o[k];});
     });
     var next={};Object.keys(a).forEach(function(k){next[k]=a[k];});
@@ -1900,9 +1920,13 @@
   /* how many of its series are drawn */
   function chartShownN(a){
     return chartParse(a).series.filter(function(se){return !se.hide;}).length;}
-  function showChartPane(on){
+  /* It has two tabs: `look`, all that a chart can be asked, and `steps`,
+     what it turns into (47n). `tab` is the one to open it on. */
+  var chartTab='look';
+  function showChartPane(on,tab){
     var p=$('#chartpane'); if(!p) return;
-    if(on){paneShow('chartpane');chartPaneSync();}
+    if(tab&&tab!==chartTab){chartTab=tab;chartPaneAt=null;}
+    if(on){paneShow('chartpane');chartPaneSync(!!tab);}
     else paneHide('chartpane');
   }
   /* the other charts selected with the one the pane shows */
@@ -1929,6 +1953,125 @@
     chartPaneSync(true);
     var p=$('#chartpane'),el=p&&p.querySelector('[data-ck="'+key+'"]');
     if(el) el.focus();
+  }
+  /* ---- One bar in a colour of its own ----
+     The one a slide is about, picked out of the rest: in the pane, and by a
+     right click on the bar itself. */
+  /* what one of them is called, or '' where a chart has none */
+  function chartMarkWord(ct){
+    return {bar:'bar',hbar:'bar',line:'point',scatter:'point',pie:'slice',
+      doughnut:'slice'}[ct]||'';}
+  /* the bar, point or slice under the pointer, {si, c}: its series and its
+     category. The marks of a chart do not say which they are (tag, in
+     chartSvg), so the same chart is drawn with them saying it. */
+  function chartMarkAt(v,s,ev){
+    var t=ev&&ev.target,svg=t&&t.closest&&t.closest('.an-chartsvg');
+    if(!svg||!chartMarkWord(chartKind(v))) return null;
+    var said=chartSvg(Object.assign({},v,{states:[{}]}),s),
+      m=said.querySelectorAll('*')[[].indexOf.call(
+        svg.querySelectorAll('*'),t)];
+    if(!m||m.getAttribute('data-m')!=='v') return null;
+    var g=m.closest('g[data-series]'),c=chartParse(v)
+      .cats[+m.getAttribute('data-c')],
+      name=m.getAttribute('data-s')||(g?g.getAttribute('data-series'):'');
+    var si=chcNames(v.series).indexOf(name);
+    if(si<0) si=(v.series||[]).findIndex(function(se,i){
+      return ((se&&se.name)||('Series '+(i+1)))===name;});
+    return si<0||c==null?null:{si:si,c:c};
+  }
+  function chartMarkSet(v,si,c,hue){
+    var se=(v.series||[])[si]; if(!se) return;
+    if(hue){
+      if(!se.cols||typeof se.cols!=='object') se.cols={};
+      se.cols[c]=hue;
+      return;
+    }
+    if(se.cols) delete se.cols[c];
+    if(se.cols&&!Object.keys(se.cols).length) delete se.cols;
+  }
+  /* a colour well for one of them, which draws as it is dragged */
+  function chartMarkWell(v,si,c,wrote){
+    var se=v.series[si],d=chartParse(v),i=d.cats.indexOf(c),w=
+      document.createElement('input'),at=d.series.filter(function(o){
+        return o.name===((se&&se.name)||('Series '+(si+1)));})[0];
+    w.type='color';w.className='cp-col';
+    w.title='Its colour';w.setAttribute('aria-label','The colour of '+c);
+    var hue=!at?'':/^(pie|doughnut)$/.test(v.ct)
+      ?chartSliceHue(at,i,chartPalette()):chartHueAt(at,i);
+    w.value=/^#[0-9a-f]{6}$/i.test(hue)?hue:CHART_PALETTE[0];
+    var was=se&&se.cols?deep(se.cols):null;
+    function draw(){
+      chsWrite(v);
+      var l=stage.querySelector('.annot-layer'),s=pres.slides[cur];
+      if(l&&s) renderAnnots(l,s);
+    }
+    w.addEventListener('input',function(){
+      chartMarkSet(v,si,c,w.value);draw();});
+    w.addEventListener('cancel',function(){
+      if(was) se.cols=deep(was); else delete se.cols;
+      draw();});
+    w.addEventListener('change',function(){
+      chartMarkSet(v,si,c,w.value);chsWrite(v);wrote();});
+    return w;
+  }
+  /* ...for one that was right-clicked: out of sight under the pointer, for
+     the picker to open beside */
+  function chartMarkPick(v,si,c,ev){
+    $$('.chart-well').forEach(function(x){x.remove();});
+    var w=chartMarkWell(v,si,c,function(){
+      w.remove();markDirty();renderSlide();chartPaneSync(true);});
+    w.className='chart-well';
+    w.style.left=ev.clientX+'px';w.style.top=ev.clientY+'px';
+    document.body.appendChild(w);
+    cpWellOpen(w,w);
+  }
+  /* in the pane: those that have one, and a list to give another one */
+  function chartMarkRows(a,ct,ui){
+    var word=chartMarkWord(ct),d=chartParse(a),many=0,list=[];
+    if(!word) return;
+    (a.series||[]).forEach(function(se,si){
+      if(!se||se.hide) return;
+      if(ct==='pie'&&many) return;
+      many++;
+      d.cats.slice(0,300).forEach(function(c){
+        list.push({si:si,c:c,name:se.name||('Series '+(si+1)),
+          on:!!(se.cols&&se.cols[c])});});
+    });
+    if(!list.length) return;
+    function said(o){return many>1?o.name+': '+o.c:o.c;}
+    ui.lab(word==='bar'?'Bars in a colour of their own'
+      :word==='slice'?'Slices in a colour of their own'
+        :'Points in a colour of their own');
+    list.filter(function(o){return o.on;}).forEach(function(o){
+      var r=ui.row();r.className+=' cp-mark';
+      r.appendChild(chartMarkWell(a,o.si,o.c,function(){
+        markDirty();renderSlide();chartPaneSync(true);}));
+      var t=document.createElement('span');t.className='cp-markn';
+      t.textContent=said(o);r.appendChild(t);
+      ui.btn(r,'As the rest',false,function(){
+        chartPaneWrite(function(a2){chartMarkSet(a2,o.si,o.c,'');},
+          'mk-add');},'Back to the colour it would have','mk-'+o.si+'-'+o.c);
+    });
+    var r2=ui.row(),sel=document.createElement('select');
+    sel.className='kn-sel cp-markadd';sel.dataset.ck='mk-add';
+    sel.setAttribute('aria-label','Colour one '+word);
+    [['','Colour one '+word+'\u2026']].concat(list.map(function(o,i){
+      return o.on?null:[i,said(o)];}).filter(Boolean)).forEach(function(o){
+      var x=document.createElement('option');
+      x.value=o[0];x.textContent=o[1];sel.appendChild(x);});
+    sel.addEventListener('change',function(){
+      var o=list[+sel.value]; if(sel.value===''||!o) return;
+      chartPaneWrite(function(a2){
+        chartMarkSet(a2,o.si,o.c,chartMarkHue(a2,o.si));},'mk-add');
+    });
+    r2.appendChild(sel);
+  }
+  /* the colour one is given first: one of the chart's own that its series
+     has not */
+  function chartMarkHue(v,si){
+    var pal=chartPalette(),own=seriesColor(v.series[si],si,pal);
+    return pal.filter(function(c){
+      return c.toLowerCase()!==String(own).toLowerCase();})[1]||pal[1];
   }
   /* ties and series builds address a series by NAME; a rename moves them */
   function chartRenameTies(a,was,now,on){
@@ -1990,7 +2133,8 @@
      pointer during a colour drag, or the button whose click caused a text
      field's blur. A rebuild while the pane holds focus is deferred until
      it loses it, unless the subject changed, in which case what is on
-     screen is about the wrong object and must go. */
+     screen is about the wrong object and must go. The steps (47n) are
+     never rebuilt but filled in, whatever holds the focus. */
   var chartPaneAt=null;
   function chartPaneBusy(){
     var p=$('#chartpane');
@@ -2004,15 +2148,25 @@
       nd._putBack=null;chartTrial=null;chartDlgClose();}
     var p=$('#chartpane'); if(!p||p.hidden) return;
     var body=$('#chartpane-body'); if(!body) return;
-    var own=chartPaneItem();
-    if(now!==true&&own&&own===chartPaneAt&&chartPaneBusy()) return;
+    var own=chartPaneItem(),box=body.querySelector('.chs-box');
+    if(now!==true&&own&&own===chartPaneAt&&chartPaneBusy()){
+      if(box) chsBox(box,own);
+      return;
+    }
     chartPaneAt=own;
     /* the step of it that is on the slide (47c) */
-    var a=own&&chsView(own);
-    var down=body.scrollTop;
-    body.innerHTML='';
+    var a=own&&chsView(own),steps=chsOk()&&chartTab==='steps';
+    var down=body.scrollTop,at=document.activeElement;
+    at=at&&body.contains(at)&&at.getAttribute('data-ck');
+    if(box&&!(a&&steps)){chsBoxFlush(box);box=null;down=0;}
+    [].slice.call(body.childNodes).forEach(function(n){
+      if(n!==box) n.remove();});
     /* no chart selected: the pane goes, rather than standing open empty */
+    if(!a||!steps) p.classList.remove('code');
     if(!a){paneHide('chartpane');return;}
+    $('#chartpane-tabs').hidden=!chsOk();
+    $('#chartpane-tab-look').setAttribute('aria-selected',String(!steps));
+    $('#chartpane-tab-steps').setAttribute('aria-selected',String(steps));
     var kit=cpKit(body,chartPaneWrite),lab=kit.lab,row=kit.row,btn=kit.btn,
       numIn=kit.num;
     function text(host,val,ph,fn){
@@ -2081,10 +2235,16 @@
     function kindIs(k){return function(x){return chartKind(x)===k;};}
     function every(){return true;}
     var more=chartPaneOthers().length;
-    if(more) lab((more+1)+' charts selected. '+(chsOk()?'Steps, title':'Title')
-      +', numbers and series are for the last chart selected; the rest is for '
-      +'all '+(more+1)+' charts.').className='np-lab cp-hint';
-    chsStrip(own,kit);
+    if(more) lab((more+1)+' charts selected. '+(steps?'These are the steps '
+      +'of the last one selected.':'Title, numbers and series are for the '
+      +'last chart selected; the rest is for all '+(more+1)+' charts.'))
+      .className='np-lab cp-hint';
+    if(steps){
+      if(box&&more) body.appendChild(box);
+      chsBox(box||body.appendChild(mmdEl('div','chs-box')),own);
+      return;
+    }
+    if(chsOk()) chsBar(body,own);
     lab('Title');
     text(row(),a.title,'none',function(a2,v){
       if(v) a2.title=v; else delete a2.title;});
@@ -2179,8 +2339,8 @@
         var pd=document.createElement('span');
         pd.className='cp-tags';
         pd.textContent=ct==='doughnut'
-          ?'a ring; the slices take the chart colours in turn'
-          :'slices take the chart colours in turn';
+          ?'A ring. Its slices take the chart colours in turn'
+          :'Its slices take the chart colours in turn';
         r.appendChild(pd);
       }
       var ci=document.createElement('input');ci.type='color';
@@ -2253,6 +2413,7 @@
         tg.textContent=tags.join(', ');r.appendChild(tg);
       }
     });
+    chartMarkRows(a,ct,kit);
     if((isBar||ct==='area')&&a.stack&&(a.series||[]).some(function(se){
       return se&&(se.band||se.trend);}))
       lab('Bands and trend lines are not drawn on a stacked '
@@ -2261,6 +2422,8 @@
       lab('Error bars: add a column called “Name ±”. Band: “Name lo” and '
         +'“Name hi”.').className='np-lab cp-hint';
     body.scrollTop=down;
+    at=at&&body.querySelector('[data-ck="'+at+'"]');
+    if(at) at.focus({preventScroll:true});
   }
   /* ---- A chart from the ribbon ----
      Objects > Chart, beside Diagram. Command search reads the ribbon, so
@@ -2308,7 +2471,11 @@
       if($('#chart-gallery')) chartGalleryClose();   /* a second press */
       else chartInsertDoor(ib);});
     var fb=$('#fmt-chart'),p=$('#chartpane');
-    if(fb&&p) fb.addEventListener('click',function(){showChartPane(p.hidden);});
+    if(fb&&p) fb.addEventListener('click',function(){
+      showChartPane(p.hidden||chartTab!=='look','look');});
+    ['look','steps'].forEach(function(t){
+      var b=$('#chartpane-tab-'+t);
+      if(b) b.addEventListener('click',function(){showChartPane(true,t);});});
     var cl=$('#chartpane-close');
     if(cl) cl.addEventListener('click',function(){showChartPane(false);});
   }

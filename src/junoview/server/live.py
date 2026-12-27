@@ -1528,11 +1528,11 @@ def _new_invite(a: Any, lead: str = "owner") -> dict:
 # not checked, and a comment-only or words-only save keeps the old ones
 # instead (put_deck).
 WORD_FIELDS = frozenset({"text", "html"})
-# animation fields: a movement's numbers, a build going away again, a focus,
-# what an arrival is tied to and the time before it, what a chart turns into
+# animation fields: a movement's numbers, a build going away again and how, a
+# focus, what an arrival is tied to and the time before it, what a chart turns into
 # and the code that says so
-ANIM_OBJECT = frozenset({"anim", "motion", "mo", "paths", "out", "focus",
-                         "tie", "after", "states", "gen"})
+ANIM_OBJECT = frozenset({"anim", "motion", "mo", "paths", "out", "outfx",
+                         "focus", "tie", "after", "states", "gen"})
 ANIM_SLIDE = frozenset({"animRule", "trans", "adv", "advb", "advc"})
 ANIM_DECK = frozenset({"animRule"})
 CARRIED = frozenset({"emb", "media", "name"})
@@ -1593,6 +1593,34 @@ def _object_field(a: dict, k: str) -> str:
     if a.get("k") == "html":
         return f"an HTML box's {HTML_FIELD_WORDS.get(k, k)}"
     return f"an object's {k}"
+
+
+# A mark on words (`mk`) is moved, and drawn again, by typing before them, and
+# a focus on words is told which characters they are now: 48q-marks.js, mkTake,
+# and 48r-focus.js, focusKeep
+MARK_DRAWN = frozenset({"x", "y", "w", "h", "rot", "pts", "pw", "more", "sw",
+                        "brush"})
+MARK_WORDS = frozenset({"t", "w", "k", "b", "q", "s"})
+FOCUS_WORDS = frozenset({"t", "w", "k"})
+
+
+def _less(x: dict, keys: frozenset) -> dict:
+    return {k: v for k, v in x.items() if k not in keys}
+
+
+def _settled(a: dict) -> dict:
+    """Object `a` without what follows the words it points at by itself.
+    Typing changes that too, in the same save, and is only typing."""
+    mk = a.get("mk")
+    if a.get("k") == "draw" and isinstance(mk, dict):
+        a = {**_less(a, MARK_DRAWN), "mk": _less(mk, MARK_WORDS)}
+    f = a.get("focus")
+    at = f if isinstance(f, list) else [f]
+    if any(isinstance(x, dict) and x.get("t") for x in at):
+        a = {**a, "focus": [
+            {**_less(x, FOCUS_WORDS), "t": 1}
+            if isinstance(x, dict) and x.get("t") else x for x in at]}
+    return a
 
 
 def _differs(a: dict, b: dict, free: frozenset) -> str:
@@ -1662,7 +1690,8 @@ def refused(old: dict, new: dict, role: str, anim: bool,
              resolved; changed or removed only by whoever wrote them
              (`mine`, see _comments_refused)
     text     also the words in existing boxes and the speaker notes;
-             nothing added, removed, moved, restyled or reordered
+             nothing added, removed, moved, restyled or reordered, but
+             what points at words goes where they go (_settled)
     edit     anything, but with `anim` off not an animation
     present  anything, as edit
     admin    anything
@@ -1686,7 +1715,8 @@ def refused(old: dict, new: dict, role: str, anim: bool,
             objs = {_key(a, j, "oid"): a for j, a in
                     enumerate(_slides({"slides": t.get("annots")}))}
             for j, a in enumerate(_slides({"slides": s.get("annots")})):
-                b = objs.get(_key(a, j, "oid"), {})
+                b = _settled(objs.get(_key(a, j, "oid"), {}))
+                a = _settled(a)
                 if any(_empty(a.get(k)) != _empty(b.get(k))
                        for k in ANIM_OBJECT):
                     return f"{locked} (slide {i + 1})"
@@ -1717,6 +1747,8 @@ def refused(old: dict, new: dict, role: str, anim: bool,
                 [_key(a, j, "oid") for j, a in enumerate(an)]:
             return f"{nope} (slide {i + 1}: objects added or removed)"
         for a, b in zip(ao, an, strict=True):
+            if words_ok:
+                a, b = _settled(a), _settled(b)
             k = _differs(a, b, _word_fields(a) if words_ok else frozenset())
             if k:
                 return f"{nope} (slide {i + 1}: {_object_field(a, k)})"
@@ -1752,6 +1784,7 @@ def changes(old: dict, new: dict) -> list[str]:
                 continue
             if any(a.get(f) != b.get(f) for f in WORD_FIELDS):
                 words = True
+            a, b = _settled(a), _settled(b)
             if any(a.get(f) != b.get(f) for f in ANIM_OBJECT):
                 anim = True
             if not _same_except(a, b, WORD_FIELDS | ANIM_OBJECT):

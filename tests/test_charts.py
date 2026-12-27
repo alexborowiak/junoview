@@ -141,7 +141,7 @@ def test_a_chart_refresh_carries_author_intent_across_by_name(out):
     # (and it stays the author's, as `own`)
     assert "if(o.own){se.color=o.own;se.own=1;}" in out
     # the switches use the same match
-    assert "['axis','trend','ct','hide'].forEach(function(k){" in out
+    assert "['axis','trend','ct','hide','cols'].forEach(function(k){" in out
 
 
 def test_a_series_build_takes_one_stop_per_series(out):

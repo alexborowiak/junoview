@@ -598,12 +598,13 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                             "before it, in tenths, running itself "
                             "instead of waiting for a click. Absent "
                             "means wait for the click."),
-    "states": (list, "What a chart, an equation or a shape turns into, "
+    "states": (list, "What a chart, an equation, a shape or a text box "
+                     "turns into, "
                      "in order, one on each click once it has arrived. A "
                      "step holds only the keys that differ from the one "
                      "before it, null for one it does without: a chart's "
-                     "its numbers and its look, an equation's or a shape's "
-                     "its words, its look and its place, size and turn. "
+                     "its numbers and its look, the others' their words, "
+                     "their look and their place, size and turn. "
                      "`dur` is the seconds its change takes (1, 0.03 to "
                      "30), `after` the seconds it waits when it comes by "
                      "itself (as `anim.after`), `on` 1 that it runs "
@@ -611,10 +612,13 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                      "`first` 1, on the first step, that the object arrives "
                      "as it: the object itself is then only what the steps "
                      "are made from."),
-    "gen": (dict, "The code that made its `states`: {lang, src, of}, "
-                  "JavaScript or Python, run only when somebody presses "
-                  "Run; `of` marks the code and what it started from at the "
-                  "last run."),
+    "gen": (dict, "The code that made its `states`: {lang, src, eg, of, "
+                  "is}, JavaScript or Python, run only when somebody presses "
+                  "Run, drags one of its sliders or picks a way for it to "
+                  "change; `eg` is which way of the gallery it began as, "
+                  "`of` marks the code and what it started from at the last "
+                  "run, and `is` the steps that run made, so that steps "
+                  "changed by hand since can be told."),
     "oid": (str, "This object's durable name, used to follow it through "
                  "its own history and to match it across slides for a "
                  "\"move\" transition."),
@@ -679,14 +683,20 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                     "`circle` (start, side, opposite), of an ellipse; "
                     "`loop` (start, top of the loop, its side, end); `bez`, "
                     "cubics (start, then two controls and an end, again and "
-                    "again); `code`, movement worked out by the code in "
+                    "again); `code`, a move, worked out by the code in "
                     "`src` (`lang` `javascript` or `python`), its points "
                     "evenly spaced in time and `tr` how it turns, grows and "
                     "fades at the same moments: `{turn, sx, sy, op}`, each "
                     "absent or a number a point -- degrees, times as wide, "
                     "times as tall, and times as solid. The points and `tr` "
                     "are what is played; `src` runs only when somebody "
-                    "presses Run. The rest is absent when it is the default: "
+                    "presses Run or drags one of its sliders. A move also "
+                    "has `eg`, the one of the gallery it began as; `g`, the "
+                    "same words on the path of every object it was given to "
+                    "together, which are changed and worked out together; "
+                    "and `in` 1 when it brings the object in: it is then on "
+                    "the click of the object's `anim`, wherever that goes. "
+                    "The rest is absent when it is the default: "
                     "`dur` seconds along it (2, 0.1 to 60), `ease` (absent: "
                     "slow at both ends) `linear`, `ease-in`, `ease-out` or "
                     "`cubic-bezier(.34,1.56,.64,1)` (springy), `back` 1 to "
@@ -887,6 +897,22 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                    "shown at once, the code moving to the lit ones (absent "
                    "is all). A .pptx has a text box a step, each arriving on "
                    "its click as the one over it fades."),
+    "film": (dict, "Pictures: an animated drawing, `{lang, src, eg, dur, "
+                   "rep, back, hold, still, stops, n, h, s, d, pal, of}`: "
+                   "its code (`lang` `javascript` or `python`, `src`; `eg` "
+                   "the example it began as) and what the code drew, which "
+                   "is all that is ever played. `d` is `n` moments packed "
+                   "as text, `s` the words and colours in them, `h` how "
+                   "high it is when it is 10000 wide. It lasts `dur` "
+                   "seconds, plays `rep` times (0 until its slide is "
+                   "left), `back` 1 for there and back; `stops` are how "
+                   "far through (0 to 1) it waits for a click, `hold` 1 "
+                   "when it waits before it begins. The moment `still` "
+                   "stands for it where nothing moves, and `src` of the "
+                   "picture is that moment; `of` is that `src`'s length, "
+                   "which says the picture is still this drawing, and "
+                   "`pal` which colours it is in. A reader that does not "
+                   "know it shows the picture."),
     "mmd": (dict, "Pictures: the Mermaid text this one is drawn from, "
                   "{t, k, w, h, c, n}: `t` the text; `k` Mermaid's name for "
                   "the kind of diagram, `w` and `h` the drawing's own size; "
@@ -966,8 +992,12 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                    "slide NUMBER would; or \"script\" with an `id`, one "
                    "of the deck's `scripts`, run on the click."),
     "anim": (dict, "How this item arrives during playback. `type` names "
-                   "the entrance -- appear, fade, rise (shown as Float "
-                   "up), zoom -- and `order` says which build it belongs "
+                   "the effect, one of `EFFECTS` below, and `dir` its "
+                   "direction where it has any (a side it comes from, a "
+                   "way round); absent is the effect's own first one, and "
+                   "an effect the item cannot do, or this version does "
+                   "not know, plays as a fade. `order` "
+                   "says which build it belongs "
                    "to: items sharing an order arrive together, on one "
                    "click. A TEXT box may add `by` to arrive a piece at "
                    'a time: "para" is one click per bullet, or per line '
@@ -1019,7 +1049,56 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                  "when it has one, and one naming a build that no "
                  "longer exists is ignored, leaving the object on the "
                  "slide -- every unresolvable reference on a slide "
-                 "fails open, so nothing ever vanishes for good."),
+                 "fails open, so nothing ever vanishes for good. On a "
+                 "code box it is the box's last output, and the click is "
+                 "`outfx.at`."),
+    "outfx": (dict, "How it leaves, on the click `out` names: `type` the "
+                    "effect, one of `EFFECTS`, played going out; `dir` "
+                    "the side it goes to, or the way round, as "
+                    "`anim.dir`; `dur` seconds; and `after`, seconds "
+                    "after what comes before it when it leaves by itself, "
+                    "as `anim.after`. Absent is a short fade. `at`, on a "
+                    "code box only, is the build order it leaves on."),
+    "focus": ((dict, list),
+              "What points this object out while it is on the slide, each on "
+              "a click: one, or a list of them, of `{at, fx, after, stay, "
+              "dur, color, t, w, k, c, r}`. `at` is the build order it "
+              "claims a click with, as `out` is, and `fx` what it does: "
+              "`zoom` (the page moves in on it), `lens` (Magnify), `spot` "
+              "(Blur the rest), `glow`, `shine`, or on a code box `run`, "
+              "which runs its code. The rest is absent when it is the "
+              "default: `after` seconds after what is before it when it "
+              "comes by itself (as `anim.after`), `stay` how many clicks it "
+              "lasts (1; 0 is to the end of the slide), `dur` the seconds a "
+              "zoom takes, `color` a glow's colour. It is on the whole "
+              "object, or on a part of it: `t` `[from, to]`, the characters "
+              "of its words, a formula counting as one (`w` the words "
+              "themselves, `k` which of its pieces they are in when it "
+              "arrives in pieces); `c` `[row, column, row, column]`, cells "
+              "of a table, the first and the last; or `r` `[x, y, w, h]`, "
+              "in shares of the object's own box. One before its object "
+              "arrives does nothing. Afterwards the slide is as it was. A "
+              ".pptx is without them."),
+    "mk": (dict, "Drawings: this one is a mark, drawn on another object to "
+                 "point it out: `{f, on, t, w, k, c, r, d, stay, p, b, q, s, "
+                 "z, n}`. `f` is what it is: `circle`, `under`, `hl` (a "
+                 "highlighter), `box`, `arrow`, `brace`, `rays`, `tick`, "
+                 "`wrong`, `strike`, `cross` or `scrib`. `on` is the `oid` of "
+                 "the object it is on, or a list of them for one mark round "
+                 "several, and `t`, `w`, `k`, `c` and `r` the part of it, as "
+                 "in `focus`. `d` is the side it is on (`l`, `r`, `t`, `b`; "
+                 "absent is where there is room), `stay` how many clicks it "
+                 "is there for (absent or 0 is to the end of the slide). A "
+                 "mark is redrawn wherever what it is on goes, and is gone "
+                 "when that is; `p` `[x, y, w, h]`, in shares of its "
+                 "object's box, is where one put somewhere by hand stays. "
+                 "The rest is the editor's own: `b` where it was last drawn, "
+                 "in percent of the page, `q` the turn it has from its "
+                 "object, `s` how thick a highlighter worked out to be and "
+                 "`z` how many times that it was made, and `n` what its "
+                 "unevenness is drawn from. The item is an ordinary drawing "
+                 "all the same, and a reader that knows nothing of `mk` "
+                 "draws it where it was."),
     "lh": ((int, float), "Text boxes and tables: the space a line takes, "
                          "as a multiple of the type size -- 1 is single, "
                          "1.5, 2 or any typed value from 0.5 to 3. "
@@ -1090,7 +1169,8 @@ ANNOT_KINDS: dict[str, tuple[tuple[str, ...], str]] = {
                          "`free`, a shape made by Merge shapes, whose "
                          "outline is its `rings`."),
     "image": (("x", "y"), "A placed picture, carried as a data URI. One "
-                          "drawn from Mermaid text has `mmd`."),
+                          "drawn from Mermaid text has `mmd`, one that "
+                          "moves by itself `film`."),
     "video": (("x", "y"), "A video or audio clip. `vkey` names its bytes "
                           "in the deck's media store, `poster` is the "
                           "still shown before it plays (`posterT` the "
@@ -1203,7 +1283,9 @@ ANNOT_KINDS: dict[str, tuple[tuple[str, ...], str]] = {
                           "add `axis` ('y2', read against a right-hand "
                           "axis), `trend` ('linear'), `ct` ('line', "
                           "drawn over the bars), `hide`, `err` (one "
-                          "error per point) and `band` ({lo, hi}); the "
+                          "error per point), `band` ({lo, hi}) and `cols` "
+                          "({category: colour}: the bar, point or slice of "
+                          "that category in a colour of its own); the "
                           "chart may add `stack` (1 or 'pct'), `ylog`, "
                           "`labels`, and the axis titles `xlab`, "
                           "`ylab`, `y2lab` (xlab names the categories and "
@@ -1322,10 +1404,85 @@ def _check_annot(a: Any, path: str, out: list[Problem]) -> None:
             out.append(Problem(f"{path}.{field}", "error",
                                "a token reference needs a name after @"))
     _check_effects(a, path, out)
+    _check_pointing(a, path, out)
     if kind == "chart":
         _check_chart(a, path, out)
     if kind in ("chart", "rect", "text"):
         _check_steps(a, path, out)
+
+
+#: what a focus does (15-annotations.js FOCUS_FX) and the marks there are
+#: (48q-marks.js MARKS)
+FOCUSES = ("zoom", "lens", "spot", "glow", "shine", "run")
+MARKS = ("circle", "under", "hl", "box", "arrow", "brace", "rays", "tick",
+         "wrong", "strike", "cross", "scrib")
+
+
+def _check_part(x: dict, path: str, out: list[Problem]) -> None:
+    """Which part of an object is pointed out: its words, its cells or a box
+    in it."""
+    for key, n in (("t", 2), ("c", 4), ("r", 4)):
+        v = x.get(key)
+        if v is not None and not (isinstance(v, list) and len(v) == n
+                                  and all(_num(i) for i in v)):
+            out.append(Problem(f"{path}.{key}", "error",
+                               f"should be a list of {n} numbers"))
+    stay = x.get("stay")
+    if stay is not None and (not _num(stay) or stay < 0):
+        out.append(Problem(f"{path}.stay", "error",
+                           "should be how many clicks it stays, or 0"))
+
+
+def _check_pointing(a: dict, path: str, out: list[Problem]) -> None:
+    """What points an object out (`focus`), and a drawing that is a mark on
+    one (`mk`)."""
+    f = a.get("focus")
+    for i, x in enumerate(f if isinstance(f, list) else [f]):
+        if x is None:
+            continue
+        at = f"{path}.focus[{i}]" if isinstance(f, list) else f"{path}.focus"
+        if not isinstance(x, dict):
+            if isinstance(f, list):
+                out.append(Problem(at, "error", "should be an object, got "
+                                   f"{type(x).__name__}"))
+            continue
+        if not _num(x.get("at")):
+            out.append(Problem(f"{at}.at", "error",
+                               "should be the build order it comes on"))
+        if x.get("fx") not in FOCUSES:
+            out.append(Problem(f"{at}.fx", "warn",
+                               f"{_said(x.get('fx'))} is not one this "
+                               "version has; it does nothing"))
+        elif x["fx"] == "run" and _kind_of(a) != "code":
+            out.append(Problem(f"{at}.fx", "warn",
+                               "only a code box has code to run"))
+        for k in ("after", "dur"):
+            if k in x and not _num(x[k]):
+                out.append(Problem(f"{at}.{k}", "error",
+                                   "should be a number of seconds"))
+        _check_part(x, at, out)
+    m = a.get("mk")
+    if not isinstance(m, dict):
+        return
+    if _kind_of(a) != "draw":
+        out.append(Problem(f"{path}.mk", "warn", "only a drawing is a mark"))
+        return
+    if m.get("f") not in MARKS:
+        out.append(Problem(f"{path}.mk.f", "warn",
+                           f"{_said(m.get('f'))} is not a mark this version "
+                           "draws; it is a drawing like any other"))
+    on = m.get("on")
+    if not on or not (isinstance(on, str) or isinstance(on, list) and all(
+            isinstance(i, str) for i in on)):
+        out.append(Problem(f"{path}.mk.on", "error",
+                           "should be the oid of what it is on, or a list "
+                           "of them"))
+    p = m.get("p")
+    if p is not None and not (isinstance(p, list) and len(p) == 4
+                              and all(_num(i) for i in p)):
+        out.append(Problem(f"{path}.mk.p", "error",
+                           "should be a list of 4 numbers"))
+    _check_part(m, f"{path}.mk", out)
 
 
 #: how a step of `states` comes, whatever it is a step of
@@ -1351,8 +1508,8 @@ CHART_STEP_KEYS = STEP_COMES | frozenset((
 
 
 def _check_steps(a: dict, path: str, out: list[Problem]) -> None:
-    """What a chart, an equation or a shape turns into, and the code that
-    made it."""
+    """What a chart, an equation, a shape or a text box turns into, and the
+    code that made it."""
     chart = _kind_of(a) == "chart"
     keys = CHART_STEP_KEYS if chart else ITEM_STEP_KEYS
     steps = a.get("states")
@@ -1392,15 +1549,19 @@ def _check_steps(a: dict, path: str, out: list[Problem]) -> None:
         out.append(Problem(f"{path}.gen.lang", "warn",
                            f"{_said(gen.get('lang'))} is not a language "
                            "this version runs"))
+    for k in ("eg", "of", "is"):
+        if isinstance(gen, dict) and not isinstance(gen.get(k, ""), str):
+            out.append(Problem(f"{path}.gen.{k}", "warn",
+                               "should be a string"))
 
 
 def _check_item_step(st: dict, path: str, out: list[Problem]) -> None:
-    """A step of an equation or a shape: its place and size, where it has
+    """A step of anything but a chart: its place and size, where it has
     its own (null for one it does without), and its look."""
     if st.get("k") not in (None, "rect", "text"):
         out.append(Problem(f"{path}.k", "error",
-                           f"{_said(st['k'])} is not something a shape or "
-                           "an equation turns into"))
+                           f"{_said(st['k'])} is not something a shape, an "
+                           "equation or a text box turns into"))
     for k in ("x", "y", "w", "h", "fh", "rot", "size"):
         v = st.get(k)
         if v is not None and not _num(v):
@@ -1434,6 +1595,17 @@ def _check_chart(a: dict, path: str, out: list[Problem]) -> None:
         if _num(a.get(lo)) and _num(a.get(hi)) and a[lo] >= a[hi]:
             out.append(Problem(f"{path}.{lo}", "warn",
                                f"is not below {hi}, so neither is used"))
+    series = a.get("series")
+    for i, se in enumerate(series if isinstance(series, list) else ()):
+        cols = se.get("cols") if isinstance(se, dict) else None
+        if cols is None:
+            continue
+        at = f"{path}.series[{i}].cols"
+        if not isinstance(cols, dict):
+            out.append(Problem(at, "error", "should be an object, a colour "
+                               "for each category that has its own"))
+        elif not all(isinstance(c, str) for c in cols.values()):
+            out.append(Problem(at, "warn", "a colour should be a string"))
 
 
 def _num(v: Any) -> TypeGuard[int | float]:
@@ -1454,6 +1626,20 @@ _BLENDS = frozenset((
     "multiply", "screen", "overlay", "darken", "lighten", "color-dodge",
     "color-burn", "hard-light", "soft-light", "difference", "exclusion",
     "hue", "saturation", "color", "luminosity"))
+#: The ways in and out (`anim.type`, `outfx.type`), as the editor lists them
+#: (48a-effects.js), each with the directions it has, its own first: `l`,
+#: `r`, `t`, `b` and the corners are sides, `x` side to side, `y` up and
+#: down, `c` clockwise and `a` the other way.
+EFFECTS: dict[str, tuple[str, ...]] = {
+    "appear": (), "fade": (), "rise": ("b", "t", "l", "r"), "zoom": (),
+    "slide": ("l", "r", "t", "b", "tl", "tr", "bl", "br"),
+    "wipe": ("l", "r", "t", "b"), "draw": (), "split": ("x", "y"),
+    "iris": (), "clock": ("c", "a"),
+    "pop": (), "drop": (), "swing": (), "spin": ("c", "a"),
+    "roll": ("l", "r"), "flip": ("x", "y"), "turn": ("l", "r", "t", "b"),
+    "blur": (), "neon": (), "dust": ("r", "l"), "bits": (),
+    "type": (), "code": (), "count": ()}
+
 _SHADOW_NAMES = ("soft", "hard", "lift")
 
 
@@ -1540,6 +1726,23 @@ def _check_effects(a: dict, path: str, out: list[Problem]) -> None:
         out.append(Problem(f"{path}.hoh", "warn",
                            f"{hoh!r} is not a way of hiding this version "
                            "knows"))
+    # how it arrives, and how it leaves
+    for key in ("anim", "outfx"):
+        fx = a.get(key)
+        if not isinstance(fx, dict):
+            continue
+        t, d = fx.get("type"), fx.get("dir")
+        if t is not None and t not in EFFECTS:
+            out.append(Problem(f"{path}.{key}.type", "warn",
+                               f"{t!r} is not an effect this version has; "
+                               "it plays as a fade"))
+        elif d is not None and d not in EFFECTS[t or "fade"]:
+            out.append(Problem(f"{path}.{key}.dir", "warn",
+                               f"{t or 'fade'} has no direction {d!r}"))
+        for k in ("dur", "after"):
+            if k in fx and not _num(fx[k]):
+                out.append(Problem(f"{path}.{key}.{k}", "error",
+                                   "should be a number of seconds"))
     # the words' effects
     chs = a.get("chs")
     if _num(chs) and not -0.5 <= chs <= 2:
@@ -1598,6 +1801,29 @@ def _check_effects(a: dict, path: str, out: list[Problem]) -> None:
         if a.get("k") != "image":
             out.append(Problem(f"{path}.mmd", "warn",
                                "only a picture is drawn from Mermaid text"))
+    # an animated drawing
+    film = a.get("film")
+    if isinstance(film, dict):
+        if not isinstance(film.get("d"), str) or not film["d"]:
+            out.append(Problem(f"{path}.film.d", "error",
+                               "should be what was drawn, packed as text"))
+        words = film.get("s")
+        if not isinstance(words, list) or not all(
+                isinstance(w, str) for w in words):
+            out.append(Problem(f"{path}.film.s", "error",
+                               "should be a list of words and colours"))
+        for k in ("n", "h", "dur", "rep", "still"):
+            if (k in film or k == "n") and not _num(film.get(k)):
+                out.append(Problem(f"{path}.film.{k}", "error",
+                                   "should be a number"))
+        stops = film.get("stops")
+        if stops is not None and not (isinstance(stops, list) and all(
+                _num(v) and 0 <= v <= 1 for v in stops)):
+            out.append(Problem(f"{path}.film.stops", "error",
+                               "should be a list of numbers from 0 to 1"))
+        if a.get("k") != "image":
+            out.append(Problem(f"{path}.film", "warn",
+                               "only a picture is an animated drawing"))
     # what a shape's handles were dragged to
     adj = a.get("adj")
     if isinstance(adj, dict):

@@ -3,8 +3,8 @@
    Part of the deck editor's single IIFE (see 00-page.js); it does not
    parse on its own. */
   /* ---- Steps from code ----
-     The chart carries the code its steps came from (a.gen = {lang, src,
-     of}). The code is one function,
+     The chart carries the code its steps came from (a.gen). The code is one
+     function,
 
        steps(chart)
 
@@ -20,6 +20,13 @@
      stay its own, whatever the code draws from them, so running it again is
      always from those.
 
+       a.gen = {lang, src,   the code
+                eg,          which of the ways to change it came from (47j)
+                of,          what it was run on, in a few letters, to tell
+                             when that has changed (chcMark)
+                is}          the steps it made, likewise, to tell when they
+                             have been changed by hand
+
      It is run beside the presentation's code boxes: what they have made is
      there by name, and Python reads the data folder.
 
@@ -32,18 +39,26 @@
        next(was, st, base, given)   the next one in full: `st` is what the
                       code said of it, `was` the one before
        size(v)        how much of a file it is
-       eg, hint, ref  its examples, what an empty box shows (JavaScript,
-                      Python), and what is said under it
-       tex            1 for one whose steps may be bare words */
+       ways(), sorts  the ways it may change, to pick from (47j), and what
+                      the sorts of them are called
+       hint, ref      what an empty box shows (JavaScript, Python), and
+                      what is said under it
+       bare           1 for one whose steps may be bare words, and `tex`
+                      for one whose words are LaTeX */
   function chcKind(a){
-    return a.k==='chart'?CHC_CHART:isMaths(a)?ICD_EQ:ICD_SHP;}
+    return a.k==='chart'?CHC_CHART:isMaths(a)?ICD_EQ:isShp(a)?ICD_SHP
+      :ICD_TXT;}
 
   /* ---- What it is given, and run with (pure: tests/test_chart_code.py) */
   var CHC_MARK='@@junoview-chart:',CHC_MOST=600,CHC_NUMS=200000;
-  var CHC_TYPES={column:'bar',barh:'hbar',donut:'doughnut',
-    histogram:'hist',boxplot:'box',points:'scatter'};
+  var CHC_TYPES={column:'bar',barh:'hbar',across:'hbar',donut:'doughnut',
+    ring:'doughnut',histogram:'hist',boxplot:'box',points:'scatter'};
+  /* what it is told and cannot set, and what sets it */
+  var CHC_TOLD={yaxis:['what its axis runs between now','ylim'],
+    palette:['the presentation\u2019s colours for charts','colors']};
   var CHC_KEYS=('type x y title xlabel ylabel xlim ylim xlog ylog stack '
-    +'labels legend colors hide bins seconds after').split(' ');
+    +'labels legend colors hide bins trend over errors band yaxis palette '
+    +'seconds after').split(' ');
   /* a series' names, a second one of the same name told from the first */
   function chcNames(list){
     var had={};
@@ -53,34 +68,86 @@
       return had['$'+n]>1?n+' ('+had['$'+n]+')':n;});
   }
   /* The chart as its code has it. Every key is there, so that a step which
-     is `chart` again is the chart as it began. */
+     is `chart` again is the chart as it began. Two are only told: `yaxis`,
+     what its values are read against now, for a step that is to keep the
+     axis still while they change, and `palette`, the colours its series
+     take in turn. */
   function chcGive(a){
-    var d=chartParse(a),nm=chcNames(a.series),y={},own={},hid=[];
+    var d=chartParse(a),nm=chcNames(a.series),y={},own={},hid=[],
+      more={trend:[],over:[],errors:{},band:{}};
     (a.series||[]).forEach(function(se,i){
-      own[nm[i]]=seriesOwn(se,i)?se.color:null;
+      own[nm[i]]=seriesOwn(se,i)?chcHueName(se.color):null;
+      /* a bar's too, where that is not the name of a series */
+      Object.keys(!se||se.hide?{}:se.cols||{}).forEach(function(c){
+        if(nm.indexOf(c)<0&&!own[c]) own[c]=chcHueName(se.cols[c]);});
+      if(se&&se.trend) more.trend.push(nm[i]);
+      if(se&&se.ct==='line') more.over.push(nm[i]);
+      if(se&&se.err) more.errors[nm[i]]=se.err;
+      if(se&&se.band) more.band[nm[i]]=[se.band.lo,se.band.hi];
       if(se&&se.hide) hid.push(nm[i]);
       else y[nm[i]]=chartParse({ct:a.ct,series:[se||{}]}).series
         .map(function(q){return q.ys;})[0]||[];});
-    return {type:chartKind(a),
+    return Object.assign({type:chartKind(a),
       x:d.cats.every(function(c){return String(+c)===c;})
         ?d.cats.map(Number):d.cats,
       y:y,title:String(a.title||''),xlabel:d.xlab,ylabel:d.ylab,
       xlim:[d.xmin,d.xmax],ylim:[d.ymin,d.ymax],xlog:d.xlog,ylog:!!a.ylog,
       stack:a.stack==='pct'?'percent':!!a.stack,labels:d.labels,
       legend:chartLegendNow(a,Object.keys(y).length)||false,
-      colors:own,hide:hid,bins:d.bins};
+      colors:own,hide:hid,bins:d.bins,yaxis:chcAxis(a),
+      palette:chcPalette()},more);
+  }
+  /* by name where the presentation has a name for them, so that they change
+     with its theme */
+  function chcPalette(){
+    var pal=chartPalette();
+    return pal===CHART_PALETTE?pal.slice()
+      :['accent','warm','lift','calm'].concat(pal.slice(4));
+  }
+  /* PURE. What a chart's values are read against, lowest and highest, as
+     chartSvg has it; null where they are read against nothing, or counted
+     first */
+  function chcAxis(a){
+    var d=chartParse(a),kd=chartKind(a),bars=/^h?bar$/.test(kd),
+      stack=d.stack&&kd!=='line'&&kd!=='scatter',vals=[],
+      on=d.series.filter(function(se){
+        return !se.hide&&(se.axis!=='y2'||!chartY2Ok(kd)||stack&&kd==='area');}),
+      piled=stack?on.filter(function(se){
+        return kd!=='bar'||se.ct!=='line';}):[];
+    if(!on.length||!/^(h?bar|line|scatter|area)$/.test(kd)) return null;
+    chartStackTops(piled,d.cats.length,d.stack==='pct').forEach(function(l,i){
+      l.forEach(function(q,j){
+        var e=d.stack!=='pct'&&piled[i].err?piled[i].err[j]||0:0;
+        vals.push(q.y0,q.y1,q.y1-e,q.y1+e);});});
+    on.forEach(function(se){
+      if(piled.indexOf(se)>=0) return;
+      var xs=d.numeric&&!bars&&kd!=='area'?d.cats.map(Number)
+        :se.ys.map(function(_,i){return i;}),
+        fit=se.trend&&kd!=='hbar'?chartLinFit(xs,se.ys):null;
+      se.ys.forEach(function(v,i){
+        var e=se.err&&se.err[i]||0;
+        vals.push(v);
+        if(v!=null) vals.push(v-e,v+e);
+        if(se.band&&kd!=='hbar') vals.push(se.band.lo[i],se.band.hi[i]);});
+      if(fit) chartTrendEnds(xs).forEach(function(i){
+        vals.push(fit.m*xs[i]+fit.b);});});
+    if(stack&&d.stack==='pct') vals=vals.map(function(v){
+      return Math.round(v*1e9)/1e9;});
+    var zero=bars||kd==='area',sc=chartLimit(chartScale(vals,
+      {log:d.ylog,zero:zero&&!d.ylog}),vals,d.ymin,d.ymax,zero);
+    return [+sc.lo.toPrecision(12),+sc.hi.toPrecision(12)];
   }
   /* What is run after the code. It asks steps() and prints the answer as
      JSON on a line of its own. The name is taken away again: these boxes
      share theirs, and one that forgot to write steps() would find the last
      one's. */
   var CHC_JS=[
-    ';(function(J){',
+    '(function(J){',
     'var f=typeof steps==="function"?steps:null;',
     'try{self.steps=undefined;}catch(e){}',
     'if(!f) throw new Error(J.ask);',
     'function plain(k,v){',
-    '  if(typeof v==="bigint") return J.tex?String(v):Number(v);',
+    '  if(typeof v==="bigint") return J.bare?String(v):Number(v);',
     '  if(v instanceof Map) return Object.fromEntries(v);',
     '  if(v instanceof Set||ArrayBuffer.isView(v)) return Array.from(v);',
     '  return v;}',
@@ -127,12 +194,14 @@
     '    getattr(sys.stdout, "whole", print)(chr(10) + J["mark"] + ans)',
     '_jv_steps(__import__("json").loads('].join('\n');
   function chcProgram(lang,src,given,K){
-    K=K||CHC_CHART;
-    var py=lang==='python',j={mark:CHC_MARK,it:given,a:K.a,tex:K.tex|0,
+    return String(src)+'\n\n'+(lang==='python'?'':';')
+      +chcAsk(lang,given,K||CHC_CHART,CHC_MARK);}
+  function chcAsk(lang,given,K,mark){
+    var py=lang==='python',j={mark:mark,it:given,a:K.a,tex:K.tex|0,
+      bare:K.bare|0,
       ask:'Write a function called steps: '+K.hint[py?1:0]};
-    return String(src)+'\n\n'+(py
-      ?CHC_PY+JSON.stringify(JSON.stringify(j))+'))'
-      :CHC_JS+JSON.stringify(j)+');');
+    return py?CHC_PY+JSON.stringify(JSON.stringify(j))+'))'
+      :CHC_JS+JSON.stringify(j)+');';
   }
 
   /* ---- What it answered ----
@@ -143,7 +212,7 @@
      is the object by itself, `given` what the code had of it. */
   function chcRead(ans,base,given){
     var K=chcKind(base);
-    if(ans!=null&&!Array.isArray(ans)&&(typeof ans==='object'||K.tex))
+    if(ans!=null&&!Array.isArray(ans)&&(typeof ans==='object'||K.bare))
       ans=[ans];
     if(!Array.isArray(ans)) throw new Error('steps() returned '
       +(ans==null?'nothing':JSON.stringify(ans))+'. Return a list of '
@@ -163,8 +232,8 @@
       catch(e){throw new Error(chcCap(K.one)+' '+(i+1)+': '+e.message);}
       nums+=K.size(v);
       if(nums>CHC_NUMS) throw new Error('That is more than '
-        +CHC_NUMS.toLocaleString('en-US')+(K.tex?' letters':' numbers')
-        +' for the file to carry. Return fewer '+K.all+(K.tex?''
+        +CHC_NUMS.toLocaleString('en-US')+(K.bare?' letters':' numbers')
+        +' for the file to carry. Return fewer '+K.all+(K.bare?''
           :', or '+K.all+' with fewer points'));
       var h={},sec=chcNum((f.st||{}).seconds),aft=chcNum((f.st||{}).after);
       /* a run with no times of its own takes about four seconds */
@@ -180,8 +249,9 @@
   function chcNum(v){
     return typeof v==='number'&&isFinite(v)?v:null;}
   function chcCap(t){return t.charAt(0).toUpperCase()+t.slice(1);}
-  /* one chart, out of the one before it and what is said of it */
-  function chcChart(was,st){
+  /* One chart, out of the one before it and what is said of it. `base`: the
+     chart by itself, and `given` what the code had of it. */
+  function chcChart(was,st,base,given){
     if(!st||typeof st!=='object'||Array.isArray(st))
       throw new Error('this is '+JSON.stringify(st)+', not a chart such as '
         +'{type: "line"}');
@@ -196,6 +266,14 @@
     function word(x){return x==null?'':String(x).slice(0,500);}
     function names(l){return (Array.isArray(l)?l:l==null||l===false?[]:[l])
       .map(String);}
+    /* its series said to have something: all of them (true), or by name */
+    function those(k){
+      var l=st[k]===true?on.map(function(se){return nm[v.series.indexOf(se)];})
+        :names(st[k]);
+      l.forEach(function(n){if(nm.indexOf(n)<0) throw new Error(k
+        +' names "'+n+'", and it has no series of that name');});
+      return v.series.map(function(_,i){return l.indexOf(nm[i])>=0;});
+    }
     if(has('type')){
       var ty=word(st.type).toLowerCase();
       ty=CHC_TYPES[ty]||ty;
@@ -281,19 +359,28 @@
     /* what is hidden must not name categories the rest does not have */
     v.series.forEach(function(se){
       if(se.hide&&(se.ys||[]).length>v.cats.length) se.ys=[];});
-    if(has('colors')){
-      var c=st.colors||{};
-      if(typeof c==='string') c=[c];
-      if(Array.isArray(c)) c=c.reduce(function(o,q,i){
-        if(on[i]) o[nm[v.series.indexOf(on[i])]]=q;
-        return o;},{});
-      Object.keys(c).forEach(function(n){
-        var se=v.series[nm.indexOf(n)];
-        if(!se) throw new Error('it has no series "'+n+'" to colour');
-        delete se.color;delete se.own;
-        if(c[n]){se.color=chcHue(String(c[n]));se.own=1;}
-      });
-    }
+    if(has('colors')) chcColors(v,st.colors,on,nm,base,
+      given&&chsSame(st.colors,given.colors));
+    if(has('trend')) those('trend').forEach(function(q,i){
+      if(q) v.series[i].trend='linear'; else delete v.series[i].trend;});
+    if(has('over')) those('over').forEach(function(q,i){
+      if(q) v.series[i].ct='line'; else delete v.series[i].ct;});
+    [['errors','err'],['band','band']].forEach(function(k){
+      if(!has(k[0])) return;
+      var l=st[k[0]]||{};
+      if(typeof l!=='object'||Array.isArray(l)) throw new Error(k[0]
+        +' is for each series by its name');
+      Object.keys(l).forEach(function(n){if(nm.indexOf(n)<0) throw new Error(
+        k[0]+' names "'+n+'", and it has no series of that name');});
+      v.series.forEach(function(se,i){
+        var q=l[nm[i]];
+        delete se[k[1]];
+        if(q) se[k[1]]=k[1]==='err'?chcList(q,se,k[0]+' of "'+nm[i]+'"')
+          :{lo:chcList(q[0],se,'the bottom of the band'),
+            hi:chcList(q[1],se,'the top of the band')};});});
+    Object.keys(CHC_TOLD).forEach(function(k){
+      if(has(k)&&!(given&&chsSame(st[k],given[k]))) throw new Error(k+' is '
+        +CHC_TOLD[k][0]+'. To set one, say '+CHC_TOLD[k][1]);});
     if(has('legend')){
       var lg=st.legend===true?'bottom':st.legend||'';
       if(!/^(none|top|right|bottom|left|inside)?$/.test(lg))
@@ -303,10 +390,66 @@
     }
     return v;
   }
-  /* a colour as a deck keeps one: a deck colour by name, #rrggbb, or any
+  /* a number for each point, or one for all of them; none is no mark */
+  function chcList(l,se,what){
+    if(chcNum(l)!=null) return (se.ys||[]).map(function(){return l;});
+    if(!Array.isArray(l)||l.length!==(se.ys||[]).length)
+      throw new Error(what+' is a number for each of its points, '
+        +(se.ys||[]).length+' of them');
+    return l.map(function(q){return chcNum(q)==null?null:+q.toPrecision(8);});
+  }
+  /* What colour things are: {name: colour}, a series', or a category's for
+     the bar, point or slice there, or a list with one for each series.
+     Naming a series takes its bars back to its own colour; none is the
+     colour it would have by itself. `same`: they are the chart's own. */
+  function chcColors(v,c,on,nm,base,same){
+    if(same){
+      var by=chcNames(base.series);
+      v.series.forEach(function(se,i){
+        var o=(base.series||[])[by.indexOf(nm[i])]||{};
+        ['color','own','cols'].forEach(function(k){
+          if(o[k]==null) delete se[k]; else se[k]=deep(o[k]);});});
+      return;
+    }
+    c=c||{};
+    if(typeof c==='string') c=[c];
+    if(Array.isArray(c)) c=c.reduce(function(o,q,i){
+      if(on[i]) o[nm[v.series.indexOf(on[i])]]=q;
+      return o;},{});
+    /* (one that is hidden gives way to a category of its name: a race has its
+       series as its bars) */
+    var cats=(v.cats||[]).map(String),mine=Object.keys(c).filter(function(n){
+      var i=nm.indexOf(n);
+      return i>=0&&(!v.series[i].hide||cats.indexOf(n)<0);});
+    mine.forEach(function(n){
+      var se=v.series[nm.indexOf(n)];
+      delete se.color;delete se.own;delete se.cols;
+      if(c[n]){se.color=chcHue(String(c[n]));se.own=1;}
+    });
+    Object.keys(c).forEach(function(n){
+      if(mine.indexOf(n)>=0) return;
+      var at=cats.indexOf(n);
+      if(at<0) at=cats.findIndex(function(q){
+        return isFinite(+n)&&n!==''&&+q===+n;});
+      if(at<0) throw new Error('it has no series or category "'+n
+        +'" to colour');
+      var hue=c[n]?chcHue(String(c[n])):'';
+      on.forEach(function(se){
+        /* what it carried on from the chart before is not to be changed */
+        var l=Object.assign({},se.cols);
+        if(hue) l[cats[at]]=hue; else delete l[cats[at]];
+        if(Object.keys(l).length) se.cols=l; else delete se.cols;});
+    });
+  }
+  /* The colours of the presentation have names, a shade of one with it
+     ("accent~l40"), and code has them without the @ a deck writes first */
+  var CHC_HUES=new RegExp('^@?(accent|warm|lift|calm|quiet|ink|heading|page'
+    +'|surface|line|section|kit-[\\w-]+)(~[ld]\\d{1,2})?$');
+  function chcHueName(c){return c?String(c).replace(/^@/,''):null;}
+  /* a colour as a deck keeps one: one of its own by name, #rrggbb, or any
      other the browser knows */
   function chcHue(c){
-    if(/^(accent|warm|lift|calm|quiet)$/.test(c)) return '@'+c;
+    if(CHC_HUES.test(c)) return '@'+chcHueName(c);
     if(/^#[0-9a-f]{3}$/i.test(c)) c=c.replace(/[^#]/g,'$&$&');
     if(/^#[0-9a-f]{6}$/i.test(c)) return c.toLowerCase();
     if(typeof document!=='undefined'){
@@ -332,12 +475,24 @@
      moved, and are still right. `was`: the object as it was then. */
   function chcMark(a,was,keys){
     var chart=a.k==='chart',of=was||stpBare(a),g=chart?chcGive(of):null;
+    /* (what fits a box depends on how wide it is) */
     keys=chart?[]:keys||STP_KEYS.filter(function(q){
-      return chsOf(a).some(function(st){return st&&q in st;});});
-    var t=JSON.stringify([a.gen&&a.gen.lang,a.gen&&a.gen.src].concat(
-      chart?[g.x,g.y]:keys.map(function(q){return of[q];}))),h=5381;
+      return chsOf(a).some(function(st){return st&&(q in st
+        ||q==='w'&&isMaths(a)&&'size' in st);});});
+    return keys.concat(chcHash([a.gen&&a.gen.lang,a.gen&&a.gen.src].concat(
+      chart?[g.x,g.y]:keys.map(function(q){return of[q];})))).join(' ');
+  }
+  function chcHash(v){           /* PURE */
+    var t=JSON.stringify(v)||'',h=5381;
     for(var i=0;i<t.length;i++) h=((h*33)^t.charCodeAt(i))>>>0;
-    return keys.concat(h.toString(36)).join(' ');
+    return h.toString(36);
+  }
+  /* PURE. Some steps likewise, whatever order their keys are in */
+  function chcHashOf(states){
+    return chcHash(JSON.parse(JSON.stringify(states||[]),function(_,v){
+      return !v||typeof v!=='object'||Array.isArray(v)?v
+        :Object.keys(v).sort().reduce(function(o,q){
+          o[q]=v[q];return o;},{});}));
   }
   function chcStale(a){
     var of=a.gen&&a.gen.of;
@@ -347,139 +502,16 @@
   function chcStaleSays(a){
     return 'Its code or '+(a.k==='chart'?'its numbers have'
       :'the '+chcKind(a).one+' it starts from has')
-      +' changed since these steps were made. Run the code again to make '
-      +'them anew.';}
+      +' changed since these steps were made.';}
+  /* have its steps been changed since its code made them? */
+  function chcByHand(a){
+    var g=a.gen,b=g&&g.is&&stpBare(a);
+    return !!(b&&b.states&&g.is!==chcHashOf(b.states));}
 
-  /* ---- Examples to start from ----
-     [id, name, what it does, JavaScript, Python]. They draw whatever chart
-     they are given. */
-  var CHC_EG=[
-    ['turn','Change type','The same numbers as another chart on each click',
-     ['// The charts it goes through: how it arrives, then one a click.',
-      '// What a chart leaves out is as it was in the one before.',
-      'function steps(chart) {',
-      '  return [',
-      '    chart,',
-      '    { type: \'line\' },',
-      '    { type: \'hbar\', title: \'The same numbers, on their side\' }',
-      '  ];','}'],
-     ['# The charts it goes through: how it arrives, then one a click.',
-      '# What a chart leaves out is as it was in the one before.',
-      'def steps(chart):',
-      '    return [',
-      '        chart,',
-      '        dict(type="line"),',
-      '        dict(type="hbar", title="The same numbers, on their side"),',
-      '    ]']],
-    ['grow','Build up','One point after another, on one click',
-     ['function steps(chart) {',
-      '  // the chart with only its first n points',
-      '  const first = n => {',
-      '    const y = {};',
-      '    for (const name in chart.y) y[name] = chart.y[name].slice(0, n);',
-      '    return { x: chart.x.slice(0, n), y: y };',
-      '  };',
-      '  const rest = [];',
-      '  for (let n = 2; n <= chart.x.length; n++) rest.push(first(n));',
-      '  // a list inside the list plays through on one click',
-      '  return [first(1), rest];','}'],
-     ['def steps(chart):',
-      '    # the chart with only its first n points',
-      '    def first(n):',
-      '        return dict(x=chart.x[:n],',
-      '                    y={name: ys[:n] for name, ys in chart.y.items()})','',
-      '    size = len(chart.x)',
-      '    # a list inside the list plays through on one click',
-      '    return [first(1), [first(n) for n in range(2, size + 1)]]']],
-    ['one','One at a time','Each series alone, and then all of them again',
-     ['function steps(chart) {',
-      '  // a series that y leaves out is hidden, and keeps its colour',
-      '  const alone = Object.keys(chart.y).map(name => ({',
-      '    title: name, y: { [name]: chart.y[name] }',
-      '  }));',
-      '  return [chart, ...alone, chart];','}'],
-     ['def steps(chart):',
-      '    # a series that y leaves out is hidden, and keeps its colour',
-      '    alone = [dict(title=name, y={name: ys})',
-      '             for name, ys in chart.y.items()]',
-      '    return [chart, *alone, chart]']],
-    ['race','Race','Running totals, the largest first, changing places',
-     ['function steps(chart) {',
-      '  // the totals so far, after the i-th category',
-      '  const at = i => {',
-      '    const sums = Object.keys(chart.y).map(name => [name,',
-      '      chart.y[name].slice(0, i + 1).reduce((a, b) => a + b, 0)]);',
-      '    sums.sort((a, b) => b[1] - a[1]);',
-      '    return {',
-      '      type: \'hbar\', labels: true, title: String(chart.x[i]),',
-      '      x: sums.map(s => s[0]), y: { Total: sums.map(s => s[1]) }',
-      '    };','  };',
-      '  const all = chart.x.map((_, i) => at(i));',
-      '  return [all[0], all.slice(1)];','}'],
-     ['def steps(chart):',
-      '    # the totals so far, after the i-th category',
-      '    def at(i):',
-      '        sums = {name: sum(ys[:i + 1]) for name, ys in chart.y.items()}',
-      '        order = sorted(sums, key=sums.get, reverse=True)',
-      '        return dict(type="hbar", labels=True, title=str(chart.x[i]),',
-      '                    x=order,',
-      '                    y=dict(Total=[sums[n] for n in order]))','',
-      '    every = [at(i) for i in range(len(chart.x))]',
-      '    return [every[0], every[1:]]']],
-    ['wave','Turn a dial','A curve from a formula, as a number in it changes',
-     ['// Nothing here comes from the chart: the curve is made of a formula',
-      'function steps(chart) {',
-      '  const x = Array.from({ length: 81 }, (_, i) => i / 10);',
-      '  const wave = k => ({',
-      '    type: \'line\', x: x, y: { wave: x.map(v => Math.sin(k * v)) },',
-      '    title: \'sin(kx), k = \' + k.toFixed(1), ylim: [-1, 1],',
-      '    legend: false',
-      '  });',
-      '  // from one k to another in ten small steps, on one click',
-      '  const turn = (a, b) => Array.from({ length: 10 },',
-      '    (_, i) => wave(a + (b - a) * (i + 1) / 10));',
-      '  return [wave(1), turn(1, 3), turn(3, 1)];','}'],
-     ['from math import sin','',
-      '# Nothing here comes from the chart: the curve is made of a formula',
-      'def steps(chart):',
-      '    x = [i / 10 for i in range(81)]','',
-      '    def wave(k):',
-      '        return dict(type="line", x=x,',
-      '                    y=dict(wave=[sin(k * v) for v in x]),',
-      '                    title=f"sin(kx), k = {k:.1f}", ylim=[-1, 1],',
-      '                    legend=False)','',
-      '    # from one k to another in ten small steps, on one click',
-      '    def turn(a, b):',
-      '        return [wave(a + (b - a) * i / 10) for i in range(1, 11)]','',
-      '    return [wave(1), turn(1, 3), turn(3, 1)]']],
-    ['sample','Samples','A histogram that fills up with random numbers',
-     ['function steps(chart) {',
-      '  // the mean of six random numbers, 2,000 times',
-      '  const mean = () => {',
-      '    let sum = 0;',
-      '    for (let i = 0; i < 6; i++) sum += Math.random();',
-      '    return sum / 6;',
-      '  };',
-      '  const all = Array.from({ length: 2000 }, mean);',
-      '  return [10, 100, 500, 2000].map(n => ({',
-      '    type: \'hist\', y: { Mean: all.slice(0, n) }, bins: 15,',
-      '    title: n + \' samples\', legend: false',
-      '  }));','}'],
-     ['from random import random','',
-      'def steps(chart):',
-      '    # the mean of six random numbers, 2,000 times',
-      '    every = [sum(random() for _ in range(6)) / 6',
-      '             for _ in range(2000)]',
-      '    return [dict(type="hist", y=dict(Mean=every[:n]), bins=15,',
-      '                 title=f"{n} samples", legend=False)',
-      '            for n in (10, 100, 500, 2000)]']]];
-  function chcSrc(g,lang){return g[lang==='python'?4:3].join('\n')+'\n';}
-  function chcIs(src,lang,K){
-    return K.eg.filter(function(g){
-      return chcSrc(g,lang).trim()===String(src||'').trim();})[0]||null;
-  }
   var CHC_CHART={one:'chart',a:'a chart',all:'charts',
-    give:chcGive,next:chcChart,eg:CHC_EG,
+    give:chcGive,next:chcChart,ways:function(){return WAY_CHART;},
+    sorts:[['num','Your numbers'],['formula','From a formula','These draw '
+      +'numbers of their own. Yours stay with the chart, to come back to.']],
     size:function(v){return v.series.reduce(function(n,se){
       return n+(se.ys||[]).length;},0);},
     hint:['function steps(chart) { return [chart, { type: \'line\' }]; }',
@@ -489,15 +521,23 @@
       +'name), <code>title</code>, <code>xlabel</code>, <code>ylabel</code>, '
       +'<code>xlim</code>, <code>ylim</code>, <code>xlog</code>, '
       +'<code>ylog</code>, <code>stack</code> (or <code>"percent"</code>), '
-      +'<code>labels</code>, <code>legend</code>, <code>colors</code>, '
-      +'<code>hide</code> and <code>bins</code>. No number (<code>null'
-      +'</code>, <code>None</code>) is a gap in a line.'};
+      +'<code>labels</code>, <code>legend</code>, <code>colors</code> (for '
+      +'each series, or one bar, by name), <code>hide</code>, '
+      +'<code>trend</code>, <code>over</code> (series drawn as a line over '
+      +'the bars), <code>errors</code>, <code>band</code> (its bottom and '
+      +'its top) and <code>bins</code>. <code>chart.yaxis</code> is what '
+      +'the values are read against now, for a <code>ylim</code> that keeps '
+      +'the axis still, and <code>chart.palette</code> the '
+      +'presentation\u2019s colours for charts. No number '
+      +'(<code>null</code>, <code>None</code>) is a gap in a line.'};
 
   /* ---- Run ----
      The run outlives the selection, so it names its object {s, sid, oid} and
      looks it up again when it has something to write (cdmSlide). chcJob is
-     the last one, as cdmJob is. */
-  var chcJob=null;
+     the last one, as cdmJob is, and chcNext what is to be run after it: a
+     slider on its way asks again and again, and only the last one asked for
+     is of any use. */
+  var chcJob=null,chcNext=null;
   function chcFor(s,a){
     ensureOids(s);
     return {s:s,sid:s.sid,oid:a.oid};}
@@ -508,180 +548,179 @@
   }
   function chcStop(){
     var J=chcJob,R=J&&J.busy&&cbRunners[J.lang];
+    chcNext=null;
     if(R&&R.jobs[J.id]) cbRunnerStop(R,J.id,'Stopped.');
   }
   function chcBusy(w){
     return !!(chcJob&&chcJob.busy&&chcJob.w.oid===w.oid);}
-  function chcRun(w){
-    var a=chcFind(w); if(!a||!a.gen) return;
+  /* `look`: only to see what it would be. It is not kept as an edit, and the
+     step that is lit stays. */
+  function chcRun(w,look){
+    chcNext={w:w,look:!!look};
+    if(!(chcJob&&chcJob.busy)) chcGo();
+  }
+  function chcGo(){
+    var n=chcNext,w=n&&n.w,look=n&&n.look,a=n&&chcFind(w);
+    chcNext=null;
+    if(!a||!a.gen) return;
     var lang=a.gen.lang==='python'?'python':'javascript';
     var src=String(a.gen.src||''),K=chcKind(a),was=deep(stpBare(a)),
       given=K.give(was);
-    chcStop();chsHalt();
-    var J=chcJob={w:w,lang:lang,busy:true,
+    chsEnd();
+    var J=chcJob={w:w,lang:lang,busy:true,look:look,
       t:lang==='python'?'Starting Python\u2026':'Running\u2026'};
     function say(text){if(chcJob===J){J.t=text;chcPaintOut();}}
     scrInitFor(lang);
     var run=cbRunCode(lang,chcProgram(lang,src,given,K),function(){
       say('Running\u2026');},cbNs(),say,lang==='python'?cbDataPrep:null);
     J.id=run.id;
-    cdmRender(true);
-    run.done.then(chsThen(function(r){
-      var got=cdmSaid(r.out,CHC_MARK,src.split('\n').length),out=null;
-      J.busy=false;J.t=got.said;J.ok=false;
+    chcPaintOut();
+    run.done.then(function(r){
+      var got=cdmSaid(r.out,CHC_MARK,src.split('\n').length),b=null;
+      J.t=got.said;J.ok=false;
+      if(r.ok) try{
+        /* on one of its own, for as long as it takes to look at */
+        b=deep(stpBare(chcFind(w)||a));
+        chcPut(b,chcRead(got.ans,deep(b),given));
+        J.ok=true;
+      }catch(e){b=null;J.t+=(J.t?'\n':'')+e.message;}
+      return b&&picRoom(cdmSlide(w),b).then(function(){return b;});
+    }).then(chsThen(function(b){
+      J.busy=false;
       /* the object may have been changed, or taken away, while it ran */
       var now=chcFind(w);
-      if(r.ok) try{out=chcRead(got.ans,stpBare(now||a),given);J.ok=true;}
-      catch(e){J.t+=(J.t?'\n':'')+e.message;}
-      if(out&&now&&now.gen&&now.gen.src===src){
-        /* numbers being typed for a step are of one about to go; for the
-           chart itself they are let be, and nothing plays over them */
-        var typed=chsTyped(now);
-        if(typed>0) chartDlgClose();
-        if(typeof histSettle==='function') histSettle();
-        chcPut(now,out);
-        now.gen.of=chcMark(now,was);
-        if(typed===0) chsOn[now.oid]=0; else delete chsOn[now.oid];
-        if(!J.t) J.t=chsClicks(now)?'Done. The '+K.all+' are kept with it, '
-          +'so presenting it runs no code.'
-          :'One '+K.one+', so there is nothing to click for. Return a list.';
-        markDirty();renderFilm();
-        if(typeof animRibbonSync==='function') animRibbonSync();
-        if(typeof animPaneSync==='function') animPaneSync();
-        if(mode==='edit'&&pres.slides[cur]===cdmSlide(w)){
-          if(typed!==0&&chsClicks(now)&&chsPicked(now)) chsPlayAll(now);
-          else{renderSlide();chsRedraw();}
-        }
-      } else if(now) markDirty();      /* its code is kept all the same */
+      if(b&&now&&now.gen&&now.gen.src===src) chcMade(J,now,b,was,K);
+      /* its code is kept all the same, and is not what the steps are of */
+      else if(now&&!look){markDirty();chsRedraw();}
       chcPaintOut();
-    }));
+      chcGo();
+    },look));
   }
-  function chcTake(w,src,lang){
+  /* the answer of a run, the steps of `b`, is what the object turns into
+     now */
+  function chcMade(J,now,b,was,K){
+    /* numbers being typed for a step are of one about to go; for the chart
+       itself they are let be, and nothing plays over them */
+    var typed=chsTyped(now),here=mode==='edit'
+      &&pres.slides[cur]===cdmSlide(J.w);
+    if(typed>0) chartDlgClose();
+    if(typeof flushTextEdits==='function') flushTextEdits();
+    var had=J.look&&here&&chsOf(now).length<200?chsAll(now):null,
+      lit=chsCur(now);
+    stpOff(now);
+    if(b.states) now.states=b.states; else delete now.states;
+    now.gen.of=chcMark(now,was);
+    now.gen.is=chcHashOf(now.states);
+    if(J.look){
+      if(!here) return;
+      /* the step on the slide, or the first that is any different */
+      var is=had&&chsAll(now),other=is&&is.map(function(v,i){
+        return i>=chsFirst(now)&&!(had[i]&&chsKeys(now).every(function(k){
+          return chsSame(v[k],had[i][k]);}));});
+      if(other&&!other[Math.min(lit,is.length-1)]&&other.indexOf(true)>=0)
+        chsOn[now.oid]=other.indexOf(true);
+      renderSlide();chsRedraw();
+      return;
+    }
+    if(typed===0) chsOn[now.oid]=0; else delete chsOn[now.oid];
+    if(!J.t) J.t=chsClicks(now)?'Done. The '+K.all+' are kept with it, '
+      +'so presenting it runs no code.'
+      :'One '+K.one+', so there is nothing to click for. Return a list.';
+    markDirty();renderFilm();
+    if(typeof animRibbonSync==='function') animRibbonSync();
+    if(typeof animPaneSync==='function') animPaneSync();
+    if(!here) return;
+    if(typed!==0&&chsClicks(now)&&chsPicked(now)) chsPlayAll(now);
+    else{renderSlide();chsRedraw();}
+  }
+  /* this code, on this object, and run. `eg`: which of the ways it is. */
+  function chcTake(w,src,lang,eg){
     var a=chcFind(w); if(!a) return;
     if(typeof histSettle==='function') histSettle();
     a.gen={lang:lang,src:src};
+    if(eg&&eg!=='own') a.gen.eg=eg;
     chcRun(w);
   }
 
-  /* ---- In the code pane ----
-     The pane is the one that says how an object moves (48g). For one that
-     can have steps it has two halves, and this is the second. */
-  var chcOn={};                 /* which half, by the object's own name */
-  /* the one object it can be about */
-  function chcSel(t){
-    var a=chsSel(t);
-    return a&&chsNoun(a)!=='text'?a:null;}
-  /* is the pane on its steps? */
-  function chcHere(t){
-    var a=chcSel(t);
-    return !!a&&(a.oid in chcOn?chcOn[a.oid]:!!a.gen&&!cdmOf(a));
-  }
-  function chcOpen(){
-    var t=mopSel(),a=chcSel(t); if(!a) return;
-    ensureOids(t.s);
-    chcOn[a.oid]=true;
-    paneShow('cdmpane');
-    cdmRender(true);
-  }
-  function chcTabs(body,t){
-    if(!chcSel(t)) return;
-    var r=document.createElement('div'),here=chcHere(t);
-    r.className='cdm-lang';r.setAttribute('role','group');
-    r.setAttribute('aria-label','What the code says');
-    [['How it moves',false],['What it turns into',true]].forEach(
-      function(q){cfgChip(r,'',q[0],here===q[1],'',function(){
-        cdmFlush();
-        ensureOids(t.s);
-        chcOn[t.a.oid]=q[1];
-        cdmRender(true);});});
-    body.appendChild(r);
-  }
-  function chcRender(body,t){
-    var a=t.a,w=chcFor(t.s,a),had=a.gen,lang=cdmLang,K=chcKind(a);
-    function note(text,cls){
-      var p=document.createElement('p');p.className=cls||'scr-note';
-      p.innerHTML=text;body.appendChild(p);
+  /* ---- Steps made by hand, written out ----
+     PURE. The code that would say them: how the object arrives, and then
+     what is different about each step from the one before, as steps() has it
+     (tests/test_ways.py). What code has no word for is not in it. */
+  function chcSpell(a,lang){
+    var K=chcKind(a),py=lang==='python',f=chsFirst(a),chart=a.k==='chart',
+      tell=chart?chcGive:icdTell,keys=chart?null:icdKeys(a),
+      give=chsAll(a).map(tell),how=chsOf(a),out=[],
+      it=/steps\((\w+)\)/.exec(K.hint[0])[1],start,
+      in1=py?'    ':'  ',in2=in1+in1,in3=in2+in1;
+    function say(g,was,st,pad){
+      var d={},n;
+      Object.keys(g).forEach(function(k){
+        if((chart?CHC_TOLD[k]:k==='aspect'||keys.indexOf(k)<0)
+          ||chsSame(g[k],was[k])) return;
+        d[k]=g[k]===undefined?null:g[k];});
+      if(d.points) delete d.type;
+      if(st&&st.dur!=null&&st.dur!==1) d.seconds=st.dur;
+      if(st&&!st.on&&animAfterSec(st.after)) d.after=animAfterSec(st.after);
+      n=Object.keys(d);
+      if(!n.length) return '{}';
+      if(K.bare&&n.length===1&&/^(tex|text)$/.test(n[0])) d=d[n[0]];
+      return chcLit(d,py,pad.length);
     }
-    cdmLangs(body,function(l){
-      cdmFlush();
-      cdmLang=l;
-      if(had&&had.lang!==l){
-        var g=chcIs(had.src,had.lang,K);
-        if(typeof histSettle==='function') histSettle();
-        had.lang=l;
-        if(g) had.src=chcSrc(g,l);
-        markDirty();
+    start=say(give[f],give[0],null,in2);
+    out.push(start==='{}'?it:start);
+    chsGroups(a).forEach(function(q){
+      var run=q.map(function(i){
+        return say(give[i+1],give[i],how[i],q.length>1?in3:in2);});
+      out.push(run.length>1?'[\n'+in3+run.join(',\n'+in3)+',\n'+in2+']'
+        :run[0]);});
+    return (py?'def steps('+it+'):':'function steps('+it+') {')
+      +'\n'+in1+'return [\n'
+      +out.map(function(x){return in2+x+',\n';}).join('')
+      +in1+(py?']\n':'];\n}\n');
+  }
+  /* PURE. A value as it is written in either language, over as many lines as
+     it takes. Words with a backslash in them stay as they are read. */
+  function chcLit(v,py,ind){
+    var step=py?4:2,pad='\n'+new Array(ind+step+1).join(' ');
+    if(v==null) return py?'None':'null';
+    if(typeof v==='boolean') return py?(v?'True':'False'):String(v);
+    if(typeof v==='number') return String(v);
+    if(typeof v==='string'){
+      if(/\\/.test(v)&&!/[\n\r]/.test(v)){
+        if(py&&!/"|\\$/.test(v)) return 'r"'+v+'"';
+        if(!py&&!/`|\$\{|\\$/.test(v)) return 'String.raw`'+v+'`';
       }
-      cdmRender(true);});
-    var h=document.createElement('div');h.className='cdm-h';
-    h.textContent='Start from an example';body.appendChild(h);
-    var eg=document.createElement('div');eg.className='cdm-eg';
-    var is=had?chcIs(had.src,lang,K):null;
-    K.eg.forEach(function(g){
-      cfgChip(eg,'',g[1],g===is,g[2],function(){
-        chcTake(w,chcSrc(g,lang),lang);});});
-    body.appendChild(eg);
-    if(!had){
-      note('Pick one and it plays on the slide, with its code here to '
-        +'change.'+(chsOf(a).length?' It takes the place of the steps this '
-          +K.one+' has now.':''));
-      return;
+      return JSON.stringify(v);
     }
-    var acts=document.createElement('div');acts.className='scr-acts';
-    var run=scrBtn('play','Run','Run the code and play what the '+K.one
-      +' turns into (Shift+Enter while typing in it)',function(){
-      if(chcBusy(w)) chcStop(); else{cdmFlush();chcRun(w);}});
-    run.classList.add('scr-run');
-    acts.appendChild(run);
-    acts.appendChild(scrBtn('exit','Remove code','Take the code off. The '
-      +K.one+' keeps its steps, to change by hand',function(){
-      chcStop();
-      delete a.gen;
-      markDirty();chsRedraw();cdmRender(true);}));
-    body.appendChild(acts);
-    var st=document.createElement('div');st.className='cdm-lang chs-row';
-    st.setAttribute('role','group');st.setAttribute('aria-label','Steps');
-    body.appendChild(st);
-    chcChips();
-    var ed=scrTextarea({value:had.src,lang:lang,
-      label:'What it turns into, '+(lang==='python'?'Python':'JavaScript')
-        +' code',
-      hint:K.hint[lang==='python'?1:0],
-      keep:function(v){
-        var now=chcFind(w);
-        if(now&&now.gen) now.gen.src=v;
-        return !!(now&&now.gen);
-      },
-      key:function(e,box){cdmKey(e,box,function(){chcRun(w);});}});
-    ed.querySelector('.scr-ta').__cdmFor=chcKeyOf(a);
-    body.appendChild(ed);
-    var out=document.createElement('div');out.className='scr-out';
-    out.setAttribute('role','status');
-    body.appendChild(out);
-    chcPaintOut();
-    note('<code>'+/steps\(\w+\)/.exec(K.hint[0])[0]+'</code> returns the '
-      +K.all+' it goes through: how it arrives, then one for each click. A '
-      +'list inside the list plays through on one click. '+K.ref
-      +' <code>seconds</code> is how long the change takes, and <code>after'
-      +'</code> starts it by itself. What the code boxes have made is there '
-      +'by name, and Python can read the data folder.','cdm-ref');
+    var list=Array.isArray(v),bits=list?v.map(function(x){
+        return chcLit(x,py,ind+step);})
+      :Object.keys(v).map(function(k){
+        var id=/^[A-Za-z_]\w*$/.test(k);
+        return (py||!id?JSON.stringify(k):k)+': '
+          +chcLit(v[k],py,ind+step);}),
+      one=(list?'[':'{')+(list||py?'':' ')+bits.join(', ')
+        +(list||py?'':' ')+(list?']':'}');
+    if(one.length+ind<76&&one.indexOf('\n')<0) return one;
+    /* a long list of numbers fills its lines */
+    var lines=[''];
+    bits.forEach(function(b){
+      var at=lines.length-1;
+      if(lines[at]&&(!list||b.indexOf('\n')>=0
+        ||lines[at].length+b.length+ind>72)) lines.push(b+',');
+      else lines[at]+=(lines[at]?' ':'')+b+',';});
+    return (list?'[':'{')+pad+lines.join(pad)+'\n'
+      +new Array(ind+1).join(' ')+(list?']':'}');
   }
-  /* the steps it has made, to look at each: the ones its own pane has; and
-     over them what it is called, by the step it arrives as */
-  function chcChips(){
-    var r=$('#cdmpane-body .chs-row'),t=mopSel(),a=chcSel(t);
-    if(!r) return;
-    r.textContent='';
-    if(!a) return;
-    $('#cdmpane-body .cdm-h').textContent=itemLabel(t.s,t.i);
-    chsChips(a,r,function(row,words,on,fn,tip,key){
-      var b=cfgChip(row,'',words,on,tip,fn);
-      b.setAttribute('data-ck',key);
-      return b;},chsFirst(a));
-  }
-  function chcKeyOf(a){return a.oid+':steps';}
-  function chcPaintOut(){
-    var t=mopSel(),a=chcSel(t);
-    if(!a||!chcHere(t)) return;
-    cdmShow(chcJob&&chcJob.w.oid===a.oid?chcJob:null);
+  /* The code is written beside the steps, which stay as they are until it is
+     run. */
+  function chcSpellOut(u){
+    var a=u.a;
+    chsBoxFlush(u.host);
+    if(typeof histSettle==='function') histSettle();
+    a.gen={lang:cdmLang,src:chcSpell(a,cdmLang)};
+    a.gen.of=chcMark(a);
+    a.gen.is=chcHashOf(stpBare(a).states);
+    chsCodeOpen=true;
+    markDirty();chsRedraw();
+    u.fold.scrollIntoView();
   }

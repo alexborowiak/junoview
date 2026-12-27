@@ -223,6 +223,41 @@ does not disturb the others:
 
 If you are adding a frontend, consume `Document`; don't reach into the parser.
 
+## How a slide is animated
+
+A click of the show is a **build order**: the entrances (`anim.order`), exits
+(`out`), paths, steps and focuses of a slide that share a number happen
+together. `timelineOf` (deck/15-annotations.js) turns a slide into its list of
+clicks and `timelineWrite` puts a changed list back, so nothing else has to
+know how each kind keeps its number.
+
+- **The ways in and out are one list**, `FX` (deck/48a-effects.js). A row says
+  what an effect is called coming in and going out, which directions it has,
+  how long it takes and what can do it. The choosers, the show, an exported
+  page, a PDF and the .pptx all read it. A new effect is a row; its keyframes
+  (`anIn-…` in deck.css, which run backwards to go out) or, where keyframes
+  cannot draw it, a function in the kit (deck/48a2); and PowerPoint's preset for
+  it, written by `fxPlan` (pptx.js) and read by `_effect_kind`
+  (notebook/pptx_read.py). `EFFECTS` in notebook/deck_schema.py is the list for a
+  file, and a test holds the two together.
+- **What points something out is one of three things**, and one pop-up
+  (deck/48s) offers them all. A *mark* (deck/48q) is a drawing with `mk`, which
+  says what it is on: an object, by its `oid`, and which words, cells or part of
+  it. Where that is comes from the page as it is drawn, so `mkFollow` runs after
+  a slide is painted and puts each mark where its object is; in the editor the
+  mark is changed, in a show only what is drawn of it. A *focus* (deck/48r) is
+  not an object: the slide zooms, blurs or glows for as long as it stays. A *move*
+  is a motion path that comes back to where it began (deck/48g2).
+- **Only a step forward plays.** A slide is drawn again on every click, on a
+  step back and when the window changes size. `fxStage` says which of those a
+  drawing is, and what is not new is drawn at rest.
+- **An exported page has no editor in it.** What plays things there (`fxKit`,
+  `filmKit`, `itemTween`, `chartTween`, `mopMove`) is carried into the page as
+  text by `htmlPlayer` (deck/60-saving-and-export.js), so each of those functions
+  uses nothing from the closure around it.
+- **Presenting runs nobody's code.** A move, a step or a drawing made by code is
+  kept as what the code answered, and that is what plays (see Invariants).
+
 ## Notebook-first, on purpose
 
 Junoview opens more than notebooks: the producer table in
@@ -281,11 +316,15 @@ Things that are load-bearing and easy to break by accident:
     out what `_inert` takes out, and seals a frame off from the page.
   - A text box's, a note's or a logbook's words: `sanitizeRich`
     (deck/15-annotations.js); an HTML box and a code box run in a sandboxed
-    frame with no origin of the app's (53d, 53c). A code animation (48g)
-    and the steps of a chart, an equation or a shape written as code (47e,
-    47i) run where a code box does, on Run only; what they answer is held to
-    being numbers, words, names and known settings, and that is what is kept
-    and played.
+    frame with no origin of the app's (53d, 53c). The code of a move (48g)
+    and of the steps of a chart, an equation, a shape or a text box (47e,
+    47i) runs where a code box's does, and only when the author presses Run,
+    moves one of its sliders or picks one from its gallery (47m); what it
+    answers is held to being numbers, words, names and known settings, and
+    that is what is kept and played. So is an animated drawing (48h to 48p):
+    its code answers with what it drew, as numbers and words (`flmSound`),
+    and those are all the show, the presenter's window and an exported page
+    are given.
   - TeX: MathJax with `ui/safe` (html/mathjax.html), which sets no
     `javascript:` link and no class, id or style of the page's own.
 - **The local server is not a web server.** It binds to localhost and guards

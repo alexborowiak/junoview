@@ -16,27 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers_chart_steps import JS, code_out, code_take, run, same, say
-from helpers_js import lift_fn, lift_var
-from junoview import assets
-
-# what makes a thing a shape or an equation, the shapes there are and what
-# they are called, and the ribbon's own way with points
-REAL = assets.load("js/deck/13-shapes.js") + "".join(
-    lift_fn(JS, f) for f in (
-        "isShapeText", "isShp", "shpTakesWords", "shpWords", "shpBare",
-        "shpNameOf", "swOf", "swMm", "swPt", "swShow", "ptToSw", "lineStyle",
-        "texIsh", "texInline", "texEnd", "texFrom", "texFind", "isMaths",
-        "eqWrap", "eqUnwrap", "pagePt", "sizePt", "ptSize", "sizeMin",
-        "sizeMax", "sizeClamp")) + ";" + "".join(
-    lift_var(JS, v) + ";" for v in (
-        "SHP_WORDKEYS", "SHAPE_LIST", "SHAPE_GLYPH", "SW_REF_H", "SW_DEFAULT",
-        "PT_MM")) + """
-function lineIcon(id){return id==='ic-bulb'?['bulb','Bulb']:null;}
-function fpOf(a){return a.fill&&a.fp||null;}
-function defaultLine(){return '#ff6b57';}
-function pageOf(){return {mm:[338.67,190.5]};}
-"""
+from helpers_chart_steps import code_out, code_take, run, say
 
 
 def shape(**k):
@@ -50,7 +30,7 @@ def eqn(tex="E = mc^2", **k):
 
 
 def _take(lang, src, a):
-    return code_take(lang, src, a, REAL)
+    return code_take(lang, src, a)
 
 
 def _eq(body, a=None):
@@ -65,26 +45,6 @@ def _shp(body, a=None):
 def _tex(r):
     assert "bad" not in r, r
     return [re.sub(r"^\$+ ?| ?\$+$", "", v["text"]) for v in r["all"]]
-
-
-@pytest.mark.parametrize("kind,names,a", [
-    ("ICD_EG_EQ", ["lines", "solve", "expand", "count", "colour"], eqn()),
-    ("ICD_EG_SHP", ["types", "words", "sides", "flake", "flower"], shape())])
-def test_every_example_makes_the_same_steps_in_both_languages(kind, names, a):
-    got = say(f"{kind}.map(function(g){{return [g[0],chcSrc(g,'javascript'),"
-              "chcSrc(g,'python')];})", REAL)
-    assert [g[0] for g in got] == names
-    for name, js, py in got:
-        x, y = _take("javascript", js, a), _take("python", py, a)
-        assert "bad" not in x and "bad" not in y, (name, x, y)
-        assert x["clicks"] == y["clicks"] and x["clicks"], name
-        for v in (x, y):
-            for c in v["all"]:
-                c.pop("states", None)
-        same(x["all"], y["all"], name)
-        # the object itself is as it was, for the next time it is run
-        now = {k: v for k, v in x["a"].items() if k != "states"}
-        assert now == a, name
 
 
 # --------------------------------------------------------------------------
@@ -147,14 +107,14 @@ def test_a_backslash_lost_in_a_string_is_told_of(tex, word):
         "\\\\" + word, {"v": "\\u000b"}.get(word[0], "\\" + word[0])
         + word[1:]) + '"')
     r = say("(function(){try{return icdTex(t);}catch(e){return e.message;}})()",
-            REAL, t=lost)
+            t=lost)
     assert f'"\\{word}" lost its backslash' in r and "String.raw" in r
     # and LaTeX that has them all is let be, on as many lines as it likes
     for a, b in ("xy", "ue", "eu", "oo"):
         for tab in ("", "\t", "  "):
             fine = (f"\\begin{{aligned}}\n{tab}{a} &= 1 \\\\\n{tab}{b} &= 2\n"
                     "\\end{aligned}")
-            assert say("icdTex(t)", REAL, t=f"$$ {fine} $$") == fine
+            assert say("icdTex(t)", t=f"$$ {fine} $$") == fine
 
 
 # --------------------------------------------------------------------------
@@ -162,7 +122,7 @@ def test_a_backslash_lost_in_a_string_is_told_of(tex, word):
 
 
 def test_a_shape_is_given_as_what_it_is_like():
-    g = say("ICD_SHP.give(a)", REAL, a=shape())
+    g = say("ICD_SHP.give(a)", a=shape())
     assert g == {
         "type": "rect", "x": 10, "y": 20, "w": 30, "h": 40, "turn": 0,
         "opacity": 1, "fill": "#9cc4ee", "line": "#1f5fa8", "weight": 2.25,
@@ -172,13 +132,13 @@ def test_a_shape_is_given_as_what_it_is_like():
               size=5, fillc="@accent", rot=20, op=0.4, color="@warm")
     for k in ("h", "sw"):
         del a[k]
-    g = say("ICD_SHP.give(a)", REAL, a=a)
+    g = say("ICD_SHP.give(a)", a=a)
     assert (g["type"], g["h"], g["line"], g["weight"], g["fill"], g["turn"],
             g["opacity"], g["text"], g["size"], g["color"]) == (
         "star5", 33, None, 4.5, "accent", 20, 0.4, "Hi", 27, "warm")
     # a fill that is no one colour is named, and so is an outline of its own
     assert say("[ICD_SHP.give(a).fill,ICD_SHP.give(b).fill,"
-               "ICD_SHP.give(c).points]", REAL,
+               "ICD_SHP.give(c).points]",
                a=shape(grad={"a": "#fff", "b": "#000"}), b=shape(fill=0),
                c=shape(shape="free", rings=[[[0, 0], [1, 0], [0, 1]]])) == [
         "gradient", None, [[0, 0], [1, 0], [0, 1]]]
@@ -239,7 +199,7 @@ def test_a_shape_takes_words_and_loses_them():
     ("triangle", "isoTriangle"), ("Six-point star", "star6"),
     ("cylinder", "can"), ("ic-bulb", "ic-bulb")])
 def test_a_shape_goes_by_the_name_it_has_in_the_gallery(said, shp):
-    assert say("icdType(t)", REAL, t=said) == shp
+    assert say("icdType(t)", t=said) == shp
 
 
 def test_points_are_fractions_of_its_box():
@@ -339,7 +299,7 @@ def test_a_slip_is_said_in_words(kind, body, words):
 @pytest.mark.parametrize("lang", ["javascript", "python"])
 def test_there_has_to_be_a_function_called_steps(lang):
     for a, says in ((eqn(), "steps(eq)"), (shape(), "steps(shape)")):
-        ok, out = code_out(lang, "a = 1", a, REAL)
+        ok, out = code_out(lang, "a = 1", a)
         assert not ok and "Write a function called steps" in out
         assert says in out
 
@@ -347,7 +307,7 @@ def test_there_has_to_be_a_function_called_steps(lang):
 def test_it_is_said_when_what_the_steps_change_is_not_as_it_was():
     code = {"lang": "javascript", "src": "x"}
     a = shape(gen=code, states=[{"shape": "ellipse"}, {"fillc": "#ff0000"}])
-    r = run(REAL + f"""var a={json.dumps(a)},out=[];
+    r = run(f"""var a={json.dumps(a)},out=[];
       a.gen.of=chcMark(a);out.push(chcStale(a));
       a.x=50;out.push(chcStale(a));             // they go along with it
       a.fillc='#00ff00';out.push(chcStale(a));
@@ -365,15 +325,15 @@ def test_it_is_said_when_what_the_steps_change_is_not_as_it_was():
       a.gen.of=chcMark(a);out.push(chcStale(a));
       a.size=9;out.push(chcStale(a));
       a.text='$$ y $$';out.push(chcStale(a));return out;})()""",
-               REAL, a=e) == [False, False, True]
+               a=e) == [False, False, True]
 
 
 def test_the_examples_in_the_guide_run():
     """PRESENTATIONS.md's own, as they are printed there"""
     guide = (Path(__file__).resolve().parent.parent / "PRESENTATIONS.md"
              ).read_text(encoding="utf-8")
-    part = guide.split("### Equation and shape steps written as code")[1]
-    eq, shp = [b.split("```")[0] for b in part.split("```python\n")[1:3]]
+    part = guide.split("### Steps written as code")[1]
+    eq, shp = [b.split("```")[0] for b in part.split("```python\n")[3:5]]
     r = _take("python", eq, eqn())
     assert "bad" not in r and len(r["clicks"]) > 1, r
     r = _take("python", shp, shape())
@@ -385,7 +345,8 @@ def test_the_examples_in_the_guide_run():
         cells = row.split("|")
         for k in cells[1].replace("`", "").replace(",", " ").split():
             said[k] = cells[2]
-    for kind, word in (("equation", "equation"), ("shape", "shape")):
+    for kind, word in (("equation", "equation"), ("shape", "shape"),
+                       ("text", "text box")):
         assert sorted(k for k, of in said.items() if word in of) == sorted(
             say(f"ICD_KEYS.{kind}.filter(function(k){{"
-                "return k!=='aspect';})", REAL))
+                "return k!=='aspect';})"))

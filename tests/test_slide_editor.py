@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import re
 
+from helpers_js import effects_js, run_json
 from junoview.notebook.presentations import as_presentations
 
 
@@ -210,7 +211,7 @@ def test_editor_hardening_from_adversarial_review(out):
 
     Each assert pins one crash/corruption class that was found there.
     """
-    assert "an-prebuild" in out and "an-anim-fade" in out
+    assert "an-prebuild" in out and "@keyframes anIn-fade" in out
     # hardening from the adversarial review of the editor batch:
     # - rich-text sanitiser parses inertly (template) + re-walks unwrapped
     #   nodes
@@ -325,7 +326,8 @@ def test_ribbon_groups_crop_picker_and_animation_build_order(out):
     # the pane carries no effect buttons of its own; the ribbon's Effect
     # strip is the one chooser
     assert "anim-pane" in out and "anim-effb" not in out
-    assert "['appear','Appear','A']" in out and "an-anim-fade" in out
+    assert "{id:'appear',a:'Appear'," in out
+    assert "{id:'fade',a:'Fade'," in out
 
 
 def test_page_size_preset_and_zoom(out):
@@ -448,7 +450,7 @@ def test_everyday_panes_have_a_real_side_dock(out):
     assert "if(box.moved){" in out
     # and the strip reserved is the width the pane actually has, since it
     # is resizable
-    assert "Math.round(docked.offsetWidth||232)+'px');" in out
+    assert "Math.round(docked.offsetWidth||232)+'px'," in out
 
 
 def test_linked_copies_are_a_persistent_side_pane_not_ribbon_tiles(out):
@@ -3293,8 +3295,9 @@ def test_an_entrance_effect_plays_the_effect_it_names(out):
     runs 0 22px -> none, and opacity runs 0 -> 0.4, not 0 -> 1.
     """
     assert "@keyframes anIn-fade{from{opacity:0}}" in out
-    assert "@keyframes anIn-rise{from{opacity:0;translate:0 22px}}" in out
-    assert "@keyframes anIn-zoom{from{opacity:0;scale:.85}}" in out
+    assert ("@keyframes anIn-rise{from{opacity:0;\n"
+            "  translate:var(--fx-nx,0px) var(--fx-ny,22px)}}") in out
+    assert "@keyframes anIn-zoom{from{opacity:0;scale:.4}}" in out
     # the shorthand is what broke rotation; it must not come back
     assert "transform:translateY(22px)" not in out
     assert "transform:scale(.85)" not in out
@@ -3302,10 +3305,17 @@ def test_an_entrance_effect_plays_the_effect_it_names(out):
     # Scoped to the keyframes: the rule is also NAMED in the comment
     # above them, and a test that forbids its own explanation teaches
     # people to delete the explanation.
-    kf = out[out.index("@keyframes anIn-fade"):]
-    kf = kf[:kf.index(".an-anim-fade")]
-    assert "to{opacity:1}" not in kf
-    assert "to{" not in kf
+    kf = out[out.index("@keyframes anIn-appear"):]
+    kf = kf[:kf.index("@keyframes anOut-fall")]
+    assert kf.count("@keyframes anIn-") > 15
+    for end in re.findall(r"(?:\bto|100%)\{([^}]*)\}", kf):
+        assert "opacity:1" not in end and "opacity:var" not in end, end
+    # one that passes full strength on the way reads the object's own
+    assert not re.search(r"[^-]opacity:1\b", kf.replace("opacity(1)", ""))
+    assert "opacity:var(--fx-op,1)" in kf
+    # a transform there ends in the object's own, so a turn it has stays
+    for tf in re.findall(r"transform:([^;}]+)", kf):
+        assert tf.rstrip().endswith("var(--fx-tf,translate(0))"), tf
     # and the substitution the shorthand forced is gone
     assert "atype='fade';" not in out
 
@@ -3339,18 +3349,16 @@ def test_reduced_motion_stops_the_entrance_effects_too(out):
     # kept true by hand
     # a press that plays motion (Preview, Play from here) plays the motion
     # in full
-    guard = (":is(.an-anim-fade,.an-anim-rise,.an-anim-zoom,.an-anim-slide,"
-             ".an-anim-turn,\n  [class*=\"an-move-\"])"
-             ":not(.an-pv,.an-mo-preview,.story-play *,#anr-pv *){\n"
-             "  animation:none!important;}")
+    guard = (':is([class*="an-anim-"],[class*="an-move-"])'
+             ":not(.an-pv,.an-mo-preview,\n"
+             "    .story-play *,#anr-pv *){animation:none!important;}")
     assert guard in out
     i = out.index(guard)
     assert out.rindex("@media (prefers-reduced-motion:reduce){", 0, i) > 0
-    # the guard sits with what it guards, not paragraphs away; the check is
-    # not an exact byte distance, because other rules (piece CSS, extra
-    # keyframe blocks, highlight rules, sample and colour rows, marker
-    # rules, flowing words and letters) sit in the same run
-    assert 0 < i - out.index(".an-anim-zoom{animation:anIn-zoom") < 13500
+    # the guard sits with what it guards: after the ways in and the
+    # movements, and before the next kind of thing
+    assert out.index("@keyframes anIn-zoom") < i
+    assert i < out.index("/* The build-order badge shown in the editor")
     # the staging class is untouched: the build still happens
     assert ".an-prebuild{opacity:0!important;" in out
 
@@ -3426,7 +3434,7 @@ def test_removing_animations_says_what_is_left(out):
     assert "var left=slideStops(s);" in out
     # Remove all takes exits and movements too, and says so
     assert "'Nothing here is animated. The slide still takes '" in out
-    assert "        if(animOut(a)!=null){delete a.out;nx++;}" in out
+    assert "        if(animOut(a)!=null){animStays(a);nx++;}" in out
     assert "        if(a.motion){delete a.motion;delete a.mo;nm++;}" in out
     assert "' left, stepping the flip book')" in out
     # the claim survives only as the else-branch of the ternary, so it
@@ -3504,7 +3512,9 @@ def test_a_chart_is_positioned_like_every_other_object(out):
     right-click menu (Edit numbers, chart type, series build) would be
     unreachable.
     """
-    assert ".an-chart{position:absolute;overflow:hidden;}" in out
+    # (nor is it clipped to its box: its handles, and the click it is on,
+    # stand outside it)
+    assert ".an-chart{position:absolute;}" in out
 
 
 def test_the_animation_feature_answers_to_one_name(out):
@@ -3670,16 +3680,23 @@ def test_the_sequencing_bar_is_named_and_shows_its_keys(out):
     assert "    cfgHead(host,'quick animate \\u2014 click things in order');" \
         in out
     # the chooser, its keys, and the state it drives
-    assert "var SEQ_FX=[['none','From start','N'],['appear','Appear','A']," in out
-    assert "['fade','Fade','F'],['rise','Float up','U'],"
+    seq = run_json(effects_js() + "console.log(JSON.stringify(SEQ_FX));")
+    assert [f[:3] for f in seq[:4]] == [
+        ["none", "From start", "N"], ["appear", "Appear", "A"],
+        ["fade", "Fade", "F"], ["rise", "Float in", "U"]]
+    # no letter belongs to two of them
+    keys = [f[2] for f in seq if f[2]]
+    assert len(keys) == len(set(keys)) >= 8
     assert "var seqType='fade';" in out
-    assert "      cfgChip(row,fxIcon(f[0]),f[1]+' ('+f[2]+')',seqType===f[0]," \
-        in out
+    assert ("      cfgChip(row,fxIcon(f[0]),f[1]+(f[2]?' ('+f[2]+')':''),"
+            "seqType===f[0],") in out
+    # the ones without a letter are all there, one press away
+    assert "    var all=cfgChip(row,bic('grid'),'All effects\\u2026',false," in out
     # a letter picks an effect, a digit still sets the delay
-    assert "for(var q=0;q<SEQ_FX.length;q++) if(SEQ_FX[q][2]===k){" in out
+    assert "for(var q=0;q<SEQ_FX.length;q++) if(k&&SEQ_FX[q][2]===k){" in out
     # ...and the click writes the chosen effect
     assert "else a.anim={type:seqType,order:ord};" in out
-    assert "if(seqType==='none') delete a.anim;" in out
+    assert "if(seqType==='none') animGoes(a);" in out
 
 
 def test_the_sequencing_bar_paints_above_the_editor(out):
@@ -3701,7 +3718,7 @@ def test_the_sequencing_bar_paints_above_the_editor(out):
 
 
 def test_rise_is_called_float_up(out):
-    """The effect "Rise" is displayed as "Float up". No mainstream deck tool ships an
+    """The effect "rise" is displayed as "Float in". No mainstream deck tool ships an
     entrance called "Rise" (PowerPoint has Float In, Keynote Move In), and
     "Rise" names a direction while the icon for it (a box with an arrow
     beneath) reads as "align to top", a real command in the same ribbon.
@@ -3712,7 +3729,7 @@ def test_rise_is_called_float_up(out):
     # the word lives in the two places that show it, the gallery's cards
     # and the sequencing chooser, which share one list so they cannot drift
     # into two vocabularies
-    assert "['rise','Float up','U']" in out
+    assert "{id:'rise',a:'Float in',z:'Float away'," in out
     assert "Rise</button>" not in out
     # the token is untouched, so every existing deck still means what it
     # said. The gallery is the one place that names the effects.
@@ -3757,22 +3774,31 @@ def test_the_effects_are_tiles_in_the_row(out):
     assert "||activeTab()==='present';" in out
 
 
-def test_the_gallery_previews_on_the_real_object(out):
-    """Preview runs the real keyframe on the real object, so what you see is
-    what you get, and nothing is stored so there is nothing to undo. It
-    plays in full whatever the computer asks of motion, since it was pressed
-    for.
+def test_preview_is_the_show_s_own_playing(out):
+    """Preview plays the slide over itself with the show's renderer, and an
+    effect that is only tried runs on the real object, so what you see is
+    what you get, and nothing is stored so there is nothing to undo. Both
+    play in full whatever the computer asks of motion, since they were
+    pressed for.
     """
-    assert "function galPreview(type){" in out
-    pv = out[out.index("function galPreview(type){"):]
-    assert "matchMedia" not in pv[:pv.index("function galSync(){")]
-    # re-adding a class already present does nothing: off, reflow, on
-    assert "if(previews.length) void layer.offsetWidth;" in out
-    # animationend is not a safe cleanup, so a timer always runs (the
-    # typewriter preview runs longer than a keyframe)
-    assert "previews.some(function(p){return p.fx==='type';})?2800:900);" in out
+    assert "function galPreview(){" in out
+    pv = out[out.index("function galPreview(){"):]
+    pv = pv[:pv.index("function galSync(){")]
+    assert "matchMedia" not in pv and "motionOK" not in pv
+    assert "storyClicksOf(s,selIdxs())" in pv and "storyPlay(l)" in pv
+    pl = out[out.index("  function storyPlay(only){"):]
+    pl = pl[:pl.index("run.t=setTimeout(step,only?")]
+    assert pl.count("motionAsk(function(){") == 3
+    assert "markDirty" not in pl
+    tr = out[out.index("  function fxTry(list,then){"):]
+    tr = tr[:tr.index("  function fxTryText(")]
+    assert "matchMedia" not in tr and "motionOK" not in tr
+    assert "markDirty" not in tr                # nothing is stored
+    # giving an element the animation it has does nothing: off, reflow, on
+    assert "void layer.offsetWidth;" in tr
+    # animationend is not a safe cleanup, so a timer always runs
+    assert "setTimeout(" in tr
     assert "e.stopPropagation();galPreview();" in out
-    assert "b.addEventListener('mouseenter',function(){if(on) galPreview" not in out
 
 
 def test_a_text_box_can_arrive_a_bullet_at_a_time(out):
@@ -3820,7 +3846,8 @@ def test_an_exit_is_a_peer_of_the_entrance_not_a_field_inside_it(out):
     entrance for the outgoing object, which pushes the whole thing onto a
     second click nobody asked for.
     """
-    assert "var o=a.out;" in out
+    assert ("var o=a.k==='code'&&a.outfx&&a.outfx.at!=null?a.outfx.at:a.out;"
+            in out)
     # an object that does arrive on a click cannot leave on it or before
     assert "if(a.anim&&o<=(a.anim.order||0)) return null;" in out
     # and an exit is asked as part of the one hide question, so a new
@@ -3868,7 +3895,7 @@ def test_replacing_one_object_with_another_is_one_verb(out):
     check the numbers match.
     """
     assert "menuHead(m,'one replaces the other');" in out
-    assert "gone.out=comes.anim.order||0;" in out
+    assert "animOutPut(gone,comes.anim.order||0);" in out
     # re-running it must not push the swap one click further every time
     assert "comes.anim.order=nextAnimOrder(s5);" in out
 

@@ -180,7 +180,9 @@ def _visible(pg):
        out.push(e.tagName+'#'+e.id+'.'+String(e.className.baseVal!==undefined
          ?e.className.baseVal:e.className)+' '+[r.x,r.y,r.width,r.height]
          .map(Math.round).join(',')+' '+own);}
-     out.push(document.body.className+' '+location.hash);
+     /* (which classes; a ribbon fitted again puts its own last) */
+     out.push([...document.body.classList].sort().join(' ')+' '
+       +location.hash);
      return out;})()""")
 
 

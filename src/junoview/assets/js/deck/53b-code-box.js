@@ -1033,7 +1033,7 @@
   function cbExe(a){
     return !!a&&a.k==='code'&&!!(a.run
       ||(a.out&&typeof a.out==='object')
-      ||(a.focus&&a.focus.fx==='run'));
+      ||[].concat(a.focus||[]).some(function(f){return f&&f.fx==='run';}));
   }
   /* new runnable code is in the language that last ran: Python unless
      JavaScript was chosen */
@@ -1206,12 +1206,12 @@
     /* what it printed last (kept with the deck, so it is in the show, a
        print and every export as well as here), but in the show a box that
        runs on a click keeps it off the slide until that click, and on the
-       click until the run has begun */
+       click until the run has begun, where it runs: on the stage */
     var hold=false;
     if(!editing&&mode==='view'&&!printAll&&cbRunClick(a)){
       if(!cbRunReached(s,a)){hold=true;cbShowForget(s,a);}
-      else if(cbRunnable(a)&&animFocusing(s,a)
-        &&cbShowRan.get(a)!==cur+':'+revealCount) hold=true;
+      else if(cbRunnable(a)&&!fxStill()&&!!stage&&stage.contains(layer)
+        &&cbRunNow(s,a)&&cbShowRan.get(a)!==cur+':'+revealCount) hold=true;
     }
     var out=cbOutEl(a,editing,hold);
     if(out){
@@ -1624,8 +1624,9 @@
       var s=pres.slides[cur],a=s&&annotByIdx(s,selAnnot);
       var on=!(a&&cbRunClick(a));
       fmtApply(cbCodeOnly(function(x){
-        if(!on){if(cbRunClick(x)) delete x.focus;return;}
-        if(cbExe(x)&&!cbRunClick(x)) x.focus={at:nextAnimOrder(s),fx:'run'};
+        if(!on){cbRunOff(x);return;}
+        if(cbExe(x)&&!cbRunClick(x))
+          focusAdd(x,{at:nextAnimOrder(s),fx:'run'});
       }));
       if(typeof animPaneSync==='function') animPaneSync();
       toast(on?'Run as animation: in the show this code runs on its own click'
@@ -1641,7 +1642,7 @@
       fmtApply(cbCodeOnly(function(x){
         delete x.run;
         if(x.out&&typeof x.out==='object') delete x.out;
-        if(cbRunClick(x)) delete x.focus;
+        cbRunOff(x);
       }));
       if(typeof animPaneSync==='function') animPaneSync();
       toast('Display-only code — it no longer runs');
@@ -1967,8 +1968,8 @@
      its identity) and nothing of what made it words: a stale fill, list or
      style would fight the look just asked for. */
   var CB_KEEP=['x','y','anch','rot','op','oid','grp','name','hide','priv','hoh',
-    'anim','out','tie','link','motion','mo','shadow','lock','lkLock',
-    'paths'];
+    'anim','out','outfx','focus','tie','link','motion','mo','shadow','lock',
+    'lkLock','paths'];
   function cbBecome(a,src,lang){
     var b=cbMake(src,lang);
     Object.keys(a).forEach(function(k){
@@ -1976,6 +1977,7 @@
     a.k='code';a.text=b.text;a.lang=b.lang;
     if(b.cth) a.cth=b.cth;
     a.w=b.w;
+    if(typeof a.out==='number') animOutPut(a,a.out);
     return a;
   }
   /* notesHtml escapes a note before it parses one (esc(), the DOM's

@@ -2946,11 +2946,7 @@
      shelf, so every listener, pressed state and readout on it survives,
      and there is exactly one of it. */
   var rbnShelfFor=null,rbnShelfWant=null;
-  /* a group's name is its caption's own words. Focus's caption wears the
-     click its focus is on (#anim-focus-say, a readout inside the label),
-     so taking the whole caption as the name would give "Focus on click
-     5". Returns the words less any readout, from the one place both
-     readers ask. */
+  /* a group's name is its caption's own words, less a readout in it */
   function rbnGroupName(g){
     var lab=g&&g.querySelector('.rbn-lab');
     if(!lab) return '';
@@ -3896,6 +3892,7 @@
         +(a.series||[]).filter(function(se){return se&&!se.hide;}).length
         +' series';
     }
+    if(typeof mkOf==='function'&&mkOf(a)) return mkName(mkSlide(a),a);
     if(a.k==='draw') return 'Drawing';
     if(a.k==='rect'&&typeof lineIcon==='function'&&lineIcon(a.shape))
       return 'Icon — '+shpNameOf(a.shape).toLowerCase();
@@ -3911,7 +3908,7 @@
   var PANE_IDS=['selpane','animpane','notespane','linkpane','preflight',
     'imgpane','mediapane','chartpane','tablepane','citepane',
     'stdpane','tidypane','flippane','provpane','objhist',
-    'cwpane','cdmpane','stppane',
+    'cwpane','cdmpane','stppane','flmpane',
     'proofpane','valpane',
     'reviewpane','a11ypane','compane','scrpane','jnpane'];
   var PANE_BTN={selpane:'#objects-btn',animpane:'#vw-anim',
@@ -3921,7 +3918,8 @@
     scrpane:'#cb-scripts',
     cwpane:'#cb-walk',
     cdmpane:'#anim-code',
-    chartpane:'#anim-steps',stppane:'#anim-steps',
+    chartpane:'#fmt-chart,#anim-steps',stppane:'#anim-steps',
+    flmpane:'#fmt-film',
     proofpane:'#lb-proof',
     valpane:'#lb-vals',
     jnpane:'#et-notes'};
@@ -3930,7 +3928,9 @@
     Object.keys(PANE_BTN).forEach(function(p){
       var el=$('#'+p);
       $$(PANE_BTN[p]).forEach(function(b){
-        if(el&&!el.hidden) on.push(b);
+        /* (the Chart pane's two buttons open a tab of it each) */
+        if(el&&!el.hidden&&(p!=='chartpane'
+          ||(b.id==='anim-steps')===(chartTab==='steps'))) on.push(b);
         b.setAttribute('aria-pressed',String(on.indexOf(b)>=0));});
     });
     $$('.pane-tab',deckEl).forEach(function(b){
@@ -4071,7 +4071,8 @@
     /* reserve the width the pane actually has: it is resizable, and a
        strip sized to the default would leave a widened pane over the
        page again */
-    if(docked) paneWSet(Math.round(docked.offsetWidth||232)+'px');
+    if(docked) paneWSet(Math.round(docked.offsetWidth||232)+'px',
+      docked.classList.contains('own-w'));
     deckEl.classList.toggle('pane-open',!!docked&&mode==='edit');
     deckEl.classList.toggle('pane-left-open',!!left&&mode==='edit');
     var lw=left?Math.round(left.offsetWidth||232)+'px':'';
@@ -4113,13 +4114,15 @@
      the deck is inherited by every element in the editor, so each step of
      dragging a pane's edge would restyle all of them. It is written on
      those elements instead. deck.css's .deck{--pane-w:272px}
-     is the value before the first write. */
+     is the value before the first write. `own`: a pane with a width of its
+     own (.own-w), wider while it has code in it. The rest of the page makes
+     room for it, and no pane takes its width from it. */
   var paneWNow='';
-  function paneWSet(v){
+  function paneWSet(v,own){
     if(v===paneWNow) return;
     paneWNow=v;
-    $$('.deck-stage,.selpane,.pane-tabs,.story-strip',deckEl).forEach(function(el){
-      el.style.setProperty('--pane-w',v);});
+    $$('.deck-stage,'+(own?'':'.selpane,')+'.pane-tabs,.story-strip',deckEl)
+      .forEach(function(el){el.style.setProperty('--pane-w',v);});
   }
   /* Five panes are opened from eight places between them, and one of them
      forgetting to dock would put us straight back to a pane covering the
@@ -4239,14 +4242,18 @@
     function toggleFlag(i,flag){
       var a2=liveAnnot(i);
       if(!a2){renderSelPane();return;}
-      if(a2[flag]) delete a2[flag]; else a2[flag]=1;
+      var was=a2[flag];
+      (flag==='hide'?mkWith(pres.slides[cur],[i]):[i]).forEach(function(j){
+        var x=pres.slides[cur].annots[j];
+        if(was) delete x[flag]; else x[flag]=1;});
       markDirty();
       var l=stage.querySelector('.annot-layer');
       /* a hidden thing is not selected: otherwise the contextual bar stays
          up for an object no longer on the canvas, and Duplicate makes a
          hidden copy */
       if(flag==='hide'&&a2.hide&&selSet.indexOf(i)>=0){
-        selSet=selSet.filter(function(x){return x!==i;});
+        selSet=selSet.filter(function(x){
+          return !(liveAnnot(x)||{}).hide;});
         selAnnot=selSet.length?selSet[0]:null;
         if(l){renderAnnots(l,pres.slides[cur]);paintSel(l);}
         if(typeof showFmt==='function') showFmt();
@@ -4362,12 +4369,13 @@
         +'<span class="sp-stepn">'+lab+'</span>';
       bg.title=spStepTitle(inf);
       bg.setAttribute('aria-label',bg.title);
+      bg.setAttribute('data-step',i);
       bg.addEventListener('click',function(e){
         e.stopPropagation();
         var l3=stage.querySelector('.annot-layer');
         if(l3) selectAnnot(l3,i,false);
         renderSelPane();
-        openStepMenu(i,e.currentTarget);
+        openStepMenu(i,spStepAt(i,bg));
       });
       return bg;
     }
@@ -4623,7 +4631,7 @@
       eye.setAttribute('aria-label',allHidden?'Show group':'Hide group');
       eye.addEventListener('click',function(e){
         e.stopPropagation();
-        members.forEach(function(i2){
+        mkWith(s,members).forEach(function(i2){
           if(allHidden) delete ann[i2].hide; else ann[i2].hide=1;});
         if(!allHidden){selSet=selSet.filter(function(i2){
           return members.indexOf(i2)<0;});
@@ -4738,11 +4746,6 @@
     if(inf.out!=null) t+=', and goes on click '+inf.out;
     return t+'. Click to change it.';
   }
-  function fxName(t){
-    var hit=null;
-    SEQ_FX.forEach(function(f){if(f[0]===t) hit=f[1];});
-    return hit||t;
-  }
   /* the slide read as a sequence: one group per stop, plus the things
      that were never given a build and are simply there */
   function spByStop(s){
@@ -4787,6 +4790,11 @@
   function spStepClose(){
     var p=$('#step-menu'); if(p) p.remove();
   }
+  /* The list is drawn again at every change, so the button that was pressed
+     is gone: this is the one in its place, for a menu to hang from. */
+  function spStepAt(idx,was){
+    return $('#selpane .sp-step[data-step="'+idx+'"]')||was;
+  }
   function openStepMenu(idx,atEl){
     spStepClose();
     var s=pres.slides[cur];
@@ -4825,24 +4833,16 @@
           +'right-click menu.';
         m.appendChild(note);
       } else {
-        SEQ_FX.forEach(function(f){
-          var isNow=(f[0]==='none')?!a2.anim
-            :!!(a2.anim&&(a2.anim.type||'fade')===f[0]);
-          rowIn(f[0]==='none'?'On the slide from the start':f[1],
-            function(){
-              var a3=live();
-              if(f[0]==='none'){delete a3.anim;}
-              else {
-                a3.anim=a3.anim||{order:nextAnimOrder(pres.slides[cur])};
-                a3.anim.type=f[0];
-              }
-              commit();
-            },
-            f[0]==='none'
-              ?'No animation: on the slide from the start'
-              :('Arrives on its own click, '+f[1].toLowerCase()),
-            fxIcon(f[0]),isNow);
-        });
+        rowIn('On the slide from the start',function(){
+          animGoes(live());commit();
+        },'No animation',bic('none'),!a2.anim);
+        rowIn('On a click',function(){
+          var a3=live();
+          if(!a3.anim)
+            a3.anim={type:'fade',order:nextAnimOrder(pres.slides[cur])};
+          commit();
+        },'Arrives on a click of its own',bic('locate'),!!a2.anim);
+        if(a2.anim) how(false,fxNow(a2).t);
       }
       var a4=live();
       /* offered even when the object has no build of its own: "simply
@@ -4851,7 +4851,7 @@
       menuHead(m,'and then');
       var nowOut=animOut(a4);
       rowIn('Stays on the slide',function(){
-        delete live().out;
+        animStays(live());
         commit();
       },'It does not leave until the slide changes',bic('none'),
         nowOut==null);
@@ -4872,6 +4872,17 @@
         commit();
       },'Adds a click on which only this object leaves',bic('exit'),
         nowOut!=null&&!hit);
+      if(nowOut!=null) how(true,fxNow(a4,true).t);
+    }
+    /* which effect it is, and the way to all of them. They are given to what
+       is selected, so this object is. */
+    function how(out,t){
+      rowIn((out?'Leaves: ':'Arrives: ')+fxName(t,out)+'\u2026',function(){
+        var l=stage.querySelector('.annot-layer');
+        spStepClose();
+        if(l) selectAnnot(l,idx);
+        fxpOpen(spStepAt(idx,atEl),out);
+      },'Choose how it '+(out?'leaves':'arrives'),fxIcon(t),false);
     }
     build();
     deckEl.appendChild(m);

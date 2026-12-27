@@ -49,9 +49,16 @@
      book turns -- the caption under a thumbnail */
   function storyWhat(s,k){
     var sp0=storyPlan(s),steps=sp0.steps,plan=sp0.plan;
-    var arr=[],leave=[],move=[],turn=[];
+    var arr=[],leave=[],move=[],turn=[],plays=[],named={};
     function stopOf(st){var sp=plan.stop[st];return sp==null?st:sp;}
-    (s.annots||[]).forEach(function(a){
+    /* a move is said by its name, once for all that make it, and so is
+       what only points something out */
+    function name(n,who){(named[n]=named[n]||[]).push(who);}
+    function goes(p,a){
+      if(p.k!=='code') move.push(annotLabel(a));
+      else name(mopName(p),annotLabel(a));
+    }
+    (s.annots||[]).forEach(function(a,i){
       if(!a) return;
       if(a.anim){
         var pst=pieceSteps(steps,a);
@@ -65,8 +72,12 @@
               :('panel '+(j+1)+' of '+annotLabel(a)));
           });
         } else {
-          var st=steps.map[a.anim.order||0];
-          if(st!=null&&stopOf(st)===k-1) arr.push(annotLabel(a));
+          var st=steps.map[a.anim.order||0],by=cdmIn(a);
+          if(st!=null&&stopOf(st)===k-1){
+            if(by) goes(by,a);
+            else if(mkOf(a)&&!a.name)
+              name(mkDef(a.mk.f)[2],mkWhat(s,mkHosts(s,a),a.mk));
+            else arr.push(annotLabel(a));}
         }
       }
       var o=animOut(a);
@@ -76,12 +87,12 @@
       }
       if(typeof animPaths==='function') animPaths(a).forEach(function(q){
         var st4=steps.map[q.p.at];
-        if(st4!=null&&stopOf(st4)===k-1) move.push(annotLabel(a));});
-      var f=(typeof animFocus==='function')?animFocus(a):null;
-      if(f){
-        var st3=steps.map[f.at];
-        if(st3!=null&&stopOf(st3)===k-1) arr.push('focus on '+annotLabel(a));
-      }
+        /* one that brings it in is its arrival, said above */
+        if(st4!=null&&!q.p.in&&stopOf(st4)===k-1) goes(q.p,a);});
+      animFocuses(a).forEach(function(q){
+        var st3=steps.map[q.f.at];
+        if(st3!=null&&stopOf(st3)===k-1)
+          name(focusName(q.f),mkWhat(s,[i],q.f));});
     });
     steppersOn(s).forEach(function(p){
       var base=plan.base[p.i]; if(base==null) return;
@@ -89,7 +100,9 @@
         var wk=p.a.k==='code'?cwOf(p.a)[k-1-base+(p.a.walk.f?1:0)]:null;
         /* one that turns into another changes (47c) */
         var ck=chsClicks(p.a)||p.a.k==='chart'?k-base-chsLead(p.a):0;
-        if(ck>0) turn.push(annotLabel(p.a));
+        if(isFilm(p.a)) plays.push(annotLabel(p.a)+' '
+          +(flmSay(p.a,k-base)==='starts'?'starts':'goes on'));
+        else if(ck>0) turn.push(annotLabel(p.a));
         else arr.push(wk?cwSay(wk).toLowerCase()+' of '+annotLabel(p.a)
           :'next of '+annotLabel(p.a));
       }
@@ -98,15 +111,16 @@
       if(!list.length) return '';
       var head=list.slice(0,2).join(', ');
       if(list.length>2) head+=' +'+(list.length-2);
-      return head+' '+verb;
+      return head+verb;
     }
-    var out=[say(arr,list1(arr)),
-      say(turn,'change'+(turn.length===1?'s':'')),
-      say(move,'move'+(move.length===1?'s':'')),
-      say(leave,'leave'+(leave.length===1?'s':''))]
+    function verb(w,l){return ' '+w+(l.length===1?'s':'');}
+    var out=[say(arr,verb('arrive',arr)),say(turn,verb('change',turn))]
+      .concat(Object.keys(named).map(function(n){
+        return n+': '+say(named[n],'');}))
+      .concat([say(move,verb('move',move)),say(leave,verb('leave',leave)),
+        plays.slice(0,2).join(', ')])
       .filter(Boolean).join(', ');
     return out||'nothing changes';
-    function list1(l){return l.length===1?'arrives':'arrive';}
   }
   /* one picture of the slide at stop k, painted by the SHOW's renderer
      (mode view, revealCount k) into an off-screen 1280-wide page and
@@ -142,8 +156,9 @@
       selSet=savedSet;flipSeen=savedSeen;flipTurn=savedTurn;storyPaint=false;
       printAll=savedAll;
     }
-    $$('.an-item,.an-flipstage,.an-part',slideEl).forEach(function(el){
-      clsCut(el,/\b(an-(anim|move)-[a-z]+|fturn(-[a-z]+)?|an-typing)\b/g);
+    fxFinish(slideEl);
+    $$('.an-item,.an-flipstage',slideEl).forEach(function(el){
+      clsCut(el,/\b(an-move-[a-z]+|fturn(-[a-z]+)?)\b/g);
     });
     slideEl.style.zoom=(STORY_THUMB_W/W).toFixed(4);
     var box=document.createElement('div');box.className='story-pic';
@@ -467,9 +482,11 @@
       /* a copy carries its old clicks; here it arrives on this one */
       fresh.forEach(function(i){
         var a=s.annots[i];
-        delete a.out;
+        animStays(a);
         if(a.focus) delete a.focus;
-        delete a.paths;
+        /* what brings it in comes with it */
+        a.paths=(a.paths||[]).filter(function(p){return p&&p.in;});
+        if(!a.anim||!a.paths.length) delete a.paths;
         if(a.anim){delete a.anim.parts;delete a.anim.after;}
       });
       /* the click is found on the slide as it was: the new things are
@@ -517,6 +534,7 @@
   }
   function storyActsSync(){
     var pl=$('#story-play'),bi=$('#story-in'),bo=$('#story-out');
+    galPreviewSync();
     if(!pl) return;
     var s=pres.slides[cur],n=s?storyCount(s):0;
     var playing=!!storyPlayRun;
@@ -536,31 +554,59 @@
           :('The selected objects '+verb+' on click '+k));
     });
   }
-  /* ---- Play from here ----
+  /* ---- Played in the editor ----
      The slide painted by the show's renderer (mode view, revealCount the
-     stop), exactly as a Story picture is painted, but live: the
-     entrances, the flows and the exits play. It sits over the slide,
+     stop), exactly as a Story picture is painted, but live: what arrives,
+     moves, is pointed out and leaves does. It sits over the slide,
      inside the stage's own frame (#deck-stagewrap), so a pane docked
      beside it stays over it. Clicks play a moment apart, and a stop that
-     runs by itself on its own time. Nothing is stored. */
+     runs by itself on its own time. Nothing is stored. The Story's Play
+     from here plays it to the end, and Preview (48) the clicks of what is
+     selected. */
   var storyPlayRun=null;
   function storyPlayStop(){
     var run=storyPlayRun;
     if(!run) return;
     storyPlayRun=null;
     clearTimeout(run.t);
-    if(run.ov&&run.ov.parentNode) run.ov.parentNode.removeChild(run.ov);
+    [run.ov,run.say].forEach(function(e){
+      if(e&&e.parentNode) e.parentNode.removeChild(e);});
     document.removeEventListener('keydown',run.key,true);
-    if(typeof typeStop==='function') typeStop();
     $$('#story-strip .story-stop.playing').forEach(function(c){
       c.classList.remove('playing');});
     storyActsSync();
+    miniSoon();
   }
-  function storyPlayPaint(run,k){
+  /* The clicks, from 1, on which something happens to these objects or to
+     the marks on them (48q), or is over */
+  function storyClicksOf(s,idxs){
+    var plan=storyPlan(s).plan,all=idxs.slice(),on=[];
+    function put(sp){
+      if(sp!=null&&sp>=0&&sp<plan.count&&on.indexOf(sp+1)<0) on.push(sp+1);}
+    function stop(b){return plan.stop[b]==null?b:plan.stop[b];}
+    idxs.forEach(function(i){
+      all=all.concat(mkOn(s,s.annots[i]).filter(function(j){
+        return all.indexOf(j)<0;}));});
+    timelineOf(s).forEach(function(c,b){
+      c.forEach(function(x){
+        var f=x.k==='focus'&&[].concat(s.annots[x.i].focus)[x.j],n;
+        if(all.indexOf(x.i)<0) return;
+        put(stop(b));
+        n=!f||f.fx==='run'?0:f.stay==null?1:+f.stay||0;
+        if(n) put(stopClicks(s,stop(b),n));});});
+    steppersOn(s).forEach(function(p){
+      if(all.indexOf(p.i)>=0&&plan.base[p.i]!=null)
+        for(var k=0;k<stopsFor(s,p.a);k++) put(plan.base[p.i]+k);});
+    all.forEach(function(i){put(animOutStop(s,s.annots[i]));});
+    return on.sort(function(x,y){return x-y;});
+  }
+  /* `rest`: as the slide stands after click k, with nothing playing */
+  function storyPlayPaint(run,k,rest){
     /* at its own size, not scaled: the renderer sizes every word off the
        page's height as it is on the screen (layerH), so a zoomed page
        would have its words shrunk twice */
-    var s=run.s;
+    var s=run.s,old=run.ov.firstChild,was=old&&!rest?focusWas(old):null;
+    if(rest) run.mop=null;
     var el=document.createElement('div');
     el.className='slide slide-blank story-slide';
     el.style.width=run.ov.clientWidth+'px';
@@ -571,24 +617,32 @@
     paperPaint(el,s);
     var savedMode=mode,savedReveal=revealCount,savedSel=selAnnot,
       savedSet=selSet,savedSeen=flipSeen,savedTurn=flipTurn,
-      savedTail=(typeof cascTail==='number')?cascTail:0,tail=0;
+      savedTail=cascTail,tail=0;
     mode='view';revealCount=k;selAnnot=null;selSet=[];
-    flipSeen={};flipTurn={};
-    if(typeof cascTail==='number') cascTail=0;
+    flipSeen={};flipTurn={};cascTail=0;fxRest=!!rest;
     try{attachAnnots(el,s);}
     finally{
-      if(typeof cascTail==='number'){tail=cascTail;cascTail=savedTail;}
+      tail=cascTail;cascTail=savedTail;fxRest=false;
       mode=savedMode;revealCount=savedReveal;selAnnot=savedSel;
       selSet=savedSet;flipSeen=savedSeen;flipTurn=savedTurn;
     }
+    /* a zoom, a glow: from how the page before this one was */
+    focusGo(el,was,!was);
+    run.k=k;
+    run.say.innerHTML=bic('play')+' '+(rest&&!k&&!run.only
+      ?'As the slide begins':'Click '+(rest?k+1:k)+' of '+run.n)
+      +'. Press the slide, or Esc, to stop.';
     $$('#story-strip .story-stop').forEach(function(c){
       c.classList.toggle('playing',+c.getAttribute('data-stop')===k);});
     return tail;
   }
-  function storyPlay(){
+  /* `only`: the clicks to play; without it, all from the lit one on */
+  function storyPlay(only){
     if(storyPlayRun){storyPlayStop();return;}
     var s=pres.slides[cur]; if(!s) return;
     var n=storyCount(s); if(!n) return;
+    var from=storyAt==null?0:storyAt,todo=only&&only.slice(),k;
+    if(!todo) for(todo=[],k=Math.max(1,from);k<=n;k++) todo.push(k);
     var lay=stage.querySelector('.annot-layer'),sl=lay&&lay.parentNode;
     var wrap=$('#deck-stagewrap')||stage.parentNode;
     if(!sl||!wrap) return;
@@ -598,10 +652,15 @@
     ov.style.left=(r.left-w.left+wrap.scrollLeft)+'px';
     ov.style.top=(r.top-w.top+wrap.scrollTop)+'px';
     ov.style.width=r.width+'px';ov.style.height=r.height+'px';
-    ov.title='Playing the story -- click or press Esc to stop';
     wrap.appendChild(ov);
-    var from=storyAt==null?0:storyAt;
-    var run={s:s,ov:ov,n:n,k:from>0?from-1:0,t:0,key:null};
+    /* which click it is, under the slide */
+    var say=document.createElement('div');
+    say.className='story-saying';
+    say.style.left=ov.style.left;
+    say.style.top=Math.min(r.bottom-w.top+6,wrap.clientHeight-22)
+      +wrap.scrollTop+'px';
+    wrap.appendChild(say);
+    var run={s:s,ov:ov,say:say,n:n,k:-1,t:0,key:null,only:!!only};
     run.key=function(e){
       if(e.key==='Escape'){e.preventDefault();e.stopPropagation();
         storyPlayStop();}
@@ -610,8 +669,9 @@
     ov.addEventListener('pointerdown',function(e){
       e.preventDefault();e.stopPropagation();storyPlayStop();});
     storyPlayRun=run;
-    motionAsk(function(){storyPlayPaint(run,run.k);});
+    motionAsk(function(){storyPlayPaint(run,todo[0]-1,true);});
     storyActsSync();
+    miniSoon();
     /* how long to stay on stop k before the next: the wait, when the
        next comes by itself; a beat for the room, when it is a click */
     function hold(k,tail){
@@ -621,13 +681,20 @@
     function step(){
       if(storyPlayRun!==run) return;
       if(!ov.isConnected||pres.slides[cur]!==s){storyPlayStop();return;}
-      if(run.k>=n){storyPlayStop();return;}
-      run.k++;
-      var tail=motionAsk(function(){return storyPlayPaint(run,run.k);});
-      run.t=setTimeout(step,run.k>=n?Math.round(1400+tail*1000)
-        :hold(run.k,tail));
+      if(!todo.length){storyPlayStop();return;}
+      var k=todo[0],tail;
+      /* the clicks between are not the ones asked for */
+      if(run.k!==k-1){
+        motionAsk(function(){storyPlayPaint(run,k-1,true);});
+        run.t=setTimeout(step,350);
+        return;
+      }
+      todo.shift();
+      tail=motionAsk(function(){return storyPlayPaint(run,k);});
+      run.t=setTimeout(step,todo[0]===k+1?hold(k,tail)
+        :Math.round(1400+tail*1000));
     }
     /* from a click: its click plays straight away; from Start, the first
        build after a beat (or its own wait) */
-    run.t=setTimeout(step,from>0?120:hold(0,0));
+    run.t=setTimeout(step,only?450:from>0?120:hold(0,0));
   }

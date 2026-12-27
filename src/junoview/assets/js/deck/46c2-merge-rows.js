@@ -268,7 +268,8 @@
     });
     var tl={},seen={},sides=0,keep=pres;
     function claim(cl){
-      return cl.k==='p'?'p:'+cl.j:cl.k==='path'?'path:'+cl.j:cl.k;}
+      return cl.k==='p'||cl.k==='path'||cl.k==='focus'?cl.k+':'+cl.j
+        :cl.k;}
     [['b','bs','base'],['m','ms','mine'],['t','ts','theirs']].forEach(
       function(w){
         if(!c[w[1]]) return;

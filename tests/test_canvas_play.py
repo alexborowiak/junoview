@@ -17,7 +17,7 @@ import re
 
 import pytest
 
-from helpers_js import js_engine, lift_fn
+from helpers_js import effects_js, js_engine, lift_fn
 from junoview import assets
 from junoview.notebook.deck_schema import DECK_KEYS, validate_deck
 from junoview.notebook.presentations import _collection_play, as_presentations
@@ -233,25 +233,26 @@ def test_the_entrances_are_the_decks_own():
     fxs = re.search(r"function colPlayFxs\(\)\{return \[([^\]]*)\];\}", js)
     fxs = re.findall(r"'(\w+)'", fxs.group(1))
     assert fxs == ["appear", "fade", "rise", "zoom", "slide", "turn"]
-    seq = re.search(r"var SEQ_FX=\[(.*?)\];", js, re.S).group(1)
-    for fx in fxs:
-        assert f"['{fx}'," in seq, fx           # its name, from the gallery
-    mo_in = re.search(r"var MO_IN=\{(.*?)\};", js, re.S).group(1)
     css = assets.deck_css()
-    guard = css.split("@media (prefers-reduced-motion:reduce){\n"
-                      "  :is(.an-anim-fade,")[1].split("}")[0]
-    for fx in fxs:
+    names = _node(effects_js() + f"""
+      console.log(JSON.stringify({json.dumps(fxs)}.map(function(t){{
+        var f=fxDef(t);
+        return [f.a,f.s,fxCss({{t:t,d:'',s:f.s,out:0}})];}})));""")
+    for fx, (name, secs, how) in zip(fxs, names, strict=True):
+        assert name, fx                          # the gallery's own name
         if fx == "appear":
-            continue                             # there at once
-        assert f"{fx}:['anIn-{fx}'," in mo_in, fx  # its length
-        assert f".an-anim-{fx}{{animation:anIn-{fx} " in css, fx
-        assert f".an-anim-{fx}" in ":is(.an-anim-fade," + guard, fx
+            assert secs == 0 and how == ""       # there at once
+            continue
+        assert how.startswith(f"anIn-{fx} {secs}s "), (fx, how)
+        assert f"@keyframes anIn-{fx}{{" in css, fx
     play = _play()
-    # the box wears the deck's class, for the length the deck plays it
+    # the box has the deck's entrance, for the length the deck plays it
     fx = lift_fn(play, "colPlayFx")
-    assert "var e=MO_IN[fx];" in fx and "var c='an-anim-'+fx;" in fx
+    assert "fxDress(g,null,x);" in fx
+    assert "g.style.animation=fxCss(x);" in fx
+    assert "fxShed(g);" in lift_fn(play, "colPlayUnfx")
     # named and drawn as the effect gallery names and draws them
-    assert "SEQ_FX.forEach" in play and "row(fxIcon(fx),w," in play
+    assert "row(fxIcon(fx),fxName(fx),'menuitemradio'," in play
 
 
 def test_reduced_motion_is_the_decks_answer():
@@ -296,9 +297,10 @@ def test_nothing_moves_while_it_plays():
     # measures for (WHAT CHANGED)
     assert "if(b&&b!==t){" in lift_fn(col, "colChanged")
     # the play's own writes to a box are those two classes and the deck's
-    # entrance: no style of a box (`g`), and no box of the model
+    # entrance: no other style of a box (`g`), and no box of the model
     play = re.sub(r"/\*.*?\*/", "", _play(), flags=re.S)
-    assert "g.style" not in play and "].style" not in play
+    assert re.findall(r"g\.style\.(\w+)", play) == ["animation"]
+    assert "].style" not in play
     assert "it.box" not in play.replace("it&&it.box", "")
 
 

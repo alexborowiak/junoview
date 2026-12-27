@@ -59,11 +59,6 @@
     if(!mine||!theirs) return null;
     var c=theirs.cloneNode(true);
     mine.parentNode.replaceChild(c,mine);
-    /* a spotlight softens the rest a frame after it is painted
-       (focusPaint), by which time the frame had left the page: so here */
-    var lit=$$('[data-focus="spot"]',c);
-    if(lit.length) requestAnimationFrame(function(){
-      lit.forEach(function(l){l.classList.add('an-spotlit');});});
     return c;
   }
   function scrollFramesArm(page,fr){
@@ -73,23 +68,42 @@
   }
   function scrollFramesPlay(page){
     var fr=scrollShowFrames[page.getAttribute('data-jv-s')]||[];
-    if(!motionOK()){scrollFrameShow(page,fr[fr.length-1]);return;}
-    var k=0,going=[];
+    if(!motionOK()){
+      var end=scrollFrameShow(page,fr[fr.length-1]);
+      if(end){fxFinish(end);focusOver(end);}
+      return;
+    }
+    var k=0,going=[],films=typeof flmScroll==='function'
+      ?flmScroll(page,{}):null,filmFor=films?films.secs:0;
     function next(){
       k++;
-      if(!scrollShowEl||k>=fr.length) return;
-      var sl=scrollFrameShow(page,fr[k]),times=[];
+      if(!scrollShowEl) return;
+      var old=page.querySelector(':scope>.slide'),was=old&&focusWas(old);
+      /* the last one is left whole, to be read */
+      if(k>=fr.length){
+        if(old&&focusOver(old)) focusGo(old,was,true);
+        return;
+      }
+      var sl=scrollFrameShow(page,fr[k]);
+      var times=[+fr[k].getAttribute('data-jv-l')||0];
+      /* what is pointed out is looked at for a while */
+      if(sl&&focusGo(sl,was).length) times.push(focusShown(sl)?2.2:0.8);
+      if(sl) $$('[data-fx]',sl).forEach(function(el){fxer().go(el);});
       /* what moves along a path on this click, and what was still moving
          on the click before */
       if(sl&&typeof mopFrame==='function') times.push(mopFrame(sl,going));
-      if(sl) $$('[class*="an-anim-"],.an-focus,[data-focus]',sl).forEach(function(el){
+      if(sl&&films) films=flmScroll(sl,films.on);
+      if(sl) $$('[class*="an-anim-"]',sl).forEach(function(el){
         var cs=getComputedStyle(el);
         times.push(scrollCssSecs(cs.animationDelay)
           +scrollCssSecs(cs.animationDuration));
       });
-      scrollShowTimers.push(setTimeout(next,scrollBeat(times)*1000));
+      /* a drawing is seen to where it waits */
+      scrollShowTimers.push(setTimeout(next,Math.max(scrollBeat(times),
+        films?films.secs:0)*1000));
     }
-    scrollShowTimers.push(setTimeout(next,SCROLL_BEAT_MIN*1000));
+    scrollShowTimers.push(setTimeout(next,
+      Math.max(SCROLL_BEAT_MIN,filmFor)*1000));
   }
   /* ---- What sits between the slides ----
      Pages run edge to edge with a faint line between them, a strong one,
@@ -233,25 +247,18 @@
       if(a&&a.anim&&orders.indexOf(a.anim.order||0)<0)
         orders.push(a.anim.order||0);});
     orders.sort(function(x,y){return x-y;});
-    var n=0;
+    var comes=page._comes=[];
     $$('.an-item[data-idx],.an-arrow-line[data-idx]',page).forEach(function(el){
       var raw=el.getAttribute('data-idx');
       if(raw==='t'||raw==='s') return;
       var a=(s.annots||[])[+raw];
       if(!a||!a.anim) return;
-      var type=a.anim.type||'fade';
-      if(type==='appear') return;             /* instant: nothing to hold */
-      /* the typewriter runs one box at a time; on a scrolling page it
-         would run every box at once, so it plays as a fade here */
-      if(type==='type') type='fade';
+      var x=fxNow(a);
+      if(x.t==='appear') return;             /* instant: nothing to hold */
       el.classList.add('an-prebuild','an-scrollin');
-      el.dataset.sanim=type;
-      /* its own length, when it has one */
-      if(+a.anim.dur>0) el.style.animationDuration=Math.min(10,+a.anim.dur)+'s';
-      el.dataset.srank=String(orders.indexOf(a.anim.order||0));
-      n++;
+      comes.push({el:el,a:a,x:x,r:orders.indexOf(a.anim.order||0)});
     });
-    page.dataset.armed=n?'1':'';
+    page.dataset.armed=comes.length?'1':'';
   }
   function scrollShowPlay(page){
     if(page.dataset.played) return;
@@ -262,10 +269,13 @@
         el.classList.remove('an-prebuild','an-scrollin');});
       return;
     }
-    $$('.an-scrollin',page).forEach(function(el){
-      el.style.animationDelay=((+el.dataset.srank||0)*SCROLL_STAGGER).toFixed(2)+'s';
-      el.classList.remove('an-prebuild');
-      el.classList.add('an-anim-'+(el.dataset.sanim||'fade'));
+    if(typeof flmScroll==='function') flmScroll(page,{});
+    (page._comes||[]).forEach(function(c){
+      scrollShowTimers.push(setTimeout(function(){
+        c.el.classList.remove('an-prebuild');
+        if(!fxDef(c.x.t).js) fxWear(c.el,c.a,c.x);
+        else if(!c.el.classList.contains('an-arrow-hit')) fxMark(c.el,c.x);
+      },c.r*SCROLL_STAGGER*1000));
     });
   }
   /* A page's top measured in the body's scroll space. offsetTop is

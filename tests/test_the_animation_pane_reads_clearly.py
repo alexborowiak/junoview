@@ -54,18 +54,20 @@ def test_the_slide_numbers_every_click_an_object_has(out):
     assert "        if(editing) clickBadge(el,ba,steps,plan);" in out
     assert "  function annotClicks(a,steps,plan){" in out
     # arrives, runs (or a focus), leaves -- each with its own mark
-    assert ("    if(f) put(f.at,f.fx==='run'?'\\u25b8':'\\u25ce',") in out
-    assert "    if(o!=null) put(o,'\\u2715','disappears');" in out
+    assert "      if(f.fx==='run') put(f.at,'\\u25b8','the code runs');" in out
+    assert "      else put(f.at,'\\u25ce',focusName(f).toLowerCase()" in out
+    assert ("    if(o!=null) put(o,'\\u2715','leaves ('+"
+            "fxName(fxNow(a,true).t,true)+')');") in out
 
 
 def test_configure_says_which_clicks_the_object_is_on(out):
     assert "    var cs=annotClicks(a,slideBuildSteps(s),flipPlan(s));" in out
     assert "wc.className='cfg-clicks';" in out
-    assert "    cfgHead(host,'on a later click');" in out
-    # Run the code only on a code box that runs, with the play icon
-    assert ("      if(p[0]==='run'&&!(typeof cbExe==='function'&&cbExe(a)))"
-            " return;") in out
-    assert "(p[0]==='run'?'play':'find')" in out
+    assert "    cfgHead(host,'point it out, on a click');" in out
+    # Run the code only on a code box that runs; each has its own icon
+    assert ("    if(cbExe(a)&&!all.some(function(q){return q.id==='run';}))"
+            ) in out
+    assert "    if(k==='fc') return focusIcon(id);" in out
     # the whole-slide presets sit under a rule of their own
     assert ("    cfgHead(host,'the whole slide')"
             ".classList.add('cfg-slide');") in out
@@ -74,7 +76,11 @@ def test_configure_says_which_clicks_the_object_is_on(out):
 def test_the_css():
     css = assets.deck_css()
     assert ".an-item.an-rowhot,.an-arrow-line.an-rowhot{" in css
-    assert "  white-space:nowrap;}\n.deck-stagewrap:has(>#animpane" in css
+    # the numbers are up only while the panel is, and clear of the handle
+    # a selected object has at that corner
+    assert (".deck-stagewrap:has(>#animpane:not([hidden])) .an-buildno"
+            "{display:flex;}") in css
+    assert ".an-item:is(.sel,.grpsel)>.an-buildno{top:-32px;}" in css
     assert ".anim-key{" in css
     assert ".cfg-clicks{" in css
     assert ".anim-cfg .anim-h.cfg-slide{" in css
