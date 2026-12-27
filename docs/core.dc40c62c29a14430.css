@@ -89,6 +89,10 @@
    view that does not scroll the page (the tree) widens the viewport and
    shifts the ribbon's buttons sideways by a few px */
 html{scroll-behavior:smooth;scrollbar-gutter:stable}
+/* Scroll bars are one grey, seen on a light and on a dark ground, over
+   whatever the pane is drawn on. The browser's own are a white strip in
+   every dark scheme. */
+html{scrollbar-color:#8b8b8b transparent;}
 body{margin:0;font-family:var(--sans);color:var(--ink);
   background:var(--paper-2);line-height:1.5;
   -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;}
@@ -1220,6 +1224,20 @@ body:not(.light) .fz-btn:hover{color:#fff;border-color:var(--cyan);}
 .note blockquote>:first-child,.rawmd blockquote>:first-child{margin-top:0;}
 .note hr,.rawmd hr{border:0;border-top:1px solid currentColor;opacity:.25;
   margin:16px 0;}
+/* Jupyter's coloured boxes (class="alert alert-info"), and an answer
+   folded behind its question */
+.note .alert,.rawmd .alert{--al:var(--ck-data);margin:10px 0;padding:9px 13px;
+  border-radius:6px;
+  border:1px solid color-mix(in srgb,var(--al) 45%,transparent);
+  background:color-mix(in srgb,var(--al) 12%,transparent);}
+.note .alert-success,.rawmd .alert-success{--al:var(--success);}
+.note .alert-warning,.rawmd .alert-warning{--al:var(--warning);}
+.note .alert-danger,.rawmd .alert-danger{--al:var(--danger);}
+.note :is(.alert,details)>:last-child,
+.rawmd :is(.alert,details)>:last-child{margin-bottom:0;}
+.note .alert>:first-child,.rawmd .alert>:first-child{margin-top:0;}
+.note details,.rawmd details{margin:10px 0;}
+.note summary,.rawmd summary{cursor:pointer;}
 .note img,.rawmd img{max-width:100%;}
 /* the words' own colour: a browser's blue does not read on a dark page */
 .note a,.rawmd a{color:inherit;text-decoration:underline;
@@ -2002,7 +2020,10 @@ body.doc-white{--doc-page:#ffffff;--doc-ink:#16202b;--doc-ink-2:#465767;
 .jv-scheme-grp{break-inside:avoid;display:flex;flex-direction:column;
   gap:2px;padding-bottom:6px;}
 .jv-scheme-h{font:600 10.5px var(--sans);color:var(--chrome-ink-3);padding:6px 8px 3px;}
-@media (max-width:620px){.jv-scheme-menu{width:248px;column-count:1;}}
+/* (columns in a box too short for them go on sideways, so a small window
+   has none: the list scrolls down) */
+@media (max-width:620px),(max-height:575px){
+  .jv-scheme-menu{width:248px;column-count:auto;}}
 /* Logbook pages: the page itself, words on it */
 .jv-scheme-preview.jv-docpage-theme{background:var(--doc-page,var(--paper));}
 .jv-scheme-preview.jv-docpage-soft{background:#ecebe5;}
@@ -2055,6 +2076,19 @@ body.doc-white{--doc-page:#ffffff;--doc-ink:#16202b;--doc-ink-2:#465767;
 .vu-tag::first-letter,.tb-title::first-letter,.jv-scheme-h::first-letter{
   text-transform:uppercase;}
 
+/* ---- Windows high contrast ----
+   It takes the page's own colours away. A lit control and the focus are
+   mostly told by theirs, so both are outlined in the system's colours. The
+   slide or page being made, and anything painted in a colour of its own (a
+   swatch), keep the colours they are there to show. */
+@media (forced-colors:active){
+  [aria-pressed="true"],[aria-selected="true"],[aria-checked="true"]{
+    outline:2px solid Highlight!important;outline-offset:-2px;}
+  :is(a,button,input,select,textarea,[tabindex]):focus-visible{
+    outline:3px solid CanvasText!important;outline-offset:-1px;}
+  .slide,[style*="background"],.cp-pad,.cp-hue,.cp-rsw,.cp-preview{
+    forced-color-adjust:none;}
+}
 /* ---- Notebooks from someone else ask first ----
    The bar at the top of the notebook (app.js nbHeldMount), and a figure
    whose script waits: its message in place, then whatever it shows without

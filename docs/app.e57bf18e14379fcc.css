@@ -17,8 +17,9 @@ body.presrail-min{--presrail-w:46px;}
 /* top-aligned: every main button sits on one first row; the small
    "… types ▾" pickers hang underneath their parent filter. The ribbon
    never wraps: fitRibbon() applies one compaction stage, body.rbc1
-   (tighter gap and padding, every word kept), and past that the bar
-   scrolls sideways (overflow-x:auto above). See fitRibbon in app.js.
+   (tighter gap and padding, every word kept), then folds groups behind
+   their names, and past that the bar scrolls sideways (overflow-x:auto
+   above). See fitRibbon in app.js.
    The one exception is the presenting bar: .present-bar may wrap, because
    measurePb re-insets the slide under the bar's real height after every
    wrap. */
@@ -55,6 +56,11 @@ body.presrail-min{--presrail-w:46px;}
   padding:0;justify-content:center;
   width:var(--ab-btn-h);min-width:var(--ab-btn-h);flex:none;}
 .btxt{display:inline-block;}
+/* The words of a tick cannot be selected. While words are highlighted in a
+   text, the browser takes a press on a label that could be for the end of a
+   drag over it, and the tick does not turn. */
+label:has(>input[type=checkbox],>input[type=radio]){user-select:none;
+  -webkit-user-select:none;}
 /* a filter group stacks its advanced types picker under its main button
    (Plot types under Plots, Code types under Code, …) so the bar stays
    narrow instead of growing ever wider */
@@ -976,9 +982,9 @@ body.group-viewing #doc-present,body.group-viewing #doc-autoslides{
 /* ---- Reader ribbon tabs ----
    The editor's shape: File, the tabs and the verbs on one strip, and under
    it one row holding the chosen tab's groups, each named underneath. The
-   band never wraps: fitRibbon tightens it (rbc1), then it scrolls
-   sideways. A group belongs to one tab (data-abtab) and is display:none on
-   the others, so it costs no width in the fit. */
+   band never wraps: fitRibbon tightens it (rbc1), then folds groups
+   behind their names. A group belongs to one tab (data-abtab) and is
+   display:none on the others, so it costs no width in the fit. */
 .appbar{position:relative;display:flex;flex-direction:column;
   align-items:stretch;gap:0;min-height:0;padding:0;overflow:visible;}
 .ab-tabs{display:flex;align-items:center;gap:4px;height:34px;
@@ -1050,6 +1056,15 @@ body.tree-mode .ab-tab .abt-tree{display:inline;}
   background:var(--chrome-2);border:1px solid var(--chrome-line);
   border-radius:8px;box-shadow:0 12px 40px var(--shadow);}
 .ab-foldmenu[hidden]{display:none!important;}
+.ab-which{margin-left:2px;}
+.ab-which .ab-foldmenu{gap:4px;}
+/* a phone has room for the doors side by side, not for their margins */
+@media (max-width:480px){.ab-band>.abgrp{padding:0 5px;}}
+/* the four filters behind Show: a row each, all as wide */
+#ab-filters>.ab-foldwrap .abgrp-row{flex-direction:column;
+  align-items:stretch;gap:5px;}
+#ab-filters>.ab-foldwrap .fgrp{margin-left:0;}
+#ab-filters>.ab-foldwrap .fgrp>.toggle{flex:1 1 0;justify-content:center;}
 /* The fitter measures what is there: a toggle's padding must not
    transition between rungs, or fitRibbon reads the old padding mid-
    transition and folds a group that would have fitted. */
@@ -1320,9 +1335,8 @@ body:not(.light) .col-btn[aria-pressed="true"]{color:var(--chrome-ink);
 .col-zxs .col-box:focus-visible{outline-width:10px;outline-offset:14px;}
 /* A canvas that plays (64c-canvas-play.js). A box yet to come is hidden but
    keeps its place and height, so nothing moves or is measured again, and
-   one coming in uses the deck's entrance class (deck.css .an-anim-*,
-   including its reduced-motion guard). Not on paper: printing gives the
-   feed, whole. While it plays no box is moved or sized, so heads are not
+   one coming in wears the deck's own entrance (deck.css's anIn keyframes).
+   Not on paper: printing gives the feed, whole. While it plays no box is moved or sized, so heads are not
    draggable and corners are not drawn. */
 @media screen{
   .col-view.col-playing .col-box:not(.col-got){visibility:hidden;}
@@ -1434,10 +1448,11 @@ body.col-play-on #doc-full{display:none;}
 /* a box that comes in, moves or leaves in its own way says so on its
    Animate door */
 .col-own-anim .col-anim{border-color:var(--accent);}
-/* "it leaves when the next box comes": the deck's own exit (an-out) */
+/* "it leaves when the next box comes": the deck's own fade, going
+   (anIn-fade is deck.css's) */
 @media screen{
   .col-view.col-playing .col-box.col-left{
-    animation:an-out .28s ease forwards;pointer-events:none;}
+    animation:anIn-fade .3s ease reverse forwards;pointer-events:none;}
 }
 @media (prefers-reduced-motion:reduce){
   .col-view.col-playing .col-box.col-left{animation:none;opacity:0;}
@@ -2242,6 +2257,17 @@ body.doc-presenting .selpane.varspane{display:none;}
   font-size:11px;line-height:1;padding:3px 5px;border-radius:5px;}
 .docfind-b:hover{background:var(--paper-2);color:var(--ink);}
 .docfind-b .bic{width:12px;height:12px;}
+/* presenting: at the top, beside the arrow that shows the controls
+   (.pb-toggle), and clear of the controls while they are out */
+body.doc-presenting .docfind{top:8px;right:50px;z-index:141;}
+body.doc-presenting.find-open .nbshell:not(.coltab) .content{
+  padding-top:56px;}
+body.doc-presenting.pbpos-top:not(.pb-auto):not(.pb-folded) .docfind,
+body.doc-presenting.pbpos-top.pb-peek .docfind{
+  top:calc(var(--pbh,64px) + 8px);}
+body.doc-presenting.pbpos-right:not(.pb-auto):not(.pb-folded) .docfind,
+body.doc-presenting.pbpos-right.pb-peek .docfind{
+  right:calc(var(--pbw,232px) + 10px);}
 /* a phone is narrower than the bar */
 @media (max-width:480px){
   .docfind,body.vars-open .docfind{left:8px;right:8px;}
@@ -2646,7 +2672,7 @@ dialog.install-dlg::backdrop{background:var(--overlay,#061019a8);}
 .odlg-i .sz{font-family:var(--mono);font-size:10px;color:var(--chrome-ink-3);
   flex:none;}
 .odlg-empty{padding:26px;text-align:center;color:var(--chrome-ink-3);
-  font-size:12.5px;}
+  font-size:12.5px;overflow-wrap:anywhere;}
 /* remembered files: reopen anything you've had open, name over path */
 .odlg-recent{flex:none;border-bottom:1px solid var(--chrome-line);
   padding:8px 8px 10px;max-height:190px;overflow-y:auto;}
@@ -4769,7 +4795,8 @@ body.light .top-tabstrip .tg-head .tg-pill{color:var(--chrome-ink);}
 .tg-repo-close:hover{color:var(--chrome-ink);background:var(--surface-hover);}
 
 .op-tab[hidden],.op-acts .dbtn[hidden]{display:none!important;}
-.op-tabs{overflow-x:auto;}
+/* (a phone gives the kinds a second row) */
+.op-tabs{flex-wrap:wrap;}
 
 body.proj-on.proj-hide-top-tabs #top-tabstrip>.top-pres-tab.tg-in{display:none!important;}
 

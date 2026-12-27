@@ -291,7 +291,7 @@ body.deck-open{overflow:hidden;}
 .deck-qat.qat-c1 .qat-short{display:inline;}
 .deck-qat.qat-c2 .deck-status{display:none;}
 .deck-qat.qat-scroll{overflow-x:auto;overflow-y:hidden;
-  scrollbar-width:thin;overscroll-behavior-x:contain;}
+  scrollbar-width:none;overscroll-behavior-x:contain;}
 /* ---- The title row ----
    This bar is the title row, split as PowerPoint splits it. Left: app.js
    moves #open-tabs-row in (Home and the open files, as tabs). Middle: the
@@ -373,7 +373,7 @@ body.tabs-row-on .deck.creating .deck-qat .qat-name{display:none;}
 /* fitTabStrip's rungs (05-figures-and-ribbon.js), each a step down from
    the resting sizes above: the armed tool's hint goes; then tighter tabs
    and buttons; then the tab words a point smaller; then the strip
-   scrolls. Geometry must not
+   slides. Geometry must not
    transition under a fitter, so the strip's buttons ease their colours
    only. */
 .rbn-tabs .dbtn{
@@ -388,8 +388,10 @@ body.tabs-row-on .deck.creating .deck-qat .qat-name{display:none;}
 /* closer again, before the strip gives up and scrolls */
 .rbn-tabs.rt-c3 .rbn-tab{padding:0 3px;}
 /* a swipe past the row's start stays in the row: passed on to the page,
-   a touch screen takes it as Back and leaves the file */
-.rbn-tabs.rt-scroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;
+   a touch screen takes it as Back and leaves the file. With no scroll
+   bar, which would stand on the words: the wheel moves the row
+   (ribbonSlideBoot), and the button cut at its end says there is more */
+.rbn-tabs.rt-scroll{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;
   overscroll-behavior-x:contain;}
 /* ---- The zoom, in the tab row ----
    In the tab row it costs no height and is on every tab. Button-high for
@@ -574,7 +576,9 @@ body.th-contrast .rbn-tabs .rbn-tab.rbn-ctx[aria-selected="true"]{color:#fff;}
   background:var(--chrome-1);border:1px solid var(--chrome-line);
   box-shadow:0 12px 34px var(--shadow);}
 .rbn-search-list[hidden]{display:none;}
-.rbn-search-row{display:grid;grid-template-columns:18px minmax(0,1fr) auto;
+/* icon, name, its keys where it has some, and its place */
+.rbn-search-row{display:grid;
+  grid-template-columns:18px minmax(0,1fr) auto auto;
   align-items:center;gap:8px;width:100%;text-align:left;background:none;
   border:none;border-radius:6px;padding:6px 8px;cursor:pointer;
   color:var(--chrome-ink);font:12.5px var(--sans);}
@@ -582,7 +586,8 @@ body.th-contrast .rbn-tabs .rbn-tab.rbn-ctx[aria-selected="true"]{color:#fff;}
 .rbn-search-row.on,.rbn-search-row:hover{
   background:color-mix(in srgb,var(--accent) 16%,transparent);}
 .rbn-search-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.rbn-search-w{color:var(--chrome-ink-3);font-size:11px;white-space:nowrap;}
+.rbn-search-w{grid-column:4;color:var(--chrome-ink-3);font-size:11px;
+  white-space:nowrap;}
 .rbn-search-none{padding:8px 10px;color:var(--chrome-ink-2);
   font:12px var(--sans);}
 /* a command the selection does not allow yet is greyed, and shows what to
@@ -1394,6 +1399,8 @@ body.light .tab.tab-sub.current{background:color-mix(in srgb,var(--accent) 15%,t
   animation:slidein .28s ease;}
 @keyframes slidein{from{opacity:0;transform:translateY(8px);}
   to{opacity:1;transform:none;}}
+/* drawn again where it is: an edit, a step played (renderSlide) */
+.slide.slide-stays{animation:none;}
 .slide-titlecard{align-items:center;justify-content:center;text-align:center;
   gap:12px;}
 .slide-eyebrow{font:600 12px var(--sans);color:var(--cyan);margin:0;}
@@ -2406,9 +2413,9 @@ body.light .sw-menu>.hd-lab.bg-sec2{border-top-color:var(--chrome-line);}
 .rbn-trans{order:4;}
 .rbn-transpv{order:4;}    /* beside it */
 .rbn-anim{order:1;}
+.rbn-point{order:2;}      /* between coming in and going out */
 .rbn-exit{order:3;}
-.rbn-mop,.rbn-cdm,.rbn-chs{order:3;}   /* after Exit */
-.rbn-focus{order:3;}      /* after Leaves early, before Motion */
+.rbn-mop,.rbn-chs,.rbn-film{order:3;}   /* after Exit */
 .rbn-motion{order:4;}     /* after Leaves, before the slide */
 .rbn-flipfx{order:5;}
 /* a page turn is simply the next page: no choice of effect is offered */
@@ -2555,7 +2562,7 @@ body.light .sw-menu>.hd-lab.bg-sec2{border-top-color:var(--chrome-line);}
   border:1px solid #ffffff1f;border-radius:6px;cursor:pointer;
   padding:0 2px;}
 .fx-tile .bic{width:24px;height:24px;}
-.fx-tile:hover:not(:disabled){border-color:color-mix(in srgb,var(--accent) 55%,transparent);
+.fx-tile:hover:not(:disabled,.on){border-color:color-mix(in srgb,var(--accent) 55%,transparent);
   color:var(--chrome-ink);background:color-mix(in srgb,var(--accent) 10%,transparent);}
 .fx-tile.on{background:var(--accent-deep,var(--cyan-deep));
   border-color:var(--accent-deep,var(--cyan-deep));
@@ -2588,7 +2595,8 @@ body.light .fx-tile.on{color:var(--on-accent-deep,#fff);}
 .fx-tile.has-val>span:first-of-type{white-space:nowrap;}
 .fx-tile.on>.rbn-foldval,.fx-tile[aria-pressed="true"]>.rbn-foldval{
   color:inherit;}
-body.light .fx-tile>.rbn-foldval{color:var(--cyan-deep);}
+body.light .fx-tile:not(.on,[aria-pressed="true"])>.rbn-foldval{
+  color:var(--cyan-deep);}
 /* View actions are full-height icon-over-word tiles, like Animation and
    Text. They are the real, independently movable controls, not proxy
    copies, which keeps custom ribbon layouts, keyboard state and the
@@ -3347,7 +3355,8 @@ body.light .dbtn.opt-chip[aria-pressed="true"]{color:var(--ink);}
 .anim-h{font-family:var(--sans);font-size:11px;font-weight:600;
   letter-spacing:0;color:var(--chrome-ink-2);margin:0 2px 6px;}
 .anim-h::first-letter{text-transform:uppercase;}
-.anim-mini{background:var(--chrome-2,#16273a);border:1px solid #ffffff1f;color:var(--chrome-ink);
+.anim-mini{background:var(--chrome-2,#16273a);
+  border:1px solid var(--chrome-line,#ffffff1f);color:var(--chrome-ink);
   border-radius:6px;padding:5px 8px;font-size:11.5px;cursor:pointer;
   font-family:var(--sans);white-space:nowrap;}
 .anim-mini.wide{flex:1;width:100%;margin-top:10px;}
@@ -3455,7 +3464,8 @@ body.light .cfg-rv{color:var(--cyan-deep);}
    hollow number: it has a click but no order of its own. */
 .anim-seq{display:flex;flex-direction:column;gap:4px;}
 .anim-step{display:flex;align-items:center;gap:8px;background:var(--chrome-3,#101c28);
-  border:1px solid #ffffff12;border-radius:8px;padding:5px 7px;}
+  border:1px solid var(--chrome-line,#ffffff12);border-radius:8px;
+  padding:5px 7px;}
 .anim-step.cur{border-color:var(--cyan);}
 .anim-num{flex:none;width:20px;height:20px;border-radius:50%;
   background:var(--amber);color:var(--on-accent);font-family:var(--mono);font-size:11px;
@@ -3472,7 +3482,7 @@ body.light .cfg-rv{color:var(--cyan-deep);}
    is not on the list yet; its two actions side by side */
 .anim-tag{flex:none;font-size:10.5px;color:var(--chrome-ink-2);
   white-space:nowrap;}
-.anim-num.off{background:none;border:1px solid #ffffff33;
+.anim-num.off{background:none;border:1px solid var(--chrome-line,#ffffff33);
   color:var(--chrome-ink-2);}
 .anim-step.anim-off{margin-top:6px;border-style:dashed;}
 .anim-stepctr.row{flex-direction:row;gap:4px;}
@@ -3558,6 +3568,15 @@ body.light .cfg-rv{color:var(--cyan-deep);}
   overflow:visible;display:block;pointer-events:none;}
 /* var() doesn't resolve in an SVG font-family attribute — set it via CSS */
 .an-shape-svg text,.sh-ico text{font-family:var(--sans);}
+/* A mark (48q) is over what it is on, which still takes the press: only
+   the strokes are pressed, by a wider line under each. A highlighter's are
+   the words' own. */
+.deck.editing .an-item.an-mark{pointer-events:none;}
+.deck.editing .an-mark>.an-resize,.deck.editing .an-mark>.an-rotate{
+  pointer-events:auto;}
+.mk-hit{fill:none;stroke:transparent;stroke-width:12px;}
+.deck.editing .an-mark:not(.mk-hl) .mk-hit{pointer-events:stroke;
+  cursor:move;}
 /* A shape with words in it. The box is the text box's. What it is drawn
    on is the shape's svg, behind its words, or, for a rectangle and an
    ellipse, the same CSS box they are without any. */
@@ -3646,7 +3665,8 @@ select#fmt-font[hidden]{display:none;}
 .fmt-szwrap,.fmt-opwrap{display:inline-flex;align-items:center;gap:4px;
   flex:none;}
 .fmt-szwrap[hidden]{display:none;}
-.fmt-num{width:44px;background:var(--chrome-2,#16273a);border:1px solid #ffffff22;
+.fmt-num{width:44px;background:var(--chrome-2,#16273a);
+  border:1px solid var(--chrome-line,#ffffff22);
   color:var(--chrome-ink);font-family:var(--mono);font-size:11px;padding:4px 5px;
   border-radius:6px;-moz-appearance:textfield;}
 .fmt-num::-webkit-outer-spin-button,
@@ -4304,6 +4324,12 @@ button.an-code-more:focus-visible{opacity:1;outline:none;
   transparent);border-color:color-mix(in srgb,var(--accent) 55%,
   transparent);color:var(--chrome-ink);}
 .chartpane .cp-tags{font-size:10px;opacity:.7;flex:1 0 100%;}
+.chartpane .cp-mark{padding:3px 0;}
+.cp-markn{flex:1 1 90px;min-width:0;font:12px/1.3 var(--sans);
+  overflow-wrap:anywhere;color:var(--chrome-ink);}
+/* where the picker opens for a bar that was right-clicked */
+.chart-well{position:fixed;width:1px;height:1px;padding:0;border:0;opacity:0;
+  pointer-events:none;}
 /* The chart gallery: a picture of each type over its name, four to a row,
    the same tiles in the pane and under the ribbon's button. The first
    series wears the accent and the rest the chrome's ink, so it reads in
@@ -4510,70 +4536,207 @@ body.light .refp-row:hover,body.light .refp-seg>button:hover{background:#0000000
 .deck.editing .an-item.grpsel .cellparts{display:none!important;}
 /* build animations: staged items hide until revealed, then animate in */
 .an-prebuild{opacity:0!important;pointer-events:none!important;}
-/* Two rules for these keyframes.
+/* ---- Ways in, and ways out ----
+   The keyframes of the effects that 48a-effects.js lists. The script gives
+   an element its `animation` (which one, how long, at what pace) and the
+   numbers it reads, as --fx- variables: how far it comes, the turn it
+   stands at, its own opacity. The class .an-anim-<effect> only marks it. An
+   exit plays the same keyframes backwards, but for the two at the end.
 
-   1. Never the `transform` shorthand. applyCommon writes a rotated item's
-      rotate() into style.transform, and the shorthand would replace it
-      for the animation's duration, so the object would un-rotate, animate
-      and snap back. The individual `translate` and `scale` properties are
-      applied before `transform` in the computed value, so they compose
-      with that rotate().
+   Two rules.
+
+   1. What the object has of its own stays. A turned one has its rotate() in
+      style.transform, so a keyframe moves it by `translate`, `scale` and
+      `rotate`, which add to it, or writes a transform that ends in the
+      object's own (--fx-tf).
 
    2. Never end at a literal opacity. `to{opacity:1}` would fight a.op,
-      which applyCommon also writes inline, and a 40%-opacity object would
-      animate up to full and snap back. An omitted `to` keyframe means
-      "the value this element already has". The same goes for the
-      transform keyframes. */
+      which is inline too, and an object at 40% would come up to full and
+      snap back. An omitted `to` keyframe means "the value this element
+      already has"; one on the way there reads --fx-op. */
+@property --fx-p{syntax:'<percentage>';inherits:false;initial-value:120%;}
+@property --fx-a{syntax:'<angle>';inherits:false;initial-value:360deg;}
+@keyframes anIn-appear{from{opacity:0}}
 @keyframes anIn-fade{from{opacity:0}}
-@keyframes anIn-rise{from{opacity:0;translate:0 22px}}
-@keyframes anIn-zoom{from{opacity:0;scale:.85}}
-.an-anim-fade{animation:anIn-fade .45s ease;}
-.an-anim-rise{animation:anIn-rise .5s cubic-bezier(.2,.7,.2,1);}
-.an-anim-zoom{animation:anIn-zoom .45s ease;}
-/* Three more, by the same two rules. Fly in comes from the left. Page
-   turn is a squash from the left edge, which reads as a page swinging
-   open without a perspective on the layer (a perspective there would
-   change the stacking of every item on it). Typewriter is done in JS
-   (typeInto) and only borrows a caret from here. */
-@keyframes anIn-slide{from{opacity:0;translate:-60px 0}}
-@keyframes anIn-turn{from{opacity:.2;scale:.05 1}}
-.an-anim-slide{animation:anIn-slide .5s cubic-bezier(.2,.7,.2,1);}
-.an-anim-turn{animation:anIn-turn .55s cubic-bezier(.2,.7,.2,1);
-  transform-origin:left center;}
+@keyframes anIn-rise{from{opacity:0;
+  translate:var(--fx-nx,0px) var(--fx-ny,22px)}}
+@keyframes anIn-zoom{from{opacity:0;scale:.4}}
+@keyframes anIn-slide{from{opacity:var(--fx-o,0);
+  translate:var(--fx-dx,-60px) var(--fx-dy,0px)}}
+/* Uncovered: a mask on the element (fxDress gives it the class) whose edge
+   is the only thing a keyframe moves. A mask written in the keyframes would
+   stand still, because a var() there is read once. The mask is larger than
+   the object all round, for its shadow, an arrow's head and a line that has
+   no height, and it hides nothing at the values the two properties rest
+   at. */
+.fx-m-wipe,.fx-m-split,.fx-m-iris,.fx-m-clock{
+  --fx-mg:64px;mask-clip:no-clip;mask-position:center;
+  mask-size:calc(100% + var(--fx-mg)) calc(100% + var(--fx-mg));}
+/* one that lies on a fraction of a pixel: what is drawn again as the mask
+   moves has to reach past its edge, or the edge keeps a sliver of it */
+.an-item:is(.fx-m-wipe,.fx-m-split,.fx-m-iris,.fx-m-clock){
+  outline:2px solid transparent;}
+.an-fl:is(.fx-m-wipe,.fx-m-split,.fx-m-iris,.fx-m-clock){--fx-mg:.5em;}
+/* a list entry's bullet is no part of its box, and a browser draws it under
+   a mask only where the entry has something else to draw that far out */
+.an-part:is(.fx-m-wipe,.fx-m-split,.fx-m-iris,.fx-m-clock){
+  outline:3em solid transparent;}
+.fx-m-wipe{mask-image:linear-gradient(var(--fx-w,90deg),#000 var(--fx-p),
+  transparent calc(var(--fx-p) + 22%));}
+.fx-m-split{mask-image:linear-gradient(var(--fx-w,90deg),
+  transparent calc(50% - var(--fx-p)),#000 calc(62% - var(--fx-p)),
+  #000 calc(38% + var(--fx-p)),transparent calc(50% + var(--fx-p)));}
+.fx-m-iris{mask-image:radial-gradient(circle farthest-corner,
+  #000 calc(var(--fx-p) - 10%),transparent var(--fx-p));}
+.fx-m-clock{mask-image:conic-gradient(var(--fx-ca,#000) var(--fx-a),
+  var(--fx-cb,transparent) calc(var(--fx-a) + 14deg));}
+@keyframes anIn-wipe{from{--fx-p:-22%}to{--fx-p:100%}}
+@keyframes anIn-split{from{--fx-p:0%}to{--fx-p:62%}}
+@keyframes anIn-iris{from{--fx-p:0%}to{--fx-p:112%}}
+@keyframes anIn-clock{from{--fx-a:var(--fx-a0,-14deg)}
+  to{--fx-a:var(--fx-a1,360deg)}}
+/* lively: past where it ends and back, so each keyframe has its own pace */
+@keyframes anIn-pop{
+  0%{opacity:0;scale:0;
+    animation-timing-function:cubic-bezier(.2,.7,.4,1)}
+  20%{opacity:var(--fx-op,1)}
+  52%{scale:1.12;animation-timing-function:ease-in-out}
+  76%{scale:.955;animation-timing-function:ease-in-out}
+  92%{scale:1.015}}
+@keyframes anIn-drop{
+  0%{opacity:var(--fx-o,0);translate:0 var(--fx-dy,-300px);scale:1;
+    animation-timing-function:cubic-bezier(.33,0,.67,.33)}
+  12%{opacity:var(--fx-op,1)}
+  38%{translate:0 0;scale:1;animation-timing-function:ease-out}
+  44%{translate:0 3%;scale:1.05 .92;
+    animation-timing-function:cubic-bezier(.33,.67,.67,1)}
+  60%{translate:0 calc(var(--fx-dy,-300px)*.14);scale:1;
+    animation-timing-function:cubic-bezier(.33,0,.67,.33)}
+  76%{translate:0 0;scale:1;animation-timing-function:ease-out}
+  79%{translate:0 1.5%;scale:1.02 .97;
+    animation-timing-function:cubic-bezier(.33,.67,.67,1)}
+  88%{translate:0 calc(var(--fx-dy,-300px)*.03);scale:1;
+    animation-timing-function:cubic-bezier(.33,0,.67,.33)}
+  97%{translate:0 0;scale:1}}
+@keyframes anIn-spin{from{opacity:0;scale:.1;rotate:var(--fx-r,-200deg)}}
+@keyframes anIn-roll{from{opacity:var(--fx-o,0);
+  translate:var(--fx-dx,-300px) 0;rotate:var(--fx-r,-360deg)}}
+@keyframes anIn-swing{
+  0%{opacity:0;transform:translateY(calc(-1*var(--fx-hy,50%))) rotate(34deg)
+    translateY(var(--fx-hy,50%)) var(--fx-tf,translate(0));
+    animation-timing-function:ease-out}
+  14%{opacity:var(--fx-op,1)}
+  30%{transform:translateY(calc(-1*var(--fx-hy,50%))) rotate(-20deg)
+    translateY(var(--fx-hy,50%)) var(--fx-tf,translate(0));
+    animation-timing-function:ease-in-out}
+  50%{transform:translateY(calc(-1*var(--fx-hy,50%))) rotate(12deg)
+    translateY(var(--fx-hy,50%)) var(--fx-tf,translate(0));
+    animation-timing-function:ease-in-out}
+  68%{transform:translateY(calc(-1*var(--fx-hy,50%))) rotate(-6.5deg)
+    translateY(var(--fx-hy,50%)) var(--fx-tf,translate(0));
+    animation-timing-function:ease-in-out}
+  85%{transform:translateY(calc(-1*var(--fx-hy,50%))) rotate(2.5deg)
+    translateY(var(--fx-hy,50%)) var(--fx-tf,translate(0));
+    animation-timing-function:ease-in-out}
+  100%{transform:translateY(calc(-1*var(--fx-hy,50%))) rotate(0deg)
+    translateY(var(--fx-hy,50%)) var(--fx-tf,translate(0))}}
+@keyframes anIn-flip{
+  0%{opacity:0;transform:perspective(var(--fx-d,900px))
+    rotate3d(var(--fx-ax,0,1,0),-96deg) var(--fx-tf,translate(0));
+    animation-timing-function:cubic-bezier(.2,.6,.4,1)}
+  12%{opacity:var(--fx-op,1)}
+  58%{transform:perspective(var(--fx-d,900px))
+    rotate3d(var(--fx-ax,0,1,0),18deg) var(--fx-tf,translate(0));
+    animation-timing-function:ease-in-out}
+  82%{transform:perspective(var(--fx-d,900px))
+    rotate3d(var(--fx-ax,0,1,0),-6deg) var(--fx-tf,translate(0));
+    animation-timing-function:ease-in-out}
+  100%{transform:perspective(var(--fx-d,900px))
+    rotate3d(var(--fx-ax,0,1,0),0deg) var(--fx-tf,translate(0))}}
+@keyframes anIn-turn{
+  from{opacity:0;transform:perspective(var(--fx-d,900px))
+    translate(calc(-1*var(--fx-ex,50%)),calc(-1*var(--fx-ey,0%)))
+    rotate3d(var(--fx-ax,0,1,0),var(--fx-ta,100deg))
+    translate(var(--fx-ex,50%),var(--fx-ey,0%)) var(--fx-tf,translate(0))}
+  25%{opacity:var(--fx-op,1)}
+  to{transform:perspective(var(--fx-d,900px))
+    translate(calc(-1*var(--fx-ex,50%)),calc(-1*var(--fx-ey,0%)))
+    rotate3d(var(--fx-ax,0,1,0),0deg)
+    translate(var(--fx-ex,50%),var(--fx-ey,0%)) var(--fx-tf,translate(0))}}
+@keyframes anIn-blur{
+  from{opacity:0;scale:1.05;
+    filter:blur(var(--fx-b,18px)) var(--fx-fi,opacity(1))}
+  to{filter:blur(0) var(--fx-fi,opacity(1))}}
+/* a tube that catches: each step holds until the next */
+@keyframes anIn-neon{
+  0%{opacity:0;animation-timing-function:step-end;
+    filter:brightness(1.7) drop-shadow(0 0 .5em var(--sl-accent,#39a9c0))
+      var(--fx-fi,opacity(1))}
+  9%{opacity:calc(var(--fx-op,1)*.75);animation-timing-function:step-end}
+  13%{opacity:calc(var(--fx-op,1)*.06);animation-timing-function:step-end}
+  24%{opacity:var(--fx-op,1);animation-timing-function:step-end}
+  28%{opacity:calc(var(--fx-op,1)*.12);animation-timing-function:step-end}
+  31%{opacity:calc(var(--fx-op,1)*.8);animation-timing-function:step-end}
+  35%{opacity:calc(var(--fx-op,1)*.06);animation-timing-function:step-end}
+  50%{opacity:var(--fx-op,1);animation-timing-function:ease-out;
+    filter:brightness(1.7) drop-shadow(0 0 .5em var(--sl-accent,#39a9c0))
+      var(--fx-fi,opacity(1))}
+  100%{filter:brightness(1) drop-shadow(0 0 0 transparent)
+      var(--fx-fi,opacity(1))}}
+/* the two that go as they never came */
+@keyframes anOut-fall{
+  0%{animation-timing-function:ease-out}
+  14%{translate:0 -4%;rotate:-2deg;
+    animation-timing-function:cubic-bezier(.4,0,.75,.4)}
+  100%{translate:0 var(--fx-dy,500px);rotate:var(--fx-r,12deg)}}
+@keyframes anOut-loose{
+  0%{translate:0 0;transform:translate(calc(-1*var(--fx-hx,50%)),
+    calc(-1*var(--fx-hy,50%))) rotate(0deg)
+    translate(var(--fx-hx,50%),var(--fx-hy,50%)) var(--fx-tf,translate(0));
+    animation-timing-function:cubic-bezier(.45,0,.55,1)}
+  24%{transform:translate(calc(-1*var(--fx-hx,50%)),
+    calc(-1*var(--fx-hy,50%))) rotate(74deg)
+    translate(var(--fx-hx,50%),var(--fx-hy,50%)) var(--fx-tf,translate(0));
+    animation-timing-function:ease-in-out}
+  40%{transform:translate(calc(-1*var(--fx-hx,50%)),
+    calc(-1*var(--fx-hy,50%))) rotate(50deg)
+    translate(var(--fx-hx,50%),var(--fx-hy,50%)) var(--fx-tf,translate(0));
+    animation-timing-function:ease-in-out}
+  54%{translate:0 0;transform:translate(calc(-1*var(--fx-hx,50%)),
+    calc(-1*var(--fx-hy,50%))) rotate(66deg)
+    translate(var(--fx-hx,50%),var(--fx-hy,50%)) var(--fx-tf,translate(0));
+    animation-timing-function:cubic-bezier(.4,0,.75,.4)}
+  100%{translate:0 var(--fx-dy,600px);
+    transform:translate(calc(-1*var(--fx-hx,50%)),
+    calc(-1*var(--fx-hy,50%))) rotate(86deg)
+    translate(var(--fx-hx,50%),var(--fx-hy,50%)) var(--fx-tf,translate(0))}}
+/* What fxKit (48a2-effects-kit.js) draws with: words still to be typed keep
+   their place, a word whose letters change keeps its width, and the line a
+   typewriter types at */
+.fx-later{visibility:hidden;}
+.fx-word{display:inline-block;white-space:pre;}
+.fx-caret{position:relative;}
+.fx-caret::after{content:"";position:absolute;left:1px;top:.1em;
+  width:.08em;height:1em;background:currentColor;}
+.fx-bit{pointer-events:none;}
+/* an effect tried in the editor: the object without what it is held by */
+.an-pv>:is(.an-resize,.an-handle,.an-rotate,.an-rotz,.an-adj,.an-buildno,
+  .an-readno,.an-cellbtn,.cellparts){visibility:hidden;}
 /* Words and letters flow in (17-text-builds.js cascPaint). Each word or
-   letter carries the box's entrance and its own delay; `both` holds it at
-   the from-state through the delay. The same two rules as above apply:
-   no transform shorthand, no literal end opacity. Appear is a step:
-   nothing, then the word. */
+   letter plays the box's entrance after a wait of its own; `both` holds it
+   at the start through the wait. A word is a box, so that it can turn and
+   grow; one whose letters come by themselves holds them in one. */
 .an-fl{animation-fill-mode:both!important;}
-.an-fl-w{display:inline-block;}
-.an-fl-l{position:relative;}
-@keyframes anFl-appear{from{opacity:0}}
-@keyframes anFl-slideW{from{opacity:0;translate:-.6em 0}}
-@keyframes anFl-riseL{from{opacity:0;top:.45em}}
-@keyframes anFl-slideL{from{opacity:0;left:-.5em}}
-.an-fl.an-fl-appear{animation:anFl-appear .03s step-end;}
-.an-fl.an-fl-fade{animation:anIn-fade .45s ease;}
-.an-fl-w.an-fl-rise{animation:anIn-rise .5s cubic-bezier(.2,.7,.2,1);}
-.an-fl-w.an-fl-zoom{animation:anIn-zoom .45s ease;}
-.an-fl-w.an-fl-slide{animation:anFl-slideW .5s cubic-bezier(.2,.7,.2,1);}
-.an-fl-w.an-fl-turn{animation:anIn-turn .55s cubic-bezier(.2,.7,.2,1);
-  transform-origin:left center;}
-.an-fl-l.an-fl-rise{animation:anFl-riseL .5s cubic-bezier(.2,.7,.2,1);}
-.an-fl-l.an-fl-slide{animation:anFl-slideL .5s cubic-bezier(.2,.7,.2,1);}
-.an-fl-l.an-fl-zoom,.an-fl-l.an-fl-turn{animation:anIn-fade .45s ease;}
+.an-fl-w,.an-fl-g,.an-fl-g>.an-fl-l{display:inline-block;}
+.an-fl-g{white-space:nowrap;}
 /* Reduced motion: the words still come one at a time -- when a word is on
    the screen is the author's, as a build's click is -- and only the
    movement goes: each one fades in where it sits */
 @media (prefers-reduced-motion:reduce){
-  .an-fl.an-fl-rise,.an-fl.an-fl-zoom,.an-fl.an-fl-slide,
-  .an-fl.an-fl-turn{animation-name:anIn-fade!important;}
+  .an-fl:not(.story-play *,.an-pv *){animation-name:anIn-fade!important;}
 }
 .anim-gapsay{margin-left:6px;white-space:nowrap;}
 .anim-cascnote{white-space:nowrap;align-self:center;}
-.an-typing .an-tx::after{content:"\258D";opacity:.8;
-  animation:an-caret .7s steps(1) infinite;}
-@keyframes an-caret{50%{opacity:0}}
 /* Highlight, don't hide. The lit piece takes the accent and a little size
    from its left edge; the pieces still to come sit quiet. Left origin so
    a bullet grows away from its dot, not over it. */
@@ -4698,9 +4861,9 @@ body.light .cfg-hlprev{background:#fff;color:var(--ink);}
    everything else moves as it will in the show.
    !important, because motionPaint writes the movement into the element's
    own `animation` and an inline style would otherwise beat this.
-   :not(.an-mo-preview), because the selected item should move when a
-   movement is being previewed on it, which that class marks. */
-body.slide-editing .an-item.sel[class*="an-move-"]:not(.an-mo-preview){
+   Not one that a movement or an effect is being tried on, which those
+   classes mark. */
+body.slide-editing .an-item.sel[class*="an-move-"]:not(.an-mo-preview,.an-pv){
   animation:none!important;}
 /* ---- Text builds: the pieces one box arrives in ----------------------
    `.an-part` is a RENDER-TIME wrapper (17-text-builds.js). It never
@@ -4722,6 +4885,9 @@ body.slide-editing .an-item.sel[class*="an-move-"]:not(.an-mo-preview){
    come, and its marker waits with it. It is a class and not a :has(), so
    typing never asks the style engine. */
 .an-text .an-mk-wait::marker{color:transparent;}
+/* ...or comes when the first of its words flows in (cascDots) */
+.an-text .an-mk-flow::marker{color:var(--fx-mk);}
+@keyframes anMk{from{--fx-mk:transparent}to{--fx-mk:currentcolor}}
 /* one badge per piece; it borrows .an-buildno wholesale, including the CSS
    gate that shows it only while the Timeline pane is open */
 .an-partno{top:-8px;left:-10px;z-index:6;}
@@ -4738,15 +4904,13 @@ body.slide-editing .an-item.sel[class*="an-move-"]:not(.an-mo-preview){
    and releases it on the click, so the deck reveals in the same steps. */
 /* ...but a press that plays motion plays the motion in full */
 @media (prefers-reduced-motion:reduce){
-  :is(.an-anim-fade,.an-anim-rise,.an-anim-zoom,.an-anim-slide,.an-anim-turn,
-  [class*="an-move-"]):not(.an-pv,.an-mo-preview,.story-play *,#anr-pv *){
-  animation:none!important;}
+  :is([class*="an-anim-"],[class*="an-move-"]):not(.an-pv,.an-mo-preview,
+    .story-play *,#anr-pv *){animation:none!important;}
 }
-/* Each entrance-and-movement pair would need its own rule, because two
-   classes cannot compose one `animation` property. motionPaint instead
-   writes both layers into the element's own `animation`: entrance first,
-   and the movement delayed to where it ends. The reduced-motion guards
-   above still win, because !important beats an inline style. */
+/* An entrance and a movement are two layers of the element's one
+   `animation`, which motionPaint writes: entrance first, and the movement
+   delayed to where it ends. The reduced-motion guards above still win,
+   because !important beats an inline style. */
 /* The build-order badge shown in the editor, and only while the Timeline
    pane is open.
    Gated in CSS, not in the renderer. Seven places close #animpane and
@@ -4767,6 +4931,8 @@ body.slide-editing .an-item.sel[class*="an-move-"]:not(.an-mo-preview){
   font-family:var(--mono);font-size:10px;font-weight:700;display:none;
   align-items:center;justify-content:center;padding:0 3px;pointer-events:none;
   white-space:nowrap;}
+/* clear of the corner handle that a selected object has there */
+.an-item:is(.sel,.grpsel)>.an-buildno{top:-32px;}
 .deck-stagewrap:has(>#animpane:not([hidden])) .an-buildno{display:flex;}
 /* the point an arrow's badges hang from: a span inside its SVG stroke
    would never be drawn */
@@ -6308,8 +6474,10 @@ body.light .std-chip{background:var(--surface-hover);border-color:var(--line);
 .annot-layer{position:absolute;inset:0;z-index:6;pointer-events:none;}
 /* The layer does not clip while editing, so an item nudged past the page
    edge stays visible and draggable; the stage grows scrollbars to reach
-   it. Playback and every export clip to the page. */
+   it. Playback and every export clip to the page: what flies in or falls
+   off is not seen in the bands beside it. */
 .annot-layer.an-spill{overflow:visible;}
+.deck:not(.editing) .deck-stage :is(.annot-layer,.slide-mast){overflow:clip;}
 .deck.editing .annot-layer{pointer-events:auto;cursor:crosshair;}
 /* A placed card is not a document. Its markdown, tables and code are
    never edited in place, so nothing is lost by making them unselectable,
@@ -6938,7 +7106,14 @@ body:not(.light) .deck.editing .deck-stage .slide.page-light{
   padding:9px 16px;font-size:13px;display:flex;gap:12px;
   align-items:center;box-shadow:0 6px 24px #00000055;}
 .pickbar[hidden]{display:none;}
-.pickbar .dbtn{border-color:#ffffff55;color:var(--on-accent-deep);}
+.pickbar .dbtn{border-color:#ffffff55;color:var(--on-accent-deep);
+  background:var(--cyan-deep);}
+.pickbar .dbtn:hover{border-color:var(--on-accent-deep);
+  background:color-mix(in srgb,var(--cyan-deep) 87%,var(--on-accent-deep));}
+.pickbar .dbtn.primary{background:var(--on-accent-deep);
+  border-color:var(--on-accent-deep);color:var(--cyan-deep);}
+.pickbar .dbtn.primary:hover{background:color-mix(in srgb,
+  var(--on-accent-deep) 88%,var(--cyan-deep));}
 body.picking .card{cursor:copy;}
 body.picking .card:hover{outline:2px solid #fff;outline-offset:2px;}
 /* the armed-match bar is a sibling of .deck, like the pickbar and every
@@ -7002,34 +7177,225 @@ body.picking .card:hover{outline:2px solid #fff;outline-offset:2px;}
 .cfg-chip .mop-ico{width:24px;height:15px;}
 .cfg-chip:disabled{opacity:.45;cursor:default;}
 .mop-sel select{max-width:112px;}
-/* Code animation's pane (48g-code-motion.js): the examples, then the code */
+/* ---- The Moves pane (48g3-moves-pane.js) ----
+   The moves to pick from, three to a row, each a small slide in the slide's
+   own colours; then the one that was picked. Wider while its code is open. */
 .selpane#cdmpane{width:max(var(--pane-w),340px);}
+.selpane#cdmpane.code{width:max(var(--pane-w),min(590px,46vw));}
 #cdmpane-body>*{flex:none;}
-.cdm-eg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;}
-.cdm-eg .cfg-chip{justify-content:center;min-width:0;}
+#cdmpane-body>[hidden]{display:none;}
+.cdm-eg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
 .cdm-h{font:600 12.5px var(--sans);color:var(--chrome-ink);}
-.cdm-lang{display:flex;gap:4px;}
-.chs-row{flex-wrap:wrap;}
-.chs-how{display:flex;flex-direction:column;gap:6px;}
-.chs-how>.cp-row:first-child{margin-top:6px;}
-/* the Steps pane (47h): a line of LaTeX to a step, or a shape */
-.selpane#stppane{width:max(var(--pane-w),300px);}
-#stppane-body>*{flex:none;}
-.chartpane .stp-lines{flex-direction:column;align-items:stretch;gap:5px;
-  margin-bottom:5px;}
-.stp-line{display:flex;gap:6px;align-items:flex-start;}
-.chartpane .stp-line>.cp-btn{flex:none;min-width:26px;height:28px;}
-.stp-tex{flex:1;min-width:0;min-height:28px;box-sizing:border-box;
-  padding:5px 8px;resize:none;overflow:hidden;
-  font:12.5px/17px var(--mono);}
-/* over the borders a field has of itself, in either theme. A line that is not
-   LaTeX yet shows it while it is typed in */
+#cdmpane-body>.cdm-h:not(:first-child){margin-top:6px;}
+.cdm-lang{display:flex;flex-wrap:wrap;gap:4px;}
+.mv-tile{display:flex;flex-direction:column;min-width:0;padding:0;
+  overflow:hidden;border:1px solid var(--chrome-line);border-radius:7px;
+  background:var(--chrome-0);color:var(--chrome-ink);cursor:pointer;
+  text-align:left;}
+.mv-tile canvas{display:block;width:100%;aspect-ratio:16/9;
+  background:var(--mv-page,transparent);}
+.mv-name{padding:4px 7px 5px;font:12px/1.25 var(--sans);}
+.mv-tile:hover,.mv-tile:focus-visible{border-color:var(--cyan);outline:none;}
+.mv-tile.on{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan);}
+.mv-tile:disabled{opacity:.42;cursor:default;border-color:var(--chrome-line);}
+/* ---- The steps of an object (47n-steps-box.js) ----
+   At the top of the Chart pane, and all there is of the Steps pane. The
+   pane is wider while the code is open. */
+.selpane#stppane{width:max(var(--pane-w),340px);}
+.selpane#stppane.code,.selpane#chartpane.code{
+  width:max(var(--pane-w),min(590px,46vw));}
+.fpn-code .scr-ed{font-size:12px;}
+#stppane-body{padding:10px 12px 14px;}
+.chs-box{display:flex;flex-direction:column;gap:9px;}
+.chs-box>*{flex:none;}
+.chs-box [hidden]{display:none;}
+.chs-bar{display:flex;align-items:center;justify-content:space-between;
+  gap:6px;font:12.5px var(--sans);color:var(--chrome-ink);}
+.chs-bar b{font-weight:600;}
+.chs-box>.cdm-h{margin-top:5px;}
+.chs-long{font:12px var(--sans);color:var(--chrome-ink-2);}
+.chs-stale{display:flex;flex-direction:column;align-items:flex-start;gap:6px;}
+/* a small slide with one object on it (picMake), as large as makes the
+   object fill the box */
+.pic{position:relative;display:block;overflow:hidden;
+  background:var(--fpk-page,var(--chrome-0));}
+.pic>.slide.slide-blank.pic-page{position:absolute;flex:none;display:block;
+  max-height:none;aspect-ratio:auto;margin:0;border:0;border-radius:0;
+  box-shadow:none;background:none;animation:none;pointer-events:none;}
+.pic *{pointer-events:none!important;}
+.pic-off{position:fixed;left:-9999px;top:0;width:1200px;height:900px;
+  visibility:hidden;}
+.chs-cards{display:grid;gap:7px;
+  grid-template-columns:repeat(auto-fill,minmax(92px,1fr));}
+.chs-card{display:flex;flex-direction:column;min-width:0;padding:0;
+  overflow:hidden;border:1px solid var(--chrome-line);border-radius:7px;
+  background:var(--chrome-0);color:var(--chrome-ink);text-align:left;
+  cursor:pointer;}
+.chs-card .pic{aspect-ratio:16/10;}
+.chs-cap{display:flex;gap:6px;padding:3px 7px 5px;font:12px/1.3 var(--sans);
+  white-space:nowrap;overflow:hidden;}
+.chs-cap b{font-weight:600;}
+.chs-cap span{color:var(--chrome-ink-2);overflow:hidden;
+  text-overflow:ellipsis;}
+.chs-card.off .pic{opacity:.5;}
+.chs-card:hover,.chs-card:focus-visible{border-color:var(--cyan);
+  outline:none;}
+.chs-card.on{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan);}
+.chs-more{border-style:dashed;background:none;}
+.chs-more .pic{display:flex;align-items:center;justify-content:center;
+  background:none;}
+.chs-more .bic{width:18px;height:18px;}
+.chs-more .chs-cap{color:var(--chrome-ink-2);}
+/* the one that is lit */
+.chs-one{display:flex;flex-direction:column;gap:8px;padding:10px;
+  border:1px solid var(--chrome-line);border-radius:8px;}
+.chs-now{display:flex;flex-wrap:wrap;gap:2px 8px;font:12.5px/1.4 var(--sans);
+  color:var(--chrome-ink-2);overflow-wrap:anywhere;}
+.chs-now b{font-weight:600;color:var(--chrome-ink);}
+.chs-box .chs-acts{display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(98px,1fr));}
+/* an equation's lines (47h): its number, and what it looks like or, for the
+   one on the slide, its LaTeX */
+.stp-lines{display:flex;flex-direction:column;gap:5px;}
+.stp-line{display:flex;gap:7px;align-items:stretch;}
+.stp-no{flex:none;display:flex;flex-direction:column;justify-content:center;
+  width:66px;min-height:34px;padding:2px 6px;border-radius:7px;
+  border:1px solid var(--chrome-line);background:var(--chrome-0);
+  color:var(--chrome-ink);font:11.5px/1.25 var(--sans);text-align:left;
+  cursor:pointer;}
+.stp-no b{font-weight:600;font-size:12px;}
+.stp-no span{color:var(--chrome-ink-2);}
+.stp-no:hover,.stp-no:focus-visible{border-color:var(--cyan);outline:none;}
+.stp-no.on{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan);}
+.stp-cell{position:relative;flex:1;min-width:0;display:flex;
+  flex-direction:column;justify-content:center;}
+.stp-tx{box-sizing:border-box;min-height:34px;padding:6px 9px;
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;border-radius:7px;
+  border:1px solid transparent;color:var(--chrome-ink);
+  font:14px/1.5 var(--sans);white-space:nowrap;cursor:text;}
+.stp-tx:hover{border-color:var(--chrome-line);}
+.stp-cell>.stp-tex{box-sizing:border-box;width:100%;min-height:34px;margin:0;
+  padding:7px 9px;resize:none;overflow:hidden;
+  font:12.5px/18px var(--mono);}
+/* (there for the keyboard to reach, whichever is seen) */
+.stp-line:not(.on,.bad,:focus-within) .stp-tex{position:absolute;inset:0;
+  opacity:0;pointer-events:none;}
+.stp-line:is(.on,.bad,:focus-within) .stp-tx{position:absolute;
+  visibility:hidden;}
+.stp-bad{padding:3px 2px 1px;font:12px/1.4 var(--sans);color:var(--danger);}
+/* over the borders a field has of itself, in either theme */
 #stppane .stp-tex:focus{border-color:var(--cyan);}
 #stppane .stp-tex[aria-invalid="true"]{border-color:var(--danger);}
-.chartpane .stp-shp{display:inline-flex;align-items:center;gap:5px;}
-.stp-shp .sh-ico{width:15px;height:15px;}
+.stp-add{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;
+  margin-left:73px;padding:6px 11px;border:1px dashed var(--chrome-line);
+  border-radius:7px;background:none;color:var(--chrome-ink-2);
+  font:12.5px var(--sans);cursor:pointer;}
+.stp-add:hover,.stp-add:focus-visible{border-color:var(--cyan);
+  color:var(--chrome-ink);outline:none;}
 .cdm-ref{margin:0;font-size:12px;line-height:1.5;color:var(--chrome-ink-2);}
 .cdm-ref code{font:11.5px var(--mono);color:var(--chrome-ink);}
+/* ---- An animated drawing's pane (48o-film-pane.js) ----
+   Wider while its code is open. A row is a name and its control (48k). */
+.selpane#flmpane{width:max(var(--pane-w),340px);}
+.selpane#flmpane.code{width:max(var(--pane-w),min(590px,46vw));}
+#flmpane-body>*{flex:none;}
+#flmpane-body>.scr-note+.dbtn{align-self:flex-start;}
+.fpn-top{display:flex;align-items:center;gap:8px;}
+.fpn-name{flex:1;min-width:0;font:600 13.5px/1.35 var(--sans);
+  color:var(--chrome-ink);overflow-wrap:anywhere;}
+.fpn-top .dbtn{flex:none;}
+.fpn-play{display:flex;align-items:center;gap:8px;}
+.fpn-go{flex:none;min-width:82px;justify-content:center;}
+.fpn-time{flex:1;min-width:0;accent-color:var(--cyan);cursor:pointer;}
+.fpn-secs{flex:none;min-width:74px;text-align:right;
+  font:12px var(--sans);font-variant-numeric:tabular-nums;
+  color:var(--chrome-ink-2);}
+#flmpane-body>.fpn-play+.dbtn{align-self:flex-start;}
+.kn-rows{display:flex;flex-direction:column;gap:7px;}
+.kn-rows[hidden]{display:none;}
+.kn-row{display:flex;align-items:center;gap:8px;min-height:28px;
+  font:12.5px/1.3 var(--sans);color:var(--chrome-ink);}
+.kn-lab{flex:0 0 36%;min-width:0;overflow-wrap:anywhere;}
+.kn-range{flex:1;min-width:0;accent-color:var(--cyan);cursor:pointer;}
+.kn-tick{width:16px;height:16px;margin:0;accent-color:var(--cyan);
+  cursor:pointer;}
+.kn-num,.kn-text,.kn-sel{box-sizing:border-box;height:28px;padding:3px 7px;
+  border-radius:6px;border:1px solid var(--chrome-line);
+  background:var(--chrome-0);color:var(--chrome-ink);
+  font:12.5px var(--sans);}
+.kn-num{flex:none;width:64px;}
+.kn-text,.kn-sel{flex:1;min-width:0;}
+.kn-num:focus,.kn-text:focus,.kn-sel:focus{outline:none;
+  border-color:var(--cyan);}
+.kn-color{flex:none;box-sizing:border-box;width:38px;height:28px;padding:2px;
+  border-radius:6px;border:1px solid var(--chrome-line);
+  background:var(--chrome-0);cursor:pointer;}
+.fpn-bad{margin:0;font-size:12.5px;line-height:1.45;color:var(--danger);
+  white-space:pre-wrap;}
+.fpn-bad.busy{color:var(--chrome-ink-2);}
+.fpn-shape{display:flex;flex-direction:column;gap:6px;align-items:flex-start;}
+.fpn-shape[hidden],.fpn-code[hidden],.fpn-bad[hidden]{display:none;}
+/* its code, folded away under a line of its own */
+.fpn-fold{display:flex;align-items:center;gap:7px;width:100%;margin-top:4px;
+  padding:9px 2px 7px;border:0;border-top:1px solid var(--chrome-line);
+  background:none;color:var(--chrome-ink);font:600 12.5px var(--sans);
+  text-align:left;cursor:pointer;}
+.fpn-fold:hover{color:var(--cyan);}
+.fpn-chev{width:7px;height:7px;flex:none;margin:0 3px;
+  border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;
+  transform:rotate(-45deg);transition:transform .15s;}
+.fpn-fold[aria-expanded="true"] .fpn-chev{transform:rotate(45deg);}
+.fpn-code{display:flex;flex-direction:column;gap:8px;}
+.fpn-code .scr-acts{align-items:center;}
+.fpn-words>summary{cursor:pointer;padding:4px 2px;
+  font:600 12.5px var(--sans);color:var(--chrome-ink);}
+.fpn-ref{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;
+  margin-top:8px;font-size:12px;line-height:1.4;color:var(--chrome-ink-2);}
+.fpn-ref>span{padding:0 2px 7px;}
+.fpn-word{justify-self:start;max-width:100%;border:0;padding:3px 6px;
+  margin-left:-4px;border-radius:5px;background:none;text-align:left;
+  color:var(--chrome-ink);font:12px var(--mono);overflow-wrap:anywhere;
+  cursor:pointer;}
+.fpn-word:hover,.fpn-word:focus-visible{outline:none;
+  background:color-mix(in srgb,var(--cyan) 18%,transparent);}
+/* ---- The drawings to pick from (48n-film-pick.js) ----
+   Every tile is the slide's own colour, so what is seen is what comes. */
+.aa-box.fpk-box{width:min(1120px,96vw);height:min(860px,90vh);
+  max-height:90vh;}
+.fpk-find{width:min(220px,40vw);box-sizing:border-box;height:30px;
+  padding:4px 10px;border-radius:7px;border:1px solid var(--chrome-line);
+  background:var(--chrome-0);color:var(--chrome-ink);font:13px var(--sans);}
+.fpk-find:focus{outline:none;border-color:var(--cyan);}
+.fpk-kinds{display:flex;flex-wrap:wrap;gap:5px;}
+.fpk-kinds .cfg-chip{padding:5px 11px;font-size:12.5px;}
+.fpk-list{flex:1;min-height:0;overflow-y:auto;padding:2px 6px 8px 2px;}
+.fpk-h{margin:16px 2px 8px;font:600 13.5px var(--sans);
+  color:var(--chrome-ink);}
+.fpk-list>.scr-note:first-child+.fpk-h{margin-top:6px;}
+.fpk-h[hidden],.fpk-grid[hidden]{display:none;}
+.fpk-grid{display:grid;gap:14px 12px;
+  grid-template-columns:repeat(auto-fill,minmax(196px,1fr));}
+.fpk-tile{display:flex;flex-direction:column;gap:2px;min-width:0;padding:0 0 4px;
+  border:0;background:none;color:var(--chrome-ink);text-align:left;
+  font:12px/1.4 var(--sans);cursor:pointer;border-radius:8px;}
+.fpk-tile[hidden]{display:none;}
+.fpk-pv{display:flex;align-items:center;justify-content:center;
+  aspect-ratio:16/10;margin-bottom:5px;padding:6px;box-sizing:border-box;
+  overflow:hidden;border-radius:8px;border:1px solid var(--chrome-line);
+  background:var(--fpk-page,var(--chrome-0));}
+.fpk-tile:hover .fpk-pv{border-color:var(--cyan);}
+.fpk-tile:focus-visible{outline:none;}
+.fpk-tile:focus-visible .fpk-pv,.fpk-tile:is(.busy,.on) .fpk-pv{
+  border-color:var(--cyan);box-shadow:0 0 0 2px var(--cyan);}
+#wpk-dlg .fpk-box.few{height:auto;}
+.wpk-note{margin:-4px 2px 9px;}
+.wpk-more{margin:16px 2px 4px;}
+.fpk-name{padding:0 2px;font:600 13px/1.35 var(--sans);}
+.fpk-say{padding:0 2px;color:var(--chrome-ink-2);}
+.fpk-foot{font-size:12.5px;color:var(--chrome-ink-2);}
+@media (max-width:640px){
+  .fpk-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
 #anim-mop-rep{max-width:88px;}
 .matchbar .dc-menu{max-height:min(64vh,460px);overflow-y:auto;
   min-width:230px;right:0;left:auto;}
@@ -7276,10 +7642,10 @@ body.light .mp-menu .find-ck:hover{background:var(--surface-hover);}
 #rbn-shelf-body>.rbn-row:has(>#trans-frame){flex-wrap:wrap;row-gap:4px;
   padding:2px 0;}
 /* ...and Duration is the box it is in a row of its own */
-.edit-tools #trans-opts>.rbn-cell.rbn-seg{height:var(--rbn-btn-h);
+.edit-tools :is(#trans-opts,#fx-opts)>.rbn-cell.rbn-seg{height:var(--rbn-btn-h);
   box-sizing:border-box;align-self:center;gap:0;background:var(--rbn-btn);
   border:1px solid var(--rbn-btn-bd);border-radius:6px;overflow:hidden;}
-body.th-colorful .edit-tools #trans-opts>.rbn-cell.rbn-seg{
+body.th-colorful .edit-tools :is(#trans-opts,#fx-opts)>.rbn-cell.rbn-seg{
   border-color:color-mix(in srgb,var(--accent) 30%,transparent);
   background:color-mix(in srgb,var(--accent) 7%,transparent);}
 /* Slide timing's two boxes, and Run by itself's menu */
@@ -8483,7 +8849,7 @@ body.light .ask-rows .ask-date{color-scheme:light;}
 .ask-row-bad{color:var(--danger);}
 .ask-dlg.ask-form .ask-box{width:min(520px,94vw);}
 /* a yes/no or a notice keeps the paragraph breaks and bullets of what it
-   is asking about ("this will not come across: • …") */
+   is asking about ("not everything comes across as it is: • …") */
 .ask-dlg.ask-yes .aa-what{white-space:pre-line;}
 /* a long address or path with no spaces breaks inside the box rather
    than running out of it */
@@ -8667,6 +9033,8 @@ body.light .np-notes,body.light .np-goal{background:var(--paper-2);
 .an-p{padding-bottom:var(--an-paft,0px);}
 .an-p[data-list]+.an-p[data-list]{margin-top:var(--an-pspace,.18em);}
 .an-p+.an-p[data-list]{margin-top:max(.18em,var(--an-pspace,0px));}
+/* (a line that says no room after, over one that says no room before) */
+.an-p[data-list][data-sa="0"]:has(+ .an-p[data-sb="0"]){margin-bottom:0;}
 .an-tx br{content:"";display:block;margin-top:var(--an-pspace,0);}
 /* a box whose gap between paragraphs was set (a.pspace, none included), as
    a .pptx's is, has that gap and no list margins */
@@ -8930,6 +9298,10 @@ body.light .np-ftitle,body.light .np-ntitle{color:var(--ink);}
 /* the slide, played over itself (storyPlay) */
 .story-play{position:absolute;z-index:58;overflow:hidden;cursor:pointer;
   box-shadow:0 0 0 2px var(--accent,var(--cyan));}
+.story-saying{position:absolute;z-index:58;display:flex;align-items:center;
+  gap:5px;padding:2px 7px;border-radius:4px;background:var(--chrome-1);
+  color:var(--chrome-ink-2);font:12px var(--sans);white-space:nowrap;
+  pointer-events:none;}
 /* a slide's transition, seen in the editor */
 .trans-pv *{pointer-events:none!important;}
 .trans-pv .slide{border:0!important;border-radius:0!important;
@@ -9213,7 +9585,6 @@ body.light .sv-rail{border-top-color:#0000001f;}
    later) can put the editor's ring back on a page after buildPrintRoot
    has stripped it, so no page ever draws one */
 .print-page .sel{outline:none!important;}
-.an-scrollin{animation-fill-mode:backwards!important;}
 /* the eraser's pointer, over the slide while it is up */
 .deck.pen-erasing .annot-layer{cursor:cell;}
 /* ---- The talk's tools ----
@@ -9242,11 +9613,17 @@ body.jv-lens .deck-stage{cursor:crosshair;}
    mousedown handler (gatekeeper for selection, marquee, resize, rotate,
    group entry and eight tools) never learns about it. */
 .crop-lasso{position:absolute;inset:0;z-index:40;cursor:crosshair;
-  background:#0006;touch-action:none;}
+  touch-action:none;}
+.cl-sheet{position:absolute;left:0;top:0;width:100%;height:100%;
+  background:#0006;}
 .cl-ink{position:absolute;inset:0;width:100%;height:100%;
   pointer-events:none;overflow:visible;}
 .cl-poly{fill:#ffffff1f;stroke:var(--amber,#f0a848);stroke-width:.5;
   vector-effect:non-scaling-stroke;stroke-dasharray:3 2;}
+/* an outline drawn again is drawn over the whole picture */
+.an-item.an-outlining>.an-imgel,.an-item.an-outlining>.an-imgwin,
+.an-item.an-outlining .cardbody{clip-path:none!important;
+  -webkit-clip-path:none!important;}
 .cl-hint{position:absolute;left:50%;top:8px;transform:translateX(-50%);
   background:var(--chrome-2,#16273a);color:var(--chrome-ink);font-size:11px;
   padding:4px 9px;border-radius:6px;white-space:nowrap;
@@ -9692,8 +10069,10 @@ body.light .dc-mi.dc-mi-warn:not([aria-pressed="true"]){color:var(--danger,#ff6b
    always render at the slide's top-left. An unpositioned element also
    stacks below the arrow hit-layer (an absolute <svg> covering the whole
    canvas), so the chart could not be clicked, selected, or given its
-   right-click menu (Edit data, chart type, series build). */
-.an-chart{position:absolute;overflow:hidden;}
+   right-click menu (Edit data, chart type, series build). The svg cuts
+   off what runs past it by itself: the box must not, or its handles and
+   the number of its click would be cut in half. */
+.an-chart{position:absolute;}
 .an-chartsvg{width:100%;height:100%;display:block;
   font-family:var(--tk-font,var(--sans,system-ui));}
 /* An equation or a shape turning into another (47g). The object is there
@@ -9881,16 +10260,6 @@ body.light .sh-menu.lay-ideas{background:var(--chrome-2);}
 .strip-frame>.fx-strip.page-strip,
 .strip-frame>.fx-strip.trans-strip{
   width:calc(3 * var(--rbn-tile-w) + 2 * var(--rbn-tile-gap) + 8px);}
-/* The text-step mode has three choices (including Highlight only) and
-   would be held to a two-tile width, so on the Timing shelf the third
-   would run under whatever came next (the Words flow in section). It
-   takes the four-tile width, which also covers the four ways to be the
-   point. */
-.strip-frame>#anim-focus-strip.trans-strip{
-  width:calc(4 * var(--rbn-tile-w) + 3 * var(--rbn-tile-gap) + 8px);}
-/* the group caption wears the click, like a folded door's readout */
-.rbn-focus .rbn-lab .rbn-foldval{display:inline;margin-left:4px;
-  font-size:10px;color:var(--chrome-ink-3);max-width:none;}
 .strip-nav{flex:none;width:18px;display:flex;flex-direction:column;
   border-left:1px solid #ffffff24;background:#ffffff0a;}
 .strip-nav>button{flex:1 1 0;min-height:0;padding:0;border:0;
@@ -9934,6 +10303,110 @@ body.light .strip-nav{border-left-color:var(--line);
 #tx-strip-all .fx-strip>*{flex:1 0 auto;}
 body.light .sh-menu.strip-all{background:var(--chrome-2);
   border-color:var(--line);}
+/* the direction and the duration beside the effects, one over the other */
+.edit-tools #fx-opts{flex-direction:column;align-items:stretch;
+  justify-content:center;gap:4px;padding-left:6px;}
+.edit-tools #fx-opts[hidden]{display:none;}
+.edit-tools #fx-opts #fx-dir{width:100%;}
+/* ---- Every effect, in one pop-up ----
+   Tiles by group (48a3-effects-pick.js), which way and how long under them.
+   Seven tiles to a line, so that the last two groups fill one between
+   them. */
+.sh-menu.fxp{position:fixed;display:flex;flex-direction:column;gap:8px;
+  width:min(548px,calc(100vw - 16px));padding:10px 12px;box-sizing:border-box;
+  font-family:var(--sans);}
+.sh-menu.fxp[hidden]{display:none;}
+.fxp-h{display:flex;align-items:center;gap:10px;font-size:13px;
+  color:var(--chrome-ink);}
+.fxp-who{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;color:var(--chrome-ink-2);font-size:12px;}
+.sh-menu.fxp .dbtn{width:auto;margin:0;}
+.fxp-when,.fxp-foot{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.fxp-when .fp-tiesel{flex:1;min-width:0;max-width:none;}
+.fxp-list{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));
+  gap:8px 4px;}
+.fxp-g{grid-column:1/-1;}
+.fxp-g[hidden]{display:none;}
+.fxp-g:nth-child(4):not(:has(+.fxp-g[hidden])){grid-column:span 4;}
+.fxp-g:nth-child(5){grid-column:span 3;}
+.fxp-gh{font-size:11.5px;color:var(--chrome-ink-2);margin:0 0 3px;}
+.fxp-row{display:grid;gap:4px;grid-template-columns:repeat(7,minmax(0,1fr));}
+.fxp-g:nth-child(4):not(:has(+.fxp-g[hidden]))>.fxp-row{
+  grid-template-columns:repeat(4,minmax(0,1fr));}
+.fxp-g:nth-child(5)>.fxp-row{grid-template-columns:repeat(3,minmax(0,1fr));}
+.fxp .fx-tile{position:relative;width:auto;min-width:0;height:56px;
+  padding:4px 2px;gap:3px;font-size:11px;line-height:1.1;}
+.fxp .fx-tile[hidden]{display:none;}
+.fxp .fx-tile .bic{width:22px;height:22px;}
+.fxp-k{position:absolute;top:2px;right:4px;font:600 10px var(--sans);
+  opacity:.7;}
+/* a line that is always there, so the tiles never move under the pointer */
+.fxp-say{min-height:17px;font-size:12px;line-height:17px;
+  color:var(--chrome-ink-2);}
+.fxp-foot{min-height:38px;box-sizing:border-box;border-top:1px solid var(--chrome-line,#ffffff1c);
+  padding-top:8px;}
+.fxp-foot>.dbtn{margin-left:auto!important;}
+.fxp-hint{font-size:12px;color:var(--chrome-ink-2);}
+.fxp-hint[hidden]{display:none;}
+.fxp-num,.fxp-dir{display:inline-flex;align-items:center;gap:6px;
+  font-size:12px;color:var(--chrome-ink-2);}
+.fxp-num[hidden],.fxp-dir[hidden]{display:none;}
+.fxp-num .fmt-num{width:58px;}
+
+/* ---- Point out ----
+   The effect chooser's pop-up with a line over the tiles, what is pointed
+   out, and what is on it already under them. In a low window the tiles are
+   what scrolls. */
+.fxp.pto .fxp-list{flex:0 1 auto;min-height:0;overflow-y:auto;
+  overscroll-behavior:contain;padding:5px;margin:-5px;}
+/* there are more above, or below */
+.pto .fxp-list.more-a{-webkit-mask-image:linear-gradient(transparent,#000 26px);
+  mask-image:linear-gradient(transparent,#000 26px);}
+.pto .fxp-list.more-b{
+  -webkit-mask-image:linear-gradient(#000 calc(100% - 34px),transparent);
+  mask-image:linear-gradient(#000 calc(100% - 34px),transparent);}
+.pto .fxp-list.more-a.more-b{-webkit-mask-image:linear-gradient(transparent,
+  #000 26px,#000 calc(100% - 34px),transparent);
+  mask-image:linear-gradient(transparent,#000 26px,#000 calc(100% - 34px),
+  transparent);}
+@media (max-height:800px){
+  .sh-menu.fxp.pto{gap:6px;}
+  .pto .fxp-list{row-gap:5px;}
+  .fxp.pto .fx-tile{height:43px;gap:1px;padding:2px;}
+  .fxp.pto .fx-tile .bic{width:18px;height:18px;}
+  .pto .fx-tile .pto-pic{width:38px;height:19px;}
+}
+/* its tile is as wide with a value line as without */
+.deck:not(.erc-tight) #anim-point{min-width:70px;}
+#anim-point>span:first-of-type{white-space:nowrap;}
+.fxp.pto>:not(.fxp-list){flex:none;}
+.pto .cfg-chips{margin:0;}
+.pto .cfg-chips[hidden]{display:none;}
+.pto .cfg-chip{font-size:12px;padding:4px 9px;max-width:100%;}
+.pto-pic{width:44px;height:22px;flex:none;}
+.pto-pic rect{fill:currentColor;opacity:.3;}
+.pto-pic path{fill:none;stroke-linecap:round;stroke-linejoin:round;}
+.cfg-chip .pto-pic{width:28px;height:14px;}
+.pto-foot{display:flex;flex-direction:column;gap:8px;padding-top:8px;
+  border-top:1px solid var(--chrome-line,#ffffff1c);}
+.pto-foot[hidden]{display:none;}
+.pto-set{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;}
+.pto-set[hidden]{display:none;}
+.pto-set .fp-tiesel{max-width:210px;}
+.pto-col .qk-sw{margin:0;}
+.pto-acts{display:inline-flex;gap:6px;margin-left:auto;}
+.pto-ghost{pointer-events:none;}
+.pto-away{visibility:hidden;}
+/* the words, cells or part it is about, and what a part is picked out of */
+.pto-it,.pto-edge{position:absolute;inset:0;pointer-events:none;}
+.pto-it{z-index:7;}
+.pto-it[hidden]{display:none;}
+.pto-it>span,.pto-edge>span{position:absolute;box-sizing:border-box;
+  border-radius:2px;}
+.pto-it>span{background:color-mix(in srgb,var(--accent) 24%,transparent);
+  outline:1.5px solid var(--accent);}
+.pto-edge>span{outline:1.5px dashed var(--accent);outline-offset:3px;}
+.mop-over.pto-over{cursor:pointer;}
 
 /* ---- New slide as a tile, and All images full screen ----
    The New slide button is a tall tile at the left of its strip, the shape
@@ -10298,42 +10771,60 @@ body.light .dg-num input{background:var(--input-bg);
 /* ---- Leaving is an effect, not a cut ----
    The stop an object goes on keeps the element so the exit can play; from
    then on it is invisible and untouchable, and every later stop drops it
-   for real. */
-@keyframes an-out{from{opacity:1;}to{opacity:0;}}
-.an-anim-out{animation:an-out .28s ease forwards;pointer-events:none;}
+   for real. It fades, unless it was given a way out of its own (48a-
+   effects.js fxOut), which is in the element's own style, or is fxKit's
+   (.an-out-js). */
+.an-anim-out{animation:anIn-fade .3s ease reverse forwards;
+  pointer-events:none;}
+.an-anim-out.an-out-js{animation:none;}
 /* ---- Focus, on its click ----
-   spot: every other item on the layer softens; the stage zooms about the
-   item and slides it to the middle (the transition is on the stage, which
-   survives a re-render, so the zoom back moves too). A lens is a scaled
-   clone floated over the page. */
-.deck:not(.editing) .annot-layer .an-item{
-  transition:filter .35s ease,opacity .35s ease;}
-/* Never on a hidden item. Every render builds the items fresh and the
-   reveal pass adds .an-prebuild a moment later, so with the transition on
-   every item each not-yet-arrived object would flash at full opacity on
-   every click and fade out over 350ms. An element whose after-change
-   style carries no transition starts none. */
-.deck:not(.editing) .annot-layer .an-item.an-prebuild{transition:none;}
-.annot-layer.an-spotlit .an-item:not(.an-spot):not(.an-lens){
-  filter:blur(3px);opacity:.45;}
-/* the visible arrow stroke is not an .an-item (the fat hit path under it
-   is), so "Blur the rest" would leave every arrow sharp */
-.annot-layer.an-spotlit .an-arrow-line:not(.an-spot){
-  filter:blur(3px);opacity:.45;}
-.annot-layer.an-spotlit .an-item.an-spot{z-index:20;}
-.deck-stage{transition:transform .55s cubic-bezier(.2,.7,.2,1);}
-.deck.editing .deck-stage{transition:none;}
-.an-item.an-lens{pointer-events:none;z-index:30;opacity:0;
-  transition:opacity .3s ease,transform .45s cubic-bezier(.2,.7,.2,1);
-  box-shadow:0 18px 60px #000a,0 0 0 2px #ffffff55;
-  background:var(--page-bg,#0b141d);border-radius:6px;}
-.an-item.an-lens.an-lens-in{opacity:1;}
-@media (prefers-reduced-motion:reduce){
-  .deck-stage,.an-item.an-lens,.deck:not(.editing) .annot-layer .an-item{
-    transition:none;}
-}
+   What 48r-focus.js draws over a slide. The page itself zooms, so the one
+   thing here is what is laid on it: .an-fc is a window onto a page of its
+   own (.an-fc-page), the size of the slide, with copies of what it shows
+   where they are on that. */
+.an-fc{position:absolute;overflow:hidden;pointer-events:none;}
+.an-fc-page{position:absolute;transform-origin:0 0;}
+.an-fc-page>svg{position:absolute;inset:0;width:100%;height:100%;
+  overflow:visible;}
+.an-fc .an-item,.an-fc .an-item *{pointer-events:none!important;}
+/* Everything else blurs and dims. !important, as an object may have a filter
+   of its own (--fc-own); so what comes and goes is a transition between the
+   two classes that say how an object was. */
+.annot-layer.an-spotlit :is(.an-item,.an-arrow-line)[data-idx]:not(.an-spot),
+.annot-layer :is(.an-item,.an-arrow-line)[data-idx].an-soft-was{
+  filter:var(--fc-own,) blur(var(--fc-soft,3px)) opacity(.45)!important;}
+.annot-layer.an-spotlit
+  :is(.an-item,.an-arrow-line)[data-idx].an-soft-not:not(.an-spot){
+  filter:var(--fc-own,) blur(0) opacity(1)!important;}
+.annot-layer .an-item.an-spot{z-index:21;}
+/* a larger copy */
+.an-lens{z-index:30;transform-origin:0 0;
+  background:var(--fc-page,#0b141d);border-radius:6px;
+  box-shadow:0 18px 60px #000a,0 0 0 2px #ffffff55;}
+.page-light .an-lens{box-shadow:0 18px 60px #0005,0 0 0 2px #0000002e;}
+.an-lens-from{inset:0;z-index:29;width:100%;height:100%;overflow:visible;}
+.an-lens-from path{fill:none;stroke:#ffffffa6;stroke-width:1.5px;}
+.page-light .an-lens-from path{stroke:#0000008c;}
+/* light: a glow on words, a frame that glows round a part, a band that goes
+   across. The band is a white copy over a dark one. */
+.an-lit{z-index:24;overflow:visible;}
+.an-sharp{z-index:21;}
+.an-lit-box .an-fc-page>div{position:absolute;box-sizing:border-box;
+  border:2px solid var(--fc-col);border-radius:.35em;
+  background:color-mix(in srgb,var(--fc-col) 12%,transparent);}
+.an-dim{opacity:0;filter:brightness(0);}
+.an-shine{z-index:25;opacity:0;
+  filter:brightness(0) invert(1) drop-shadow(0 0 .3em #fff);
+  -webkit-mask-image:linear-gradient(105deg,#0000 42%,#000c 50%,#0000 58%);
+  mask-image:linear-gradient(105deg,#0000 42%,#000c 50%,#0000 58%);
+  -webkit-mask-size:300% 100%;mask-size:300% 100%;
+  -webkit-mask-position:0 0;mask-position:0 0;
+  -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;}
+/* tried in the editor: without the editor's own marks */
+.an-trying :is(.an-resize,.an-handle,.an-rotate,.an-rotz,.an-adj,.an-buildno,
+  .an-readno,.an-cellbtn,.cellparts){visibility:hidden!important;}
 @media (prefers-reduced-motion: reduce){
-  .an-anim-out{animation:none;opacity:0;}}
+  .an-anim-out:not(.an-pv,.story-play *){opacity:0!important;}}
 @keyframes fturn-fade{from{opacity:0;}to{opacity:1;}}
 @keyframes fturn-rise{from{opacity:0;transform:translateY(14px);}
   to{opacity:1;transform:none;}}
@@ -10429,6 +10920,7 @@ body.light .img-ov .oh-row{background:var(--surface-hover);
 /* (and stays lit under the pointer, which is where it is once pressed) */
 .edit-tools .dbtn[aria-pressed="true"]:hover:not(:disabled),
 .edit-tools .rbn-cell .dbtn[aria-pressed="true"]:hover:not(:disabled),
+.edit-tools .fx-tile:is(.on,[aria-pressed="true"]):hover:not(:disabled),
 .edit-tools .dbtn[aria-pressed="true"],.edit-tools .fx-tile.on,
 .edit-tools .dbtn.lay[aria-pressed="true"],
 .edit-tools .fx-tile[aria-pressed="true"]{
@@ -10474,9 +10966,11 @@ body.th-colorful .edit-tools .fx-tile:hover:not(.on):not([aria-pressed="true"]){
 .edit-tools .rbn-cell.rbn-seg>.cell-lab+.dbtn{border-left:0;}
 .edit-tools .rbn-cell.rbn-seg>.dbtn:hover:not(:disabled){
   background:var(--rbn-btn-hi);border-color:var(--rbn-btn-bd);}
+.edit-tools .rbn-cell.rbn-seg>.dbtn[aria-pressed="true"]:hover:not(:disabled),
 .edit-tools .rbn-cell.rbn-seg>.dbtn[aria-pressed="true"]{
   background:var(--accent-deep,var(--cyan-deep));
-  border-color:var(--accent-deep,var(--cyan-deep));}
+  border-color:var(--accent-deep,var(--cyan-deep));
+  color:var(--on-accent-deep,#fff);}
 .edit-tools .rbn-cell.rbn-seg>.cell-lab{display:flex;align-items:center;
   align-self:stretch;padding:0 8px 0 9px;
   border-right:1px solid var(--rbn-btn-bd);}
@@ -11962,6 +12456,8 @@ body.light .match-menu .match-ck:hover{background:#0000000a;}
   border:1px solid var(--rbn-btn-bd);border-radius:6px;cursor:pointer;
   font:600 15px/1 var(--sans);}
 .rbn-geom .geo-step:hover{border-color:var(--cyan);color:var(--chrome-ink);}
+/* off, and dimmed with the Angle box, when the angle cannot be changed */
+.rbn-geom .geo-step:disabled{opacity:.45;cursor:default;pointer-events:none;}
 #fmt-rot-menu{width:auto;min-width:190px;}
 .sh-menu#fmt-rot-menu{display:flex;flex-direction:column;gap:3px;padding:6px;}
 #fmt-rot-menu .sh-opt{flex-direction:row;gap:8px;justify-content:flex-start;
@@ -12329,9 +12825,9 @@ body.cp-dropping .an-tx::selection{background:transparent;}
 .deck.kind-logbook .lb-nav{flex:0 0 auto;padding-bottom:4px;}
 .deck.kind-logbook.lb-nav-heads .lb-nav{flex:1 1 auto;}
 .lb-nav-list[hidden]{display:none!important;}
-.lb-nav-tab{display:inline-flex;align-items:center;gap:5px;flex:0 1 auto;
+.lb-nav-tab{display:inline-flex;align-items:center;gap:4px;flex:0 0 auto;
   background:none;border:1px solid transparent;border-radius:6px;
-  color:inherit;font:600 12px var(--sans);padding:3px 8px;cursor:pointer;}
+  color:inherit;font:600 12px var(--sans);padding:3px 5px;cursor:pointer;}
 .lb-nav-tab .bic{width:13px;height:13px;}
 .lb-nav-tab[aria-selected="true"]{color:var(--ink,#dfe7ee);
   background:color-mix(in srgb,var(--cyan) 18%,transparent);
@@ -12345,8 +12841,12 @@ body.cp-dropping .an-tx::selection{background:transparent;}
 .lb-nav{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;
   padding:6px 8px 10px;}
 .lb-nav[hidden]{display:none;}
-.lb-nav-h{display:flex;align-items:center;gap:4px;font:600 12px var(--sans);
-  color:var(--chrome-ink-2,#8a99a8);padding:4px 2px 6px;}
+/* Pages, Headings and the cross that hides the pane, in one row at the
+   column's resting width beside the Files tab; a narrower column takes
+   two, so the cross is never past its edge */
+.lb-nav-h{display:flex;align-items:center;flex-wrap:wrap;gap:2px;
+  font:600 12px var(--sans);color:var(--chrome-ink-2,#8a99a8);
+  padding:4px 0 6px;margin:0 -4px;}
 .lb-nav-h .lb-nav-x{margin-left:auto;}
 .lb-nav-h .bic{width:14px;height:14px;}
 .lb-nav-h span{flex:1;}
@@ -12372,6 +12872,7 @@ body.cp-dropping .an-tx::selection{background:transparent;}
   [data-st=h2],[data-st=h3]){font-family:var(--lb-hfont,inherit);}
 .lb-nav-i.lb-nav-dragging{opacity:.5;}
 .lb-nav-i.lb-nav-drop{box-shadow:inset 0 2px 0 var(--cyan);}
+.lb-nav-i.lb-nav-last{box-shadow:inset 0 -2px 0 var(--cyan);}
 /* the heading the caret is under */
 .lb-nav-i.here{background:color-mix(in srgb,var(--cyan) 24%,transparent);
   color:var(--chrome-ink,#fff);}
@@ -12556,7 +13057,8 @@ body.cp-dropping .an-tx::selection{background:transparent;}
    page's foot cannot cut */
 .an-p[data-obj]{display:flow-root;margin:0!important;padding:0!important;
   line-height:0;font-size:0;}
-.an-p[data-obj]+.an-p{margin-top:.3em;}
+/* (a heading under one keeps its own room) */
+.an-p[data-obj]+.an-p:where(:not([data-st^=h])){margin-top:.3em;}
 .lb-objbox{display:block;width:100%;}
 .deck.editing .lb-body.lb-live .an-p[data-obj].lb-objmiss .lb-objbox{
   outline:1px dashed color-mix(in srgb,#5ab3d6 70%,transparent);}
@@ -12758,6 +13260,8 @@ body.light .kit-card.on{background:#0000000d;}
    under the next) */
 .an-p[data-tbl]>span[data-td][style*="--tdfx"]{
   box-shadow:.5px .5px 0 0 var(--tdfx);}
+.an-p[data-tbl][data-ts~=tight]>span[data-td]{padding-top:0;padding-bottom:0;
+  min-height:var(--tdmh,1em);}
 .an-p[data-tbl][data-th="1"]>span[data-td]{font-weight:700;
   background:var(--tdbg,color-mix(in srgb,currentColor 7%,transparent));}
 .an-p[data-tbl]>span[data-td]::after{content:"";position:absolute;

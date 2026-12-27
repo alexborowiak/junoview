@@ -251,11 +251,17 @@
       :{method:'POST',headers:{'Content-Type':'application/json'},
         body:(typeof Blob!=='undefined'&&body instanceof Blob)
           ?body:JSON.stringify(body)};
-    return fetch(url,opt).then(function(r){
+    /* no answer at all, and an answer from a later start of the app (this
+       page holds the last one's key), in words: every door shows them */
+    return fetch(url,opt).then(null,function(){
+      throw new Error('Junoview is not running. Start it again.');
+    }).then(function(r){
       return r.json().catch(function(){throw new Error('HTTP '+r.status);})
         .then(function(j){
           if(!r.ok||(j&&j.error)){
-            var err=new Error((j&&j.error)||('HTTP '+r.status));
+            var err=new Error(r.status===403&&j&&j.error==='bad token'
+              ?'Junoview was started again. Carry on in the window it opened.'
+              :(j&&j.error)||('HTTP '+r.status));
             /* carry the status and the body: a 409 from /api/save hands
                back the revision and presentations actually on disk so the
                caller can merge */
@@ -326,8 +332,9 @@
        list, shown only while the editor is. */
     /* #welcome-newfolder (a new folder) and #welcome-folders (the folders'
        rows, and the files' folder badges) */
-    var DOORS='#deck,#matchbar,#mopbar,#pickbar,#eq-dlg,#md-dlg,#aa-dlg,#ar-dlg,'
-      +'#ss-dlg,#ms-dlg,#ts-dlg,#dgm-dlg,#anr-dlg,#find-pop,#color-pop,'
+    var DOORS='#deck,#matchbar,#mopbar,#ptobar,#pickbar,#eq-dlg,#md-dlg,'
+      +'#aa-dlg,#ar-dlg,#ss-dlg,#ms-dlg,#ts-dlg,#dgm-dlg,#anr-dlg,'
+      +'#find-pop,#color-pop,'
       +'#presentation-hub,#app-file-menu .dc-mi[data-for],'
       +'#ot-open,#ab-collect,.cell-collect,.plot-trace-btn,.var-trace,'
       +'#ot-home,'
@@ -1489,6 +1496,96 @@
     if(t&&t.hasAttribute&&t.hasAttribute('data-jvpf'))
       t.removeAttribute('data-jvpf');
   },true);
+  /* ---- A control redrawn as it is pressed ----
+     A box gives up its typing when the next press, or Tab, takes the keys
+     from it. A panel that redraws itself with what was typed takes away
+     the very control being pressed, and the browser then sends it no click
+     and no focus. The press is handed on to the same control as drawn
+     again: the one of its kind and name or, where what was typed is part
+     of the name, the one of its kind whose name is new. */
+  (function(){
+    var CTL='button,input,select,textarea,a[href],[role="button"],'
+      +'[role="tab"],[role="option"],[role^="menuitem"],[contenteditable="true"]';
+    var was=null,gave=false;
+    function words(el){
+      return !!el&&(el.isContentEditable||el.tagName==='TEXTAREA'
+        ||(el.tagName==='INPUT'&&!/^(button|submit|reset|image|checkbox|radio|color|file|range)$/
+          .test(el.type)));
+    }
+    function kind(el){
+      return [el.tagName,el.type||'',el.className,
+        words(el)?'':(el.textContent||'').trim()].join('|');
+    }
+    /* its label, and what its row says */
+    function name(el){
+      var r=el.parentElement;
+      return [el.id,el.getAttribute('aria-label')||'',el.title||'',
+        JSON.stringify(el.dataset||{},function(k,v){
+          return k==='jvpf'?undefined:v;})]
+        .concat(r?[r.textContent.slice(0,200)]:[],
+          r?[].map.call(r.querySelectorAll('input'),function(i){
+            return i.value.slice(0,80);}).slice(0,8):[]).join('|');
+    }
+    function peers(tag,k){
+      return [].filter.call(document.querySelectorAll(tag),function(el){
+        return el.getClientRects().length&&kind(el)===k;});
+    }
+    function of(el,node,x,y){
+      var k=kind(el),l=peers(el.tagName,k);
+      return {el:el,node:node||el,kind:k,name:name(el),i:l.indexOf(el),
+        names:l.map(name),x:x,y:y};
+    }
+    function again(w){
+      var l=peers(w.el.tagName,w.kind),ns=l.map(name),el=null,
+        same=l.filter(function(e,i){return ns[i]===w.name;}),
+        fresh=l.filter(function(e,i){return w.names.indexOf(ns[i])<0;}),
+        of1=same.length?same:fresh;
+      if(of1.length===1) el=of1[0];
+      else if(l.length===w.names.length&&of1.indexOf(l[w.i])>=0) el=l[w.i];
+      return el&&!el.disabled?el:null;
+    }
+    function gone(e){if(words(e.target)) gave=true;}
+    document.addEventListener('mousedown',function(e){
+      var t=e.target,c=e.button===0&&t&&t.closest&&t.closest(CTL);
+      gave=false;
+      was=c&&words(document.activeElement)&&c!==document.activeElement
+        ?of(c,t,e.clientX,e.clientY):null;
+    },true);
+    document.addEventListener('change',gone,true);
+    document.addEventListener('focusout',gone,true);
+    document.addEventListener('mouseup',function(e){
+      var w=was;
+      was=null;
+      if(!w||!gave||w.node.isConnected
+         ||Math.abs(e.clientX-w.x)+Math.abs(e.clientY-w.y)>6) return;
+      setTimeout(function(){
+        var el=w.el.isConnected?w.el:again(w);
+        if(!el) return;
+        if(!words(el)&&el.tagName!=='SELECT'){
+          el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true,
+            view:window,detail:1,clientX:w.x,clientY:w.y}));
+          return;
+        }
+        el.focus({preventScroll:true});
+        if(el.tagName==='SELECT') try{el.showPicker();}catch(x){}
+      },0);
+    },true);
+    document.addEventListener('keydown',function(e){
+      var a=document.activeElement;
+      if(e.key!=='Tab'||e.ctrlKey||e.altKey||e.metaKey||!words(a)) return;
+      var l=[].filter.call(document.querySelectorAll(CTL),function(el){
+          return el===a||(!el.disabled&&el.tabIndex>=0&&el.getClientRects().length);}),
+        n=l[l.indexOf(a)+(e.shiftKey?-1:1)],w=n&&of(n);
+      if(w) setTimeout(function(){
+        var now=document.activeElement;
+        if(a.isConnected||(now&&now!==document.body)) return;
+        var el=again(w);
+        if(!el) return;
+        el.focus();
+        if(el.select) el.select();
+      },0);
+    },true);
+  })();
   /* ---- The rail filter ----
      Applied to the DOM after each render, not folded into the two
      renderers: renderTabs lives here and renderPresTabs in the deck's own
@@ -5245,6 +5342,7 @@
     p.hidden=true;
     document.removeEventListener('pointerdown',opOutside,true);
     window.removeEventListener('keydown',opKey,true);
+    window.removeEventListener('resize',opResized);
     var f=opFrom;opFrom=null;
     if(f) f.setAttribute('aria-expanded','false');
     if(back&&f&&f.isConnected) try{f.focus({preventScroll:true});}catch(e){}
@@ -5502,7 +5600,20 @@
       jvDeck.load();
       jvDeck.then(function(){if(!p.hidden) opFill();});
     }
-    var s=p.style,pw=p.offsetWidth,ph=p.offsetHeight;
+    opPlace(btn);
+    document.addEventListener('pointerdown',opOutside,true);
+    window.addEventListener('keydown',opKey,true);
+    window.addEventListener('resize',opResized);
+    opFocus(t);
+  }
+  /* under its button, inside the window; placed again when the window
+     changes size (the button is moved by then) */
+  function opResized(){
+    requestAnimationFrame(function(){if(opShown()) opPlace(opFrom);});
+  }
+  function opPlace(btn){
+    var p=$('#open-pop'),s=p.style,pw=p.offsetWidth,ph=p.offsetHeight;
+    if(btn&&!btn.getClientRects().length) btn=null;
     var r=btn?btn.getBoundingClientRect():{left:0,top:48,bottom:48,
           right:Math.round((window.innerWidth+pw)/2)},
         side=!!(btn&&btn.closest('.presrail'));
@@ -5513,9 +5624,6 @@
       viewW()-pw-8))+'px';
     s.top=Math.max(8,Math.min(side?r.top:r.bottom+4,
       window.innerHeight-ph-8))+'px';
-    document.addEventListener('pointerdown',opOutside,true);
-    window.addEventListener('keydown',opKey,true);
-    opFocus(t);
   }
   /* Every other entry point opens this panel at its own kind's tab: Home's
      Open, File > Open > Notebook, Ctrl+O, and Home's and File's
@@ -6699,6 +6807,10 @@
      drops it (shellIdxDrop: a note added in place, cards renamed, a
      collection drawn again); a reload or a version is a new shell with
      none yet. */
+  /* Junoview's own cards. A cell's HTML may call a box of its own a card
+     (Bootstrap's name for one): that is the cell's to show, and no filter,
+     count or outline is about it. */
+  var CARDS='.card:not(.card .card)';
   function shellIdx(sh){
     var x=sh.__jvIdx;
     if(x) return x;
@@ -6710,7 +6822,7 @@
       var k=r.dataset.sec; if(!(k in row)) row[k]=r;});
     $$('.navitems[data-sec]',sh).forEach(function(r){
       var k=r.dataset.sec; if(!(k in items)) items[k]=r;});
-    x={cards:$$('.content .card',sh),secs:$$('.section',sh),nav:nav,
+    x={cards:$$('.content '+CARDS,sh),secs:$$('.section',sh),nav:nav,
       rowById:row,itemsById:items,secById:Object.create(null),
       eyes:$$('.cell-eye,.navitem-eye',sh),
       secEyes:$$('.sec-eye,.navsec-eye',sh),
@@ -6718,7 +6830,7 @@
     /* per section, in the order of x.secs: its cards, its outline row,
        its outline items and their rows (a trace tab's bare sections have
        no id and so no rows, as the attribute queries found none) */
-    x.secCards=x.secs.map(function(sec){return $$('.card',sec);});
+    x.secCards=x.secs.map(function(sec){return $$(CARDS,sec);});
     x.secRow=x.secs.map(function(sec){
       var sid=sec.dataset.sec;
       return (sid!=null&&row[sid])||null;});
@@ -6765,6 +6877,7 @@
       var stem=sh.dataset.nb;
       /* a notebook not shown yet is filtered when it is (wakeShell) */
       if(APP.shells[stem]&&APP.shells[stem].lazy) return;
+      if(findOpened.length&&stem===findStem) findOpened.stale=true;
       var IX=shellIdx(sh);
       /* the gate, read once per notebook */
       var only=onlyFor(stem);
@@ -7540,6 +7653,9 @@
       ?[root]:$$('.nbshell',root||document);
     shells.forEach(function(sh){
       var stem=sh.dataset.nb;
+      /* every block is set here, so Find has none of them to fold again */
+      findOpenedCode=findOpenedCode.filter(function(w){
+        return !sh.contains(w);});
       $$('.content .codewrap',sh).forEach(function(w){
         var c=w.closest('.card');
         var s=stateFor(stem,secIdOf(c));
@@ -7548,6 +7664,8 @@
         var exp=[];
         if(t){var v=otVal(s.ck[t]); if(v) exp.push(v);}
         var vl=otVal(s.ck[lab]); if(vl) exp.push(vl);
+        if(c&&c.dataset.noout==='1'){
+          var vn=otVal(s.ck.nooutput); if(vn) exp.push(vn);}
         var eff=exp.length?exp.reduce(stricterState):s.code;
         setCodeOpen(w,eff==='visible');
       });
@@ -8775,6 +8893,12 @@
       pbMoved.push({el:m,parent:m.parentNode,next:m.nextSibling});
       m.hidden=true;docsEl.appendChild(m);
     });
+    /* and Find, open or shut as it is */
+    var fb=$('#docfind');
+    if(fb&&docsEl){
+      pbMoved.push({el:fb,parent:fb.parentNode,next:fb.nextSibling});
+      docsEl.appendChild(fb);
+    }
   }
   function pbReturnTools(){
     /* restore in reverse so each insertBefore anchor is still valid */
@@ -9003,7 +9127,9 @@
       exitDocPresent();
   });
   document.addEventListener('keydown',function(e){
-    if(e.key==='Escape'&&document.body.classList.contains('doc-presenting')){
+    /* not the Escape that shut Find or a menu */
+    if(e.key==='Escape'&&!e.defaultPrevented
+       &&document.body.classList.contains('doc-presenting')){
       exitDocPresent();
     }
   });
@@ -9592,6 +9718,7 @@
     });
   }
   function findRestore(){
+    var refilter=findOpened.stale;   /* set by applyFilters */
     findOpened.forEach(function(r){
       r.el.classList.toggle('is-hidden',r.hidden);
       r.el.classList.toggle('expanded',r.expanded);
@@ -9603,10 +9730,14 @@
     findOpenedNotes.forEach(function(bd){mdSetOpen(bd,false);});
     findOpenedNotes=[];
     findOpenedOut.forEach(function(r){
-      if(r.details) r.el.open=false; else r.el.checked=false;});
+      if(r.box) r.box.classList.remove('expanded');
+      else if(r.details) r.el.open=false; else r.el.checked=false;});
     findOpenedOut=[];
     findOpenedCode.forEach(function(w){setCodeOpen(w,false);});
     findOpenedCode=[];
+    /* a filter, or a cell's eye, was pressed while Find had cards open: it
+       has the last word on which of them show */
+    if(refilter) applyFilters(findStem);
   }
   /* Only the document's own marks. The Variables filter paints its matched
      letters with the same mark.jv-hit look, so clearing must not unwrap
@@ -9662,6 +9793,11 @@
            (Where that stylesheet is missing, the text copy is the one on
            screen, and is searched.) */
         if(p2.classList&&p2.classList.contains('xr-text-repr-fallback')
+           &&getComputedStyle(p2).display==='none') return true;
+        /* a note with HTML in it has its source beside it, and shows one
+           of the two (.htmltoggle) */
+        if(p2.classList&&(p2.classList.contains('note-src')
+             ||p2.classList.contains('note'))
            &&getComputedStyle(p2).display==='none') return true;
         p2=p2.parentNode;
       }
@@ -9737,13 +9873,49 @@
      the section is shown while Find is open, and of a folded one only the
      card the match is in (or its heading). */
   function findUnfoldSec(m,card){
-    var sec=m.closest&&m.closest('.section');
+    var sec=card&&card.closest?card.closest('.section')
+      :m.closest&&m.closest('.section');
     if(!sec) return;
     [sec,card||m.closest('.sectionhead'),
       card?null:m.closest('.sectionhead-txt')].forEach(function(n){
       if(!n||getComputedStyle(n).display!=='none') return;
       findOpenedParts.push(n);n.classList.add('jv-hitopen');
     });
+  }
+  /* In the Tree view the document is out of sight, so the match is shown
+     in its cell's box: the box is opened and the words marked in it. A
+     match in a heading goes to the box of the first cell under it. Returns
+     what to bring on screen. */
+  function findInTree(m,card){
+    var sh=m.closest&&m.closest('.nbshell.tree'),
+      cv=sh&&$('.tree-canvas',sh),at=card;
+    if(!cv) return m;
+    if(!at) at=$('.card',m.closest('.section')||sh);
+    var box=at&&$('.tree-node[data-card="'+at.id+'"]',cv);
+    if(!box) return m;
+    if(card&&!box.classList.contains('expanded')
+       &&!box.classList.contains('tn-off')&&cv._fill){
+      findOpenedOut.push({box:box});
+      box.classList.add('expanded');cv._fill(box);
+    }
+    /* marked afresh: a box filled while its card was marked has copies */
+    $$('mark.jv-doc',box).forEach(function(k){k.replaceWith(k.textContent);});
+    box.normalize();
+    var body=$('.tree-node-body',box),
+      got=body&&card?findMark(body,findTerm):[],
+      to=got[findHits.filter(function(h){return card&&card.contains(h);})
+        .indexOf(m)];
+    function seen(k){return k.getClientRects().length>0;}
+    var cw=to&&to.closest('.codewrap');
+    if(cw&&!cw.hasAttribute('data-open')){
+      findOpenedCode.push(cw);setCodeOpen(cw,true);}
+    if(to&&!seen(to)) findUnfoldOut(to);
+    /* the box shows its cell's title itself, not in the cell */
+    if(!to||!seen(to))
+      to=findMark($('.tn-title',box),findTerm)[0]||got.filter(seen)[0];
+    if(!to) return box;
+    findPieces(to).forEach(function(p){p.classList.add('on');});
+    return to;
   }
   function findGo(d){
     if(!findHits.length) return;
@@ -9754,7 +9926,10 @@
     findTurn(m);
     /* a hit inside something the filters folded is a hit you cannot
        read: open the card it is in, and say so by marking the card */
-    var card=m.closest&&m.closest('.card');
+    var card=m.closest&&m.closest('.card'),out;
+    /* its cell's card, past any the cell's own HTML has (CARDS) */
+    while(card&&(out=card.parentElement)&&(out=out.closest('.card')))
+      card=out;
     if(card){
       /* remember what this card looked like before find opened it.
          jv-hitcard doubles as the "already recorded" flag, so stepping
@@ -9789,7 +9964,11 @@
       }
       findUnfoldSec(m,card);
       if(m.getClientRects&&!m.getClientRects().length) findUnfoldOut(m);
-    } else findUnfoldSec(m);
+    } else{
+      findUnfoldSec(m);
+      if(m.getClientRects&&!m.getClientRects().length) findUnfoldOut(m);
+    }
+    m=findInTree(m,card);
     findShow(m);
     var nEl=$('#docfind-n');
     if(nEl) nEl.textContent=(findAt+1)+' / '+findHits.length;
@@ -9870,7 +10049,9 @@
         /* instant, as readingBack's: a glide restarted every frame lands
            short */
         var d=m.getBoundingClientRect().top-at;
-        if(Math.abs(d)>=1) window.scrollBy({top:d,behavior:'instant'});
+        /* a presented notebook scrolls in #docs */
+        if(Math.abs(d)>=1) ($('.doc-presenting #docs')||window)
+          .scrollBy({top:d,behavior:'instant'});
         return true;
       }
       /* every frame -- and the moment the feed it is in changes size:
@@ -10480,9 +10661,25 @@
      its tour is the three things it shares with the editor */
   var NOTES_TOUR_STEPS=[
     {title:'A notes page',
-     text:'Notes, kept with the project. Skip any time.'},
+     text:'Notes and to-do lists, on one page. Skip any time.'},
     {sel:'#rbn-tabs',title:'The ribbon',
      text:'Every tool for notes is on these tabs.'},
+    {sel:'#rbn-search',title:'Find any command',
+     text:'Alt+Q, then type any command.'},
+    {sel:'.qat-savegrp,#dc-save',title:'Saving',
+     text:'It saves as you work.'}
+  ];
+  /* A project's File control lists files: no slide to point at */
+  var PROJECT_TOUR_STEPS=[
+    {title:'A project',
+     text:'Files kept together. Skip any time.'},
+    {sel:'#edit-tools',title:'Making files',
+     text:'Presentation, Logbook and the rest make a new file in the '
+       +'project. Add files brings in files you have.'},
+    {sel:'.fdp-cols,.fdp-icons',title:'The files',
+     text:'Click a file to preview it; double-click to open it.'},
+    {sel:'#sht-contents',title:'File control',
+     text:'Brings you back to this page from any file of the project.'},
     {sel:'#rbn-search',title:'Find any command',
      text:'Alt+Q, then type any command.'},
     {sel:'.qat-savegrp,#dc-save',title:'Saving',
@@ -10602,14 +10799,14 @@
     if(ed&&jvDeck.pending()){jvDeck.then(function(){tourStart(which);});
       return;}
     /* a logbook or a starboard tours as its own basics (the editor's
-       interactive guide of that kind); a notes page has a short tour of
-       its own. The slide tour is for slides. */
+       interactive guide of that kind); a notes page and a project's File
+       control have short tours of their own. The slide tour is for
+       slides. */
     var kind=ed&&APP.guideKind?APP.guideKind():'pres';
     if(ed&&(kind==='log'||kind==='star')&&APP.guideStart
        &&APP.guideStart('tour-'+kind)) return;
-    var notes=ed&&kind==='';
-    tourSteps=notes?NOTES_TOUR_STEPS:ed?EDITOR_TOUR_STEPS
-      :home?HOME_TOUR_STEPS:TOUR_STEPS;
+    tourSteps=ed?({notes:NOTES_TOUR_STEPS,proj:PROJECT_TOUR_STEPS}[kind]
+      ||EDITOR_TOUR_STEPS):home?HOME_TOUR_STEPS:TOUR_STEPS;
     tourKey=ed?EDITOR_TOUR_KEY:home?'':'plotline-tour';
     tourI=0;tourShow(0);
   }
@@ -10683,7 +10880,7 @@
     ['track','log','pen','Track changes',
      'Mark what changes, then accept it'],
     ['contents','log','numlist','Contents',
-     'A table of contents that follows your headings'],
+     'A table of contents made from your headings'],
     ['focus','log','focus','Focus',
      'Dim everything but what you are writing'],
     ['tour-star','star','play','The basics',
@@ -11051,24 +11248,27 @@
      The ribbon never wraps onto a second row. Reset first so a wider
      window relaxes the bar, then escalate through the compaction stages
      (see the body.rbc* rules in app.css) until the bar fits. There is one
-     stage, spacing only, and no words are ever hidden. Past rbc1 the bar
-     scrolls sideways (overflow-x:auto). rbc2 and rbc3 are removed here in
+     stage, spacing only, and no words are ever hidden. Past rbc1 the band
+     folds its groups (below), and what still runs over scrolls sideways
+     (overflow-x:auto). rbc2 and rbc3 are removed here in
      case they were left stamped. ---- */
   /* ---- Folding the band ----
      Past rbc1's spacing, a group that does not fit becomes one button
      wearing its name (the editor's rbnFoldGroup): "Apply to ▾" opens the
      group's row under it, with every control the same node and handler.
-     Least-used groups fold first and the four filters never fold. Every
-     fit unfolds everything and folds again, so a wider window opens them
-     back out. ---- */
+     Least-used groups fold first. After them the filters' choosers go
+     behind one "Which ▾" (whichFold), so the four filters keep their On,
+     Fold and Off in sight. Only a phone, too narrow for the four, folds
+     them too, a row each. Every fit unfolds everything and folds again, so
+     a wider window opens them back out. ---- */
   var BAND_FOLD=['#ab-saveview','#ab-scope','#ab-tree','#ab-size',
-    '#ab-pages','#ab-look','#ab-nav'];
+    '#ab-images','#ab-pages','#ab-look','#ab-nav'];
   /* A fold's menu lives in its own group (bandFold), wherever that group
      is (the ribbon, or the present bar that borrows it), so the groups are
      looked up by id instead of querying the whole page on every click. */
   function bandMenus(){
     var out=[];
-    BAND_FOLD.forEach(function(sel){
+    BAND_FOLD.concat('#ab-filters').forEach(function(sel){
       var g=document.getElementById(sel.slice(1));
       var m=g&&g.querySelector('.ab-foldmenu');
       if(m) out.push(m);
@@ -11083,11 +11283,8 @@
       if(b) b.setAttribute('aria-expanded','false');
     });
   }
-  function bandFold(g){
-    if(!g||g.classList.contains('ab-folded')) return;
-    var row=g.querySelector('.abgrp-row'); if(!row) return;
-    var lab=g.querySelector('.abgrp-lab');
-    var name=lab?lab.textContent.trim():'More';
+  /* the button and its empty menu */
+  function bandDoor(name){
     var wrap=document.createElement('span');wrap.className='ab-foldwrap';
     var btn=document.createElement('button');
     btn.type='button';btn.className='toggle ab-foldbtn';
@@ -11098,10 +11295,7 @@
     btn.title=name+' \u2014 click to choose';
     var menu=document.createElement('div');
     menu.className='ab-foldmenu';menu.hidden=true;
-    menu.appendChild(row);
     wrap.appendChild(btn);wrap.appendChild(menu);
-    g.insertBefore(wrap,lab||null);
-    g.classList.add('ab-folded');
     btn.addEventListener('click',function(e){
       e.stopPropagation();
       var open=menu.hidden;
@@ -11110,9 +11304,40 @@
       menu.hidden=false;btn.setAttribute('aria-expanded','true');
       var r=btn.getBoundingClientRect();
       menu.style.top=Math.round(r.bottom+4)+'px';
+      /* inside the header, which ends where the page's scrollbar starts */
+      var edge=$('#apptop').getBoundingClientRect().right;
       menu.style.left=Math.round(Math.max(6,Math.min(r.left,
-        window.innerWidth-menu.offsetWidth-6)))+'px';
+        edge-menu.offsetWidth-6)))+'px';
     });
+    return wrap;
+  }
+  function bandFold(g){
+    if(!g||g.classList.contains('ab-folded')) return;
+    var row=g.querySelector('.abgrp-row'); if(!row) return;
+    var lab=g.querySelector('.abgrp-lab');
+    var wrap=bandDoor(lab?lab.textContent.trim():'More');
+    wrap.lastChild.appendChild(row);
+    g.insertBefore(wrap,lab||null);
+    g.classList.add('ab-folded');
+  }
+  /* "Which plots", "Which code" and "Which output" behind one door at the
+     end of the filters. Each is the last thing beside its filter, and goes
+     back there. */
+  function whichFold(){
+    var row=$('#ab-filters>.abgrp-row'),live=['#pt-filter-btn',
+      '#ck-filter-btn','#ot-filter-btn'].map(function(s){return $(s);})
+      .filter(function(b){return b&&b.getClientRects().length;});
+    if(!row||live.length<2) return;
+    var wrap=bandDoor('Which');
+    wrap.classList.add('ab-which');
+    wrap.jvFrom=live.map(function(b){
+      var at=[b,b.parentNode];wrap.lastChild.appendChild(b);return at;});
+    row.appendChild(wrap);
+  }
+  function whichUnfold(){
+    var wrap=$('#ab-filters .ab-which'); if(!wrap) return;
+    wrap.jvFrom.forEach(function(at){at[1].appendChild(at[0]);});
+    wrap.remove();
   }
   function bandUnfold(g){
     var wrap=g.querySelector('.ab-foldwrap'); if(!wrap) return;
@@ -11121,7 +11346,8 @@
     wrap.parentNode.removeChild(wrap);
     g.classList.remove('ab-folded');
   }
-  function bandUnfoldAll(){$$('.abgrp.ab-folded').forEach(bandUnfold);}
+  function bandUnfoldAll(){
+    whichUnfold();$$('.abgrp.ab-folded').forEach(bandUnfold);}
   APP.bandUnfoldAll=bandUnfoldAll;
   /* a click anywhere else closes an open door -- except inside the menus
      its own controls open (Apply to's section list, a Which menu) */
@@ -11194,6 +11420,7 @@
     if(bandFitStill([tabs,band,bar,sb])) return;
     /* the band's own doors, not the whole page's: the query walked every
        card of every notebook open (77 ms of a resize drag at 4x) */
+    whichUnfold();
     $$('.abgrp.ab-folded',top||document).forEach(bandUnfold);
     cl.remove('rbc1');cl.remove('rbc2');cl.remove('rbc3');
     var els=[tabs,band,bar,sb];
@@ -11202,7 +11429,7 @@
     if(r0.some(function(r){return r!==null;}))
       cl.add('rbc1');
     /* ...and the band folds its least-used groups, one at a time, until
-       it fits; past the last of them it scrolls, as before */
+       it fits */
     BAND_FOLD.forEach(function(sel){
       if(!bandOver(band)) return;
       var g=$(sel);
@@ -11214,6 +11441,13 @@
       rb.push(band.scrollWidth);
       bandFold(g);
     });
+    /* then the filters' choosers, and on a phone the filters */
+    var fg=$('#ab-filters');
+    if(fg&&band&&band.contains(fg)&&fg.getClientRects().length){
+      if(bandOver(band)){rb.push(band.scrollWidth);whichFold();}
+      if(bandOver(band)){
+        rb.push(band.scrollWidth);whichUnfold();bandFold(fg);}
+    }
     bandFit={key:bandFitKey(),rbc:cl.contains('rbc1'),r0:r0,rb:rb,
       spent:bandOver(band)};
     /* the fit's own folding is no change to the header */
@@ -11617,21 +11851,29 @@
         t.style.bottom=Math.round(window.innerHeight-dr.top+8)+'px';
     }
   }
-  function closeNoteDlg(){
+  /* Words written for a cell and not saved: closing the window keeps them
+     for the next time it is opened there. Cancel lets them go. */
+  var noteDrafts={};
+  function noteKey(c){return c.path+'\n'+c.anchor;}
+  function closeNoteDlg(drop){
     var e=noteEls(); if(e.dlg) e.dlg.hidden=true;
+    if(noteCtx&&e.src){
+      if(drop===true||!e.src.value.trim()) delete noteDrafts[noteKey(noteCtx)];
+      else noteDrafts[noteKey(noteCtx)]=e.src.value;
+    }
     noteCtx=null;
   }
   function openNoteDlg(stem,anchor,title){
     var sh=APP.shells[stem];
     if(!sh||!sh.path||/^https?:/i.test(sh.path)) return;
     var e=noteEls(); if(!e.dlg) return;
-    noteCtx={stem:stem,path:sh.path,anchor:anchor};
+    var ctx=noteCtx={stem:stem,path:sh.path,anchor:anchor};
     e.sub.textContent='after “'+title+'”';
-    e.src.value='';e.err.textContent='';
+    e.src.value=noteDrafts[noteKey(ctx)]||'';e.err.textContent='';
     e.gitrow.hidden=true;e.commit.checked=false;
     e.dlg.hidden=false;e.src.focus();
     api('/api/gitstate',{path:sh.path}).then(function(g){
-      if(g&&g.repo&&noteCtx){
+      if(g&&g.repo&&noteCtx===ctx){
         e.gitrow.hidden=false;
         e.gitlab.textContent='also commit to git'
           +(g.github
@@ -11642,9 +11884,13 @@
   (function(){
     var e=noteEls(); if(!e.dlg) return;
     var cancel=$('#note-dlg-cancel');
-    if(cancel) cancel.addEventListener('click',closeNoteDlg);
+    if(cancel) cancel.addEventListener('click',function(){closeNoteDlg(true);});
+    /* a press beside the window shuts it. Words picked by dragging past its
+       edge end in a click there too, and that is not one */
+    var pressed=null;
+    e.dlg.addEventListener('mousedown',function(ev){pressed=ev.target;});
     e.dlg.addEventListener('click',function(ev){
-      if(ev.target===e.dlg) closeNoteDlg();});
+      if(ev.target===e.dlg&&pressed===e.dlg) closeNoteDlg();});
     document.addEventListener('keydown',function(ev){
       if(ev.key==='Escape'&&!e.dlg.hidden){
         ev.stopPropagation();closeNoteDlg();}
@@ -11659,15 +11905,17 @@
       var src=e.src.value.trim();
       if(!src){e.err.textContent='Write something first';return;}
       e.save.disabled=true;e.err.textContent='';
-      var stem=noteCtx.stem;
-      api('/api/addnote',{path:noteCtx.path,after:noteCtx.anchor,
+      /* the window may be shut, or open at another cell, by the answer */
+      var ctx=noteCtx,stem=ctx.stem;
+      api('/api/addnote',{path:ctx.path,after:ctx.anchor,
         source:src,commit:!!(e.commit.checked&&!e.gitrow.hidden),
         /* the version this tab shows (data-ver): while that is still
            what is on disk, the server can send just the one new card */
         have:shellVer(stem)})
       .then(function(j){
         e.save.disabled=false;
-        closeNoteDlg();
+        if(noteCtx===ctx) closeNoteDlg(true);
+        else delete noteDrafts[noteKey(ctx)];
         var g=j.git&&j.git.commit;
         if(g&&g.ok)
           docToast('Note saved ✓, committed '+(g.sha||''),
@@ -11695,7 +11943,9 @@
         });
       }).catch(function(err){
         e.save.disabled=false;
-        e.err.textContent=(err&&err.message)||'save failed';
+        var why=(err&&err.message)||'save failed';
+        if(noteCtx===ctx) e.err.textContent=why;
+        else docToast('The note was not saved: '+why,'','',9000);
       });
     });
     function noteFlash(card){
@@ -11905,9 +12155,11 @@
         var s=document.createElement('script');
         for(var j=0;j<old.attributes.length;j++){
           var a=old.attributes[j];
-          if(a.name==='type'||a.name==='data-ran') continue;
+          if(/^(type|data-ran|data-jvtype)$/.test(a.name)) continue;
           try{s.setAttribute(a.name,a.value);}catch(e){}
         }
+        /* a module, or an import map (outputs.py _defuse_scripts) */
+        if(old.dataset.jvtype) s.type=old.dataset.jvtype;
         var hasSrc=!!old.getAttribute('src');
         if(hasSrc){s.async=false;
           s.onload=function(){runNext(i+1);};
@@ -11916,6 +12168,18 @@
           s.onerror=function(){s.setAttribute('data-jvfail','');
             runNext(i+1);};}
         else s.textContent=old.textContent;   /* inline runs on insert */
+        /* A Bokeh figure gives up after a second without its library, which
+           the notebook's first output may still be fetching: it is held
+           till then, and the scripts after it go on */
+        if(!hasSrc&&/\bBokeh\b/.test(s.textContent)
+           &&window._bokeh_is_loading>0&&!window.Bokeh){
+          (function held(n){
+            if(window.Bokeh||n>200){
+              if(old.parentNode) old.parentNode.replaceChild(s,old);
+            } else setTimeout(function(){held(n+1);},100);
+          })(0);
+          runNext(i+1);return;
+        }
         if(old.parentNode) old.parentNode.replaceChild(s,old);
         if(!hasSrc) runNext(i+1);
       })(0);
@@ -12041,8 +12305,11 @@
     if(hid) div.style.width=plotWide()+'px';
     try{
       var spec=JSON.parse(raw);
-      window.Plotly.newPlot(div,spec.data||[],spec.layout||{},
-        {responsive:true,displaylogo:false});
+      /* the frames are what its Play button and slider move through; the
+         config is what the notebook asked for (no mode bar, wheel zoom) */
+      window.Plotly.newPlot(div,{data:spec.data||[],layout:spec.layout||{},
+        frames:spec.frames||[],config:Object.assign({},spec.config,
+          {responsive:true,displaylogo:false})});
     }catch(e){div.__jvPlotBad=1;}
     if(hid){
       div.style.width=was;
@@ -16169,7 +16436,7 @@
     nbEmptyNote(shell,data);
 
     /* (no reveal-on-scroll: cards are visible from the first paint) */
-    var cards=$$('.card',shell);
+    var cards=$$(CARDS,shell);
 
     /* ---- scroll-spy: active section + item + graph node ---- */
     /* Looks up once, lights only when it moves. Every element the spy
@@ -23251,7 +23518,9 @@
     var n=$(noneId);
     if(n){
       n.classList.toggle('wj-loading',waiting);
-      n.textContent=waiting?'Loading…':emptyWords;
+      n.textContent=waiting?'Loading…':APP.draftsMissed&&APP.draftsMissed()
+        ?'The files kept in this browser could not be read. Reload the page '
+          +'to try again':emptyWords;
       if(waiting) n.hidden=false;
     }
     if(waiting&&!homeListsQueued&&jvDeck.pending()){
