@@ -284,7 +284,7 @@
       (ct==='pie'?shown.slice(0,1):shown).forEach(function(se){
         n=Math.max(n,se.ys.length);});
       return d.cats.slice(0,n).map(function(c,i){
-        return {text:c,color:pal[i%pal.length],min:30,at:i};});
+        return {text:c,color:chartSliceHue(shown[0],i,pal),min:30,at:i};});
     }
     if(ct==='waterfall'){
       var col=chartWfColors(a,pal);
@@ -756,21 +756,21 @@
         x1=cl(x1);
         if(x0!==x1||v1===v0)
           host.appendChild(f.tag(chartRect(x0,y,x1,y+Math.max(1,bh-1),
-            se.color),'v',i,{z:x0,side:1}));
+            chartHueAt(se,i)),'v',i,{z:x0,side:1}));
         var e=se.err&&se.err[i]>0&&!pct?se.err[i]:0;
         if(d.labels&&(!stacked||segs[si][i].v)&&(x0!==x1||!v)){
           var t=pct?String(Math.round(segs[si][i].v)):chartFmt(v);
           /* on its segment, where the segment holds it */
           if(stacked){
             if(Math.abs(x1-x0)>t.length*5+3) label(host,(x0+x1)/2,mid+3,t,
-              'middle',chartOnInk(se.color),i);
+              'middle',chartOnInk(chartHueAt(se,i)),i);
           } else {
             /* past the error bar, when there is one */
             var xe=e?cl(V(v<0?v-e:v+e)):x1;
             if(!isFinite(xe)) xe=x1;
             /* ...or on the bar, where past it is off the chart */
             if(v>=0&&xe+4+t.length*5>f.W&&x1-x0>t.length*5+8)
-              label(host,x1-4,mid+3,t,'end',chartOnInk(se.color),i);
+              label(host,x1-4,mid+3,t,'end',chartOnInk(chartHueAt(se,i)),i);
             else label(host,v<0?xe-4:xe+4,mid+3,t,v<0?'end':'start','',i);
           }
         }
@@ -802,7 +802,7 @@
         p.setAttribute('d','M'+at(r1,a0)+' A'+r1+' '+r1+' 0 '+big+' 1 '
           +at(r1,a1)+' L'+at(r0,a1)+' A'+r0+' '+r0+' 0 '+big+' 0 '
           +at(r0,a0)+' Z');
-        var col=f.pal[i%f.pal.length];
+        var col=chartSliceHue(se,i,f.pal);
         p.setAttribute('fill',col);
         f.svg.appendChild(f.tag(p,'v',i,{s:se.name,
           arc:[cx,cy,r0,r1,a0,a1].join(' ')}));
@@ -956,6 +956,7 @@
       ct:a.ct?ckd:'bar',cats:cd.cats,
       series:cd.series.map(function(se){
         var o={name:se.name,ys:se.ys,color:se.color};
+        if(se.pts) o.pts=se.pts;
         if(se.axis&&cy2) o.axis=se.axis;
         if(se.trend&&cy2&&!(ckd==='area'&&cd.stack)) o.trend='linear';
         if(se.ct&&ckd==='bar') o.ct=se.ct;
@@ -989,6 +990,19 @@
      it would pick, the colours it would give) is left out, so the chart
      goes on following them. */
   function chartFromPptx(a,it){
+    /* bars, points and slices with a colour of their own (`cols`) */
+    var pal=chartPieLike(a.ct)?chartPalette():null;
+    (it.series||[]).forEach(function(se,si){
+      var pts=se&&se.pts,to=a.series[si],cols={};
+      if(!pts||!to) return;
+      delete to.pts;
+      pts.forEach(function(c,i){
+        c=String(c||'').toLowerCase();
+        var k=a.cats[i]==null?String(i+1):String(a.cats[i]);
+        if(c&&!(pal&&[pal,CHART_PALETTE].some(function(p){
+          return String(p[i%p.length]).toLowerCase()===c;}))) cols[k]=c;});
+      if(Object.keys(cols).length) to.cols=cols;
+    });
     ['ymin','ymax','y2min','y2max','xmin','xmax'].forEach(function(k){
       if(chartNum(it[k])!=null) a[k]=chartNum(it[k]);});
     ['xlog','rev','mean'].forEach(function(k){if(it[k]) a[k]=1;});

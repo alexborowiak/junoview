@@ -495,8 +495,9 @@ def test_the_pane_and_its_doors(out):
         assert word in pane, word
     # a rename moves the ties that name the series
     assert "chartRenameTies(a2,was,s2.name);" in pane
-    # the data dialog keeps a series' switches across an edit
-    assert "['axis','trend','ct','hide'].forEach(function(k){" in out
+    # the data dialog keeps a series' switches across an edit, and the
+    # colours of its own bars
+    assert "['axis','trend','ct','hide','cols'].forEach(function(k){" in out
 
 
 def test_the_export_carries_the_switches_and_counts_the_bands(out):

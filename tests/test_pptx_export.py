@@ -271,7 +271,7 @@ def test_the_flattening_vocabulary_is_the_palette_the_app_offers(out):
     assert "var TEX_CHAR={" in out and "var TEX_SUP={" in out
     assert "var TEX_SUB={" in out
     # the structures no single run of text can otherwise express
-    assert "?('('+num+')/('+texPlain(g2[0])+')')" in out
+    assert "?texOver(num,texPlain(g2[0]))" in out
     assert "out+=root+'\u221a('+(g?texPlain(g[0]):'')+')';" in out
     # a power lifts to real superscript characters where they exist, and
     # falls back to ^(...) where they do not -- never silently dropped

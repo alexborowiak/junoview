@@ -22,41 +22,36 @@
 - An object that has already come in no longer fades in again when a slide is
   drawn again under it, as on every click of the show.
 
-### Equations and shapes that turn into others
+### Turn one thing into another
 
-- Animation > Equation steps: on each click an equation turns into its next
-  line. The symbols both have go from their old place to their new one, and
-  the others fade. The lines are written one under another in a pane, Enter
-  for the next, or pasted in as a whole derivation.
-- Animation > Shape steps: on each click a shape turns into another shape, or
-  takes another place, size, turn, colour or words. A step is changed on the
-  slide, as any shape is, and keeps only what is different in it.
-- Write them as code: a JavaScript or Python function returns the LaTeX an
-  equation goes through (or, in Python, SymPy's own equations), or what a
-  shape is like at each step, with an outline worked out from a formula if
-  you like. Ten examples, among them solve, multiply out, count up, snowflake
-  and flower.
-- They play where a chart's steps do, and arrows tied to a shape follow it. A
-  .pptx has an object for each step, one replacing the other.
+- Animation > Turn into: on each click a chart, an equation, a shape or a text
+  box turns into something else. Bars become the points of a line or the
+  slices of a pie, the symbols two lines of maths share go from their old
+  place to their new one, an outline flows into another, and words change
+  places.
+- A gallery of more than sixty ways, each playing on the thing you selected
+  before you pick it: grow, race, put in order, what if and a bell curve for
+  charts; light up each part, put numbers in, solve and multiply out for
+  equations; a progress bar, a flower and a gear for shapes; count up, decode
+  and rearrange the letters for words. What can be changed about one is a
+  slider.
+- The pane has a small picture of each step. A step starts on a click or some
+  seconds after the one before, and keeps only what is different in it, so a
+  number corrected in the first chart is right in every step.
+- Or make them by hand: change the thing on the slide while a step is lit, and
+  write an equation's lines one under another, or paste a whole derivation.
+- Every way is a few lines of JavaScript or Python to change, and steps made by
+  hand can be written out as code. In Python, SymPy's own equations will do.
+  What the code made is kept, so presenting runs no code.
+- The show, the presenter's window, the Story, the scrolling page and an
+  exported web page play the change, and arrows tied to a shape follow it. A
+  PDF can have a page for each click. A .pptx has an object for each step, a
+  real chart for a chart's, one replacing the other.
+- One bar, point or slice of a chart can have a colour of its own: right-click
+  it, or pick it in Chart options.
+- Right-clicking an equation opens the editor's menu, not the maths library's.
 - The presenter's window has every symbol of an equation. One that was first
   drawn after the window opened was missing there.
-
-### Charts that turn into other charts
-
-- Animation > Chart steps: on each click a chart turns into its next step,
-  with another type, other numbers, colours, title or axes. Bars become the
-  points of a line or the slices of a pie, categories slide to their new
-  places and numbers count.
-- A step waits for a click, comes by itself, or runs straight on from the one
-  before. It keeps only what is different in it, so a number corrected in the
-  first chart is right in every step.
-- Write them as code: a JavaScript or Python function returns the charts a
-  chart goes through, worked out from its numbers or from a formula. Six
-  examples: change type, build up, one at a time, race, turn a dial, samples.
-  The charts are kept, so presenting runs no code.
-- The show, the presenter's window, the Story, the scrolling page and an
-  exported web page play the change. A PDF can have a page for each click. A
-  .pptx has a real chart for each step, one replacing the other.
 
 ### Moves
 

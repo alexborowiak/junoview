@@ -1558,16 +1558,16 @@
             </span>
             <span class="rbn-lab">Motion</span>
           </span>
-          <!-- what a chart, an equation or a shape turns into, a click at a
-               time: opens the Chart pane, or the Steps pane. There while one
-               of them is selected, and named for it (47c-chart-steps.js) -->
+          <!-- what a chart, an equation, a shape or a text box turns into,
+               a click at a time: opens the Chart pane, or the Steps pane
+               (47c-chart-steps.js) -->
           <span class="rbn-grp rbn-chs" id="anim-steps-group"
-            data-tab="animation" data-fold-ic="plots">
+            data-tab="animation" data-fold-ic="steps">
             <span class="rbn-row">
-              <button class="fx-tile big-tile rbn-tall" id="anim-steps" hidden
-                type="button" aria-pressed="false" title="On a click, this chart turns into another:
- another type, other numbers or colours"
-                ><i data-ic="plots"></i><span>Chart steps</span></button>
+              <button class="fx-tile big-tile rbn-tall" id="anim-steps"
+                type="button" aria-pressed="false" disabled title="Select a
+ chart, an equation, a shape or a text box. On a click it turns into another"
+                ><i data-ic="steps"></i><span>Turn into</span></button>
             </span>
             <span class="rbn-lab">Steps</span>
           </span>
@@ -5686,9 +5686,21 @@
           <button class="dbtn dc-icon" id="chartpane-close"
             aria-label="Close"
             title="Close"><i data-ic="exit"></i></button></div>
+        <div class="anim-tabs" id="chartpane-tabs" role="tablist"
+          aria-label="Chart pane">
+          <button class="anim-tab" id="chartpane-tab-look" type="button"
+            role="tab" aria-selected="true" aria-controls="chartpane-body"
+            title="Its type, numbers, title, axes and colours"
+            ><i data-ic="style"></i> Look</button>
+          <button class="anim-tab" id="chartpane-tab-steps" type="button"
+            role="tab" aria-selected="false" aria-controls="chartpane-body"
+            title="What it turns into, a click at a time"
+            ><i data-ic="steps"></i> Steps</button>
+        </div>
         <div class="selpane-list" id="chartpane-body"></div>
       </aside>
-      <!-- an equation's and a shape's steps (47h-steps-pane.js) -->
+      <!-- the steps of an equation, a shape and a text box
+           (47h-steps-pane.js) -->
       <aside class="selpane chartpane own-w" id="stppane" hidden
         aria-label="Steps">
         <div class="selpane-h"><span>Steps</span>

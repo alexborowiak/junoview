@@ -613,6 +613,7 @@ var PPT_HEADS={triangle:'triangle',stealth:'stealth',arrow:'open',
 var PPT_DASH={solid:'solid',dash:'dash',sysDot:'dot',dashDot:'dashdot',
   lgDash:'lgdash'};
 var SW_REF_H=720;
+function chartPalette(){return CHART_PALETTE;}
 """
 _FNS = ("pptFontId", "pptPagePreset", "pptEsc", "pptRunHtml",
         "pptMaths", "pptTextAnnot", "pptSw", "pptAnnot", "specToPres",

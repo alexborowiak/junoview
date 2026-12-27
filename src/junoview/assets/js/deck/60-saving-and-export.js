@@ -598,6 +598,7 @@
     +'#pic-dlg,'   /* a slide as a picture */
     +'#mmd-dlg,'    /* a diagram typed as text */
     +'#fpk-dlg,'    /* an animated drawing, picked */
+    +'#wpk-dlg,'    /* a way for something to change, picked */
     +'#pdfin-dlg,'  /* the pages of a PDF */
     +'#dgm-dlg,#chart-data';
   /* A click on a dialog's shade closes it only while nothing in it has
@@ -6381,6 +6382,15 @@
     }
     return null;
   }
+  /* PURE. A fraction on one line, with the brackets it needs to be read
+     right: b/(2a), (a + b)/c. A number, a letter or dx under the line needs
+     none. */
+  function texOver(num,den){
+    num=num.trim();den=den.trim();
+    return (/[\s+\-−±=<>\/,]/.test(num)?'('+num+')':num)+'/'
+      +(/^([\d.]+|[d∂]?[^\s\d+\-−±=<>\/(][²³¹⁰-⁹₀-₉']*)!?$/.test(den)
+        ?den:'('+den+')');
+  }
   function texScript(body,table){
     var out='';
     for(var i=0;i<body.length;i++){
@@ -6399,11 +6409,45 @@
         var name=m[1];
         /* the wrappers whose whole job is how a thing is set, not what
            it says: their contents are the text and they go away */
-        if(/^(text|mathrm|mathbf|mathbb|mathcal|mathit|operatorname|bar|overline|hat|vec|dot|ddot|tilde|underline|left|right|displaystyle)$/
+        if(/^(text|mathrm|mathbf|mathbb|mathcal|mathit|operatorname|bar|overline|hat|vec|dot|ddot|tilde|underline|boxed|cancel|left|right|displaystyle)$/
             .test(name)){
           if(name==='left'||name==='right'||name==='displaystyle') continue;
           g=texGroup(rest);
           if(g){out+=texPlain(g[0]);rest=g[1];}
+          continue;
+        }
+        /* a colour, and what is only there to take room */
+        if(/^(textcolor|color|phantom|hphantom|vphantom|end)$/.test(name)){
+          g=texGroup(rest);
+          if(g) rest=g[1];
+          continue;
+        }
+        /* a brace with its name: the name goes after it, in brackets */
+        if(name==='underbrace'||name==='overbrace'){
+          g=texGroup(rest);
+          if(!g) continue;
+          out+=texPlain(g[0]).trim();rest=g[1];
+          var tag=/^\s*[_^]\s*/.exec(rest);
+          g=tag&&texGroup(rest.slice(tag[0].length));
+          if(g){out+=' ('+texPlain(g[0]).trim()+') ';rest=g[1];}
+          continue;
+        }
+        /* a matrix, row by row; anything else set in lines, as its lines */
+        if(name==='begin'){
+          g=texGroup(rest);
+          if(!g) continue;
+          var env=g[0],stop=g[1].indexOf('\\end{'+env+'}');
+          rest=g[1];
+          if(stop<0) continue;
+          var br={matrix:['',''],pmatrix:['(',')'],bmatrix:['[',']'],
+            Bmatrix:['{','}'],vmatrix:['|','|'],Vmatrix:['‖','‖']}[
+              env.replace('*','')],lines=rest.slice(0,stop);
+          out+=br?br[0]+lines.split('\\\\').filter(function(l){
+              return l.trim();}).map(function(l){
+              return l.split('&').map(function(c){
+                return texPlain(c).trim();}).join(', ');}).join('; ')+br[1]
+            :texPlain(lines);
+          rest=rest.slice(stop+env.length+6);
           continue;
         }
         if(name==='frac'||name==='binom'){
@@ -6411,9 +6455,11 @@
           if(!g){out+=name;continue;}
           var num=texPlain(g[0]),g2=texGroup(g[1]);
           if(!g2){out+=num;rest=g[1];continue;}
-          out+=(name==='frac')?('('+num+')/('+texPlain(g2[0])+')')
+          out+=(name==='frac')?texOver(num,texPlain(g2[0]))
                               :('C('+num+', '+texPlain(g2[0])+')');
           rest=g2[1];
+          /* what it is multiplied by is not under the line */
+          if(name==='frac'&&/^[A-Za-z0-9\\({]/.test(rest)) out+=' ';
           continue;
         }
         if(name==='sqrt'){

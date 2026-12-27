@@ -1709,8 +1709,21 @@ window.JunoPptx = (function () {
     if (!pal.length) return '';
     return (se.ys || []).map(function (_, i) {
       return '<c:dPt><c:idx val="' + i + '"/><c:bubble3D val="0"/><c:spPr>'
-        + solidFill(pal[i % pal.length], null, '4FB3D9')
-        + '</c:spPr></c:dPt>';
+        + solidFill((se.pts && se.pts[i]) || pal[i % pal.length], null,
+          '4FB3D9') + '</c:spPr></c:dPt>';
+    }).join('');
+  }
+  /* the bars, or the points (`size` of one's mark), that have a colour of
+     their own */
+  function chartPoints(se, size) {
+    return (se.pts || []).map(function (c, i) {
+      if (!c || i >= (se.ys || []).length) return '';
+      var sp = '<c:spPr>' + solidFill(c, null, '4FB3D9') + '</c:spPr>';
+      return '<c:dPt><c:idx val="' + i + '"/>' + (size
+        ? '<c:marker><c:symbol val="circle"/><c:size val="' + size + '"/>'
+          + sp + '</c:marker><c:bubble3D val="0"/>'
+        : '<c:invertIfNegative val="0"/><c:bubble3D val="0"/>' + sp)
+        + '</c:dPt>';
     }).join('');
   }
   /* A chart's parts, for a slide or for a logbook's Word file
@@ -2188,7 +2201,8 @@ window.JunoPptx = (function () {
               /* a bar below zero is its own colour too: unsaid, it is
                  inverted to white */
               + '<c:invertIfNegative val="0"/>'
-              + (se.nofill ? '' : chartSerExtras(item, se, errCol(se)))
+              + (se.nofill ? '' : chartPoints(se)
+                + chartSerExtras(item, se, errCol(se)))
               + cats + val(se)
               + '</c:ser>';
           }).join('')
@@ -2211,7 +2225,7 @@ window.JunoPptx = (function () {
               + (markerOnly ? mk : '<c:spPr>' + chartLine(item, se.color, 2)
                 + '</c:spPr>')
               + '<c:marker><c:symbol val="circle"/><c:size val="5"/>'
-              + fill(se.color) + '</c:marker>'
+              + fill(se.color) + '</c:marker>' + chartPoints(se, 5)
               + chartSerExtras(item, se, errCol(se)) + cats + val(se)
               + '<c:smooth val="0"/></c:ser>';
           }).join('')
@@ -2242,7 +2256,7 @@ window.JunoPptx = (function () {
             return '<c:ser>' + chartSerHead(item, idx(se))
               + '<c:spPr><a:ln w="19050"><a:noFill/></a:ln></c:spPr>'
               + '<c:marker><c:symbol val="circle"/><c:size val="7"/>'
-              + fill(se.color) + '</c:marker>'
+              + fill(se.color) + '</c:marker>' + chartPoints(se, 7)
               + chartSerExtras(item, se, errCol(se))
               + '<c:xVal><c:numRef>' + chartNumCache('A', item.cats)
               + '</c:numRef></c:xVal><c:yVal><c:numRef>'

@@ -6,10 +6,7 @@
      (48g2), moving. For one that has a move: its name, Play and a slider
      through it, a slider for each value its code offers (48k), when and how
      it plays, and the code itself, folded away until asked for. Built again
-     only when it is about something else, never under the caret.
-
-     The pane also holds the code of a chart's, an equation's or a shape's
-     steps (47e), when it was opened for that (chcOn). */
+     only when it is about something else, never under the caret. */
   var cdmUI=null,        /* what is shown: {key, ...its parts} */
     cdmWant='',          /* the gallery was asked for: change | new */
     cdmCode=false,       /* the code is open */
@@ -20,21 +17,14 @@
     var ta=$('#cdmpane .scr-ta');
     if(ta&&ta.__jvFlush) ta.__jvFlush();
   }
-  /* the pane, for the moves or for the code of some steps; the tile that
-     has it open is the one that is lit */
-  function cdmShowAs(steps){
-    if(!cdmPane()) return;
-    cdmFlush();
-    chcOn=steps;cdmWant='';
-    PANE_BTN.cdmpane=steps?'#anim-steps':'#anim-code';
-    paneShow('cdmpane');
-    cdmRender(true);
-  }
   function cdmOpen(){
-    var t=mopSel(),had=cdmSel(t); if(!t) return;
+    var t=mopSel(),had=cdmSel(t); if(!t||!cdmPane()) return;
     /* its move is the one looked at, if a path of its was */
     if(had) mopAt[t.a.oid]=had.j;
-    cdmShowAs(false);
+    cdmFlush();
+    cdmWant='';
+    paneShow('cdmpane');
+    cdmRender(true);
     mopSync();
   }
   function cdmClose(){
@@ -60,31 +50,16 @@
     var pane=cdmPane(),body=$('#cdmpane-body');
     if(!pane||!body) return;
     if(pane.hidden){cdmUI=null;return;}
-    var t=mopSel(),steps=chcOn&&!!chcSel(t),can=!!t&&!chcOn&&mopMovable(t.a);
-    var had=can?cdmSel(t):null;
+    var t=mopSel(),can=!!t&&mopMovable(t.a),had=can?cdmSel(t):null;
     /* the gallery was asked for about something else */
     if(cdmWant&&(!had||cdmUI&&cdmUI.on&&cdmUI.on!==t.a.oid)) cdmWant='';
-    var key=!t?'none'+chcOn:JSON.stringify([chcOn,steps?'steps':!can?'no'
-      :had&&!cdmWant?'set':'pick',t.idxs.map(function(i){
-        return t.s.annots[i].oid;}),
-      had?had.j:'',steps?[t.a.gen&&t.a.gen.lang,!!t.a.gen]
-        :had?had.p.lang:'']);
-    pane.querySelector('.selpane-h span').textContent=chcOn?'Steps as code'
-      :'Moves';
-    var wide=steps||!!had&&!cdmWant&&cdmCode;
+    var key=!t?'none':JSON.stringify([!can?'no':had&&!cdmWant?'set':'pick',
+      t.idxs.map(function(i){return t.s.annots[i].oid;}),
+      had?had.j:'',had?had.p.lang:'']);
+    var wide=!!had&&!cdmWant&&cdmCode;
     if(pane.classList.contains('code')!==wide){
       pane.classList.toggle('code',wide);
       syncPaneDock();
-    }
-    if(steps){
-      var ta=body.querySelector('.scr-ta'),mine=chcKeyOf(t.a);
-      var sig=JSON.stringify([key,t.a.gen&&t.a.gen.src]);
-      if(!force&&cdmUI&&(cdmUI.key===sig||ta&&ta===document.activeElement
-         &&ta.__cdmFor===mine)) return;
-      cdmUI={key:sig};
-      body.innerHTML='';
-      chcRender(body,t);
-      return;
     }
     if(!force&&cdmUI&&cdmUI.key===key){
       if(cdmUI.fill) cdmUI.fill(t,had);
@@ -93,10 +68,8 @@
     cdmUI={key:key,on:t?t.a.oid:''};
     body.innerHTML='';
     if(!t||!can){
-      body.appendChild(mmdEl('p','scr-note',chcOn
-        ?'Select one chart, equation or shape on the slide to write what it '
-          +'turns into.'
-        :!t?'Select something on the slide, then pick how it moves.'
+      body.appendChild(mmdEl('p','scr-note',!t
+        ?'Select something on the slide, then pick how it moves.'
         :'This stays where it is: it is locked, or it is attached to '
           +'something else.'));
       return;
@@ -383,9 +356,8 @@
     cdmLang=lang;
     var t=mopSel(),had=cdmSel(t);
     if(!had||had.p.lang===lang){cdmRender(true);return;}
-    var g=cdmIs(had.p.src,had.p.lang),src=g&&cdmEgSrc(g,lang);
-    if(g) knobsOf(had.p.src,had.p.lang).forEach(function(k){
-      src=knobSet(src,lang,k.name,k.value);});
+    var g=cdmIs(had.p.src,had.p.lang),
+      src=g&&knobsCarry(had.p.src,had.p.lang,cdmEgSrc(g,lang),lang);
     histSettle();
     cdmFind(cdmFor(t)).forEach(function(o){
       o.p.lang=lang;
@@ -480,16 +452,16 @@
      under the sliders while the code is folded away and it went wrong */
   function cdmPaintOut(){
     var t=mopSel(),u=cdmUI,J=cdmJob;
-    if(chcOn||!cdmSel(t)||!u||!u.bad) return;
+    if(!cdmSel(t)||!u||!u.bad) return;
     if(J&&String(J.w.on)!==String(cdmFor(t).on)) J=null;
     u.bad.hidden=!J||cdmCode||(J.busy?J.lang!=='python':J.ok);
     u.bad.textContent=J&&J.t||'';
     u.bad.classList.toggle('busy',!!J&&J.busy);
-    cdmShow(J&&(J.look&&(J.busy||J.ok))?null:J);
+    cdmShow(J&&(J.look&&(J.busy||J.ok))?null:J,$('#cdmpane-body'));
   }
-  /* a run {busy, ok, t} in the pane, or null for none */
-  function cdmShow(J){
-    var body=$('#cdmpane-body'),out=body&&body.querySelector('.scr-out');
+  /* a run {busy, ok, t} beside its code in `body`, or null for none */
+  function cdmShow(J,body){
+    var out=body&&body.querySelector('.scr-out');
     if(!out) return;
     var run=body.querySelector('.scr-run'),busy=!!J&&J.busy;
     if(run){
@@ -571,7 +543,7 @@
     if(b) b.addEventListener('click',function(e){
       e.stopPropagation();
       var p=cdmPane();
-      if(p&&!p.hidden&&!chcOn) cdmClose(); else cdmOpen();
+      if(p&&!p.hidden) cdmClose(); else cdmOpen();
     });
     if(c) c.addEventListener('click',cdmClose);
   }

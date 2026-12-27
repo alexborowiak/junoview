@@ -598,12 +598,13 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                             "before it, in tenths, running itself "
                             "instead of waiting for a click. Absent "
                             "means wait for the click."),
-    "states": (list, "What a chart, an equation or a shape turns into, "
+    "states": (list, "What a chart, an equation, a shape or a text box "
+                     "turns into, "
                      "in order, one on each click once it has arrived. A "
                      "step holds only the keys that differ from the one "
                      "before it, null for one it does without: a chart's "
-                     "its numbers and its look, an equation's or a shape's "
-                     "its words, its look and its place, size and turn. "
+                     "its numbers and its look, the others' their words, "
+                     "their look and their place, size and turn. "
                      "`dur` is the seconds its change takes (1, 0.03 to "
                      "30), `after` the seconds it waits when it comes by "
                      "itself (as `anim.after`), `on` 1 that it runs "
@@ -611,10 +612,13 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                      "`first` 1, on the first step, that the object arrives "
                      "as it: the object itself is then only what the steps "
                      "are made from."),
-    "gen": (dict, "The code that made its `states`: {lang, src, of}, "
-                  "JavaScript or Python, run only when somebody presses "
-                  "Run; `of` marks the code and what it started from at the "
-                  "last run."),
+    "gen": (dict, "The code that made its `states`: {lang, src, eg, of, "
+                  "is}, JavaScript or Python, run only when somebody presses "
+                  "Run, drags one of its sliders or picks a way for it to "
+                  "change; `eg` is which way of the gallery it began as, "
+                  "`of` marks the code and what it started from at the last "
+                  "run, and `is` the steps that run made, so that steps "
+                  "changed by hand since can be told."),
     "oid": (str, "This object's durable name, used to follow it through "
                  "its own history and to match it across slides for a "
                  "\"move\" transition."),
@@ -1226,7 +1230,9 @@ ANNOT_KINDS: dict[str, tuple[tuple[str, ...], str]] = {
                           "add `axis` ('y2', read against a right-hand "
                           "axis), `trend` ('linear'), `ct` ('line', "
                           "drawn over the bars), `hide`, `err` (one "
-                          "error per point) and `band` ({lo, hi}); the "
+                          "error per point), `band` ({lo, hi}) and `cols` "
+                          "({category: colour}: the bar, point or slice of "
+                          "that category in a colour of its own); the "
                           "chart may add `stack` (1 or 'pct'), `ylog`, "
                           "`labels`, and the axis titles `xlab`, "
                           "`ylab`, `y2lab` (xlab names the categories and "
@@ -1374,8 +1380,8 @@ CHART_STEP_KEYS = STEP_COMES | frozenset((
 
 
 def _check_steps(a: dict, path: str, out: list[Problem]) -> None:
-    """What a chart, an equation or a shape turns into, and the code that
-    made it."""
+    """What a chart, an equation, a shape or a text box turns into, and the
+    code that made it."""
     chart = _kind_of(a) == "chart"
     keys = CHART_STEP_KEYS if chart else ITEM_STEP_KEYS
     steps = a.get("states")
@@ -1415,15 +1421,19 @@ def _check_steps(a: dict, path: str, out: list[Problem]) -> None:
         out.append(Problem(f"{path}.gen.lang", "warn",
                            f"{_said(gen.get('lang'))} is not a language "
                            "this version runs"))
+    for k in ("eg", "of", "is"):
+        if isinstance(gen, dict) and not isinstance(gen.get(k, ""), str):
+            out.append(Problem(f"{path}.gen.{k}", "warn",
+                               "should be a string"))
 
 
 def _check_item_step(st: dict, path: str, out: list[Problem]) -> None:
-    """A step of an equation or a shape: its place and size, where it has
+    """A step of anything but a chart: its place and size, where it has
     its own (null for one it does without), and its look."""
     if st.get("k") not in (None, "rect", "text"):
         out.append(Problem(f"{path}.k", "error",
-                           f"{_said(st['k'])} is not something a shape or "
-                           "an equation turns into"))
+                           f"{_said(st['k'])} is not something a shape, an "
+                           "equation or a text box turns into"))
     for k in ("x", "y", "w", "h", "fh", "rot", "size"):
         v = st.get(k)
         if v is not None and not _num(v):
@@ -1457,6 +1467,17 @@ def _check_chart(a: dict, path: str, out: list[Problem]) -> None:
         if _num(a.get(lo)) and _num(a.get(hi)) and a[lo] >= a[hi]:
             out.append(Problem(f"{path}.{lo}", "warn",
                                f"is not below {hi}, so neither is used"))
+    series = a.get("series")
+    for i, se in enumerate(series if isinstance(series, list) else ()):
+        cols = se.get("cols") if isinstance(se, dict) else None
+        if cols is None:
+            continue
+        at = f"{path}.series[{i}].cols"
+        if not isinstance(cols, dict):
+            out.append(Problem(at, "error", "should be an object, a colour "
+                               "for each category that has its own"))
+        elif not all(isinstance(c, str) for c in cols.values()):
+            out.append(Problem(at, "warn", "a colour should be a string"))
 
 
 def _num(v: Any) -> TypeGuard[int | float]:

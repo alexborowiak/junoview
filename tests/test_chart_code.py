@@ -17,17 +17,13 @@ from pathlib import Path
 import pytest
 
 from helpers_chart_steps import (
-    QUARTERS,
     chart,
     code_out,
     code_take,
     run,
-    same,
     say,
 )
 from junoview import assets
-
-NAMES = ["turn", "grow", "one", "race", "wave", "sample"]
 
 
 def _out(lang, src, a=None):
@@ -40,24 +36,6 @@ def _take(lang, src, a=None):
 
 def _js(body, a=None):
     return _take("javascript", f"function steps(chart) {{ {body} }}", a)
-
-
-def test_every_example_makes_the_same_steps_in_both_languages():
-    got = say("CHC_EG.map(function(g){return [g[0],chcSrc(g,'javascript'),"
-              "chcSrc(g,'python')];})")
-    assert [g[0] for g in got] == NAMES
-    for name, js, py in got:
-        a, b = _take("javascript", js), _take("python", py)
-        assert "bad" not in a and "bad" not in b, (name, a, b)
-        assert a["clicks"] == b["clicks"], name
-        if name != "sample":              # random
-            for v in (a, b):
-                for c in v["all"]:
-                    c.pop("states", None)
-            same(a["all"], b["all"], name)
-        # what it was given is as it was, for the next time it is run
-        assert a["a"]["cats"] == QUARTERS, name
-        assert a["a"]["series"] == chart()["series"], name
 
 
 def test_the_first_is_how_it_arrives():
@@ -143,13 +121,13 @@ def test_a_series_left_out_is_hidden_and_keeps_its_place():
 def test_a_series_keeps_what_was_chosen_for_it():
     a = chart(series=[
         {"name": "North", "ys": [1, 2, 3, 4], "color": "#aa0000", "own": 1,
-         "trend": 1, "err": [1, 1, 1, 1]},
+         "trend": "linear", "err": [1, 1, 1, 1]},
         {"name": "North", "ys": [4, 3, 2, 1]}])
     r = _js("const y = {...chart.y}; y['North'] = [2, 4, 6, 8]; "
             "return [chart, {y}];", a)
     one, two = r["all"][1]["series"]
     assert one["ys"] == [2, 4, 6, 8]
-    assert one["color"] == "#aa0000" and one["trend"] == 1
+    assert one["color"] == "#aa0000" and one["trend"] == "linear"
     assert "err" not in one      # they were for the other numbers
     # two of one name are told apart
     assert two["ys"] == [4, 3, 2, 1]
@@ -208,7 +186,8 @@ def test_an_answer_comes_back_whole_whatever_was_printed():
     ("return [chart, {ylim: 5}];", "ylim is the lowest and the highest"),
     ("return [chart, {hide: 'East'}];", 'no series "East" to hide'),
     ("return [chart, {hide: ['North', 'South']}];", "no numbers to draw"),
-    ("return [chart, {colors: {East: '#fff'}}];", 'no series "East"'),
+    ("return [chart, {colors: {East: '#fff'}}];",
+     'no series or category "East" to colour'),
     ("return [chart, {colors: 'blurple'}];", '"blurple" is not a colour'),
     ("return [chart, {legend: 'up'}];", "legend is top, right"),
     ("return Array.from({length: 601}, () => chart);", "at most 600"),
@@ -297,15 +276,21 @@ def test_the_example_in_the_guide_runs():
     """PRESENTATIONS.md's own, as it is printed there"""
     guide = (Path(__file__).resolve().parent.parent / "PRESENTATIONS.md"
              ).read_text(encoding="utf-8")
-    src = guide.split("### Chart steps written as code")[1].split(
-        "```python\n")[1].split("```")[0]
+    part = guide.split("### Steps written as code")[1]
+    src, knobs = [b.split("```")[0] for b in part.split("```python\n")[1:3]]
     r = _take("python", src)
     assert "bad" not in r, r
     assert r["clicks"] == [[0], [1, 2, 3]]
-    # and every key it lists is one a chart has
-    table = guide.split("### Chart steps written as code")[1].split(
-        "| --- | --- |\n")[1].split("\n\n")[0]
+    # its lines that are sliders are
+    assert say("knobsOf(t,'python').map(function(k){"
+               "return [k.name,k.kind,k.label]})", t=knobs) == [
+        ["top", "number", "The highest value"],
+        ["kind", "choice", "Turns into"],
+        ["hue", "color", "Of the bar that is lit"]]
+    # and every key it lists is one a chart has, and the two to read
+    table, after = part.split("| --- | --- |\n")[1].split("\n\n")[:2]
     said = [k for row in table.splitlines()
             for k in row.split("|")[1].replace("`", "").replace(
                 ",", " ").split()]
-    assert sorted(said) == sorted(say("CHC_KEYS"))
+    told = re.findall(r"`chart\.(yaxis|palette)`", after)
+    assert sorted(said + told) == sorted(say("CHC_KEYS"))

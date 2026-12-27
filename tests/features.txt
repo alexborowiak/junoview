@@ -2762,3 +2762,8 @@ id stppane
 id stppane-body
 id stppane-close
 id anim-code-say
+door plus: Add a line
+id chartpane-tab-look
+id chartpane-tab-steps
+id chartpane-tabs
+id wpk-dlg

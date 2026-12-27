@@ -4306,6 +4306,12 @@ button.an-code-more:focus-visible{opacity:1;outline:none;
   transparent);border-color:color-mix(in srgb,var(--accent) 55%,
   transparent);color:var(--chrome-ink);}
 .chartpane .cp-tags{font-size:10px;opacity:.7;flex:1 0 100%;}
+.chartpane .cp-mark{padding:3px 0;}
+.cp-markn{flex:1 1 90px;min-width:0;font:12px/1.3 var(--sans);
+  overflow-wrap:anywhere;color:var(--chrome-ink);}
+/* where the picker opens for a bar that was right-clicked */
+.chart-well{position:fixed;width:1px;height:1px;padding:0;border:0;opacity:0;
+  pointer-events:none;}
 /* The chart gallery: a picture of each type over its name, four to a row,
    the same tiles in the pane and under the ribbon's button. The first
    series wears the accent and the rest the chrome's ink, so it reads in
@@ -7010,11 +7016,10 @@ body.picking .card:hover{outline:2px solid #fff;outline-offset:2px;}
    The moves to pick from, three to a row, each a small slide in the slide's
    own colours; then the one that was picked. Wider while its code is open. */
 .selpane#cdmpane{width:max(var(--pane-w),340px);}
-.selpane#cdmpane.code{width:max(var(--pane-w),min(540px,46vw));}
+.selpane#cdmpane.code{width:max(var(--pane-w),min(590px,46vw));}
 #cdmpane-body>*{flex:none;}
 #cdmpane-body>[hidden]{display:none;}
 .cdm-eg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
-.cdm-eg .cfg-chip{justify-content:center;min-width:0;}
 .cdm-h{font:600 12.5px var(--sans);color:var(--chrome-ink);}
 #cdmpane-body>.cdm-h:not(:first-child){margin-top:6px;}
 .cdm-lang{display:flex;flex-wrap:wrap;gap:4px;}
@@ -7028,31 +7033,106 @@ body.picking .card:hover{outline:2px solid #fff;outline-offset:2px;}
 .mv-tile:hover,.mv-tile:focus-visible{border-color:var(--cyan);outline:none;}
 .mv-tile.on{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan);}
 .mv-tile:disabled{opacity:.42;cursor:default;border-color:var(--chrome-line);}
-.chs-row{flex-wrap:wrap;}
-.chs-how{display:flex;flex-direction:column;gap:6px;}
-.chs-how>.cp-row:first-child{margin-top:6px;}
-/* the Steps pane (47h): a line of LaTeX to a step, or a shape */
-.selpane#stppane{width:max(var(--pane-w),300px);}
-#stppane-body>*{flex:none;}
-.chartpane .stp-lines{flex-direction:column;align-items:stretch;gap:5px;
-  margin-bottom:5px;}
-.stp-line{display:flex;gap:6px;align-items:flex-start;}
-.chartpane .stp-line>.cp-btn{flex:none;min-width:26px;height:28px;}
-.stp-tex{flex:1;min-width:0;min-height:28px;box-sizing:border-box;
-  padding:5px 8px;resize:none;overflow:hidden;
-  font:12.5px/17px var(--mono);}
-/* over the borders a field has of itself, in either theme. A line that is not
-   LaTeX yet shows it while it is typed in */
+/* ---- The steps of an object (47n-steps-box.js) ----
+   At the top of the Chart pane, and all there is of the Steps pane. The
+   pane is wider while the code is open. */
+.selpane#stppane{width:max(var(--pane-w),340px);}
+.selpane#stppane.code,.selpane#chartpane.code{
+  width:max(var(--pane-w),min(590px,46vw));}
+.fpn-code .scr-ed{font-size:12px;}
+#stppane-body{padding:10px 12px 14px;}
+.chs-box{display:flex;flex-direction:column;gap:9px;}
+.chs-box>*{flex:none;}
+.chs-box [hidden]{display:none;}
+.chs-bar{display:flex;align-items:center;justify-content:space-between;
+  gap:6px;font:12.5px var(--sans);color:var(--chrome-ink);}
+.chs-bar b{font-weight:600;}
+.chs-box>.cdm-h{margin-top:5px;}
+.chs-long{font:12px var(--sans);color:var(--chrome-ink-2);}
+.chs-stale{display:flex;flex-direction:column;align-items:flex-start;gap:6px;}
+/* a small slide with one object on it (picMake), as large as makes the
+   object fill the box */
+.pic{position:relative;display:block;overflow:hidden;
+  background:var(--fpk-page,var(--chrome-0));}
+.pic>.slide.slide-blank.pic-page{position:absolute;flex:none;display:block;
+  max-height:none;aspect-ratio:auto;margin:0;border:0;border-radius:0;
+  box-shadow:none;background:none;animation:none;pointer-events:none;}
+.pic *{pointer-events:none!important;}
+.pic-off{position:fixed;left:-9999px;top:0;width:1200px;height:900px;
+  visibility:hidden;}
+.chs-cards{display:grid;gap:7px;
+  grid-template-columns:repeat(auto-fill,minmax(92px,1fr));}
+.chs-card{display:flex;flex-direction:column;min-width:0;padding:0;
+  overflow:hidden;border:1px solid var(--chrome-line);border-radius:7px;
+  background:var(--chrome-0);color:var(--chrome-ink);text-align:left;
+  cursor:pointer;}
+.chs-card .pic{aspect-ratio:16/10;}
+.chs-cap{display:flex;gap:6px;padding:3px 7px 5px;font:12px/1.3 var(--sans);
+  white-space:nowrap;overflow:hidden;}
+.chs-cap b{font-weight:600;}
+.chs-cap span{color:var(--chrome-ink-2);overflow:hidden;
+  text-overflow:ellipsis;}
+.chs-card.off .pic{opacity:.5;}
+.chs-card:hover,.chs-card:focus-visible{border-color:var(--cyan);
+  outline:none;}
+.chs-card.on{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan);}
+.chs-more{border-style:dashed;background:none;}
+.chs-more .pic{display:flex;align-items:center;justify-content:center;
+  background:none;}
+.chs-more .bic{width:18px;height:18px;}
+.chs-more .chs-cap{color:var(--chrome-ink-2);}
+/* the one that is lit */
+.chs-one{display:flex;flex-direction:column;gap:8px;padding:10px;
+  border:1px solid var(--chrome-line);border-radius:8px;}
+.chs-now{display:flex;flex-wrap:wrap;gap:2px 8px;font:12.5px/1.4 var(--sans);
+  color:var(--chrome-ink-2);overflow-wrap:anywhere;}
+.chs-now b{font-weight:600;color:var(--chrome-ink);}
+.chs-box .chs-acts{display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(98px,1fr));}
+/* an equation's lines (47h): its number, and what it looks like or, for the
+   one on the slide, its LaTeX */
+.stp-lines{display:flex;flex-direction:column;gap:5px;}
+.stp-line{display:flex;gap:7px;align-items:stretch;}
+.stp-no{flex:none;display:flex;flex-direction:column;justify-content:center;
+  width:66px;min-height:34px;padding:2px 6px;border-radius:7px;
+  border:1px solid var(--chrome-line);background:var(--chrome-0);
+  color:var(--chrome-ink);font:11.5px/1.25 var(--sans);text-align:left;
+  cursor:pointer;}
+.stp-no b{font-weight:600;font-size:12px;}
+.stp-no span{color:var(--chrome-ink-2);}
+.stp-no:hover,.stp-no:focus-visible{border-color:var(--cyan);outline:none;}
+.stp-no.on{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan);}
+.stp-cell{position:relative;flex:1;min-width:0;display:flex;
+  flex-direction:column;justify-content:center;}
+.stp-tx{box-sizing:border-box;min-height:34px;padding:6px 9px;
+  overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;border-radius:7px;
+  border:1px solid transparent;color:var(--chrome-ink);
+  font:14px/1.5 var(--sans);white-space:nowrap;cursor:text;}
+.stp-tx:hover{border-color:var(--chrome-line);}
+.stp-cell>.stp-tex{box-sizing:border-box;width:100%;min-height:34px;margin:0;
+  padding:7px 9px;resize:none;overflow:hidden;
+  font:12.5px/18px var(--mono);}
+/* (there for the keyboard to reach, whichever is seen) */
+.stp-line:not(.on,.bad,:focus-within) .stp-tex{position:absolute;inset:0;
+  opacity:0;pointer-events:none;}
+.stp-line:is(.on,.bad,:focus-within) .stp-tx{position:absolute;
+  visibility:hidden;}
+.stp-bad{padding:3px 2px 1px;font:12px/1.4 var(--sans);color:var(--danger);}
+/* over the borders a field has of itself, in either theme */
 #stppane .stp-tex:focus{border-color:var(--cyan);}
 #stppane .stp-tex[aria-invalid="true"]{border-color:var(--danger);}
-.chartpane .stp-shp{display:inline-flex;align-items:center;gap:5px;}
-.stp-shp .sh-ico{width:15px;height:15px;}
+.stp-add{align-self:flex-start;display:inline-flex;align-items:center;gap:6px;
+  margin-left:73px;padding:6px 11px;border:1px dashed var(--chrome-line);
+  border-radius:7px;background:none;color:var(--chrome-ink-2);
+  font:12.5px var(--sans);cursor:pointer;}
+.stp-add:hover,.stp-add:focus-visible{border-color:var(--cyan);
+  color:var(--chrome-ink);outline:none;}
 .cdm-ref{margin:0;font-size:12px;line-height:1.5;color:var(--chrome-ink-2);}
 .cdm-ref code{font:11.5px var(--mono);color:var(--chrome-ink);}
 /* ---- An animated drawing's pane (48o-film-pane.js) ----
    Wider while its code is open. A row is a name and its control (48k). */
 .selpane#flmpane{width:max(var(--pane-w),340px);}
-.selpane#flmpane.code{width:max(var(--pane-w),min(540px,46vw));}
+.selpane#flmpane.code{width:max(var(--pane-w),min(590px,46vw));}
 #flmpane-body>*{flex:none;}
 #flmpane-body>.scr-note+.dbtn{align-self:flex-start;}
 .fpn-top{display:flex;align-items:center;gap:8px;}
@@ -7140,8 +7220,11 @@ body.picking .card:hover{outline:2px solid #fff;outline-offset:2px;}
   background:var(--fpk-page,var(--chrome-0));}
 .fpk-tile:hover .fpk-pv{border-color:var(--cyan);}
 .fpk-tile:focus-visible{outline:none;}
-.fpk-tile:focus-visible .fpk-pv,.fpk-tile.busy .fpk-pv{
+.fpk-tile:focus-visible .fpk-pv,.fpk-tile:is(.busy,.on) .fpk-pv{
   border-color:var(--cyan);box-shadow:0 0 0 2px var(--cyan);}
+#wpk-dlg .fpk-box.few{height:auto;}
+.wpk-note{margin:-4px 2px 9px;}
+.wpk-more{margin:16px 2px 4px;}
 .fpk-name{padding:0 2px;font:600 13px/1.35 var(--sans);}
 .fpk-say{padding:0 2px;color:var(--chrome-ink-2);}
 .fpk-foot{font-size:12.5px;color:var(--chrome-ink-2);}

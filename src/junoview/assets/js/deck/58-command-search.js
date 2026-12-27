@@ -61,9 +61,11 @@
       +'physics random walk code animation programmed script javascript js '
       +'python custom',
     'anim-steps':'steps morph transform magic move turn into another '
-      +'chart steps one chart into another build up race animate chart '
-      +'equation steps derivation line by line algebra maths animate '
-      +'equation shape steps one shape into another animate shape',
+      +'chart steps one chart into another build up race sort grow animate '
+      +'chart bell curve equation steps derivation line by line solve '
+      +'algebra maths animate equation shape steps one shape into another '
+      +'animate shape progress bar countdown count up scramble decode words '
+      +'text',
     'anim-mop':'motion path move along a path line curve arc circle loop '
       +'fly draw a path custom path',
     'fmt-chart':'chart type change kind legend position axis limits minimum '
@@ -367,9 +369,10 @@
     ['Refresh from its table','refresh chart table update linked chart',
       'Select a chart made from a table first'],
     ['Edit numbers','chart data numbers edit','Select a chart first'],
-    ['Turn into another chart on a click','chart steps morph transform '
-      +'magic move build up race one chart into another','Select a chart first',
-      /^(turn into another chart|its steps)/],
+    ['Turn into something else on a click','steps morph transform magic '
+      +'move chart equation shape words build up race one into another',
+      'Select a chart, an equation, a shape or a text box first',
+      /^(turn into (another|other) |its steps)/],
     ['Chart type','change chart type kind bar line area pie doughnut '
       +'histogram box plot waterfall','Select a chart first'],
     ['Disappear on a click','exit disappear hide go away leave',

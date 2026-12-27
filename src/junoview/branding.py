@@ -235,6 +235,11 @@ _ICON_PATHS = {
     "moves": '<circle cx="12" cy="5" r="2"/>'
              '<path d="M2.2 13.2C2.6 8 5.2 8 5.8 13.2 6.3 9.6 8 8.2 9.4 7"/>'
              '<path d="M2.2 13.6h11.6"/>',
+    # one thing turning into another
+    "steps": '<circle cx="3.9" cy="5.2" r="2.3"/>'
+             '<rect x="9.4" y="8.4" width="4.8" height="4.8" rx=".8"/>'
+             '<path d="M8 3.4h2.4a1.6 1.6 0 0 1 1.6 1.6v1"/>'
+             '<path d="M10.6 4.9 12 6.3l1.4-1.4"/>',
     # a shape's yellow handle, dragged
     "adjust": '<path d="M2.4 13.4V8A4 4 0 0 1 6.4 4h7.2v9.4z"/>'
               '<circle cx="6.4" cy="4" r="1.9" fill="currentColor"/>',

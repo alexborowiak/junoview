@@ -3921,7 +3921,7 @@
     scrpane:'#cb-scripts',
     cwpane:'#cb-walk',
     cdmpane:'#anim-code',
-    chartpane:'#anim-steps',stppane:'#anim-steps',
+    chartpane:'#fmt-chart,#anim-steps',stppane:'#anim-steps',
     flmpane:'#fmt-film',
     proofpane:'#lb-proof',
     valpane:'#lb-vals',
@@ -3931,7 +3931,9 @@
     Object.keys(PANE_BTN).forEach(function(p){
       var el=$('#'+p);
       $$(PANE_BTN[p]).forEach(function(b){
-        if(el&&!el.hidden) on.push(b);
+        /* (the Chart pane's two buttons open a tab of it each) */
+        if(el&&!el.hidden&&(p!=='chartpane'
+          ||(b.id==='anim-steps')===(chartTab==='steps'))) on.push(b);
         b.setAttribute('aria-pressed',String(on.indexOf(b)>=0));});
     });
     $$('.pane-tab',deckEl).forEach(function(b){

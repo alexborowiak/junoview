@@ -1816,7 +1816,7 @@
          appearing bullet by bullet */
       var sa=(typeof selAnnot==='number')?(s.annots||[])[selAnnot]:null;
       if(sa&&!sa.anim&&!sa.hide&&(sa.k!=='flip'||!flipFrames(sa).length)
-         &&!animPaths(sa).length){
+         &&!animPaths(sa).length&&!chsClicks(sa)&&!flmClicks(sa)){
         var sr=document.createElement('div');
         sr.className='anim-step anim-off cur';
         var sn=document.createElement('span');
@@ -1829,7 +1829,8 @@
         var sc=document.createElement('span');
         sc.className='anim-stepctr row';
         var acts=[['Appear',function(){setType('appear');}]];
-        if(sa.k==='text') acts.push(['By bullet',function(){setBy('para');}]);
+        if(sa.k==='text'&&!isMaths(sa))
+          acts.push(['By bullet',function(){setBy('para');}]);
         acts.forEach(function(m){
           var b=document.createElement('button');b.type='button';
           b.className='anim-mini';b.textContent=m[0];

@@ -1,6 +1,6 @@
 /* 47c-chart-steps.js: a chart that turns into other charts, a click at a
-   time, and what an equation's and a shape's steps have in common with a
-   chart's.
+   time, and what the steps of an equation, a shape and a text box have in
+   common with a chart's.
    Part of the deck editor's single IIFE (see 00-page.js); it does not
    parse on its own. */
   /* ---- A chart's steps ----
@@ -28,11 +28,11 @@
 
      Whatever draws a chart is given an ordinary one (chsAt). How one turns
      into the next is 47d-chart-morph.js; steps written as code,
-     47e-chart-code.js.
+     47e-chart-code.js; and what a pane shows of them, 47n-steps-box.js.
 
-     An equation and a shape have steps in the same words, of other keys
-     (47f-item-steps.js). What asks how many there are, which is on the
-     screen or what one says asks it here, for all of them. */
+     An equation, a shape and a text box have steps in the same words, of
+     other keys (47f-item-steps.js). What asks how many there are, which is
+     on the screen or what one says asks it here, for all of them. */
   var CHS_KEYS=('ct cats series title xlab ylab y2lab ylog xlog ymin ymax '
     +'y2min y2max xmin xmax stack labels leg legpos bins binw hole rev mean '
     +'wfc').split(' ');
@@ -48,6 +48,7 @@
     if(typeof x!=='object'||typeof y!=='object') return x===y;
     var a=Object.keys(x),b=Object.keys(y);
     return Array.isArray(x)===Array.isArray(y)
+      &&(!Array.isArray(x)||x.length===y.length)
       &&a.concat(b).every(function(k){return chsSame(x[k],y[k]);});
   }
   /* PURE. A chart's series by name, but not a name two of them have */
@@ -107,8 +108,7 @@
     });
     return out;
   }
-  /* PURE. A step made to say `v`, coming as it did. The entry stays the
-     same object: the pane's boxes for how it comes hold on to it. */
+  /* PURE. A step made to say `v`, coming as it did, in the same object */
   function chsStore(a,k,v){
     var st=a.states[k-1],d=chsDiff(chsAt(a,k-1),v);
     if(!st||typeof st!=='object') st=a.states[k-1]={};
@@ -398,42 +398,43 @@
   }
 
   /* ---- The tile on the Animation tab ----
-     There while something that can have steps is selected; pressed again,
-     the pane goes. A chart's steps are in the Chart pane, an equation's
-     and a shape's in the Steps pane (47h). */
+     Always there; while nothing that can have steps is selected it says what
+     to select. Pressed again, the pane goes. A chart's steps are at the top
+     of the Chart pane, and any other object's in the Steps pane (47h). */
   function chsNoun(a){           /* what it is called in the panes */
     return a.k==='chart'?'chart':isMaths(a)?'equation':isShp(a)?'shape'
-      :'text';}
-  var CHS_TILE={
-    chart:['Chart steps','plots','another: another type, other numbers or '
-      +'colours'],
-    equation:['Equation steps','maths','its next line, the symbols both '
-      +'have going from their old place to their new one'],
-    shape:['Shape steps','shapes','another shape, or goes somewhere else, '
-      +'or takes another size or colour'],
-    text:['Text steps','text','other words, or goes somewhere else']};
+      :'text box';}
+  /* what one turns into, for tips */
+  var CHS_TURNS={chart:'another: another type, other numbers or colours',
+    equation:'its next line: what both have goes from its old place to its '
+      +'new one',
+    shape:'another shape, or goes somewhere else, or takes another size or '
+      +'colour',
+    'text box':'other words, or goes somewhere else'};
   /* the one object they would be of */
   function chsSel(t){
-    return t&&t.idxs.length===1&&chsOk()&&(t.a.k==='chart'||stpCan(t.a))
+    return t&&t.idxs.length===1&&chsOk()&&(t.a.k==='chart'||stpHas(t.a))
       ?t.a:null;}
   function chsPane(a,on){
-    if(a&&a.k!=='chart') stpPaneShow(on); else showChartPane(on);}
+    if(a&&a.k!=='chart') stpPaneShow(on);
+    else showChartPane(on,on?'steps':'');}
   function chsSync(t){
     var b=$('#anim-steps'),a=chsSel(t); if(!b) return;
-    b.hidden=!a;
-    if(!a||b.dataset.of===chsNoun(a)) return;
-    b.dataset.of=chsNoun(a);
-    var w=CHS_TILE[chsNoun(a)];
-    b.innerHTML=bic(w[1])+'<span>'+w[0]+'</span>';
-    b.title='On a click, this '+chsNoun(a)+' turns into '+w[2];
+    b.disabled=!a;
+    b.title=a?'On a click, this '+chsNoun(a)+' turns into '
+        +CHS_TURNS[chsNoun(a)]
+      :!chsOk()?'There are no clicks here'
+      :(t&&t.idxs.length>1?'Select one thing on its own: a chart'
+        :'Select a chart')+', an equation, a shape or a text box. On a click '
+        +'it turns into another';
   }
   function chsBoot(){
     var b=$('#anim-steps'),c=$('#stppane-close');
     if(b) b.addEventListener('click',function(e){
       e.stopPropagation();
-      var a=chsSel(mopSel()),
-        p=$(a&&a.k!=='chart'?'#stppane':'#chartpane');
-      chsPane(a,!!(p&&p.hidden));
+      var a=chsSel(mopSel()),chart=!a||a.k==='chart',
+        p=$(chart?'#chartpane':'#stppane');
+      chsPane(a,!p||p.hidden||chart&&chartTab!=='steps');
     });
     if(c) c.addEventListener('click',function(){stpPaneShow(false);});
     ['chartpane','cdmpane','stppane'].forEach(function(id){
@@ -460,7 +461,8 @@
      click is over. In the same way it waits while the keyboard goes from a
      line that was typed in to whatever it goes to (stpField). And what is
      being dragged on the slide has to stay there: what some code answers
-     waits too (chsThen). */
+     waits too (chsThen), but for a slider's, which is being dragged for the
+     answer. */
   var chsHeld=null;              /* what waits, while something is held */
   function chsWaits(fn){
     if(chsHeld&&chsHeld.indexOf(fn)<0) chsHeld.push(fn);
@@ -472,14 +474,14 @@
       if(chsHeld===list) chsHeld=null;
       list.forEach(function(fn){fn();});},0);
   }
-  function chsThen(fn){          /* fn(v), once nothing is held */
+  function chsThen(fn,now){      /* fn(v), once nothing is held */
     return function(v){
-      (function go(){if(!chsWaits(go)) fn(v);})();};
+      (function go(){if(now||!chsWaits(go)) fn(v);})();};
   }
 
-  /* ---- The strip in the pane ----
-     The steps as numbers, over everything else: what is under them is the
-     step that is lit. Going on to the next one plays the change. */
+  /* ---- What is done to them in the pane ----
+     (its box is 47n). What is changed there or on the slide is the step
+     that is lit. */
   var chsPlayT=0;
   function chsIdx(a){
     return ((pres.slides[cur]||{}).annots||[]).indexOf(a);}
@@ -542,19 +544,10 @@
     chsPlayT=setTimeout(next,600);
     chsRedraw();
   }
-  /* the pane again, and the keyboard where it was; and the numbers in the
-     code pane */
+  /* the panes again, whatever is being typed in the rest of them */
   function chsRedraw(){
     if(chsWaits(chsRedraw)) return;
-    ['chartpane','cdmpane','stppane'].forEach(function(id){
-      var p=$('#'+id),at=p&&p.contains(document.activeElement)
-        ?document.activeElement.getAttribute('data-ck'):null;
-      if(id==='cdmpane') chcChips();
-      else if(id==='stppane') stpPaneSync(true);
-      else chartPaneSync(true);
-      var el=at&&p.querySelector('[data-ck="'+at+'"]');
-      if(el) el.focus();
-    });
+    stpPaneSync();chartPaneSync(true);
   }
   /* a change to the steps themselves, and to where the slide stands */
   function chsEdit(a,k,fn){
@@ -567,24 +560,32 @@
     if(typeof animPaneSync==='function') animPaneSync();
     chsRedraw();
   }
-  function chsAdd(a){
-    var k=chsCur(a);
+  /* Another step, after the k-th: the same as that one, until it is
+     changed. `how` says how it comes. */
+  function chsAdd(a,k,how){
     chsEdit(a,k+1,function(){
       if(!Array.isArray(a.states)) a.states=[];
-      a.states.splice(k,0,{});});
+      a.states.splice(k,0,how||{});});
     if(isMaths(a)) stpCaret(k+1,true);   /* its line, to be written */
+  }
+  /* ...one like the lit one, which comes as that does */
+  function chsAgain(a){
+    var k=chsCur(a),st=(k>chsFirst(a)&&chsOf(a)[k-1])||{},how={};
+    ['dur','after','on'].forEach(function(q){
+      if(st[q]!=null) how[q]=st[q];});
+    chsAdd(a,k,how);
   }
   /* its row in the right-click menu, made by row(words, key, press, tip,
      icon) */
   function chsRow(a,row){
     if(!chsOk()) return;
-    var n=chsOf(a).length;
+    var n=chsOf(a).length,is=chsNoun(a);
     row(n?'Its steps ('+chsNo(a,n)+')'
-      :'Turn into another '+chsNoun(a)+' on a click','',function(){
+      :is==='text box'?'Turn into other words on a click\u2026'
+        :'Turn into another '+is+' on a click\u2026','',function(){
         chsPane(a,true);
-        if(!n) chsAdd(a);},
-      'On a click, this '+chsNoun(a)+' turns into '+CHS_TILE[chsNoun(a)][2],
-      'redo');
+        if(!n) wpkOpen(pres.slides[cur],a);},
+      'On a click, this '+is+' turns into '+CHS_TURNS[is],'steps');
   }
   /* step k out, or in its neighbour's place */
   function chsTakeOut(a,k){
@@ -604,138 +605,5 @@
   }
   /* what step i is called: counted from the one the chart arrives as */
   function chsNo(a,i){
-    return i<chsFirst(a)?a.k==='chart'?'Numbers':'Start'
+    return i<chsFirst(a)?a.k==='chart'?'Its numbers':'As it was'
       :String(i+1-chsFirst(a));}
-  /* The steps as buttons in `r`, made by btn(row, words, on, press, tip,
-     key), and Play. A long run in one click shows its two ends and what is
-     beside the step on the slide. `all`: the only one there is too. */
-  function chsChips(a,r,btn,from,all){
-    var n=chsOf(a).length,k=chsCur(a),f=chsFirst(a),has={},gap=false;
-    if(!n&&!all) return;
-    has[0]=has[f]=1;
-    chsGroups(a).forEach(function(g){
-      g.forEach(function(j,at){
-        if(g.length<7||!at||at===g.length-1||Math.abs(j+1-k)<2)
-          has[j+1]=1;});});
-    for(var i=from|0;i<=n;i++) (function(i){
-      if(!has[i]){
-        if(!gap) r.appendChild(document.createTextNode('\u2026'));
-        gap=true;
-        return;
-      }
-      gap=false;
-      var tip=(i<f?'':'Step '+chsNo(a,i)+': ')+chsSay(a,i);
-      var b=btn(r,chsNo(a,i),i===k,function(){
-        chsHalt();
-        if(i===k+1&&k>=f&&motionOK()) chsShow(a,[i-1]); else chsGoTo(a,i);
-        chsRedraw();
-      },tip,'chs-'+i);
-      if(i>=f) b.setAttribute('aria-label',tip);
-    })(i);
-    var on=!!chsPlayT;
-    if(chsClicks(a)) btn(r,on?'Stop':'Play',on,function(){
-      if(on){chsHalt();chsRedraw();} else chsPlayAll(a);},
-      on?'Stop here':'Play the steps one after another','chs-play');
-  }
-  function chsStrip(a,ui){
-    if(!chsOk()) return;
-    ui.lab('Steps');
-    var r=ui.row();
-    r.className+=' chs-row';
-    chsChips(a,r,ui.btn);
-    chsActs(a,ui,r);
-    chsHow(a,cpKit(chsHowBox(r.parentNode),chartPaneWrite));
-  }
-  /* where the lit one is asked about, in either pane */
-  function chsHowBox(host){
-    var box=document.createElement('div');
-    box.className='chs-how';
-    host.appendChild(box);
-    return box;
-  }
-  /* ...what can be done with all of them */
-  function chsActs(a,ui,r){
-    if(chsCur(a)>=chsFirst(a)) ui.btn(r,'Add a step',false,
-      function(){chsAdd(a);},chsOf(a).length?'Another step, after this one'
-        :'What this '+chsNoun(a)+' turns into on the next click','chs-add');
-    if(a.gen||chsNoun(a)!=='text') ui.btn(r,a.gen?'Its code'
-      :'Write them as code',false,chcOpen,
-      a.gen?'The code these steps were made by'
-        :'Say what it turns into in JavaScript or Python','chs-code');
-  }
-  /* what a kind is told: with no steps yet; at one that is no different
-     from the one before it; and at any other */
-  var CHS_TELL={
-    chart:['Another chart type, other numbers or colours: on a click, this '
-      +'chart turns into it.',
-      'Give it another type, other numbers or colours below.'],
-    equation:['Press Enter in its line to write the next one: on a click, '
-      +'this equation turns into it.','Change its line above.'],
-    shape:['Another shape, place, size or colour: on a click, this shape '
-      +'turns into it.','Change it on the slide: its shape, its place, its '
-      +'size or its colours.'],
-    text:['Other words, or another place: on a click, this text turns into '
-      +'it.','Change it on the slide.']};
-  /* ...and what is asked of the one that is lit */
-  function chsHow(a,ui){
-    var n=chsOf(a).length,k=chsCur(a),f=chsFirst(a),tell=CHS_TELL[chsNoun(a)];
-    if(a.gen&&n) ui.lab(chcStale(a)?chcStaleSays(a)
-      :'Made by its code. What is changed here by hand lasts until the code '
-      +'is run again.').className='np-lab cp-hint';
-    if(!n){
-      ui.lab(tell[0]).className='np-lab cp-hint';
-      return;
-    }
-    if(k>f){
-      var st=chsOf(a)[k-1]||{},w=st.on?'on':animAfterSec(st.after)?'by':'';
-      ui.lab('Step '+chsNo(a,k)+' comes');
-      var how=ui.row();
-      function come(v){
-        chsEdit(a,k,function(){
-          delete st.on;delete st.after;
-          if(v==='on') st.on=1;
-          if(v==='by') st.after=1;
-        });
-      }
-      ui.btn(how,'On a click',!w,function(){come('');},'','chs-c');
-      ui.btn(how,'By itself',w==='by',function(){come('by');},
-        'With no click, some seconds after the step before','chs-b');
-      if(k>f+1) ui.btn(how,'Straight on',w==='on',function(){come('on');},
-        'In the same click as the step before, without stopping','chs-o');
-      var tm=ui.row();
-      function secs(words,key,val,most){
-        var l=document.createElement('label');l.className='cp-lim';
-        l.appendChild(document.createTextNode(words));
-        ui.num(l,val,'1',words+', in seconds',function(_,v){
-          if(v==null||v===1&&key==='dur') delete st[key];
-          else st[key]=Math.max(0.1,Math.min(most,v));
-          if(key==='after'&&!(st.after>0)) st.after=1;
-        });
-        l.appendChild(document.createTextNode('s'));
-        tm.appendChild(l);
-      }
-      if(w==='by') secs('Waits','after',animAfterSec(st.after),60);
-      secs('Takes','dur',st.dur,30);
-    }
-    if(k<f){
-      ui.lab((a.k==='chart'?'The numbers its steps are made from.'
-        :'What its code starts from.')+' The show starts at step 1.')
-        .className='np-lab cp-hint';
-      return;
-    }
-    var mv=ui.row();
-    if(k>f) ui.btn(mv,'Earlier',false,function(){chsSwap(a,k,k-1);},
-      'Change places with the step before','chs-up');
-    if(k<n) ui.btn(mv,'Later',false,function(){chsSwap(a,k,k+1);},
-      'Change places with the step after','chs-dn');
-    ui.btn(mv,'Delete step '+chsNo(a,k),false,function(){chsTakeOut(a,k);},
-      '','chs-del');
-    ui.lab(k>f&&!Object.keys(chsDiff(chsAt(a,k-1),chsAt(a,k))).length
-      ?'Step '+chsNo(a,k)+' is still the same as step '+chsNo(a,k-1)
-        +'. '+tell[1]
-      :a.k==='chart'?'Everything below is step '+chsNo(a,k)+' of '
-        +chsNo(a,n)+'.'
-      :'Step '+chsNo(a,k)+' of '+chsNo(a,n)+' is on the slide. What you '
-        +'change there is this step'+(k<n?' and those after it.':'.'))
-      .className='np-lab cp-hint';
-  }

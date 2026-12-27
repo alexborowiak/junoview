@@ -50,8 +50,9 @@ def test_one_row_per_thing_numbered_by_the_space_bar(out):
     # onto it
     assert "        sr.className='anim-step anim-off cur';" in body
     assert "        var acts=[['Appear',function(){setType('appear');}]];" in body
-    assert ("        if(sa.k==='text') acts.push(['By bullet',"
-            "function(){setBy('para');}]);") in body
+    assert ("        if(sa.k==='text'&&!isMaths(sa))\n"
+            "          acts.push(['By bullet',function(){setBy('para');}]);"
+            ) in body
     # the mover buttons are words, never a bare arrow
     assert "          ['\\u2191 Earlier','One step earlier',function(){" in body
     assert "          ['\\u2193 Later','One step later',function(){" in body

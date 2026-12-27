@@ -752,6 +752,8 @@
     });
     host.appendChild(wc);
     cfgArrival(host,a);
+    cfgFilm(host,a);
+    cfgSteps(host,a);
     cfgFocus(host,a);
     cfgPath(host,a);
     cfgMotion(host,a);

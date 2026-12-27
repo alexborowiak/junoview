@@ -566,27 +566,26 @@ the few lines of JavaScript or Python that make it: change them, or press
 returns where the object is, how it is turned, how big and how solid, as
 <code>t</code> goes from 0 to 1. The movement is kept with the object, so it is
 copied with it, and presenting runs no code.</li>
-<li><b>Chart steps.</b> Select a chart and press <i>Animation &rsaquo; Chart
-steps</i>: on each click the chart turns into its next step, with another
-type, other numbers, colours, title or axes. <b>Add a step</b>, then change it
-with everything under it in the pane. A step waits for a click, comes by
-itself, or runs straight on from the one before. <b>Write them as code</b>
-makes them with a JavaScript or Python function, <code>steps(chart)</code>,
-that returns the charts it goes through; a list inside the list plays on one
-click. Start from an example (Change type, Build up, Race, Turn a dial and
-more). The charts are kept, so presenting runs no code. A .pptx has a chart
-for each step.</li>
-<li><b>Equation steps and shape steps.</b> With an equation selected, the same
-button on <i>Animation</i> reads <b>Equation steps</b>: on each click the
-equation turns into its next line, the symbols both have going from their old
-place to their new one. Write the lines as LaTeX in the pane, <kbd>Enter</kbd>
-for the next, or paste a derivation. With a shape selected it reads <b>Shape
-steps</b>, and the shape turns into another, or gets another place, size, turn,
-colour or words: <b>Add a step</b>, then change the shape on the slide. <b>Write them as code</b> makes either with a JavaScript or
-Python function (<code>steps(eq)</code> returns LaTeX, <code>steps(shape)</code>
-what is different in each shape, down to an outline of its own), starting from
-an example such as Solve, Multiply out, Snowflake or Flower. A .pptx has an
-object for each step.</li>
+<li><b>Turn one thing into another.</b> Select a chart, an equation, a shape or
+a text box and press <i>Animation &rsaquo; Turn into</i>, then <b>Pick a
+way</b>. Each way plays on the thing itself: a chart&rsquo;s bars grow, race,
+change places or become a line; an equation lights up part by part, gets
+numbers or is solved line by line; a shape becomes another, fills like a pie or
+opens like a flower; words change places or count up. What can be changed about
+it is a slider in the pane, and <b>Steps</b> has a small picture of each
+step.</li>
+<li><b>Steps by hand.</b> <b>Add a step</b> begins as a copy of the one before;
+then change the chart, the shape or the text box while that step is lit. An
+equation&rsquo;s steps are lines of LaTeX: <kbd>Enter</kbd> for the next, or
+paste a whole derivation. Each step starts on a click or some seconds after the
+one before, and takes as long as you say. A .pptx has an object for each
+step.</li>
+<li><b>Steps as code.</b> Under <b>Its code</b> are the few lines of JavaScript
+or Python that make the steps: one function, <code>steps(chart)</code>, returns
+what the thing goes through, one for each click, and a list inside the list
+plays on one click. Change them, press <b>Write your own</b> in the gallery, or
+have steps made by hand turned into code with <b>Write them as code</b>. What
+they made is kept, so presenting runs no code.</li>
 <li><b>Animated drawings.</b> <i>Insert &rsaquo; Animated drawing</i>, or the
 same button on <i>Animation</i>: pick one of more than thirty things that move
 (a sine wave drawn by a circle, a gas in a box, a sort, a random walk, a

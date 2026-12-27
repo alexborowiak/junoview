@@ -4251,7 +4251,7 @@
           },dGone?'Keep it on the slide to the end'
             :'It leaves on its own click, after everything so far','exit');
           /* (a chart's and an equation's are with their other rows) */
-          if(stpCan(dA)&&!isMaths(dA)) chsRow(dA,row);
+          if(stpHas(dA)&&!isMaths(dA)) chsRow(dA,row);
         }
       }
       /* Pinned to which corner. Offered for one object at a time: an
@@ -4296,6 +4296,19 @@
               chartPaneSync(true);});},
             'Every type of chart, as a picture. This one is '
             +chartKindName(cv).toLowerCase()+'.','plots');
+          /* the one bar that was clicked, picked out of the rest */
+          var cm=chartMarkAt(cv,pres.slides[cur],ev);
+          if(cm){
+            var cw=chartMarkWord(chartKind(cv)),
+              cc=(cv.series[cm.si]||{}).cols;
+            row('Colour this '+cw,'',function(){
+              chartMarkPick(cv,cm.si,cm.c,ev);},
+              '\u201c'+cm.c+'\u201d in a colour of its own','palette');
+            if(cc&&cc[cm.c]) row('Its colour as the rest','',function(){
+              chartMarkSet(cv,cm.si,cm.c,'');chsWrite(cv);
+              markDirty();renderSlide();chartPaneSync(true);},
+              'Back to the colour it would have','undo');
+          }
           row('Edit numbers','',function(){
             window.SemDeckChart.dataDlg(ci[0]);},
             'The chart’s numbers. Editing them unlinks it from its table.','pen');
@@ -5036,7 +5049,7 @@
   var CM_KEEP={'this object':1,'2 objects':1,'arrange':1,'link':1,'links':1,
     'what it shows':1,'figure':1,'refer to a figure':1,'paste':1,
     'chart':1,'shows with':1,'repeat on slides':1,
-    'diagram':1,'code':1,'table':1,
+    'diagram':1,'code':1,'table':1,'equation':1,
     'linked note':1,
     'this slide':1,'this section':1,'animation':1,
     /* the bare page's two, which only it has */
@@ -5199,7 +5212,7 @@
     /* Editable words keep the browser's native menu: it owns spelling
        suggestions and corrections. A right-click on a corner takes it
        out; anywhere else on the canvas opens our object menu. */
-    layer.addEventListener('contextmenu',function(ev){
+    function menuAt(ev){
       if(ev.target&&ev.target.closest&&ev.target.closest(
         '[contenteditable="true"],[contenteditable="plaintext-only"]')) return;
       if(ev.target&&ev.target.classList
@@ -5208,7 +5221,16 @@
       ev.preventDefault();
       tblPickAt(ev);
       openCanvasMenu(layer,s,ev);
-    });
+    }
+    layer.addEventListener('contextmenu',menuAt);
+    /* MathJax puts a menu of its own on every equation. On a slide the one
+       that is wanted is the object's. */
+    layer.addEventListener('contextmenu',function(ev){
+      var t=ev.target;
+      if(!t||!t.closest||!t.closest('mjx-container')) return;
+      ev.stopPropagation();
+      menuAt(ev);
+    },true);
     layer.addEventListener('mousedown',function(ev){
       if(mode!=='edit') return;
       var t=ev.target;

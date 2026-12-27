@@ -2914,6 +2914,9 @@ class _SlideReader:
                                           for v in ys]}
                 if color:
                     se["color"] = color
+                pts = self._chart_points(ser, len(ys), color)
+                if pts:
+                    se["pts"] = pts
                 if on_right and not across:
                     se["axis"] = "y2"
                 if ct == "bar" and kind == "line":
@@ -2971,6 +2974,23 @@ class _SlideReader:
         if ct == "doughnut" and hole:
             item["hole"] = hole
         self._push(el, item)
+
+    def _chart_points(self, ser: ET.Element, n: int, own: str) -> list[str]:
+        """What colour each bar, point or slice of a series says it is,
+        '' for one that is the series' own; [] when none says."""
+        out = [""] * n
+        for pt in ser.findall("c:dPt", NS):
+            at = pt.find("c:idx", NS)
+            i = _int(at.get("val"), -1) if at is not None else -1
+            for path in ("./c:spPr/a:solidFill",
+                         "./c:marker/c:spPr/a:solidFill"):
+                fill = pt.find(path, NS)
+                if fill is not None and 0 <= i < n:
+                    c = self.ctx.color(fill)[0]
+                    if c and c != own:
+                        out[i] = c
+                    break
+        return out if any(out) else []
 
     # -- PowerPoint 2016 charts ---------------------------------------------
 

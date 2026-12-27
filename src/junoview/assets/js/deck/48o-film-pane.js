@@ -260,9 +260,8 @@
     fpnFlush();
     var t=fpnSel();
     if(!t||t.f.lang===lang) return;
-    var e=flmEgOf(t.f),src=e&&flmEgSrc(e,lang);
-    if(e) knobsOf(t.f.src,t.f.lang).forEach(function(k){
-      src=knobSet(src,lang,k.name,k.value);});
+    var e=flmEgOf(t.f),
+      src=e&&knobsCarry(t.f.src,t.f.lang,flmEgSrc(e,lang),lang);
     histSettle();
     t.f.lang=cdmLang=lang;
     if(e) t.f.src=src;
@@ -288,7 +287,7 @@
   function fpnFill(t){
     var u=fpnUI,f=t.f,o=flmOpt(f),e=flmEg(f.eg),
       D=u.draft,src=D==null?f.src:D;
-    u.name.textContent=t.a.name||(e?e[1]:'Animated drawing');
+    u.name.textContent=flmCalled(t.a);
     /* what plays is what is kept, unless a slider is being moved */
     if(flmTry&&flmTry.oid===t.a.oid&&D==null&&flmTry.d!==f.d+'|'+f.pal){
       flmTry.m=fpnFilm(t);flmTry.d=f.d+'|'+f.pal;
@@ -594,6 +593,24 @@
         e.preventDefault();e.stopPropagation();
       }
     });
+  }
+  function flmCalled(a){
+    var e=flmEg(a.film.eg);
+    return a.name||(e?e[1]:'Animated drawing');
+  }
+  /* in the Animation panel: what it is, and the way to its own pane */
+  function cfgFilm(host,a){
+    if(!isFilm(a)) return;
+    var o=flmOpt(a.film),row,b;
+    cfgHead(host,'animated drawing');
+    cfgNote(host,flmCalled(a)+'. '+(+o.dur.toFixed(1))+' second'
+      +(o.dur===1?'':'s')+(o.rep===1?', once'
+        :o.rep?', '+o.rep+' times':', again and again')+'.');
+    row=cfgRow(host,'cfg-acts');
+    b=row.appendChild(mmdEl('button','anim-mini','Play and change it'));
+    b.type='button';b.title='Its sliders, how long it takes and its code';
+    b.addEventListener('click',function(e){
+      e.stopPropagation();flmEdit(selAnnot);});
   }
   /* double-click, Enter, F2, the right-click menu */
   function flmEdit(i){

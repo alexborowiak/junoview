@@ -103,6 +103,15 @@
     return o.replace(/[ \t]+/g,' ').trim()===String(src||'')
       .replace(/[ \t]+/g,' ').trim();
   }
+  /* PURE. `to`, the same code in the other language, with every one of them
+     as it is in `src`. They are in the same order in both, and not always
+     of the same name: `from` is a word that Python keeps for itself. */
+  function knobsCarry(src,lang,to,toLang){
+    var names=knobsOf(to,toLang).map(function(k){return k.name;});
+    knobsOf(src,lang).forEach(function(k,i){
+      if(names[i]) to=knobSet(to,toLang,names[i],k.value);});
+    return to;
+  }
 
   /* ---- Their controls ---- */
   /* the colours there are to pick from: the presentation's own, which

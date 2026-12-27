@@ -79,7 +79,7 @@
     d.appendChild(box);
     ($('#dgm-dlg')||deckEl).parentNode.appendChild(d);
     d.addEventListener('mousedown',function(e){if(e.target===d) fpkClose();});
-    d.addEventListener('keydown',fpkKey);
+    d.addEventListener('keydown',function(e){fpkArrows(e,u);});
     u.io=new IntersectionObserver(function(es){
       es.forEach(function(e){e.target._t.seen=e.isIntersecting;});
       fpkMore();fpkGo();
@@ -129,10 +129,11 @@
     u.none.hidden=n>0;
     u.list.scrollTop=0;
   }
-  /* the arrow keys go from tile to tile */
-  function fpkKey(e){
+  /* the arrow keys go from tile to tile, here and in the ways to change
+     (47m) */
+  function fpkArrows(e,u){
     var step={ArrowRight:1,ArrowLeft:-1,ArrowDown:2,ArrowUp:-2}[e.key],
-      u=fpkUI,on=e.target;
+      on=e.target;
     if(!step||e.ctrlKey||e.metaKey||e.altKey) return;
     if(on===u.find&&e.key!=='ArrowDown') return;
     var bs=u.tiles.map(function(t){return t.el;}).filter(function(b){
