@@ -199,6 +199,19 @@ def test_a_phone_is_a_small_screen_and_a_finger(site):
     pg.tap("#b")
     pg.wait_for_function("window.by==='touch'", timeout=3000)
     assert pg.get_attribute("#b", "data-n") == "1"
+    # the page has the whole screen: a stroke low on it is the page's to take
+    pg.goto("data:text/html,<meta name=viewport content=width=device-width>"
+            "<div id=o style='position:fixed;inset:0'></div><script>"
+            "o.addEventListener('touchmove',e=>{e.preventDefault();"
+            "window.took=e.defaultPrevented},{passive:false})</script>")
+    pg.wait_for_timeout(300)
+    cdp = ctx.new_cdp_session(pg)
+    for kind, at in (("touchStart", [{"x": 80, "y": 640}]),
+                     ("touchMove", [{"x": 200, "y": 640}]),
+                     ("touchEnd", [])):
+        cdp.send("Input.dispatchTouchEvent",
+                 {"type": kind, "touchPoints": at})
+    pg.wait_for_function("window.took===true", timeout=3000)
     ctx.close()
     ctx = b.new_context()
     pg = ctx.new_page()

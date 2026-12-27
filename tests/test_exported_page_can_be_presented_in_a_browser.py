@@ -11,7 +11,10 @@ counter shows the slide and the click, the frame fits the screen, and
 Escape ends it. The picture is written once and still shows. On a phone the
 slide fits the screen from the first on, turned or not, and what is moving
 as the show starts goes on. Present starts on the slide in view, also where
-the window shows several.
+the window shows several. With no keyboard a viewer goes on by a tap, both
+ways by a swipe, and back and out by two buttons that come up after a
+touch; pinch zoom and an HTML box keep their own touches, and a mouse
+brings up no buttons.
 
 Opt-in like every Chromium check (``JUNOVIEW_BROWSER_TESTS=1``).
 """
@@ -72,6 +75,22 @@ MOVES = [
     {"layout": "blank", "sid": "m1", "trans": "push", "tdur": 2, "annots": [
         {"k": "text", "x": 8, "y": 8, "w": 60, "text": "Pushed in"}]},
 ]
+#: an HTML box whose script says each press it gets: with room beside it,
+#: then over the whole slide; and a slide no click moves on
+LIVE = ("<style>body{margin:0}button{width:100%;height:100vh}</style>"
+        "<button id=b>0</button><script>var n=0;b.onclick=function(){"
+        "parent.postMessage({hit:++n},'*');};</script>")
+TOUCHED = [
+    {"layout": "blank", "sid": "b0", "annots": [
+        {"k": "image", "x": 2, "y": 2, "w": 6, "h": 11, "src": SQUARE},
+        {"k": "html", "x": 20, "y": 20, "w": 60, "h": 60, "html": LIVE,
+         "js": 1}]},
+    {"layout": "blank", "sid": "b1", "annots": [
+        {"k": "html", "x": 0, "y": 0, "w": 100, "h": 100, "html": LIVE,
+         "js": 1}]},
+    {"layout": "blank", "sid": "b2", "advc": 1, "annots": []},
+    {"layout": "blank", "sid": "b3", "annots": []},
+]
 #: a phone's window, and a finger
 PHONE = {"viewport": {"width": 390, "height": 664}, "device_scale_factor": 3,
          "is_mobile": True, "has_touch": True}
@@ -94,6 +113,12 @@ LEFT = """(()=>{const [i,p]=['.an-image','.print-page'].map(s=>document
   .querySelector('#jv-show '+s).getBoundingClientRect());
   return (i.x-p.x)/p.width*100;})()"""
 BOXES = "document.querySelectorAll('#jv-show .jv-box').length"
+NUM = "document.querySelector('#jv-show .jv-num').textContent"
+SHOWN = "!!document.getElementById('jv-show')"
+# the buttons that are up
+BAR = """(()=>{const b=document.querySelector('#jv-show .jv-bar');
+  return getComputedStyle(b).opacity!=='1'?'':[...b.children]
+    .filter(e=>!e.hidden).map(e=>e.textContent.trim()).join();})()"""
 
 
 def _fits(page) -> None:
@@ -105,6 +130,43 @@ def _fits(page) -> None:
     assert box[0] >= -1 and box[1] >= -1, box
     assert box[2] <= box[4] + 1 and box[3] <= box[5] + 1, box
     assert max(box[2] - box[0], box[3] - box[1]) > 0.95 * min(box[4], box[5])
+
+
+def _touch(page, *steps) -> None:
+    """Fingers on the screen: at each step, where every one of them is.
+    They go through the browser's own handling of touches, which pinches,
+    scrolls and goes back a page by them."""
+    cdp = page.context.new_cdp_session(page)
+    for i, at in enumerate(steps):
+        cdp.send("Input.dispatchTouchEvent", {
+            "type": "touchMove" if i else "touchStart",
+            "touchPoints": [{"x": x, "y": y, "id": n}
+                            for n, (x, y) in enumerate(at)]})
+        page.wait_for_timeout(16)
+    cdp.send("Input.dispatchTouchEvent", {"type": "touchEnd",
+                                          "touchPoints": []})
+    cdp.detach()
+
+
+def _swipe(page, x0, x1, y) -> None:
+    _touch(page, *([(x0 + (x1 - x0) * i / 6, y + i / 2)] for i in range(7)))
+
+
+def _pinch(page, x, y, d0, d1) -> None:
+    """Two fingers either side of a place, `d0` from it and then `d1`."""
+    reach = [d0 + (d1 - d0) * i / 12 for i in range(13)]
+    _touch(page, *([(x - d, y), (x + d, y)] for d in reach))
+
+
+def _press(page, word: str, times: int = 1) -> None:
+    """A finger on one of the show's buttons."""
+    x, y = page.evaluate("""w=>{const r=[...document
+      .querySelectorAll('.jv-bar button')].find(b=>b.textContent===w)
+      .getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];}""",
+                         word)
+    for _ in range(times):
+        page.touchscreen.tap(x, y)
+        page.wait_for_timeout(80)
 
 
 def _export(pg, to: Path) -> str:
@@ -344,3 +406,191 @@ def test_present_starts_on_the_slide_in_view(browser, open_deck, tmp_path):
     assert starts(p2, 2, 300) == "1 / 8"
     assert starts(p2, 2, 200) == "2 / 8"
     p2.context.close()
+
+
+def test_a_finger_goes_on_goes_back_and_ends_the_show(
+        browser, open_deck, tmp_path):
+    """On a phone, with no keyboard."""
+    url = _export(open_deck(DECK), tmp_path / "talk.html")
+    ctx = browser.new_context(**PHONE)
+    ph = ctx.new_page()
+    errs: list = []
+    ph.on("pageerror", lambda e: errs.append(str(e)))
+    ph.goto(url)
+    ph.wait_for_timeout(900)
+    ph.tap("#jv-present")
+    ph.wait_for_selector("#jv-show")
+    assert "click 0 of 2" in ph.evaluate(NUM)
+    # the way out is there at once, and no Back before there is one
+    ph.wait_for_function(BAR + "==='End show'")
+    ph.tap("#jv-show")
+    ph.wait_for_function(NUM + ".includes('click 1 of 2')")
+    _swipe(ph, 90, 320, 500)
+    ph.wait_for_function(NUM + ".includes('click 0 of 2')")
+    # to the left is on, and the tap straight after a swipe counts
+    _swipe(ph, 320, 90, 500)
+    ph.touchscreen.tap(60, 500)
+    ph.wait_for_function(NUM + ".includes('click 2 of 2')")
+    ph.wait_for_function(BAR + "==='Back,End show'")
+    _press(ph, "Back")
+    ph.wait_for_function(NUM + ".includes('click 1 of 2')")
+    # they go by themselves, and leaving full screen, which leaves the show
+    # up, brings the way out back
+    ph.wait_for_function(BAR + "===''", timeout=8000)
+    assert ph.evaluate("!!document.fullscreenElement")
+    ph.evaluate("document.exitFullscreen()")
+    ph.wait_for_function(BAR + "==='Back,End show'")
+    assert "click 1 of 2" in ph.evaluate(NUM)
+    # Present is under End show: a double tap does not start it again
+    _press(ph, "End show", times=2)
+    ph.wait_for_timeout(400)
+    assert not ph.evaluate(SHOWN)
+    assert ph.evaluate("""(s=>[s.overflow,s.overscrollBehavior])(
+      document.documentElement.style)""") == ["", ""]
+    ph.wait_for_timeout(200)
+    ph.tap("#jv-present")
+    ph.wait_for_selector("#jv-show")
+    ctx.close()
+    assert errs == [], errs
+
+
+def test_a_swipe_is_the_shows_and_a_pinch_the_browsers(
+        browser, open_deck, tmp_path):
+    """Chrome goes back a page on a swipe to the right."""
+    url = _export(open_deck(DECK), tmp_path / "talk.html")
+    ctx = browser.new_context(**PHONE)
+    ph = ctx.new_page()
+    ph.goto("data:text/html,before")
+    ph.goto(url)
+    ph.wait_for_timeout(900)
+    ph.tap("#jv-present")
+    ph.wait_for_selector("#jv-show")
+    ph.wait_for_timeout(300)
+    for full in (True, False):
+        assert ph.evaluate("!!document.fullscreenElement") is full
+        _swipe(ph, 60, 350, 500)
+        ph.wait_for_timeout(700)
+        assert ph.evaluate("location.href") == url, full
+        assert "click 0 of 2" in ph.evaluate(NUM)
+        if full:
+            ph.evaluate("document.exitFullscreen()")
+            ph.wait_for_timeout(400)
+    ph.tap("#jv-show")
+    ph.wait_for_timeout(200)
+    # bigger, one finger looks about it and is no step, nor a page back at
+    # its left edge
+    _pinch(ph, 195, 330, 40, 110)
+    ph.wait_for_function("visualViewport.scale>1.5")
+    ph.wait_for_timeout(300)
+    left = "Math.round(visualViewport.offsetLeft)"
+    for _ in range(2):
+        _swipe(ph, 90, 300, 500)
+        ph.wait_for_timeout(500)
+    assert ph.evaluate("location.href") == url
+    a = ph.evaluate(left)
+    _swipe(ph, 300, 90, 500)
+    ph.wait_for_timeout(500)
+    assert ph.evaluate(left) > a + 40
+    assert "click 1 of 2" in ph.evaluate(NUM)
+    _pinch(ph, 195, 330, 160, 20)
+    ph.wait_for_function("visualViewport.scale===1")
+    ph.wait_for_timeout(300)
+    # two fingers are no swipe, nor is a stroke up the screen
+    _touch(ph, *([(300 - 30 * i, 300), (300 - 30 * i, 500)]
+                 for i in range(8)))
+    _touch(ph, *([(200, 600 - 50 * i)] for i in range(8)))
+    ph.wait_for_timeout(300)
+    assert "click 1 of 2" in ph.evaluate(NUM)
+    _swipe(ph, 320, 90, 500)
+    ph.wait_for_function(NUM + ".includes('click 2 of 2')")
+    ctx.close()
+
+
+def test_an_html_box_keeps_its_touches_and_next_is_there_for_what_a_tap_is_not(
+        browser, open_deck, tmp_path):
+    pg = open_deck(TOUCHED)
+    pg.click(".an-html-held button")        # its scripts may run
+    pg.wait_for_timeout(500)
+    url = _export(pg, tmp_path / "boxes.html")
+
+    def present(**kw):
+        ctx = browser.new_context(**kw)
+        page = ctx.new_page()
+        page.goto(url)
+        page.wait_for_timeout(900)
+        page.evaluate("""window.hits=0;addEventListener('message',e=>{
+          if(e.data&&e.data.hit) hits++;})""")
+        page.tap("#jv-present")
+        page.wait_for_selector("#jv-show")
+        page.wait_for_timeout(600)
+        return page
+
+    awake = "!!document.querySelector('#jv-show .an-awake')"
+    # (Chrome misses a sandboxed frame at a pixel density it only emulates)
+    ph = present(**{**PHONE, "device_scale_factor": 1})
+    ph.touchscreen.tap(195, 332)            # the first touch wakes it
+    ph.wait_for_timeout(300)
+    assert ph.evaluate(awake)
+    hits = ph.evaluate("hits")
+    ph.touchscreen.tap(195, 332)
+    ph.wait_for_function(f"hits>{hits}")
+    _swipe(ph, 260, 130, 332)
+    ph.wait_for_timeout(300)
+    assert ph.evaluate(NUM) == "1 / 4"
+    # there is room beside it: the buttons go, and a swipe there is a step
+    ph.wait_for_function(BAR + "===''", timeout=8000)
+    _swipe(ph, 320, 90, 600)
+    ph.wait_for_function(NUM + "==='2 / 4'")
+    ph.context.close()
+
+    # one that fills the screen takes every touch there is once it is awake,
+    # so the buttons stay, and Next is one of them
+    tv = present(viewport={"width": 1280, "height": 720}, has_touch=True)
+    _swipe(tv, 1000, 500, 690)
+    tv.wait_for_function(NUM + "==='2 / 4'")
+    tv.touchscreen.tap(640, 400)
+    tv.wait_for_function(awake)
+    tv.wait_for_function(BAR + "==='Back,Next,End show'")
+    tv.wait_for_timeout(5200)
+    assert tv.evaluate(BAR) == "Back,Next,End show"
+    _press(tv, "Next")
+    tv.wait_for_function(NUM + "==='3 / 4'")
+    # and it is there where no tap moves the slide on
+    tv.touchscreen.tap(640, 400)
+    tv.wait_for_function(BAR + "==='Back,Next,End show'")
+    assert tv.evaluate(NUM) == "3 / 4"
+    _press(tv, "Next")
+    tv.wait_for_function(NUM + "==='4 / 4'")
+    tv.wait_for_function(BAR + "==='Back,End show'")
+    tv.context.close()
+
+
+def test_a_mouse_and_a_keyboard_bring_up_no_buttons(
+        browser, open_deck, tmp_path):
+    url = _export(open_deck(DECK), tmp_path / "talk.html")
+    ctx = browser.new_context(viewport={"width": 1100, "height": 700})
+    p2 = ctx.new_page()
+    p2.goto(url)
+    p2.wait_for_timeout(900)
+    p2.click("#jv-present")
+    p2.wait_for_selector("#jv-show")
+    p2.evaluate("""window.ups=0;new MutationObserver(()=>ups++)
+      .observe(document.querySelector('.jv-bar'),{attributes:true})""")
+    # where the buttons would be, a click is a click
+    p2.mouse.click(1040, 36)
+    p2.wait_for_function(NUM + ".includes('click 1 of 2')")
+    # and a drag across the slide is one too
+    p2.mouse.move(300, 350)
+    p2.mouse.down()
+    p2.mouse.move(700, 355)
+    p2.mouse.up()
+    p2.wait_for_function(NUM + ".includes('click 2 of 2')")
+    p2.keyboard.press("ArrowLeft")
+    p2.wait_for_function(NUM + ".includes('click 1 of 2')")
+    p2.evaluate("document.fullscreenElement&&document.exitFullscreen()")
+    p2.wait_for_timeout(900)
+    assert p2.evaluate(BAR) == "" and p2.evaluate("ups") == 0
+    p2.keyboard.press("Escape")
+    p2.wait_for_timeout(300)
+    assert not p2.evaluate(SHOWN)
+    ctx.close()
