@@ -5088,6 +5088,7 @@
      deleted or its group renamed while the clipboard was still live. */
   function independentCopies(srcs,s,sourceMeta){
     var copies=srcs.map(function(a){return deep(a.stp?stpBare(a):a);});
+    if(typeof mkCopies==='function') mkCopies(copies,s);
     var gnext=nextGrp(s),gmap={},capMap={},instMap={},lidMap={},fidMap={};
     copies.forEach(function(cp){
       /* a copied flip book is a book of its own: words tied to a page of
@@ -5272,8 +5273,8 @@
        dropped on top of it would be a puzzle rather than a duplicate. A
        pinned one clones happily: the copy is a free item. */
     var all=selIdxs();
-    var idxs=all.filter(function(i){
-      var a=s.annots[i];return a&&!lockedAll(a);});
+    var idxs=mkWith(s,all.filter(function(i){
+      var a=s.annots[i];return a&&!lockedAll(a);}));
     /* the same words Delete uses, not a silent no-op */
     if(!idxs.length){
       var held=all.filter(function(i){
@@ -5702,6 +5703,7 @@
   function copySel(){
     var s=pres.slides[cur];
     var idxs=selectedIdxs(); if(!s||!idxs.length) return 0;
+    idxs=mkWith(s,idxs);
     clipFrom=cur;              /* where it came from - see pasteBuf */
     clipIdx=idxs.slice();
     cellClip=null;             /* the newest copy wins */
@@ -6975,6 +6977,7 @@
     if(ann.some(function(m){return m&&m.k==='arrow';}))
       redrawArrows(l,s,true);
     else if(l.querySelector('.an-grpframe')) paintSel(l);
+    if(typeof mkFollow==='function') mkFollow(l,s);
     if(mode==='edit'){
       moved.forEach(function(m){
         var r=annotSeenPct(l,s,m.i);
@@ -7015,6 +7018,7 @@
       var tp=titleProps(s,selAnnot);tp.x+=dx;tp.y+=dy;
     } else {
       var idxs=dropTiedCaptions(s,selIdxs());
+      if(typeof mkFree==='function') idxs=mkFree(s,idxs);
       if(!idxs.length||!s.annots) return;
       if(quiet) before=s.annots.map(function(m){return m?nudgeSpot(m):'';});
       idxs.forEach(function(i){

@@ -185,6 +185,7 @@
     if(x.t==='type') return lim(n*0.033,1.2,4);
     if(x.t==='code') return lim(0.8+n*0.025,1,2.4);
     if(!a) return 1.2;
+    if(a.mk&&typeof mkLong==='function') return mkLong(a,mopAsp());
     if(a.k==='arrow') return lim(Math.sqrt(Math.pow((a.x2-a.x1)||0,2)
       +Math.pow((a.y2-a.y1)||0,2))/45,0.6,1.6);
     if(a.k==='text') return lim((a.shape?0.8:0)+n*(a.maths?0.04:0.05),0.8,3);

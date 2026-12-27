@@ -11,9 +11,10 @@
   function zReorder(front,step){
     var s=pres.slides[cur];
     if(!s||!s.annots) return;
-    var idxs=selIdxs();
+    var idxs=selIdxs(),sel=idxs.map(function(i){return s.annots[i];});
     if(!idxs.length) return;
-    idxs=idxs.slice().sort(function(a,b){return a-b;});
+    /* the marks on it stay over it */
+    idxs=mkWith(s,idxs).sort(function(a,b){return a-b;});
     var n=s.annots.length;
     /* already as far as it goes: say so rather than silently doing
        nothing, which reads as a broken button */
@@ -27,11 +28,10 @@
       return;
     }
     var before=s.annots;
-    var moving=idxs.map(function(i){return before[i];});
     s.annots=zOrder(before,idxs,front,step);
     retieAfter(s,before);   /* ties are indices too */
     /* the selection is a set of indices, so it has to be rebuilt */
-    var moved=moving.map(function(a){return s.annots.indexOf(a);});
+    var moved=sel.map(function(a){return s.annots.indexOf(a);});
     selSet=moved;selAnnot=moved[moved.length-1];
     markDirty();
     var l=stage.querySelector('.annot-layer');
@@ -91,7 +91,8 @@
   function selRectIdxs(sizeOnly){
     var s=pres.slides[cur]; if(!s) return [];
     var l=stage.querySelector('.annot-layer'); if(!l) return [];
-    return selSet.filter(function(i){return typeof i==='number';})
+    var on=selSet.filter(function(i){return typeof i==='number';});
+    return (typeof mkFree==='function'?mkFree(s,on):on)
       .filter(function(i){
         var a=(s.annots||[])[i];
         if(!a||a.hide||(sizeOnly&&a.k==='arrow')) return false;
@@ -1398,8 +1399,9 @@
     var majors=[],texts=[],minors=[],arrows=[];
     annots.forEach(function(a,i){
       if(!a||a.hide) return;
-      /* a logbook's running words are laid out by its pages, never moved */
-      if(a.flow) return;
+      /* a logbook's running words are laid out by its pages, never moved,
+         and a mark goes where what it is on goes */
+      if(a.flow||mkOf(a)) return;
       if(a.k==='arrow'){arrows.push(i);return;}
       var r=rects[i]; if(!r) return;
       if(a.k==='text'&&!isShapeText(a)){texts.push(i);return;}

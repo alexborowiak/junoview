@@ -2612,6 +2612,8 @@
     if(!quiet&&typeof cmpFollowSel==='function') cmpFollowSel();
     /* ...and then along every link arrow from the selection */
     if(!quiet&&typeof lnkFollowSel==='function') lnkFollowSel();
+    /* a mark is drawn after what it is on has come (48q) */
+    if(!quiet&&typeof mkSettle==='function') mkSettle();
     /* the last slide gone leaves an empty one, in the same undo step. One
        added later, as the page is drawn, is a change of its own: undo
        would only ever take that away, and the slide would not come back */
@@ -2632,6 +2634,8 @@
        to where the user is looking; before the undo step */
     if(typeof kindAfterEdit==='function') kindAfterEdit(quiet);
     if(!quiet) histPush();
+    /* what is drawn on an object, once the change is on the page (48q) */
+    if(typeof mkSoon==='function') mkSoon();
     if(!quiet&&typeof lbFileStep==='function') lbFileStep();
     /* a version at a natural break in the work, which makes a timeline
        readable (see 46-history.js) */
@@ -2998,8 +3002,13 @@
      and that is not a change to the slide */
   function histSlideSig(s){
     return JSON.stringify(s||null,function(k,v){
-      return k==='oid'?undefined:v;});
+      return k==='oid'?undefined:histBare(v);});
   }
+  /* a mark (48q) without where it was drawn, which is worked out from what
+     it is on */
+  var histDrawn=false;      /* some were drawn since the last step */
+  function histBare(v){
+    return v&&v.mk&&typeof mkBare==='function'?mkBare(v):v;}
   /* Settle what is being typed before a format lands on it. Bold, a colour
      swatch and the other keep-the-caret controls mutate the box and push
      their entry first; the words typed in the previous 900 ms would only
@@ -3115,7 +3124,8 @@
     /* nor when only names were minted (an oid, a figure's id), or only a
        logbook's layout moved (lbHistSame): a step holding only those was
        an undo that did nothing */
-    if(histSnap!=null&&Math.abs(st.length-histSnap.length)<2000){
+    if(histSnap!=null&&(Math.abs(st.length-histSnap.length)<2000||histDrawn)){
+      histDrawn=false;
       try{
         if(histNoIds(st)===histNoIds(histSnap)
            ||(typeof lbHistSame==='function'&&lbHistSame(st,histSnap))){
@@ -3195,7 +3205,7 @@
   function histNoIds(snap){
     var used=histCapsUsed(snap);
     return JSON.stringify(JSON.parse(snap),function(k,v){
-      return k==='oid'||(k==='cap'&&!used[v])?undefined:v;});
+      return k==='oid'||(k==='cap'&&!used[v])?undefined:histBare(v);});
   }
   /* The figure ids (cap) a caption or a reference names. Numbering the
      figures gives every picture on screen one as it is drawn
@@ -3443,6 +3453,7 @@
         if(!a||!a.oid) return;
         if(had[a.oid]) kept++; else came.push(i);
       });
+      if(typeof mkFree==='function') came=mkFree(sNow,came);
       /* Undo shows what it brought back or changed and leaves the ribbon
          on the tab it was pressed from (showFmt reads justDrew once) */
       if(came.length&&(kept||!old.length)){
@@ -3454,9 +3465,10 @@
       else if(!came.length){
         var oldJ={},chg=[];
         old.forEach(function(a){
-          if(a&&a.oid) oldJ[a.oid]=JSON.stringify(stpBare(a));});
+          if(a&&a.oid) oldJ[a.oid]=JSON.stringify(histBare(stpBare(a)));});
         sNow.annots.forEach(function(a,i){
-          if(a&&a.oid&&oldJ[a.oid]&&oldJ[a.oid]!==JSON.stringify(a))
+          if(a&&a.oid&&oldJ[a.oid]
+             &&oldJ[a.oid]!==JSON.stringify(histBare(a)))
             chg.push(i);});
         if(chg.length){selSet=chg;selAnnot=chg[chg.length-1];
           justDrew=undoHeldTab=true;}
@@ -4764,7 +4776,10 @@
     }
     drawStrokes(a).forEach(function(st){
       var pts=st.pts,pw=st.pw;
-      if(Array.isArray(pw)&&pw.length===pts.length&&pts.length>1&&!dsh){
+      if(Array.isArray(pw)&&pw.length===pts.length&&pts.length>1&&!dsh
+         &&pw.every(function(p){return +p===+pw[0];}))
+        stroke(drawPathD(pts,!!a.sharp),base*pressK(pw[0]));
+      else if(Array.isArray(pw)&&pw.length===pts.length&&pts.length>1&&!dsh){
         /* pressed: a piece at a time, each as thick as the pen was
            pressed there (round ends make the joins) */
         var P=pts.map(function(q){return [q[0]*100,q[1]*100];});

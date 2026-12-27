@@ -3896,6 +3896,7 @@
         +(a.series||[]).filter(function(se){return se&&!se.hide;}).length
         +' series';
     }
+    if(typeof mkOf==='function'&&mkOf(a)) return mkName(mkSlide(a),a);
     if(a.k==='draw') return 'Drawing';
     if(a.k==='rect'&&typeof lineIcon==='function'&&lineIcon(a.shape))
       return 'Icon — '+shpNameOf(a.shape).toLowerCase();
@@ -4245,14 +4246,18 @@
     function toggleFlag(i,flag){
       var a2=liveAnnot(i);
       if(!a2){renderSelPane();return;}
-      if(a2[flag]) delete a2[flag]; else a2[flag]=1;
+      var was=a2[flag];
+      (flag==='hide'?mkWith(pres.slides[cur],[i]):[i]).forEach(function(j){
+        var x=pres.slides[cur].annots[j];
+        if(was) delete x[flag]; else x[flag]=1;});
       markDirty();
       var l=stage.querySelector('.annot-layer');
       /* a hidden thing is not selected: otherwise the contextual bar stays
          up for an object no longer on the canvas, and Duplicate makes a
          hidden copy */
       if(flag==='hide'&&a2.hide&&selSet.indexOf(i)>=0){
-        selSet=selSet.filter(function(x){return x!==i;});
+        selSet=selSet.filter(function(x){
+          return !(liveAnnot(x)||{}).hide;});
         selAnnot=selSet.length?selSet[0]:null;
         if(l){renderAnnots(l,pres.slides[cur]);paintSel(l);}
         if(typeof showFmt==='function') showFmt();
@@ -4630,7 +4635,7 @@
       eye.setAttribute('aria-label',allHidden?'Show group':'Hide group');
       eye.addEventListener('click',function(e){
         e.stopPropagation();
-        members.forEach(function(i2){
+        mkWith(s,members).forEach(function(i2){
           if(allHidden) delete ann[i2].hide; else ann[i2].hide=1;});
         if(!allHidden){selSet=selSet.filter(function(i2){
           return members.indexOf(i2)<0;});

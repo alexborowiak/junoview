@@ -1789,11 +1789,13 @@
      stepper and forget an old one. flipShows already returns true for an
      item with no a.fb. */
   function stepShows(s,a){
+    if(typeof mkShows==='function'&&!mkShows(s,a)) return false;
     return flipShows(s,a)&&seriesShows(s,a)&&!animGone(s,a);
   }
   /* does this item point at any moment at all -- the fast path the hide
      pass takes on the ordinary item, which is nearly every item */
   function stepTied(a){
+    if(typeof mkOf==='function'&&mkOf(a)) return true;
     return !!(a&&(a.fb||seriesTie(a)||animOut(a)!=null));
   }
   /* step a flip book's arrows. In playback the frames are stops in the one
@@ -2188,12 +2190,44 @@
       .forEach(function(cl){out.splice(last[cl.i]+1,0,[cl]);});
     return out.filter(function(c){return c.length;});
   }
+  /* PURE. ...and a mark (48q) is drawn on something that is there: one
+     before what it is on has come, or after it has gone, gets a click of
+     its own straight after the one or before the other. What shared a click
+     stays together. `on`: {the mark: [[its object, which piece of it]]}. */
+  function tlMarks(clicks,on){
+    var out=clicks.map(function(c){return c.slice();}),at={},gone={},put=[];
+    out.forEach(function(c,k){c.forEach(function(cl){
+      if(cl.k==='in'||cl.k==='p'&&!(cl.i in at)) at[cl.i]=k;
+      if(cl.k==='p') at[cl.i+'/'+cl.j]=k;
+      if(cl.k==='out') gone[cl.i]=k;});});
+    function most(v){return Math.max.apply(null,v);}
+    out.forEach(function(c,k){
+      var move={};
+      for(var x=c.length-1;x>=0;x--){
+        var cl=c[x],h=cl.k==='in'&&on[cl.i]; if(!h) continue;
+        var from=most(h.map(function(q){
+          var v=at[q[0]+'/'+q[1]];
+          if(v==null) v=at[q[0]];
+          return v==null?-1:v;}));
+        var to=most(h.map(function(q){
+          return q[0] in gone?gone[q[0]]:Infinity;}));
+        var n=k<from?from+1:k>=to&&to>from?to:null;
+        if(n!=null) (move[n]||(move[n]=[])).unshift(c.splice(x,1)[0]);
+      }
+      Object.keys(move).forEach(function(n){
+        put.push({n:+n,k:k,c:move[n]});});
+    });
+    put.sort(function(p,q){return q.n-p.n||q.k-p.k;})
+      .forEach(function(q){out.splice(q.n,0,q.c);});
+    return out.filter(function(c){return c.length;});
+  }
   /* Writes a list of clicks back: click k is order k, for everything. A box
      whose pieces ended up on consecutive clicks with nothing else on the
      later ones goes back to a plain block (no `parts`), so a deck only
      carries the list when it says something. */
   function timelineWrite(s,clicks){
-    clicks=tlFix(clicks);
+    var on=typeof mkTies==='function'?mkTies(s):null;
+    clicks=tlFix(on?tlMarks(clicks,on):clicks);
     var per={};
     clicks.forEach(function(c,k){c.forEach(function(cl){
       var r=per[cl.i]||(per[cl.i]={p:[],inn:null,out:null,focus:null});
@@ -2353,16 +2387,26 @@
     if(typeof a.out==='number') delete a.out;
     (a.outfx||(a.outfx={type:'fade'})).at=at;
   }
+  /* The stop it goes on, null when it stays: its own exit, or, for a mark
+     (48q), also the click after it came or the one its object goes on */
+  function animOutStop(s,a){
+    var o=animOut(a),sp=null;
+    if(o!=null){
+      var st=slideBuildSteps(s).map[o];
+      if(st!=null){             /* (the build went: it stays) */
+        sp=flipPlan(s).stop[st];
+        if(sp==null) sp=st;
+      }
+    }
+    return typeof mkOutStop==='function'?mkOutStop(s,a,sp):sp;
+  }
   /* has this object's exit been reached? Editing and export are every
      moment at once, so neither is a moment this can be asked about --
      the same reason seriesShows fails open there. */
   function animGone(s,a){
-    var o=animOut(a); if(o==null) return false;
     if(mode!=='view'||printAll) return false;
-    var st=slideBuildSteps(s).map[o];
-    if(st==null) return false;             /* the build went: it stays */
-    var sp=flipPlan(s).stop[st];
-    if(sp==null) sp=st;
+    var sp=animOutStop(s,a);
+    if(sp==null) return false;
     /* The click it goes on keeps the element, so leaving can be an effect
        rather than a cut: the renderer fades it out there and it is
        opacity:0 and inert from then on. Every later stop drops it for real,
@@ -2416,12 +2460,9 @@
   }
   /* ...and the one stop where it is on its way out */
   function animGoing(s,a){
-    var o=animOut(a); if(o==null) return false;
     if(mode!=='view'||printAll) return false;
-    var st=slideBuildSteps(s).map[o];
-    if(st==null) return false;
-    var sp=flipPlan(s).stop[st];
-    if(sp==null) sp=st;
+    var sp=animOutStop(s,a);
+    if(sp==null) return false;
     return revealCount===sp+1;
   }
   /* what an object is tied to, in words, for a surface that has to say
@@ -2447,6 +2488,7 @@
     if(a.k==='text'&&a.maths) return 'Equation';
     if(a.k==='text') return labelCut(a.text,18)||'Text';
     if(a.name) return a.name;
+    if(typeof mkOf==='function'&&mkOf(a)) return mkName(s,a);
     if(a.k==='rect') return a.shape?shpNameOf(a.shape):'Shape';
     if(a.k==='cell'){var it=a.ref&&resolveRef(a.ref);
       return it&&it.title?labelCut(it.title,18):'Empty frame';}

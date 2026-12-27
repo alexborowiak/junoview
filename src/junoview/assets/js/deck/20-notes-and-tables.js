@@ -4736,6 +4736,7 @@
       el.classList.add('mathjax_ignore');
       try{el.contentEditable=editMode;}catch(e){el.contentEditable='true';}
       liveEdOn(el);   /* the open editors (flushTextEdits) */
+      if(typeof mkSoon==='function') mkSoon();   /* a formula is its source */
       /* focus() centres what it focuses, which would throw a zoomed page
          sideways on every click into a box, so scrolling is prevented */
       el.focus({preventScroll:true});
@@ -4941,6 +4942,7 @@
     el.addEventListener('input',function(e){
       clearTimeout(typeT);
       typeT=setTimeout(function(){commitNow(true);},900);
+      if(typeof mkSoon==='function') mkSoon();   /* the marks on its words */
       /* AutoCorrect, as the last character of a rule lands (in a box of
          paragraphs, as a step of its undo, below) */
       if(el.isContentEditable&&!paraOn){
@@ -5058,6 +5060,7 @@
       /* (a note's words are the note's: its own hook kept them) */
       if(txOwnA(el)) return;
       fitTexts(layer,s2,true);
+      if(typeof mkFollow==='function') mkFollow(layer,s2);
       if(lifted||shpGone||openStored===null||storedNow()!==openStored)
         markDirty();
     });
@@ -6030,7 +6033,9 @@
     clearTimeout(arrowRedrawT);
     arrowRedrawT=setTimeout(function(){
       var s=pres&&pres.slides&&pres.slides[cur];
-      if(s&&layer&&layer.isConnected) redrawArrows(layer,s);
+      if(!s||!layer||!layer.isConnected) return;
+      redrawArrows(layer,s);
+      if(typeof mkFollow==='function') mkFollow(layer,s);
     },0);
   }
   /* ---- Tables ---------------------------------------------------------
@@ -7145,11 +7150,11 @@
       } else if(a.k==='draw'){
         var dv=document.createElement('div');
         dv.className='an-item an-rect an-svgshape an-draw'
-          +(selAnnot===i?' sel':'');
+          +(mkOf(a)?' an-mark mk-'+a.mk.f:'')+(selAnnot===i?' sel':'');
         var ap2=anchorPos(a,a.w,a.h);
         dv.style.left=ap2.x+'%';dv.style.top=ap2.y+'%';
         dv.style.width=(a.w||10)+'%';dv.style.height=(a.h||10)+'%';
-        dv.appendChild(drawFreeSvg(a,layer,s));
+        dv.appendChild(mkOf(a)?mkSvg(a,layer,s):drawFreeSvg(a,layer,s));
         applyCommon(dv,a);
         dv.setAttribute('data-idx',i);
         if(editing){dv.appendChild(mkResize());dv.appendChild(mkRotate());}
@@ -8111,6 +8116,7 @@
     if(slideHasMaths(s)){
       if(prior) changed.forEach(function(el){typeset(el);});
       else typeset(layer);
+      if(!prior&&typeof mkMaths==='function') mkMaths(layer,s);
     }
     /* build animations: number the builds in the editor; in playback, hide
        the ones not yet revealed and animate the one just revealed.
@@ -8173,10 +8179,8 @@
            simply sits there can still leave. */
         var storyK=(editing&&typeof storyAt==='number')?storyAt:null;
         if(storyK!=null){
-          var oo=animOut(ba);
-          if(oo!=null&&steps.map[oo]!=null){
-            var so=plan.stop[steps.map[oo]];
-            if(so==null) so=steps.map[oo];
+          var so=animOutStop(s,ba);
+          if(so!=null){
             if(storyK>so) el.classList.add('an-storyout');
           }
         }
@@ -8391,6 +8395,9 @@
     if(typeof stpPlay==='function') stpPlay(layer,s,kept);
     if(typeof flmPaint==='function') flmPaint(layer,s,keyPlan);
     if(layer._mopc&&typeof mopFollow==='function') mopFollow(layer,s);
+    /* last, as it measures what is on the slide: each mark where its
+       object is (48q) */
+    if(typeof mkFollow==='function') mkFollow(layer,s);
     /* Replacing the object whose contents changed must not reset its
        independent looping motion. Unchanged objects never leave the DOM. */
     motionTimes.forEach(function(m){

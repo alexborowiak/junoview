@@ -255,7 +255,7 @@
       var m=mode,sa=selAnnot,ss=selSet,kp=pres,ps=paintSlide;
       mode='view';selAnnot=null;selSet=[];paintSlide=s;
       if(layer._lookPres) pres=layer._lookPres;
-      try{redrawArrows(layer,s,false,true);}
+      try{redrawArrows(layer,s,false,true);mkFollow(layer,s);}
       finally{mode=m;selAnnot=sa;selSet=ss;pres=kp;paintSlide=ps;}
     },0);
   }
@@ -358,6 +358,7 @@
       var ci=capOfFig(s,s.annots[i]);
       if(ci>=0&&take.indexOf(ci)<0) take.push(ci);
     });
+    take=mkWith(s,take);
     take=take.filter(function(i){return !!s.annots[i];})
       .sort(function(p,q){return p-q;});
     var moving=take.map(function(i){return s.annots[i];});

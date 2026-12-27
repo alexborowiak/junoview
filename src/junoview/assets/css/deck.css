@@ -3563,6 +3563,15 @@ body.light .cfg-rv{color:var(--cyan-deep);}
   overflow:visible;display:block;pointer-events:none;}
 /* var() doesn't resolve in an SVG font-family attribute — set it via CSS */
 .an-shape-svg text,.sh-ico text{font-family:var(--sans);}
+/* A mark (48q) is over what it is on, which still takes the press: only
+   the strokes are pressed, by a wider line under each. A highlighter's are
+   the words' own. */
+.deck.editing .an-item.an-mark{pointer-events:none;}
+.deck.editing .an-mark>.an-resize,.deck.editing .an-mark>.an-rotate{
+  pointer-events:auto;}
+.mk-hit{fill:none;stroke:transparent;stroke-width:12px;}
+.deck.editing .an-mark:not(.mk-hl) .mk-hit{pointer-events:stroke;
+  cursor:move;}
 /* A shape with words in it. The box is the text box's. What it is drawn
    on is the shape's svg, behind its words, or, for a rectangle and an
    ellipse, the same CSS box they are without any. */

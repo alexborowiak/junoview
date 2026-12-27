@@ -89,9 +89,10 @@
     return {turn:a.turn+b.turn,sx:a.sx*b.sx,sy:a.sy*b.sy,op:a.op*b.op};
   }
   /* what the paths before the j-th leave an object at, its own opacity
-     among it */
-  function mopTrBase(a,j){
-    var o={turn:0,sx:1,sy:1,op:(a&&a.op!=null&&a.op<1)?+a.op:1},past=false;
+     among it (that of `x`, a mark they take along) */
+  function mopTrBase(a,j,x){
+    var w=x||a,past=false,
+      o={turn:0,sx:1,sy:1,op:(w&&w.op!=null&&w.op<1)?+w.op:1};
     animPaths(a).forEach(function(q){
       if(q.j===j) past=true;
       if(!past) o=mopTrThen(o,mopTrRest(q.p));});
@@ -337,24 +338,45 @@
     chsBegin(s,ctx,rc,go,now,plan);   /* what turns into another, 47c */
     ctx.rc=rc;
   }
+  /* What moves an object: its own paths, or, for a mark (48q), those of
+     what it is on. {a, i} is whose they are. */
+  function mopBy(s,i){
+    var j=typeof mkRider==='function'?mkRider(s,i):i;
+    return {a:(s.annots||[])[j],i:j,mark:j!==i};
+  }
+  /* A mark turns and grows about the middle of what it is on, and is turned
+     itself, if it is, about its own. */
+  function mopRide(el,s,i,by){
+    var a=s.annots[i],h=el.parentNode&&by.mark
+      ?annotRectPct(el.parentNode,s,by.i):null;
+    if(!h||!(a.w>0&&a.h>0)||!animPaths(by.a).some(function(o){
+      return o.p.k==='code'&&o.p.tr;})) return;
+    var p=anchorPos(a,a.w,a.h),x=((h.l+h.r)/2-p.x)/a.w*100,
+      y=((h.t+h.b)/2-p.y)/a.h*100;
+    el.style.transformOrigin=x.toFixed(2)+'% '+y.toFixed(2)+'%';
+    if(a.rot) el.style.transform='translate('+(50-x).toFixed(2)+'%,'
+      +(50-y).toFixed(2)+'%) rotate('+a.rot+'deg) translate('
+      +(x-50).toFixed(2)+'%,'+(y-50).toFixed(2)+'%)';
+  }
   /* one element at its place at this click, and moving if it is. Asked of a
      node that is kept too (a film, a web page and a looping movement are not
      started again by a click that moves them): what is moving goes on, what
      is not any more stops, and what starts starts. */
   function mopPlace(layer,s,i,el,steps,plan){
-    var a=(s.annots||[])[i],c=mopClicks();
-    if(!el||!a||(!a.paths&&!el._mop)) return;
+    var a=(s.annots||[])[i],c=mopClicks(),by=mopBy(s,i);
+    if(!el||!a||(!by.a.paths&&!el._mop)) return;
     var x=0,y=0,asp=mopAsp(s),ctx=layer._mopc,want={};
     var tr={turn:0,sx:1,sy:1,op:1};
-    if(c!=null) animPaths(a).forEach(function(o){
+    if(by.mark&&c!=null) mopRide(el,s,i,by);
+    if(c!=null) animPaths(by.a).forEach(function(o){
       var sp=mopStop(steps,plan,o.p);
       if(sp==null||sp>=c) return;
       var r=mopRest(o.p);
       x+=r[0];y+=r[1];
       tr=mopTrThen(tr,mopTrRest(o.p));
-      var id=mopId(a,i,o.j),t0=ctx?ctx.on[id]:null;
+      var id=mopId(by.a,by.i,o.j),t0=ctx?ctx.on[id]:null;
       if(t0==null) return;
-      var m=mopSpec(o.p,asp,null,mopTrBase(a,o.j)),at=performance.now()-t0;
+      var m=mopSpec(o.p,asp,null,mopTrBase(by.a,o.j,a)),at=performance.now()-t0;
       if(at<mopLen(m)) want[id+JSON.stringify(m)]={m:m,at:at};
     });
     var was=el._mop?el._mop.a:[];
@@ -466,12 +488,14 @@
   function mopCopy(root,s,W,H){
     if(mopLive.s!==s) return;
     var asp=mopAsp(s);
-    (s.annots||[]).forEach(function(a,i){
-      if(!a||!a.paths) return;
+    (s.annots||[]).forEach(function(x,i){
+      var by=mopBy(s,i),a=by.a;
+      if(!x||!a.paths) return;
       animPaths(a).forEach(function(o){
-        var t0=mopLive.on[mopId(a,i,o.j)];
+        var t0=mopLive.on[mopId(a,by.i,o.j)];
         if(t0==null) return;
-        var m=mopSpec(o.p,asp,null,mopTrBase(a,o.j)),at=performance.now()-t0;
+        var m=mopSpec(o.p,asp,null,mopTrBase(a,o.j,x)),
+          at=performance.now()-t0;
         if(at>=mopLen(m)) return;
         [].forEach.call(root.querySelectorAll('.an-item[data-idx="'+i+'"],'
           +'.an-arrow-line[data-idx="'+i+'"]'),function(el){
@@ -484,14 +508,15 @@
      is for, on the thing that moves */
   function mopMark(page,s,k){
     var steps=slideBuildSteps(s),plan=flipPlan(s),asp=mopAsp(s);
-    (s.annots||[]).forEach(function(a,i){
-      if(!a||!a.paths||a.hide) return;
+    (s.annots||[]).forEach(function(x,i){
+      var a=mopBy(s,i).a;
+      if(!x||!a.paths||x.hide) return;
       var ms=animPaths(a).filter(function(o){
         return mopStop(steps,plan,o.p)===k-1;})
-        .map(function(o){return mopSpec(o.p,asp,null,mopTrBase(a,o.j));});
+        .map(function(o){return mopSpec(o.p,asp,null,mopTrBase(a,o.j,x));});
       if(!ms.length) return;
       /* one of it carries it: an arrow has its stroke and its grab path */
-      var el=page.querySelector((a.k==='arrow'?'.an-arrow-line':'.an-item')
+      var el=page.querySelector((x.k==='arrow'?'.an-arrow-line':'.an-item')
         +'[data-idx="'+i+'"]');
       if(el) el.setAttribute('data-jv-p',JSON.stringify(ms));
     });

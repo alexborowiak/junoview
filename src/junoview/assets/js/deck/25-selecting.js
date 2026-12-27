@@ -1644,7 +1644,8 @@
   function snapTargets(layer,s,skip){
     var xs=[0,50,100],ys=[0,50,100];
     (s.annots||[]).forEach(function(a,i){
-      if(skip.indexOf(i)>=0||a.hide) return;
+      /* (nothing lines up with a mark drawn by hand on something) */
+      if(skip.indexOf(i)>=0||a.hide||mkOf(a)) return;
       var r=annotRectPct(layer,s,i);
       if(!r) return;
       xs.push(r.l,(r.l+r.r)/2,r.r);
@@ -1674,7 +1675,7 @@
   function gapCands(layer,s,skip,bb,horiz){
     var boxes=[];
     (s.annots||[]).forEach(function(a,i){
-      if(skip.indexOf(i)>=0||!a||a.hide||a.k==='arrow') return;
+      if(skip.indexOf(i)>=0||!a||a.hide||a.k==='arrow'||mkOf(a)) return;
       var r=annotRectPct(layer,s,i); if(!r) return;
       /* only items on the same band count: a figure three columns over
          is not "next to" anything */
@@ -1853,6 +1854,8 @@
     if(typeof idx==='number'&&movers.indexOf(idx)<0) movers=[idx];
     movers=movers.filter(function(i){
       var m=(s.annots||[])[i];return m&&!pinned(m)&&!stays(m);});
+    /* a mark is taken along by what it is on (mkFollow) */
+    movers=mkFree(s,movers);
     var origs={};
     movers.forEach(function(i){
       origs[i]=deep((s.annots||[])[i]);});
@@ -2023,6 +2026,7 @@
       });
       /* live: the selection is not changing mid-move (redrawArrows) */
       if(anyArrow) redrawArrows(layer,s,true);
+      mkFollow(layer,s);
       if(typeof mopPaint==='function') mopPaint();   /* its path moves too */
       drawSnapGuides(layer,sx,sy);
       drawGapMarks(layer,gapMarks);
@@ -2286,6 +2290,7 @@
         shpLive(layer,s,a,el);   /* a shape is drawn for its box */
       }
       if(anyArrow) redrawArrows(layer,s);
+      mkFollow(layer,s);
       drawSnapGuides(layer,sx,sy);
       /* the numbers move with the drag, so the readout is right for the
          whole gesture and not just after mouseup */
@@ -2491,7 +2496,8 @@
   /* what a gesture on the frame moves: the unpinned, with each one's
      place as it started (every move is computed from it, never added up) */
   function selFrameStart(layer,s){
-    var idxs=selFrameIdxs(s).filter(function(i){return !pinned(s.annots[i]);});
+    var idxs=mkFree(s,selFrameIdxs(s).filter(function(i){
+      return !pinned(s.annots[i]);}));
     var U=selFrameBox(layer,s,selFrameIdxs(s));
     if(!idxs.length||!U) return null;
     var o={},r={};
@@ -3713,7 +3719,8 @@
      avoids needing a separate slide picker. */
   function repeatSelection(scope){
     var source=pres.slides[cur],srcs=(source&&source.annots||[]);
-    var picked=selIdxs().filter(function(i){return srcs[i]&&!lockedAll(srcs[i]);})
+    var picked=mkWith(source,selIdxs().filter(function(i){
+      return srcs[i]&&!lockedAll(srcs[i]);}))
       .map(function(i){return srcs[i];});
     if(!picked.length){toast('Select an unlocked object first');return;}
     var targets=[],i;
@@ -3772,11 +3779,10 @@
   /* One flag, set on every selected item, as setLockSel does. */
   function setPrivSel(on){
     var s2=pres.slides[cur]; if(!s2) return;
-    var n=0;
-    selIdxs().forEach(function(i){
+    var n=selIdxs().filter(function(i){return !!(s2.annots||[])[i];}).length;
+    mkWith(s2,selIdxs()).forEach(function(i){
       var a=(s2.annots||[])[i]; if(!a) return;
       if(on) a.priv=1; else delete a.priv;
-      n++;
     });
     if(!n) return;
     markDirty();renderSlide();presenterSync&&presenterSync();
@@ -6055,6 +6061,7 @@
     var kept=idxs.filter(function(i){
       return !lockedAll((s.annots||[])[i]);});
     var held=idxs.length-kept.length;
+    kept=mkWith(s,kept);          /* the marks on it go with it */
     if(!kept.length){
       toast(held===1?'That item is fully locked — unlock it first'
         :'Those '+held+' items are fully locked — unlock them first');

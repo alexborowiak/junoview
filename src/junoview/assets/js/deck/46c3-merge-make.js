@@ -146,7 +146,8 @@
       if(old) was[old]=e.o.oid;
     });
     list.forEach(function(e){
-      if(e.o.tie&&was[e.o.tie.id]) e.o.tie.id=was[e.o.tie.id];});
+      if(e.o.tie&&was[e.o.tie.id]) e.o.tie.id=was[e.o.tie.id];
+      mkRetie(e.o,was);});
     if(Array.isArray(s.rord)) s.rord=s.rord.map(function(x){return was[x]||x;});
     var cms=deep(c.ms.comments||[]),have={};
     cms.forEach(function(x){if(x&&x.id) have[x.id]=1;});
@@ -159,14 +160,18 @@
   }
   /* a name each, the one it has here where it has one */
   function mgOids(list){
-    var seen={};
+    var seen={},was={};
     list.forEach(function(e){
       if(e.src==='m'&&e.o.oid) seen[e.o.oid]=1;});
     list.forEach(function(e){
       if(e.src==='m') return;
-      if(!e.o.oid||seen[e.o.oid]) e.o.oid=mintOid();
+      var old=e.o.oid;
+      if(!old||seen[old]) e.o.oid=mintOid();
+      if(old) was[old]=e.o.oid;
       seen[e.o.oid]=1;
     });
+    /* a mark (48q) is on what was taken with it */
+    list.forEach(function(e){if(e.src!=='m') mkRetie(e.o,was);});
   }
   /* groups: what is taken joins the group its fellows are in here */
   function mgGroups(c,s,list){
