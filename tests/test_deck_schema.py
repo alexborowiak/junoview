@@ -239,6 +239,23 @@ def test_picture_corrections_out_of_range_warn():
     assert [p.level for p in _item({"pfx": 3})] == ["error"]
 
 
+def test_an_animated_drawing_is_what_it_drew():
+    """its code may be missing, for it is never what is played; what it
+    drew may not"""
+    good = {"d": "41hA", "n": 2, "s": ["#ff0000"], "h": 5000, "dur": 4,
+            "stops": [0.2, 0.8]}
+    assert _item({"k": "image", "src": "x", "film": good}) == []
+    for bad, at in (({"d": ""}, "d"), ({"s": "red"}, "s"),
+                    ({"s": [1]}, "s"), ({"n": "2"}, "n"),
+                    ({"stops": [0.2, 3]}, "stops"), ({"dur": None}, "dur")):
+        got = _item({"k": "image", "src": "x", "film": {**good, **bad}})
+        assert [p.level for p in got] == ["error"], bad
+        assert got[0].path.endswith(".film." + at)
+    got = _item({"film": good})
+    assert [p.level for p in got] == ["warn"]
+    assert "only a picture" in got[0].message
+
+
 def test_a_view_is_not_a_deck_and_is_not_asked_for_slides():
     """A custom view carries style/view/filters instead of slides, and
     says so with kind:"view". Demanding slides of it would report every

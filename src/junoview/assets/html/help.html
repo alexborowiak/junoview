@@ -585,6 +585,23 @@ Python function (<code>steps(eq)</code> returns LaTeX, <code>steps(shape)</code>
 what is different in each shape, down to an outline of its own), starting from
 an example such as Solve, Multiply out, Snowflake or Flower. A .pptx has an
 object for each step.</li>
+<li><b>Animated drawings.</b> <i>Insert &rsaquo; Animated drawing</i>, or the
+same button on <i>Animation</i>: pick one of more than thirty things that move
+(a sine wave drawn by a circle, a gas in a box, a sort, a random walk, a
+network, fireworks and more). It goes on the slide as a picture that plays, and
+you place, size, copy and animate it as one. Its pane has a slider for each
+thing there is to change, how long it is, how often it plays and whether it
+waits for a click. <b>Fill the slide</b> puts it behind everything, <b>Save as
+GIF</b> gives you a file, and <b>Its code</b> is the few lines that draw it, in
+JavaScript or Python: change them, or start from <b>Write your own</b>. One
+function, <code>draw(t, o)</code>, draws with <code>circle</code>,
+<code>line</code>, <code>path</code>, <code>text</code>, <code>plot</code> and
+the rest of <b>What it can draw with</b>, as <code>t</code> goes from 0 to 1. A
+line such as <code>const turns = 2; // 1 to 4, waves in view</code> gives you a
+slider of your own, and <code>wait(0.5)</code> has the show wait there for a
+click. What it drew is kept, so presenting, an exported web page and the
+presenter&rsquo;s window play it and run no code. A PDF has the moment you
+choose, or a page for each click; a .pptx has it as a GIF.</li>
 <li><b>One rule for many slides:</b> <i>Animation &rsaquo; Animate
 slides</i> says once how each kind of thing arrives (titles, text
 -- whole or a bullet at a time -- figures, pictures, tables, code, shapes):

@@ -546,7 +546,7 @@
       function r(v){return Math.round(v)/10;}
       function esc(t){
         return String(t).replace(/[\u0000-\u0008\u000b-\u001f]/g,'')
-          .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+          .replace(/&/g,'&amp;').replace(/[<]/g,'&lt;')
           .replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
       function end(t){return '<'+'/'+t+'>';}
       function look(c){

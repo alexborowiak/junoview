@@ -341,6 +341,10 @@
     u.out.className='scr-out'+(busy?' busy':S&&!S.ok?' bad':'');
     u.out.innerHTML='';
     if(S&&S.t) u.out.appendChild(mmdEl('pre','scr-out-tx',S.t));
+    if(fpnCode&&S&&S.t&&!busy&&!S.seen){
+      S.seen=1;
+      u.out.scrollIntoView({block:'nearest'});
+    }
   }
 
   /* ---- Played on the slide ---- */

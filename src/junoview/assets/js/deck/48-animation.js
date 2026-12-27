@@ -1746,6 +1746,11 @@
             var pg=textPages(a);
             for(var t=1;t<pg.length;t++)
               row(base+t,[['Page '+(t+1),p.i]],'page',{sub:true,cur:cur2});
+          } else if(a.film){
+            /* where an animated drawing waits for a click */
+            for(var fc=1;fc<=flmClicks(a);fc++)
+              row(base+fc,[[itemLabel(s,p.i)+', '+flmSay(a,fc),p.i]],'drawing',
+                {sub:true,cur:cur2});
           }
           /* and then what it turns into (47c) */
           for(var cs=1;cs<=chsClicks(a);cs++)
@@ -1932,8 +1937,9 @@
       var n=0,nx=0,nm=0,nf=0,np=0,cs=0,what='';
       (s.annots||[]).forEach(function(a){
         if(!a) return;
-        if(chsClicks(a)){
-          what=!cs++||what===chsNoun(a)?chsNoun(a):'object';}
+        if(chsClicks(a)||flmClicks(a)){
+          var noun=flmClicks(a)?'drawing':chsNoun(a);
+          what=!cs++||what===noun?noun:'object';}
         if(a.anim){delete a.anim;n++;}
         if(animOut(a)!=null){delete a.out;nx++;}
         if(a.motion){delete a.motion;delete a.mo;nm++;}

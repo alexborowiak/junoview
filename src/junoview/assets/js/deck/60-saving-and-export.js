@@ -5378,11 +5378,12 @@
         }
         pg.setAttribute('data-jv-k',n);
         /* the last of them has what moved where it ends */
-        if(typeof mopAny==='function'&&mopAny(s)){
+        if(typeof mopAny==='function'&&mopAny(s)
+          ||typeof flmClicks==='function'&&(s.annots||[]).some(flmClicks)){
           pg.innerHTML='';
-          printAll=saved.all;mopWhole=true;
+          printAll=saved.all;mopWhole=flmWhole=true;
           try{fillPrintPage(pg,s,ent.i,pageOf(s));}
-          finally{mopWhole=false;}
+          finally{mopWhole=flmWhole=false;}
         }
       });
     } finally {

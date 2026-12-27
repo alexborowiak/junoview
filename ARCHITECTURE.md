@@ -285,7 +285,9 @@ Things that are load-bearing and easy to break by accident:
     and the steps of a chart, an equation or a shape written as code (47e,
     47i) run where a code box does, on Run only; what they answer is held to
     being numbers, words, names and known settings, and that is what is kept
-    and played.
+    and played. So is an animated drawing (48h to 48p): its code answers with
+    what it drew, as numbers and words (`flmSound`), and those are all the
+    show, the presenter's window and an exported page are given.
   - TeX: MathJax with `ui/safe` (html/mathjax.html), which sets no
     `javascript:` link and no class, id or style of the page's own.
 - **The local server is not a web server.** It binds to localhost and guards

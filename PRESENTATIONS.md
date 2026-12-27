@@ -198,6 +198,58 @@ The Animation tab gives objects an entrance effect and a click order. A text
 box can arrive as a whole, by bullet or by sentence; **Highlight** keeps all
 the text visible and emphasises the current step.
 
+### Animated drawings
+
+**Insert > Animated drawing** opens a gallery of more than thirty things that
+move by themselves: a circle that draws a wave, Fourier circles, a gas in a
+box, a double pendulum, a sort, samples piling up into a bell curve, a random
+walk, a network that lights up, falling snow, a countdown. Point at one to see
+it play, press it, and it is on the slide.
+
+There it is a picture. Move it, size it, copy it, give it an entrance or a
+motion path. Its pane has what can be changed about it as sliders, and how it
+plays: how many seconds, over and over or a number of times, there and back,
+from when it appears or from a click. **Fill the slide** makes it the slide's
+background.
+
+Each is a few lines of JavaScript or Python, under **Its code**, and any of
+them can be changed or written from nothing:
+
+```python
+from math import pi, sin
+
+turns = 2             # 1 to 4, waves in view
+color = "accent"      # colour, the colour of the wave
+
+def draw(t):
+    # t goes from 0 to 1
+    view(0, 10, -2, 2)
+    xs = [10 * t * i / 100 for i in range(101)]
+    path(xs, [sin(turns * pi * x / 5) for x in xs], line=color, width=4)
+    dot(xs[-1], sin(turns * pi * xs[-1] / 5), size=14, fill=color)
+```
+
+- A line at the start of the code with a comment that says what the value may
+  be is a control in the pane: `# 1 to 4, waves in view` a slider,
+  `# on or off, leave a trail` a tick, `# heart | star, what it draws` a menu,
+  `# colour, the colour of the wave` a colour, `# words, under it` a box to type in.
+- `accent`, `ink`, `page`, `quiet` and the chart colours `c1` to `c6` are the
+  presentation's own, so the drawing changes with its theme and is right on a
+  dark slide. `blue`, `#ff8800` and `mix('blue', 'red', 0.3)` are what they
+  say.
+- `wait(0.5)` has the show stop halfway until the next click. A drawing with
+  three of them takes three clicks, each on the slide's click order.
+- What it can draw with is listed under the code: circles, lines, arrows,
+  paths, areas, text, grids of colour, the axes of a graph, and points in
+  space.
+
+The code runs when you press Run or move a slider, in the sealed-off place
+code boxes run, and what it drew is kept. That is what plays: in the show, the
+presenter's window, the scrolling page and an exported web page, on computers
+with no Python and without running anybody's code. A PDF shows one moment of it
+(**Use this moment as its picture** picks which) or a page for each click. A
+`.pptx` gets a GIF, and **Save as GIF** gives you one for anywhere else.
+
 ### Movement written as code
 
 **Animation > Code animation** moves the selected object by a function you

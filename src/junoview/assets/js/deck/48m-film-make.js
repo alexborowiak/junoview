@@ -44,6 +44,8 @@
         if(cbRunners[lang]) cbPost(cbRunners[lang],{type:'reset',ns:ns});
         var got=cdmSaid((r[0].ok?'':r[0].out+'\n')+r[1].out,FLM_MARK,lines),
           raw=r[1].ok&&got.ans?flmSound(got.ans):null;
+        /* what a drawing word says is wrong needs no "Error:" before it */
+        got.said=got.said.replace(/^(?:Value)?Error: (?=At t = )/m,'');
         if(raw&&!raw.f.some(function(fr){return fr.length;})){
           raw=null;
           got.said+=(got.said?'\n':'')+'It ran, and drew nothing. Call circle, '
@@ -141,7 +143,7 @@
         delete a.win;delete a.crop;delete a.stretch;
         if(!a.anch){
           a.x=box.x+((a.w||30)-z.w*k)/2;a.y=box.y+((a.h||24)-z.h*k)/2;}
-        a.w=+(z.w*k).toFixed(2);a.h=+(z.h*k).toFixed(2);
+        a.w=z.w*k;a.h=z.h*k;
       } else {
         a={k:'image',x:50-z.w/2,w:z.w,h:z.h,lockar:1};
         a.y=Math.max(2,(isLogbook()?50:54)-z.h/2);
@@ -160,6 +162,8 @@
           s.annots[at]=a;
         } else s.annots.push(a);
       }
+      if(!a.anch){a.x=+a.x.toFixed(2);a.y=+a.y.toFixed(2);}
+      a.w=+a.w.toFixed(2);a.h=+a.h.toFixed(2);
       /* its name and what it shows, unless they have been written */
       if(!a.name||was&&a.name===was[1]) a.name=e[1];
       if(!a.alt||was&&a.alt===was[7]) a.alt=e[7];

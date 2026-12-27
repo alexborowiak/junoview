@@ -49,7 +49,7 @@
      book turns -- the caption under a thumbnail */
   function storyWhat(s,k){
     var sp0=storyPlan(s),steps=sp0.steps,plan=sp0.plan;
-    var arr=[],leave=[],move=[],turn=[];
+    var arr=[],leave=[],move=[],turn=[],plays=[];
     function stopOf(st){var sp=plan.stop[st];return sp==null?st:sp;}
     (s.annots||[]).forEach(function(a){
       if(!a) return;
@@ -89,7 +89,9 @@
         var wk=p.a.k==='code'?cwOf(p.a)[k-1-base+(p.a.walk.f?1:0)]:null;
         /* one that turns into another changes (47c) */
         var ck=chsClicks(p.a)||p.a.k==='chart'?k-base-chsLead(p.a):0;
-        if(ck>0) turn.push(annotLabel(p.a));
+        if(isFilm(p.a)) plays.push(annotLabel(p.a)+' '
+          +(flmSay(p.a,k-base)==='starts'?'starts':'goes on'));
+        else if(ck>0) turn.push(annotLabel(p.a));
         else arr.push(wk?cwSay(wk).toLowerCase()+' of '+annotLabel(p.a)
           :'next of '+annotLabel(p.a));
       }
@@ -103,7 +105,8 @@
     var out=[say(arr,list1(arr)),
       say(turn,'change'+(turn.length===1?'s':'')),
       say(move,'move'+(move.length===1?'s':'')),
-      say(leave,'leave'+(leave.length===1?'s':''))]
+      say(leave,'leave'+(leave.length===1?'s':'')),
+      plays.slice(0,2).join(', ')]
       .filter(Boolean).join(', ');
     return out||'nothing changes';
     function list1(l){return l.length===1?'arrives':'arrive';}

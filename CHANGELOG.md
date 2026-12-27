@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+### Animated drawings
+
+- Insert > Animated drawing: a gallery of thirty-three things that move, for
+  maths, physics, chance and data, computing, nature and show. One press puts
+  one on the slide.
+- What can be changed about a drawing is a slider, a tick, a menu or a colour
+  in its pane, drawn again as you drag.
+- Or write your own in JavaScript or Python: one function, `draw(t)`, with
+  circles, lines, paths, text, graphs, grids of colour and points in space. A
+  value with a comment that says what it may be gets a slider of its own.
+- A drawing can wait for clicks. It plays in the show, the presenter's window,
+  the scrolling page and an exported web page, where no code runs. The Story
+  and a PDF show it at each click, and a .pptx has it as a GIF.
+- Save one as a GIF, or have it fill the slide.
+
+### Slides drawn again while they are shown
+
+- An object that has already come in no longer fades in again when a slide is
+  drawn again under it, as on every click of the show.
+
 ### Equations and shapes that turn into others
 
 - Animation > Equation steps: on each click an equation turns into its next

@@ -24,6 +24,9 @@
   /* what it can draw with, for the pane: [how it is written in JavaScript,
      in Python, what it does] */
   var FLM_WORDS=[
+    ['function draw(t, o) { }','def draw(t, o):',
+      'Asked at each moment. t goes from 0 to 1; o.time is the seconds so far, '
+      +'o.dt those since the moment before'],
     ['view(-5, 5, -3, 3)','view(-5, 5, -3, 3)',
       'What is in view: from x and to x, from y and to y. Up is more'],
     ['circle(x, y, r, { fill: \'blue\' })','circle(x, y, r, fill=\'blue\')',
@@ -68,8 +71,8 @@
       +'orange yellow purple pink teal grey gray white black').split(' ');
     var KEYS=('fill line color colour width opacity dash round turn size align '
       +'bold italic close smooth head pie map lo hi x y w h').split(' ');
-    function when(){return now==null?'':' at t = '+Number(now.toFixed(3));}
-    function bad(t){throw new Error(t+when());}
+    function bad(t){
+      throw new Error((now==null?'':'At t = '+Number(now.toFixed(3))+', ')+t);}
     function num(v,who,what){
       var n=v===null||v===''||typeof v==='boolean'?NaN:Number(v);
       if(!isFinite(n)) bad(who+': '+what+' is not a number: '+String(v));
@@ -116,9 +119,9 @@
       if(typeof o!=='object'||Array.isArray(o))
         bad(who+': how it looks goes in braces, such as { fill: \'blue\' }');
       Object.keys(o).forEach(function(k){
-        if(KEYS.indexOf(k)<0) bad(who+' does not know "'+k+'". What it can '
-          +'have is fill, line, width, opacity and dash, and size, turn, '
-          +'round, align, bold and head where they fit');
+        if(KEYS.indexOf(k)<0) bad(who+' does not know "'+k+'". It can '
+          +'have fill, line, width, opacity, dash, size, turn, round, '
+          +'align, bold and head');
       });
       var c=o.color!==undefined?o.color:o.colour,s={o:o,bits:0};
       var fill=o.fill,line=o.line;
@@ -139,7 +142,7 @@
       var c=[kind,s.fill,s.line,whole(s.width*10),whole(s.op*100),s.bits]
         .concat(where());
       room-=c.length;
-      if(room<0) bad('This draws more than a presentation can carry. Draw '
+      if(room<0) bad('this draws more than a presentation can carry. Draw '
         +'fewer points, or make it shorter');
       F.push(c);
     }
@@ -383,7 +386,7 @@
     M.random=function(){return A.rnd();};
     G.jvFilm=function(draw){
       if(typeof draw!=='function') throw new Error('Write a function called '
-        +'draw: function draw(t, o) { circle(0, 0, 4 * t); }');
+        +'draw: function draw(t) { circle(0, 0, 4 * t); }');
       for(var i=0;i<J.count;i++){
         now=J.count>1?i/(J.count-1):0;
         F=[];frames.push(F);
@@ -411,10 +414,8 @@
     '    KEYS = ("fill line color colour width opacity dash round turn size align "',
     '            "bold italic close smooth head pie map lo hi x y w h").split()',
     '    import re',
-    '    def when():',
-    '        return "" if S["now"] is None else " at t = %g" % round(S["now"], 3)',
     '    def bad(t):',
-    '        raise ValueError(t + when())',
+    '        raise ValueError(("" if S["now"] is None else "At t = %g, " % round(S["now"], 3)) + t)',
     '    def num(v, who, what):',
     '        try:',
     '            n = float("nan") if v is None or isinstance(v, (bool, str)) else float(v)',
@@ -467,7 +468,7 @@
     '    def look(o, who, main):',
     '        for k in o:',
     '            if k not in KEYS:',
-    '                bad("%s does not know \\"%s\\". What it can have is fill, line, width, opacity and dash, and size, turn, round, align, bold and head where they fit" % (who, k))',
+    '                bad("%s does not know \\"%s\\". It can have fill, line, width, opacity, dash, size, turn, round, align, bold and head" % (who, k))',
     '        c = o.get("color", o.get("colour", none))',
     '        fill, line = o.get("fill", none), o.get("line", none)',
     '        if c is not none:',
@@ -497,7 +498,7 @@
     '        c = [kind, s["fill"], s["line"], whole(s["width"] * 10), whole(s["op"] * 100), s["bits"]] + where()',
     '        S["room"] -= len(c)',
     '        if S["room"] < 0:',
-    '            bad("This draws more than a presentation can carry. Draw fewer points, or make it shorter")',
+    '            bad("this draws more than a presentation can carry. Draw fewer points, or make it shorter")',
     '        S["F"].append(c)',
     '    def plain(v):',
     '        return v.tolist() if hasattr(v, "tolist") else list(v)',
@@ -728,7 +729,12 @@
     '        pass',
     '    def film(draw):',
     '        if not callable(draw):',
-    '            raise NameError("Write a function called draw: def draw(t, o): circle(0, 0, 4 * t)")',
+    '            raise NameError("Write a function called draw: def draw(t): circle(0, 0, 4 * t)")',
+    '        import inspect',
+    '        try:                    # def draw(t) will do',
+    '            two = bool(inspect.signature(draw).bind(0, None))',
+    '        except Exception:',
+    '            two = False',
     '        n = J["count"]',
     '        for i in range(n):',
     '            t = S["now"] = i / (n - 1) if n > 1 else 0',
@@ -737,7 +743,7 @@
     '            o = Moment()',
     '            o.i, o.n, o.dur, o.time, o.aspect = i, n, J["dur"], t * J["dur"], J["aspect"]',
     '            o.dt = J["dur"] / (n - 1) if i else 0',
-    '            draw(t, o)',
+    '            draw(t, o) if two else draw(t)',
     '        S["now"] = None',
     '        getattr(sys.stdout, "whole", print)(chr(10) + J["mark"] + json.dumps(',
     '            dict(h=H, s=words, f=frames, c=sorted(stops)), separators=(",", ":")))',

@@ -41,6 +41,14 @@
   }
   /* how many clicks it takes on its slide (extraStops) */
   function flmClicks(a){return isFilm(a)?flmOpt(a.film).stops.length:0;}
+  /* what its click number `c` does, 1 the first */
+  function flmSay(a,c){
+    var o=flmOpt(a.film),n=o.stops.length;
+    if(o.stops[0]===0){
+      if(c<2) return 'starts';
+      c--;n--;}
+    return 'part '+(c+1)+' of '+(n+1);
+  }
 
   /* The films last read, the newest first. Found by their text: undo, a
      copy and a layout's objects are new objects of the same film. */
@@ -274,7 +282,7 @@
       return;
     }
     var ctx=flmCtx(layer);
-    if(!ctx) return;
+    if(!ctx){flmStand(layer,s,plan);return;}
     var seen=flmDrawn(layer,s,plan),S=flmShow(),was=ctx.on;
     ctx.on=S.runs(was,seen,performance.now(),!ctx.asked&&!motionOK());
     flmMount(seen,ctx.on,s);
@@ -286,6 +294,20 @@
       cascTail=Math.max(cascTail,S.lasts(flmOpt(x.a.film),x.part));
     });
     if(ctx===flmLive) flmNext(s);
+  }
+  /* A still copy of a slide as it is after some of its clicks (the Story's
+     pictures, a page for each click, the presenter's next): each drawing at
+     the moment it waits at there. One with everything on it has what stands
+     for the drawing, unless it is the last of a page for each click. */
+  var flmWhole=false;
+  function flmStand(layer,s,plan){
+    if(!flmWhole&&(printAll||revealCount>9999)
+      ||!layer.classList.contains('annot-layer')) return;
+    flmDrawn(layer,s,plan).forEach(function(x){
+      var f=x.a.film,o=flmOpt(f),n=o.stops.length;
+      if(n) x.img.src=flmPicture(f,flmShow().where(o,
+        {part:flmWhole?n:x.part,rest:1},0).k,flmPal(s));
+    });
   }
   function flmMount(seen,on,s){
     seen.forEach(function(x){

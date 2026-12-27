@@ -887,6 +887,22 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                    "shown at once, the code moving to the lit ones (absent "
                    "is all). A .pptx has a text box a step, each arriving on "
                    "its click as the one over it fades."),
+    "film": (dict, "Pictures: an animated drawing, `{lang, src, eg, dur, "
+                   "rep, back, hold, still, stops, n, h, s, d, pal, of}`: "
+                   "its code (`lang` `javascript` or `python`, `src`; `eg` "
+                   "the example it began as) and what the code drew, which "
+                   "is all that is ever played. `d` is `n` moments packed "
+                   "as text, `s` the words and colours in them, `h` how "
+                   "high it is when it is 10000 wide. It lasts `dur` "
+                   "seconds, plays `rep` times (0 until its slide is "
+                   "left), `back` 1 for there and back; `stops` are how "
+                   "far through (0 to 1) it waits for a click, `hold` 1 "
+                   "when it waits before it begins. The moment `still` "
+                   "stands for it where nothing moves, and `src` of the "
+                   "picture is that moment; `of` is that `src`'s length, "
+                   "which says the picture is still this drawing, and "
+                   "`pal` which colours it is in. A reader that does not "
+                   "know it shows the picture."),
     "mmd": (dict, "Pictures: the Mermaid text this one is drawn from, "
                   "{t, k, w, h, c, n}: `t` the text; `k` Mermaid's name for "
                   "the kind of diagram, `w` and `h` the drawing's own size; "
@@ -1090,7 +1106,8 @@ ANNOT_KINDS: dict[str, tuple[tuple[str, ...], str]] = {
                          "`free`, a shape made by Merge shapes, whose "
                          "outline is its `rings`."),
     "image": (("x", "y"), "A placed picture, carried as a data URI. One "
-                          "drawn from Mermaid text has `mmd`."),
+                          "drawn from Mermaid text has `mmd`, one that "
+                          "moves by itself `film`."),
     "video": (("x", "y"), "A video or audio clip. `vkey` names its bytes "
                           "in the deck's media store, `poster` is the "
                           "still shown before it plays (`posterT` the "
@@ -1598,6 +1615,29 @@ def _check_effects(a: dict, path: str, out: list[Problem]) -> None:
         if a.get("k") != "image":
             out.append(Problem(f"{path}.mmd", "warn",
                                "only a picture is drawn from Mermaid text"))
+    # an animated drawing
+    film = a.get("film")
+    if isinstance(film, dict):
+        if not isinstance(film.get("d"), str) or not film["d"]:
+            out.append(Problem(f"{path}.film.d", "error",
+                               "should be what was drawn, packed as text"))
+        words = film.get("s")
+        if not isinstance(words, list) or not all(
+                isinstance(w, str) for w in words):
+            out.append(Problem(f"{path}.film.s", "error",
+                               "should be a list of words and colours"))
+        for k in ("n", "h", "dur", "rep", "still"):
+            if (k in film or k == "n") and not _num(film.get(k)):
+                out.append(Problem(f"{path}.film.{k}", "error",
+                                   "should be a number"))
+        stops = film.get("stops")
+        if stops is not None and not (isinstance(stops, list) and all(
+                _num(v) and 0 <= v <= 1 for v in stops)):
+            out.append(Problem(f"{path}.film.stops", "error",
+                               "should be a list of numbers from 0 to 1"))
+        if a.get("k") != "image":
+            out.append(Problem(f"{path}.film", "warn",
+                               "only a picture is an animated drawing"))
     # what a shape's handles were dragged to
     adj = a.get("adj")
     if isinstance(adj, dict):
