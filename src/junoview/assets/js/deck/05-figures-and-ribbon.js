@@ -4368,12 +4368,13 @@
         +'<span class="sp-stepn">'+lab+'</span>';
       bg.title=spStepTitle(inf);
       bg.setAttribute('aria-label',bg.title);
+      bg.setAttribute('data-step',i);
       bg.addEventListener('click',function(e){
         e.stopPropagation();
         var l3=stage.querySelector('.annot-layer');
         if(l3) selectAnnot(l3,i,false);
         renderSelPane();
-        openStepMenu(i,e.currentTarget);
+        openStepMenu(i,spStepAt(i,bg));
       });
       return bg;
     }
@@ -4788,6 +4789,11 @@
   function spStepClose(){
     var p=$('#step-menu'); if(p) p.remove();
   }
+  /* The list is drawn again at every change, so the button that was pressed
+     is gone: this is the one in its place, for a menu to hang from. */
+  function spStepAt(idx,was){
+    return $('#selpane .sp-step[data-step="'+idx+'"]')||was;
+  }
   function openStepMenu(idx,atEl){
     spStepClose();
     var s=pres.slides[cur];
@@ -4874,7 +4880,7 @@
         var l=stage.querySelector('.annot-layer');
         spStepClose();
         if(l) selectAnnot(l,idx);
-        fxpOpen(atEl,out);
+        fxpOpen(spStepAt(idx,atEl),out);
       },'Choose how it '+(out?'leaves':'arrives'),fxIcon(t),false);
     }
     build();

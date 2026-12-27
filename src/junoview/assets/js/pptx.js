@@ -2472,7 +2472,7 @@ window.JunoPptx = (function () {
         k: [[0, '0-' + H + '/2'], [1, Y]] },
       { a: 'ppt_y', at: 0.4, n: 0.36,
         k: [[0, 0, Y + '-sin(pi*$)/10'], [1, 1]] },
-      { a: 'ppt_y', at: 0.78, n: 0.2,
+      { a: 'ppt_y', at: 0.78, n: 0.22,
         k: [[0, 0, Y + '-sin(pi*$)/40'], [1, 1]] }] };
     if (t === 'swing') return out
       ? { p: 0, u: 0, m: hinge([[0, 0, 'both'], [0.24, 74, 'both'],

@@ -136,7 +136,7 @@ def test_the_pane_opens_on_order_with_named_rows(pg):
                      "Caption one"]
     assert [r[0] for r in rows] == ["1", "2", "3", "4"]
     assert [r[2] for r in rows][1:] == ["Run the code", "Run the code",
-                                        "Disappear"]
+                                        "Leaves: Fade"]
     # every row's last button is Remove
     assert all(r[3][-1] == "✕ Remove" for r in rows), rows
     assert "shown on its object" in pg.evaluate(
@@ -190,7 +190,7 @@ def test_configure_says_where_the_object_is_in_the_order(pg):
         "chips:[...document.querySelectorAll('#animpane-cfg .cfg-chip')]"
         ".map(c=>c.textContent.trim())})")
     assert "Code — function test(a){" in cfg["who"]
-    assert cfg["clicks"] == ("Click 1 arrives (fade), "
+    assert cfg["clicks"] == ("Click 1 arrives (Fade), "
                              "Click 2 the code runs")
     assert "on a later click" in cfg["heads"]
     assert "the whole slide" in cfg["heads"]
@@ -207,12 +207,12 @@ def test_configure_says_where_the_object_is_in_the_order(pg):
     assert "Run the code" not in chips
     assert pg.evaluate(
         "document.querySelector('#animpane-cfg .cfg-clicks').textContent"
-        ) == "Click 4 disappears"
+        ) == "Click 4 leaves (Fade)"
 
 
-def _cfg_chips(pg, words):
+def _cfg_chips(pg, words, under="#animpane-cfg"):
     return pg.evaluate(
-        "(w=>[...document.querySelectorAll('#animpane-cfg .cfg-chip')]"
+        "(w=>[...document.querySelectorAll('" + under + " .cfg-chip')]"
         ".filter(c=>w.includes(c.textContent.trim()))"
         ".map(c=>[c.textContent.trim(),c.disabled,c.classList.contains('on')]))",
         words)
@@ -247,5 +247,19 @@ def test_configure_follows_the_selection_not_the_last_one(pg):
     pg.keyboard.press("Escape")
     pg.mouse.click(*xy)
     pg.wait_for_timeout(400)
+    ways = ".cfg-fx:has(#cfg-fx-out)"
+    assert _cfg_chips(pg, ["Stays", "Fade", "Disappear"], ways) == [
+        ["Stays", False, False], ["Fade", False, True]]
+    # let stay, it has the one word that sends it away, and that brings the
+    # ways to go back
+    pg.evaluate("(c=>c.click())([...document.querySelectorAll('" + ways
+                + " .cfg-chip')].find(c=>c.textContent.trim()==='Stays'))")
+    pg.wait_for_timeout(200)
     assert _cfg_chips(pg, ["Stays", "Disappear"]) == [
-        ["Stays", False, False], ["Disappear", False, True]]
+        ["Stays", False, True], ["Disappear", False, False]]
+    pg.evaluate("(c=>c.click())([...document.querySelectorAll("
+                "'#animpane-cfg .cfg-chip')]"
+                ".find(c=>c.textContent.trim()==='Disappear'))")
+    pg.wait_for_timeout(200)
+    assert _cfg_chips(pg, ["Stays", "Fade"], ways) == [
+        ["Stays", False, False], ["Fade", False, True]]

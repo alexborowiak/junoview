@@ -52,4 +52,7 @@ def test_the_pane_and_the_panel_use_the_same_word(out):
 
 def test_help_says_how():
     html = assets.help_html()
-    assert "<li><b>Making something disappear:</b>" in html
+    leaves = html.split("<li><b>How a thing leaves.</b>")[1].split("</li>")[0]
+    # the button by its name, and what its arrow holds
+    assert "Disappear</b> on the Animation tab" in leaves
+    assert "when something else arrives" in leaves

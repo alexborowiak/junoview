@@ -351,7 +351,7 @@ the next; <kbd>&larr;</kbd> or <b>Back</b> takes the last away again,
 shows every box. <kbd>Esc</kbd> or <b>Stop</b> ends it, every box back
 where it was &mdash; nothing moves while it plays, and a click on an
 outline row brings in every box up to that one. <b>Play options</b>
-chooses how each box comes in (Appear, Fade, Float up, Grow, Fly in or
+chooses how each box comes in (Appear, Fade, Float in, Grow, Fly in or
 Page turn, the slides' own), whether the next waits for a click or comes
 <b>by itself</b> a few seconds later, and <b>Follow each box</b>: the view
 travels to each box as it comes, at the zoom you are at (also
@@ -543,9 +543,27 @@ numbers</i>.</li>
 <li><b>Animation, one question at a time:</b> the Animation tab starts
 with <b>Build order</b> (Preview, the Animation panel, Quick animate,
 Layers) and the <b>Add animation</b> gallery. Pick an effect and
-<b>Timing</b> and <b>Disappear</b> appear beside it; Focus and Motion are
+<b>Timing</b> appears beside it: when it starts. Focus and Motion are
 in the Animation panel&rsquo;s Configure tab, and how a slide arrives is
 <b>Slide transition</b> on the Present tab.</li>
+<li><b>How a thing arrives.</b> Select it and pick an effect in <b>Add
+animation</b>. The arrow at the end of the gallery opens all of them: point at
+one and it plays on the slide, press it to use it. A <b>plain</b> one fades,
+floats, grows or flies in. Others <b>uncover</b> it: a wipe, a line drawn, a
+split down the middle, a circle, a clock. A <b>lively</b> one pops, drops in,
+swings, rolls, flips or turns like a page. The <b>special</b> ones come out of
+a blur, flicker on like a neon sign, gather from dust or are put together from
+pieces. Words can be typed, <b>decoded</b> letter by letter, or have their
+numbers <b>count up</b>. <b>Direction</b> and <b>Duration</b> stand beside the
+gallery for the effects that have them.</li>
+<li><b>How a thing leaves.</b> Select it and press
+<b><i data-ic="exit"></i> Disappear</b> on the Animation tab, or right-click it
+&rsaquo; <i>Disappear on a click</i>. It fades out on a click of its own, and
+the button says which click. The arrow beside the button has how it goes, the
+same effects the other way round (it floats away, falls off the slide, comes
+loose, shatters, turns to dust), and when: on its own click, some seconds after
+what is before it, or when something else arrives, which is how one picture
+replaces another. <b>Stays</b> keeps it on the slide.</li>
 <li><b>Motion paths.</b> <i>Animation &rsaquo; Motion path &#9662;</i>: a line,
 a curve, an arc, a circle, a loop, or a path you draw (drag for a curve, or
 click each corner and press <kbd>Enter</kbd>). The object goes along the path
@@ -674,13 +692,6 @@ slide as it is at that point; <b>Whole slide</b>, the lit card again, or
 <kbd>Esc</kbd> brings everything back. Drag a card to change when that
 click happens &mdash; onto the middle of another card and the two happen
 together.</li>
-<li><b>Making something disappear:</b> select it and press
-<b><i data-ic="exit"></i> Disappear</b> on the Animation tab once it has an
-effect (or, for anything at all, right-click it &rsaquo; <i>Disappear on a
-click</i>, or the Animation panel&rsquo;s <i>when it leaves</i>). It goes on a click of
-its own; the caret beside the button makes it go on the click something
-else arrives instead &mdash; which is how one picture replaces another.
-The tile reads <i>never</i> or the click it goes on.</li>
 <li><b>Page size</b> on the Design tab sets the page of the slide you are on or
 of every slide; the button beside the sizes says which. A poster starts on
 <b>This slide</b>, so one slide can be an A0 and the next an A1, one portrait
@@ -2069,8 +2080,10 @@ Microsoft PowerPoint; figures and images come across as pictures, boxes
 and arrows become shapes, placed tables become editable tables, and
 a placed <b>chart</b> leaves as an editable chart &mdash; numbers, series
 colours and legend, ready to restyle &mdash; and speaker notes land on each slide's Notes
-page. <b>Builds travel</b>: each click reveals the same objects it does
-here (rise and zoom arrive as fades &mdash; the click timing is exact).
+page. <b>Animations travel</b>, both ways: what comes in and what leaves on
+each click, with PowerPoint&rsquo;s own effect, direction and length. One it has
+nothing like goes as the nearest it has (<i>Draw</i> as Wipe, <i>Shatter</i> as
+Checkerboard), and the export says how many did.
 <b>Links travel</b>: a click action opens its page or jumps to its
 slide in the exported presentation too, and so does a link on words. Cropped pictures keep their trim and
 their shape, and slide transitions come across with their direction and length

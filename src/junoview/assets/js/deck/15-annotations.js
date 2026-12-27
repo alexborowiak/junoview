@@ -869,8 +869,10 @@
       storyAt=null;storySlide=cur;storySoon();
     }
     var live=buildOnly&&mode==='view'&&stage.querySelector('.annot-layer');
+    /* what comes in and goes out is worked out for the stage alone (48a) */
+    var play=typeof fxStage==='function'?fxStage:function(f){f();};
     if(live&&live._paintSlide===s&&live._paintMode===mode){
-      renderAnnots(live,s,true);
+      play(function(){renderAnnots(live,s,true);});
       stage.scrollTop=0;updateVNav();syncBuildNav(s);
       if(typeof lecTrack==='function') lecTrack();
       return;
@@ -935,9 +937,7 @@
       /* every mode: playback letterboxes to the page too. `true`: the
          furniture is painted below, after the annots */
       applyZoom(true);
-      if(typeof fxStage==='function') fxStage();
-      attachAnnots(slideEl,s);
-      if(typeof fxStage==='function') fxRest=false;
+      play(function(){attachAnnots(slideEl,s);});
       /* the layer marks only selAnnot as it builds; the rest of a
          surviving selection (its other members, a group's frame, the
          small-item handles) is paintSel's. The deferred re-fit that used

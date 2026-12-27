@@ -41,7 +41,8 @@ def test_the_delay_belongs_to_start_not_text_sequence():
     assert start_group < start < cell < sequence_group < by
     delaywrap = html.index('id="anim-delaywrap"')
     assert cell < delaywrap
-    assert '<span class="cell-lab">Delay</span>' in html[delaywrap:]
+    # "Wait", as Configure and the effects' own pop-up have it
+    assert '<span class="cell-lab">Wait</span>' in html[delaywrap:]
     js = assets.deck_js()
     assert "      if(dc) dc.hidden=!(st.on&&st.mode==='after');" in js
 

@@ -194,9 +194,40 @@ on saved copies and frames that would be blank because no copy exists.
 
 ## Animate a slide
 
-The Animation tab gives objects an entrance effect and a click order. A text
-box can arrive as a whole, by bullet or by sentence; **Highlight** keeps all
-the text visible and emphasises the current step.
+The Animation tab says how each object arrives, on which click, and how it
+leaves. A text box can arrive as a whole, by bullet or by sentence;
+**Highlight** keeps all the text visible and emphasises the current step.
+
+### How things arrive and leave
+
+Select something and pick an effect in **Add animation**. The arrow at the end
+of the gallery opens all of them: point at one to see it play on the slide,
+press it to use it.
+
+| | Coming in | Going out |
+| --- | --- | --- |
+| Plain | Appear, Fade, Float in, Grow, Fly in | At once, Fade, Float away, Shrink, Fly out |
+| Uncover | Wipe, Draw, Split open, Circle, Clock | Wipe away, Rub out, Close up, Circle, Clock |
+| Lively | Pop, Drop in, Swing in, Spin in, Roll in, Flip, Page turn | Pop, Fall off, Come loose, Spin out, Roll out, Flip, Page turn |
+| Special | Blur in, Flicker on, From dust, Assemble | Blur away, Flicker out, To dust, Shatter |
+| Words and numbers | Typewriter, Decode, Count up | Backspace, Scramble, Count down |
+
+- **Direction** and **Duration** are beside the gallery, for the effects that
+  have them: Fly in from any side or corner, Page turn on any edge.
+- **Draw** draws an arrow, a shape or a chart's lines and writes words out as
+  if by hand. **Count up** runs the numbers in a text box up to what they are.
+- **Disappear** has the object leave on a click. The arrow beside it has how it
+  goes and when: on its own click, some seconds after what is before it, or
+  when something else arrives, which is how one picture replaces another.
+- Going back a click shows the slide as it was, and plays nothing.
+- With your computer set to reduce motion, everything is there, or gone, at
+  once.
+
+They play in the show, the presenter's window, the Story, the scrolling page
+and a Standalone HTML file. A `.pptx` has PowerPoint's own effect for each, with
+its direction and length, and a `.pptx` you import brings its own in the same
+way. PowerPoint has nothing like Draw, Blur in, From dust, Assemble, Decode
+or Count up: those go as the nearest it has, and the export says so.
 
 ### Animated drawings
 

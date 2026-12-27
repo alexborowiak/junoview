@@ -4558,6 +4558,10 @@ body.light .refp-row:hover,body.light .refp-seg>button:hover{background:#0000000
 .fx-m-wipe,.fx-m-split,.fx-m-iris,.fx-m-clock{
   --fx-mg:64px;mask-clip:no-clip;mask-position:center;
   mask-size:calc(100% + var(--fx-mg)) calc(100% + var(--fx-mg));}
+/* one that lies on a fraction of a pixel: what is drawn again as the mask
+   moves has to reach past its edge, or the edge keeps a sliver of it */
+.an-item:is(.fx-m-wipe,.fx-m-split,.fx-m-iris,.fx-m-clock){
+  outline:2px solid transparent;}
 .an-fl:is(.fx-m-wipe,.fx-m-split,.fx-m-iris,.fx-m-clock){--fx-mg:.5em;}
 /* a list entry's bullet is no part of its box, and a browser draws it under
    a mask only where the entry has something else to draw that far out */

@@ -375,11 +375,12 @@
     return typeof storyPaint!=='undefined'&&!!storyPaint;}
   /* Things arrive when the show goes on a click, and only then. A step back,
      a slide gone back to and one drawn again (the window's size, the size of
-     its words) have what is on it there at once. */
-  function fxStage(){
+     its words) have what is on it there at once. `draw` draws the stage. */
+  function fxStage(draw){
     var s=pres.slides[cur],was=fxSeen;
     fxSeen=mode==='view'?{s:s,k:revealCount}:null;
     fxRest=mode==='view'&&!(was&&was.s===s&&revealCount>was.k);
+    try{draw();}finally{fxRest=false;}
   }
   /* Whatever comes next by itself waits for it. The ordinary half second
      is part of the beat between one thing and the next. */

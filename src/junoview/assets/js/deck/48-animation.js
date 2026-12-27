@@ -1029,6 +1029,12 @@
       }
       var lab=$('#anim-sequence-lab');
       if(lab) lab.textContent=st.fig?'Panel sequence':'Text sequence';
+      /* folded, its one button says when it starts: all the answers in the
+         group would be too long for it */
+      var tg=$('#anim-timing-group'),say=!st.on?'':st.mode==='after'
+        ?'After previous':st.mode==='with'?'With previous':'On click';
+      if(tg&&tg.getAttribute('data-say')!==say)
+        tg.setAttribute('data-say',say);
     }
     /* figure k with piece k. Set on every selected box built in pieces;
        '' takes it off. The book keeps whatever entrance it has. */

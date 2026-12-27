@@ -25,7 +25,7 @@
      its words and display:none would make it grow, or walk up the slide
      with a bottom or centre anchor. .an-prebuild is opacity and
      pointer-events, so the full height is reserved from the first frame. */
-  /* which granularities exist. 'rise' is shown as 'Float up' by the
+  /* which granularities exist. 'rise' is shown as 'Float in' by the
      pane; these labels are the pane's too, kept here so the picker and
      the pane cannot drift. */
   var TEXT_BY=[['','All at once'],['para','Bullet by bullet'],
@@ -169,7 +169,7 @@
   /* Promote a whole block. When a piece is everything in its own <li> or
      <p>, the piece is that block: the marks move up and the wrapper goes.
      The bullet marker then hides with its words, the piece is block-level
-     so `transform` applies and Float up / Zoom can play on a bullet (an
+     so `transform` applies and Float in / Grow can play on a bullet (an
      inline run cannot, and display:inline-block to force it would break
      line wrapping), and there is one element per piece.
      A bullet with sub-bullets is deliberately not promoted: hiding it

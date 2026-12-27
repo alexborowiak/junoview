@@ -586,7 +586,9 @@ def test_a_wobble_and_an_entrance_go_with_it(open_deck):
                 "a.currentTime=2000})")
     # its sway is ten pixels of a page a thousand wide, added to the path
     assert abs(_at(pg)[0] - 36) < 1.6 and _at(pg)[0] != 36
-    assert 33 < _at(pg, 1)[0] < 36.1
+    # it flies in from past the slide's edge as it goes along its path, and
+    # halfway through both it has a little of the way in left
+    assert 29 < _at(pg, 1)[0] < 35
 
 
 def test_an_arrow_tied_to_it_goes_with_it(open_deck):

@@ -322,7 +322,7 @@
     floatBelowRibbon(m);
     var w=m.offsetWidth,h=m.offsetHeight,top=m.getBoundingClientRect().top;
     var vw=Math.min(document.documentElement.clientWidth||innerWidth,
-      innerWidth),pane=btn.closest&&btn.closest('#animpane'),keep=[];
+      innerWidth),pane=btn.closest&&btn.closest('#animpane,#selpane'),keep=[];
     fxpSel().forEach(function(q){
       var e=stage&&stage.querySelector('.annot-layer .an-item[data-idx="'
         +q.i+'"]');

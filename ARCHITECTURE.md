@@ -223,6 +223,33 @@ does not disturb the others:
 
 If you are adding a frontend, consume `Document`; don't reach into the parser.
 
+## How a slide is animated
+
+A click of the show is a **build order**: the entrances (`anim.order`), exits
+(`out`), paths, steps and focuses of a slide that share a number happen
+together. `timelineOf` (deck/15-annotations.js) turns a slide into its list of
+clicks and `timelineWrite` puts a changed list back, so nothing else has to
+know how each kind keeps its number.
+
+- **The ways in and out are one list**, `FX` (deck/48a-effects.js). A row says
+  what an effect is called coming in and going out, which directions it has,
+  how long it takes and what can do it. The choosers, the show, an exported
+  page, a PDF and the .pptx all read it. A new effect is a row; its keyframes
+  (`anIn-…` in deck.css, which run backwards to go out) or, where keyframes
+  cannot draw it, a function in the kit (deck/48a2); and PowerPoint's preset for
+  it, written by `fxPlan` (pptx.js) and read by `_effect_kind`
+  (notebook/pptx_read.py). `EFFECTS` in notebook/deck_schema.py is the list for a
+  file, and a test holds the two together.
+- **Only a step forward plays.** A slide is drawn again on every click, on a
+  step back and when the window changes size. `fxStage` says which of those a
+  drawing is, and what is not new is drawn at rest.
+- **An exported page has no editor in it.** What plays things there (`fxKit`,
+  `filmKit`, `itemTween`, `chartTween`, `mopMove`) is carried into the page as
+  text by `htmlPlayer` (deck/60-saving-and-export.js), so each of those functions
+  uses nothing from the closure around it.
+- **Presenting runs nobody's code.** A move, a step or a drawing made by code is
+  kept as what the code answered, and that is what plays (see Invariants).
+
 ## Notebook-first, on purpose
 
 Junoview opens more than notebooks: the producer table in

@@ -992,8 +992,12 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                    "slide NUMBER would; or \"script\" with an `id`, one "
                    "of the deck's `scripts`, run on the click."),
     "anim": (dict, "How this item arrives during playback. `type` names "
-                   "the entrance -- appear, fade, rise (shown as Float "
-                   "up), zoom -- and `order` says which build it belongs "
+                   "the effect, one of `EFFECTS` below, and `dir` its "
+                   "direction where it has any (a side it comes from, a "
+                   "way round); absent is the effect's own first one, and "
+                   "an effect the item cannot do, or this version does "
+                   "not know, plays as a fade. `order` "
+                   "says which build it belongs "
                    "to: items sharing an order arrive together, on one "
                    "click. A TEXT box may add `by` to arrive a piece at "
                    'a time: "para" is one click per bullet, or per line '
@@ -1045,7 +1049,16 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                  "when it has one, and one naming a build that no "
                  "longer exists is ignored, leaving the object on the "
                  "slide -- every unresolvable reference on a slide "
-                 "fails open, so nothing ever vanishes for good."),
+                 "fails open, so nothing ever vanishes for good. On a "
+                 "code box it is the box's last output, and the click is "
+                 "`outfx.at`."),
+    "outfx": (dict, "How it leaves, on the click `out` names: `type` the "
+                    "effect, one of `EFFECTS`, played going out; `dir` "
+                    "the side it goes to, or the way round, as "
+                    "`anim.dir`; `dur` seconds; and `after`, seconds "
+                    "after what comes before it when it leaves by itself, "
+                    "as `anim.after`. Absent is a short fade. `at`, on a "
+                    "code box only, is the build order it leaves on."),
     "lh": ((int, float), "Text boxes and tables: the space a line takes, "
                          "as a multiple of the type size -- 1 is single, "
                          "1.5, 2 or any typed value from 0.5 to 3. "
@@ -1498,6 +1511,20 @@ _BLENDS = frozenset((
     "multiply", "screen", "overlay", "darken", "lighten", "color-dodge",
     "color-burn", "hard-light", "soft-light", "difference", "exclusion",
     "hue", "saturation", "color", "luminosity"))
+#: The ways in and out (`anim.type`, `outfx.type`), as the editor lists them
+#: (48a-effects.js), each with the directions it has, its own first: `l`,
+#: `r`, `t`, `b` and the corners are sides, `x` side to side, `y` up and
+#: down, `c` clockwise and `a` the other way.
+EFFECTS: dict[str, tuple[str, ...]] = {
+    "appear": (), "fade": (), "rise": ("b", "t", "l", "r"), "zoom": (),
+    "slide": ("l", "r", "t", "b", "tl", "tr", "bl", "br"),
+    "wipe": ("l", "r", "t", "b"), "draw": (), "split": ("x", "y"),
+    "iris": (), "clock": ("c", "a"),
+    "pop": (), "drop": (), "swing": (), "spin": ("c", "a"),
+    "roll": ("l", "r"), "flip": ("x", "y"), "turn": ("l", "r", "t", "b"),
+    "blur": (), "neon": (), "dust": ("r", "l"), "bits": (),
+    "type": (), "code": (), "count": ()}
+
 _SHADOW_NAMES = ("soft", "hard", "lift")
 
 
@@ -1584,6 +1611,23 @@ def _check_effects(a: dict, path: str, out: list[Problem]) -> None:
         out.append(Problem(f"{path}.hoh", "warn",
                            f"{hoh!r} is not a way of hiding this version "
                            "knows"))
+    # how it arrives, and how it leaves
+    for key in ("anim", "outfx"):
+        fx = a.get(key)
+        if not isinstance(fx, dict):
+            continue
+        t, d = fx.get("type"), fx.get("dir")
+        if t is not None and t not in EFFECTS:
+            out.append(Problem(f"{path}.{key}.type", "warn",
+                               f"{t!r} is not an effect this version has; "
+                               "it plays as a fade"))
+        elif d is not None and d not in EFFECTS[t or "fade"]:
+            out.append(Problem(f"{path}.{key}.dir", "warn",
+                               f"{t or 'fade'} has no direction {d!r}"))
+        for k in ("dur", "after"):
+            if k in fx and not _num(fx[k]):
+                out.append(Problem(f"{path}.{key}.{k}", "error",
+                                   "should be a number of seconds"))
     # the words' effects
     chs = a.get("chs")
     if _num(chs) and not -0.5 <= chs <= 2:

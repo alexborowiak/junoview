@@ -17,10 +17,29 @@
   and a PDF show it at each click, and a .pptx has it as a GIF.
 - Save one as a GIF, or have it fill the slide.
 
-### Slides drawn again while they are shown
+### Ways in, and ways out
 
-- An object that has already come in no longer fades in again when a slide is
-  drawn again under it, as on every click of the show.
+- Twenty-four effects, in place of seven. New: Wipe, Draw, Split open, Circle,
+  Clock, Pop, Drop in, Swing in, Spin in, Roll in, Flip, Blur in, Flicker
+  on, From dust, Assemble, Decode and Count up.
+- Each is a way to leave as well: Float away, Fall off, Come loose, Shatter, To
+  dust, Backspace. Until now a thing that left could only fade.
+- The arrow beside Add animation opens all of them; point at one and it plays
+  on the slide. The arrow beside Disappear does the same for leaving, with
+  when: on a click, by itself, or when something else arrives.
+- Direction and Duration are on the ribbon, for the effects that have them.
+- Fly in comes from past the edge of the slide, Page turn turns on an edge, and
+  Grow starts from nothing. Float up is now called Float in.
+- Going back a click, or a slide drawn again, no longer plays what had already
+  come in.
+- A .pptx has PowerPoint's own effect for each, with its direction and length,
+  and an imported one keeps its own, exits too. A text box that arrives a bullet
+  at a time now does so in PowerPoint.
+- A code box made to disappear keeps its output.
+- The step menu of the Layers list opens beside its row, not in the corner of
+  the window.
+- A folded Timing says when the object starts. The seconds before something
+  starts by itself are called Wait everywhere.
 
 ### Turn one thing into another
 
