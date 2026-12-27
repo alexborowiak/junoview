@@ -263,6 +263,76 @@
       '    i = min(len(path) - 2, int(k))',
       '    (x0, y0), (x1, y1) = path[i], path[i + 1]',
       '    return dict(x=x0 + (x1 - x0) * (k - i), y=y0 + (y1 - y0) * (k - i))']],
+    ['pulse','Pulse','On the spot',1.4,1,{},
+     'Grows a little and shrinks back, twice',
+     ['const big = 0.15;    // 0.02 to 1, how much bigger',
+      'const times = 2;     // 1 to 10, times',
+      '',
+      'function frame(t, o) {',
+      '  return { scale: 1 + big * Math.sin(Math.PI * times * t) ** 2 };',
+      '}'],
+     ['from math import pi, sin',
+      '',
+      'big = 0.15           # 0.02 to 1, how much bigger',
+      'times = 2            # 1 to 10, times',
+      '',
+      'def frame(t, o):',
+      '    return dict(scale=1 + big * sin(pi * times * t) ** 2)']],
+    ['grow','Grow','On the spot',0.8,1,{},
+     'Grows, or shrinks, and stays that size',
+     ['const size = 1.4;    // 0.1 to 4, times its size',
+      'const spring = 1.2;  // 0 to 4, how much it springs',
+      '',
+      'function frame(t, o) {',
+      '  // past its new size, and back to it',
+      '  const left = 1 - t;',
+      '  const k = 1 - (spring + 1) * left ** 3 + spring * left ** 2;',
+      '  return { scale: 1 + (size - 1) * k };',
+      '}'],
+     ['size = 1.4           # 0.1 to 4, times its size',
+      'spring = 1.2         # 0 to 4, how much it springs',
+      '',
+      'def frame(t, o):',
+      '    # past its new size, and back to it',
+      '    left = 1 - t',
+      '    k = 1 - (spring + 1) * left ** 3 + spring * left ** 2',
+      '    return dict(scale=1 + (size - 1) * k)']],
+    ['wobble','Wobble','On the spot',1.2,1,{},
+     'Tips from side to side, less and less',
+     ['const tilt = 7;      // 1 to 45, degrees it tips',
+      'const times = 4;     // 1 to 12, times',
+      '',
+      'function frame(t, o) {',
+      '  return { turn: tilt * Math.sin(2 * Math.PI * times * t) * (1 - t) };',
+      '}'],
+     ['from math import pi, sin',
+      '',
+      'tilt = 7             # 1 to 45, degrees it tips',
+      'times = 4            # 1 to 12, times',
+      '',
+      'def frame(t, o):',
+      '    return dict(turn=tilt * sin(2 * pi * times * t) * (1 - t))']],
+    ['shake','Shake','On the spot',0.8,1,{},
+     'Quickly from side to side as if to say no, or up and down for yes',
+     ['const far = 4;       // 0.5 to 12, how far',
+      'const times = 5;     // 1 to 15, times',
+      'const way = "side to side";  // side to side | up and down, which way',
+      '',
+      'function frame(t, o) {',
+      '  const k = far * Math.sin(2 * Math.PI * times * t) * (1 - t);',
+      '  // the slide is o.aspect times as wide as it is high',
+      '  return way === "side to side" ? { x: k } : { y: k * o.aspect };',
+      '}'],
+     ['from math import pi, sin',
+      '',
+      'far = 4              # 0.5 to 12, how far',
+      'times = 5            # 1 to 15, times',
+      'way = "side to side"  # side to side | up and down, which way',
+      '',
+      'def frame(t, o):',
+      '    k = far * sin(2 * pi * times * t) * (1 - t)',
+      '    # the slide is o.aspect times as wide as it is high',
+      '    return dict(x=k) if way == "side to side" else dict(y=k * o.aspect)']],
     ['jump','Jump','On the spot',1.2,1,{at:[[50,76]]},
      'Crouches, jumps and lands',
      ['const high = 30;     // 5 to 80, how high',
@@ -288,6 +358,127 @@
       '    return dict(y=-high * 4 * air * (1 - air) + o.h * flat / 2,',
       '                scaleX=1 + flat / 2,',
       '                scaleY=1 - flat)']],
+    ['spin','Spin','On the spot',1.2,1,{},
+     'Turns round its middle, once or as far as you like',
+     ['const far = 360;     // 15 to 1440 step 15, degrees',
+      'const clockwise = true;  // on or off, clockwise',
+      '',
+      'function frame(t, o) {',
+      '  // slow to start and slow to stop',
+      '  const k = t * t * (3 - 2 * t);',
+      '  return { turn: far * k * (clockwise ? 1 : -1) };',
+      '}'],
+     ['far = 360            # 15 to 1440 step 15, degrees',
+      'clockwise = True     # on or off, clockwise',
+      '',
+      'def frame(t, o):',
+      '    # slow to start and slow to stop',
+      '    k = t * t * (3 - 2 * t)',
+      '    return dict(turn=far * k * (1 if clockwise else -1))']],
+    ['flip','Flip over','On the spot',1,1,{},
+     'Turns over like a card, to its back and round again',
+     ['const turns = 1;     // 1 to 8, times over',
+      'const way = "sideways";  // sideways | end over end, which way',
+      '',
+      'function frame(t, o) {',
+      '  const k = t * t * (3 - 2 * t);',
+      '  // as much of it as is seen while it turns',
+      '  const seen = Math.cos(2 * Math.PI * turns * k);',
+      '  return way === "sideways" ? { scaleX: seen } : { scaleY: seen };',
+      '}'],
+     ['from math import cos, pi',
+      '',
+      'turns = 1            # 1 to 8, times over',
+      'way = "sideways"     # sideways | end over end, which way',
+      '',
+      'def frame(t, o):',
+      '    k = t * t * (3 - 2 * t)',
+      '    # as much of it as is seen while it turns',
+      '    seen = cos(2 * pi * turns * k)',
+      '    return dict(scaleX=seen) if way == "sideways" else dict(scaleY=seen)']],
+    ['blink','Blink','On the spot',1.8,1,{},
+     'Goes off and on again, three times',
+     ['const times = 3;     // 1 to 12, times',
+      'const low = 0;       // 0 to 0.9, how faint it goes',
+      '',
+      'function frame(t, o) {',
+      '  // on or off, and quickly from one to the other',
+      '  const k = 0.5 + 3 * Math.cos(2 * Math.PI * times * t);',
+      '  return { opacity: low + (1 - low) * Math.min(1, Math.max(0, k)) };',
+      '}'],
+     ['from math import cos, pi',
+      '',
+      'times = 3            # 1 to 12, times',
+      'low = 0              # 0 to 0.9, how faint it goes',
+      '',
+      'def frame(t, o):',
+      '    # on or off, and quickly from one to the other',
+      '    k = 0.5 + 3 * cos(2 * pi * times * t)',
+      '    return dict(opacity=low + (1 - low) * min(1, max(0, k)))']],
+    ['heart','Heartbeat','On the spot',1.2,0,{},
+     'Two quick beats, then a rest',
+     ['const big = 0.18;    // 0.02 to 0.8, how big a beat',
+      '',
+      'function beat(t, at) {',
+      '  return Math.exp(-(((t - at) / 0.06) ** 2));',
+      '}',
+      '',
+      'function frame(t, o) {',
+      '  return { scale: 1 + big * beat(t, 0.25) + 0.55 * big * beat(t, 0.5) };',
+      '}'],
+     ['from math import exp',
+      '',
+      'big = 0.18           # 0.02 to 0.8, how big a beat',
+      '',
+      'def beat(t, at):',
+      '    return exp(-(((t - at) / 0.06) ** 2))',
+      '',
+      'def frame(t, o):',
+      '    return dict(scale=1 + big * beat(t, 0.25) + 0.55 * big * beat(t, 0.5))']],
+    ['jelly','Jelly','On the spot',1.2,1,{},
+     'Squashes and stretches, and settles',
+     ['const soft = 0.25;   // 0.05 to 0.7, how soft it is',
+      'const times = 4;     // 1 to 10, times',
+      '',
+      'function frame(t, o) {',
+      '  // as much wider as it is flatter',
+      '  const k = 1 + soft * Math.sin(2 * Math.PI * times * t) * (1 - t) ** 2;',
+      '  return { scaleX: k, scaleY: 1 / k };',
+      '}'],
+     ['from math import pi, sin',
+      '',
+      'soft = 0.25          # 0.05 to 0.7, how soft it is',
+      'times = 4            # 1 to 10, times',
+      '',
+      'def frame(t, o):',
+      '    # as much wider as it is flatter',
+      '    k = 1 + soft * sin(2 * pi * times * t) * (1 - t) ** 2',
+      '    return dict(scaleX=k, scaleY=1 / k)']],
+    ['tada','Ta-da','On the spot',1.3,1,{},
+     'Draws in, then bursts out with a shake',
+     ['const big = 0.18;    // 0.02 to 0.8, how much bigger',
+      'const tilt = 4;      // 0 to 20, degrees it shakes',
+      '',
+      'function frame(t, o) {',
+      '  // smaller for a moment, then larger, and back at the end',
+      '  const k = t < 0.2 ? -0.5 * Math.sin(5 * Math.PI * t)',
+      '    : Math.min(1, 7 * (t - 0.2), 7 * (1 - t));',
+      '  const u = Math.min(1, Math.max(0, (t - 0.3) / 0.6));',
+      '  return { scale: 1 + big * k, turn: tilt * Math.sin(10 * Math.PI * u) };',
+      '}'],
+     ['from math import pi, sin',
+      '',
+      'big = 0.18           # 0.02 to 0.8, how much bigger',
+      'tilt = 4             # 0 to 20, degrees it shakes',
+      '',
+      'def frame(t, o):',
+      '    # smaller for a moment, then larger, and back at the end',
+      '    if t < 0.2:',
+      '        k = -0.5 * sin(5 * pi * t)',
+      '    else:',
+      '        k = min(1, 7 * (t - 0.2), 7 * (1 - t))',
+      '    u = min(1, max(0, (t - 0.3) / 0.6))',
+      '    return dict(scale=1 + big * k, turn=tilt * sin(10 * pi * u))']],
     ['pendulum','Swing','On the spot',6,1,{at:[[50,62]]},
      'Swings from a point above it, less and less',
      ['const rope = 45;     // 10 to 120, how long its rope is',
@@ -330,41 +521,17 @@
       'def frame(t, o):',
       '    # as much of its height as is seen of it while it turns',
       '    return dict(y=-high * 4 * t * (1 - t), scaleY=cos(2 * pi * turns * t))']],
-    ['shake','Shake','On the spot',0.8,1,{},
-     'Quickly from side to side, as if to say no',
-     ['const far = 4;       // 0.5 to 12, how far',
-      'const times = 5;     // 1 to 15, times',
+    ['dim','Dim','On the spot',0.6,1,{},
+     'Goes faint and stays so, for what has been talked about',
+     ['const left = 0.3;    // 0 to 0.95, how much of it is left',
       '',
       'function frame(t, o) {',
-      '  return { x: far * Math.sin(2 * Math.PI * times * t) * (1 - t) };',
+      '  return { opacity: 1 - (1 - left) * t * t * (3 - 2 * t) };',
       '}'],
-     ['from math import pi, sin',
-      '',
-      'far = 4              # 0.5 to 12, how far',
-      'times = 5            # 1 to 15, times',
+     ['left = 0.3           # 0 to 0.95, how much of it is left',
       '',
       'def frame(t, o):',
-      '    return dict(x=far * sin(2 * pi * times * t) * (1 - t))']],
-    ['heart','Heartbeat','On the spot',1.2,0,{},
-     'Two quick beats, then a rest',
-     ['const big = 0.18;    // 0.02 to 0.8, how big a beat',
-      '',
-      'function beat(t, at) {',
-      '  return Math.exp(-(((t - at) / 0.06) ** 2));',
-      '}',
-      '',
-      'function frame(t, o) {',
-      '  return { scale: 1 + big * beat(t, 0.25) + 0.55 * big * beat(t, 0.5) };',
-      '}'],
-     ['from math import exp',
-      '',
-      'big = 0.18           # 0.02 to 0.8, how big a beat',
-      '',
-      'def beat(t, at):',
-      '    return exp(-(((t - at) / 0.06) ** 2))',
-      '',
-      'def frame(t, o):',
-      '    return dict(scale=1 + big * beat(t, 0.25) + 0.55 * big * beat(t, 0.5))']],
+      '    return dict(opacity=1 - (1 - left) * t * t * (3 - 2 * t))']],
     ['drop','Drop in','Comes in',1.8,1,{in:1,at:[[50,74]]},
      'Falls from above the slide and bounces to a stop',
      ['const bounces = 3;   // 0 to 7, bounces',
@@ -1039,6 +1206,78 @@
     var g=p&&(cdmEg(p.eg)||cdmIs(p.src,p.lang));
     return g&&g[2]?g[1]:'Your own';
   }
+  /* ---- One read from PowerPoint ----
+     PURE. The code of a move that came in as `K`, what it does to its object
+     ({x, y, turn, w, h, op}, each [[share of the time, value], ...]): the one
+     of the gallery it is called there (`eg`), with its sliders where the
+     effect has them, or else those numbers as a table. */
+  function cdmFromKeys(eg,K){
+    var has=Object.keys(K).sort().join(' '),set=null,e=cdmEg(eg),src,n;
+    function vals(c){return K[c].map(function(q){return q[1];});}
+    function last(c){return K[c][K[c].length-1][1];}
+    /* how many times it goes that way from where it is */
+    function times(c,is,way){
+      var l=vals(c),n=0,on=false,big=Math.max.apply(null,l.map(function(v){
+        return (v-is)*way;}));
+      l.forEach(function(v){
+        var up=(v-is)*way>big*0.05;
+        if(up&&!on) n++;
+        on=up;});
+      return n;
+    }
+    function past(size){
+      /* how far it goes past its new size, as Grow's `spring` */
+      var l=vals('w'),far=Math.max.apply(null,l.map(function(v){
+        return (v-1)/(size-1);}))-1,s=0;
+      while(s<4&&4*Math.pow(s,3)/(27*(s+1)*(s+1))<far-0.002) s+=0.1;
+      return +s.toFixed(1);
+    }
+    if(eg==='spin'&&has==='turn'&&last('turn'))
+      set={far:Math.abs(last('turn')),clockwise:last('turn')>0};
+    if(eg==='grow'&&has==='h w'&&last('h')===last('w')&&last('w')!==1)
+      set={size:last('w'),spring:past(last('w'))};
+    if(eg==='dim'&&has==='op') set={left:last('op')};
+    if(eg==='pulse'&&K.w)
+      set={big:Math.max.apply(null,vals('w'))-1,times:times('w',1,1)};
+    if(eg==='wobble'&&has==='turn'){
+      n=Math.max(1,times('turn',0,1));
+      /* (it is a quarter of the way through one before it is at its most,
+         and its most may fall between two of the moments) */
+      n={tilt:Math.max.apply(null,vals('turn').map(Math.abs))/(1-1/(4*n)),
+        times:n};
+      if(Math.abs(n.tilt-Math.round(n.tilt))<n.tilt*0.03)
+        n.tilt=Math.round(n.tilt);
+      set=n;
+    }
+    if(eg==='blink'&&has==='op')
+      set={low:Math.min.apply(null,vals('op')),times:times('op',1,-1)};
+    if(set&&e){
+      src=cdmEgSrc(e,'javascript');
+      Object.keys(set).forEach(function(k){
+        src=knobSet(src,'javascript',k,set[k]);});
+      return {lang:'javascript',src:src,eg:eg};
+    }
+    var say=[['x','x','x',100],['y','y','y',100],['turn','turn','turn',1],
+      ['w','wide','scaleX',1],['h','high','scaleY',1],
+      ['op','solid','opacity',1]].filter(function(q){return K[q[0]];});
+    return {lang:'javascript',src:[
+      '// from PowerPoint: [share of the time, value], and straight between']
+      .concat(say.map(function(q){
+        return 'const '+q[1]+' = '+JSON.stringify(K[q[0]].map(function(z){
+          return [+z[0].toFixed(4),+(z[1]*q[3]).toFixed(3)];}))
+          .replace(/,(?!\[)/g,', ').replace(/\],/g,'], ')+';';}),
+      ['',
+        'function at(list, t) {',
+        '  let i = 1;',
+        '  while (i < list.length - 1 && t > list[i][0]) i++;',
+        '  const [a, b] = [list[i - 1], list[i]];',
+        '  const k = b[0] > a[0] ? (t - a[0]) / (b[0] - a[0]) : 1;',
+        '  return a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, k));',
+        '}','','function frame(t, o) {',
+        '  return { '+say.map(function(q){
+          return q[2]+': at('+q[1]+', t)';}).join(', ')+' };',
+        '}','']).join('\n')};
+  }
   function cdmSorts(){
     var out=[];
     CDM_EG.forEach(function(g){if(g[2]&&out.indexOf(g[2])<0) out.push(g[2]);});
@@ -1051,9 +1290,11 @@
      of {id: {on, rows}}. */
   var movPv=null;
   function movBoxes(g){
-    var at=g[5].at||[[50,50]];
+    /* (what stays where it is can be larger, and has to be: a tenth more of
+       a small square is not seen) */
+    var at=g[5].at||[[50,50]],big=g[2]==='On the spot'?1.75:1;
     return at.map(function(b,i){
-      var w=b[2]||12.4,h=b[3]||22;
+      var w=b[2]||12.4*big,h=b[3]||22*big;
       return {i:i,n:at.length,x:b[0]-w/2,y:b[1]-h/2,w:w,h:h};});
   }
   /* one program for all of them, each in a function of its own */

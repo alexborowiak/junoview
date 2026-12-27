@@ -639,31 +639,136 @@
     });
     return {k:'bez',pts:pts};
   }
+  /* PURE. Numbers at moments evenly spaced in time, as the few of them that
+     straight lines between come within `off` of all the others:
+     [[share of the time, number], ...] */
+  function mopFew(v,off){
+    var n=v.length-1,keep=[0,n],todo=[[0,n]],q,i,d,far,at;
+    while(todo.length){
+      q=todo.pop();far=off;at=-1;
+      for(i=q[0]+1;i<q[1];i++){
+        d=Math.abs(v[i]-v[q[0]]-(v[q[1]]-v[q[0]])*(i-q[0])/(q[1]-q[0]));
+        if(d>far){far=d;at=i;}
+      }
+      if(at>0){keep.push(at);todo.push([q[0],at],[at,q[1]]);}
+    }
+    return keep.sort(function(x,y){return x-y;}).map(function(k){
+      return [+(k/n).toFixed(5),v[k]];});
+  }
+  /* PURE. A CSS easing as a function: how far along at a share of the time */
+  function mopPace(e){
+    var c=/\(([^)]*)\)/.exec(e||''),
+      b=c?c[1].split(',').map(Number):{linear:[0,0,1,1],'ease-in':[0.42,0,1,1],
+        'ease-out':[0,0,0.58,1]}[e||'']||[0.42,0,0.58,1];
+    function at(p,q,u){return 3*(1-u)*(1-u)*u*p+3*(1-u)*u*u*q+u*u*u;}
+    return function(t){
+      var lo=0,hi=1,u,i;
+      if(t<=0||t>=1) return t<=0?0:1;
+      for(i=0;i<30;i++){u=(lo+hi)/2;if(at(b[0],b[2],u)<t) lo=u; else hi=u;}
+      return at(b[1],b[3],u);
+    };
+  }
+  /* PURE. A move for the .pptx writer: what it does to its object from
+     moment to moment, {x, y, turn, w, h, op}, each as mopFew has it and
+     there only when it does something -- shares of the page from the object's
+     own place, degrees, times its size, and how solid. `base` and `was` are
+     where the paths before it left the object, and the pace it is given
+     (`ease`) is in the numbers. Null for one that does nothing. */
+  function mopPptxKeys(p,base,was){
+    var n=p.pts.length-1,tr=p.tr||{},pace=mopPace(p.ease),
+      N=p.ease==='linear'?n:Math.max(n,60),out={};
+    function put(k,get,off,digits){
+      var v=[],i,at,j,f;
+      for(i=0;i<=N;i++){
+        /* past an end, on as the last two were going */
+        at=p.ease==='linear'?i:pace(i/N)*n;
+        j=Math.max(0,Math.min(n-1,Math.floor(at)));f=at-j;
+        v.push(+(get(j)+(get(j+1)-get(j))*f).toFixed(digits));
+      }
+      out[k]=mopFew(v,off);
+    }
+    function any(l,is){
+      return !!l&&l.some(function(q){return Math.abs(q-is)>1e-6;});}
+    [['x',0],['y',1]].forEach(function(q){
+      if(any(p.pts.map(function(z){return z[q[1]];}),0)) put(q[0],function(i){
+        return (p.pts[i][q[1]]+base[q[1]])/100;},0.0004,5);});
+    if(any(tr.turn,0)) put('turn',function(i){
+      return tr.turn[i]+was.turn;},0.15,2);
+    [['w','sx'],['h','sy']].forEach(function(q){
+      if(any(tr[q[1]],1)) put(q[0],function(i){
+        return tr[q[1]][i]*was[q[1]];},0.002,4);});
+    if(any(tr.op,1)) put('op',function(i){
+      return Math.max(0,Math.min(1,tr.op[i]*was.op));},0.006,3);
+    return Object.keys(out).length?out:null;
+  }
   /* an object's paths for the .pptx writer: each with the step it is on (a
-     slide's, bsteps) and its place from the object's own */
+     slide's, bsteps) and its place from the object's own. A move goes as
+     what it does from moment to moment. */
   function mopPptxList(a,bsteps,bstop){
-    var base=[0,0];
-    return animPaths(a).filter(function(o){
-      /* one that only turns or fades goes nowhere there */
-      return o.p.k!=='code'||o.p.pts.some(function(q){return q[0]||q[1];});
-    }).map(function(o){
-      var st=bsteps[o.p.at],v=mopOpt(o.p);
-      var out={step:st,stop:(st!=null&&bstop&&bstop[st]!=null)?bstop[st]:st,
-        k:o.p.k,d:mopPptx(o.p,base),dur:v.dur,ease:v.ease,back:v.back?1:0,rep:v.rep,
-        dl:v.dl,after:v.after};
+    var base=[0,0],was=mopTrThen(MOP_TR,MOP_TR),list=[];
+    animPaths(a).forEach(function(o){
+      var st=bsteps[o.p.at],v=mopOpt(o.p),code=o.p.k==='code',
+        keys=code?mopPptxKeys(o.p,base,was):null;
+      if(st!=null&&(!code||keys)){
+        list.push({step:st,stop:bstop&&bstop[st]!=null?bstop[st]:st,
+          k:o.p.k,d:code?'':mopPptx(o.p,base),dur:v.dur,
+          ease:code?'linear':v.ease,back:v.back?1:0,rep:v.rep,
+          dl:v.dl,after:v.after});
+        if(keys){
+          list[list.length-1].keys=keys;
+          list[list.length-1].eg=o.p.eg||'';
+        }
+      }
       var r=mopRest(o.p);
       base=[base[0]+r[0],base[1]+r[1]];
-      return out;
-    }).filter(function(o){return o.step!=null;});
+      was=mopTrThen(was,mopTrRest(o.p));
+    });
+    return list;
+  }
+  /* PURE. A move from the reader's {keys, rel, dur, eg} (pptx_read.py): its
+     moments, from where the paths before it left the object, and code that
+     says the same. Null for one that does nothing. */
+  function mopFromKeys(x,base,was){
+    var n=cdmCount(x.dur),rel=[].concat(x.rel||[]),got={},
+      from={x:base[0]/100,y:base[1]/100,turn:was.turn,w:was.sx,h:was.sy,
+        op:was.op},p={k:'code',pts:[]},tr={},i;
+    function all(v){return typeof v==='number'&&isFinite(v);}
+    Object.keys(from).forEach(function(c){
+      var l=x.keys[c],times=/^(w|h|op)$/.test(c),is=times?1:0;
+      if(!Array.isArray(l)||!l.length||l.length>2000||!l.every(function(q){
+        return Array.isArray(q)&&all(q[0])&&all(q[1]);})) return;
+      l=l.map(function(q){
+        return [q[0],+(rel.indexOf(c)>=0?q[1]:!times?q[1]-from[c]
+          :from[c]?q[1]/from[c]:q[1]).toFixed(5)];});
+      if(l.some(function(q){return Math.abs(q[1]-is)>1e-4;})) got[c]=l;
+    });
+    if(!Object.keys(got).length) return null;
+    function at(c,t,is,digits){
+      var l=got[c],j=1;
+      if(!l) return is;
+      while(j<l.length-1&&t>l[j][0]) j++;
+      var a=l[j-1]||l[0],b=l[j]||a,f=b[0]>a[0]?(t-a[0])/(b[0]-a[0]):1;
+      return +(a[1]+(b[1]-a[1])*Math.max(0,Math.min(1,f))).toFixed(digits);
+    }
+    for(i=0;i<n;i++) p.pts.push([+(at('x',i/(n-1),0,6)*100).toFixed(3),
+      +(at('y',i/(n-1),0,6)*100).toFixed(3)]);
+    [['turn','turn',0,2],['sx','w',1,4],['sy','h',1,4],['op','op',1,3]]
+      .forEach(function(q){
+        if(got[q[1]]) tr[q[0]]=p.pts.map(function(_,k){
+          var v=at(q[1],k/(n-1),q[2],q[3]);
+          return q[0]==='op'?Math.max(0,Math.min(1,v)):v;});});
+    if(Object.keys(tr).length) p.tr=tr;
+    return Object.assign(p,cdmFromKeys(x.eg,got));
   }
   /* ...and from the reader's: [{step, d, dur, accel, decel, bounce, back,
-     rep, dl, after}] */
+     rep, dl, after}], or `keys` for `d` */
   function mopFromList(list){
-    var base=[0,0],out=[];
+    var base=[0,0],was=mopTrThen(MOP_TR,MOP_TR),out=[];
     (Array.isArray(list)?list:[]).forEach(function(x){
-      var g=mopFromPptx(x&&x.d,base);
+      var code=!!(x&&x.keys&&typeof x.keys==='object'),
+        g=code?mopFromKeys(x,base,was):mopFromPptx(x&&x.d,base);
       if(!g||typeof x.step!=='number') return;
-      var p={at:x.step,k:g.k,pts:g.pts};
+      var p=Object.assign({at:x.step},g);
       mopPut(p,'dur',Math.round(mopNum(x.dur,2,0.1,60)*100)/100);
       mopPut(p,'ease',x.bounce?MOP_EASE[4][0]:(x.accel&&x.decel)?''
         :x.accel?'ease-in':x.decel?'ease-out':'linear');
@@ -674,6 +779,7 @@
       out.push(p);
       var r=mopRest(p);
       base=[base[0]+r[0],base[1]+r[1]];
+      was=mopTrThen(was,mopTrRest(p));
     });
     return out;
   }

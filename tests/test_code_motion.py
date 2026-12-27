@@ -80,7 +80,8 @@ def _read(out, n=2, count=31, lines=99):
     return _say(f"cdmRead({json.dumps(out)},{n},{count},{lines})")
 
 
-ALONE = ("bounce roll orbit eight bump walk jump pendulum toss shake heart "
+ALONE = ("bounce roll orbit eight bump walk pulse grow wobble shake jump "
+         "spin flip blink heart jelly tada pendulum toss dim "
          "drop spring swoop spiral leaf throw loose rocket drain").split()
 MANY = ("wave swap shuffle lineup carousel planets cradle domino gather deal "
         "explode").split()
@@ -157,8 +158,10 @@ def test_where_the_moves_begin_and_end(moves):
     """one that brings its object in ends where the object is, one that takes
     it away ends off the slide or out of sight, and the others are back"""
     still = [0, 0, 0, 1, 1, 1]
-    # (a domino that fell lies where it fell)
-    away = {"bounce", "roll", "walk", "swap", "shuffle", "lineup", "domino"}
+    # (a domino that fell lies where it fell, what grew stays grown, and what
+    # was dimmed stays dim)
+    away = {"bounce", "roll", "walk", "swap", "shuffle", "lineup", "domino",
+            "grow", "dim"}
     for name, (e, rows, _b) in moves.items():
         more, first, last = e[5], rows[0][0], rows[0][-1]
         if more.get("in"):
@@ -380,11 +383,19 @@ def test_its_keyframes():
                          "opacity": 1}
 
 
-def test_powerpoint_gets_where_it_goes():
-    a = {"k": "rect", "paths": [CODE, {**CODE, "at": 1,
-                                       "pts": [[0, 0]] * 3}]}
-    out = _say(f"mopPptxList({json.dumps(a)},[0,1],null)")
-    assert len(out) == 1 and out[0]["d"].startswith("M 0 0 L 0.3 0 L 0.3 0.1")
+def test_powerpoint_gets_what_it_does():
+    """from moment to moment, and the second goes on from the first
+    (test_moves_in_powerpoint.py has the file)"""
+    a = {"k": "rect", "paths": [CODE, {**CODE, "at": 1}]}
+    one, two = _say(f"mopPptxList({json.dumps(a)},[0,1],null)")
+    assert one["keys"] == {
+        "x": [[0, 0], [0.5, 0.3], [1, 0.3]], "y": [[0, 0], [0.5, 0], [1, 0.1]],
+        "turn": [[0, 0], [1, 180]], "w": [[0, 1], [0.5, 1], [1, 2]],
+        "op": [[0, 1], [0.5, 0.5], [1, 0.5]]}
+    assert two["keys"]["x"] == [[0, 0.3], [0.5, 0.6], [1, 0.6]]
+    assert two["keys"]["turn"] == [[0, 180], [1, 360]]
+    assert two["keys"]["w"] == [[0, 2], [0.5, 2], [1, 4]]
+    assert two["keys"]["op"] == [[0, 0.5], [0.5, 0.25], [1, 0.25]]
 
 
 def test_the_format_is_written_down():

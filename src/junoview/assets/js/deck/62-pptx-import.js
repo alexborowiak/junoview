@@ -487,7 +487,15 @@
       animOutPut(a,it.outStep);
     }
     /* the paths it moves along */
-    if(it.paths){var mops=mopFromList(it.paths);if(mops.length) a.paths=mops;}
+    if(it.paths){
+      var mops=mopFromList(it.paths);
+      if(mops.length) a.paths=mops;
+      /* a move it appears with is what brings it in */
+      mops.some(function(p){
+        if(p.k!=='code'||p.dl||p.after||!a.anim||a.anim.type!=='appear'
+          ||p.at!==(a.anim.order||0)) return false;
+        p.in=1;return true;});
+    }
     return a;
   }
   /* a code box from what pptx.js kept of it (53b cbJvOf), or null */

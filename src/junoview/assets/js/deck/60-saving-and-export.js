@@ -7801,12 +7801,11 @@
       +(note.turns===1?'':'s')+' (one replaces another, all at once)');
     /* An effect PowerPoint has nothing like leaves as the nearest it has,
        and each is named with what it becomes. The rest that moves and has
-       no twin there is counted: looping motions, focus effects,
-       Highlight-only builds and moves. */
-    var near={},nearN=0,loops=0,focus=0,hl1=0,hl2=0,coded=0;
+       no twin there is counted: looping motions, focus effects and
+       Highlight-only builds. */
+    var near={},nearN=0,loops=0,focus=0,hl1=0,hl2=0;
     (pres.slides||[]).forEach(function(sl,si){
       if(slideIsAlt(si)) return;
-      var together={};
       (sl.annots||[]).forEach(function(a){
         if(!a||a.hide) return;
         [a.anim&&a.anim.hl!==1,animOut(a)!=null].forEach(function(on,out){
@@ -7816,11 +7815,6 @@
           near[say]=(near[say]|0)+1;nearN++;
         });
         if(a.motion) loops++;
-        /* one move given to several objects is one */
-        if(typeof animPaths==='function') animPaths(a).forEach(function(o){
-          if(o.p.k!=='code'||together[o.p.g]) return;
-          if(o.p.g) together[o.p.g]=1;
-          coded++;});
         focus+=animFocuses(a).filter(function(q){
           return q.f.fx!=='run';}).length;
         if(a.anim&&a.k==='text'&&a.anim.hl===1) hl1++;
@@ -7833,10 +7827,6 @@
         return (near[k]>1?near[k]+' ':'')+k;}).join(', ')+')');
     if(loops) lost.push(loops+' looping motion'+(loops===1?'':'s')
       +' (left out: the object stays still)');
-    if(coded) lost.push(coded+' move'+(coded===1?'':'s')
-      +(coded===1?' (as a motion path at an even pace, without its turns, '
-        +'sizes and fades)':' (as motion paths at an even pace, without '
-        +'their turns, sizes and fades)'));
     if(focus) lost.push(focus+' focus effect'+(focus===1?'':'s')
       +' (left out)');
     if(hl1) lost.push(hl1+' Highlight animation'+(hl1===1?'':'s')

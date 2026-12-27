@@ -31,6 +31,7 @@ import posixpath
 import re
 import xml.etree.ElementTree as ET
 import zipfile
+from collections.abc import Iterator
 from typing import Any
 
 from .sources import EMBED_CAP, IMG_MIME, sheet_rows
@@ -3498,6 +3499,7 @@ class _SlideReader:
             cls = c.get("presetClass") or ""
             if not cls:
                 continue
+            move: dict | None = None
             tgt = c.find(".//p:spTgt", NS)
             if tgt is None:
                 continue
@@ -3510,8 +3512,13 @@ class _SlideReader:
             elif cls == "path" and c.find(".//p:animMotion", NS) is not None:
                 typ = "path"
             else:
-                self.lost.add("emph")
-                continue
+                # one the whole object does at once is a move
+                move = _move(c) if cls == "emph" and tgt.find(
+                    "./p:txEl", NS) is None and not _iterate(c)[0] else None
+                if move is None:
+                    self.lost.add("emph")
+                    continue
+                cls = typ = "path"
             rng = tgt.find("./p:txEl/p:pRg", NS)
             if rng is None:
                 # as this app's own files once had it
@@ -3533,7 +3540,7 @@ class _SlideReader:
             elif casc == "letter" and typ == "appear":
                 eff["type"] = "type"     # deleted a letter at a time
             if cls == "path":
-                eff["path"] = _motion_path(c)
+                eff["path"] = move or _motion_path(c)
             out.append(eff)
         return out
 
@@ -3678,7 +3685,14 @@ def _motion_path(ctn: ET.Element) -> dict:
             out[k] = _int(ctn.get(k)) / 100000
     if _int(ctn.get(f"{{{_P14}}}presetBounceEnd")) > 0:
         out["bounce"] = 1
-    if (ctn.get("autoRev") or "") in ("1", "true"):
+    out.update(_again(ctn))
+    return out
+
+
+def _again(ctn: ET.Element) -> dict:
+    """How often an effect plays, and whether it plays back again."""
+    out: dict = {}
+    if _on(ctn.get("autoRev")):
         out["back"] = 1
     rep = ctn.get("repeatCount") or ""
     if rep == "indefinite":
@@ -3686,6 +3700,181 @@ def _motion_path(ctn: ET.Element) -> dict:
     elif rep.isdigit() and int(rep) >= 2000:
         out["rep"] = round(int(rep) / 1000)
     return out
+
+
+def _on(v: str | None) -> bool:
+    return (v or "") in ("1", "true")
+
+
+#: PowerPoint's emphasis effects that the editor has a move on the spot like
+#: (48g2-moves.js), by preset, which is how pptx.js writes them too
+_MOVES = {6: "grow", 8: "spin", 9: "dim", 26: "pulse", 32: "wobble",
+          35: "blink"}
+#: an object that nothing has happened to
+_STILL = {"x": 0.0, "y": 0.0, "turn": 0.0, "w": 1.0, "h": 1.0, "op": 1.0}
+_Keys = list[tuple[float, float]]
+
+
+def _move(ctn: ET.Element) -> dict | None:
+    """An emphasis effect as a move, which is a path of the editor's too.
+
+    ``keys`` is what it does to its object as it plays, each thing as
+    ``[[share of the time, value], ...]``: ``x`` and ``y`` in shares of the
+    slide from the object's own place, ``turn`` in degrees clockwise, ``w``
+    and ``h`` times its size and ``op`` how solid. The ones in ``rel`` go on
+    from where the effects before it left the object. None for an effect that
+    does nothing of the kind: a colour, a font."""
+    found: list[tuple[int, int, str, bool, _Keys]] = []
+    for el in ctn.iter():
+        t = el.find("./p:cBhvr/p:cTn", NS)
+        if t is None:
+            continue
+        cnd = t.find("./p:stCondLst/p:cond", NS)
+        at = _int(cnd.get("delay")) if cnd is not None else 0
+        ms = _int(t.get("dur"))
+        for name, rel, keys in _behaviour(el, t):
+            keys = _paced(keys, t)
+            if _on(t.get("autoRev")):
+                keys = [(s / 2, v) for s, v in keys] \
+                    + [(1 - s / 2, v) for s, v in reversed(keys)]
+                found.append((at, ms * 2, name, rel, keys))
+            else:
+                found.append((at, ms, name, rel, keys))
+    if not found:
+        return None
+    # one that is there at once, and stays, takes a moment
+    long = max(at + ms for at, ms, *_ in found) or 300
+    got: dict[str, _Keys] = {}
+    goes_on = {name for _a, _m, name, rel, _k in found if rel}
+    for at, ms, name, rel, keys in sorted(found, key=lambda f: f[0]):
+        have = got.setdefault(name, [])
+        now = have[-1][1] if have else _STILL[name]
+        if at > 0:
+            have.append((at / long, now))
+        for s, v in keys:
+            if rel:
+                v = v + now if name == "turn" else v * now
+            have.append(((at + s * (ms or long)) / long, v))
+    out: dict = {"keys": {}, "rel": []}
+    for name, keys in got.items():
+        if all(abs(v - _STILL[name]) < 1e-6 for _s, v in keys):
+            continue
+        out["keys"][name] = [[round(min(1.0, s), 5), round(v, 5)]
+                             for s, v in _paced(keys, ctn)]
+        # (a fade is written as it is, whatever was there before: one that
+        # starts solid goes on from that)
+        if name in goes_on or name == "op" and keys[0][1] > 0.999:
+            out["rel"].append(name)
+    if not out["keys"]:
+        return None
+    out["dur"] = min(60.0, max(0.1, long / 1000))
+    eg = _MOVES.get(_int(ctn.get("presetID")))
+    if eg:
+        out["eg"] = eg
+    out.update(_again(ctn))
+    return out
+
+
+def _behaviour(el: ET.Element, t: ET.Element) \
+        -> Iterator[tuple[str, bool, _Keys]]:
+    """What one behaviour of an effect does: (what, whether from where it was,
+    its keys), nothing for one that does something else."""
+    tag = el.tag.rpartition("}")[2]
+    name = el.findtext("./p:cBhvr/p:attrNameLst/p:attrName", "", NS)
+    if tag == "animRot" and el.get("by"):
+        yield "turn", True, [(0, 0), (1, _int(el.get("by")) / 60000)]
+    elif tag == "animScale":
+        ends = [el.find(f"./p:{k}", NS) for k in ("from", "to", "by")]
+        for ch, ax in (("w", "x"), ("h", "y")):
+            a, b, by = (None if e is None else _int(e.get(ax)) / 100000
+                        for e in ends)
+            if by is not None:
+                yield ch, True, [(0, 1), (1, by)]
+            elif b is not None:
+                yield ch, False, [(0, 1 if a is None else a), (1, b)]
+    elif tag == "animEffect" and (el.get("filter") or "") == "fade":
+        flt = [p.split(",") for p in (t.get("tmFilter") or "").split(";")]
+        keys = [(float(p[0]), float(p[1])) for p in flt
+                if len(p) == 2 and all(map(_number, p))] or [(0, 0), (1, 1)]
+        out = el.get("transition") == "out"
+        yield "op", False, [(s, 1 - v if out else v) for s, v in keys]
+    elif tag == "set" and name == "style.opacity":
+        v = el.find("./p:to/p:strVal", NS)
+        if v is not None and _number(v.get("val") or ""):
+            yield "op", False, [(0, float(v.get("val") or ""))]
+    elif tag == "anim":
+        what = {"ppt_x": "x", "ppt_y": "y", "ppt_w": "w", "ppt_h": "h",
+                "style.rotation": "turn", "ppt_r": "turn", "r": "turn",
+                "style.visibility": "op", "style.opacity": "op"}.get(name)
+        keys = []
+        for tav in el.findall("./p:tavLst/p:tav", NS):
+            val = tav.find("./p:val/*", NS)
+            got = _amount(name, (val.get("val") if val is not None else "")
+                          or "")
+            if what is None or got is None or tav.get("fmla"):
+                return
+            s = _int(tav.get("tm")) / 100000
+            if keys and el.get("calcmode") == "discrete":
+                keys.append((s, keys[-1][1]))      # it stays, and then jumps
+            keys.append((s, got))
+        if what and keys:
+            if keys[-1][0] < 1:
+                keys.append((1, keys[-1][1]))
+            # (what is hidden is so whatever else has made it faint)
+            yield what, name == "style.visibility", keys
+
+
+def _number(v: str) -> bool:
+    return re.fullmatch(r"\s*-?(\d+\.?\d*|\.\d+)\s*", v) is not None
+
+
+def _amount(name: str, v: str) -> float | None:
+    """The value of one key: how far from the object's own place, or how many
+    times its own size, or the number it is. None for a formula of another
+    kind."""
+    v = re.sub(r"\s", "", v)
+    if v in ("hidden", "visible"):
+        return float(v == "visible")
+    if _number(v):
+        return None if name in ("ppt_x", "ppt_y") else float(v)
+    m = re.fullmatch(
+        rf"(0?-)?#?{re.escape(name)}(?:([*+-])(-?[\d.]+))?", v)
+    if m is None or m[3] and not _number(m[3]):
+        return None
+    if name in ("ppt_x", "ppt_y"):
+        if m[1] or m[2] == "*":
+            return None
+        return float(m[3] or 0) * (-1 if m[2] == "-" else 1)
+    if m[2] in ("+", "-"):
+        return None
+    return float(m[3] or 1) * (-1 if m[1] else 1)
+
+
+def _paced(keys: _Keys, t: ET.Element) -> _Keys:
+    """``keys`` at the pace of a time node that speeds up as it starts
+    (``accel``) or slows down before it ends (``decel``)."""
+    a, d = (min(1.0, max(0, _int(t.get(k))) / 100000)
+            for k in ("accel", "decel"))
+    if not a and not d:
+        return keys
+    if a + d > 1:
+        a, d = a / (a + d), d / (a + d)
+    full = 1 / (1 - a / 2 - d / 2)
+
+    def far(u: float) -> float:
+        if u < a:
+            return full * u * u / (2 * a)
+        if u <= 1 - d:
+            return full * (u - a / 2)
+        return 1 - full * (1 - u) ** 2 / (2 * d)
+    return [(i / 24, _between(keys, far(i / 24))) for i in range(25)]
+
+
+def _between(keys: _Keys, s: float) -> float:
+    for (s0, v0), (s1, v1) in zip(keys, keys[1:], strict=False):
+        if s <= s1:
+            return v0 if s1 <= s0 else v0 + (v1 - v0) * (s - s0) / (s1 - s0)
+    return keys[-1][1]
 
 
 def _add_path(it: dict, e: dict, step: int, after: float,

@@ -290,7 +290,7 @@ gallery as you look at it.
 | For | Moves |
 | --- | --- |
 | going about the slide | Bounce, Roll, Orbit, Figure of eight, Bump about, Random walk |
-| staying on the spot | Jump, Swing, Toss, Shake, Heartbeat |
+| staying on the spot | Pulse, Grow, Wobble, Shake, Jump, Spin, Flip over, Blink, Heartbeat, Jelly, Ta-da, Swing, Toss, Dim |
 | coming in | Drop in, Spring up, Swoop in, Spiral in, Like a leaf |
 | going away | Throw away, Come loose, Lift off, Down the drain |
 | several objects together | Wave, Change places, Shuffle, Line up, Merry-go-round, Planets, Newton's cradle, Dominoes, Come together, Deal them out, Fly apart |
@@ -312,8 +312,10 @@ gallery as you look at it.
 
 A move is on a click, in the Animation panel's order with everything else. It
 plays in the show, the presenter's window, the scrolling page and a Standalone
-HTML file. In a `.pptx` it is a motion path, without its turns, sizes and
-fades.
+HTML file. In a `.pptx` it plays as it does here, turns, sizes and fades
+too: Pulse, Grow, Spin, Wobble, Blink and Dim are PowerPoint's own emphasis
+effects of that kind, and the rest are there as Custom. PowerPoint's Pulse,
+Grow/Shrink, Spin, Teeter, Blink and Transparency come in as moves in turn.
 
 ### A move of your own
 

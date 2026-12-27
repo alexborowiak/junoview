@@ -2383,6 +2383,11 @@ window.JunoPptx = (function () {
   var FX_SIDE = { t: 1, r: 2, b: 4, l: 8, tl: 9, tr: 3, bl: 12, br: 6 };
   var FX_WIPE = { l: 'left', r: 'right', t: 'up', b: 'down' };
   var FX_OPPOSITE = { l: 'r', r: 'l', t: 'b', b: 't' };
+  /* PowerPoint's Grow/Shrink, Spin, Transparency, Pulse, Teeter and Blink,
+     by the move that is the like of each */
+  var FX_MOVES = { grow: 6, spin: 8, dim: 9, pulse: 26, wobble: 32, blink: 35 };
+  /* a number as a formula has it, with no more digits than say anything */
+  function fxNum(v) { return String(+(+v).toFixed(5)); }
   /* a movement with its own pace, as points close enough for straight
      lines: [share, number, how it goes on from there] */
   function fxTrack(attr, pts, say) {
@@ -2585,27 +2590,96 @@ window.JunoPptx = (function () {
     function nid() { tid++; return tid; }
     /* one shape's (or paragraph's) entrance: `kind` its nodeType, `at`
        its delay in milliseconds from the start of its group */
+    /* what an effect moves (fxPlan's tracks) on `tgt`, in `ms` of it */
+    function tracks(m, ms, tgt, add) {
+      return m.map(function (q) {
+        var from = Math.round(ms * (q.at || 0));
+        return '<p:anim calcmode="' + (q.num === 0 ? 'discrete' : 'lin')
+          + '" valueType="' + (q.num === 0 ? 'str' : 'num') + '"><p:cBhvr'
+          + (add ? ' additive="base"' : '') + '><p:cTn id="' + nid()
+          + '" dur="' + Math.max(1, Math.round(ms * (q.n || 1))) + '"'
+          + (q.acc ? ' accel="100000"' : '')
+          + (q.at == null || q.hold ? ' fill="hold"' : '')
+          + (q.at != null ? '><p:stCondLst><p:cond delay="' + from
+            + '"/></p:stCondLst></p:cTn>' : '/>')
+          + tgt + '<p:attrNameLst><p:attrName>' + q.a
+          + '</p:attrName></p:attrNameLst></p:cBhvr><p:tavLst>'
+          + q.k.map(function (k) {
+            return '<p:tav tm="' + Math.round(k[0] * 100000) + '"'
+              + (k[2] ? ' fmla="' + k[2] + '"' : '') + '><p:val>'
+              + (typeof k[1] === 'number' ? '<p:fltVal val="' + k[1] + '"/>'
+                : '<p:strVal val="' + k[1] + '"/>') + '</p:val></p:tav>';
+          }).join('') + '</p:tavLst></p:anim>';
+      }).join('');
+    }
+    /* the head of an effect that goes along a path or moves as a move does:
+       how often, there and back or not, and when. `more` is PowerPoint's
+       own attributes for a path. */
+    function goes(an, kind, at, preset, cls, more) {
+      var m = an.path;
+      return '<p:par><p:cTn id="' + nid() + '" presetID="' + preset
+        + '" presetClass="' + cls + '" presetSubtype="0"'
+        + (m.rep === 0 ? ' repeatCount="indefinite"'
+          : m.rep > 1 ? ' repeatCount="' + m.rep * 1000 + '"' : '')
+        + more + (m.back ? ' autoRev="1"' : '') + ' fill="hold" nodeType="'
+        + kind + '"';
+    }
+    function goesAt(m, at) {
+      return '<p:stCondLst><p:cond delay="'
+        + (+at + Math.round((+m.dl || 0) * 1000)) + '"/></p:stCondLst>'
+        + '<p:childTnLst>';
+    }
+    /* a move (kind `code`) as it plays, moment by moment: tracks of its
+       place, turn and size, and a fade out as far as it is faint at each
+       (tmFilter, which is how PowerPoint's Pulse has it). One of the gallery
+       goes by the name PowerPoint has for the like of it; the rest are
+       Custom. */
+    function move(an, kind, at) {
+      var m = an.path, k = m.keys, ms = Math.round(m.dur * 1000), list = [];
+      var tgt = '<p:tgtEl><p:spTgt spid="' + an.spid + '"/></p:tgtEl>';
+      function put(name, from, say) {
+        if (k[from]) list.push({ a: name, k: k[from].map(function (q) {
+          return [q[0], say(q[1])]; }) });
+      }
+      function place(len) {
+        return function (v) {
+          return len + (v ? (v < 0 ? '-' : '+') + fxNum(Math.abs(v)) : ''); };
+      }
+      function size(len) {
+        return function (v) {
+          return !v ? 0 : v === 1 ? len : (v < 0 ? '0-' : '') + len + '*'
+            + fxNum(Math.abs(v)); };
+      }
+      put('ppt_x', 'x', place('#ppt_x'));
+      put('ppt_y', 'y', place('#ppt_y'));
+      put('style.rotation', 'turn', function (v) { return v; });
+      put('ppt_w', 'w', size('#ppt_w'));
+      put('ppt_h', 'h', size('#ppt_h'));
+      return goes(an, kind, at, FX_MOVES[m.eg] || 0, 'emph', '') + '>'
+        + goesAt(m, at) + tracks(list, ms, tgt)
+        + (!k.op ? '' : '<p:animEffect transition="out" filter="fade">'
+          + '<p:cBhvr><p:cTn id="' + nid() + '" dur="' + ms + '"'
+          + (k.op[k.op.length - 1][1] < 1 && !m.back ? ' fill="hold"' : '')
+          + ' tmFilter="' + k.op.map(function (q) {
+            return fxNum(q[0]) + ',' + fxNum(1 - q[1]); }).join('; ')
+          + '"/>' + tgt + '</p:cBhvr></p:animEffect>')
+        + '</p:childTnLst></p:cTn></p:par>';
+    }
     /* a motion path: PowerPoint's own custom path (or its Circle), in
        shares of the slide from where the shape is on it. A reversed one
        comes back (autoRev), and it is the shape's, so it needs no line in
        the build list. */
     function motion(an, kind, at) {
+      if (an.path.keys) return move(an, kind, at);
       var m = an.path, b = p14 && springy(m);
       var acc = { '': [50, 50], 'ease-in-out': [50, 50], 'ease-in': [100, 0],
         'ease-out': [0, 100], linear: [0, 0] }[m.ease || ''] || [0, 100];
       if (b) acc = [0, 0];
-      return '<p:par><p:cTn id="' + nid() + '" presetID="'
-        + (m.k === 'circle' ? 1 : 0) + '" presetClass="path" '
-        + 'presetSubtype="0"'
-        + (m.rep === 0 ? ' repeatCount="indefinite"'
-          : m.rep > 1 ? ' repeatCount="' + m.rep * 1000 + '"' : '')
-        + (acc[0] ? ' accel="' + acc[0] * 1000 + '"' : '')
-        + (acc[1] ? ' decel="' + acc[1] * 1000 + '"' : '')
-        + (m.back ? ' autoRev="1"' : '') + ' fill="hold" nodeType="' + kind
-        + '"' + (b ? ' p14:presetBounceEnd="50000"' : '') + '>'
-        + '<p:stCondLst><p:cond delay="'
-        + (+at + Math.round((+m.dl || 0) * 1000)) + '"/></p:stCondLst>'
-        + '<p:childTnLst><p:animMotion origin="layout" path="' + m.d
+      return goes(an, kind, at, m.k === 'circle' ? 1 : 0, 'path',
+        (acc[0] ? ' accel="' + acc[0] * 1000 + '"' : '')
+        + (acc[1] ? ' decel="' + acc[1] * 1000 + '"' : ''))
+        + (b ? ' p14:presetBounceEnd="50000"' : '') + '>' + goesAt(m, at)
+        + '<p:animMotion origin="layout" path="' + m.d
         + '" pathEditMode="relative"'
         + (b ? ' p14:bounceEnd="50000"' : '') + '><p:cBhvr><p:cTn id="'
         + nid() + '" dur="' + Math.round(m.dur * 1000) + '" fill="hold"/>'
@@ -2647,25 +2721,7 @@ window.JunoPptx = (function () {
           + '" filter="' + fx.f + '"><p:cBhvr><p:cTn id="' + nid()
           + '" dur="' + Math.round(ms * (fx.fn || 1)) + '"/>'
           + tgt + '</p:cBhvr></p:animEffect>';
-      eff += fx.m.map(function (q) {
-        var from = Math.round(ms * (q.at || 0));
-        return '<p:anim calcmode="' + (q.num === 0 ? 'discrete' : 'lin')
-          + '" valueType="' + (q.num === 0 ? 'str' : 'num') + '"><p:cBhvr'
-          + (fx.add ? ' additive="base"' : '') + '><p:cTn id="' + nid()
-          + '" dur="' + Math.max(1, Math.round(ms * (q.n || 1))) + '"'
-          + (q.acc ? ' accel="100000"' : '')
-          + (q.at == null || q.hold ? ' fill="hold"' : '')
-          + (q.at != null ? '><p:stCondLst><p:cond delay="' + from
-            + '"/></p:stCondLst></p:cTn>' : '/>')
-          + tgt + '<p:attrNameLst><p:attrName>' + q.a
-          + '</p:attrName></p:attrNameLst></p:cBhvr><p:tavLst>'
-          + q.k.map(function (k) {
-            return '<p:tav tm="' + Math.round(k[0] * 100000) + '"'
-              + (k[2] ? ' fmla="' + k[2] + '"' : '') + '><p:val>'
-              + (typeof k[1] === 'number' ? '<p:fltVal val="' + k[1] + '"/>'
-                : '<p:strVal val="' + k[1] + '"/>') + '</p:val></p:tav>';
-          }).join('') + '</p:tavLst></p:anim>';
-      }).join('');
+      eff += tracks(fx.m, ms, tgt, fx.add);
       /* Animate text by word or by letter: PowerPoint's <p:iterate>,
          after the start condition and before the children
          (CT_TLCommonTimeNodeData). A fade's gap is a share of its own

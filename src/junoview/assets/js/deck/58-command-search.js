@@ -56,6 +56,8 @@
       +'stacked area histogram distribution box plot box and whisker '
       +'boxplot doughnut donut waterfall bridge',
     'anim-code':'moves movement motion bounce swing pendulum roll orbit '
+      +'pulse grow shrink wobble spin rotate flip blink flash jelly ta-da '
+      +'dim emphasis emphasise '
       +'spiral spring drop fall leaf throw rocket shake heartbeat wave '
       +'shuffle swap domino newton cradle explode fly apart deal gravity '
       +'physics random walk code animation programmed script javascript js '
