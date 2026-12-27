@@ -4555,6 +4555,7 @@
     if(a.k==='code') return cbExe(a)?'Runnable code':'Code box';
     if(a.k==='arrow') return a.nohead?'Line':'Arrow';
     if(isMmd(a)) return 'Mermaid diagram';   /* a Mermaid diagram */
+    if(isFilm(a)) return 'Animated drawing';
     return OBJ_KINDS[a.k]||a.k;
   }
   /* where it came from: a picture's file, or the notebook a figure was
@@ -4562,7 +4563,8 @@
   function objFrom(a){
     if(a.k==='image')
       return (typeof picAddr==='function'&&picAddr(a))||a.fname||a.psrc
-        ||(isMmd(a)?'Drawn from its Mermaid text':'Pasted or dropped in');
+        ||(isMmd(a)?'Drawn from its Mermaid text'
+          :isFilm(a)?'Drawn by its code':'Pasted or dropped in');
     var pref=provRef(a);
     if(!pref) return '';
     var ci2=resolveRef(pref),po=provOf(a);

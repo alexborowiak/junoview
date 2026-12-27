@@ -73,6 +73,9 @@ _ICON_PATHS = {
     "flicker": '<circle cx="8" cy="8" r="2.4"/><path d="M8 1.8v2.2"/>'
                '<path d="M12.4 8h1.8"/><path d="M4.8 4.8l1.5 1.5"/>'
                '<path d="M8 12v2.2"/>',
+    # an animated drawing: a point on its way along a curve
+    "drawing": '<path d="M1.6 11.4c1.9-8.4 4.4-8 6.4-3.4s4.5 5 6.4-3.4"/>'
+               '<circle cx="8" cy="8" r="1.9" fill="currentColor"/>',
     # the animation story: three frames of a strip
     "story": '<path d="M1.6 4.2h3.6v7.6H1.6z"/><path d="M6.2 4.2h3.6v7.6H6.2z"/>'
              '<path d="M10.8 4.2h3.6v7.6h-3.6z"/>',

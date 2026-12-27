@@ -8419,6 +8419,7 @@
     if(typeof cmtMount==='function') cmtMount(layer,s);
     layer._paintSlide=s;layer._paintMode=mode;layer._paintItems=nextItems;
     if(typeof stpPlay==='function') stpPlay(layer,s,kept);
+    if(typeof flmPaint==='function') flmPaint(layer,s,keyPlan);
     if(layer._mopc&&typeof mopFollow==='function') mopFollow(layer,s);
     /* Replacing the object whose contents changed must not reset its
        independent looping motion. Unchanged objects never leave the DOM. */

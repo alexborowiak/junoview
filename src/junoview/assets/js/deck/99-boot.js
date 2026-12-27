@@ -64,6 +64,7 @@
     shbBoot();                  /* Merge shapes, on the Object tab */
     diagramBoot();              /* Diagram, and its dialog */
     mermaidBoot();              /* a diagram typed as text */
+    filmBoot();                 /* animated drawings */
     imgPaneBoot();
     quickSwatchBoot();          /* the deck's six colours, on the row */
   },function(){

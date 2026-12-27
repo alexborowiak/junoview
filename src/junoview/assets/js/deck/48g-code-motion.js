@@ -551,18 +551,19 @@
         function(){set(l[0]);});});
     body.appendChild(lg);
   }
-  function cdmKey(e,ta,go){
+  function cdmKey(e,ta,go,flush){
+    flush=flush||cdmFlush;
     var mod=e.ctrlKey||e.metaKey;
     if(e.key==='Escape'){
       e.preventDefault();e.stopPropagation();ta.blur();return;}
     if(mod&&!e.altKey&&(e.key==='s'||e.key==='S')){
-      e.preventDefault();e.stopPropagation();cdmFlush();
+      e.preventDefault();e.stopPropagation();flush();
       var sb=$('#dc-save'); if(sb) sb.click();
       return;
     }
     keysHeld(e);
     if(e.key==='Enter'&&(e.shiftKey||mod)&&!e.altKey){
-      e.preventDefault();cdmFlush();go();return;}
+      e.preventDefault();flush();go();return;}
     scrTypeKey(e,ta,cdmLang);
   }
   /* what the last run said, when it was this object's */

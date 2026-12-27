@@ -137,6 +137,7 @@
     if(!a) return '';
     /* a picture kept in its project's folder is drawn from the project */
     if(typeof projRefFix==='function') projRefFix(a);
+    if(a.film&&isFilm(a)) return flmStill(a,s);   /* 48l */
     if(!a.mmd||!isMmd(a)) return a.src||'';
     if(!a.src){mmdDrawLater(a);return '';}
     var A=APP.mermaid,c=a.mmd.c;

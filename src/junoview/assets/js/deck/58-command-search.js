@@ -70,6 +70,12 @@
       +'steps step through code dim lines spotlight lines',
     'anim-walk':'code walkthrough line by line highlight lines steps',
     'fmt-mmd':'edit mermaid text diagram source flowchart',
+    'et-film':'animated drawing animation simulation physics maths wave '
+      +'pendulum fourier orbit globe planet 3d surface particles fireworks '
+      +'moving picture gif manim p5 processing sketch',
+    'anim-film':'animated drawing animation simulation physics maths wave '
+      +'moving picture gif manim',
+    'fmt-film':'edit animated drawing sliders code play speed loop',
     'dc-html':'html box embed iframe custom html web code widget snippet '
       +'css render html markup',
     /* Focus and Motion are in the animation panel, so their words find

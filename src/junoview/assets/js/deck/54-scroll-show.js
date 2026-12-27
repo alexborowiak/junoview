@@ -74,7 +74,8 @@
   function scrollFramesPlay(page){
     var fr=scrollShowFrames[page.getAttribute('data-jv-s')]||[];
     if(!motionOK()){scrollFrameShow(page,fr[fr.length-1]);return;}
-    var k=0,going=[];
+    var k=0,going=[],films=typeof flmScroll==='function'
+      ?flmScroll(page,{}):null,filmFor=films?films.secs:0;
     function next(){
       k++;
       if(!scrollShowEl||k>=fr.length) return;
@@ -82,14 +83,18 @@
       /* what moves along a path on this click, and what was still moving
          on the click before */
       if(sl&&typeof mopFrame==='function') times.push(mopFrame(sl,going));
+      if(sl&&films) films=flmScroll(sl,films.on);
       if(sl) $$('[class*="an-anim-"],.an-focus,[data-focus]',sl).forEach(function(el){
         var cs=getComputedStyle(el);
         times.push(scrollCssSecs(cs.animationDelay)
           +scrollCssSecs(cs.animationDuration));
       });
-      scrollShowTimers.push(setTimeout(next,scrollBeat(times)*1000));
+      /* a drawing is seen to where it waits */
+      scrollShowTimers.push(setTimeout(next,Math.max(scrollBeat(times),
+        films?films.secs:0)*1000));
     }
-    scrollShowTimers.push(setTimeout(next,SCROLL_BEAT_MIN*1000));
+    scrollShowTimers.push(setTimeout(next,
+      Math.max(SCROLL_BEAT_MIN,filmFor)*1000));
   }
   /* ---- What sits between the slides ----
      Pages run edge to edge with a faint line between them, a strong one,
@@ -262,6 +267,7 @@
         el.classList.remove('an-prebuild','an-scrollin');});
       return;
     }
+    if(typeof flmScroll==='function') flmScroll(page,{});
     $$('.an-scrollin',page).forEach(function(el){
       el.style.animationDelay=((+el.dataset.srank||0)*SCROLL_STAGGER).toFixed(2)+'s';
       el.classList.remove('an-prebuild');

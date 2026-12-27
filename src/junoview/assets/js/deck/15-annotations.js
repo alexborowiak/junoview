@@ -153,6 +153,7 @@
     wrap.addEventListener('click',function(e){
       e.stopPropagation();closeSpot();});
     document.body.appendChild(wrap);
+    if(typeof flmTwin==='function') flmTwin(item,clone);
     document.body.classList.add('jv-spot');
     spotEl=wrap;
     /* now FLIP it to the middle, as big as it can be without distorting */
@@ -1016,6 +1017,7 @@
         });
       }
       paintFurniture(slideEl,cur);
+      if(typeof flmBack==='function') flmBack(slideEl,s);
       /* a linked slide's tab and read-only cover */
       if(mode==='edit'&&typeof partShield==='function') partShield(slideEl);
       syncOtherSlideGhosts();
@@ -1290,6 +1292,7 @@
     if(a.k==='chart'&&a.anim&&a.anim.by==='series')
       return chartSeriesCount(a);
     if(a.k==='code') return cwClicks(a);   /* a walkthrough's steps */
+    if(a.film) return flmClicks(a);   /* where a drawing waits (48l) */
     return 0;
   }
   /* ---- Which figure each page belongs to ----

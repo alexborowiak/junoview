@@ -597,6 +597,7 @@
     +'#fsz-dlg,'   /* File size */
     +'#pic-dlg,'   /* a slide as a picture */
     +'#mmd-dlg,'    /* a diagram typed as text */
+    +'#fpk-dlg,'    /* an animated drawing, picked */
     +'#pdfin-dlg,'  /* the pages of a PDF */
     +'#dgm-dlg,#chart-data';
   /* A click on a dialog's shade closes it only while nothing in it has
@@ -5404,7 +5405,8 @@
     var box=document.createElement('div');box.id='jv-frames';
     root.appendChild(box);
     var pages=[].slice.call(root.querySelectorAll(':scope>.print-page'));
-    var many={},done={},order=0;
+    var many={},done={},order=0,films=typeof flmMark==='function';
+    if(films) flmOut=[];
     ents.forEach(function(e){many[e.i]=(many[e.i]||0)+1;});
     /* how long each frame stays when the next one comes by itself, and
        that a press does not move its slide on */
@@ -5444,6 +5446,7 @@
           pages[pi].setAttribute('data-jv-f',order++);
           timeIt(pages[pi],s,0,0);
           transIt(pages[pi],ent);
+          if(films) flmMark(pages[pi],s,0);
           return;
         }
         for(var k=0;k<=n;k++){
@@ -5459,8 +5462,12 @@
           timeIt(page,s,k,n);
           transIt(page,ent);
           if(k&&typeof mopMark==='function') mopMark(page,s,k);
+          if(films) flmMark(page,s,k);
           storyPaint=false;
         }
+        /* and the page itself, which has the slide whole */
+        if(films) ents.forEach(function(e,j){
+          if(e.i===ent.i&&pages[j]) flmMark(pages[j],s,null);});
       });
     } finally {
       revealCount=saved.reveal;printAll=saved.all;flipForce=saved.force;
@@ -5537,8 +5544,12 @@
      ITWEEN are itemMorph and itemTween (47g). One still going when the next
      click comes goes on as a movement does, unless what it is of has
      another change on that click. */
+  /* Animated drawings. FILMS has each once, for the colours of its slide;
+     KIT, SHOW and FRAME are the app's filmKit, filmShow and filmFrame. One
+     plays in the show as its frames say, and on the page, straight through,
+     from when it is first scrolled to. */
   function htmlPlayer(W,IMGS,NARR,LOOP,DRAW,XFER,MOVE,MORPH,TWEEN,ITEM,
-      ITWEEN){
+      ITWEEN,FILMS,KIT,SHOW,FRAME){
     var d=W.document;
     NARR=NARR||{};
     [].forEach.call(d.querySelectorAll('[data-jv-img]'),function(im){
@@ -5688,6 +5699,33 @@
       over();fit();
     }
     var ro=W.ResizeObserver?new W.ResizeObserver(refit):null;
+    var kit=FILMS&&KIT(),films=kit&&SHOW(kit),filmsOn={};
+    function calm(){
+      try{return W.matchMedia('(prefers-reduced-motion: reduce)').matches;}
+      catch(e){return false;}
+    }
+    function filmsPlay(box){
+      if(!films) return;
+      var was=filmsOn;
+      films.off(box);
+      filmsOn=FRAME(box,was,FILMS,kit,films,calm());
+      Object.keys(filmsOn).forEach(function(n){
+        var r=filmsOn[n];
+        if(r!==was[n]&&!r.rest&&r.part>0)
+          wait=Math.max(wait,films.lasts(FILMS[n],r.part)*1000);
+      });
+    }
+    function filmsInPage(){
+      if(!films||calm()||!W.IntersectionObserver) return;
+      var io=new W.IntersectionObserver(function(es){
+        es.forEach(function(e){
+          if(!e.isIntersecting) return;
+          io.unobserve(e.target);
+          FRAME(e.target,{},FILMS,kit,films,false);
+        });},{threshold:0.35});
+      [].forEach.call(d.querySelectorAll('#print-root>.print-page'),
+        function(p){if(p.querySelector('[data-jv-d]')) io.observe(p);});
+    }
     var going=[],turning=[],wait=0;
     function long(m){return m.n?m.w+m.d*m.n*(m.b?2:1):Infinity;}
     function glide(box,from,to){
@@ -5805,6 +5843,7 @@
       sheet.appendChild(c);box.appendChild(sheet);
       stage.insertBefore(box,was);fit();
       glide(box,was?from:null,frames[at]);
+      filmsPlay(box);
       var how=was?arrives(from,frames[at]):'';
       if(how) cross(was,box,how);
       else if(was) was.remove();
@@ -5981,6 +6020,7 @@
       ov.addEventListener('touchmove',moved,{passive:false});
       ov.addEventListener('pointerup',lifted);
       ov.addEventListener('pointercancel',lifted);
+      if(films) films.only(ov);
       room();
       if(finger) barUp();
       full(true);
@@ -6003,6 +6043,8 @@
       var sl=frames[at].getAttribute('data-jv-s');
       if(ro) ro.disconnect();
       ov.remove();ov=null;stage=null;
+      filmsOn={};
+      if(films) films.only(null);
       d.documentElement.style.overflow='';
       d.documentElement.style.overscrollBehavior='';
       var pg=d.querySelector('#print-root>.print-page[data-jv-s="'+sl+'"]');
@@ -6049,6 +6091,7 @@
       e.preventDefault();e.stopImmediatePropagation();
     },true);
     W.addEventListener('resize',refit);
+    filmsInPage();
     /* the browser's own Escape ends full screen first: the show stays,
        as a presentation program's does, and Escape again ends it */
     if(/^#present$/.test(W.location.hash)) start(0);
@@ -6138,6 +6181,7 @@
         &&typeof htmlBoard==='function';
       if(board) $$('[data-jv-f]',root).forEach(function(f){
         f.removeAttribute('data-jv-f');});
+      var films=!!root.querySelector('[data-jv-d]');
       var boardJs=board?'<scr'+'ipt>('+String(htmlBoard)+')(window,'
         +JSON.stringify(sbStart())+');</scr'+'ipt>':'';
       var nav='<scr'+'ipt>document.addEventListener("keydown",'
@@ -6190,6 +6234,11 @@
           :root.querySelector('[data-jv-m]')?',null,null':'')
         +(root.querySelector('[data-jv-m]')
           ?','+String(itemMorph)+','+String(itemTween):'')
+        +(films?(root.querySelector('[data-jv-m]')?''
+            :root.querySelector('[data-jv-c]')?',null,null'
+            :',null,null,null,null')
+          +','+JSON.stringify(flmOut).replace(/</g,'\\u003c')+','
+          +[filmKit,filmShow,filmFrame].map(String).join(','):'')
         +');</scr'+'ipt>'+boardJs+fitJs
         /* The deck rides inside. Without it a standalone page is pictures
            of slides and cannot be opened for editing again. It is the same
@@ -6859,7 +6908,8 @@
           note.far=(note.far|0)+1;
         else if(pSrc) items.push({t:'image',x:pBox.x,y:pBox.y,w:pBox.w,h:pBox.h,
           rot:a.rot,op:a.op,src:pptxSrc(note,pSrc),
-          svg:/^data:image\/svg/.test(pSrc)&&pptxSrc(note,pSrc)!==pSrc?pSrc:'',
+          svg:/^data:image\/svg/.test(pSrc)&&pptxSrc(note,pSrc)!==pSrc
+            &&!isFilm(a)?pSrc:'',      /* (a drawing is a GIF, which moves) */
           /* what the picture shows, for PowerPoint's accessibility checker
              and for a screen reader opening the deck */
           alt:mmdAlt(a),dec:a.dec,
@@ -7483,6 +7533,7 @@
         jobs.push(mediaGet(nv).then(function(r){if(r&&r.src) out[nv]=r.src;}));
       }
     });
+    flmPptx(out,jobs);
     mmdOriginals(out,jobs);
     omOriginals(out,jobs);
     fpOriginals(out,jobs);

@@ -5072,6 +5072,7 @@
       /* an HTML box opens its source */
       if(a&&a.k==='html') return hbEditOpen(layer,selAnnot);
       if(isMmd(a)) return mmdEdit(selAnnot);
+      if(isFilm(a)) return flmEdit(selAnnot);
       return false;
     }
     /* walk the objects, in the order the Layers pane lists them */

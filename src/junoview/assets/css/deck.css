@@ -2409,7 +2409,7 @@ body.light .sw-menu>.hd-lab.bg-sec2{border-top-color:var(--chrome-line);}
 .rbn-transpv{order:4;}    /* beside it */
 .rbn-anim{order:1;}
 .rbn-exit{order:3;}
-.rbn-mop,.rbn-cdm,.rbn-chs{order:3;}   /* after Exit */
+.rbn-mop,.rbn-cdm,.rbn-chs,.rbn-film{order:3;}   /* after Exit */
 .rbn-focus{order:3;}      /* after Leaves early, before Motion */
 .rbn-motion{order:4;}     /* after Leaves, before the slide */
 .rbn-flipfx{order:5;}
@@ -7032,6 +7032,105 @@ body.picking .card:hover{outline:2px solid #fff;outline-offset:2px;}
 .stp-shp .sh-ico{width:15px;height:15px;}
 .cdm-ref{margin:0;font-size:12px;line-height:1.5;color:var(--chrome-ink-2);}
 .cdm-ref code{font:11.5px var(--mono);color:var(--chrome-ink);}
+/* ---- An animated drawing's pane (48o-film-pane.js) ----
+   Wider while its code is open. A row is a name and its control (48k). */
+.selpane#flmpane{width:max(var(--pane-w),340px);}
+.selpane#flmpane.code{width:max(var(--pane-w),min(540px,46vw));}
+#flmpane-body>*{flex:none;}
+#flmpane-body>.scr-note+.dbtn{align-self:flex-start;}
+.fpn-top{display:flex;align-items:center;gap:8px;}
+.fpn-name{flex:1;min-width:0;font:600 13.5px/1.35 var(--sans);
+  color:var(--chrome-ink);overflow-wrap:anywhere;}
+.fpn-top .dbtn{flex:none;}
+.fpn-play{display:flex;align-items:center;gap:8px;}
+.fpn-go{flex:none;min-width:82px;justify-content:center;}
+.fpn-time{flex:1;min-width:0;accent-color:var(--cyan);cursor:pointer;}
+.fpn-secs{flex:none;min-width:74px;text-align:right;
+  font:12px var(--sans);font-variant-numeric:tabular-nums;
+  color:var(--chrome-ink-2);}
+#flmpane-body>.fpn-play+.dbtn{align-self:flex-start;}
+.kn-rows{display:flex;flex-direction:column;gap:7px;}
+.kn-rows[hidden]{display:none;}
+.kn-row{display:flex;align-items:center;gap:8px;min-height:28px;
+  font:12.5px/1.3 var(--sans);color:var(--chrome-ink);}
+.kn-lab{flex:0 0 36%;min-width:0;overflow-wrap:anywhere;}
+.kn-range{flex:1;min-width:0;accent-color:var(--cyan);cursor:pointer;}
+.kn-tick{width:16px;height:16px;margin:0;accent-color:var(--cyan);
+  cursor:pointer;}
+.kn-num,.kn-text,.kn-sel{box-sizing:border-box;height:28px;padding:3px 7px;
+  border-radius:6px;border:1px solid var(--chrome-line);
+  background:var(--chrome-0);color:var(--chrome-ink);
+  font:12.5px var(--sans);}
+.kn-num{flex:none;width:64px;}
+.kn-text,.kn-sel{flex:1;min-width:0;}
+.kn-num:focus,.kn-text:focus,.kn-sel:focus{outline:none;
+  border-color:var(--cyan);}
+.kn-color{flex:none;box-sizing:border-box;width:38px;height:28px;padding:2px;
+  border-radius:6px;border:1px solid var(--chrome-line);
+  background:var(--chrome-0);cursor:pointer;}
+.fpn-bad{margin:0;font-size:12.5px;line-height:1.45;color:var(--danger);
+  white-space:pre-wrap;}
+.fpn-bad.busy{color:var(--chrome-ink-2);}
+.fpn-shape{display:flex;flex-direction:column;gap:6px;align-items:flex-start;}
+.fpn-shape[hidden],.fpn-code[hidden],.fpn-bad[hidden]{display:none;}
+/* its code, folded away under a line of its own */
+.fpn-fold{display:flex;align-items:center;gap:7px;width:100%;margin-top:4px;
+  padding:9px 2px 7px;border:0;border-top:1px solid var(--chrome-line);
+  background:none;color:var(--chrome-ink);font:600 12.5px var(--sans);
+  text-align:left;cursor:pointer;}
+.fpn-fold:hover{color:var(--cyan);}
+.fpn-chev{width:7px;height:7px;flex:none;margin:0 3px;
+  border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;
+  transform:rotate(-45deg);transition:transform .15s;}
+.fpn-fold[aria-expanded="true"] .fpn-chev{transform:rotate(45deg);}
+.fpn-code{display:flex;flex-direction:column;gap:8px;}
+.fpn-code .scr-acts{align-items:center;}
+.fpn-words>summary{cursor:pointer;padding:4px 2px;
+  font:600 12.5px var(--sans);color:var(--chrome-ink);}
+.fpn-ref{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;
+  margin-top:8px;font-size:12px;line-height:1.4;color:var(--chrome-ink-2);}
+.fpn-ref>span{padding:0 2px 7px;}
+.fpn-word{justify-self:start;max-width:100%;border:0;padding:3px 6px;
+  margin-left:-4px;border-radius:5px;background:none;text-align:left;
+  color:var(--chrome-ink);font:12px var(--mono);overflow-wrap:anywhere;
+  cursor:pointer;}
+.fpn-word:hover,.fpn-word:focus-visible{outline:none;
+  background:color-mix(in srgb,var(--cyan) 18%,transparent);}
+/* ---- The drawings to pick from (48n-film-pick.js) ----
+   Every tile is the slide's own colour, so what is seen is what comes. */
+.aa-box.fpk-box{width:min(1120px,96vw);height:min(860px,90vh);
+  max-height:90vh;}
+.fpk-find{width:min(220px,40vw);box-sizing:border-box;height:30px;
+  padding:4px 10px;border-radius:7px;border:1px solid var(--chrome-line);
+  background:var(--chrome-0);color:var(--chrome-ink);font:13px var(--sans);}
+.fpk-find:focus{outline:none;border-color:var(--cyan);}
+.fpk-kinds{display:flex;flex-wrap:wrap;gap:5px;}
+.fpk-kinds .cfg-chip{padding:5px 11px;font-size:12.5px;}
+.fpk-list{flex:1;min-height:0;overflow-y:auto;padding:2px 6px 8px 2px;}
+.fpk-h{margin:16px 2px 8px;font:600 13.5px var(--sans);
+  color:var(--chrome-ink);}
+.fpk-list>.scr-note:first-child+.fpk-h{margin-top:6px;}
+.fpk-h[hidden],.fpk-grid[hidden]{display:none;}
+.fpk-grid{display:grid;gap:14px 12px;
+  grid-template-columns:repeat(auto-fill,minmax(196px,1fr));}
+.fpk-tile{display:flex;flex-direction:column;gap:2px;min-width:0;padding:0 0 4px;
+  border:0;background:none;color:var(--chrome-ink);text-align:left;
+  font:12px/1.4 var(--sans);cursor:pointer;border-radius:8px;}
+.fpk-tile[hidden]{display:none;}
+.fpk-pv{display:flex;align-items:center;justify-content:center;
+  aspect-ratio:16/10;margin-bottom:5px;padding:6px;box-sizing:border-box;
+  overflow:hidden;border-radius:8px;border:1px solid var(--chrome-line);
+  background:var(--fpk-page,var(--chrome-0));}
+.fpk-tile:hover .fpk-pv{border-color:var(--cyan);}
+.fpk-tile:focus-visible{outline:none;}
+.fpk-tile:focus-visible .fpk-pv,.fpk-tile.busy .fpk-pv{
+  border-color:var(--cyan);box-shadow:0 0 0 2px var(--cyan);}
+.fpk-name{padding:0 2px;font:600 13px/1.35 var(--sans);}
+.fpk-say{padding:0 2px;color:var(--chrome-ink-2);}
+.fpk-foot{font-size:12.5px;color:var(--chrome-ink-2);}
+@media (max-width:640px){
+  .fpk-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+}
 #anim-mop-rep{max-width:88px;}
 .matchbar .dc-menu{max-height:min(64vh,460px);overflow-y:auto;
   min-width:230px;right:0;left:auto;}

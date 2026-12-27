@@ -140,6 +140,7 @@
     +'#fmt-bigger #fmt-bold #fmt-ital #fmt-under #fmt-strike #fmt-font '
     +'#fmt-parawrap #fmt-boxwrap '
     +'#fmt-mmd '   /* a Mermaid diagram's text */
+    +'#fmt-film '  /* an animated drawing's pane */
     +'#fmt-replace #fmt-locate #fmt-revert #fmt-lockver #fmt-parts '
     +'#fmt-caption #fmt-alt #fmt-prov #fmt-lockar '
     /* a caption's other verbs, and Pinned to */
@@ -225,6 +226,7 @@
     if(typeof scrRender==='function') scrRender();
     if(typeof chartPaneSync==='function') chartPaneSync();
     if(typeof stpPaneSync==='function') stpPaneSync();
+    if(typeof fpnSync==='function') fpnSync();
     if(typeof cwPaneSync==='function') cwPaneSync();
     if(typeof tablePaneSync==='function') tablePaneSync();
     var hp=$('#objhist');
@@ -808,6 +810,7 @@
       :'Merge cells: click one, then Shift+click another';
     show('#fmt-replace',kind==='cell');
     show('#fmt-mmd',isNum&&isMmd(a));
+    show('#fmt-film',isNum&&isFilm(a));
     show('#fmt-locate',kind==='cell'&&!!a.ref);
     /* for anything that came out of a notebook, which means a flip book as
        well as a placed cell. Beside Source, which opens the same pane for
@@ -989,6 +992,7 @@
            than "this one has none". */
         if(!from) from='pasted or dropped',none='no file behind it';
         if(isMmd(a)){from='Mermaid text';none='';}
+        if(isFilm(a)){from='its code';none='';}
       }
       else if(isNum&&provRef(a)){
         var pref=provRef(a),ci2=resolveRef(pref),po=provOf(a);
@@ -3925,6 +3929,15 @@
           row('Text as a code box','',function(){mmdToCode(mi);},
             'Show the Mermaid text as a code box below',
             'code');
+        } else if(isFilm(ma)){
+          menuHead(m,'drawing');
+          row('Play and change it','',function(){flmEdit(mi);},
+            'Open its sliders and its code (or double-click)','drawing');
+          row('Another drawing','',function(){fpkOpen({over:ma});},
+            'Put another drawing in place of this one','swap');
+          row('Save as GIF','',function(){flmGifSave(ma,pres.slides[cur]);},
+            'A moving picture for a message, a web page or another program',
+            'download');
         } else if(ma&&ma.k==='code'&&mmdLooks(ma.text)){
           menuHead(m,'diagram');
           row('Draw as a diagram','',function(){mmdFromCode(mi);},

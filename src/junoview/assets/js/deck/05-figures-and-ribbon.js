@@ -3911,7 +3911,7 @@
   var PANE_IDS=['selpane','animpane','notespane','linkpane','preflight',
     'imgpane','mediapane','chartpane','tablepane','citepane',
     'stdpane','tidypane','flippane','provpane','objhist',
-    'cwpane','cdmpane','stppane',
+    'cwpane','cdmpane','stppane','flmpane',
     'proofpane','valpane',
     'reviewpane','a11ypane','compane','scrpane','jnpane'];
   var PANE_BTN={selpane:'#objects-btn',animpane:'#vw-anim',
@@ -3922,6 +3922,7 @@
     cwpane:'#cb-walk',
     cdmpane:'#anim-code',
     chartpane:'#anim-steps',stppane:'#anim-steps',
+    flmpane:'#fmt-film',
     proofpane:'#lb-proof',
     valpane:'#lb-vals',
     jnpane:'#et-notes'};

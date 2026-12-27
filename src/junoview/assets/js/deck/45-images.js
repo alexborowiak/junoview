@@ -331,6 +331,7 @@
             :st==='path'?String(a.psrc)
             :st==='file'?(a.fname||'a file on this computer')
             :a.mmd?'drawn from its Mermaid text'   /* a Mermaid diagram */
+            :a.film?'drawn by its code'
             :'pasted or dropped — the file holds the only copy'});
       }
       /* A notebook cell can be prose, code, output or a figure. Only the
@@ -3588,6 +3589,8 @@
         /* motion shown in the room is mirrored here */
         if(pr[0]==='jvp-now'&&inShow&&typeof mopCopy==='function')
           mopCopy(im,sl,parseFloat(im.style.width),540);
+        if(pr[0]==='jvp-now'&&inShow&&typeof flmCopy==='function')
+          flmCopy(im,sl);
         /* the ink on the slide the room is looking at */
         if(pr[0]==='jvp-now'&&inkL.length&&typeof inkStrokeEl==='function'){
           var sv=doc.createElementNS(SVGNS,'svg');
