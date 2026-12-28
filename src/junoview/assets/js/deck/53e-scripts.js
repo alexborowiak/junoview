@@ -157,7 +157,7 @@
       p.then(function(r){
         if(r.stopped) return;
         var l=scrLine(r.out,r.ok);
-        toast(r.ok?'Ran '+sc.name+(l?' \u2014 '+l:'')
+        toast(r.ok?'Ran '+sc.name+(l?': '+l:'')
           :sc.name+' stopped at an error: '+l,r.ok?5000:9000);
       });
     }
@@ -189,8 +189,8 @@
     markDirty();
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
-    toast('A button on this slide runs '+sc.name+' when clicked while '
-      +'presenting. Run beside it runs the script here');
+    toast('Button added. It runs '+sc.name+' when clicked while '
+      +'presenting');
   }
   /* in the editor, a Run tag beside each button that runs a script --
      the button itself is selected by a click, as every object is */
@@ -209,8 +209,7 @@
       b.style.left=Math.max(0,Math.min(100,r.r))+'%';
       b.style.top=Math.max(0,Math.min(100,r.t))+'%';
       b.innerHTML=bic('play')+'<span>Run</span>';
-      b.title=sc?'Run '+sc.name+', as clicking the button in the show does'
-        :'The script this button ran is no longer in this presentation';
+      b.title=sc?'Run '+sc.name:'This script has been deleted';
       ['mousedown','pointerdown','dblclick'].forEach(function(t){
         b.addEventListener(t,function(e){e.preventDefault();e.stopPropagation();});});
       b.addEventListener('click',function(e){
@@ -251,12 +250,12 @@
     /* the two ways in, and the third (a drop) said under them */
     var bar=document.createElement('div');bar.className='scr-bar';
     bar.appendChild(scrBtn('plus','New script',
-      'Start an empty Python script in this presentation',function(){
+      'Start an empty Python script',function(){
         var sc=scrAdd('script.py','');
         scrFocusEd(sc);
       }));
     bar.appendChild(scrBtn('open','Add files',
-      'Add .py, .js or .R files from this computer to this presentation',
+      'Add .py, .js or .R files from this computer',
       scrPick));
     body.appendChild(bar);
     if(!cbNs()){
@@ -285,11 +284,11 @@
       nb.setAttribute('aria-selected',String(sc.id===scrSel));
       nb.innerHTML=bic('doc')+'<span>'+cbEsc(sc.name)+'</span>'
         +'<span class="scr-lang">'+cbEsc(scrLangName(sc))+'</span>';
-      nb.title='Open '+sc.name+' in the editor below';
+      nb.title='Open '+sc.name;
       nb.addEventListener('click',function(){scrSel=sc.id;scrRender(true);});
       row.appendChild(nb);
       var lab=document.createElement('label');lab.className='scr-init';
-      lab.title='Run '+sc.name+' before any other code, and after Restart';
+      lab.title='Run '+sc.name+' before any other code';
       var cb=document.createElement('input');cb.type='checkbox';
       cb.checked=!!sc.init;
       cb.setAttribute('aria-label','Run '+sc.name+' at start');
@@ -326,21 +325,19 @@
     t.textContent=sc.name;h.appendChild(t);
     box.appendChild(h);
     var acts=document.createElement('div');acts.className='scr-acts';
-    var run=scrBtn('play','Run','Run '+sc.name+' (Shift+Enter while typing '
-      +'in it). Scripts marked Run at start run first',function(){scrRun(sc);});
+    var run=scrBtn('play','Run','Run '+sc.name+' (Shift+Enter)',function(){scrRun(sc);});
     run.classList.add('scr-run');
     acts.appendChild(run);
-    acts.appendChild(scrBtn('plus','Add button','Put a button on this '
-      +'slide that runs '+sc.name+' when clicked while presenting',function(){
+    acts.appendChild(scrBtn('plus','Add button','Put a button on the slide that runs '
+        +sc.name,function(){
         scrAddButton(scrById(sc.id));}));
     acts.appendChild(scrBtn('expand',scrFull?'Exit full screen':'Full screen',
-      scrFull?'Back to the pane beside the slide (Escape)'
-        :'Edit '+sc.name+' across the whole window',function(){
+      scrFull?'Go back beside the slide (Esc)'
+        :'Edit the script across the whole window',function(){
         scrFullSet(!scrFull);}));
     acts.appendChild(scrBtn('pen','Rename','Rename '+sc.name,function(){
       scrRename(sc.id);}));
-    acts.appendChild(scrBtn('exit','Delete','Delete '+sc.name
-      +' from this presentation',function(){scrDelete(sc.id);}));
+    acts.appendChild(scrBtn('exit','Delete','',function(){scrDelete(sc.id);}));
     box.appendChild(acts);
     var lang=scrLang(sc.name)||'python',id=sc.id;
     box.appendChild(scrTextarea({value:sc.text,lang:lang,
@@ -483,18 +480,6 @@
     scrFull=!!on;
     var p=scrPane(); if(!p) return;
     p.classList.toggle('scr-full',scrFull);
-    /* the Files tab on the window's edge would lie over the script's name:
-       it stands down while the script fills the window (app.css fp-under),
-       however the pane is later shut */
-    var ft=document.getElementById('filespane-tab');
-    if(ft&&scrFull&&!ft.classList.contains('fp-under')){
-      ft.classList.add('fp-under');
-      var t=setInterval(function(){
-        var q=scrPane();
-        if(q&&!q.hidden&&q.classList.contains('scr-full')) return;
-        clearInterval(t);ft.classList.remove('fp-under');
-      },500);
-    }
     var had=scrBusy();
     scrRender(true);
     if(had||scrFull) scrFocusEd();
@@ -522,7 +507,7 @@
       scrChange(function(l){
         for(var i=l.length-1;i>=0;i--) if(l[i]&&l[i].id===id) l.splice(i,1);});
       delete scrOut[id];
-      toast('Deleted '+sc.name+' \u2014 Ctrl+Z brings it back');
+      toast('Deleted '+sc.name+'. Ctrl+Z brings it back');
     });
   }
   /* ---- Files in: a picker, or a drop on the pane ----------------------- */
@@ -552,8 +537,8 @@
         scrRender(true);
       }
       if(bad.length)
-        toast('Only .py, .js and .R files can be scripts \u2014 not added: '
-          +bad.join(', '),9000);
+        toast('Not added: '+bad.join(', ')
+          +'. A script is a .py, .js or .R file',9000);
       else if(added.length)
         toast('Added '+added.map(function(x){return x.name;}).join(', ')
           +' to this presentation\u2019s scripts');

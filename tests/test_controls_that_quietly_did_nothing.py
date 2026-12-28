@@ -81,9 +81,9 @@ def test_import_counts_only_what_was_actually_stored():
     assert "var imported=0,dropped=0,first=null,loose=null;" in fn
     assert "if(!silent&&!loose){loose={name:nm,pres:np,kept:false};imported++;}" in fn
     # ...and says so rather than reporting a clean success
-    assert "would not fit and " in fn
+    assert "did not fit in " in fn
     assert "This browser is full." in fn
-    assert "first.name+'\\u201d \\u2014 saves to its file'" in fn
+    assert "toast('Opened “'+first.name+'”'" in fn
 
 
 def test_a_browser_with_no_save_picker_is_not_told_it_has_one():
@@ -93,7 +93,7 @@ def test_a_browser_with_no_save_picker_is_not_told_it_has_one():
     assert "        if(canPickFile){" in fallback
     assert "          setTarget('file');" in fallback
     assert "          setTarget('browser');" in fallback
-    assert "toast('Opened. It is kept only in this browser; use File › '" in fallback
+    assert "toast('Opened. Kept only in this browser. File › " in fallback
     # the guard that made saveTarget='file' unreachable but silent now
     # lives in the default, and in each deck's home
     assert "    if(t==='file'&&!canPickFile) t='browser';" in deck

@@ -70,7 +70,7 @@ def test_the_talk_panel_says_what_it_saves_and_skips_just_enough(open_deck):
         "document.getElementById('deck-toast').textContent")
     assert pg.evaluate(
         "document.querySelector('#talk-late .tk-state').textContent") == \
-        "On — skipping 2 optional slides"
+        "On, skipping 2 optional slides"
     assert pg.evaluate("document.getElementById('talk-late-enough').hidden")
     pg.evaluate("document.getElementById('talkbtn').click()")
     seen = []

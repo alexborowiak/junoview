@@ -256,7 +256,7 @@
     /* said once, so it names the other things AutoCorrect changes too */
     toastUndo('AutoCorrect changed \u201c'+was+'\u201d to \u201c'+now
       +'\u201d. AutoCorrect also curls quotes, makes dashes, arrows and signs, and '
-      +'puts right common slips \u2014 Ctrl+Z undoes','Turn AutoCorrect off',
+      +'puts right common slips. Ctrl+Z undoes a change','Turn AutoCorrect off',
       function(){
         acSet(false);
         toast('AutoCorrect off');
@@ -309,7 +309,7 @@
     var old=$('#ac-pop');
     if(old){overlayHide(old);return;}
     var m=document.createElement('div');
-    m.className='sh-menu canvas-menu tok-pop ac-pop';m.id='ac-pop';
+    m.className='sh-menu tok-pop ac-pop';m.id='ac-pop';
     /* what is typed and what it becomes, side by side: an arrow between
        them would be one more arrow in a list of arrows */
     function pair(a,b){
@@ -346,7 +346,7 @@
     var from=fl.lastChild,to=tl.lastChild;
     from.maxLength=40;to.maxLength=200;
     var add=document.createElement('button');add.type='button';
-    add.className='dbtn vw-opt ac-add';add.innerHTML=bic('plus')+' Add';
+    add.className='dbtn ac-add';add.innerHTML=bic('plus')+' Add';
     add.title='Replace the first with the second as you type';
     function put(){
       var f=from.value.trim(),t=to.value.trim();
@@ -370,7 +370,7 @@
         var d=document.createElement('div');d.className='ac-row';
         var s=pair(r[0],r[1]);
         var x=document.createElement('button');x.type='button';
-        x.className='dbtn vw-opt';x.innerHTML=bic('trash')+' Remove';
+        x.className='dbtn';x.innerHTML=bic('trash')+' Remove';
         x.setAttribute('aria-label','Remove '+r[0]);
         x.addEventListener('click',function(){
           var o=acMine();

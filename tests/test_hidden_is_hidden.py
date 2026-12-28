@@ -37,9 +37,8 @@ def test_powerpoint_leaves_it_out_too(out):
 
 
 def test_the_eye_says_what_it_does(out):
-    assert "      eye.title=a.hide?'Show it again'" in out
-    assert ("        :'Hide it: not shown while editing, presenting or in "
-            "exports';") in out
+    assert "      eye.title=a.hide?'Show the object again'" in out
+    assert ("        :'Hide the object, while presenting too';") in out
 
 
 def test_the_schema_says_so():

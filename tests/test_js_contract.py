@@ -47,6 +47,8 @@ TEMPLATES = ["deck.html", "page.html", "shell.html", "help.html",
 # element itself at runtime. Curated by hand -- a new entry needs a note
 # saying where the element is created, so the next reader can re-verify.
 RUNTIME_IDS = {
+    # Straighten, at the foot of Flip's menu (40 rotDegBoot)
+    "fmt-rot-0",
     # the Match bar's parts and its "What is matched" pop-up, made the first
     # time a match waits (35 matchDockBuild)
     "md-keys-t", "md-multi", "md-say", "md-swap", "objmatch-dock-menu",
@@ -54,7 +56,6 @@ RUNTIME_IDS = {
     # button over the files that pins it (57v2, 57v fdpViewBar)
     "fdp-pv", "fdp-pv-btn",
     # the Quick note caret's menu, made each time it opens (59g jnQuickMenu)
-    "jn-quick-menu",
     # the label riding with a picture dragged from the project's list onto
     # the slide, made as the drag begins (57w pjtSlideMark)
     "pjt-ghost",
@@ -95,8 +96,6 @@ RUNTIME_IDS = {
     "fsz-kept", "fsz-move",
     # a folder's front page (57v folderPage), made when opened
     "deck-folder", "fdp-col",
-    # its patch over the thumbnails' foot (57v folderPageFit)
-    "deck-folder-foot",
     "jv-cvd-defs",   # the colour-blind filters, made on first use
     "jv-tstyles",   # the word/paragraph styles sheet (15 tstylesApply)
     "lb-menu",   # a logbook's right-click menu (57h lbMenu)
@@ -186,9 +185,6 @@ RUNTIME_IDS = {
     # the Comments pane's new-comment box, built by cmtRender in
     # 63-comments.js every time the pane draws
     "cmt-new",
-    # Auto-arrange's live count badge: deck.js ~line 12696, n.id='aa-n'
-    # (the rest of the aa- dialog is static markup in deck.html).
-    "aa-n",
     # The two "show me the others" popups, both built the same way as the
     # canvas menu: created on open, removed on close, never shipped in the
     # markup (35-arranging.js openObjMatchMenu and
@@ -239,11 +235,9 @@ RUNTIME_IDS = {
     # in the markup: deck.js ~line 15375 (film strip's view menu) and
     # ~line 11853 (the matching bar's property menu).
     "film-menu", "match-menu",
-    # The canvas right-click menu, built per click and removed on the next
-    # one (deck.js, the canvas right-click menu section). "selby-menu" is
-    # the Arrange row's standalone copy of its select-by rows, built by
-    # openSelectByMenu.
-    "canvas-menu", "selby-menu",
+    # The right-click menu of a slide, built per click and removed on the
+    # next one (25b-right-click.js).
+    "canvas-menu",
     # The ribbon customiser, built on right-clicking the ribbon and
     # removed on the next click (deck.js, the ribbon customiser section).
     "rbn-cust",

@@ -74,9 +74,8 @@ def test_the_settings_are_on_contents_and_back_in_their_dialog_after():
     for iid in ("pz-show-tabs", "pz-show-thumbs", "pz-show-bottom",
                 "pz-xtr", "pz-xcard"):
         assert f'id="{iid}"' in html, iid
-    assert "<b>Hide the bottom tabs until you point at them</b>" not in html
-    assert ("<b>Show the bottom tabs only when the mouse is near</b>"
-            in " ".join(html.split()))
+    # hiding the bar until it is pointed at is the bar's own Auto-hide
+    assert "pz-autohide" not in html
 
 
 def test_into_the_next_presentation_presenting():
@@ -136,6 +135,5 @@ def test_headings_off_is_no_headings_and_none_merges():
     sec = lift_fn(out, "secRow")
     assert "'Rename this presentation'" in sec
     assert "'Rename this section'" in sec
-    menu = lift_fn(out, "openFilmMenu")
-    assert "menuHead(m,'this '+rw);" in menu
-    assert "?'presentation':'section';" in menu
+    menu = lift_fn(out, "filmRunMenu")
+    assert "rw=part?'presentation':'section';" in menu

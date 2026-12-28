@@ -140,8 +140,7 @@ def test_a_total_follows_the_numbers_above_it(page):
     _total(pg, "sum")
     assert pg.evaluate(CELLS)[4] == ["Total", POUND + "2,100.00 <sum>"]
     assert pg.evaluate("document.getElementById('deck-toast').textContent") \
-        == ("Sum of the 3 numbers above: " + POUND + "2,100.00. It follows "
-            "them as they change")
+        == "Sum of the 3 numbers above: " + POUND + "2,100.00"
     # the header row is no number of the column, and the saved words say
     # which cell is the total
     assert 'data-sum="sum"' in _deck(pg, "p.flow.html")

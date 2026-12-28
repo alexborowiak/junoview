@@ -170,8 +170,9 @@ def test_presenting_closes_the_notes_pane_before_render(out):
     assert "var nb=$('#notes-btn');" in body
     assert "if(nb) nb.setAttribute('aria-pressed','false');" in body
     assert "syncPaneDock();" in body
-    assert body.index("np.hidden=true") < body.index("syncPaneDock();")
-    assert body.index("syncPaneDock();") < body.index("renderSlide();")
+    leaving = body[body.index("np.hidden=true"):]
+    assert "syncPaneDock();" in leaving
+    assert leaving.index("syncPaneDock();") < leaving.index("renderSlide();")
 
 
 def test_presenter_preview_and_numbering_follow_the_playback_filter(out):
@@ -342,11 +343,11 @@ def test_the_clock_starts_and_stops_where_present_mode_does(out):
 def test_the_stats_are_shown_where_you_would_act_on_them(out):
     """Three places, and no fourth: beside the per-slide target (the two
     numbers are only useful next to each other), in the presenter view
-    ("usually 3:42" is the number that changes what you do next), and a
-    Rehearsals tab that groups by SECTION -- because a section is the
-    unit you actually cut.
+    ("usually 3:42" is the number that changes what you do next), and at
+    the foot of the Timing tab, grouped by SECTION -- because a section
+    is the unit you actually cut.
 
-    The tab reads sectionRuns(), the same clusters the strip and the
+    The list reads sectionRuns(), the same clusters the strip and the
     overview map draw, so it cannot disagree with them.
     """
     assert "function renderReh(){" in out
@@ -354,7 +355,8 @@ def test_the_stats_are_shown_where_you_would_act_on_them(out):
         in out
     assert "if(st) bits.push('usually '+fmtMins(st.mean/60));" in out
     assert "sectionRuns().forEach(function(run){" in out
-    assert 'data-np="reh"' in out
+    timing = out[out.index('id="notespane-time"'):]
+    assert 'id="np-rehlist"' in timing[:timing.index('id="notespane-deck"')]
 
 
 def test_one_matcher_answers_the_same_question_in_both_windows(out):
@@ -777,6 +779,6 @@ def test_the_presenter_toast_gives_the_present_step_only_before_the_show(out):
     toast lands on the audience's screen, so "then press Present" is
     omitted."""
     body = out.split("  function openPresenter(){")[1].split("\n  }\n")[0]
-    assert ("    toast('Presenter view opened \\u2014 drag it to your other "
-            "screen'\n      +(mode==='view'?'':', then press Present'));"
-            ) in body
+    assert ("    toast('Presenter view is open. Drag it to your other "
+            "screen'\n"
+            "      +(mode==='view'?'':', then press Present'));") in body

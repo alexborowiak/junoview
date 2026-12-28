@@ -173,7 +173,7 @@ def _menu(pg, words):
         pg.click("#eq-nums")
         pg.wait_for_timeout(300)
     pg.evaluate("w=>[...document.querySelectorAll('.eqno-mi')].find("
-                "b=>b.querySelector('b').textContent===w).click()", words)
+                "b=>b.querySelector('span').textContent===w).click()", words)
     pg.wait_for_timeout(500)
 
 

@@ -415,7 +415,7 @@
     var me=pres.name;
     var sh=document.createElement('div');
     sh.className='lk-shield win-shield';
-    sh.title='“'+me+'” is being changed in another window; it is read only here';
+    sh.title='“'+me+'” is being changed in another window';
     ['pointerdown','mousedown','dblclick','contextmenu'].forEach(function(t){
       sh.addEventListener(t,function(e){
         e.stopPropagation();

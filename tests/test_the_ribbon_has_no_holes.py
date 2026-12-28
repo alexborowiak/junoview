@@ -36,6 +36,7 @@ bar measure 28px, with every group still on one row.
 
 from __future__ import annotations
 
+from helpers_js import lift_fn
 from junoview import assets
 
 
@@ -43,10 +44,12 @@ def test_the_odd_cell_fills_the_band_instead_of_hanging_in_it():
     css = assets.load("css/deck.css")
     assert ".rbn-row>.rbn-odd{grid-row:1/span 2;align-self:center;}" in css
     deck = assets.deck_js()
-    # it is the last single-row cell that is alone, because the flow is
-    # column-major: the count decides, and only an odd count leaves one
-    assert "      var odd=(n%2===1&&last)?last:null;" in deck
-    assert "        c.classList.toggle('rbn-odd',c===odd);" in deck
+    # the flow is column-major, so of each run of single cells an odd count
+    # leaves one alone: the last, or the first where the row asks for that
+    size = lift_fn(deck, "sizeRibbonGroups")
+    assert "if(buf.length%2) odds.push(first?buf.shift():buf.pop());" in size
+    assert ("c.classList.toggle('rbn-odd',!side&&odds.indexOf(c)>=0);"
+            in size)
 
 
 def test_two_controls_sharing_a_column_share_its_width():
@@ -55,7 +58,9 @@ def test_two_controls_sharing_a_column_share_its_width():
     deck = assets.deck_js()
     assert ("        if(rbnCanFit(p[0])&&rbnCanFit(p[1])) "
             "fit.push(p[0],p[1]);") in deck
-    assert "        c.classList.toggle('rbn-fit',fit.indexOf(c)>=0);" in deck
+    # (in the toolbar down the side nothing is paired)
+    assert ("        c.classList.toggle('rbn-fit',!side&&fit.indexOf(c)>=0);"
+            in deck)
 
 
 def test_a_joined_run_is_never_stretched_to_a_column():
@@ -102,7 +107,8 @@ def test_the_marks_are_cleared_before_they_are_set():
     # stale one
     assert ("      kids.forEach(function(c){\n"
             "        c.classList.toggle('rbn-fit',") in deck
-    assert "        c.classList.toggle('rbn-odd',c===odd);" in deck
+    assert ("        c.classList.toggle('rbn-odd',!side&&odds.indexOf(c)>=0);"
+            in deck)
 
 
 def test_a_spanning_control_resets_the_pairing():

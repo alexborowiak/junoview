@@ -284,7 +284,8 @@ def test_every_door_is_there():
         assert f'id="{el}"' in dlg, el
     assert 'role="dialog"' in dlg and "> Open a" in dlg
     # and nothing of a repository is left in the side pane
-    pane = page[page.index('id="filespane"'):]
+    deck = assets.deck_html()
+    pane = deck[deck.index('id="filespane"'):]
     pane = pane[:pane.index("</aside>")]
     for gone in ("fs-tab-repo", "fs-repo", "rp-head", "rp-tree",
                  "rp-treeview", "rp-foot"):
@@ -302,7 +303,7 @@ def test_the_doors_are_wired_at_boot_after_every_declaration():
     rb = lift_fn(src, "repoBoot")
     assert "fb.addEventListener('click',rpHere)" in rb
     for door in ("#file-repo", "#welcome-repo", "#rpd-close", "#rpd-go",
-                 "#rpd-input", "#filespane-close"):
+                 "#rpd-input"):
         assert door in rb, door
     assert "e.key==='Escape'" in rb and "e.key==='Enter'" in rb
     # a rendered page has no way to open anything: no doors there
@@ -566,11 +567,12 @@ def test_open_a_repository_offers_the_ones_known():
     # headings are in words, sentence case
     assert "list('Pinned',pr,true);" in rd and "list('Recent',rec,false);" \
         in rd
-    assert "'No recent repositories'" in rd
+    # a list with nothing in it is not there, and neither is its heading
+    assert "if(!keys.length) return;" in rd
     # the repository of the notebook in front, and in the app its folder's.
     # The ones near what is on screen are repoHere's, which the Open
     # pop-up's Repositories tab shows too
-    assert "repoHere(here,rpdHide);" in rd
+    assert "repoHere(here,rpdHide,out);" in rd
     near = lift_fn(src, "repoHere")
     # each names the repository it opens
     assert "'Repository of this notebook: '" in near
@@ -586,60 +588,26 @@ def test_open_a_repository_offers_the_ones_known():
 # ---- The side pane: the editor's list of presentations --------------------
 
 def test_the_side_pane_is_the_editors_list_of_presentations():
-    page = _page()
-    pane = page[page.index('id="filespane"') - 60:]
+    """File control is one of the editor's panels: it is in the editor's own
+    markup, with the title row every panel has."""
+    deck = assets.deck_html()
+    pane = deck[deck.index('<aside class="selpane filespane" id="filespane"'):]
     pane = pane[:pane.index("</aside>")]
     assert 'aria-label="Files"' in pane
-    head = pane[pane.index('class="fs-head"'):]
+    head = pane[pane.index('class="selpane-h"'):]
     head = head[:head.index("</div>")]
-    assert "Files" in head and 'id="pj-pres-n"' in head
-    assert 'id="filespane-close"' in head
-    css = assets.load("css/app.css")
-    # only while the editor is open, and the notebook's page never steps
-    # aside for it
-    assert (".filespane[hidden],body:not(.slide-editing) .filespane,\n"
-            "body.doc-presenting .filespane{display:none;}") in css
-    assert "body.files-open:not(.doc-presenting):not(.creating-docs)" \
-        not in css
-    fp = lift_fn(_app(), "fpSet")
-    lit = lift_fn(_app(), "fpLit")
-    # the button it presses is the editor's, lit while the list is seen
-    assert "fpLit();" in fp and "'#files-btn'" not in fp
-    assert "var b=$('#vw-files')" in lit and "files-btn" not in lit
-
-
-def test_the_edge_is_seen_and_drags_the_pane_to_most_of_the_window():
-    """The pane's edge is visible and drags the pane to most of the
-    window.
-
-    The edge is a visible grip, not a 7px strip over the list's scroll
-    bar, and the pane can be widened beyond 560px."""
-    page = _page()
-    grip = page[page.index('id="rp-grip"') - 40:]
-    grip = grip[:grip.index("</div>")]
-    assert 'role="separator"' in grip and 'tabindex="0"' in grip
-    assert "<span></span>" in grip    # the grabber, seen at rest
-    css = assets.load("css/app.css")
-    rule = re.search(r"\.rp-grip\{([^}]*)\}", css).group(1)
-    right = int(re.search(r"right:(-?\d+)px", rule).group(1))
-    width = int(re.search(r"width:(\d+)px", rule).group(1))
-    assert right <= -width     # wholly outside the pane: never the bar
-    assert ".rp-grip>span{" in css
-    src = _app()
-    assert "Math.min(1100,Math.round(window.innerWidth*0.7))" in lift_fn(
-        src, "fpWMax")
-    grip_js = lift_fn(src, "fpGrip")
-    for bit in ("'pointerdown'", "setPointerCapture",
-                "'dblclick',function(){fpWidth(FP_W_DEF);}",
-                "e.key==='ArrowLeft'", "e.key==='ArrowRight'"):
-        assert bit in grip_js, bit
-    # a width kept from before is taken back within the new range
-    assert "kw>=FP_W_MIN&&kw<=1100" in lift_fn(src, "repoBoot")
+    assert 'id="fs-title-w">Files<' in head and 'id="pj-pres-n"' in head
+    for door in ('data-dock-auto="filespane"', 'data-pane-pop="filespane"',
+                 'data-dock-shut="filespane"'):
+        assert door in head, door
+    # only while the editor is open, as for every other panel
+    assert ".deck:not(.editing) .selpane{display:none;}" in assets.deck_css()
+    assert 'id="filespane"' not in assets.load("html/page.html")
+    assert "filespane" not in assets.load("html/shell.html")
 
 
 def test_the_pane_sits_under_the_editors_menus():
-    css = assets.load("css/app.css")
-    rule = re.search(r"\.filespane\{([^}]*)\}", css).group(1)
+    css = assets.deck_css()
+    rule = re.search(r"^\.selpane\{([^}]*)\}", css, re.M).group(1)
     z = int(re.search(r"z-index:(\d+)", rule).group(1))
     assert 5 < z < 100     # above the page, under the editor's menus
-    assert "top:0;" in rule

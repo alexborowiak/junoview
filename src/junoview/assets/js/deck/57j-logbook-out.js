@@ -146,8 +146,8 @@
     if(tx.__jvFlush) tx.__jvFlush();
     markDirty();
     lbSettleSoon(0);
-    toast(first<0?'Contents added — press Contents again to bring it up to date'
-      :'Contents brought up to date',5000);
+    toast(first<0?'Contents added. Press Contents again to update it'
+      :'Contents updated',5000);
   }
   /* ---- Lists of figures and of tables ----
      As Contents is: paragraphs of the running text (lofh/lof for the
@@ -229,8 +229,8 @@
     if(tx.__jvFlush) tx.__jvFlush();
     markDirty();
     lbSettleSoon(0);
-    toast(first<0?(K.door+' added — press it again to bring it up to date')
-      :(K.door+' brought up to date'),5000);
+    toast(first<0?(K.door+' added. Press it again to update it')
+      :(K.door+' updated'),5000);
   }
   /* the page each paragraph of the live column starts on */
   function lbParaPages(tx){
@@ -1702,8 +1702,7 @@
       var blob=zip.blob(OX+'document');
       var left=Object.keys(skipped).map(function(k){
         var n=skipped[k];return n+' '+k+(n===1?'':'s');});
-      var msg='.docx saved'+(left.length?' — not in it: '+left.join(', ')
-        +' (the PDF has everything)':'');
+      var msg='.docx saved'+(left.length?'. Left out: '+left.join(', '):'');
       pptxDeliver(blob,spBase('logbook')+'.docx',msg);
       return {blob:blob,doc:doc,pictures:nPic,skipped:skipped};
     }));

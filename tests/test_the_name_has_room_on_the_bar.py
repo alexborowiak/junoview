@@ -42,7 +42,7 @@ def test_the_menu_is_wired_and_how_to_use_still_opens_help(out):
     assert ("      if(t&&t.closest&&t.closest('.dc-mi')) shut();\n"
             "    },true);") in out
     assert "  ['#help-btn','#deck-howto'].forEach(function(sel){" in out
-    assert "a.dc-mi{display:block;text-decoration:none;}" in out
+    assert "a.dc-mi{text-decoration:none;}" in out
 
 
 def test_the_bars_menus_paint_over_the_tab_strip(out):

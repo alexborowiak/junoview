@@ -213,8 +213,7 @@
     return h;
   }
   function fdpPvUnpin(){
-    return fdpBtn('pin','Unpin','Take the preview off the page. It comes up '
-      +'as you point at a file',function(){fdpPvPin(false);},'fdp-pv-unpin');
+    return fdpBtn('pin','Unpin','Show the preview only when you point at a file',function(){fdpPvPin(false);},'fdp-pv-unpin');
   }
   function fdpPvDraw(){
     clearTimeout(fdpPvT);fdpPvT=0;

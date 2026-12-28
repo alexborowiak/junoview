@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import re
 
+from helpers_js import lift_fn
 from junoview import assets
 
 
@@ -75,12 +76,19 @@ def test_every_wired_menu_routes_through_the_owner():
 
 
 def test_the_pane_registry_matches_the_markup():
-    """PANE_IDS must name every .selpane the editor renders. A pane missing
-    from the registry is a pane that cannot be closed."""
+    """PANE_IDS must name every .selpane the editor renders, but for the
+    two that are never put away for another pane: File control and the open
+    files. Those are among the docks' own panels. A pane in neither is a
+    pane that cannot be closed."""
     out = _out()
     m = re.search(r"var PANE_IDS=\[([^\]]+)\]", out)
     assert m, "PANE_IDS gone"
     in_js = set(re.findall(r"'(\w+)'", m.group(1)))
+    docks = out[out.index("var DOCK_PANELS={"):]
+    docks = set(re.findall(r"^\s*(\w+):\{", docks[:docks.index("\n  };")],
+                           re.M))
+    assert {"filespane", "openpane"} <= docks
+    in_js |= {"filespane", "openpane"}
     html = assets.deck_html()
     in_html = set(re.findall(
         r'<aside class="selpane[^"]*" id="([^"]+)"', html))
@@ -89,7 +97,10 @@ def test_the_pane_registry_matches_the_markup():
 
 def test_every_show_site_uses_the_owner_and_the_hand_lists_are_gone():
     out = _out()
-    for pane in ("selpane", "animpane", "notespane",
+    # Layers' button goes through dockToggle, which shows a panel on its
+    # own side and calls paneShow for it
+    assert "dockToggle('selpane');" in out
+    for pane in ("animpane", "notespane",
                  "preflight", "stdpane", "tidypane", "flippane",
                  "provpane", "objhist"):
         # the Size & position pane (sizepane) is gone
@@ -98,20 +109,25 @@ def test_every_show_site_uses_the_owner_and_the_hand_lists_are_gone():
     assert "'#selpane','#animpane','#preflight'" not in out
 
 
-def test_the_context_menu_folds_and_speaks_menu():
+def test_the_right_click_menu_speaks_menu():
+    """What a screen reader is told of a right-click menu: a menu, its rows,
+    which are ticked, and which open another list."""
     out = _out()
-    assert "function cmFold(m,keep,fold){" in out
-    assert ("cmFold(m,n?null:{'guides':1,'review':1},\n"
-            "      (txOnly||n>1)?CM_TX_FOLD:null);\n"
-            "    if(dry){m.removeAttribute('id');return m;}\n"
-            "    floatAt(m,ev);") in out
-    assert "m.setAttribute('role','menu');" in out
-    assert "b.setAttribute('role','menuitem');});" in out
-    # small menus never fold; their rows still fill the width
-    assert "if(rows.length<=12){cmFill(m);return;}" in out
-    css = assets.deck_css()
-    # the [hidden] fix the first screenshot caught
-    assert ".cm-more[hidden]{display:none;}" in css
+    assert "m.setAttribute('role','menu');" in lift_fn(out, "cmMenu")
+    assert "b.setAttribute('role','menuitem');" in lift_fn(out, "cmRow")
+    on = lift_fn(out, "cmOn")
+    assert "b.setAttribute('role','menuitemcheckbox');" in on
+    assert "b.setAttribute('aria-checked',String(!!on));" in on
+    fly = lift_fn(out, "cmFly")
+    assert "b.setAttribute('aria-haspopup','menu');" in fly
+    assert "b.setAttribute('aria-expanded','false');" in fly
+    assert "f.setAttribute('aria-label',label);" in fly
+    # built unshown, it is the same menu, for the command search
+    assert "if(dry){m.removeAttribute('id');return m;}" in \
+        lift_fn(out, "openCanvasMenu")
+    assert ".cm-fly[hidden]{display:none;}" in assets.deck_css() \
+        or ".sh-menu[hidden]" in assets.deck_css()
+
 
 def test_selection_does_not_steal_an_open_workflow():
     """With the Timeline pane open on Insert, selecting an object keeps the
@@ -121,7 +137,7 @@ def test_selection_does_not_steal_an_open_workflow():
     out = _out()
     # an open workflow keeps the tab it is standing on, whether it is a
     # pane or the effect gallery
-    assert "var hold=PANE_IDS.some(function(pid){" in out
+    assert "var hold=panesOpen().length>0" in out
     assert "||(typeof animGalleryOpen==='function'&&animGalleryOpen())" in out
     # the Animation tab itself holds the selection: its effect tiles are
     # what you came for, and Object would take them away in the same click
@@ -172,7 +188,7 @@ def test_the_file_menu_has_named_sections_and_a_warned_tail():
     # unless the document kind applies (a logbook, a notes page, a folder,
     # a binder on screen and its Rename, or a deck linked to a collection),
     # and Export's PDF file and Video.
-    assert menu.count('class="dc-mi') == 59, menu.count('class="dc-mi')
+    assert menu.count('class="dc-mi') == 60, menu.count('class="dc-mi')
     assert menu.count('class="dc-mcol"') == 2
     for gone in ("mi-refresh-img", "mi-refresh-figs", "mi-auto-figs",
                  "mi-auto-figdocs", "mi-nums", "mi-hist", "mi-check"):

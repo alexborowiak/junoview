@@ -190,7 +190,7 @@
         if(go&&r.k!=='-'&&!S.gone){
           var b=document.createElement('button');b.type='button';
           b.className='cmt-link hw-go';b.textContent='Go to';
-          b.title='Closes History with the caret at this paragraph';
+          b.title='Go to this paragraph';
           b.addEventListener('click',function(){go(S.key,r.at);});
           p.appendChild(document.createTextNode(' '));
           p.appendChild(b);

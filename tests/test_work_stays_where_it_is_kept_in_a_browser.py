@@ -154,7 +154,7 @@ def test_discard_keeps_the_presentation_in_this_browser(pg):
 def test_close_without_saving_opens_again_as_saved(pg):
     _in_the_folder(pg)
     _type(pg, "zebra", .7, .7)
-    click(pg, """.tab-b[aria-label='Close "Talk"']""")
+    click(pg, """.tab-b[aria-label='Close “Talk”']""")
     pg.wait_for_function(ASK, timeout=10000)
     click(pg, "#ask-dlg button", 0, "Close without saving")
     time.sleep(1.2)

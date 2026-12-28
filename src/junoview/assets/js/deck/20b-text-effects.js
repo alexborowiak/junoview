@@ -601,7 +601,7 @@
       btn.type='button';btn.className='dbtn shd-col';btn.id=id;
       btn.setAttribute('aria-haspopup','true');
       btn.setAttribute('aria-expanded','false');
-      btn.title=label+': a theme colour, a recent colour or any other colour';
+      btn.title=label;
       var sw=document.createElement('span');
       sw.className='shd-colsw';sw.setAttribute('aria-hidden','true');
       var nm=document.createElement('span');nm.className='shd-colname';
@@ -633,7 +633,7 @@
       tfxSet('chs',function(){return p[2];},true);});
     fxRange(s1,{id:'tfx-chs',label:'Spacing',aria:'Character spacing',
       min:-0.3,max:1,step:0.01,unit:'pt',words:'points',digits:2,
-      tip:'Space between characters, in points; below 0 is tighter',
+      tip:'Below 0 is tighter',
       show:function(v){return v*tfxSizePt();},
       read:function(n){return n/tfxSizePt();},
       get:function(){return +tfxNow('chs')||0;},
@@ -652,7 +652,7 @@
         return {w:(h&&h.w)||tfxPreN('tol',TFX_LINE[2][2]),c:c};}];});
     fxRange(s2,{id:'tfx-ol-w',label:'Weight',aria:'Outline weight',
       min:0,max:12,step:0.25,unit:'pt',words:'points',digits:2,
-      tip:'How thick the outline is, in points on this page',
+      tip:'How thick the outline is',
       show:function(v){return v*tfxPagePt();},
       read:function(n){return n/tfxPagePt();},
       get:function(){return +(tfxNow('tol').w)||0;},
@@ -680,7 +680,7 @@
         var o=deep(shOf(h));o.c=c;return o;}];});
     fxRange(s3,{id:'tfx-sh-op',label:'Opacity',aria:'Text shadow opacity',
       min:0,max:100,step:1,unit:'%',words:'percent',
-      tip:'How solid the words’ shadow is: 100% is solid',
+      tip:'How solid the shadow is',
       get:function(){return Math.round(shOf(tfxNow('tsh')).a*100);},
       put:function(v,commit){shPut('a')(v/100,commit);}});
     [['b','Blur','blur',40],['d','Distance','distance',40]].forEach(function(q){
@@ -696,8 +696,7 @@
     });
     fxRange(s3,{id:'tfx-sh-ang',label:'Angle',aria:'Text shadow angle',
       min:0,max:359,step:1,unit:'°',words:'degrees',
-      tip:'The direction the shadow falls: 0° to the right, 90° '
-        +'straight down',
+      tip:'Which way the shadow falls',
       get:function(){return shOf(tfxNow('tsh')).ang;},
       put:shPut('ang')});
     /* glow */
@@ -714,7 +713,7 @@
         var o=glOf(h,(h&&h.b)||tfxPreN('tgl',TFX_GLOW[2][2]));o.c=c;return o;}];});
     fxRange(s4,{id:'tfx-gl-b',label:'Size',aria:'Glow size',
       min:0,max:60,step:0.5,unit:'pt',words:'points',digits:2,
-      tip:'Glow size, in points',
+      tip:'How big the glow is',
       show:function(v){return v*tfxPagePt();},
       read:function(n){return n/tfxPagePt();},
       get:function(){return +(tfxNow('tgl').b)||0;},

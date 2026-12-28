@@ -156,8 +156,9 @@ def test_the_rows_are_built_once_and_revalued():
     # the window opened empty: the rows are shown by the builder
     assert ("[hosts.b,hosts.c,hosts.s,hosts.g].forEach(function(h)"
             "{optSection(h,true);});") in body
-    # Greyscale and Reset picture are still rebuilt each time
-    assert "hosts.g.innerHTML='';" in body
+    # Greyscale's tick is made once too, and Reset picture is in the markup
+    assert "gc.id='fmt-pic-grey';hosts.g.appendChild(gc);" in body
+    assert "hosts.g.innerHTML" not in body
     assert "hosts.b.innerHTML" not in body
     assert "var picRows=null;" in _src()
 
@@ -166,12 +167,9 @@ def test_the_words_name_the_thing():
     body = lift_fn(_src(), "buildPicPanel")
     flat = re.sub(r"'\s*\+\s*'", "", body)
     for tip in (
-            "Brightness: below 0 is darker and above 0 lighter; 0 is the "
-            "picture as taken",
-            "Contrast: below 0 is flatter (\\u2212100% is plain grey) and "
-            "above 0 stronger; 0 is the picture as taken",
-            "Saturation: 0% is grey, 100% is the picture as taken",
-            "Colour saturation does nothing while Greyscale is on"):
+            "tip:'0 is as taken'",
+            "0% is grey, and 100% is as taken",
+            "Turn Greyscale off to change the saturation"):
         assert tip in flat, tip
     # greyscale disables saturation, the slider and the field
     assert "var grey=!!(a.pfx&&a.pfx.g);" in body
@@ -179,17 +177,12 @@ def test_the_words_name_the_thing():
     html = assets.load("html/deck.html")
     i = html.index('id="fmt-pic"')
     door = " ".join(html[i:i + 400].split())
-    assert ('title="Brightness, contrast, colour and more; Reset picture '
-            'undoes them"') in door
+    assert 'title="Brightness, contrast and colour"' in door
     help_ = " ".join(assets.load("html/help.html").split())
     assert ("a slider and a typed number each for brightness and contrast "
             "(&minus;100% to +100%) and colour saturation (0% to 400%, "
             "where 100% is the picture as taken), and greyscale.") in help_
     assert ("letting go is one step for Ctrl+Z") in help_
-    css = assets.load("css/deck.css")
-    tail = css[css.index("/* ---- Picture sliders ---- */"):
-               css.index("/* ---- Shadow numbers ---- */")]
-    assert ".pic-panel .opt-row>.fx-row{flex:1 1 auto;}" in tail
 
 
 def test_the_thumbnail_wears_the_corrections():

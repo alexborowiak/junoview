@@ -37,6 +37,10 @@ def src_fill(pg, ok="#src-ok", **fields):
         pg.evaluate("(t)=>[...document.querySelectorAll('#src-types "
                     ".src-type')].find(b=>b.textContent===t).click()", kind)
     key = fields.pop("key", None)
+    # a new reference's DOI goes in the field at the top, the one that can
+    # fill the rest in
+    if "doi" in fields and pg.is_visible("#src-find"):
+        pg.fill("#src-find", fields.pop("doi"))
     for name, value in fields.items():
         pg.fill(f"#src-{name}", value)
     if key is not None:

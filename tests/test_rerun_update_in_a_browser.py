@@ -3,7 +3,7 @@ same tab, and Home > Update offers its new figure beside the old one.
 
 A notebook is opened from a file on this computer, its figure put on a
 slide (Create slides), and the re-run copy (same file name, a figure drawn
-in another colour) brought in each way: chosen again through + Open (the
+in another colour) brought in each way: chosen again through Open (the
 browser's file input, which gives no file handle, so the question is
 asked), read again through the file handle Chrome and Edge give (the picker
 answered from the origin-private file system, so real
@@ -218,7 +218,7 @@ def session(site):
 
 
 def _from_this_computer(page, paths=None, name=None):
-    """+ Open > Notebooks > From this computer"""
+    """Open > Notebooks > From this computer"""
     page.evaluate("SemApp.openPop(null,'nb')")
     page.wait_for_function("!document.getElementById('open-pop').hidden")
     if name:
@@ -289,11 +289,11 @@ def _editor(page, deck: str):
 
 def _update(page, deck: str, which="The whole presentation"):
     """Home > Update > The whole presentation, in the slide editor. A file
-    of one slide has the one row, Every figure and picture."""
+    of one slide has the one row, Update every figure and picture."""
     _editor(page, deck)
     if page.evaluate("document.querySelectorAll('#film-list .film-row')"
                      ".length") == 1:
-        which = "Every figure and picture"
+        which = "Update every figure and picture"
     page.evaluate("document.getElementById('deck-toast').textContent=''")
     page.click("#hm-update")
     page.locator("#hm-upd-menu button", has_text=which).click()
@@ -442,7 +442,7 @@ def test_update_reads_the_file_again_through_its_handle(session):
     q = _ask(page)
     assert (q["ok"], q["alt"]) == ("Open in a new tab",
                                    "Replace the open notebook")
-    assert ("You chose sea_ice.ipynb from another folder: the tab sea_ice "
+    assert ("You chose sea_ice.ipynb from another folder. The tab sea_ice "
             "holds a different file of the same name") in q["what"]
     page.click("#ask-cancel")
     assert page.evaluate("SemApp.order.slice()") == ["sea_ice"]
@@ -957,11 +957,12 @@ def test_a_closed_tab_is_answered_by_its_rerun_download(session, files):
 
 # ---- Update says one thing one way, and compares only what it read --
 
-# the Check pane's Figures out of date row: its badge and its scope line
+# the Review panel's Update figures row: its count, and why it has none
 FRESH = """(()=>{const r=[...document.querySelectorAll('#reviewpane .rv-cat')]
-  .find(x=>x.querySelector('.rv-cat-nm').textContent==='Figures out of date');
+  .find(x=>/Update figures/.test(x.querySelector('.rv-cat-nm').textContent));
+  const w=r&&r.querySelector('.rv-cat-scope');
   return r?{n:r.querySelector('.rv-cat-n').textContent,
-    scope:r.querySelector('.rv-cat-scope').textContent}:null;})()"""
+    scope:w?w.textContent:''}:null;})()"""
 NOTE = ("document.querySelector('dialog.fig-review[open] .fig-review-note')"
         ".textContent")
 CAPS = ("[...document.querySelectorAll('dialog.fig-review[open] "
@@ -977,11 +978,10 @@ def _check_pane(page):
 
 
 def _source_freshness(page):
-    """the Check pane's Figures out of date › Update figures"""
+    """the Review panel's Update figures"""
     _check_pane(page)
     page.evaluate("document.getElementById('deck-toast').textContent=''")
-    page.locator("#reviewpane .rv-cat", has_text="Figures out of date") \
-        .locator(".rv-cat-open").click()
+    page.locator("#reviewpane .rv-cat", has_text="Update figures").click()
 
 
 def _refresh_one(page):
@@ -1032,8 +1032,8 @@ def test_a_failed_read_of_the_tab_update_picked_is_said_and_kept(session):
     # the Check pane says the source was not read -- not "clear", nor a
     # count from the backup
     got = _check_pane(page)
-    assert got == {"n": "not read", "scope": "whole presentation. Could not "
-                                             "read sea_ice.ipynb"}, got
+    assert got == {"n": "not read",
+                   "scope": "Could not read sea_ice.ipynb"}, got
     # ...and the figure's own Refresh, in Update's words
     _refresh_one(page)
     one = _said(page, "sea_ice.ipynb")
@@ -1052,7 +1052,7 @@ def test_a_failed_read_of_the_tab_update_picked_is_said_and_kept(session):
     _source_freshness(page)
     _review(page)
     page.wait_for_function(f"({FRESH}).n==='clear'", timeout=15000)
-    assert page.evaluate(FRESH)["scope"] == "whole presentation"
+    assert page.evaluate(FRESH)["scope"] == ""
     assert errors == []
 
 
@@ -1081,7 +1081,7 @@ def test_an_update_from_an_unread_source_is_said_one_way(session):
     _source_freshness(page)
     page.wait_for_selector("dialog.fig-review[open]", timeout=30000)
     assert page.evaluate(NOTE) == (
-        "Saved in the file is on the left; on the right, the notebook as "
+        "Left: saved in this file. Right: the notebook as "
         "Junoview last read sea_ice.ipynb. Position, size and crop stay "
         "unchanged.")
     assert page.evaluate(CAPS) == ["Saved in the file",
@@ -1102,7 +1102,7 @@ def test_an_update_from_an_unread_source_is_said_one_way(session):
     _update(page, deck)
     page.wait_for_selector("dialog.fig-review[open]", timeout=30000)
     assert page.evaluate(NOTE).startswith(
-        "Saved in the file is on the left; on the right, the notebook as "
+        "Left: saved in this file. Right: the notebook as "
         "Junoview last read sea_ice.ipynb.")
     _review(page)
     assert _said(page, "Could not read 1 source") == want + " " + btn
@@ -1116,7 +1116,7 @@ def test_an_update_from_an_unread_source_is_said_one_way(session):
     _refresh_one(page)
     page.wait_for_selector("dialog.fig-review[open]", timeout=30000)
     assert page.evaluate(NOTE) == (
-        "Saved in the file is on the left; on the right, the notebook as "
+        "Left: saved in this file. Right: the notebook as "
         "Junoview last read sea_ice.ipynb. Position, size and crop stay "
         "unchanged.")
     assert page.evaluate(CAPS) == ["Saved in the file",
@@ -1124,9 +1124,9 @@ def test_an_update_from_an_unread_source_is_said_one_way(session):
     _review(page)
     one = _said(page, "Junoview last read")
     assert one == ("Updated from sea_ice.ipynb as Junoview last read the "
-                   "file — position, size and crop unchanged. Press Info › "
-                   "Reload in the tab sea_ice to read sea_ice.ipynb again, "
-                   "then Update Put the old figure back"), one
+                   "file. Press Info › Reload in the tab sea_ice to read "
+                   "sea_ice.ipynb again, then Update Put the old figure "
+                   "back"), one
     page.click("#deck-toast .toast-act")
     page.wait_for_function(f"({SLIDE}).indexOf({json.dumps(RED)})>=0",
                            timeout=15000)
@@ -1167,8 +1167,7 @@ def test_an_unloaded_tabs_figures_are_not_called_a_match(session, site,
     # Source freshness says so too, never "clear"
     got = _check_pane(page)
     assert got == {"n": "not compared",
-                   "scope": "whole presentation. The tab sea_ice is "
-                            "unloaded"}, got
+                   "scope": "The tab sea_ice is unloaded"}, got
     # ...and the figure's own Refresh calls the tab unloaded, not "not open"
     _refresh_one(page)
     one = _said(page, "unloaded")
@@ -1184,7 +1183,7 @@ def test_an_unloaded_tabs_figures_are_not_called_a_match(session, site,
     said = _said(page, "already matches")
     assert said == "Everything on the presentation already matches its " \
                    "source", said
-    assert _check_pane(page) == {"n": "clear", "scope": "whole presentation"}
+    assert _check_pane(page) == {"n": "clear", "scope": ""}
     assert errors == []
 
 

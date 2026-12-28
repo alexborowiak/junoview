@@ -21,7 +21,7 @@ def test_the_review_centre_and_toasts_use_current_names(out):
                  "guides and the print check lead"):
         assert gone not in out, gone
     # (the check is "Fix mismatched text", on its own tile)
-    for now in ("' Open Print check'", "' Open Check consistency'",
+    for now in ("' Print check'", "' Check consistency'",
                 "Shared colours",
                 "guides and Review lead"):
         assert now in out, now
@@ -72,7 +72,8 @@ def _ribbon_tab_of(deck: str, label: str) -> set:
                     break
             if tag == "button":
                 words = " ".join("".join(self.text).split())
-                if words == label:
+                # (a button that opens something ends in ▾)
+                if words.rstrip(" \u25be") == label:
                     tabs = [d for t, d in self.stack if d and t != "button"]
                     if tabs:
                         found.add(tabs[-1])

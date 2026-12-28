@@ -270,7 +270,7 @@ def test_all_is_every_file_pinned_first_then_the_newest():
     body = app[app.index("  function renderWelcomeAll(){"):]
     body = body[:body.index("\n  }\n")]
     for said in ("homeDeckRow(p)", "homeFolderRow(f,hid)",
-                 "homeNbRow(p,pins)", "if(!p.binder)",
+                 "homeNbRow(p,pins,true)", "if(!p.binder)",
                  "if(hid.indexOf(f.name)<0)",
                  "items.sort(function(a,b){return (b.pin-a.pin)||(b.at-a.at);});",
                  "var N=12;", "'Show all '+items.length+' files'"):

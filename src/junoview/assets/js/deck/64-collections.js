@@ -352,7 +352,7 @@
     var n=1,nm='collection';
     while(presentationByName(nm)){n++;nm='collection '+n;}
     /* what a collection is, behind the title's "?" */
-    askText({title:'New collection',label:'Call this collection',
+    askText({title:'New collection',label:'Name',
       help:'A collection gathers cells from your notebooks, with notes of your own.',
       value:nm,ok:'Create'},function(v){
       v=String(v==null?'':v).trim();
@@ -383,7 +383,7 @@
   function colSaid(name,n,what){
     if(!n){colToast('Already in “'+name+'”');return;}
     colToast((what||(n+' cell'+(n===1?'':'s')))+' added to “'
-      +name+'”.',[['Open',function(){openCollection(name);}]]);
+      +name+'”',[['Open',function(){openCollection(name);}]]);
     var t=$('#doc-toast'); if(t) t.dataset.col=name;
   }
   /* ---- The Collect menu ----
@@ -440,9 +440,13 @@
     var r=anchor.getBoundingClientRect();
     var m=document.createElement('div');
     m.className='col-menu';m.setAttribute('role','menu');m._for=anchor;
-    var h=document.createElement('div');h.className='col-menu-h';
-    h.textContent=o.head||'Add to a collection';
-    m.appendChild(h);
+    /* (with no collection to pick, one row says all of it) */
+    var names=colNames();
+    if(names.length){
+      var h=document.createElement('div');h.className='col-menu-h';
+      h.textContent=o.head||'Add to a collection';
+      m.appendChild(h);
+    }
     var withCode=null;
     if(o.code){
       withCode=document.createElement('button');
@@ -462,7 +466,7 @@
     }
     function wants(){
       return !!(withCode&&withCode.getAttribute('aria-pressed')==='true');}
-    colNames().forEach(function(nm){
+    names.forEach(function(nm){
       var r=document.createElement('button');
       r.type='button';r.className='col-menu-row';r.setAttribute('role','menuitem');
       r.innerHTML=bic('newcol')+'<span></span>';
@@ -474,7 +478,8 @@
     var nw=document.createElement('button');
     nw.type='button';nw.className='col-menu-row col-menu-new';
     nw.setAttribute('role','menuitem');
-    nw.innerHTML=bic('plus')+'<span>New collection…</span>';
+    nw.innerHTML=bic('plus')+'<span>'+(names.length?'New collection'
+      :(o.head||'Add to')+' a new collection')+'…</span>';
     nw.addEventListener('click',function(e){
       e.stopPropagation();
       var w=wants();
@@ -530,7 +535,7 @@
   function colCollectShowing(btn){
     var s=colShowingCards();
     if(!s){
-      colToast('Collect showing adds the cells a notebook is showing.',
+      colToast('Collect showing adds the cells a notebook is showing',
         [['Open a notebook',function(){
           var A=window.SemApp||{}; if(A.openPop) A.openPop(null,'nb');}]]);
       return;
@@ -720,8 +725,7 @@
     src.type='button';src.className='col-src';
     src.innerHTML=bic('open')+'<span></span>';
     src.querySelector('span').textContent=it.src||'notebook';
-    src.title='From '+(it.src||'a notebook')
-      +' — click to see this cell there';
+    src.title='Show this cell in '+(it.src||'its notebook');
     src.addEventListener('click',function(e){
       e.stopPropagation();colGoSource(it);});
     head.appendChild(src);
@@ -813,8 +817,7 @@
     ta.value=it.md||'';ta.rows=Math.max(4,Math.min(18,
       String(it.md||'').split('\n').length+2));
     ta.setAttribute('aria-label','Your note, in Markdown');
-    ta.title='Write in Markdown: **bold**, *italic*, - lists, '
-      +'# headings, `code`';
+    ta.title='You can use Markdown, such as **bold**';
     var row=document.createElement('div');row.className='col-edit-row';
     var save=document.createElement('button');save.type='button';
     save.className='col-btn primary';save.textContent='Save';
@@ -905,7 +908,7 @@
     model.items.forEach(function(x){
       if(x.on&&x.on.id===id){rode.push([x.id,x.on]);delete x.on;}});
     colCommit(model);
-    colToast('Removed “'+colTitleOf(gone,true)+'”.',[['Undo',function(){
+    colToast('Removed “'+colTitleOf(gone,true)+'”',[['Undo',function(){
       var m2=colModel(model.name); if(!m2) return;
       var list=m2.items;
       if(w.parent){
@@ -1059,7 +1062,7 @@
     var ri=resolveRef(it.ref);
     var stem=(ri&&!ri.emb&&ri.nb)||'';
     if(!stem||!A.shells[stem]){
-      colToast((it.src||'Its notebook')+' is not open — open it to '
+      colToast((it.src||'The notebook')+' is not open. Open it to '
         +'see this cell in place');return;}
     A.activate(stem);
     var c=cardEl(it.ref);
@@ -1072,7 +1075,7 @@
   function colUpdate(model){
     var n=0,miss={},seen=0,refs=colRefsOf(model);
     if(!refs.length){
-      colToast('There are no notebook cells here to update.');return;}
+      colToast('There are no notebook cells here to update');return;}
     refs.forEach(function(ref){
       if(cardEl(ref)){var c=colCapture(ref);
         if(c) seen++;
@@ -1087,11 +1090,11 @@
     if(cv){colStaleAll(cv);if(cv.stale) colSettleSoon(cv);}
     var m=Object.keys(miss);
     colToast(n?('Updated '+n+' cell'+(n===1?' from its notebook'
-      :'s from their notebooks')+(m.length?(' — '+m.join(', ')+' '
-        +(m.length===1?'is':'are')+' not open'):'')+'.')
-      :seen?'Every cell is up to date.'
-      :('Nothing to update — open the notebooks these cells came '
-        +'from first.'));
+      :'s from their notebooks')+(m.length?('. '+m.join(', ')+' '
+        +(m.length===1?'is':'are')+' not open'):''))
+      :seen?'Every cell is up to date'
+      :('Nothing to update. Open the notebooks these cells came '
+        +'from first'));
   }
   /* a tab group's page refreshes a collection by its name */
   window.SemApp.colUpdateNamed=function(nm){
@@ -1101,8 +1104,7 @@
   };
   function colBar(model,it,top){
     var bar=document.createElement('footer');bar.className='col-bar';
-    if(it.k==='note') bar.appendChild(colBtn(bic('pen'),'Edit','Write this note '
-      +'(or double-click it)',function(){
+    if(it.k==='note') bar.appendChild(colBtn(bic('pen'),'Edit','Write this note',function(){
         var A=window.SemApp||{};
         var sh=A.shells[colKey(model.name)];
         var card=sh&&sh.el.querySelector('#card-col-'+it.id);
@@ -1111,16 +1113,14 @@
        Title (64d) */
     if(colIsFurn(it)) colFurnDoorsOn(bar,model,it);
     else if(top){
-      bar.appendChild(colBtn(bic('newnote'),'Note','Add a note of your own '
-        +'under this',function(){colAddNote(model,it.id);}));
+      bar.appendChild(colBtn(bic('newnote'),'Note','Add a note under this',function(){colAddNote(model,it.id);}));
       if(it.k==='cell'){
         /* a notebook's own Markdown note has no code behind it */
         if(!(it.meta&&it.meta.note==='1'))
-        bar.appendChild(colBtn(bic('code'),'Its code','Link the cells Plot '
-          +'trace finds behind this, under it',function(){
+        bar.appendChild(colBtn(bic('code'),'Code','Add the code behind '
+          +'this item, underneath',function(){
             colAttachCode(model,it);}));
-        bar.appendChild(colBtn(bic('link'),'Link a cell','Link any cell from '
-          +'an open notebook under this',function(){
+        bar.appendChild(colBtn(bic('link'),'Link a cell','Add a cell of an open notebook under this',function(){
             colLinkCell(model,it);}));
       }
     }
@@ -1136,20 +1136,16 @@
        you drag it, so there they change only its order, and say so. In the
        feed, and under a box, the order is the column: it moves up or down. */
     if(top&&colIsCanvas(model)){
-      bar.appendChild(colBtn(bic('up'),'Earlier','Earlier in the reading '
-        +'order (the box stays put)',
+      bar.appendChild(colBtn(bic('up'),'Earlier','Move this item up the reading order',
         function(){colMove(model,it.id,-1);}));
-      bar.appendChild(colBtn(bic('down'),'Later','Later in the reading '
-        +'order (the box stays put)',
+      bar.appendChild(colBtn(bic('down'),'Later','Move this item down the reading order',
         function(){colMove(model,it.id,1);}));
     } else {
-      bar.appendChild(colBtn(bic('up'),'Earlier','Earlier in the order: up '
-        +'one',function(){colMove(model,it.id,-1);}));
-      bar.appendChild(colBtn(bic('down'),'Later','Later in the order: down '
-        +'one',function(){colMove(model,it.id,1);}));
+      bar.appendChild(colBtn(bic('up'),'Earlier','Move this item up',function(){colMove(model,it.id,-1);}));
+      bar.appendChild(colBtn(bic('down'),'Later','Move this item down',function(){colMove(model,it.id,1);}));
     }
-    bar.appendChild(colBtn(bic('exit'),'Remove','Take this out of the '
-      +'collection (its notebook keeps it)',function(){
+    bar.appendChild(colBtn(bic('exit'),'Remove','Take this item out of the '
+      +'collection',function(){
         colRemove(model,it.id);},'col-rm'));
     return bar;
   }
@@ -1236,13 +1232,10 @@
     var tools=document.createElement('div');tools.className='col-tools';
     tools.appendChild(colLayoutPair(model));
     if(canvas) colCanvasTools(tools,sh);
-    tools.appendChild(colBtn(bic('newnote'),'Add a note',canvas
-      ?'A note of your own, where you are looking'
-      :'A note of your own, at the end',function(){colAddNote(model,null);}));
+    tools.appendChild(colBtn(bic('newnote'),'Add a note',canvas?'Add a note where you are looking'
+        :'Add a note at the end',function(){colAddNote(model,null);}));
     colFurnDoors(tools,model);
-    tools.appendChild(colBtn(bic('link'),'Add a cell',canvas
-      ?'Any cell from an open notebook, below the rest'
-      :'Any cell from an open notebook, at the end',function(){
+    tools.appendChild(colBtn(bic('link'),'Add a cell','Add a cell of an open notebook',function(){
         colPick('Add a cell to “'+name+'”',function(stem,card){
           var o=colItemFromCard(stem,card); if(!o) return;
           var n=colAdd(name,[o]);
@@ -1251,11 +1244,9 @@
              from where you are, so the view goes to it */
           if(n) colShowWhenPlaced(name,o.id);
         });}));
-    tools.appendChild(colBtn(bic('reload'),'Update from notebooks','Take the '
-      +'current copy of every cell whose notebook is open',function(){
+    tools.appendChild(colBtn(bic('reload'),'Update from notebooks','Read every cell again from its notebook',function(){
         colUpdate(colModel(name)||model);}));
-    tools.appendChild(colBtn(bic('pen'),'Rename','Give this collection a new '
-      +'name',function(){colRename(model);}));
+    tools.appendChild(colBtn(bic('pen'),'Rename','',function(){colRename(model);}));
     cpsTools(tools,model);
     head.appendChild(h);head.appendChild(sub);
     head.appendChild(tools);
@@ -1290,13 +1281,12 @@
       if(cv){
         g.className='col-group col-box';
         g.tabIndex=0;g.setAttribute('role','group');
-        g.setAttribute('aria-label',colTitleOf(it,true)+' — arrow keys '
+        g.setAttribute('aria-label',colTitleOf(it,true)+', arrow keys '
           +'move this box, Ctrl+arrow keys resize it');
         host=document.createElement('div');host.className='col-box-in';
         g.appendChild(host);
         var grip=document.createElement('span');grip.className='col-grip';
-        grip.title='Drag to resize (Alt: no snapping). Double-click to fit the '
-          +'content.';
+        grip.title='Drag to resize. Double-click to fit';
         g.appendChild(grip);
         /* a text box or shape is its face, and one riding a box is drawn
            over it; a box with animations of its own says so */
@@ -1679,7 +1669,7 @@
     var view=document.createElement('div');view.className='col-view';
     view.tabIndex=0;view.setAttribute('role','region');
     view.setAttribute('aria-label','The canvas of '+model.name+': scroll '
-      +'it both ways, or drag where there is no box; the arrow keys pan '
+      +'it both ways, or drag where there is no box. The arrow keys pan '
       +'it; Ctrl+wheel zooms');
     var space=document.createElement('div');space.className='col-space';
     var plane=document.createElement('div');plane.className='col-plane';
@@ -2748,7 +2738,7 @@
     colExtent(cv);colZoomLabel(cv);
     colScrollTo(cv,(x0-COL_M+bw/2)*z-cv.vw/2,(y0-COL_M+bh/2)*z-cv.vh/2);
     if(want<COL_ZFIT) colToast('Some boxes are too far apart to show. '
-      +'Try Arrange.');
+      +'Try Arrange');
   }
   /* box `id`, shown as soon as it has its place */
   function colShowWhenPlaced(name,id){
@@ -2950,29 +2940,25 @@
       var held=colLetGo(cv);
       fn(cv,held);
       if(held&&fn!==colArrange) colToast('The box you were '+held
-        +' went back.');
+        +' went back');
     };}
     var zg=document.createElement('span');zg.className='col-seg';
     zg.setAttribute('role','group');zg.setAttribute('aria-label','Zoom');
     /* the zoom and Fit all stay on the row while the canvas plays
        (data-play="keep", colPlayBar); every other button stands aside */
     zg.dataset.play='keep';
-    zg.appendChild(colBtn(bic('minus'),'Out','Zoom out (or Ctrl+wheel '
-      +'over the canvas)',now(function(cv){colZoomStep(cv,-1);})));
-    var zr=colBtn(bic('find'),'100%','The zoom — click for 100%',
+    zg.appendChild(colBtn(bic('minus'),'Out','Zoom out (Ctrl+wheel)',now(function(cv){colZoomStep(cv,-1);})));
+    var zr=colBtn(bic('find'),'100%','Go back to 100%',
       now(function(cv){var p=colZoomPoint(cv);colZoomAt(cv,1,p[0],p[1]);}),
       'col-zoom');
     sh._colZlab=zr.querySelector('span');
     zg.appendChild(zr);
-    zg.appendChild(colBtn(bic('plus'),'In','Zoom in (or Ctrl+wheel over '
-      +'the canvas)',now(function(cv){colZoomStep(cv,1);})));
+    zg.appendChild(colBtn(bic('plus'),'In','Zoom in (Ctrl+wheel)',now(function(cv){colZoomStep(cv,1);})));
     tools.appendChild(zg);
-    var fit=colBtn(bic('expand'),'Fit all','Zoom to show every '
-      +'box',now(colFitAll));
+    var fit=colBtn(bic('expand'),'Fit all','See every box',now(colFitAll));
     fit.dataset.play='keep';
     tools.appendChild(fit);
-    tools.appendChild(colBtn(bic('sorter'),'Arrange','Every box into neat '
-      +'columns, in order (Ctrl+Z undoes)',now(colArrange)));
+    tools.appendChild(colBtn(bic('sorter'),'Arrange','Put the boxes in neat columns',now(colArrange)));
     /* Play, and its options */
     colPlayDoors(tools,sh,now);
   }
@@ -3056,8 +3042,8 @@
     var nAll=list.length+model.items.filter(function(it){
       return !hid(it)&&rides(it);}).length;
     colToast('Arranged '+nAll+' box'+(nAll===1?'':'es')
-      +(held?'; the box you were '+held+' went back first'
-        :' in columns, in their order')+'.',[['Undo',function(){
+      +(held?'. The box you were '+held+' went back first'
+        :' in columns, in their order'),[['Undo',function(){
         /* the step itself when nothing has happened since; otherwise the
            places it had, put back as a change of their own */
         if(after&&pres===model&&histSnap===after){undo();return;}

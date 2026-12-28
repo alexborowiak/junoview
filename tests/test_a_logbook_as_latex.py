@@ -262,8 +262,8 @@ def test_a_logbook_is_written_as_an_article(page):
     tex = base64.b64decode(saved["b64"]).decode("utf-8")
     assert tex == WANT, tex
     said = pg.evaluate("document.getElementById('deck-toast').textContent")
-    assert said == ("Saved the .tex file. Its sources: References, Export "
-                    ".bib, as references.bib")
+    assert said == ("Saved the .tex file. For the sources, use References "
+                    "› Export .bib and call the file references.bib")
     assert not errors, errors
 
 

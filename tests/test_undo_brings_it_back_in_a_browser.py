@@ -14,6 +14,7 @@ from __future__ import annotations
 import pytest
 
 from app_browser_helpers import app, chromium, need_browser
+from decks_browser_helpers import menu_rows
 
 TEXT = {"k": "text", "x": 6, "y": 8, "w": 40, "text": "A heading"}
 RECT = {"k": "rect", "x": 55, "y": 10, "w": 20, "h": 20}
@@ -67,9 +68,9 @@ def test_a_starboard_has_no_slide_to_take_or_add(browser, tmp_path):
             .getBoundingClientRect();window.__at=[r.x+2,r.y+r.height/2];}""")
         pg.mouse.click(*pg.evaluate("__at"), button="right")
         pg.wait_for_timeout(400)
-        menu = pg.evaluate("document.getElementById('canvas-menu').innerText")
+        menu = menu_rows(pg)
         assert "Bring to front" in menu
-        assert "other slides" not in menu and "slide range" not in menu
+        assert not [r for r in menu if "slides" in r], menu
 
 
 FLOW = "SemApp.deckPres().flow.html"

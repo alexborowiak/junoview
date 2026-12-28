@@ -448,16 +448,17 @@ def test_escape_while_typing_is_still_a_step(pg):
     assert _shadow(pg) == "soft"
 
 
-def test_with_no_shadow_an_option_starts_from_soft(pg):
+def test_with_no_shadow_there_are_no_options_to_set(pg):
     _shadow_menu(pg, BARE_RECT)
-    assert _shown(pg, ".shd-none")
-    assert pg.evaluate("document.querySelector('.shd-none').textContent") \
-        == "No shadow yet: changing a shadow option below starts from Soft."
+    assert not _shown(pg, ".shd-opts")
+    pg.click("#fmt-shd-menu [data-shd=soft]")
+    pg.wait_for_timeout(300)
     pg.fill("#fmt-shd-op-n", "20")
     pg.keyboard.press("Enter")
     pg.wait_for_timeout(300)
     assert _shadow(pg, BARE_RECT) == {"ang": 90, "d": 3, "b": 10, "a": 0.2}
-    assert not _shown(pg, ".shd-none")
+    _undo(pg)
+    assert _shadow(pg, BARE_RECT) == "soft"
     _undo(pg)
     assert "shadow" not in pg.evaluate("SemApp.deckAnnots()")[BARE_RECT]
 
@@ -493,8 +494,8 @@ def test_the_block_reads_in_light_and_dark(pg, light):
       while(e){const c=rgba(getComputedStyle(e).backgroundColor);
         if(c[3]>0.95){bg=c;break;} e=e.parentElement;}
       const out={bg:bg,fg:{}};
-      for(const s of ['.shd-opts .hd-lab','.shd-opts .fx-lab',
-                      '.shd-colname','#fmt-shd-op-n','.shd-opts .fx-unit'])
+      for(const s of ['.shd-opts .fx-lab','.shd-colname','#fmt-shd-op-n',
+                      '.shd-opts .fx-unit'])
         out.fg[s]=rgba(getComputedStyle(document.querySelector(s)).color);
       return out;})()""")
     bg = got["bg"]

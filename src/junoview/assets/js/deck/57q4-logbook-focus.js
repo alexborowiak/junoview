@@ -152,9 +152,9 @@
         it.dataset.focus=x[0];
         return it;
       });
-    menuHead(m,'the page');
+    menuLine(m);
     var tw=item('Keep the typing line in the middle',
-      'Keep the caret in the middle as you type','menuitemcheckbox',function(){
+      '','menuitemcheckbox',function(){
         lsSet(LB_FOCUS_TW_KEY,lbFocusTw()?'':'1',true);
         lbFocusCentre();
       });

@@ -61,8 +61,8 @@ def test_the_ways_to_play_come_first_under_no_heading(open_deck):
     assert words.index("Every slide") == 5
     assert words.index("New custom show") < words.index("During the talk")
     assert words[words.index("During the talk") + 1:] == [
-        "Speaker notes", "Talk settings", "Enlarge on click: off",
-        "Code trail: on", "Run by itself: off"]
+        "Speaker notes", "Talk settings", "Enlarge on click",
+        "Code trail", "Run by itself"]
 
 
 def test_every_row_has_an_icon_and_the_icons_are_in_a_column(open_deck):
@@ -85,19 +85,35 @@ def test_a_heading_cannot_be_taken_for_a_row(open_deck):
     assert int(got["fw"]) >= 600 and got["top"] != "0px"
 
 
-def test_a_toggle_keeps_its_icon_and_the_shows_their_tick(open_deck):
+def test_a_setting_that_is_on_is_ticked_as_the_show_is(open_deck):
     pg = open_deck(TWO)
+    pg.click("#dc-playmore")
+    pg.wait_for_timeout(300)
+    ticked = ("[...document.querySelectorAll('#play-menu button')].filter("
+              "b=>getComputedStyle(b,'::after').content.includes('✓'))"
+              ".map(b=>b.innerText.trim())")
+    assert pg.evaluate(ticked) == ["Every slide", "Code trail"]
+    pg.click("#pl-tap")
+    pg.wait_for_timeout(300)
+    row = [r for r in _rows(pg) if r["t"] == "Enlarge on click"][0]
+    assert row["icon"]
+    assert pg.evaluate(ticked) == ["Every slide", "Enlarge on click",
+                                   "Code trail"]
+
+
+def test_the_present_tab_is_lit_as_the_menu_is_ticked(open_deck):
+    pg = open_deck(TWO)
+    lit = ("['pr-tap','pr-trace','pr-loop'].map(id=>document"
+           ".getElementById(id).getAttribute('aria-pressed'))")
+    assert pg.evaluate(lit) == ["false", "true", "false"]
     pg.click("#dc-playmore")
     pg.wait_for_timeout(300)
     pg.click("#pl-tap")
     pg.wait_for_timeout(300)
-    rows = _rows(pg)
-    row = [r for r in rows if r["t"].startswith("Enlarge")][0]
-    assert row["t"] == "Enlarge on click: on" and row["icon"]
-    pressed = pg.evaluate(
-        "[...document.querySelectorAll('#play-menu [aria-pressed=true]')]"
-        ".map(e=>e.innerText.trim())")
-    assert pressed == ["Every slide"]
+    assert pg.evaluate(lit) == ["true", "true", "false"]
+    pg.evaluate("document.getElementById('pr-trace').click()")
+    pg.wait_for_timeout(300)
+    assert pg.evaluate(lit) == ["true", "false", "false"]
 
 
 def test_a_press_still_does_what_it_says(open_deck):

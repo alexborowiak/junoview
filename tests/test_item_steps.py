@@ -251,7 +251,7 @@ def test_what_a_step_is_called():
         "No change yet", "Turns", "Another shape"]
     e = eqn("a+b=c", "a=c-b", "x" * 60)
     assert js("[0,1,2].map(k=>chsSay(e,k))", e=e) == [
-        "As it arrives", "\u201ca=c-b\u201d",
+        "At the start", "\u201ca=c-b\u201d",
         "\u201c" + "x" * 39 + "\u2026\u201d"]
 
 

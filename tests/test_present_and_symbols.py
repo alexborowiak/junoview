@@ -61,7 +61,7 @@ def test_notes_and_timing_are_two_buttons(out):
     assert 'class="anim-tab np-tab" data-np="time"' in out
     assert '<div class="selpane-list" id="notespane-time" hidden>' in out
     # the pane's tabs are what they land on, and they still exist
-    for np in ("slide", "deck", "pad", "reh"):
+    for np in ("slide", "deck", "pad"):
         assert f'data-np="{np}"' in html, np
 
 
@@ -101,7 +101,7 @@ def test_a_placed_figure_still_locks_and_says_where_it_came_from(out):
     them so they cannot quietly go."""
     # the lock, on every row of the All images pane and its full-screen view
     assert "      if(lockMode(a2)) delete a2.lock; else a2.lock='pos';" in out
-    assert "    lk.title=lm===''?'Not locked. Click to lock its position'" in out
+    assert "    lk.title=lm===''?'Lock the position':'Unlock the object'" in out
     # where it came from, on the row and in its own pane
     assert 'id="fmt-path"' in out and 'id="fmt-prov"' in out
     assert "function showProvPane(){" in out

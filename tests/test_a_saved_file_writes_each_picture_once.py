@@ -662,26 +662,21 @@ def test_the_settings_are_this_browsers_and_the_rows_name_the_thing():
     assert got["heads"] == [
         ["talk.junoview.html, if saved now", ""],
         ["This file", ""], ["Every file saved from this browser",
-         "These settings are kept in this browser, for every file "
-         "Junoview writes from it, not for this file alone. "
          "The next save writes talk.junoview.html with these "
          "settings."], KEPT, PROJ, SMALL]
     assert got["picked"][0][0] == (
         "picked name.junoview.html, if saved now")
-    # where Save writes no file of the presentation, the dialog says so,
-    # and says which file the figures are of
+    # where Save writes no file of the presentation, the dialog says so
     assert got["projfile"] == [
         ["talk.junoview.html, if downloaded now",
          "This presentation is kept in the project file, "
          "junoview_project.json. Save writes the project file, not "
-         "measured here. The figures are for File › Download a copy."],
-        ["This file", ""], ["Every file saved from this browser",
-         "These settings are kept in this browser, for every file "
-         "Junoview writes from it, not for this file alone."], KEPT, PROJ, SMALL]
+         "measured here."],
+        ["This file", ""], ["Every file saved from this browser", ""],
+        KEPT, PROJ, SMALL]
     assert got["browser"][0][1] == (
         "This presentation is kept in this browser only. Save writes no "
-        "file of this presentation. The figures are for File › Download a "
-        "copy.")
+        "separate file.")
     # in a project the file is the project's own file of the
     # presentation. A save writes the file on screen, and another file
     # of the project when that file has changed -- so "the next save
@@ -691,18 +686,11 @@ def test_the_settings_are_this_browsers_and_the_rows_name_the_thing():
     assert got["folder"] == [
         ["talk.junoview.html, if saved now", ""],
         ["This file", ""], ["Every file saved from this browser",
-         "These settings are kept in this browser, for every file "
-         "Junoview writes from it, not for this file alone. "
          "Each file in “Proj” uses these settings when saved."],
         KEPT, PROJ, SMALL]
     assert got["folderdue"][2][1] == (
-        "These settings are kept in this browser, for every file "
-        "Junoview writes from it, not for this file alone. "
-        "A setting has changed: the next save rewrites every "
-        "file in “Proj”.")
-    assert got["projbrowser"][0][1].startswith(
-        "This presentation is kept in this browser only, in the project "
-        "“Proj”. Save writes no file of this presentation.")
+        "The next save rewrites every file in “Proj”.")
+    assert got["projbrowser"][0][1] == got["browser"][0][1]
     assert got["figs"] == ["The whole file", "Pictures, video and sound",
                            "Versions kept in the file", "Everything else"]
     assert got["labels"] == ["Write each picture once",
@@ -721,17 +709,10 @@ def test_the_settings_are_this_browsers_and_the_rows_name_the_thing():
     assert "No picture is used twice yet" in got["say"][2]
     assert got["say"][3].endswith("Writing each once would save 500 B.")
     assert "No picture in this file is used twice" in got["say"][4]
-    # a switch says what it costs or saves -- and the first names itself,
-    # and the older Junoview by what that Junoview lacks (a date is
-    # nothing a Junoview can be checked against), and says what that
-    # Junoview does with such a file now: does not open it
-    assert got["why"][0] == (
-        "A picture used on several slides, inside a kept notebook figure "
-        "or in the versions is written one time. Turn Write each picture "
-        "once off only for a file that has to open in an older Junoview, "
-        "which has no File size in Save’s menu: an older Junoview does "
-        "not open a file whose pictures are written once.")
-    assert got["why"][1].endswith("Indenting adds about 40 B to this file.")
+    # a switch says what the switch costs or saves
+    assert got["why"][0] == ("Smaller files. Turn off only for a file that "
+                             "an older Junoview has to open.")
+    assert got["why"][1].endswith("Adds about 40 B to this file.")
     # what a file carries of the versions: one of three choices, each named
     # in plain words and saying what the choice makes this file weigh
     r = got["radio"]
@@ -797,14 +778,12 @@ def test_the_settings_are_this_browsers_and_the_rows_name_the_thing():
 
 #: the section every File size dialog ends with
 KEPT = ["Versions kept in this browser",
-        "Each picture is kept once for all versions. The browser’s own "
-        "figure can stay higher for a while after deleting."]
+        "After deleting, the browser can take a while to show the space as "
+        "free."]
 #: the switch for a picture pasted or dropped in a project
 PROJ = ["Pictures in a project", "Kept in this browser, for every project."]
 #: the switch for new pictures
-SMALL = ["New pictures",
-         "Kept in this browser, for every file. A picture changes only "
-         "if smaller; the original stays for exports and Undo."]
+SMALL = ["New pictures", "Kept in this browser, for every file."]
 
 FORMS = r"""
 var KEYS={};
@@ -938,8 +917,7 @@ def test_a_project_follows_a_change_of_the_settings_whole():
     # (a save somebody pressed says what the save did besides)
     assert got["asked"] == [
         ["asked Proj.junoview", beta, "every file of Proj as 11",
-         "toast Every file in the folder of the project “Proj” is written "
-         "again, with the settings of File size"], "11", False]
+         "toast Every file of “Proj” is being saved again"], "11", False]
     # (back as nothing remembered is taken to be: the entry goes)
     assert got["together"] == [
         ["allowed? Proj.junoview", beta, "every file of Proj as 10"],

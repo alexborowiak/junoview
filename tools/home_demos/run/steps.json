@@ -4,13 +4,13 @@
   "caption": "Click Run on Python code to see the printed output",
   "alt": "Runnable Python code that sets a name and prints a sentence, selected, with the Code tab open; the Run button sits down the left side of the code, and under the code the printed line reads Junoview is the best.",
   "ring": [
-   509,
+   551,
    205,
    69,
    70
   ],
   "zoom": [
-   120,
+   162,
    0,
    846,
    529
@@ -21,13 +21,13 @@
   "caption": "Click Run on matplotlib code: the plot appears below",
   "alt": "Runnable Python code with four lines of matplotlib and, under the code, the line chart the code drew: y equals x squared for x from 0 to 5.",
   "ring": [
-   597,
+   639,
    409,
    720,
    231
   ],
   "zoom": [
-   437,
+   479,
    150,
    1040,
    650
@@ -38,13 +38,13 @@
   "caption": "Code tab: click Run as animation to run code in the show",
   "alt": "The Code tab with Run as animation pressed for the selected runnable code, which holds the matplotlib code and the line chart.",
   "ring": [
-   1069,
+   1228,
    39,
-   108,
+   109,
    88
   ],
   "zoom": [
-   700,
+   754,
    0,
    846,
    529

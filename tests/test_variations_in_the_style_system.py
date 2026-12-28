@@ -44,8 +44,7 @@ def test_the_colour_rides_on_a_chip_not_the_name(out):
 
 
 def test_a_row_says_what_it_varies(out):
-    assert ("        +(par?(', a variation of '+(styleDef(par)||{}).label)"
-            ":'')") in out
+    assert ("        +(par?', a variation of '+(styleDef(par)||{}).label:'')") in out
 
 
 def test_dgwearers_stays_an_exact_match(out):

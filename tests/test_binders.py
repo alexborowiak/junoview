@@ -27,8 +27,8 @@ _MESSY = {"name": "Lectures", "kind": "binder", "slides": [],
           "members": [{"deck": "Week 1"}, {"deck": "Lectures - Week 2",
                                            "own": True},
                       {"deck": "Week 1"}, {"deck": ""}, "junk", {"x": 1}],
-          "at": "Week 1", "play": "through", "folder": "Teaching",
-          "stray": "dropped"}
+          "at": "Week 1", "folder": "Teaching",
+          "play": "through", "stray": "dropped"}
 
 
 def _deck() -> str:
@@ -48,7 +48,7 @@ def test_a_binder_is_kept_the_same_by_the_page_and_the_project_file():
     assert js == {"name": "Lectures", "kind": "binder", "slides": [],
                   "members": [{"deck": "Week 1"},
                               {"deck": "Lectures - Week 2", "own": 1}],
-                  "at": "Week 1", "play": "through", "folder": "Teaching"}
+                  "at": "Week 1", "folder": "Teaching"}
     # Python's project file keeps exactly what the page keeps (the schema
     # parity rule, for a kind of its own)
     py = as_presentations({"presentations": [_MESSY]})
@@ -58,7 +58,7 @@ def test_a_binder_is_kept_the_same_by_the_page_and_the_project_file():
     js2 = _run(("binderNorm",), "console.log(JSON.stringify(binderNorm("
                + json.dumps(bare) + ")));\n")
     assert as_presentations([bare]) == [js2]
-    assert js2["play"] == "one" and js2["members"] == []
+    assert js2["members"] == []
 
 
 @needs_js
@@ -111,7 +111,7 @@ def test_the_files_pane_lists_a_binders_presentations_under_it():
 @needs_js
 def test_an_imported_binder_follows_the_decks_the_import_renamed():
     body = """
-var rec={name:'L',kind:'binder',slides:[],at:'A',play:'one',
+var rec={name:'L',kind:'binder',slides:[],at:'A',
   members:[{deck:'A',own:1},{deck:'B',own:1},{deck:'C',own:1}]};
 var out=null;
 function binderEdit(n,fn){var b=binderNorm(rec);
@@ -195,24 +195,25 @@ def test_the_strip_the_sheets_and_the_keys_know_a_binder():
     # Link a section is gone (no presentation inside another); Copy every
     # presentation in warns first, as File control's does
     assert "openParts(true);" not in pz
-    for bit in ("b.play=v?'through':'one';",
-                "folderCopyIn(bn,", "binderDownload(bn)"):
+    for bit in ("folderCopyIn(bn,", "binderDownload(bn)"):
         assert bit in pz, bit
-    assert "binderOn()" in lift_fn(deck, "partKeysLive")
-    assert "return binderStep(dir);" in lift_fn(deck, "partJump")
+    # the keys for the next section stay in the file on screen
+    for fn in ("partKeysLive", "partJump"):
+        assert "binder" not in lift_fn(deck, fn), fn
     assert "partShowAt['m:'+pres.name]=cur;" in lift_fn(deck, "partShowNote")
 
 
-def test_a_show_can_run_straight_through_a_binder():
+def test_only_a_show_of_the_project_goes_on_into_another_file():
     deck = _deck()
     adv = lift_fn(deck, "advance")
-    assert "else if(typeof binderPlayOn==='function'&&binderPlayOn(1)){}" in adv
+    assert "else if(typeof folderPlayOn==='function'&&folderPlayOn(1)){}" in adv
     # and past its last, a show that runs by itself goes round
-    assert adv.index("binderPlayOn(1)") < adv.index("advLoop()")
+    assert adv.index("folderPlayOn(1)") < adv.index("advLoop()")
     back = lift_fn(deck, "backStep")
-    assert "binderPlayOn(-1)" in back
-    on = lift_fn(deck, "binderPlayOn")
-    assert "b.play!=='through'" in on and "mode!=='view'" in on
+    assert "folderPlayOn(-1)" in back
+    # nothing to go on to unless that show is running
+    on = lift_fn(deck, "folderPlayOn")
+    assert "if(!folderPlay||mode!=='view') return false;" in on
     # switching presentation in the show keeps the show going
     show = lift_fn(deck, "binderShow")
     assert "if(viewing){" in show and "refresh();" in show

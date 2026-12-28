@@ -28,6 +28,7 @@ from decks_browser_helpers import (
     ROOT,
     click,
     deck,
+    files_panel,
     launch,
     ribbon_click,
     serve,
@@ -297,7 +298,7 @@ def test_the_list_at_the_owners_widths(browser, site, tmp_path, light):
     shots = tmp_path / "shots"
     shots.mkdir()
     for files in (True, False):
-        pg.evaluate("on => SemApp.filesPaneSet(on)", files)
+        files_panel(pg, files)
         time.sleep(.6)
         for w in (1300, 1200, 1100):
             pg.set_viewport_size({"width": w, "height": 860})

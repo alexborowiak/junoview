@@ -103,7 +103,7 @@ def _state(page):
 
 
 def _pop(page):
-    click(page, "#ot-plus")
+    page.evaluate("SemApp.openPop()")
     page.wait_for_function("!document.getElementById('open-pop').hidden",
                            timeout=5000)
     time.sleep(0.6)
@@ -180,7 +180,7 @@ def test_a_repository_address_that_is_not_one_says_so(page):
     time.sleep(0.4)
     err = page.evaluate("""() => {const e=document.getElementById(
       'op-repo-err');return e.hidden?'':e.textContent;}""")
-    assert err.startswith("That is not a GitHub repository’s address")
+    assert err.startswith("That is not the address of a GitHub repository")
     assert _state(page)["open"]
 
 
@@ -220,7 +220,7 @@ def test_it_sits_in_the_window(site, light, w):
 
 def test_open_categories_and_repository_close(page):
     pg = page
-    click(pg, '#ot-plus')
+    pg.evaluate("SemApp.openPop()")
     assert pg.evaluate("""() => [...document.querySelectorAll(
       '#open-pop .op-tab:not([hidden])')].map(x=>x.dataset.op)""") == [
           'nb', 'project', 'pres', 'logbook', 'starboard', 'notes']

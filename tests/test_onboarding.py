@@ -87,13 +87,11 @@ def test_welcome_players_are_deferred_and_sized_by_their_column(out):
 def test_welcome_open_button_and_getting_started_steps(out):
     """The open-local-files call to action survives HTML reflow, and the
     getting-started steps moved to the bottom (seen on scroll)."""
-    # the words are on the Notebooks section's button, with the formats and
-    # the drop hint, instead of a line of prose under it
+    # the formats are on the Notebooks section's button, instead of a line of
+    # prose under it
     flat = re.sub(r"\s+", " ", out)
     assert 'class="wj-new" id="welcome-open"' in out
-    # "files", not "them"
-    assert ("Open .ipynb, .md, .tex or .csv from this computer or from a "
-            "link &mdash; or drop files anywhere in this window") in flat
+    assert 'title="Open a notebook, .md, .tex or .csv file"' in flat
     web_page = _web_page()
     # the "how it works" steps are Help's "What this is"; the web build's
     # lower half is the feature trail

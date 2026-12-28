@@ -253,7 +253,7 @@ def test_a_source_survives_slide_changes_and_adds_repeated_copies(pg):
     pg.mouse.click(box["x"] + 8, box["y"] + 8)
     pg.click('.pane-tab[data-pane="linkpane"]')
     pg.evaluate("[...document.querySelectorAll('#linkpane button')]"
-                ".find(b=>b.textContent.includes('Use selection as source'))"
+                ".find(b=>b.textContent.trim()==='Make clones of this')"
                 ".click()")
     pg.wait_for_timeout(400)
     _go(pg, 1)

@@ -177,7 +177,7 @@ def _follow(page, until: str = "", most: int = 16) -> list[str]:
             if say.startswith("Type a few"):
                 page.mouse.click(c[0], c[1])
                 page.keyboard.type(" New words.")
-            elif say.startswith(("Give it a title", "Write something")):
+            elif say.startswith(("Give the note a title", "Write something")):
                 page.mouse.click(c[0], c[1])
                 page.keyboard.type("Words")
             page.evaluate("()=>document.getElementById('gd-go').click()")
@@ -210,10 +210,10 @@ def _follow(page, until: str = "", most: int = 16) -> list[str]:
                 if not now or now["ended"] or now["say"] != say:
                     break
                 c = page.evaluate(RING) or c
-        elif say == "Name it, then click Add field":
+        elif say == "Name the field, then click Add field":
             page.keyboard.type("Status")
             page.mouse.click(c[0], c[1])
-        elif say.startswith("Double-click"):
+        elif "double-click" in say.lower():
             page.mouse.dblclick(c[0], c[1])
         elif "Ctrl+B" in say:
             page.mouse.click(c[0], c[1])

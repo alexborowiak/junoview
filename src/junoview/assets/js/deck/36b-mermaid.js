@@ -262,8 +262,7 @@
     u.kinds.appendChild(mmdEl('span','mmd-lab','Start with'));
     MMD_KINDS.forEach(function(k){
       var b=mmdEl('button','dbtn rbn-sm',k[1]);
-      b.title='Put the text of an example '+k[1].toLowerCase()
-        +' in place of the text here (Ctrl+Z puts the text back)';
+      b.title='Start from an example '+k[1].toLowerCase();
       b.addEventListener('click',function(){mmdExample(k[2]);});
       u.kinds.appendChild(b);
     });
@@ -297,6 +296,7 @@
     box.appendChild(head);box.appendChild(u.kinds);box.appendChild(body);
     box.appendChild(foot);d.appendChild(box);
     ($('#dgm-dlg')||deckEl).parentNode.appendChild(d);
+    dlgStill(d);
     d.addEventListener('mousedown',function(e){if(e.target===d) mmdClose();});
     u.ta.addEventListener('input',function(){mmdNums();mmdSoon(260);});
     u.ta.addEventListener('scroll',function(){u.nums.scrollTop=u.ta.scrollTop;});
@@ -370,8 +370,7 @@
     var a=mmdTarget.a;
     u.title.textContent=a?'Edit the Mermaid diagram':'Mermaid diagram';
     u.go.textContent=a?'Update':'Insert';
-    u.go.title=(a?'Put the new drawing in place of the one on the page'
-      :'Put the diagram on this page')+' (Ctrl+Enter)';
+    u.go.title=(a?'Change the diagram':'Add the diagram')+' (Ctrl+Enter)';
     u.ta.value=a?a.mmd.t:(mmdTarget.text||MMD_KINDS[0][2]);
     u.img.hidden=true;u.pv.classList.remove('stale');
     u.pv.style.background=pageBgOf(mmdSlide())||'';
@@ -424,8 +423,8 @@
     APP.mermaid.draw(t,mmdPal(s),mmdFont()).then(function(r){
       if(pres.slides[cur]!==s) return;
       mmdPlace(r,t);
-      toast(mmdWord(r.kind)+' pasted. Double-click the diagram to change the '
-        +'text; Ctrl+Shift+V pastes the text as words',7000);
+      toast(mmdWord(r.kind)+' pasted. Double-click the diagram to change its '
+        +'text',6000);
     },function(e){
       if(pres.slides[cur]!==s) return;
       pasteCodeBox('```mermaid\n'+t+'\n```');

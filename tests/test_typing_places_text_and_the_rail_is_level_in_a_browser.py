@@ -2,8 +2,8 @@
 
 A word typed with a text tool in hand starts the box and is its first
 word. A pause in the typing does not cost the box its undo step. In the
-side toolbar every line of controls ends at the rail's edge,
-and none runs past it.
+side toolbar every button is as wide as its words, and none runs past the
+column.
 
 Opt-in: set ``JUNOVIEW_BROWSER_TESTS=1``.
 """
@@ -112,22 +112,25 @@ def test_a_pause_in_the_typing_keeps_the_undo_step(page):
     assert _texts(page)[-1] == words + " extent"
 
 
-# Each line of controls in each group of the rail: how far its last one
-# ends from the group's edge. A strip scrolls inside its own frame.
-_LINES = """()=>{const out=[];
+# Each control in each group of the side toolbar: how far it runs past the
+# column, and how much wider a button is than the words and marks in it. A
+# strip scrolls inside its own frame.
+_ODD = """()=>{const out=[];
 for(const g of document.querySelectorAll('#edit-tools .rbn-grp')){
   const G=g.getBoundingClientRect(); if(!G.height) continue;
-  const lines=[];
   for(const e of g.querySelectorAll('button,select,.rbn-cell,.strip-frame')){
     if(e.closest('.dc-menu,[role=menu],.fx-strip')) continue;
     const r=e.getBoundingClientRect();
     if(r.width<4||r.height<4||getComputedStyle(e).visibility==='hidden')
       continue;
-    const c=r.y+r.height/2; let w=lines.find(l=>c>l.t&&c<l.b);
-    if(!w){w={t:r.y,b:r.bottom,r:0,n:[]};lines.push(w);}
-    w.r=Math.max(w.r,r.right); w.n.push((e.innerText||e.id||'').trim());}
-  for(const w of lines){const d=Math.round(G.right-2-w.r);
-    if(d>6||d<-3) out.push([w.n.join(' | '),d]);}}
+    const n=(e.innerText||e.id||'').trim();
+    const past=Math.round(Math.max(r.right-G.right,G.left-r.left));
+    if(past>1) out.push([n,'past the column by',past]);
+    if(e.tagName!=='BUTTON') continue;
+    const k=document.createRange(); k.selectNodeContents(e);
+    const w=k.getBoundingClientRect().width;
+    if(w&&r.width-w>44) out.push([n,'wider than its words by',
+      Math.round(r.width-w)]);}}
 return out;}"""
 
 
@@ -147,17 +150,17 @@ def test_f5_in_the_notes_box_starts_the_show(page):
     time.sleep(0.4)
 
 
-def test_every_line_of_the_side_toolbar_ends_at_its_edge(page):
+def test_the_side_toolbars_buttons_are_as_wide_as_their_words(page):
     click(page, "#rbn-tab-view")
     time.sleep(0.4)
     page.evaluate("document.getElementById('vw-side').click()")
     time.sleep(0.6)
-    uneven = {}
+    odd = {}
     for tab in ("home", "images", "text", "design", "animation", "view",
                 "present"):
         click(page, "#rbn-tab-" + tab)
         time.sleep(0.4)
-        bad = page.evaluate(_LINES)
+        bad = page.evaluate(_ODD)
         if bad:
-            uneven[tab] = bad
-    assert not uneven, uneven
+            odd[tab] = bad
+    assert not odd, odd

@@ -74,7 +74,7 @@ def test_the_draft_store_asks_and_the_save_tip_says_no():
     assert "if(store==='drafts') keepStorage();" in put
     tip = lift_fn(src, "renderSaveBtn")
     assert "storeKept===false" in tip
-    assert "This browser has not agreed to keep it" in tip
+    assert "The browser may clear it when it runs out of '" in tip
 
 
 # ---- A lapsed folder grant is said out loud ------------------------------

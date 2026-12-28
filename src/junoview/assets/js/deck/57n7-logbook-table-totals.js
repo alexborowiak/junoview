@@ -14,11 +14,11 @@
      subtotals and a total under them. Typing over a total makes it an
      ordinary cell again. Table > Total is the door. */
   var LB_SUM_KINDS=[
-    ['sum','Sum','The numbers above this cell, added up'],
-    ['mean','Average','The mean of the numbers above this cell'],
-    ['count','Count','How many numbers there are above this cell'],
-    ['min','Smallest','The smallest of the numbers above this cell'],
-    ['max','Largest','The largest of the numbers above this cell']];
+    ['sum','Sum','Add up the numbers above'],
+    ['mean','Average','The mean of the numbers above'],
+    ['count','Count','How many numbers there are above'],
+    ['min','Smallest','The smallest of the numbers above'],
+    ['max','Largest','The largest of the numbers above']];
   var LB_SUM_ZW=new RegExp(String.fromCharCode(8203),'g');
   /* a minus sign or a dash written before a number is its sign */
   var LB_SUM_DASH=new RegExp('['+String.fromCharCode(8722,8211)+']');
@@ -168,7 +168,7 @@
     if(!kind){
       if(!el.hasAttribute('data-sum')) return;
       lbTblDo(K,function(){el.removeAttribute('data-sum');},el);
-      toast('An ordinary cell again. Its number stays as it is',4000);
+      toast('This cell is an ordinary number now',4000);
       return;
     }
     var above=lbSumAbove(K.G,lbTblHeads(K.rows),K.r0,K.c0),
@@ -181,8 +181,8 @@
       el.setAttribute('data-sum',kind);
       lbSumPut(el,want);
     },el);
-    toast(name+' of the '+n+(n===1?' number':' numbers')+' above: '+want
-      +'. It follows them as they change',5000);
+    toast(name+' of the '+n+(n===1?' number':' numbers')+' above: '+want,
+      5000);
   }
   /* Table > Total: the kinds, the one the cell is lit, and for a total the
      way back to an ordinary cell. Built as it opens, like the tab's other
@@ -204,8 +204,7 @@
     }
     LB_SUM_KINDS.forEach(function(k){row(k[1],k[2],k[0]);});
     /* only a total can be made an ordinary cell */
-    if(now) row('An ordinary cell','No longer a total: the number in the '
-      +'cell stays as it is','');
+    if(now) row('An ordinary cell','Keep the number, and stop adding it up','');
     lbTblOpenMenu(at,m);
   }
   function lbSumBoot(){

@@ -208,9 +208,12 @@ def test_filter_panel_keeps_size_stepper_and_right_view_actions(out):
     # In the compact reader bar the view controls are intentionally one
     # horizontal unit, aligned to the right.
     assert (
-        ".vw-stack{display:flex;flex-direction:column;gap:3px;flex:none;"
-        "\n  min-width:92px;}"
+        ".vw-stack{display:flex;flex-direction:column;gap:3px;flex:none;}"
     ) in out
+    # each keeps its name and is lit while its view is on
+    assert "setBtnText(rawBtn" not in out and "setBtnText(treeBtn" not in out
+    assert "rawBtn.setAttribute('aria-pressed',on.toString());" in out
+    assert "treeBtn.setAttribute('aria-pressed',isTree.toString());" in out
     # on the tab strip, at its end, where the editor's are
     assert ".ab-tabs #ab-view .abgrp-row,.ab-tabs #ab-view .btn-grp," in out
     assert '<span class="btxt">Match notebook</span></button>' in out

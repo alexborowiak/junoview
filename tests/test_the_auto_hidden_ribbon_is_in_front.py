@@ -60,7 +60,7 @@ def test_the_column_handles_tie_the_bar_and_come_first():
     bar = _z(css, ".deck.editing.rbn-auto>.edit-tools{")
     html = assets.load("html/deck.html")
     for handle in ("film-resize", "dc-resize"):
-        assert _z(css, f".{handle}{{") <= bar
+        assert _z(css, f"\n.{handle}{{") <= bar
         assert html.index(f'id="{handle}"') < html.index('id="edit-tools"')
 
 

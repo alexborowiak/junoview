@@ -197,7 +197,8 @@ def test_match_slide_keeps_its_model_when_a_slide_before_it_goes(pg):
     _go(pg, 2)
     _design(pg)
     _press(pg, "#hm-match")
-    _press(pg, "#match-menu button", "Copy this layout to")
+    _press(pg, "#match-menu button",
+           "Copy this layout to other slides")
     _thumb(pg, 0, menu=True)
     _press(pg, "#film-menu button", "Delete")
     assert "like slide 2" in pg.evaluate(

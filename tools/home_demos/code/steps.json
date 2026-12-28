@@ -10,10 +10,10 @@
    88
   ],
   "zoom": [
-   423,
+   476,
    0,
-   775,
-   485
+   860,
+   538
   ]
  },
  {
@@ -29,8 +29,8 @@
   "zoom": [
    352,
    0,
-   775,
-   485
+   860,
+   538
   ]
  },
  {
@@ -46,8 +46,8 @@
   "zoom": [
    352,
    0,
-   775,
-   485
+   860,
+   538
   ]
  },
  {
@@ -63,8 +63,8 @@
   "zoom": [
    352,
    0,
-   775,
-   485
+   860,
+   538
   ]
  },
  {
@@ -80,8 +80,8 @@
   "zoom": [
    352,
    0,
-   775,
-   485
+   860,
+   538
   ]
  },
  {
@@ -97,8 +97,8 @@
   "zoom": [
    352,
    0,
-   775,
-   485
+   860,
+   538
   ]
  },
  {
@@ -106,13 +106,13 @@
   "caption": "Click off the code box to see what the audience sees",
   "alt": "The JavaScript code box in the Jupyter light colours with no label, handles or dashed outline, as the box looks to the audience in the show.",
   "ring": [
-   518,
-   340,
-   952,
-   150
+   617,
+   367,
+   881,
+   142
   ],
   "zoom": [
-   405,
+   502,
    0,
    1084,
    678

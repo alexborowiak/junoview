@@ -195,8 +195,9 @@ def test_show_fmt_re_values_every_slider():
 def test_the_shadow_menu_holds_colour_and_opacity():
     src = assets.load("js/deck/40-captions-and-components.js")
     build = lift_fn(src, "shadowOptsBuild")
-    assert "hd.className='hd-lab';hd.textContent='Shadow options';" in build
-    assert "No shadow yet: changing a shadow option below starts " in build
+    # no heading over the block, and no line about there being no shadow:
+    # the options show only while there is one
+    assert "hd-lab" not in build and "No shadow yet" not in build
     assert "btn.id='fmt-shd-col'" in build
     assert "cpOpenFor(btn,{head:'Shadow colour'" in build
     assert "fxRange(block,{id:'fmt-shd-op',label:'Opacity'," \

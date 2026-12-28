@@ -188,7 +188,7 @@ def test_grid_background_and_star_are_the_boards_own(pg):
     _click(pg, "#sb-star")
     _click(pg, "#sb-star-menu .bg-w", "Large")
     assert _star(pg)["w"] == 40
-    _click(pg, "#sb-star-menu .bg-w", "Top left")
+    _click(pg, "#sb-star-menu .bg-w", "At the top left")
     frame = pg.evaluate("""() => {const r=document.querySelector(
       '#deck-stage>.slide').getBoundingClientRect();return [r.left,r.top];}""")
     st = _star(pg)
@@ -210,10 +210,13 @@ def test_grid_background_and_star_are_the_boards_own(pg):
 def test_new_boards_can_start_with_this_look(pg):
     _click(pg, "#rbn-tab-home")
     _click(pg, "#sb-grid")
-    assert pg.evaluate("document.querySelector('#sb-grid-menu .sb-foot').disabled")
+    # "Use for new starboards" is there only while it would change one
+    foot = "!!document.querySelector('#sb-grid-menu .sb-foot')"
+    assert not pg.evaluate(foot)
     _click(pg, "#sb-grid-menu .bg-w", "Dots")
+    assert pg.evaluate(foot)
     _click(pg, "#sb-grid-menu .sb-foot")
-    assert pg.evaluate("document.querySelector('#sb-grid-menu .sb-foot').disabled")
+    assert not pg.evaluate(foot)
     pg.keyboard.press("Escape")
     _new(pg, "pr-newstar")
     assert _look(pg) == {"grid": "dots"} and "gradient" in _bg(pg)

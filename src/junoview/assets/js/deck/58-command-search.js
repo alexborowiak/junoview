@@ -37,10 +37,6 @@
     'ot-files-side':'vertical tabs side list sidebar left open files '
       +'layout tab layout',
     'pr-files-top':'horizontal tabs top open files layout tab layout',
-    'ot-plus':'open new tab recent notebook presentation repository repo '
-      +'ipynb github file',
-    'pr-plus':'open new tab recent notebook presentation repository repo '
-      +'ipynb github file',
     'mi-open-nb':'open notebook ipynb jupyter load markdown latex csv',
     'pz-split':'split presentation divide break up separate smaller '
       +'cut into parts pieces every slides size megabytes mb',
@@ -346,7 +342,8 @@
      searching for them would otherwise find nothing. Two parts:
      5. The menu, built unshown. openCanvasMenu(..., dry) builds the menu a
         right-click on this selection would open and hands it back; its
-        rows are commands, "Right-click > <section>", pressed as they are.
+        rows are commands, "Right-click > <flyout>", pressed as they are.
+        The page's own menu, a right-click beside the object, comes after.
         A row the menu greys (Paste with links with nothing linked copied)
         is greyed here too, with the menu's own reason.
      6. What to select. A ribbon control the selection has put away (a
@@ -373,7 +370,7 @@
       'Select a caption first',/^detach this/],
     ['Insert a reference to a figure',
       'reference cross-reference cross reference refer figure number',
-      'Select a text box first — the figure needs a numbered caption',
+      'Select a text box first. The figure needs a numbered caption',
       /^insert a reference to/],
     ['Pinned to a corner','pin pinned anchor corner stick stay keep top '
       +'bottom left right centre center','Select one object first',
@@ -388,13 +385,13 @@
       'Select an equation first'],
     ['Add a page','flip book page pages text box','Select one text box first',
       /^add a page/],
-    ['Refresh from its table','refresh chart table update linked chart',
+    ['Refresh from the table','refresh chart table update linked chart',
       'Select a chart made from a table first'],
     ['Edit numbers','chart data numbers edit','Select a chart first'],
     ['Turn into something else on a click','steps morph transform magic '
       +'move chart equation shape words build up race one into another',
       'Select a chart, an equation, a shape or a text box first',
-      /^(turn into (another|other) |its steps)/],
+      /^(turn into (another|other) |steps \()/],
     ['Chart type','change chart type kind bar line area pie doughnut '
       +'histogram box plot waterfall','Select a chart first'],
     ['Disappear on a click','exit disappear hide go away leave',
@@ -410,8 +407,8 @@
       'Select an object first'],
     ['Use this look for new boxes','default style look new boxes',
       'Select one text box first'],
-    ['Only me','private only me hidden audience who sees it presenter',
-      'Select an object first',/only me$/]
+    ['Show only to me','private only me hidden audience who sees it presenter',
+      'Select an object first',/^show only to me$/]
   ];
   var CMD_CTX_SLIDES=['Disappear on a click','All other slides'];
   function cmdCtxSame(e,lab){
@@ -480,20 +477,19 @@
     var r=layer.getBoundingClientRect();
     var ev={clientX:r.left+r.width/2,clientY:r.top+r.height/2,target:layer,
       preventDefault:function(){},stopPropagation:function(){}};
-    var m=null;
-    try{m=openCanvasMenu(layer,s0,ev,true);}catch(e){m=null;}
-    if(!m) return;
+    var rows=[];
+    [openCanvasMenu,selIdxs().length?openPageMenu:null].forEach(function(open){
+      try{if(open) rows=rows.concat($$('button',open(layer,s0,ev,true)));}
+      catch(e){}
+    });
     var have={};
     out.forEach(function(c){if(!c.need) have[c.lab]=1;});
-    var head='';
-    $$('.hd-lab,button',m).forEach(function(b){
-      if(b.classList.contains('hd-lab')){
-        head=(b.textContent||'').replace(/\s+/g,' ').trim();return;}
-      if(b.classList.contains('cm-moret')) return;
-      var lab=cmdLabel(b).replace(/^✓\s*/,'');
+    rows.forEach(function(b){
+      if(b.classList.contains('cm-flyt')) return;
+      var lab=cmdLabel(b);
       if(!lab||lab.length<2||have[lab.toLowerCase()]) return;
       have[lab.toLowerCase()]=1;
-      var where='Right-click'+(head?' › '+head:'');
+      var head=cmdCtxPlace(b),where='Right-click'+(head?' › '+head:'');
       var words='';
       CMD_CTX.forEach(function(e){if(cmdCtxSame(e,lab)) words+=' '+e[1];});
       var c={el:b,label:lab,where:where,tab:null,g:null,ctx:1,
@@ -502,6 +498,15 @@
       if(b.disabled) c.need=b.title||'Not available now';
       out.push(c);
     });
+  }
+  /* where a row of that menu is: the heading over it, the run of controls
+     it is in, or the flyout */
+  function cmdCtxPlace(b){
+    var run=b.closest('.cm-run,.cm-fly'),h=run&&run.matches('.cm-run')?null:b;
+    while(h&&!h.classList.contains('hd-lab')
+          &&!h.classList.contains('cm-line')) h=h.previousElementSibling;
+    return h&&h.classList.contains('hd-lab')?h.textContent
+      :run?run.getAttribute('aria-label')||'':'';
   }
   /* 6. the right-click commands this selection does not offer */
   function cmdCtxNeeds(out){
@@ -679,9 +684,6 @@
     /* the open files' layout controls, on the list */
     ['#ot-files-side','#pr-files-top'].forEach(function(id){
       add($(id),'Open files',null,null);});
-    /* Open, on the same list: one of the two that wear it */
-    var op=$('#ot-plus');
-    add(op&&cmdLive(op)?op:$('#pr-plus'),'Open files',null,null);
     /* the right-click menu's rows, then what wants a selection; a greyed
        control only where no live one has its name */
     cmdCtxIndex(out);
@@ -861,8 +863,8 @@
     cmdRecentNote(c);
     /* greyed: what to select, and where the command then is */
     if(c.need){
-      toast(c.plain?c.need:c.need+(c.ctx?' — then right-click it: '+c.label
-        :' — '+c.label+' is '
+      toast(c.plain?c.need:c.need+(c.ctx?', then right-click it for '+c.label
+        :'. '+c.label+' is '
           +(c.where.indexOf('Animation panel')?'on ':'in the ')+c.where));
       cmdKeptPut();
       return;
@@ -949,7 +951,7 @@
       var w=document.createElement('span');w.className='rbn-search-w';
       w.textContent=c.need||c.where;r.appendChild(w);
       if(c.need){r.setAttribute('aria-disabled','true');
-        r.title=c.label+' — '+c.where;}
+        r.title=c.where;}
       else if(c.el.title) r.title=c.el.title;
       r.addEventListener('mousedown',function(e){e.preventDefault();});
       r.addEventListener('click',function(e){

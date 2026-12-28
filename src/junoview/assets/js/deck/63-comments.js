@@ -334,7 +334,7 @@
     comp.appendChild(lab);
     var ta=document.createElement('textarea');
     ta.className='ask-in ask-area cmt-ta';ta.id='cmt-new';ta.rows=3;
-    ta.placeholder='Write a comment';
+    ta.setAttribute('aria-label','New comment');
     ta.value=cmtDraft;
     ta.addEventListener('input',function(){cmtDraft=ta.value;});
     comp.appendChild(ta);
@@ -359,11 +359,10 @@
     nm.type='button';nm.className='cmt-link cmt-name';
     var own=cmtBy();
     nm.textContent=own?('as '+own):'Add your name';
-    nm.title='The name your comments and replies carry'
-      +(typeof liveNick==='function'&&liveNick()?' (live share\u2019s)':'');
+    nm.title='Your name on comments';
     nm.addEventListener('click',function(){
       askText({title:'Your name on comments',label:'Name',value:cmtOwnName(),
-        placeholder:'Alex',ok:'Use it',blank:true,
+        ok:'Save name',blank:true,
         note:'Kept in this browser and used in live share.'},function(v){
         if(v==null) return;
         v=String(v).trim().slice(0,60);
@@ -432,7 +431,7 @@
     var head=document.createElement('div');head.className='cmt-head';
     var on=document.createElement('button');
     on.type='button';on.className='cmt-link';on.textContent=cmtWhere(s,c);
-    on.title='Show it';
+    on.title='Go to the comment';
     on.addEventListener('click',function(){cmtReveal(r);});
     var when=document.createElement('span');when.className='cmt-when';
     when.textContent=cmtWho(c,cmtWhen(c.t));
@@ -493,7 +492,8 @@
     });
     if(cmtReplyTo===c.id){
       var ra=document.createElement('textarea');
-      ra.className='ask-in ask-area cmt-ta';ra.rows=2;ra.placeholder='Reply';
+      ra.className='ask-in ask-area cmt-ta';ra.rows=2;
+      ra.setAttribute('aria-label','Reply');
       ra.value=cmtReplyDraft;
       ra.addEventListener('input',function(){cmtReplyDraft=ra.value;});
       var rr=document.createElement('div');rr.className='cmt-row';
@@ -538,18 +538,16 @@
       acts.appendChild(b);
     }
     if(!(cmtEditing&&cmtEditing.id===c.id&&cmtEditing.re===-1))
-      act('Edit','Change the words of this comment',function(){
+      act('Edit','',function(){
         cmtEditing={id:c.id,re:-1,focus:true};cmtRender(true);});
     if(cmtReplyTo!==c.id)
-      act('Reply','Answer this comment',function(){
+      act('Reply','',function(){
         cmtReplyTo=c.id;cmtReplyDraft='';cmtReplyFocus=true;
         cmtRender(true);});
-    act(c.done?'Reopen':'Resolve',c.done
-      ?'Bring this back as an open comment'
-      :'Mark as resolved. Resolved comments stay listed below',
+    act(c.done?'Reopen':'Resolve',c.done?'Open the comment again':'Mark the comment as done',
       function(){cmtEdit(c.id,function(cc){
         if(cc.done) delete cc.done; else cc.done=1;},s);});
-    act('Delete','Delete this comment and its replies',function(){
+    act('Delete','Delete the comment and its replies',function(){
       cmtDelete(c.id,s);});
     card.appendChild(acts);
     return card;
@@ -584,13 +582,11 @@
     cmtShow(true);
     var ta=$('#cmt-new'); if(ta) try{ta.focus();}catch(e){}
   }
-  /* the right-click menu's row; called from openCanvasMenu with its own
-     row builder so it looks like the rows around it */
-  function cmtMenuRows(m,row,at){
-    menuHead(m,'review');
+  /* the right-click menus' row (25b) */
+  function cmtMenuRows(sec,row,at){
+    sec('comment');
     row('New comment','Ctrl+Alt+M',function(){cmtNew(at);},
-      'A note on this '+(selIdxs().length?'object':'spot')
-      +', never shown, printed or exported','comment');
+      'Comments are never shown or printed','comment');
   }
   function commentsBoot(){
     var b=$('#comments-btn'),p=$('#compane');

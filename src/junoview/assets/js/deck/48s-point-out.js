@@ -96,7 +96,7 @@
       :a.k==='image'?(a.film?'drawing':'picture')
       :{table:'table',chart:'chart',rect:'shape',draw:'drawing',
         code:'code box',arrow:'line',flip:'flip book',html:'HTML box'}[a.k];
-    return w?'The whole '+w:'All of it';
+    return w?'The whole '+w:'The whole object';
   }
   /* what a tile does, by what it is */
   function ptoDoes(k,id){
@@ -648,11 +648,11 @@
         u.tiles.push(q);
       });
     }
-    group('Draw on it','mk',MARKS);
-    group('Light it up, or move in on it','fc',
+    group('Draw on the object','mk',MARKS);
+    group('Light up or zoom in','fc',
       ['shine','glow','spot','zoom','lens','run'].map(function(fx){
         return FOCUS_FX.filter(function(p){return p[0]===fx;})[0];}));
-    group('Make it move','mv',ptoMoves());
+    group('Move the object','mv',ptoMoves());
     list.addEventListener('pointerleave',function(){ptoHover(null);ptoSay();});
     list.addEventListener('scroll',function(){ptoEdges(u);});
     new ResizeObserver(function(){ptoEdges(u);}).observe(list);
@@ -663,50 +663,50 @@
     u.foot=el('div','pto-foot',m);
     u.on=el('div','cfg-chips pto-on',u.foot);
     u.on.setAttribute('role','group');
-    u.on.setAttribute('aria-label','What is on it already');
+    u.on.setAttribute('aria-label','Marks on this object');
     set=u.set=el('div','pto-set',u.foot);
-    u.when=pick('pto-when','When','When it comes',function(v){
+    u.when=pick('pto-when','When','When the mark appears',function(v){
       var V=ptoView(),w=V&&V.q&&ptoWhen(V.s,V.q)[+v];
       if(w){ptoHush();w.set();ptoDone();ptoSay();}});
-    u.wait=number('pto-wait','Wait','Seconds after what comes before it',
+    u.wait=number('pto-wait','Wait','Seconds after the animation before',
       function(v){
         var V=ptoView();
         if(V&&V.q){ptoWhen(V.s,V.q)[1].set(v);ptoDone();}});
-    u.stay=pick('pto-stay','Stays','How long it is there',function(v){
+    u.stay=pick('pto-stay','Stays','How long the mark stays',function(v){
       ptoSet(function(o){
         if(+v===(o.h===o.a.mk?0:1)) delete o.h.stay; else o.h.stay=+v;});});
     u.col=el('span','fxp-dir pto-col',set,'Colour');
-    u.thick=pick('pto-thick','Line','How thick it is drawn',function(v){
+    u.thick=pick('pto-thick','Line','How thick the line is',function(v){
       ptoSet(function(o){
         if(o.h.f!=='hl'){o.a.sw=+v;return;}
         if(+v===1) delete o.h.z; else o.h.z=+v;
         delete o.h.b;                          /* drawn afresh */
       });});
-    u.side=pick('pto-side','Side','Which side of it',function(v){
+    u.side=pick('pto-side','Side','Which side of the object',function(v){
       ptoSet(function(o){
         if(v) o.h.d=v; else delete o.h.d;
         delete o.h.p;delete o.h.b;},true);});
-    u.dur=number('pto-dur','Takes','How long it takes, in seconds',function(v){
+    u.dur=number('pto-dur','Takes','How long the mark takes, in seconds',function(v){
       ptoSet(function(o){
         if(!o.h.fx) mopPut(o.h,'dur',+v||cdmEg(ptoMoveId(o.h))[3]);
         else if(!v||+v===0.8) delete o.h.dur;
         else o.h.dur=+v;},true);});
-    u.rep=pick('pto-rep','Goes','How many times it goes',function(v){
+    u.rep=pick('pto-rep','Goes','How many times the mark plays',function(v){
       ptoSet(function(o){mopPut(o.h,'rep',+v);},true);});
     acts=el('span','pto-acts',set);
     u.more=button(acts,'pto-more',bic('adjust')+' Adjust\u2026',
-      'How far it goes, and its code, in the Moves pane',function(){
+      'Change the size or the code',function(){
         var V=ptoView(); if(!V||!V.q) return;
         ptoSelect(V.s,V.q.on.map(function(o){return o.a;}));
         V.q.on.forEach(function(o){mopAt[o.a.oid]=o.j;});
         ptoClose();
         repaintAnimation();animRibbonSync();cdmOpen();});
-    u.back=button(acts,'pto-back',bic('undo')+' Put it back',
-      'It was moved by hand. Draw it where it was',function(){
+    u.back=button(acts,'pto-back',bic('undo')+' Put back',
+      'Put the mark back where it first was',function(){
         ptoSet(function(o){delete o.h.p;delete o.h.b;},true);});
-    u.play=button(acts,'pto-play',bic('play')+' Play it',
-      'See it on the slide again',ptoPlay);
-    button(acts,'pto-off',bic('trash')+' Remove','Take it off',ptoRemove);
+    u.play=button(acts,'pto-play',bic('play')+' Play',
+      'Play the mark on the slide',ptoPlay);
+    button(acts,'pto-off',bic('trash')+' Remove','',ptoRemove);
   }
   /* what the tile pointed at does, or the one that is on */
   function ptoSay(x){
@@ -714,7 +714,7 @@
     if(!x&&q&&q.id){
       n=ptoClick(V.s,q.at);
       x=ptoDoes(q.k,q.id)+(n?', on click '+n:'')
-        +'. Press another to change it.';
+        +'. Press another mark to change to that mark.';
     }
     u.say.textContent=x||(q?'Marks of different kinds':fxpHint());
   }
@@ -742,10 +742,10 @@
         return !T.mk.length||q.refs.some(function(r){
           return T.mk.some(function(i){
             return T.s.annots[i].oid===r.oid;});});});
-      w=l.length>1?l.length+' on it':l.length?ptoName(l[0]):'';
+      w=l.length>1?l.length+' marks':l.length?ptoName(l[0]):'';
       b.disabled=!T||seqOn();
-      b.title=T?'Circle it, underline it, light it up, zoom in on it or make '
-        +'it move, on a click':'Select something on the slide first';
+      b.title=T?'Circle, underline or zoom in on the object, on a click'
+        :'Select something on the slide first';
       b.setAttribute('aria-pressed',(!!w).toString());
       b.classList.toggle('has-val',!!w);
       $('#anim-point-say').textContent=w;$('#anim-point-say').hidden=!w;
@@ -767,11 +767,11 @@
     if(u.had&&one) what.push({say:ptoPartSay(s,V.idxs[0],u.had),
       on:ptoSame(u.had,part),tip:'Only this',fn:function(){
         if(!ptoSame(u.had,(ptoView()||{}).part)) ptoAim(u.had);}});
-    what.push({say:ptoAllSay(s,V.idxs),on:!part,tip:'All of it',
+    what.push({say:ptoAllSay(s,V.idxs),on:!part,tip:'The whole object',
       fn:function(){if((ptoView()||{}).part) ptoAim(null);}});
     if(one&&a.k!=='arrow') what.push({id:'pto-part',on:false,
       say:u.had?'Another part\u2026':'Just a part\u2026',
-      tip:'Pick it on the slide',fn:ptoPart});
+      tip:'Pick the part on the slide',fn:ptoPart});
     ptoRow(u.aim,what);
     u.aim.hidden=what.length<2;
     /* how */
@@ -798,11 +798,11 @@
       return {ic:ptoIcon(x.k,x.id),on:now,
         say:ptoName(x)+(!w?'':w.t?' on \u201c'+labelCut(w.w,14)+'\u201d'
           :w.c?' on cells':' on a part')+(n?', click '+n:''),
-        tip:now?'The settings below are its own':'Look at this one',
+        tip:now?'The settings below are for this mark':'Show this mark',
         fn:function(){
           u.now={k:x.k,refs:x.refs};ptoSync();ptoPlay();ptoSay();}};
     }).concat(q?[{ic:bic('plus'),say:'Another',on:false,id:'pto-another',
-      tip:'One more, on a click of its own',fn:function(){
+      tip:'Add another on a separate click',fn:function(){
         u.part=V.part;u.now=null;ptoHush();ptoSync();ptoSay();}}]:[]));
     u.set.hidden=!q;
     if(q) ptoFillSet(u,s,q);
@@ -829,7 +829,7 @@
     u.col.hidden=!(mk||q.id==='glow');
     if(!u.col.hidden) ptoSwatches(u.col,q);
     list(u.thick,mk,function(){return ptoOpts(h.f==='hl'?PTO_THICK_HL
-      :PTO_THICK,ptoThick(q),'Its own');},mk&&ptoThick(q));
+      :PTO_THICK,ptoThick(q),'Automatic');},mk&&ptoThick(q));
     list(u.side,mk&&mkSides(q.id),function(){return PTO_SIDES;},h.d||'');
     num(u.dur,mv||q.id==='zoom',mv?mopOpt(h).dur:focusSecs(h));
     v=mv&&String(mopOpt(h).rep);
@@ -905,7 +905,7 @@
     all.forEach(function(q){
       var n=ptoClick(T.s,q.at);
       cfgChip(row,ptoIcon(q.k,q.id),ptoName(q)+(n?', click '+n:''),true,
-        'Its settings',function(){
+        'Open the settings',function(){
           ptoOpen($('#cfg-point'),{ids:T.idxs.map(function(i){
             return T.s.annots[i].oid;}),now:{k:q.k,refs:q.refs}});});
     });
@@ -915,8 +915,8 @@
           histSettle();
           focusAdd(a,{at:nextAnimOrder(T.s),fx:'run'});ptoDone();});
     b=cfgChip(row,bic('pointout'),all.length?'Another\u2026'
-      :'Point it out\u2026',false,'Circle it, underline it, light it up, zoom '
-      +'in on it or make it move',function(){ptoOpen(b);});
+      :'Point it out\u2026',false,'Circle, underline, light up or zoom in on '
+        +'the object',function(){ptoOpen(b);});
     b.id='cfg-point';
     fxpHang(b,pto);
   }

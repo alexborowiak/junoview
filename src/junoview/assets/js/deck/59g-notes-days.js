@@ -106,12 +106,11 @@
       jnDayOpen(pg?[pg]:[],pg,to,{makePage:x.makePage});
     }
     var prev=jnDayShift(n.day,-1),next=jnDayShift(n.day,1),now=jnDayToday();
-    row.appendChild(jnBtn(bic('prev'),'Previous day','The note for '
-      +jnDayTitle(prev),function(){go(prev);},'jn-day-prev'));
+    row.appendChild(jnBtn(bic('prev'),'Previous day',jnDayTitle(prev),function(){go(prev);},'jn-day-prev'));
     if(n.day!==now) row.appendChild(jnBtn(bic('today'),'Today',
-      'The note for today, '+jnDayTitle(now),function(){go(now);},'jn-day-now'));
+      jnDayTitle(now),function(){go(now);},'jn-day-now'));
     row.appendChild(jnEl('span','jn-spring'));
-    var b=jnBtn(bic('next'),'Next day','The note for '+jnDayTitle(next),
+    var b=jnBtn(bic('next'),'Next day',jnDayTitle(next),
       function(){go(next);},'jn-day-next');
     /* the word before the arrow, as the day it goes to lies after */
     b.appendChild(b.firstChild);
@@ -314,7 +313,7 @@
     var thisMon=new Date();
     if(!(y===thisMon.getFullYear()&&m===thisMon.getMonth()&&sel===today))
       top.appendChild(jnBtn(bic('today'),'This month',
-        'Show this month, with today chosen',
+        'Go back to today',
         function(){C.sel=today;C.mon=null;C.draw();},'jn-cal-now'));
     el.appendChild(top);
     var g=jnEl('div','jn-cal-grid');
@@ -432,12 +431,12 @@
     if(f.note){
       var w=jnWords(f.note.note).split('\n').filter(function(l){
         return l.trim();})[0]||'';
-      row(bic('notes'),jnName(f.note.note),w.slice(0,80),'Open the note for this day',
+      row(bic('notes'),jnName(f.note.note),w.slice(0,80),'Open this day’s note',
         function(){jnDaySel=C.seen=sel;jnOpen(f.note.page,f.note.note.id);
           opened();},'jn-cal-note');
     } else if(mine||pages.length){
-      var wb=jnBtn(bic('plus'),'Write a note for this day','Begin the note for '
-        +jnDayTitle(sel)+' (or double-click the day)',function(){
+      var wb=jnBtn(bic('plus'),'Write a note for this day','Start a note for '
+        +jnDayTitle(sel),function(){
           jnDayOpen(pages,mine,sel);opened();},'jn-cal-write');
       wb.disabled=!mine;
       p.appendChild(wb);
@@ -446,7 +445,7 @@
       if(!l.length) return;
       p.appendChild(jnEl('h4','jn-cal-sh',head));
       l.slice(0,8).forEach(function(x){
-        row(ic,jnName(x.note),sub(x.note),'Open the note “'+jnName(x.note)+'”',
+        row(ic,jnName(x.note),sub(x.note),'Open “'+jnName(x.note)+'”',
           function(){jnOpen(x.page,x.note.id);opened();});
       });
       if(l.length>8) p.appendChild(jnEl('p','jn-none-s','and '+(l.length-8)
@@ -490,14 +489,13 @@
   }
 
   /* ---- A quick note ----
-     Alt+Shift+N, anywhere (a slide, a logbook, a notebook, Home), or Quick
-     note at the end of the title row's tabs: a note over whatever is open,
-     kept in the project's notes page (the notes page on screen, the last
-     one used, or one made as the first word is kept, in the project when
-     there is one) and nothing else changed. Keep in chooses another notes
-     page. Esc, Close or a press outside keeps what was written. The caret
-     beside Quick note chooses where it goes (jnQuickMenu): a note chosen
-     there is opened in the same box instead of a new one. */
+     Alt+Shift+N, anywhere (a slide, a logbook, a notebook, Home), Quick
+     note in the File menu, or its tab beside the slide: a note kept in the
+     project's notes page (the one chosen, the notes page on screen, the
+     last one used, or one made as the first word is kept, in the project
+     when there is one) and nothing else changed. In the editor it is
+     written in the side panel; where there is no panel, in a box over what
+     is open. Esc, Close or a press outside keeps what was written. */
   var jnQuickNow=null;
   /* where a quick note goes: [the pages to choose from, the first of them
      the one it goes to] and, when there is none yet, how one is made */
@@ -513,16 +511,18 @@
         ||(!bn?all[0]:'')||'');
     var list=first?[first]:[];
     mine.concat(all).forEach(function(p){if(list.indexOf(p)<0) list.push(p);});
-    return {pages:list,first:first,
-      make:first?null:function(){
-        var name=bn?jnProjNewPage(bn):jnQuickNewPage();
-        if(name) jnQuickLastSet(name);
-        return name;
-      },where:bn?'the project':''};
+    return {pages:list,first:first};
   }
+  function jnQuickPage(){return jnQuickPages().first;}
   function jnQuickLast(){return jnPref('quick','');}
   function jnQuickLastSet(p){jnPrefSet('quick',p);}
-  /* a notes page made for a quick note, in no project */
+  /* a notes page made for a quick note: in the project, or in none */
+  function jnQuickMake(){
+    var bn=(typeof projOn==='function'&&projOn())||jnProjHere();
+    var name=bn&&projRec(bn)?jnProjNewPage(bn):jnQuickNewPage();
+    if(name) jnQuickLastSet(name);
+    return name||'';
+  }
   function jnQuickNewPage(){
     var name=kindFreeName('Notes');
     var d={name:name,kind:'notes',cards:[],slides:[emptySlide()]};
@@ -532,15 +532,14 @@
     return name;
   }
   /* ---- Where a quick note goes, chosen ----
-     The caret beside Quick note chooses the notes page it is kept in, then
-     a new note or one already there, by its name, and for one already there
-     where the caret waits as it opens: on a new line, on a new dot point,
-     or at the end of its last line (jnEditor's `add`). Kept in this
-     browser. A note since gone, binned or made
-     a checklist is a new note again, and a page gone or read only is no
-     choice at all. */
-  var JN_QUICK_HOW=[['line','As a new line'],['dot','As a dot point'],
-    ['end','To the end of the last line']];
+     Over the note being written: the notes page it is kept in, then a new
+     note or one already there, by its name, and for one already there how
+     the words go in: on a new line, on a new dot point, or at the end of
+     its last line (jnEditor's `add`). Kept in this browser. A note since
+     gone, binned or made a checklist is a new note again, and a page gone
+     or read only is no choice at all. */
+  var JN_QUICK_HOW=[['line','A new line'],['dot','A dot point'],
+    ['end','The end of the last line']];
   function jnQuickTo(){
     var o=null;
     try{o=JSON.parse(jnPref('quick-to','null'));}catch(e){o=null;}
@@ -559,87 +558,104 @@
       return !n.bin&&!n.items&&!n.arch&&!n.tpl;})
       .slice().sort(function(a,b){return (b.at||0)-(a.at||0);});
   }
-  /* the caret's menu */
-  function jnQuickMenu(btn){
-    var old=$('#jn-quick-menu'); if(old){overlayDrop(old);return;}
-    var Q=jnQuickPages(),to=jnQuickTo()||{page:Q.first,id:'',how:'line'};
-    var m=jnMenu('jn-quick-menu');m.id='jn-quick-menu';
-    function pick(head,tip){
-      var h=menuHead(m,head);h.title=tip;
-      var s=jnEl('select','rbn-sel jn-quick-sel');s.title=tip;
-      s.setAttribute('aria-label',head);
+  /* The choices, drawn in `host`. `on.page` hears a page chosen; `on.note`
+     a note, or how the words go in. */
+  function jnQuickWhere(host,on){
+    var was='';
+    function row(lab){
+      var r=jnEl('label','jn-where-row'),s=jnEl('select','rbn-sel');
+      r.appendChild(jnEl('span','',lab));r.appendChild(s);
       s.addEventListener('keydown',function(e){
         if(e.key!=='Escape') e.stopPropagation();});
-      m.appendChild(s);
+      host.appendChild(r);
       return s;
     }
-    function opt(s,label,v){
-      var o=jnEl('option','',label);o.value=v;s.appendChild(o);}
-    var pageSel=pick('Keep in','The notes page a quick note goes into');
-    if(!Q.pages.length) opt(pageSel,Q.where?'A new notes page in the project'
-      :'A new notes page','');
-    Q.pages.forEach(function(p){opt(pageSel,jnPageName(p),p);});
-    pageSel.value=to.page||Q.first||'';
-    var noteSel=pick('Add to','A new note, or a note already on the page, '
-      +'by its name');
-    var howHead=menuHead(m,'Add the words');
-    var hows=JN_QUICK_HOW.map(function(h){
-      var r=pjtMenuRow(m,'',h[1],function(){to.how=h[0];save();});
-      r.setAttribute('role','menuitemradio');r.dataset.how=h[0];
-      return r;
+    var pg=row('Keep in'),nt=row('Add to'),hw=row('As');
+    function to(){
+      return jnQuickTo()||{page:jnQuickPage(),id:'',how:'line'};}
+    function fill(s,list,v){
+      s.innerHTML='';
+      list.forEach(function(x){
+        var op=jnEl('option','',x[1]);op.value=x[0];s.appendChild(op);});
+      s.value=v;
+    }
+    function draw(){
+      var t=to(),ns=t.page?jnQuickNotes(t.page):[],
+        ps=jnQuickPages().pages.map(function(p){return [p,jnPageName(p)];}),
+        ls=ns.map(function(n){return [n.id,jnName(n)];}),
+        sig=JSON.stringify([t,ps,ls]);
+      if(sig===was) return;
+      was=sig;
+      fill(pg,ps.concat([['+','A new notes page']]),t.page||'+');
+      fill(nt,[['','A new note']].concat(ls),t.id);
+      fill(hw,JN_QUICK_HOW,t.how);
+      nt.parentNode.hidden=!ls.length;
+      hw.parentNode.hidden=!t.id;
+    }
+    function set(o){jnQuickToSet(o);draw();}
+    pg.addEventListener('change',function(){
+      var p=pg.value==='+'?jnQuickMake():pg.value;
+      if(!p){was='';draw();return;}
+      set({page:p,id:'',how:to().how});on.page(p);
     });
-    function notes(){
-      noteSel.innerHTML='';
-      opt(noteSel,'A new note','');
-      if(pageSel.value) jnQuickNotes(pageSel.value).forEach(function(n){
-        opt(noteSel,jnName(n),n.id);});
-      noteSel.value=to.id&&noteSel.querySelector('option[value="'+to.id+'"]')
-        ?to.id:'';
-    }
-    /* what is chosen is kept as it is chosen; how the words go in is there
-       only for a note already written */
-    function save(){
-      to.page=pageSel.value;to.id=noteSel.value;
-      if(to.page) jnQuickToSet({page:to.page,id:to.id,how:to.how});
-      howHead.hidden=!to.id;
-      hows.forEach(function(r){
-        r.hidden=!to.id;
-        var on=r.dataset.how===to.how;
-        r.classList.toggle('on',on);r.setAttribute('aria-checked',String(on));
-      });
-      btn.title=jnQuickSaid();
-    }
-    pageSel.addEventListener('change',function(){to.id='';notes();save();});
-    noteSel.addEventListener('change',save);
-    notes();save();
-    pjtMenuRow(m,bic('newnote'),'Write the quick note',function(){
-      setTimeout(jnQuick,0);});
-    /* over Home as well as over a file: the editor's layer is hidden there */
-    if(!deckEl||deckEl.hidden){
-      document.body.appendChild(m);m.hidden=true;
-      overlayShow(btn,m);floatMenu(btn,m);
-      new MutationObserver(function(){if(m.hidden&&m.parentNode) m.remove();})
-        .observe(m,{attributes:true,attributeFilter:['hidden']});
-    } else overlayMount(btn,m);
+    nt.addEventListener('change',function(){
+      set({page:to().page,id:nt.value,how:to().how});on.note();});
+    hw.addEventListener('change',function(){
+      set({page:to().page,id:to().id,how:hw.value});on.note();});
+    draw();
+    return {draw:draw};
   }
-  /* where a quick note goes, in words, for the caret's tooltip */
-  function jnQuickSaid(){
-    var to=jnQuickTo();
-    if(!to) return 'Where a quick note goes';
-    var g=to.id?jnFind(to.id,to.page):null;
-    return (g?'Quick notes go into “'+jnName(g.note)+'” in “'
-      +jnPageName(to.page)+'”: '+JN_QUICK_HOW.filter(function(h){
-        return h[0]===to.how;})[0][1].toLowerCase()
-      :'Quick notes go into a new note in “'+jnPageName(to.page)+'”')
-      +'. Click to change it';
+  /* the note to write, as jnEditor takes it: the one chosen, the caret
+     where the words go, or a new one */
+  function jnQuickNote(){
+    var t=jnQuickTo(),g=t&&t.id?jnFind(t.id,t.page):null;
+    return g?{page:t.page,note:g.note,add:t.how}
+      :{page:jnQuickPage(),note:{id:jnId(),title:'',text:'',made:Date.now(),
+        at:Date.now()},fresh:true,makePage:jnQuickMake};
   }
   function jnQuick(){
     if(jnQuickNow){jnQuickNow.focus();return;}
-    /* a note chosen with the caret is opened, the caret where the words go;
-       otherwise a new note */
-    var to0=jnQuickTo(),g0=to0&&to0.id?jnFind(to0.id,to0.page):null;
-    var at0=g0?g0.note.at:0;
-    var Q=jnQuickPages(),page=g0?to0.page:Q.first;
+    if(!jnQuickPane()) jnQuickBox();
+  }
+  /* ---- In the editor: its side panel ----
+     Asked for with the keys or from the File menu, the panel comes up for
+     the note and what it covered comes back after it, unless something in
+     the panel was pressed: then it is being used, and stays. */
+  var jnQuickBack=null;
+  function jnQuickPane(){
+    if(!deckEl||deckEl.hidden||mode!=='edit'||innerWidth<700
+       ||!dockHas('jnpane')||deckEl.classList.contains('proj-up')
+       ||document.querySelector('.jn-modal,.aa-dlg:not([hidden])')) return false;
+    var side=dockSide('jnpane'),up=dockUp('jnpane'),el=dockedPane(side);
+    jnQuickBack=up?null:{side:side,open:dockS().open[side],auto:dockS().auto[side],
+      was:el?el.id:dockSide('film')===side&&dockUp('film')?'film':''};
+    paneShow('jnpane');
+    jnPaneDraw();jnPaneWrite();
+    return true;
+  }
+  /* a note written in the panel is closed: kept (`n`) or nothing written;
+     `hit` is what was pressed to close it */
+  function jnQuickTaken(n,hit){
+    var b=jnQuickBack,page=jnQuickPage();
+    jnQuickBack=null;
+    if(n&&page) jnQuickLastSet(page);
+    if(!b||(hit&&$('#jnpane').contains(hit))) return;
+    /* after the press has done what it does: a tab may have changed it */
+    setTimeout(function(){
+      if(!dockUp('jnpane')||(jnPaneB&&jnPaneB.take)) return;
+      if(b.auto) dockTuck(b.side);
+      else if(b.was){paneShow(b.was);if(!DOCK_STAND[b.was]) dockDraw(b.was);}
+      else paneHide('jnpane');
+      dockS().open[b.side]=b.open;dockKeep();
+      jnQuickSay(n,page);
+    },0);
+  }
+  function jnQuickSay(n,page){
+    if(n&&page) toastActs('Note kept in \u201c'+jnPageName(page)+'\u201d',
+      [['Open notes page',function(){jnOpenPage(page);}]],6000);
+  }
+  /* ---- Elsewhere: a box over what is open ---- */
+  function jnQuickBox(){
     var sh=jnEl('div','jn-modal jn-quick');
     sh.setAttribute('role','dialog');sh.setAttribute('aria-modal','true');
     sh.setAttribute('aria-label','Quick note');
@@ -647,59 +663,34 @@
     var hd=jnEl('div','jn-quick-hd');
     hd.appendChild(jnEl('h3','jn-quick-h','Quick note'));
     hd.appendChild(jnEl('span','jn-spring'));
-    var where=null;
-    if(!g0&&(Q.pages.length>1||!page)){
-      var lab=jnEl('label','jn-take-page','Keep in');
-      where=jnEl('select','rbn-sel');
-      if(!page){
-        var op0=jnEl('option','',Q.where?'A new notes page in the project'
-          :'A new notes page');
-        op0.value='';where.appendChild(op0);
-      }
-      Q.pages.forEach(function(p){
-        var op=jnEl('option','',jnPageName(p));op.value=p;where.appendChild(op);});
-      where.value=page;
-      where.addEventListener('change',function(){
-        if(ed&&where.value) ed.setPage(where.value);
-        page=where.value;
-      });
-      where.addEventListener('keydown',function(e){
-        if(e.key!=='Escape') e.stopPropagation();});
-      lab.appendChild(where);hd.appendChild(lab);
-    } else hd.appendChild(jnEl('span','jn-quick-to','Kept in “'+jnPageName(page)+'”'));
+    var wh=jnEl('div','jn-where');hd.appendChild(wh);
     box.appendChild(hd);
-    var back=document.activeElement;
-    var ed=jnEditor(g0?{page:page,note:g0.note,add:to0.how,onDone:shut}
-      :{page:page,note:{id:jnId(),title:'',text:'',made:Date.now(),
-      at:Date.now()},fresh:true,makePage:function(){
-        var made=Q.make?Q.make():'';
-        if(made&&where){
-          var op=where.querySelector('option[value=""]');
-          if(op){op.value=made;op.textContent=jnPageName(made);}
-          where.value=made;
-        }
-        return made;
-      },onDone:shut});
+    var back=document.activeElement,ed=null,add='',again=false;
+    function open(){
+      var eo=jnQuickNote();
+      add=eo.add||'';eo.onDone=shut;
+      ed=jnEditor(eo);
+      ed.el.classList.add('jn-ed-quick');
+      box.appendChild(ed.el);
+    }
+    /* another note chosen: this one is kept, and that one opened */
+    function turn(){
+      again=true;ed.close();
+      if(ed.el.parentNode) ed.el.remove();
+      open();ed.focus();
+    }
+    jnQuickWhere(wh,{note:turn,page:function(p){
+      if(add) turn(); else ed.setPage(p);}});
     function shut(n){
+      if(again){again=false;return;}
       sh.remove();
       if(jnQuickNow===me) jnQuickNow=null;
       document.removeEventListener('mousedown',pressed,true);
       jnBoardsDraw();
-      var to=(where&&where.value)||page;
-      var gg=g0?jnFind(g0.note.id,page):null;
-      if(gg&&gg.note.at!==at0){
-        jnQuickLastSet(page);
-        toastActs('Added to “'+jnName(gg.note)+'”',[['Open the note',
-          function(){jnPageOpen(page,gg.note.id);}]],6000);
-      } else if(!g0&&n&&to){
-        jnQuickLastSet(to);
-        toastActs('Note kept in “'+jnPageName(to)+'”',[['Open notes page',
-          function(){jnOpenPage(to);}]],6000);
-      }
+      if(n&&jnQuickPage()) jnQuickLastSet(jnQuickPage());
+      jnQuickSay(n,jnQuickPage());
       if(back&&back.isConnected) try{back.focus({preventScroll:true});}catch(e){}
     }
-    ed.el.classList.add('jn-ed-quick');
-    box.appendChild(ed.el);
     sh.appendChild(box);
     /* a press outside the box keeps the note and closes it */
     function pressed(e){
@@ -722,13 +713,15 @@
       e.stopPropagation();
       if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();ed.close();}
     });
+    open();
     (deckEl&&!deckEl.hidden?deckEl:document.body).appendChild(sh);
-    var me={close:ed.close,commit:ed.commit,el:sh,focus:function(){ed.focus();}};
+    var me={close:function(){ed.close();},commit:function(q){ed.commit(q);},
+      el:sh,focus:function(){ed.focus();}};
     jnQuickNow=me;
     ed.focus();
     return me;
   }
-  /* Alt+Shift+N anywhere, and Quick note in the title row (59c jnBoot) */
+  /* Alt+Shift+N anywhere, and Quick note in the File menu (59c jnBoot) */
   function jnQuickBoot(){
     document.addEventListener('keydown',function(e){
       if(!e.altKey||!e.shiftKey||e.ctrlKey||e.metaKey) return;
@@ -736,17 +729,5 @@
       e.preventDefault();e.stopPropagation();
       jnQuick();
     },true);
-    /* the title row's, and the side list's when the tabs are down the side */
-    ['ot-note','pr-note'].forEach(function(id){
-      var b=document.getElementById(id);
-      if(b) b.addEventListener('click',function(e){
-        e.stopPropagation();setTimeout(jnQuick,0);});
-    });
-    var c=document.getElementById('ot-note-caret');
-    if(c){
-      c.title=jnQuickSaid();
-      c.addEventListener('click',function(e){
-        e.stopPropagation();jnQuickMenu(c);});
-    }
     if(window.SemApp) window.SemApp.notesQuick=jnQuick;
   }

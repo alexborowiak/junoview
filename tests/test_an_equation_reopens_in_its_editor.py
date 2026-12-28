@@ -25,9 +25,11 @@ def test_a_double_click_opens_the_editor(out):
     assert ("      var u=a?eqUnwrap(a.text):{tex:'',"
             "display:!inlineAt};") in out
     assert ("      $('#eq-ok').textContent=(editIdx!=null||(inlineAt&&inlineAt.rep))"
-            "\n        ?'Update it'") in out
+            "\n        ?'Update'") in out
 
 
 def test_the_right_click_menu_offers_it(out):
-    assert "          menuHead(m,'equation');" in out
-    assert "          row('Edit the equation','',function(){" in out
+    from helpers_js import lift_fn
+    rows = lift_fn(out, "cmEquationRows")
+    assert "c.row('Edit the equation','',function(){" in rows
+    assert "window.SemDeckEquation(c.sel[0]);}," in rows

@@ -237,13 +237,11 @@ def test_the_rows_follow_opacity_and_the_menu_fits(pg):
         ".getAttribute('aria-label'),r.title])")
     assert rows[2:] == [
         ["Blur", "pt", "Shadow blur", "Shadow blur, in points",
-         "How soft the shadow’s edge is, in points on this page: 0 is "
-         "a hard edge"],
+         "How soft the shadow’s edge is"],
         ["Distance", "pt", "Shadow distance", "Shadow distance, in points",
-         "How far the shadow falls from the object, in points on this page"],
+         "How far the shadow falls from the object"],
         ["Angle", "°", "Shadow angle", "Shadow angle, in degrees",
-         "The direction the shadow falls: 0° to the right, 90° "
-         "straight down"]]
+         "Which way the shadow falls"]]
     # Soft's own numbers, in points on this page
     assert pg.input_value("#fmt-shd-blur-n") == _pt(pg, 10)
     assert pg.input_value("#fmt-shd-dist-n") == _pt(pg, 3)
@@ -278,7 +276,8 @@ def test_a_preset_fills_the_numbers_and_keeps_the_menu(pg):
     pg.click("#fmt-shd-menu [data-shd=none]")
     pg.wait_for_timeout(300)
     assert _shadow(pg) is None and _shown(pg, "#fmt-shd-menu")
-    assert _shown(pg, ".shd-none")
+    # ...with no numbers left to set
+    assert not _shown(pg, ".shd-opts")
     # Escape closes the menu, as ever
     pg.keyboard.press("Escape")
     pg.wait_for_timeout(250)
@@ -348,11 +347,20 @@ def test_a_preset_keeps_the_shadow_s_colour(pg):
     _near(_shadow(pg), {**SOFT, "c": "@accent"})
 
 
-# -- 6. starting from none on an unfilled text box ----------------------------
+# -- 6. the options come with a shadow, on an unfilled text box ---------------
 
-def test_a_distance_on_no_shadow_starts_from_soft(pg):
-    _shadow_menu(pg, WORDS)
-    assert _shown(pg, ".shd-none")
+def _give_soft(pg, i):
+    """the menu of an object with no shadow: the four presets alone, and
+    the options under them once one is picked"""
+    _shadow_menu(pg, i)
+    assert not _shown(pg, ".shd-opts")
+    pg.click("#fmt-shd-menu [data-shd=soft]")
+    pg.wait_for_timeout(300)
+    assert _shown(pg, ".shd-opts")
+
+
+def test_the_options_come_with_a_shadow(pg):
+    _give_soft(pg, WORDS)
     pg.fill("#fmt-shd-dist-n", "6")
     pg.keyboard.press("Enter")
     pg.wait_for_timeout(300)
@@ -363,13 +371,12 @@ def test_a_distance_on_no_shadow_starts_from_soft(pg):
         "[...document.querySelectorAll('.annot-layer .an-item"
         "[data-idx=\"2\"] .an-tx')].map(t=>t.style.filter)")
     assert filters and all("drop-shadow(" in f for f in filters), filters
-    assert not _shown(pg, ".shd-none")
 
 
 # -- 7. a picture keeps its corrections beside a red shadow -------------------
 
 def test_a_picture_s_red_shadow_keeps_its_corrections(pg):
-    _shadow_menu(pg, PIC)
+    _give_soft(pg, PIC)
     pg.click("#fmt-shd-col")
     pg.wait_for_timeout(200)
     pg.fill("#cp-hex", "#ff0000")
@@ -427,7 +434,7 @@ def _pptx(ctx, pg):
 def test_a_turned_star_s_shadow_leaves_as_drawn(ctx_pg):
     from junoview.notebook.pptx_read import read_pptx
     ctx, pg = ctx_pg
-    _shadow_menu(pg, STAR)
+    _give_soft(pg, STAR)
     pg.fill("#fmt-shd-ang-n", "60")
     pg.keyboard.press("Enter")
     pg.wait_for_timeout(300)

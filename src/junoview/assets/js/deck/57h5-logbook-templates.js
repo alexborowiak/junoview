@@ -104,7 +104,7 @@
          +lbTpTable('lbtpla',[['Action','Who','By when'],['','',''],['','','']],'5,2,2',1,'soft');
      }},
     {id:'letter',label:'Letter',stem:'letter',
-     blurb:'Your address, the date, theirs, and the letter; no number on page 1',
+     blurb:'Your address, the date, theirs, and the letter',
      box:{font:'serif'},lbm:{t:25.4,r:28,b:25.4,l:28},
      foot:{text:'{n}',align:'center',size:1.15,skipFirst:1},
      html:function(){
@@ -241,8 +241,8 @@
     flushTextEdits();
     var d=lbTplOf(pres),at={to:kitProj()?'proj':'mine'};
     askText({title:'Save as template',
-      what:'New logbook then offers it, with everything this logbook has in it.',
-      label:'What the template is called',value:kitShort(pres.name),ok:'Save',
+      what:'Start new logbooks from this template.',
+      label:'Name',value:kitShort(pres.name),ok:'Save',
       more:kitProj()?function(h){tplWhere(h,at);}:null},function(v){
       var nm=v&&String(v).trim().slice(0,60);
       if(!nm) return;

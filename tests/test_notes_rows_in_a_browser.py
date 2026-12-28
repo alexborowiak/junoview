@@ -32,6 +32,7 @@ from decks_browser_helpers import (
     INIT_LIGHT,
     ROOT,
     click,
+    files_panel,
     launch,
     notes_filter,
     notes_show,
@@ -175,8 +176,8 @@ def _search_w(pg):
 
 
 def _files(pg, on):
-    pg.evaluate("on => SemApp.filesPaneSet(on)", on)
-    time.sleep(.8)
+    files_panel(pg, on)
+    time.sleep(.3)
 
 
 def _shown(pg):
@@ -207,7 +208,6 @@ def test_the_rows_at_the_owners_widths(browser, site, tmp_path, light):
     ctx, pg, errors = _page(browser, site, tmp_path, light=light)
     shots = tmp_path / "shots"
     shots.mkdir()
-    assert pg.evaluate("!document.getElementById('filespane').hidden")
     for files in (True, False):
         _files(pg, files)
         for w in (1300, 1200, 1100):

@@ -39,12 +39,13 @@ def test_put_back_is_the_reverse(out):
 
 def test_the_doors_are_the_pane_row_and_the_object_tab(out):
     # the pane row: words on the verb, and the number says it is out
-    assert "        act(bic('width')+' Resize page','Take page '+(i+1)+' out of the '" \
+    assert ("        act(bic('width')+' Resize page','Give this page a size "
+            "of its own'") \
         in out
     assert "          function(){flipUnlink(a,i);},'fp-own');" in out
-    assert ("        act(bic('link')+' Back in book','Make page '+(i+1)+"
-            "' the same size '") in out
-    assert "as the other pages again',function(){flipRelink(a,i);}," in out
+    assert ("        act(bic('link')+' Back in book','Give this page the "
+            "size of the others'") in out
+    assert "function(){flipRelink(a,i);}," in out
     assert "        +(f&&f.own?' own':'');" in out
     # the Object tab's button for the page showing, named for the direction
     # it goes
@@ -57,7 +58,7 @@ def test_a_blank_leaf_says_so_while_editing_and_costs_nothing_in_pptx(out):
     assert "          fown.className='an-flipempty an-flipown';" in out
     # an empty book (no page) is not counted as a figure left out either
     assert "        else if(fsel&&!fsel.own) note.skipped++;" in out
-    assert ("    if(f.own) return 'Page '+(i+1)+' \\u2014 its own object';") in out
+    assert ("    if(f.own) return 'Page '+(i+1)+', its own object';") in out
 
 
 def test_the_format_says_what_a_leaf_is():

@@ -324,7 +324,7 @@
     ov.style.left=(r.left-w.left+wrap.scrollLeft)+'px';
     ov.style.top=(r.top-w.top+wrap.scrollTop)+'px';
     ov.style.width=r.width+'px';ov.style.height=r.height+'px';
-    ov.title='Playing the transition; click or Esc stops it';
+    ov.title='Click to stop (Esc)';
     wrap.appendChild(ov);
     var run={ov:ov,t:0,end:null,key:function(e){
       if(e.key!=='Escape') return;
@@ -356,36 +356,13 @@
       e.stopPropagation();transPreview();});
   }
   /* ---- the doors -------------------------------------------------------- */
-  /* the menu of a kind's directions, under a button (the ribbon's) or at
-     the pointer (a thumbnail's right-click menu, where the row pressed
-     has just gone) */
-  function transDirMenu(btn,ev,kind,pick){
-    var old=$('#trans-dir-menu'); if(old) old.remove();
-    var m=document.createElement('div');
-    m.className='sh-menu film-menu';m.id='trans-dir-menu';
-    var base=transBase(kind),now=transDirOf(kind);
-    menuHead(m,'direction');
+  /* the menu of a kind's directions, under the ribbon's button */
+  function transDirMenu(btn,kind,pick){
+    var l=cmList('trans-dir-menu'),base=transBase(kind),now=transDirOf(kind);
     transDirs(base).forEach(function(d){
-      var b=document.createElement('button');
-      b.type='button';b.className='dbtn vw-opt'+(d[0]===now?' on':'');
-      b.dataset.dir=d[0];
-      b.innerHTML=transDirIcon(d[0])+' '+esc(d[1]);
-      if(d[2]) b.title=d[2];
-      b.addEventListener('click',function(e){
-        e.stopPropagation();
-        if(btn) overlayDrop(m); else m.remove();
-        pick(transWith(base,d[0]));
-      });
-      m.appendChild(b);
-    });
-    if(btn) overlayMount(btn,m); else floatAt(m,ev);
-  }
-  /* a right-click menu's row for it: `row` is the menu's own */
-  function transDirRow(row,ev,kind,pick){
-    if(!transDirs(transBase(kind)).length) return;
-    row('Direction: '+transDirWords(kind).toLowerCase(),function(){
-      transDirMenu(null,ev,kind,pick);},
-      'Where the new slide comes from',null).classList.add('trans-dirrow');
+      cmOn(l.row(d[1],function(){pick(transWith(base,d[0]));},d[2],
+        transDirIcon(d[0])),d[0]===now).dataset.dir=d[0];});
+    overlayMount(btn,l.m);
   }
   /* a dialog's second list, beside its list of kinds: filled and shown
      for the kind chosen there, and what the two say together */
@@ -406,7 +383,7 @@
     b.addEventListener('click',function(e){
       e.stopPropagation();
       if($('#trans-dir-menu')){overlayDrop($('#trans-dir-menu'));return;}
-      transDirMenu(b,null,transFor(cur),function(k){
+      transDirMenu(b,transFor(cur),function(k){
         setTrans(cur,k);});
     });
   }

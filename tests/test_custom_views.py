@@ -21,7 +21,7 @@ def test_custom_view_entry_points_and_style_panel(out):
         assert f'<i data-ic="{_ni}"></i>' not in out, _ni   # expanded
         assert _ICON_PATHS[_ni][:24] in out, _ni
     # and the feature is documented where people look for it
-    assert "Custom views &mdash; a styled, filtered copy" in out
+    assert "Custom views: a styled, filtered copy" in out
     # help follows the chrome: the rail's "+ New ..." buttons are one
     # "New…" menu, and that menu is File's "new" section in every view. The
     # editor's File does not have it: Filters' Save as view does.

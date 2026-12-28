@@ -154,13 +154,11 @@
       it.dataset.lnm=x[0];return it;});
     menuHead(m,'numbers shown');
     var ns=LB_LN_NS.map(function(x){
-      var it=item(x[1],'Every line is counted; '+(x[0]===1?'each has its number'
-        :'one in '+x[0]+' has its number'),'menuitemradio',function(){
+      var it=item(x[1],x[0]===1?'Number every line':'Number one line in '+x[0],'menuitemradio',function(){
         var o=lbLnOn();lbLnSet(o?o.m:'doc',x[0]);});
       it.dataset.lnn=String(x[0]);return it;});
-    menuHead(m,'the paragraph the caret is in');
-    var sk=item('Leave out of the numbers','Its lines have no number and are not '
-      +'counted','menuitemcheckbox',lbLnSkip);
+    menuLine(m);
+    var sk=item('Leave this paragraph out','Do not count this paragraph’s lines','menuitemcheckbox',lbLnSkip);
     sk.id='lb-lnum-skip';
     b.addEventListener('mousedown',function(e){e.preventDefault();});
     b.addEventListener('click',function(e){

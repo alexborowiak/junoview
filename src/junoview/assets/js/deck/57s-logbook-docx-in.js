@@ -1287,8 +1287,7 @@
           lbDxPend=got.pend&&got.pend.length?{of:pres.name,items:got.pend}:null;
           setTimeout(lbDocxSettleAll,80);
           toast('Opened '+(file.name||'the Word file')+' as a logbook'
-            +(got.secs>1?' in '+got.secs+' sections':'')
-            +(got.lost.length?' — '+got.lost.join(', ')+' left out':''),7000);
+            +(got.lost.length?'. Left out: '+got.lost.join(', '):''),7000);
         });
     }).catch(function(e){
       toast('Could not open '+(file.name||'that file')+': '+((e&&e.message)||e),7000);

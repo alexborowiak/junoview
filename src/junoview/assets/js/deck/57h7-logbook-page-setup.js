@@ -204,8 +204,8 @@
       if(t&&t.textContent!==w) t.textContent=w;
       b.setAttribute('aria-pressed',String(one));
       b.title=one
-        ?'Margins, Orientation, Size and Columns change the section the caret is in. Click to change the whole logbook'
-        :'Margins, Orientation, Size and Columns change the whole logbook. Click to change only the section the caret is in';
+        ?'These settings are for this section. Click for the whole logbook'
+        :'These settings are for the whole logbook. Click for this section';
     }
     var ct=$('#lb-cols-t');
     if(ct){

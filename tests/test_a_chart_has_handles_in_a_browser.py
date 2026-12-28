@@ -3,7 +3,7 @@
 
 drawChart gives a chart the resize and rotate handles every other object
 has, so a chart need not be sized by typing W and H. The chart's right-click
-row is "Refresh from its table", the chart pane's verb.
+row is "Refresh from the table", the chart pane's verb.
 
 Opt-in like every Chromium check: set ``JUNOVIEW_BROWSER_TESTS=1``.
 """
@@ -31,7 +31,7 @@ MODEL = "(i=>SemApp.deckPres().slides[0].annots[i])"
 def test_the_right_click_row_is_a_real_verb():
     out = assets.deck_js()
     assert "row('Linked to its table','',function(){}," not in out
-    assert "window.SemDeckChart.refreshNow(ca);" in out
+    assert "window.SemDeckChart.refreshNow(a);" in out
     assert "refreshNow:chartRefreshNow," in out
 
 

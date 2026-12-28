@@ -322,11 +322,13 @@ def test_a_tip_says_page_in_a_logbook_and_board_on_a_starboard(app):
            "e.getAttribute('title')||e.getAttribute('data-tip'),e)}")
     gb._new(app, "log")
     _press(app, "#rbn-tab-images")
-    said = app.evaluate(tip, "#deck .shape-tile")
+    said = app.evaluate(tip, "#et-web")
     assert "on the page" in said and "slide" not in said
     app.evaluate("()=>{location.hash='#/';}")
     app.wait_for_timeout(1000)
     gb._new(app, "star")
     assert app.evaluate("()=>document.getElementById('deck-stage')"
                         ".getAttribute('aria-label')") == "Starboard"
-    assert "slide" not in app.evaluate(tip, "#rbn-tab-home")
+    _press(app, "#rbn-tab-images")
+    said = app.evaluate(tip, "#et-web")
+    assert "on the board" in said and "slide" not in said

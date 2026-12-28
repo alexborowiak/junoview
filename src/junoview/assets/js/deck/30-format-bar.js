@@ -20,9 +20,9 @@
     }
     w.innerHTML=bic('pin')+' Click each figure you want in the flip '
       +'book, in order'
-      +(pickAdded?(' &mdash; <b>'+pickAdded+' added</b>'):'');
+      +(pickAdded?('. <b>'+pickAdded+' added</b>'):'');
     if(d) d.textContent=pickAdded
-      ?('Done — '+pickAdded+' figure'+(pickAdded===1?'':'s'))
+      ?('Done, '+pickAdded+' figure'+(pickAdded===1?'':'s'))
       :'Done';
   }
   var pickTab='';
@@ -289,7 +289,8 @@
   function colorLabel(str){
     var k=tokRef(str),sh=tokShadeOf(str);
     return k?((TOKEN_LABELS[k]||k)+(sh?', '+tokShadeSay(sh):'')
-      +' \u2014 this '+(isLogbook()?'logbook':'deck')+'\u2019s colour'):String(str);
+      +', from this '+(kindWord(presKind(pres))||'presentation')
+      +'’s colours'):String(str);
   }
   function applyTextColor(c){
     pushRecentColor(c);
@@ -608,7 +609,7 @@
     b.innerHTML=bic('reload')+' ';
     b.appendChild(document.createTextNode(mode==='border'
       ?'The theme\u2019s own border':'The theme\u2019s own background'));
-    b.title='Use the colour the code\u2019s theme draws it in';
+    b.title='Back to the theme’s colour';
     b.addEventListener('click',function(e){
       e.stopPropagation();
       if(cpNext) cpNext.put(mode,'');
@@ -628,17 +629,14 @@
     if(a.k==='code') codeOwnBlock(menu,mode);
     if(mode==='fill'&&isShp(a)){ gradStopsBlock(menu); shapeFillBlock(menu); }
     if(mode==='paint') fpFillBlock(menu,a);
-    function head(host,txt){
-      var h=document.createElement('div');h.className='hd-lab sw-sec';
-      h.textContent=txt;host.appendChild(h);
-    }
     if(mode==='border'&&(a.k==='text'||a.k==='rect'||a.k==='code')){
       var bb=document.createElement('div');bb.className='bx-block';
-      head(bb,'Border weight');
-      var row=document.createElement('div');row.className='bx-row';
+      var row=document.createElement('label');row.className='bx-row';
+      var rl=document.createElement('span');rl.textContent='Border weight';
+      row.appendChild(rl);
       var w=document.createElement('select');
-      w.className='etm bx-w';w.setAttribute('aria-label','Border weight');
-      w.title='How heavy the border is';
+      w.className='etm bx-w';
+      w.title='How thick the border is';
       BORDER_W.forEach(function(p){
         var o=document.createElement('option');
         o.value=String(p[0]);o.textContent=p[1];w.appendChild(o);});
@@ -682,10 +680,10 @@
     hd.textContent='Opacity';ob.appendChild(hd);
     if(!cpNext) blendPick(hd);
     opacityBlock(ob,a,'Background opacity','bgop',
-      'How see-through the background is without fading the words',
+      'How see-through the background is',
       ['text','cell','rect'],'Background');
     opacityBlock(ob,a,'Opacity of the whole object','op',
-      'How see-through the box is, words and all: 100% is solid',
+      'How see-through the whole object is',
       ['text','cell','rect'],'Whole object');
     menu.appendChild(ob);
   }
@@ -844,8 +842,7 @@
     if(!rec.length) return;
     var lab=document.createElement('span');
     lab.className='fmt-lab';lab.textContent='Recently used';
-    lab.title='Colours last used in this '
-      +(kindWord(presKind(pres))||'presentation');
+    lab.title='Colours you used recently';
     box.appendChild(lab);
     rec.forEach(function(str){
       var b=document.createElement('button');
@@ -976,7 +973,7 @@
         no.dataset.c='none';
         no.title=mode==='highlight'?'No highlight'
           :mode==='border'?'No border'
-          :gp?'Transparent stop':'No fill (transparent)';
+          :gp?'Transparent':'No fill';
         no.setAttribute('aria-label',no.title);
       }
       $$('.bx-block,.hl-block',menu).forEach(function(o){o.remove();});
@@ -984,7 +981,7 @@
       cpMountInline(menu,mode==='paint'?'fill':mode);
       if(mode==='text'&&a&&a.k==='text')
         opacityBlock(menu,a,'Text opacity','txop',
-          'How see-through the words are: 100% is solid',['text']);
+          'How see-through the words are',['text']);
       if(target==='fill'){
         boxStyleBlocks(menu,mode);
         /* Fill style (none, tint, solid, the gradients and a gradient's
@@ -1251,8 +1248,8 @@
     {id:'straight',label:'Straight',d:'M4 24 L28 8'},
     {id:'curve',label:'Curved one way',d:'M4 24 Q4 8 28 8'},
     {id:'curve-',label:'Curved the other way',d:'M4 24 Q28 24 28 8'},
-    {id:'h',label:'Elbow — across, then down',d:'M4 8 L28 8 L28 24'},
-    {id:'v',label:'Elbow — down, then across',d:'M4 8 L4 24 L28 24'}];
+    {id:'h',label:'Elbow, across then down',d:'M4 8 L28 8 L28 24'},
+    {id:'v',label:'Elbow, down then across',d:'M4 8 L4 24 L28 24'}];
   function routeIcon(d){
     var s=svgBox('bd-ico','0 0 32 32',32,32);
     var p=SVG_('path');
@@ -1327,6 +1324,16 @@
     if(/^“/.test(text)) h.classList.add('fdp-mh');
     return h;
   }
+  /* a thin line between two groups of a menu's rows */
+  function menuLine(menu){
+    /* (one line between two groups, however many between them are empty) */
+    var was=menu.lastElementChild;
+    if(was&&was.classList.contains('cm-line')) return was;
+    var d=document.createElement('div');
+    d.className='cm-line';d.setAttribute('role','separator');
+    menu.appendChild(d);
+    return d;
+  }
   function menuRow(menu,cls){
     var r=document.createElement('div');
     r.className='hd-row'+(cls?' '+cls:'');menu.appendChild(r);
@@ -1341,8 +1348,7 @@
     });
     var sw=wireMenuToggle('fmt-swwrap','fmt-sw','fmt-sw-menu');
     if(sw) SW_PT.forEach(function(pt){
-      var o=drawnOpt(sw.menu,sw.btn,ptLabel(pt)+' — the printed thickness '
-        +'on this page',weightIcon(pt),'sw:'+pt,
+      var o=drawnOpt(sw.menu,sw.btn,ptLabel(pt)+' thick when printed',weightIcon(pt),'sw:'+pt,
         function(){fmtApplyTo('#fmt-swwrap',function(a){
           shpLineSet(a,'sw',ptToSw(pt));});});
       var v=document.createElement('span');
@@ -1478,7 +1484,7 @@
     lineBendFor=lineBendFor===a?null:a;
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectAnnot(l,i);}
-    if(lineBendFor) toast('Drag a point to bend the line; Alt+click removes it');
+    if(lineBendFor) toast('Drag a point to bend the line. Alt+click removes it');
   }
   function lineDoorIc(id,key,node){
     var b=$(id),ic=b&&b.querySelector('.ln-ic');
@@ -1729,8 +1735,7 @@
       if(lin) fxRange(bb,{id:'fmt-grad-ang',label:'Angle',stack:true,
         aria:'Gradient angle',min:0,max:359,step:1,unit:'°',
         words:'degrees',
-        tip:'The direction the gradient runs: 0° is left to right, '
-          +'90° top to bottom',
+        tip:'Which way the gradient runs',
         get:function(){var g=gradNow();
           return g?(((+g.ang||0)%360)+360)%360:0;},
         put:function(v,commit){
@@ -1873,11 +1878,10 @@
       bar.classList.toggle('full',full);
       bar.title=full?ten:'Click the gradient bar to add a stop';
       add.disabled=full;
-      add.title=full?ten:'Add a stop halfway between the selected stop and '
-        +'the next stop (the stop before, when the selected stop is the last)';
+      add.title=full?ten:'Add a colour after the selected one';
       del.disabled=n<=2;
-      del.title=n<=2?'A gradient needs at least two stops'
-        :'Remove the selected stop';
+      del.title=n<=2?'A gradient needs at least two colours'
+        :'Remove the selected colour';
       gradSeenNote(a);
     }
     /* the handles back in the stops' order, and the focus kept */
@@ -1963,7 +1967,7 @@
     var pos=fxRange(block,{id:'fmt-grad-pos',label:'Position',stack:true,
       aria:'Gradient stop position',min:0,max:100,step:1,unit:'%',
       words:'percent',
-      tip:'Stop position: 0% start, 100% end',
+      tip:'Where this colour sits',
       get:function(){var a=gradPrimary();
         return a?Math.round(clamp01(gradStops(a.grad)[gradSelIdx(a)].o)*100):0;},
       put:function(v,commit){
@@ -2187,12 +2191,21 @@
     },quiet);
     if(say&&!quiet) toast(say);
   }
+  /* Reset picture, at the foot of Corrections (99-boot.js) */
+  function picResetBoot(){
+    var b=$('#fmt-pic-reset'); if(!b) return;
+    b.addEventListener('click',function(e){
+      e.stopPropagation();
+      picApply(function(q){
+        Object.keys(q).forEach(function(k){delete q[k];});},
+        'Picture reset');});
+  }
   function buildPicPanel(){
     var s2=pres.slides[cur],a=annotByIdx(s2,selAnnot); if(!a) return;
     var p=a.pfx||{};
     var hosts={b:$('#fmt-pic-b'),c:$('#fmt-pic-c'),s:$('#fmt-pic-s'),
       g:$('#fmt-pic-g')};
-    var satTip='Saturation: 0% is grey, 100% is the picture as taken';
+    var satTip='0% is grey, and 100% is as taken';
     /* what a row shows: the primary's corrections, read at sync time */
     function pfxNow(){
       var s3=pres.slides[cur],x=s3?annotByIdx(s3,selAnnot):null;
@@ -2203,15 +2216,13 @@
       picRows=[
         fxRange(hosts.b,{id:'fmt-pic-bri',label:'',aria:'Brightness',
           min:-100,max:100,step:1,unit:'%',words:'percent',
-          tip:'Brightness: below 0 is darker and above 0 lighter; 0 is '
-            +'the picture as taken',
+          tip:'0 is as taken',
           get:function(){return pfxNow().b||0;},
           put:function(v,commit){
             picApply(function(q){q.b=v;},null,!commit);}}),
         fxRange(hosts.c,{id:'fmt-pic-con',label:'',aria:'Contrast',
           min:-100,max:100,step:1,unit:'%',words:'percent',
-          tip:'Contrast: below 0 is flatter (\u2212100% is plain grey) '
-            +'and above 0 stronger; 0 is the picture as taken',
+          tip:'0 is as taken',
           get:function(){return pfxNow().c||0;},
           put:function(v,commit){
             picApply(function(q){q.c=v;},null,!commit);}}),
@@ -2231,32 +2242,29 @@
     if(sat){
       var grey=!!(a.pfx&&a.pfx.g);
       sat.range.disabled=grey;sat.num.disabled=grey;
-      sat.row.title=grey?'Colour saturation does nothing while Greyscale '
-        +'is on':satTip;
+      sat.row.title=grey?'Turn Greyscale off to change the saturation':satTip;
     }
     if(hosts.g){
-      /* rebuilt each time, as before (neither chip is dragged); a chip
-         pressed from the keyboard keeps the focus on the row */
-      var fk=hosts.g.contains(document.activeElement)
-        ?document.activeElement.textContent:'';
-      hosts.g.innerHTML='';
-      optChip(hosts.g,'Greyscale',!!p.g,'Shades of grey',
-        function(){picApply(function(q){q.g=q.g?0:1;});});
-      optChip(hosts.g,'Reset picture',false,
-        'Undo corrections; crop and size stay',
-        function(){picApply(function(q){
-          Object.keys(q).forEach(function(k){delete q[k];});},
-          'Picture reset \u2014 Ctrl+Z puts the corrections back');})
-        .disabled=!a.pfx;
-      if(fk){
-        var live=[].filter.call(hosts.g.children,function(b){
-          return !b.disabled;});
-        var to=live.filter(function(b){return b.textContent===fk;})[0]
-          ||live[0];
-        if(to) to.focus();
+      var gc=hosts.g.querySelector('input');
+      if(!gc){
+        gc=document.createElement('input');gc.type='checkbox';
+        gc.id='fmt-pic-grey';hosts.g.appendChild(gc);
+        gc.addEventListener('change',function(){
+          picApply(function(q){q.g=gc.checked?1:0;});});
       }
+      gc.checked=!!p.g;
     }
     pfxPanel(a);
+    /* at the foot, while there is something to put back */
+    var rs=$('#fmt-pic-reset');
+    if(rs){
+      var had=rs===document.activeElement;
+      rs.hidden=rs.disabled=!a.pfx;
+      if(had&&rs.hidden){
+        var g0=hosts.g&&hosts.g.querySelector('input');
+        if(g0) g0.focus();
+      }
+    }
   }
   /* one of several answers, and it shows whether it is the one that
      is on. The window stays open after a pick; the rows are rebuilt
@@ -2302,11 +2310,11 @@
     var lvlRow=$('#fmt-para-lvl');
     if(lvlRow){lvlRow.innerHTML='';optSection(lvlRow,isTx);}
     if(isTx&&lvlRow){
-      optChip(lvlRow,'− Level',false,
-        'Move paragraphs out one level (Shift+Tab)',
+      optChip(lvlRow,'Outdent',false,
+        'Move out one level (Shift+Tab)',
         function(){listIndent(true);});
-      optChip(lvlRow,'+ Level',false,
-        'Move paragraphs in one level (Tab)',
+      optChip(lvlRow,'Indent',false,
+        'Move in one level (Tab)',
         function(){listIndent(false);});
     }
     if(isTx&&ind&&cv){
@@ -2314,14 +2322,14 @@
          steps, because a level is a number rather than a choice */
       var steps=Math.round((a.ind||0)/IND_STEP);
       optChip(ind,'Decrease',false,
-        'Move every line of the box out',
+        'Move every line out',
         function(){keepTyping(function(){paraApply('i:-');});}).disabled=!steps;
       var lvl=document.createElement('span');
       lvl.className='opt-val';
       lvl.textContent=steps?(steps+' step'+(steps===1?'':'s')):'None';
       ind.appendChild(lvl);
       optChip(ind,'Increase',false,
-        'Move every line of the box in',
+        'Move every line in',
         function(){keepTyping(function(){paraApply('i:+');});})
         .disabled=steps>=4;
       CURVES.forEach(function(p){
@@ -2335,28 +2343,20 @@
         optChip(vt,p[1],((a.fh&&a.va)||'t')===p[0],p[2],
           function(){paraApply('v:'+p[0]);});
       });
-      /* AutoFit, in PowerPoint's words on the tooltips */
+      /* AutoFit */
       var fNow=(!a.fh||a.fit==='grow')?'g':(a.fit==='shrink'?'s':'x');
-      /* PowerPoint's names on the tooltips, so either finds them */
-      if(ft) [['g','Grow the box','The box grows to fit its words '
-          +'(PowerPoint: Resize shape to fit text)'],
-        ['s','Shrink the words','Words shrink to fit '
-          +'(PowerPoint: Shrink text on overflow)'],
-        ['x','Fixed box','Extra words overflow '
-          +'(PowerPoint: Do not Autofit)']].forEach(function(p){
+      if(ft) [['g','Grow the box','Make the box taller to fit its words'],
+        ['s','Shrink the words','Make the words smaller to fit the box'],
+        ['x','Fixed box','Let long words run over the edge']].forEach(function(p){
         optChip(ft,p[1],fNow===p[0],p[2],
           function(){paraApply('f:'+p[0]);});
       });
       /* how many columns, and, only once there are two, the gap between
          them */
       var nc=(a.ncol>1)?a.ncol:1;
-      if(cl) [[1,'One','The words in one column'],
-        [2,'Two','The words flow down one column and on into a second'],
-        [3,'Three','The words flow across three columns']]
-        .forEach(function(p){
+      if(cl) [[1,'One'],[2,'Two'],[3,'Three']].forEach(function(p){
           optChip(cl,p[1],nc===p[0],
-            p[2]+(a.arc&&p[0]>1?'. The curve goes: a curve is one line'
-              :''),
+            a.arc&&p[0]>1?'Takes the curve off':'',
             function(){paraApply('n:'+p[0]);});
         });
       if(cg){
@@ -2364,7 +2364,7 @@
         var gap=(a.cgap!=null)?+a.cgap:COL_GAP_DEF;
         COL_GAPS.forEach(function(p){
           optChip(cg,p[1],gap===p[0],
-            'A gap of '+p[0]+' times the size of the words',
+            '',
             function(){paraApply('g:'+p[0]);});
         });
       }
@@ -2589,25 +2589,27 @@
     menu.appendChild(row);
     var mr=document.createElement('div');mr.className='opt-row opt-nums';
     optNum(mr,'Multiple','',a&&a.lh?a.lh:'',0.5,3,0.05,
-      'Line spacing as a multiple: 1 is single',function(v){setEm('lh',v);},'fmt-lh-mult');
+      '1 is single spacing',function(v){setEm('lh',v);},'fmt-lh-mult');
     menu.appendChild(mr);
     /* (a table's cells are a line each: it has a line spacing alone) */
     if(!isTx) return;
     menuHead(menu,'paragraph spacing');
     var prow=document.createElement('div');prow.className='opt-row';
+    /* whole points at this box's size, so the box under them is as round */
     PS_STEPS.forEach(function(st){
-      optChip(prow,st[0]?(ptOf(st[0])+' pt'):'None',
-        ((a&&a.pspace)||0)===st[0],
-        st[0]?('Before each paragraph: '+st[1].toLowerCase()):'',
-        function(){setEm('pspace',st[0]);});
+      var pt=st[0]?Math.max(1,Math.round(ptOf(st[0]))):0,
+        v=pt?emOf(pt):0,now=(a&&a.pspace)||0;
+      optChip(prow,pt?(pt+' pt'):'None',now===v||now===st[0],
+        '',
+        function(){setEm('pspace',v);});
     });
     menu.appendChild(prow);
     var br=document.createElement('div');br.className='opt-row opt-nums';
     optNum(br,'Before','pt',a.pspace?ptOf(a.pspace):0,0,400,1,
-      'The space above each paragraph after the first, in points',
+      'Space above each paragraph',
       function(v){setEm('pspace',emOf(v));},'fmt-ps-bef');
     optNum(br,'After','pt',a.paft?ptOf(a.paft):0,0,400,1,
-      'The space below each paragraph, in points',
+      'Space below each paragraph',
       function(v){setEm('paft',emOf(v));},'fmt-ps-aft');
     menu.appendChild(br);
   }
@@ -2887,14 +2889,12 @@
       m.appendChild(b);
     }
     var one=!!(p&&p.one);
-    row('Unmerge','Back into the cells it was made of',one&&merged,
+    row('Unmerge','Split the joined cell back into cells',one&&merged,
       function(){tblApply(function(t){
         if(t===a) tableUnmerge(t,p.r0,p.c0);});});
-    row('Into two columns','A new column beside it; the cells above and '
-      +'below stay whole',one&&!merged,function(){tblApply(function(t){
+    row('Into two columns','',one&&!merged,function(){tblApply(function(t){
         if(t===a) tableSplit(t,p.r0,p.c0,'col');});});
-    row('Into two rows','A new row under it; the cells beside it stay '
-      +'whole',one&&!merged&&!(a&&a.thead&&p.r0===0),function(){
+    row('Into two rows','',one&&!merged&&!(a&&a.thead&&p.r0===0),function(){
         tblApply(function(t){if(t===a) tableSplit(t,p.r0,p.c0,'row');});});
     if(!one){
       var n=document.createElement('div');n.className='tbl-note';
@@ -3015,7 +3015,7 @@
     m.appendChild(g);
     menuHead(m,'rows and columns');
     [['thead','Header row','The first row is the headings'],
-     ['band','Banded rows','Every other row shaded, to follow a row across'],
+     ['band','Banded rows','Shade every other row'],
      ['first','First column','The first column bold and tinted']].forEach(function(o){
       var lab=document.createElement('label');lab.className='tbl-opt';
       var ck=document.createElement('input');ck.type='checkbox';
@@ -3070,7 +3070,7 @@
         if(d.color) t.style.color=tokVal(d.color);
         specimenGround(t,d);
         b.appendChild(t);
-        b.title=d.label+' — '+Math.round(sizePt(d.size))+' pt, '
+        b.title=d.label+': '+Math.round(sizePt(d.size))+' pt, '
           +(d.font||'Sans')+(d.b?', bold':'')+(d.i?', italic':'')
           +(d.color?', '+tokVal(d.color):'');
         b.addEventListener('mouseenter',function(){
@@ -3120,19 +3120,15 @@
           if(col) t.style.color=col;
           specimenGround(t,{bg:dd.bg,bdc:dd.bdc});
           b.appendChild(t);
-          b.title='Make the style \u201c'+look.label+'\u201d, based on '
-            +(d.label||base)+', and use it on the selected box';
+          b.title='Make “'+look.label+'” a style and use it here';
           b.addEventListener('click',function(e){
             e.stopPropagation();
             var vid=ensurePresetLook(base,look);
             if(!vid){toast('Could not make that variation');return;}
-            var n2=0;
-            fmtApply(function(x){
-              if(x.k==='text'){applyStyleTo(x,vid);n2++;}});
+            fmtApply(function(x){if(x.k==='text') applyStyleTo(x,vid);});
             markDirty();renderSlide();showFmt();
             menu.hidden=true;
-            toast('\u201c'+look.label+'\u201d added to '+(d.label||base)
-              +(n2?' \u2014 '+n2+' box'+(n2===1?'':'es'):''),6000);
+            toast('“'+look.label+'” added to '+(d.label||base),4000);
           });
           familyHost.appendChild(b);
         });
@@ -3192,18 +3188,17 @@
         mkv.className='dbtn vw-opt';
         mkv.innerHTML=bic('plus')+' New style based on '
           +esc(styleDef(curId).label);
-        mkv.title='Save this box\u2019s look as a style. Changes to '
-          +styleDef(curId).label+' still reach it';
+        mkv.title='Save this box’s look as a new style';
         mkv.addEventListener('click',function(e){
           e.stopPropagation();
           menu.hidden=true;
           var s5=pres.slides[cur],a5=annotByIdx(s5,selAnnot);
           if(!a5||!a5.style) return;
           var base=a5.style;
-          askText({title:'A variation of '+styleDef(base).label,
-            label:'Call this variation',value:'',ok:'Save',
-            note:'It follows '+styleDef(base).label+' for everything '
-              +'you did not change'},function(nm){
+          askText({title:'New variation of '+styleDef(base).label,
+            label:'Name',value:'',ok:'Save',
+            note:'Changes to '+styleDef(base).label+' still reach the '
+              +'variation'},function(nm){
           if(nm===null) return;
           nm=String(nm).trim();
           if(!nm){toast('A variation needs a name');return;}
@@ -3269,8 +3264,7 @@
       var kind6=a6?typeLabel(typeKeyOf(a6),false,a6):'object of this kind';
       more.innerHTML=bic('inherit')+' '+esc('Make every '+kind6
         +' match this');
-      more.title='Choose what is matched and which slides, then every '
-        +kind6+' on them takes this look';
+      more.title='Choose what is matched, and on which slides';
       more.addEventListener('click',function(e){
         e.stopPropagation();
         menu.hidden=true;
@@ -3339,8 +3333,7 @@
       var t1=k.id?k.label:'a new';
       if(w1&&w1.textContent!==t1) w1.textContent=t1;
       sv.title=k.id
-        ?('Save this box’s look as the '+k.label+' style; every '+k.label
-          +' box changes to match')
+        ?'Change the '+k.label+' style to look like this box'
         :'Make a new text style from this box';
     }
     if(ap){
@@ -3349,8 +3342,8 @@
       if(w2&&w2.textContent!==t2) w2.textContent=t2;
       ap.disabled=!k.id;
       ap.title=k.id
-        ?('Give all '+k.word+' this box’s look; ▾ limits it to some slides')
-        :'This box has no style yet; pick or save one first';
+        ?'Give all '+k.word+' this look'
+        :'This box has no style yet';
     }
     if(ac) ac.disabled=!k.id;
   }
@@ -3381,7 +3374,7 @@
       +' now look like this one'
       +(scope==='slide'?' on this slide':scope==='range'
         ?(' on slides '+from+'–'+to):(N>1?' across the '
-        +'presentation':''))+'. Ctrl+Z undoes it.',6000);
+        +'presentation':''))+'. Ctrl+Z undoes it',6000);
   }
   function styleKinCount(k,scope){
     var n=0,s=pres.slides[cur],a=s&&annotByIdx(s,selAnnot);
@@ -3397,11 +3390,11 @@
     if(k.id){
       if(!a.style) a.style=k.id;
       promoteStyleFromBox(a,true);
-      toast('“'+k.label+'” saved; every box using it now matches',6000);
+      toast('“'+k.label+'” saved for every box using it',5000);
       return;
     }
-    askText({title:'A new text style',label:'Call this style',value:'',
-      ok:'Save',note:'Made from this box’s look, and given to it'},
+    askText({title:'New text style',label:'Name',value:'',
+      ok:'Save',note:'The style copies the look of this text box'},
       function(nm){
       if(nm===null) return;
       nm=String(nm).trim();
@@ -3441,7 +3434,7 @@
       row('On this slide','The '+nS+' other '+(nS===1?k.one:k.word)
         +' on slide '+slideNo(cur),
         function(){styleApplyAll('slide');},!nS);
-      row('On some slides','The '+k.word+' on the slides you choose',function(){
+      row('On some slides','Choose which slides',function(){
           askText({title:'Apply to the '+k.word+' in a range of slides',
             what:'Every '+k.label+' box on these slides takes this box’s '
               +'look.',
@@ -3457,7 +3450,7 @@
           });
         },N<2);
       row('In the whole presentation','The '+nD+' other '
-        +(nD===1?k.one:k.word)+' on every slide, as Apply style does',
+        +(nD===1?k.one:k.word)+' on every slide',
         function(){styleApplyAll('deck');},!nD);
       if(!nD) menu.appendChild(pfEl('div','pfp-hint','No other '+k.word
         +' in this presentation yet'));
@@ -3485,8 +3478,8 @@
       n++;
       if(pin) a.lock='pos'; else delete a.lock;});
     if(full&&!n) toast('Fully locked');
-    else toast((pin?'Position locked':'Not locked')
-      +(n>1?(' \u2014 '+n+' items'):''));
+    else toast((pin?'Position locked':'Position unlocked')
+      +(n>1?' for '+n+' objects':''));
   });
   /* the button applies the kind you last chose in its own gallery, so the
      second bullet list you make is the kind you wanted rather than a
@@ -3564,14 +3557,13 @@
      is in starts again, goes on from the list above, or starts at a
      number typed. They act on the paragraph the caret is in, so they ask
      for one */
-  var LIST_NUMS=[['restart','Restart at 1','Number from 1 again at this paragraph'],
-    ['continue','Continue the list above','Continue the numbered list above'],
-    ['at','Start at\u2026','Set this paragraph’s number']];
+  var LIST_NUMS=[['restart','Restart at 1'],
+    ['continue','Continue the list above'],['at','Start at\u2026']];
   function listNumRows(menu){
     LIST_NUMS.forEach(function(k){
       var b=document.createElement('button');
       b.type='button';b.className='dc-mi ls-more ls-num';
-      b.dataset.num=k[0];b.textContent=k[1];b.title=k[2];
+      b.dataset.num=k[0];b.textContent=k[1];
       b.addEventListener('mousedown',function(e){e.preventDefault();});
       b.addEventListener('click',function(e){
         e.stopPropagation();overlayHide(menu);listNumDo(k[0]);});
@@ -3604,9 +3596,9 @@
     }
     if(how!=='at'){put(0);return;}
     var now=parasMarks(all)[at].n,keep=keepTypingAt(el);
-    askText({title:'Start at',
-      rows:[{k:'n',label:'The number of the paragraph',type:'number',
-        value:now||1,min:1,max:999,step:1}],ok:'Start there'},function(v){
+    askText({title:'Start numbering at',
+      rows:[{k:'n',label:'Number of this paragraph',type:'number',
+        value:now||1,min:1,max:999,step:1}],ok:'Start here'},function(v){
       keep(function(el2){
         el=el2;
         var n=v?Math.round(+v.n):0;
@@ -3669,7 +3661,7 @@
       value:num||1,min:1,max:999,step:1});
     askText({title:ord?'Numbering':'Bullets',
       what:ord?('How the numbers look, and where they start'
-        +(only?' \u2014 for the paragraph'+(only.length===1?'':'s')
+        +(only?', for the paragraph'+(only.length===1?'':'s')
         +' you were in.':'.'))
         :(only?'For the paragraph'+(only.length===1?'':'s')
         +' you were in.':''),
@@ -3742,8 +3734,7 @@
       low=list.every(function(p){return !p.lvl;});
       return null;});
     if(!how){
-      toast('Select a text box, or click into its words, then '
-        +(out?'decrease':'increase')+' the level');
+      toast('Select a text box first');
       return;
     }
     if(out&&low) toast(how==='ed'?'Already at the first level'
@@ -4503,8 +4494,7 @@
       row.innerHTML='';
       var lab=document.createElement('span');
       lab.className='fmt-lab';lab.textContent=deckColWord();
-      lab.title='Change these under Design → '+deckColWord()
-        +'; everything using one follows';
+      lab.title='Change these in Design \u203a '+deckColWord();
       row.appendChild(lab);
       var t=tokens(),seen={};
       Object.keys(t.c).forEach(function(k){
@@ -4516,8 +4506,7 @@
         b.setAttribute('data-c','@'+k);
         b.style.background=t.c[k];
         var nm=TOKEN_LABELS[k]||k;
-        b.title=nm+' — '+deckColWord().toLowerCase().replace(/s$/,'')
-          +'. Change it under Design → '+deckColWord();
+        b.title=nm;
         b.setAttribute('aria-label',nm+' (shared colour)');
         b.addEventListener('click',function(e){
           e.stopPropagation();
@@ -4800,10 +4789,11 @@
         return;
       }
       if(v==='__custom'){
-        askText({title:'A font by name',
-          label:'The font family, exactly as it is named on this computer',
-          placeholder:'Univers, Source Sans Pro',value:'',ok:'Use it',
-          note:'It must be installed here and on any computer opening the .pptx. PDFs embed it.'},function(typed){
+        askText({title:'Use a font by name',
+          label:'Name of the font on this computer',
+          placeholder:'Univers, Source Sans Pro',value:'',ok:'Use the font',
+          note:'A computer without the font shows another one. PDFs keep '
+            +'the font.'},function(typed){
         typed=(typed||'').trim();
         if(!typed){renderControls();return;}
         pushRecentFont(typed);
@@ -4897,9 +4887,8 @@
         if(typeof showFmt==='function') showFmt();
         return;
       }
-      toast('Highlight the characters to '+(p[1]==='superscript'
-        ?'raise':'lower')+' first \u2014 double-click into the box and '
-        +'select them');
+      toast('Highlight the characters to '
+        +(p[1]==='superscript'?'raise':'lower')+' first');
     });
   });
   /* Clear formatting (Ctrl+Space) and the Change case menu, wired from the
@@ -4929,12 +4918,11 @@
       toast('Click in the words to clear first');return;
     }
     var s=pres.slides[cur]; if(!s) return;
-    var to=clearedTo();
     keepTyping(function(){
       fmtApply(function(a){
         clearBoxLook(a,a===s.tprops?'t':a===s.sprops?'s':'');});
     });
-    toast('Formatting cleared \u2014 back to '+to);
+    toast('Formatting cleared');
   }
   /* Only a caret, in a logbook's words or a note's: the line it is in goes
      back to Normal, as in Word; in a table, the cell's words */
@@ -4957,27 +4945,14 @@
     if(!cell&&p.getAttribute('data-st')) lbStyle('');
     return true;
   }
-  /* what "back to" means for the primary, said in the toast */
-  function clearedTo(){
-    var s=pres.slides[cur];
-    if(selAnnot==='t'||selAnnot==='s') return 'the title slide\u2019s look';
-    var a=s&&annotByIdx(s,selAnnot);
-    var d=a&&a.style&&styleDef(a.style);
-    return d?('its style, '+d.label):'Body';
-  }
   function buildCaseRows(){
     var menu=$('#fmt-case-menu'); if(!menu) return;
     menu.innerHTML='';
-    var typing=liveTextEditable(),sel=window.getSelection();
-    var run=!!(typing&&sel&&!sel.isCollapsed);
-    menuHead(menu,run?'the highlighted words':'the whole box');
     CASE_MODES.forEach(function(m){
       var b=document.createElement('button');
       b.type='button';b.className='dbtn vw-opt case-opt';
       b.id='fmt-case-'+m[0];
       b.textContent=m[1];
-      b.title=m[1]+(run?' \u2014 the highlighted words'
-        :' \u2014 every word in the box');
       b.addEventListener('mousedown',function(e){e.preventDefault();});
       b.addEventListener('click',function(e){
         e.stopPropagation();
@@ -4986,8 +4961,7 @@
       menu.appendChild(b);
     });
     var k=document.createElement('div');k.className='case-key';
-    k.textContent='Shift+F3 cycles';
-    k.title='Shift+F3 cycles lowercase, Capitalise Each Word, UPPERCASE';
+    k.textContent='Shift+F3 steps through the cases';
     menu.appendChild(k);
   }
   var opRangeEl=$('#fmt-op');
@@ -5291,8 +5265,8 @@
     if(!idxs.length){
       var held=all.filter(function(i){
         var a=s.annots[i];return a&&lockedAll(a);}).length;
-      if(held) toast(held===1?'That item is fully locked \u2014 unlock it first'
-        :'Those '+held+' items are fully locked \u2014 unlock them first');
+      if(held) toast(held===1?'That object is locked. Unlock it first'
+        :'Those '+held+' objects are locked. Unlock them first');
       return;
     }
     var made=cloneAnnots(idxs,CLONE_OFF,CLONE_OFF,bare);
@@ -5484,9 +5458,8 @@
     var lb=$('#lb-paint');
     if(lb){lb.disabled=b.disabled;lb.classList.toggle('on',on);
       lb.setAttribute('aria-pressed',String(on));}
-    b.title=on
-      ?'Click the object to restyle. Esc stops'
-      :'Copy one object’s look to another';
+    b.title=on?'Click the object to change (Esc to stop)'
+      :'Copy this object’s look to another';
   }
   /* ---- Paint style for words ----
      With words highlighted (or, in a logbook, a caret in a word: 20
@@ -5604,7 +5577,7 @@
     if(nb){toast(nb+' cells '+(which==='cut'?'cut':'copied'));return;}
     if(which==='copy'){
       var nc=copySel();
-      if(nc) toast(nc+' item'+(nc===1?'':'s')+' copied');
+      if(nc) toast(nc+' object'+(nc===1?'':'s')+' copied');
       else if(slideCopy(cur)) slideClipSaid('copied');
       return;
     }
@@ -5618,11 +5591,10 @@
       return;
     }
     if(which==='pastelook'){
-      if(!lookBuf){toast('Copy a look first \u2014 Copy look, beside '
-        +'Paste');return;}
+      if(!lookBuf){toast('Copy a look first');return;}
       var nl=pasteLook();
-      toast(nl?('Look pasted onto '+nl+' object'+(nl===1?'':'s')
-        +' \u2014 Ctrl+Z undoes it'):'Select what should get the look');
+      toast(nl?('Look pasted onto '+nl+' object'+(nl===1?'':'s'))
+        :'Select what should get the look');
       return;
     }
     if(which==='place'){
@@ -5977,7 +5949,7 @@
         histSettle();
         var copied=copySel();
         if(copied){deleteSel(true);
-          toast(copied+' item'+(copied===1?'':'s')+' cut');}
+          toast(copied+' object'+(copied===1?'':'s')+' cut');}
       });
     return n;
   }
@@ -6058,8 +6030,7 @@
       markDirty();renderSlide();
       if(typeof renderFlipPane==='function') renderFlipPane();
       toast(clipBuf.length>1
-        ?(clipBuf.length+' pictures pasted as pages — the flip book '
-          +'has '+fbk.frames.length+' now')
+        ?(clipBuf.length+' pictures added to the flip book')
         :('Pasted as page '+fbk.frames.length+' of the flip book'));
       return clipBuf.length;
     }
@@ -6168,7 +6139,8 @@
       for(var i=first+1;i<s.annots.length;i++) selectAnnot(l,i,true);
     }
     if(linked) toast('Pasted with links');
-    else if(carried) toast('Pasted without links (right-click › Paste with links keeps them)');
+    else if(carried) toast('Pasted without links. Right-click › Paste with links keeps '
+      +'them');
     return clipBuf.length;
   }
   /* whether what was copied holds a link for Paste with links to keep */
@@ -6354,7 +6326,7 @@
       var ch=chartFromRows(a.rows,'bar');
       toastActs(file.name+' is a table on this slide'
         +(n>DROP_ROWS?' (its first '+DROP_ROWS+' of '+n+' rows)':''),
-        ch?[['Make it a chart',function(){
+        ch?[['Make a chart',function(){
           var i=s.annots.indexOf(a); if(i<0) return;
           s.annots[i]={k:'chart',ct:'bar',x:a.x,y:a.y,w:Math.max(a.w,40),
             h:Math.max(a.h,30),cats:ch.cats,series:ch.series};
@@ -6483,9 +6455,7 @@
         picSmallNew(na);   /* File size's switch */
         /* a caller with more to say says it once the picture is in */
         if(said) said();
-        else toast((fname?'“'+fname+'” pasted':'Image pasted')
-          +(payload===fr.result?'':' — shown at '+IMG_VIEW_EDGE+'px, and '
-            +'the full-size original is kept for exports'));
+        else toast(fname?'“'+fname+'” pasted':'Picture pasted');
       };
       img.onerror=function(){toast('That picture could not be read');};
       img.src=fr.result;
@@ -6628,7 +6598,7 @@
     markDirty();
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
-    toast((at?'Text dropped':'Text pasted')+' \u2014 Ctrl+Z undoes it');
+    toast(at?'Text dropped':'Text pasted');
     return true;
   }
   /* Ctrl+Shift+V with nothing in the internal buffer means "paste the
@@ -6863,13 +6833,13 @@
       /* placed from the deck's kept copy (the notebook is not open
          here): right, and it shows -- but say how to make it live */
       var op=cellOpenAct(c);
-      var m=said+', from its saved copy — open “'+cellName(c)+'” and it '
-        +'follows the notebook. Ctrl+Z undoes it';
+      var m=said+', from its saved copy. Open “'+cellName(c)+'” and it '
+        +'follows the notebook';
       if(op) toastActs(m,[op]); else toast(m,7000);
       return true;
     }
     if(!(typeof figPlacedOld==='function'&&figPlacedOld(a)))
-      toast(said+' — it follows the notebook. Ctrl+Z undoes it',5000);
+      toast(said+'. The figure follows the notebook',5000);
     return true;
   }
   /* the two places a paste event is not on the canvas: typing in a box (it
@@ -6896,13 +6866,13 @@
     if(APP.mode!=='app'||away||!/\.ipynb$/i.test(c.path)
        ||/^https?:/i.test(c.path)||typeof APP.openPath!=='function')
       return null;
-    return ['Open its notebook',function(){APP.openPath(c.path);}];
+    return ['Open the notebook',function(){APP.openPath(c.path);}];
   }
   function cellNotHere(c,pictured){
     var away=!!(c.where&&c.where!==cellWhere());
-    var msg=(pictured?'Pasted as a picture — ':'')
+    var msg=(pictured?'Pasted as a picture: ':'')
       +(away?'copied from another Junoview, so it cannot follow its notebook'
-        :('“'+cellName(c)+'” is not open; open it and paste again to keep it updated'))+'.';
+        :('“'+cellName(c)+'” is not open. Open it and paste again to keep it updated'))+'.';
     var op=cellOpenAct(c);
     if(op) toastActs(msg,[op]); else toast(msg,7000);
   }

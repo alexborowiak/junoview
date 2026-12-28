@@ -531,12 +531,6 @@ HOOKS: dict[str, list[tuple[str, str]]] = {k: v if isinstance(v, list)
     "SemDeckLinkable": ("absent", "no selection on a slide to link"),
     "renderPresentationTabs": ("absent", "no deck's tab is open (a reload "
                                          "with one loads the editor at once)"),
-    # the Files pane's list of presentations is the editor's, so opening the
-    # pane asks for the editor (fpSet, jvDeck.then)
-    "pjRender": ("waits", ""),
-    # a presentation's preview beside the pane is the editor's; with no
-    # editor there is none to hide when the pane closes
-    "pjPvHide": ("absent", "a preview only the editor drew"),
     # the file the slides' figures of a key no tab has were placed from;
     # with no editor there are no slides to ask
     "nbFileHint": ("absent", "no slides name a notebook's key"),

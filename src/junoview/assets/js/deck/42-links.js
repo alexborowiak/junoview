@@ -62,9 +62,9 @@
     return LNK_TYPES.filter(function(r){return ks.indexOf(r[0])>=0;})
       .map(function(r){return lnkTypeName(r[0]);}).join(', ');
   }
-  /* the rows of the X and Y groups, moved out of the grid they were built
-     in and set side by side under their names. They are moved, not rebuilt,
-     so each keeps what it was wired to. */
+  /* the rows of the X and Y groups, set side by side under their names at
+     the foot of the grid they were built in, on its columns. They are
+     moved, not rebuilt, so each keeps what it was wired to. */
   function lnkAxesLay(grid,rows){
     var box=document.createElement('div');box.className='cmp-axes';
     Object.keys(LNK_AXES).forEach(function(ax){
@@ -81,7 +81,15 @@
         if(r[3]===ax&&rows[r[0]]) col.appendChild(rows[r[0]]);});
       box.appendChild(col);
     });
-    grid.parentNode.insertBefore(box,grid.nextSibling);
+    grid.appendChild(box);
+  }
+  /* a group's name, over rows it adds something to: Content and Animation
+     say themselves, X and Y have names of their own, and one row alone
+     needs no heading */
+  function lnkGroupHead(grid,group,rows){
+    if(group===LNK_TYPE_GROUPS[0]||rows.length<2||rows[0][3]) return;
+    var h=document.createElement('div');h.className='hd-lab cmp-group-h';
+    h.textContent=group[0];grid.appendChild(h);
   }
   /* (normPres runs while the script is still being read, before the
      vars of this part are set -- so nothing here may lean on one) */
@@ -655,16 +663,18 @@
        (pressed, and a press stops the pick): the Object tab is not kept in
        the strip by a button waiting for a selection. */
     var bare=!lnkPickArm&&!cmpSelIdxs().length,was=b.hidden;
-    [w,b,c].forEach(function(x){if(x&&x.hidden!==bare) x.hidden=bare;});
+    [w,b].forEach(function(x){if(x&&x.hidden!==bare) x.hidden=bare;});
+    /* its caret is about links there are */
+    var noc=bare||!lnkAnyInDeck();
+    if(c&&c.hidden!==noc) c.hidden=noc;
     /* (the tab comes and goes with it: a pick stopped by Esc) */
     if(was!==bare&&typeof syncRibbonGroups==='function') syncRibbonGroups();
     b.classList.toggle('on',!!lnkPickArm);
     b.setAttribute('aria-pressed',lnkPickArm?'true':'false');
     b.title=lnkPickArm
-      ?(lnkPickArm.first==null
-        ?'Click the first object, then the second. Esc stops'
-        :'Click the other object. Esc stops')
-      :'Link the selected objects, or one and the next you click';
+      ?(lnkPickArm.first==null?'Click the first object, then the second'
+        :'Click the other object')+' (Esc to stop)'
+      :'Make two objects change together';
   }
   function lnkPickCancel(quiet){
     if(!lnkPickArm) return;
@@ -771,7 +781,7 @@
       lnkApply(L,F,news);made++;
     });
     if(!made&&!gone.length){
-      toast('Already linked: '+lnkTypesSay(keys)+' \u2014 nothing changed');
+      toast('These objects are already linked: '+lnkTypesSay(keys));
       return;
     }
     markDirty();refresh();
@@ -1029,8 +1039,7 @@
       lb.type='button';lb.className='an-lnkstub';
       lb.textContent='Slide '+slideNo(st.si)
         +(one?'':(', '+st.list.length+' objects'));
-      lb.title=st.list.map(function(q){return lnkShort(q.o.a);}).join(', ')
-        +' \u2014 click to go there';
+      lb.title=st.list.map(function(q){return lnkShort(q.o.a);}).join(', ');
       lb.style.top=(sy/H*100)+'%';
       if(right) lb.style.left=(ex/W*100)+'%';
       else {lb.style.right=((W-ex)/W*100)+'%';lb.classList.add('left');}
@@ -1066,8 +1075,7 @@
     var m=document.createElement('div');
     m.className='sh-menu match-menu cmp-menu lnk-menu';m.id='lnk-menu';
     list.forEach(function(q){
-      lnkActRow(m,'locate',lnkShort(q.o.a),'Go to slide '+slideNo(q.o.si)
-        +' with this object selected',function(){
+      lnkActRow(m,'locate',lnkShort(q.o.a),'Go to this object',function(){
           overlayDrop(m);lnkGoTo(q.o);});
     });
     lnkMenuMount(m,cx,cy);
@@ -1315,30 +1323,36 @@
     $$('.lnk-show',host).forEach(function(o){o.remove();});
     var box=document.createElement('div');box.className='lnk-show';
     function again(){lnkShowRows(host,withSel);}
-    if(withSel) lnkCheckRow(box,lnkColoursOn,'#22c55e','Colour only',
-      'Colour linked objects instead of drawing arrows',
-      function(){lnkColoursSet(!lnkColoursOn);again();});
+    var any=lnkAnyInDeck();
+    if(withSel) menuHead(box,'Show links for');
     if(withSel) lnkCheckRow(box,lnkLinesOn,LNK_LINE,'Selected object',
-      'An arrow for each link on the selected object',function(){
+      'Draw an arrow for each link of the selected object',function(){
         lnkLinesSet(!lnkLinesOn);again();});
     if(withSel) lnkCheckRow(box,lnkGroupOn,'#a78bfa','Connected group',
-      'All objects linked to the selected one, directly or through '
-        +'others',function(){
+      'Also draw the links of the objects at the other end',function(){
         lnkGroupSet(!lnkGroupOn);again();});
     var all=lnkCheckRow(box,lnkAllOn,LNK_LINE,
-      isStarboard()?'Entire board':'Entire slide',
-      'An arrow for every link on this slide, whatever is selected',
+      withSel?(isStarboard()?'Entire board':'Entire slide')
+        :'Show every link line',
+      'Draw every link on this '+(isStarboard()?'board':'slide'),
       function(){lnkAllSet(!lnkAllOn);again();});
     all.id='lnk-show-all';
+    if(withSel){
+      menuLine(box);
+      lnkCheckRow(box,lnkColoursOn,'#22c55e','Colour only',
+        'Colour the linked objects, with no arrows',
+        function(){lnkColoursSet(!lnkColoursOn);again();});
+    }
+    host.appendChild(box);
+    /* the rest is about links there are */
+    if(!any) return;
     var consolidate=lnkActRow(box,'route','Consolidate links',
       'Link every copy straight to the original',
       lnkConsolidateStart);
     consolidate.id='lnk-consolidate';
     menuHead(box,'Show only');
-    var allGrid=document.createElement('div');allGrid.className='cmp-grid';
-    box.appendChild(allGrid);
-    lnkCheckRow(allGrid,!lnkOnly,LNK_LINE,'All types',
-      'Link lines of every type',function(){lnkOnlySet(null);again();});
+    lnkCheckRow(box,!lnkOnly,LNK_LINE,'All types',
+      '',function(){lnkOnlySet(null);again();});
     LNK_TYPE_GROUPS.forEach(function(group){
       var rows=[];
       group[1].forEach(function(k){
@@ -1358,7 +1372,7 @@
       rows.forEach(function(r){
         var key=r[3]||r[0],on=!!lnkOnly&&lnkOnly.indexOf(key)>=0;
         var fr=lnkCheckRow(grid,on,LNK_COL[key],lnkTypeLabel(r),
-          'Show only this type of link line',function(){
+          'Show only this type',function(){
             var now=(lnkOnly||[]).filter(function(k){return k!==key;});
             if(!on) now.push(key);
             lnkOnlySet(now);again();
@@ -1367,7 +1381,6 @@
         });
       box.appendChild(fold);
     });
-    host.appendChild(box);
   }
   /* Replace a same-property chain A -> B -> C with A -> B and A -> C.
      Intermediate objects keep their own link; only the downstream link is
@@ -1412,8 +1425,7 @@
         if(deckEl) deckEl.classList.remove('lnk-consolidating');
         lnkConsolidating=false;lnkRepaint();lnkBarSync();
         toast(changed+' link'+(changed===1?'':'s')
-          +' connected directly to '+(changed===1?'its':'their')+' source. '
-          +'Ctrl+Z undoes it.');
+          +' connected directly to '+(changed===1?'its':'their')+' source');
       },500);
     },800);
   }
@@ -1484,20 +1496,21 @@
      on, `set` turns one on or off. Choosing a row of the X or the Y group
      turns the group's other off, wherever that is written, so every row is
      read back from `now`. */
-  function lnkTypeGrid(m,now,set,objects,anyRelevant){
+  function lnkTypeGrid(m,now,set,objects,anyRelevant,strict){
     var grid=document.createElement('div');grid.className='cmp-grid';
     m.appendChild(grid);
     var axisRows={};
     LNK_TYPE_GROUPS.forEach(function(group){
       var rows=group[1].map(lnkTypeRow).filter(function(r){
         /* Existing broad links remain removable after granular relevance
-           rules make them unavailable for this particular object mix. */
+           rules make them unavailable for this particular object mix;
+           what Match remembers from another kind of object is not one of
+           them (`strict`). */
         return r&&(lnkTypeRelevant(r[0],objects,anyRelevant)
-          ||now().indexOf(r[0])>=0);
+          ||(!strict&&now().indexOf(r[0])>=0));
       });
       if(!rows.length) return;
-      var head=document.createElement('div');head.className='hd-lab cmp-group-h';
-      head.textContent=lnkGroupName(group);grid.appendChild(head);
+      lnkGroupHead(grid,group,rows);
       rows.forEach(function(r){
         /* an edge row sits under its axis's own heading, so it says which
            edge ("Left edges"), not the axis again */
@@ -1553,10 +1566,9 @@
       else lnkDrop(sc2,L2,F2,k);
       changed();
     },[L.a,F.a]);
-    menuHead(m,'this link');
+    menuLine(m);
     lnkActRow(m,'swap','Reverse direction','\u201c'+lnkShort(L.a)
-      +'\u201d is linked to \u201c'+lnkShort(F.a)+'\u201d instead, and takes '
-      +'its '+lnkTypesSay(now()).toLowerCase()+' now',function(){
+      +'\u201d will follow \u201c'+lnkShort(F.a)+'\u201d instead',function(){
         overlayDrop(m);
         var sc2=lnkScan(),L2=lnkFind(sc2,L.a),F2=lnkFind(sc2,F.a);
         if(!L2||!F2) return;
@@ -1570,17 +1582,14 @@
       });
     var nk=now().length;
     lnkActRow(m,'cut','Snip '+(nk===1?'this link':('these '+nk+' links')),
-      'Remove '+(nk===1?'the link':'every link')+' between \u201c'
-      +lnkShort(L.a)+'\u201d and \u201c'+lnkShort(F.a)+'\u201d. Each keeps '
-      +'its current look',function(){
+      'Both objects keep their look',function(){
         overlayDrop(m);
         lnkSnip([{pair:{from:L,to:F},k:null}]);
         if(lnkMenuAfter) lnkMenuAfter();
       });
     [L,F].forEach(function(x){
       if(x.si===cur) return;
-      lnkActRow(m,'locate','Go to slide '+slideNo(x.si),'Go to slide '+slideNo(x.si)
-        +' with \u201c'+lnkShort(x.a)+'\u201d selected',function(){
+      lnkActRow(m,'locate','Go to slide '+slideNo(x.si),'Go to \u201c'+lnkShort(x.a)+'\u201d',function(){
           overlayDrop(m);
           var g=$('#lnk-graph'); if(g) overlayDrop(g);
           lnkGoTo(x);
@@ -1607,10 +1616,8 @@
       refresh();
       if(lnkMenuAfter) lnkMenuAfter();
     },def.items,true);
-    menuHead(m,'this clone');
-    lnkActRow(m,'unlink','Unlink this clone','This clone becomes an '
-      +'ordinary object and keeps its current look; the other clones stay '
-      +'clones',function(){
+    menuLine(m);
+    lnkActRow(m,'unlink','Unlink this clone','Make the clone an ordinary object',function(){
         overlayDrop(m);
         lnkSnip([{clone:c}]);
         if(lnkMenuAfter) lnkMenuAfter();
@@ -1724,7 +1731,7 @@
       var G=lnkGraphOf(sc,r0);
       var hd=document.createElement('div');hd.className='lnk-g-head';
       var tt=document.createElement('div');tt.className='cmp-pop-h';
-      tt.textContent='Link graph \u2014 \u201c'+lnkShort(rootA)+'\u201d';
+      tt.textContent='Links of “'+lnkShort(rootA)+'”';
       hd.appendChild(tt);
       var nl=0;G.links.forEach(function(l){nl+=l.ks?l.ks.length:1;});
       var sub=document.createElement('span');sub.className='lnk-g-sub';
@@ -1790,7 +1797,7 @@
         b.firstChild.textContent='Slide '+slideNo(n.x.si)
           +(n.d===0?', selected':'');
         b.lastChild.textContent=nm;
-        b.title='Go to slide '+slideNo(n.x.si)+' with \u201c'+nm+'\u201d selected';
+        b.title='Go to slide '+slideNo(n.x.si);
         b.addEventListener('click',function(e){
           e.stopPropagation();overlayDrop(m);lnkGoTo(n.x);});
         pane.appendChild(b);
@@ -1814,9 +1821,8 @@
         lg.appendChild(sp2);
       }
       var tip=document.createElement('span');tip.className='lnk-g-tip';
-      tip.textContent='Each arrow points to what the object is linked to. '
-        +'Click a line '
-        +'to change or snip that link; click an object to go to it';
+      tip.textContent='Click a line to change that link, or an object to go '
+        +'to it';
       lg.appendChild(tip);
       m.appendChild(lg);
     }

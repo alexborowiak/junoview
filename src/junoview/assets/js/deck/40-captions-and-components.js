@@ -120,7 +120,7 @@
     var a=s2&&(s2.annots||[])[i];
     if(!a||a.k!=='text') return;
     var t=String(a.text||'');
-    if(t.indexOf('{fig}')>=0){toast('It already has its number');return;}
+    if(t.indexOf('{fig}')>=0){toast('This caption already has a number');return;}
     /* a table's caption says Table */
     var word=capWord(capTargetOf(s2,a))+' {fig}. ';
     a.text=word+t;
@@ -128,7 +128,7 @@
     markDirty();
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s2);paintSel(l);}
-    toast('Numbered — it renumbers itself when slides move');
+    toast('Caption numbered');
   }
   function untieCaption(i){
     var s2=pres.slides[cur];
@@ -266,7 +266,7 @@
     markDirty();
     if(layer){renderAnnots(layer,s2);paintSel(layer);}
     toast(an&&ANCHORS[an]?('Pinned to '+ANCHORS[an][0].toLowerCase())
-      :'No longer pinned \u2014 measured from the top left again');
+      :'No longer pinned');
   }
   /* ---- Components: one definition, many linked instances ----
      A named group that can be placed again and again. Editing the
@@ -476,18 +476,15 @@
      and the two the switches make possible */
   var CMP_PRESETS=[
     ['look','Same look',['text','fill','size','turn'],
-     'Colour, size, type and arrangement follow; each clone keeps its '
-     +'own words and sits wherever you put it'],
+     'Each clone keeps its own words and place'],
     ['style','Same style only',['text','fill'],
-     'Text style, fill and border follow; each clone keeps its own '
-     +'words, size and spot'],
+     'Each clone keeps its own words, size and place'],
     ['place','Same place',['size','place'],
-     'One spot on every slide \u2014 move or resize one and they all '
-     +'go; each keeps its own look'],
+     'Move one clone and they all move'],
     ['both','Same look and place',['text','fill','size','place','turn'],
-     'Look, size and spot follow; each clone keeps its own words'],
+     'Each clone keeps its own words'],
     ['all','Exactly the same',CMP_SWITCHES.map(function(s){return s[0];}),
-     'Everything follows, words too']];
+     'Change one clone and they all change']];
   function cmpPresetKeys(link){
     if(Array.isArray(link)) return link.slice();
     for(var i=0;i<CMP_PRESETS.length;i++)
@@ -873,7 +870,7 @@
           ['br','bottom right']];
         if(m.cmp){
           var lab3=document.createElement('div');lab3.className='mast-lab';
-          lab3.textContent='where it sits';
+          lab3.textContent='position on the slide';
           body.appendChild(lab3);
           var run2=document.createElement('div');run2.className='mast-run';
           POS.forEach(function(q){
@@ -884,11 +881,10 @@
           /* and a second piece, in a spot of its own */
           if(cl.length){
             var lab4=document.createElement('div');lab4.className='mast-lab';
-            lab4.textContent='and a second piece \u2014 a logo and a footer, '
-              +'say';
+            lab4.textContent='and a second piece';
             body.appendChild(lab4);
             var run3=document.createElement('div');run3.className='mast-run';
-            opt(run3,'None',!m.cmp2,'Only the first piece',
+            opt(run3,'None',!m.cmp2,'No second piece',
               function(){delete m.cmp2;delete m.pos2;mastRepaint();render();});
             cl.forEach(function(c){
               opt(run3,c.name,m.cmp2===c.id,c.n+(c.n===1?' thing':' things'),
@@ -914,7 +910,7 @@
           }));
         if((pres.slides[cur]||{}).sec)
           body.appendChild(act('Use on this section',
-          'Every slide in this slide\u2019s section',
+          'Use the slide master on every slide of this section',
           function(){
             var s3=pres.slides[cur]; if(!s3) return;
             var n=0;
@@ -932,8 +928,7 @@
               +(m.name||'Master')+'\u201d');
           }));
         body.appendChild(act('Delete this master',
-          'Slides that use it keep their own content; the master\u2019s '
-            +'background and pieces go',
+          'Take the slide master off every slide',
           function(){
             delete mastStore()[id];
             (pres.slides||[]).forEach(function(q){
@@ -951,12 +946,12 @@
       }
       var nb=document.createElement('button');
       nb.className='dbtn mast-new';nb.type='button';
-      nb.innerHTML=(bic('inherit')||'')+' New master';
+      nb.innerHTML=(bic('plus')||'')+' New master';
       nb.addEventListener('click',function(e){
         e.stopPropagation();
-        askText({title:'New slide master',label:'Call this master',
+        askText({title:'New slide master',label:'Name',
           placeholder:'like \u201cSection divider\u201d or \u201cBranded\u201d',
-          value:'',ok:'Make it',blank:true},function(nm){
+          value:'',ok:'Create',blank:true},function(nm){
         if(nm===null) return;
         var id=nextMastId();
         mastStore()[id]={name:nm.trim()||('Master '+id.slice(1))};
@@ -1178,14 +1173,10 @@
     if(!sw) return;
     var L=cmpLinks(def),on=!L[key];
     L[key]=on;
-    var others=cmpInstances(a.cmp).length-1;
     cmpSetLinks(a.cmp,Object.keys(L).filter(function(k){return L[k];}),
       cur,a.cinst);
-    toast(on
-      ?(sw[1]+' linked \u2014 '+(others>0?('the other '+(others===1
-        ?'clone matches':(others+' clones match'))+' this one now')
-        :'no other clones yet'))
-      :(sw[1]+' unlinked \u2014 each clone keeps its own from now on'));
+    toast(sw[1]+(on?' is now the same in every clone'
+      :' can now differ in each clone'));
   }
   /* the Object tab's switches, pressed for what this set shares */
   function cmpLinkBarSync(a){
@@ -1205,15 +1196,11 @@
         function(k){return L[k];});
       b.setAttribute('aria-pressed',on?'true':'false');
       b.disabled=off;
-      b.title=(off&&r[0]==='content')
-        ?'Linked objects each keep their own content'
-        :off?('Crop: this set has no picture or figure to crop')
-        :(r[0]==='size')?'Width, height: which the clones share'
-        :(r[0]==='place')?'Which edge or centre the clones line up on'
-        :(r[1]+(on?' is linked: ':' is not linked: ')+r[3].charAt(0)
-          .toLowerCase()+r[3].slice(1)+(on
-          ?'. Click to let each clone keep its own.'
-          :'. Click to share it with every clone.'));
+      b.title=(off&&r[0]==='content')?'Linked objects keep their own content'
+        :off?'There is no picture to crop'
+        :r[0]==='size'?'Choose whether the clones share width, height or both'
+        :r[0]==='place'?'Choose which edges or centres line up'
+        :on?'Let this differ in each clone':'Make this the same in every clone';
     });
     /* folded, the button says what is linked (data-say): the ribbon's own
        readout takes one pressed button per control */
@@ -1277,11 +1264,6 @@
       :k==='all'?'copy':'group';
   }
   /* a bundle's switches, named: "Linked: Text style, Size." */
-  function cmpPresetSays(keys){
-    return 'Linked: '+CMP_SWITCHES.filter(function(r){
-      return keys.indexOf(r[0])>=0;}).map(function(r){return r[1];})
-      .join(', ')+'.';
-  }
   /* ---- One click clones it ----
      Add a clone is a split button. The button turns the selection into a
      set if it is not one yet, named for what it is, and puts a clone where
@@ -1322,7 +1304,7 @@
     ['boxFill','Background or fill',
      'The background of a text box or the fill of a shape'],
     ['bgOpacity','Background opacity',
-     'How see-through the background is without fading the words'],
+     'How see-through the background is'],
     ['border', 'Border or line',
      'The border colour and weight, or a line\u2019s style and ends'],
     ['opacity','Object opacity',   'How see-through the whole object is'],
@@ -1448,13 +1430,15 @@
   /* Where a copy can go. Every row but `here` puts one on each chosen slide
      that has none yet, in the same spot as the copy being added from. */
   var CMP_WHERE={
-    here:['On this slide, beside it','A second one here, in the room next to it'],
-    next:['On the next slide','One on the next slide, in the same spot'],
-    after:['On every slide after this one','One on each later slide that has none, same spot'],
-    before:['On every slide before this one','One on each earlier slide that has none, same spot'],
-    section:['On every slide in this section','One on each slide in this section that has none, same spot'],
-    every:['On every slide','One on every slide that has none, same spot'],
-    list:['On the slides you list\u2026','Slides such as 2-5, 8, 11 that have none, same spot']};
+    here:['On this slide, beside it','Put the clone next to this object'],
+    next:['On the next slide','Put the clone in the same place'],
+    after:['On every slide after this one','In the same place, on slides without a clone'],
+    before:['On every slide before this one','In the same place, on slides '
+      +'without a clone'],
+    section:['On every slide in this section','In the same place, on slides '
+      +'without a clone'],
+    every:['On every slide','In the same place, on slides without a clone'],
+    list:['On the slides you list\u2026','Type the slides, such as 2-5, 8']};
   /* the slides of this slide's section: the run of slides that share its
      section, as the strip shows them (sectionRuns) */
   function cmpSectionSlides(si){
@@ -1507,12 +1491,12 @@
   /* why nothing was added, for each place */
   function cmpWhereNone(where){
     if(where==='next') return cur+1>=(pres.slides||[]).length
-      ?'This is the last slide':'The next slide has one already';
-    return {every:'Every slide has one already',
-      after:'Every slide after this one has one already',
-      before:'Every slide before this one has one already',
-      section:'Every slide in this section has one already',
-      list:'Every slide you listed has one already'}[where]||'Nothing added';
+      ?'This is the last slide':'The next slide has a clone already';
+    return {every:'Every slide has a clone already',
+      after:'Every slide after this slide has a clone already',
+      before:'Every slide before this slide has a clone already',
+      section:'Every slide in this section has a clone already',
+      list:'Every slide you listed has a clone already'}[where]||'Nothing added';
   }
   /* the button, or a row of its caret's menu: where is a key of
      CMP_WHERE, and a row's choice is remembered for the button -- the
@@ -1533,7 +1517,8 @@
       var idxs=cmpSelIdxs();
       if(!idxs.length){toast('Select something first');return;}
       if(idxs.some(function(i){return s.annots[i].cmp;})){
-        toast('Part of the selection is already a clone or linked; select it alone or unlink it');
+        toast('Part of the selection is already a clone. Select it alone, or '
+          +'unlink it');
         return;
       }
       /* rows picked in the grid are stored as a set stores them: Width and
@@ -1564,7 +1549,7 @@
     var L=cmpLast(),n=slideCount();   /* as the strip numbers them */
     askText({title:'Add a clone to these slides',value:L.list||'',
       label:'Slide numbers',ok:'Add clones',
-      note:'Such as 2-5, 8, 11. Slides with one already are skipped.'},function(txt){
+      note:'Such as 2-5, 8, 11. Slides with a clone already are skipped.'},function(txt){
       if(txt===null) return;
       var p=cmpParseSlides(txt,n);
       if(p.bad.length||!p.idx.length){
@@ -1631,13 +1616,13 @@
       var b=document.createElement('button');
       b.type='button';b.className='dbtn cmp-quick-b';
       b.innerHTML=bic(cmpPresetIcon(p[0]))+' <span>'+esc(p[1])+'</span>';
-      b.title=p[3]+'. '+cmpPresetSays(p[2]);
+      b.title=p[3];
       b.addEventListener('click',function(e){
         e.stopPropagation();
         if(def){
           var k=cmpSetLinks(a.cmp,p[0],cur,a.cinst);
-          toast(p[1]+' \u2014 '+(k?(k+' other clone'+(k===1?'':'s')
-            +' updated'):'no other clones changed'));
+          toast(k?p[1]+': '+k+' other clone'+(k===1?'':'s')+' updated'
+            :p[1]+': nothing to update');
           refresh();
         } else {
           draft=relevant(cmpTypesOf({links:p[2]}));
@@ -1676,19 +1661,22 @@
       :(pres.slides||[]).map(function(_,si){return si;}).filter(
         function(si){return si!==cur;});
     var secId=(s.sec)||'';
-    var whereRows={};
+    var whereRows={},every=cmpWhereSlides(free,'every','').length;
     Object.keys(CMP_WHERE).forEach(function(w){
       /* a slide in no section has no section to fill */
       if(w==='section'&&!secId) return;
       var go=w==='here'||w==='list'?-1:cmpWhereSlides(free,w,'').length;
+      /* nor is a place offered where there is nothing left to add, or
+         where it would be the same slides as "every slide" */
+      if(!go||(go===every&&(w==='after'||w==='before'))) return;
       var txt=w==='section'
         ?('On every slide in \u201c'+secName(secId)+'\u201d')
         :CMP_WHERE[w][0];
-      if(go>=0) txt+=' \u2014 '+go+' to go';
-      var b=row(where,txt,CMP_WHERE[w][1]+'. Clone will then do this',function(){
+      var b=row(where,txt,CMP_WHERE[w][1],function(){
           if(w==='list') cmpAskSlides(); else cmpCloneNow(w);
-        },'plus',L.where===w?'last':'');
-      b.disabled=go===0;
+        },'plus');
+      if(go>1) b.insertAdjacentHTML('beforeend',
+        '<span class="fh-n">'+go+' slides</span>');
       whereRows[w]=b;
     });
     /* clones that share one spot cannot have a second on this slide */
@@ -1697,14 +1685,13 @@
       var on=def?cmpHasPlace(cmpStore()[a.cmp]||def)
         :(keys.indexOf('x')>=0&&keys.indexOf('y')>=0);
       whereRows.here.disabled=on;
-      whereRows.here.title=on
-        ?'These clones share one spot, so a second would sit on top'
-        :CMP_WHERE.here[1]+'. Clone will then do this';
+      whereRows.here.title=on?'This slide already has a clone in this place'
+        :CMP_WHERE.here[1];
     }
     if(def){
-      menuHead(where,'this set');
+      menuLine(where);
       row(where,'Rename \u201c'+(def.name||'Clones')+'\u201d\u2026',
-        'The name shown in the Clone list',
+        '',
         function(){
           askText({title:'Rename this set of clones',value:def.name||'',
             ok:'Rename'},function(nm){
@@ -1769,8 +1756,8 @@
       var off=!keys.length&&!some.length;
       go.innerHTML=bic(off?'unlink':'link')+' '
         +(off?'Remove links':'Update links');
-      go.title=off?'Unlink the selected objects; their looks stay'
-        :'Link what is ticked; unlink what is not';
+      go.title=off?'Unlink the selected objects'
+        :'Link what is ticked';
     }
     function opt(cls,on,lead,txt,sub,tip,fn){
       var b=document.createElement('button');
@@ -1799,8 +1786,7 @@
         ||some.indexOf(r[0])>=0);
      });
      if(!rs.length) return;
-     var gh=document.createElement('div');gh.className='hd-lab cmp-group-h';
-     gh.textContent=lnkGroupName(group);grid.appendChild(gh);
+     lnkGroupHead(grid,group,rs);
      rs.forEach(function(r){
       var b=opt('cmp-chk',keys.indexOf(r[0])>=0,
         r[3]?arIc(LNK_AXIS_IC[r[0]]):lnkSwatch(LNK_COL[r[0]]),
@@ -1828,8 +1814,7 @@
       if(some.indexOf(r[0])>=0){
         b.classList.add('part');
         b.setAttribute('aria-checked','mixed');
-        b.title=r[2]+'. Only some of the selected objects are linked in '
-          +lnkTypeName(r[0])+': click to link all of the selected objects';
+        b.title='Only some of these objects are linked this way. Click to link them all';
       }
      });
     });
@@ -1842,9 +1827,7 @@
       var a=s.annots[o[3]];
       var b=opt('cmp-radio',from===o[0],bic(o[2]),o[1],
         a?String(annotLabel(a)).slice(0,30):'',
-        'The other selected objects match the object you selected '
-          +(o[0]==='last'?'last':'first')+(a?(': \u201c'+annotLabel(a)+'\u201d')
-          :''),
+        a?'The others match “'+annotLabel(a)+'”':'',
         function(){
           from=o[0];
           rows.forEach(function(x){
@@ -1855,7 +1838,7 @@
       b.setAttribute('role','radio');
       rows.push(b);
     });
-    go.className='dbtn vw-opt cmp-go';go.type='button';
+    go.className='dbtn cmp-go';go.type='button';
     go.innerHTML=bic('link')+' Link';
     go.title='Link the selected objects';
     goSync();
@@ -1894,6 +1877,12 @@
     return cmpSelIdxs().map(function(i){return s&&s.annots[i];})
       .filter(Boolean);
   }
+  /* something is selected that is not the source itself */
+  function cmpPaneOther(active){
+    var a=cmpSelInst();
+    if(a) return a.cmp!==cmpPaneSource.id;
+    return !!cmpPaneObjects().length;
+  }
   function cmpPaneDraftKeys(objects){
     if(!cmpPaneDraft) cmpPaneDraft=CMP_COPY_DEFAULT.filter(function(k){
       return lnkTypeRelevant(k,objects,true);});
@@ -1906,7 +1895,7 @@
     if(a){cmpPaneSource={id:a.cmp,si:cur,inst:a.cinst};
       cmpPaneTab='create';renderLinkPane();return;}
     var idxs=cmpSelIdxs();
-    if(!s||!idxs.length){toast('Select the object or objects to link first');return;}
+    if(!s||!idxs.length){toast('Select something on the slide first');return;}
     if(idxs.some(function(i){return s.annots[i].cmp;})){
       toast('Select one existing clone, or ordinary objects');return;
     }
@@ -1916,14 +1905,15 @@
     if(!id){toast('Nothing selected can be copied');return;}
     cmpPaneSource={id:id,si:cur,inst:s.annots[idxs[0]].cinst};
     markDirty();refresh();renderLinkPane();
-    toast('Source kept. Go to any slide and press Clone');
+    toast('Go to any slide and press Add a clone');
   }
   function cmpPaneAdd(){
     var active=cmpPaneActive();
     if(!active){toast('Choose a source first');renderLinkPane();return;}
     var gs=cmpInstances(cmpPaneSource.id);
     if(cmpHasPlace(active.def)&&gs.some(function(g){return g.si===cur;})){
-      toast('These copies share one position; untick Left and Top to add another here');return;
+      toast('The clones share one position. Untick Left and Top to add a clone '
+        +'here');return;
     }
     var bb=cmpInstBox(cmpPaneSource.si,cmpPaneSource.id,cmpPaneSource.inst);
     var at=!bb?{x:50,y:50}
@@ -1984,23 +1974,25 @@
     body.innerHTML='';
     if(cmpPaneTab==='copies'){cmpPaneCopies(body);return;}
     var active=cmpPaneActive(),objects=active?(active.def.items||[]):cmpPaneObjects();
-    var intro=document.createElement('div');intro.className='lp-intro';
-    intro.textContent=active
-      ?'The source stays while you change slides. Add copies anywhere.'
-      :'Select objects, choose what stays linked, then keep them as the source.';
-    body.appendChild(intro);
     if(active){
       var source=document.createElement('div');source.className='lp-source';
       source.innerHTML='<strong>'+esc(active.def.name||'Clones')
-        +'</strong><span>Source: slide '+slideNo(cmpPaneSource.si)+'</span>';
+        +'</strong><span>On slide '+slideNo(cmpPaneSource.si)+'</span>';
       body.appendChild(source);
       cmpPaneButton(body,'Add a clone to slide '+slideNo(cur),'plus',cmpPaneAdd);
-      cmpPaneButton(body,'Use current selection instead','target',
-        cmpPaneUseSelection,'lp-secondary');
-    } else cmpPaneButton(body,'Use selection as source','target',cmpPaneUseSelection);
+      /* only with something else selected to clone in its place */
+      if(cmpPaneOther(active)) cmpPaneButton(body,'Clone the selection instead',
+        'target',cmpPaneUseSelection,'lp-secondary');
+    } else if(objects.length)
+      cmpPaneButton(body,'Make clones of this','target',cmpPaneUseSelection);
+    else {
+      var intro=document.createElement('div');intro.className='lp-intro';
+      intro.textContent='Select something on the slide to make clones of it.';
+      body.appendChild(intro);
+    }
     if(objects.length){
       var h=document.createElement('div');h.className='lp-head';
-      h.textContent='Properties that stay linked';body.appendChild(h);
+      h.textContent='What the clones share';body.appendChild(h);
       if(active){
         function now(){return cmpTypesOf(cmpStore()[cmpPaneSource.id]||active.def);}
         lnkTypeGrid(body,now,function(k,on){
@@ -2137,7 +2129,7 @@
       c.style.top=(low-lr.top)/lr.height*100+'%';
     }
   }
-  /* go to one clone or linked object, selected (Its clones, Object info) */
+  /* go to one clone or linked object, selected (Clones, Object info) */
   function cmpGoTo(g){
     cur=g.si;
     selSet=g.idxs.slice();
@@ -2168,8 +2160,7 @@
     if(objs) said.push(objs+' clone'+(objs===1?'':'s')+' made an ordinary '
       +'object'+(objs===1?'':'s'));
     if(n) said.push(n+' link'+(n===1?'':'s')+' removed');
-    toast('Unlinked: '+said.join(', ')+'. Each object keeps its current '
-      +'look');
+    toast(said.join(', ')+'. Each object keeps its look');
     if(typeof showFmt==='function') showFmt();
   }
   function cmpPlaceOne(a,it,ox,oy,W,H){
@@ -2222,12 +2213,13 @@
     var lk=$('#fmt-cmp-link');
     if(lk) lk.addEventListener('click',function(e){
       e.stopPropagation();lnkPickStart(lk);});
-    /* the caret, and its rows close it as they act */
+    /* the caret; a row that does something closes it, a tick does not */
     var lw=wireMenuToggle('fmt-cmp-linkwrap','fmt-cmp-link-caret',
       'fmt-cmp-link-menu');
     if(lw) lw.menu.addEventListener('click',function(e){
       var b=e.target.closest&&e.target.closest('button');
-      if(b&&!b.disabled) overlayHide(lw.menu);
+      if(b&&!b.disabled&&!b.classList.contains('cmp-chk'))
+        overlayHide(lw.menu);
     },true);
     /* everything about the selected object, in one pop-up */
     var oi=$('#fmt-info');
@@ -2255,9 +2247,6 @@
     var pk=$('#et-clone');
     if(pk) pk.addEventListener('click',function(e){
       e.stopPropagation();cmpPickMenu(pk);});
-    var lpClose=$('#linkpane-close');
-    if(lpClose) lpClose.addEventListener('click',function(){
-      paneHide('linkpane');});
     $$('.linkpane-tab',deckEl).forEach(function(b){
       b.addEventListener('click',function(){
         cmpPaneTab=b.dataset.linktab||'create';renderLinkPane();});});
@@ -2273,11 +2262,9 @@
     var n=cmpList().length;
     b.disabled=!n;
     b.title=n
-      ?('Put a clone of one of this '+(kindWord(presKind(pres))||'presentation')
-        +'\u2019s '+n+' clone set'
-        +(n===1?'':'s')+' on this slide')
-      :('Make a clone first: select an object, then press Object › '
-        +'Clone');
+      ?'Add a clone of something in this '
+        +(kindWord(presKind(pres))||'presentation')
+      :'Make a clone first, with Clone on the Object tab';
   }
   function cmpPickMenu(btn){
     var old=$('#cmp-pick-menu'); if(old){overlayDrop(old);return;}
@@ -2304,7 +2291,7 @@
          refuses it for the same reason) */
       if(here&&cmpHasPlace(def)){
         b.disabled=true;
-        b.title='This slide has one; clones of this set share one spot';
+        b.title='This slide already has a clone';
       }
       b.addEventListener('click',function(e){
         e.stopPropagation();overlayDrop(m);
@@ -2325,7 +2312,7 @@
     /* each row says "Slide N" and what the clone there is, and marks the
        one currently shown */
     menuHead(m,(def.loose?'Linked objects':('\u201c'+(def.name
-      ||'this component')+'\u201d'))+' \u2014 '+list.length
+      ||'this component')+'”'))+', '+list.length
       +(def.loose?' objects':(' clone'+(list.length===1?'':'s'))));
     if(!list.length) menuHead(m,'nothing is using it yet');
     list.forEach(function(g){
@@ -2340,11 +2327,11 @@
       b.appendChild(t);
       if(g.si===cur&&(selSet.indexOf(g.idxs[0])>=0
          ||selAnnot===g.idxs[0])) b.classList.add('here');
-      b.title='Go to slide '+slideNo(g.si)+' with this instance selected';
+      b.title='Go to slide '+slideNo(g.si);
       b.addEventListener('click',function(e){
         e.stopPropagation();m.remove();
         cmpGoTo(g);
-        toast('Slide '+slideNo(g.si)+' — this instance is selected');
+        toast('The clone on slide '+slideNo(g.si)+' is selected');
       });
       m.appendChild(b);
     });
@@ -2546,10 +2533,7 @@
       return out.filter(function(e){return e.arr;});
     }
     function sync(){
-      var n=chosen().length,c=$('#ar-count');
-      if(c) c.textContent=n?(n+' slide'+(n===1?'':'s')+' will be re-laid '
-        +'out'):'No slides ticked';
-      var ok=$('#ar-ok');
+      var n=chosen().length,ok=$('#ar-ok');
       if(ok){ok.disabled=!n;
         /* the ribbon's verb: a layout is applied to slides */
         ok.textContent=n?('Apply to '+n+' slide'+(n===1?'':'s')):'Apply';}
@@ -2558,14 +2542,19 @@
        slide-shaped thing, and an arrangement is a slide, so this is free
        and cannot drift from what the canvas would render. */
     function arrThumb(arr){
-      return miniDiagram({layout:'blank',panes:[],annots:arr.annots||[]});
+      return miniAt(52,{layout:'blank',panes:[],annots:arr.annots||[]});
     }
     function buildLib(){
       var host=$('#ar-lib'); if(!host) return;
       host.innerHTML='';
       var list=arrList();
+      /* with none saved there is nothing to apply: the dialog is the one
+         button that saves one */
+      dlg.classList.toggle('ar-bare',!list.length);
+      $('#ar-export').hidden=!libAny();
       if(!list.length){
-        host.innerHTML='<div class="selpane-empty">None saved yet.</div>';
+        host.innerHTML='<div class="selpane-empty">Save how this slide is '
+          +'laid out, to use it on others.</div>';
         return;
       }
       list.forEach(function(a){
@@ -2576,7 +2565,8 @@
         var mid=document.createElement('div');mid.className='ar-mid';
         var nm=document.createElement('input');
         nm.className='ar-name';nm.type='text';nm.value=a.label||'';
-        nm.title='What to call this arrangement';
+        nm.title='Rename this layout';
+        nm.setAttribute('aria-label','Name');
         nm.addEventListener('keydown',keysHeld);
         nm.addEventListener('blur',function(){
           var v=nm.value.trim(); if(!v||v===a.label) return;
@@ -2587,33 +2577,32 @@
         mid.appendChild(nm);
         var sub=document.createElement('div');
         sub.className='ar-sub';
-        sub.textContent=(a.annots||[]).length+' item'
+        sub.textContent=(a.annots||[]).length+' object'
           +((a.annots||[]).length===1?'':'s')
           +(a.page==='poster'?', poster':'');
         mid.appendChild(sub);
         row.appendChild(mid);
         var ctr=document.createElement('span');ctr.className='fp-ctr';
-        [['⤓',function(){
+        [['tick','Use here',function(){
             /* apply it to the slide you are on, right now — the shortest
                path from "that one" to "do it" */
             var n=arrApply(a,cur);
-            if(!n){toast('Nothing on this slide matches that '
-              +'arrangement');return;}
+            if(!n){toast('Nothing on this slide matches that layout');return;}
             markDirty();refresh();buildSug();
-            toast(n+' item'+(n===1?'':'s')+' re-laid out on this slide');
-          },'Use it on this slide now'],
-         [bic('exit'),function(){
+            toast('“'+a.label+'” used on this slide');
+          },'Lay this slide out this way'],
+         ['trash','Delete',function(){
             arrSave(arrList().filter(function(x){return x.id!==a.id;}));
             Object.keys(pickFor).forEach(function(k){
               if(pickFor[k]===a.id) delete pickFor[k];});
             buildLib();buildSug();sync();
-          },'Forget this arrangement']]
+          },'']]
           .forEach(function(pr){
             var b=document.createElement('button');
-            b.className='film-mini';b.innerHTML=pr[0];b.title=pr[2];
-            b.setAttribute('aria-label',pr[2]);
+            b.type='button';b.className='dbtn aa-b';
+            b.innerHTML=bic(pr[0])+' '+pr[1];b.title=pr[3];
             b.addEventListener('click',function(ev){
-              ev.stopPropagation();pr[1]();});
+              ev.stopPropagation();pr[2]();});
             ctr.appendChild(b);
           });
         row.appendChild(ctr);
@@ -2624,11 +2613,7 @@
       var host=$('#ar-sug'); if(!host) return;
       host.innerHTML='';
       var list=arrList();
-      if(!list.length){
-        host.innerHTML='<div class="selpane-empty">Save a layout first.'
-          +'</div>';
-        return;
-      }
+      if(!list.length) return;
       (pres.slides||[]).forEach(function(sl,i){
         var row=document.createElement('label');
         row.className='find-ck ar-srow';
@@ -2639,7 +2624,7 @@
            checkbox that looks broken */
         ck.addEventListener('change',function(){
           if(!ck.checked) pickFor[i]=''; else {
-            var b=arrBest(sl); pickFor[i]=b?b.arr.id:'';
+            var b=arrBest(sl); pickFor[i]=(b?b.arr:list[0]).id;
           }
           buildSug();sync();});
         row.appendChild(ck);
@@ -2649,31 +2634,31 @@
         var t=document.createElement('span');
         t.className='ar-st';t.textContent=slideTitle(sl);
         row.appendChild(t);
-        /* Which arrangement, changeable per slide: the suggestion is a
-           starting point, not a verdict */
+        host.appendChild(row);
+        /* Which layout a ticked slide takes: the one suggested, or another */
+        if(!pickFor[i]) return;
         var sel=document.createElement('select');
         sel.className='ar-ssel';
-        var o0=document.createElement('option');
-        o0.value='';o0.textContent='leave it';
-        sel.appendChild(o0);
+        sel.setAttribute('aria-label','Layout for slide '+slideNo(i));
         list.forEach(function(a){
           var o=document.createElement('option');
           o.value=a.id;
-          o.textContent=a.label+', '
-            +Math.round(arrScore(a,sl)*100)+'%';
+          o.textContent=a.label;
           sel.appendChild(o);
         });
-        sel.value=pickFor[i]||'';
+        sel.value=pickFor[i];
         sel.addEventListener('click',function(e){e.stopPropagation();});
         sel.addEventListener('change',function(){
           pickFor[i]=sel.value;buildSug();sync();});
         row.appendChild(sel);
-        host.appendChild(row);
       });
     }
     function seed(){
       pickFor={};
       (pres.slides||[]).forEach(function(sl,i){
+        /* the slide on screen has Use here; it is often the very slide a
+           layout was saved from */
+        if(i===cur) return;
         var b=arrBest(sl);
         /* only a confident match is ticked for you. A half-fitting
            arrangement offered as a default is how an automatic tool
@@ -2704,7 +2689,7 @@
       var sl=pres.slides[cur];
       if(!sl||!(sl.annots||[]).length){
         toast('Lay something out on this slide first');return;}
-      askText({title:'Save this slide\u2019s layout',label:'Call this layout',
+      askText({title:'Save this slide\u2019s layout',label:'Name',
         value:slideTitle(sl).slice(0,30)||'Layout',ok:'Save',
         note:'Kept in this browser, for every presentation you open here'},
       function(nm){
@@ -2717,7 +2702,7 @@
          not contain this yet — and on the first save that library was
          empty, so nothing was suggested at all */
       seed();buildLib();buildSug();sync();
-      toast('“'+nm+'” saved — offered on every presentation you open here');
+      toast('“'+nm+'” saved');
       });
     });
     $('#ar-all').addEventListener('click',function(){
@@ -2733,9 +2718,8 @@
       close();
       if(!moved){toast('Nothing on those slides matched');return;}
       markDirty();refresh();
-      toast(moved+' item'+(moved===1?'':'s')+' re-laid out across '
-        +list.length+' slide'+(list.length===1?'':'s')
-        +'. Ctrl+Z undoes the lot.');
+      toast('Layout used on '+list.length+' slide'
+        +(list.length===1?'':'s'));
     });
     window.SemDeckArrange=open;
   })();
@@ -2788,7 +2772,7 @@
       if(t.mine){
         var x=document.createElement('span');
         x.className='ss-del';x.innerHTML=bic('exit');
-        x.title='Forget this set';
+        x.title='Delete this set';
         x.addEventListener('click',function(e){
           e.stopPropagation();
           saveMyStyleSets(myStyleSets().filter(function(m){
@@ -2804,10 +2788,11 @@
         markDirty();refresh();build();
         if(onClose) onClose();   /* the screen underneath follows */
         var msg='“'+t.label+'” applied';
-        if(r&&r.named) msg+=' — '+r.named+' box'+(r.named===1?'':'es')
-          +' were named from their size first';
-        else if(r&&!r.styled) msg+=' — but no box here has a named style, so nothing moved. Tick the box below to name them.';
-        toast(msg+(r&&r.styled?'. Ctrl+Z undoes it.':''));
+        if(r&&r.named) msg+=', and '+r.named+' box'+(r.named===1?'':'es')
+          +' given a style from the size';
+        else if(r&&!r.styled) msg+='. No text box here has a style yet, so '
+          +'nothing changed. Tick the box at the bottom to change them too';
+        toast(msg);
       });
       return c;
     }
@@ -2862,7 +2847,7 @@
       if(t.mine){
         var x=document.createElement('span');
         x.className='ss-del';x.innerHTML=bic('exit');
-        x.title='Forget this theme';
+        x.title='Delete this theme';
         x.addEventListener('click',function(e){
           e.stopPropagation();
           saveMyColourThemes(myColourThemes().filter(function(m){
@@ -2872,21 +2857,20 @@
         c.appendChild(x);
       }
       c.addEventListener('click',function(){
-        var n=applyColourTheme(t.id);
+        applyColourTheme(t.id);
         var kept=!themeTakesPage();   /* whether the deck's own page colour is kept */
         markDirty();refresh();build();
         if(onClose) onClose();   /* the screen underneath follows */
-        toast('\u201c'+t.label+'\u201d colours applied'
-          +(n?' \u2014 '+n+' box'+(n===1?'':'es')+' recoloured':'')
-          /* a sentence of its own when the page kept its colour */
-          +(kept?'.':'')
-          +(kept?(' The slide background stayed as it was'
-            +(themeReadsOnPage()?'.':' — these colours suit another background, so some text is hard to read. Tick “Change the background too” and pick the theme again.')):''),
-          kept?9000:6000);
+        toast('“'+t.label+'” colours applied'
+          +(kept&&!themeReadsOnPage()?'. Some text is hard to read on this '
+            +'background. Tick “Change the background too” and pick the '
+            +'theme again':''),kept?9000:4000);
       });
       return c;
     }
     function build(){
+      var sx=$('#ss-export');
+      if(sx) sx.hidden=!libAny();
       var g=$('#ss-grid'); if(!g) return;
       g.innerHTML='';
       STYLE_SETS.forEach(function(t){g.appendChild(card(t));});
@@ -2903,15 +2887,12 @@
         myColourThemes().forEach(function(t){
           var m=deep(t);m.mine=1;cg.appendChild(themeCard(m));});
       }
-      var w=$('#ss-what'),n=unstyledCount();
-      /* the count, or nothing; the tick box under it says what happens to
-         them */
-      if(w){
-        w.textContent=n?(n+' text box'+(n===1?' has':'es have')
-          +' no style yet.'):'';
-        w.hidden=!n;
-      }
-      var aw=$('#ss-autowrap'); if(aw) aw.hidden=!n;
+      /* what a set cannot reach on its own: boxes with no style to restyle */
+      var n=unstyledCount(),say=$('#ss-autosay'),aw=$('#ss-autowrap');
+      if(say) say.textContent=n===1
+        ?'Also change the text box with no style'
+        :'Also change the '+n+' text boxes with no style';
+      if(aw) aw.hidden=!n;
     }
     /* Bring the card just saved into view and light it briefly. The user's
        own sets go last in a band that scrolls, so a new one would land
@@ -2937,7 +2918,6 @@
       if(cb) cb();
     }
     $('#ss-close').addEventListener('click',close);
-    $('#ss-cancel').addEventListener('click',close);
     /* the tick box repaints the cards on the page they would get */
     var bgck=$('#ss-bg');
     if(bgck) bgck.addEventListener('change',function(){
@@ -2949,9 +2929,8 @@
     });
     $('#ss-save').addEventListener('click',function(e){
       e.stopPropagation();
-      askText({title:'Save this '+(kindWord(presKind(pres))||'presentation')
-        +'\u2019s type as a style set',
-        label:'Call this style set',value:'My set',ok:'Save',
+      askText({title:'Save these fonts and sizes as a set',
+        label:'Name',value:'My set',ok:'Save',
         note:'Kept in this browser, for every presentation you open here'},
       function(nm){
       if(nm==null) return;
@@ -2991,9 +2970,8 @@
     var cs=$('#ss-csave');
     if(cs) cs.addEventListener('click',function(e){
       e.stopPropagation();
-      askText({title:'Save this '+(kindWord(presKind(pres))||'presentation')
-        +'\u2019s colours as a theme',
-        label:'Call this colour theme',value:'My colours',ok:'Save',
+      askText({title:'Save these colours as a theme',
+        label:'Name',value:'My colours',ok:'Save',
         note:'Kept in this browser, for every presentation you open here'},
       function(nm){
       if(nm==null) return;
@@ -3029,21 +3007,15 @@
       (pres.slides||[]).forEach(function(s,i){if(has(s)) out.push(i);});
       return out;
     }
-    function words(){
-      var n=idxs().length;
-      return n?(n+' slide'+(n===1?'':'s')+' will be re-laid out')
-        :'No slides chosen';
-    }
     function sync(){
-      var c=$('#ms-count'); if(c) c.textContent=words();
       var ok=$('#ms-ok'),n=idxs().length;
       if(ok){ok.disabled=!n;
         ok.textContent=n?('Copy to '+n+' slide'+(n===1?'':'s')):'Copy';}
     }
     function build(){
       var w=$('#ms-what');
-      if(w) w.innerHTML='Takes the layout of '
-        +'<span class="aa-chip">slide '+slideNo(cur)+'</span>.';
+      if(w) w.textContent='Copies the layout of slide '+slideNo(cur)
+        +' to the slides you tick.';
       var host=$('#ms-scope'); if(!host) return;
       host.innerHTML='';
       sectionRuns().forEach(function(r){
@@ -3073,13 +3045,12 @@
         }
         var grid=document.createElement('div');grid.className='aa-grid';
         for(var k=r.at;k<r.at+r.n;k++)(function(i2){
-          var sl=pres.slides[i2]; if(!sl) return;
+          /* the model cannot also be a destination */
+          var sl=pres.slides[i2]; if(!sl||i2===cur) return;
           var lab=document.createElement('label');
-          lab.className='find-ck'+(i2===cur?' aa-no':'');
+          lab.className='find-ck';
           var ck=document.createElement('input');ck.type='checkbox';
           ck.checked=has(sl);
-          /* the model cannot also be a destination */
-          ck.disabled=(i2===cur);
           ck.addEventListener('change',function(){
             if(ck.checked) msOn.set(sl,1); else msOn['delete'](sl);
             sync();});
@@ -3089,8 +3060,7 @@
           lab.appendChild(n2);
           var t=document.createElement('span');
           t.className='aa-slide-t';
-          t.textContent=(i2===cur)?(slideTitle(sl)+' (the model)')
-            :slideTitle(sl);
+          t.textContent=slideTitle(sl);
           lab.appendChild(t);
           lab.title=t.textContent;
           grid.appendChild(lab);
@@ -3114,11 +3084,10 @@
       });
       close();
       if(!moved){toast('Nothing on those slides matched');return;}
-      var msg=moved+' item'+(moved===1?'':'s')+' re-laid out across '
-        +list.length+' slide'+(list.length===1?'':'s');
-      if(none) msg+=' — '+none+' had nothing in common with this one';
+      var did=list.length-none;
       markDirty();refresh();
-      toast(msg+'. Ctrl+Z undoes the lot.');
+      toast('Layout copied to '+did+' slide'+(did===1?'':'s')
+        +(none?'. '+none+' had nothing to match':''));
     });
     $('#ms-cancel').addEventListener('click',close);
     $('#ms-close').addEventListener('click',close);
@@ -3145,10 +3114,10 @@
        at thumbnails, so no number has to be looked up; the list below is
        for a number you know, and the dialog ticks the slides from a
        list. */
-    [['to','Copy this layout to',
-      'Then click each slide in the strip that should take this arrangement'],
-     ['from','Take the layout of',
-      'Then click the slide in the strip to copy']].forEach(function(o){
+    [['to','Copy this layout to other slides',
+      'Then click each slide to change'],
+     ['from','Take the layout of another slide',
+      'Then click the slide to copy']].forEach(function(o){
       var b=document.createElement('button');
       b.className='dbtn vw-opt';
       b.innerHTML=bic('swap')+' ';
@@ -3163,18 +3132,16 @@
        different model, so they sit one click apart */
     var arr=document.createElement('button');
     arr.className='dbtn vw-opt';
-    arr.innerHTML=bic('layouts')+' Arrangements';
-    arr.title='Your saved layouts, and the slides they fit';
+    arr.innerHTML=bic('layouts')+' Saved layouts';
+    arr.title='Use a layout you saved';
     arr.addEventListener('click',function(e){
       e.stopPropagation();overlayDrop(m);
       if(typeof window.SemDeckArrange==='function') window.SemDeckArrange();
     });
     m.appendChild(arr);
-    menuHead(m,'or take it from');
-    var any=false;
+    if((pres.slides||[]).length>1) menuHead(m,'or copy the layout of');
     (pres.slides||[]).forEach(function(sl,i){
       if(i===cur) return;
-      any=true;
       var b=document.createElement('button');
       b.className='dbtn vw-opt';
       var n=document.createElement('span');n.className='fh-n';
@@ -3190,16 +3157,15 @@
           return;
         }
         markDirty();refresh();
-        var note='Matched '+r.moved+' item'+(r.moved===1?'':'s')
+        var note='Matched '+r.moved+' object'+(r.moved===1?'':'s')
           +' to slide '+slideNo(i);
         if(r.missing.length)
-          note+=' — '+r.missing.length+' kind'
-            +(r.missing.length===1?'':'s')+' here had nothing to match';
+          note+='. '+r.missing.length+' kind'
+            +(r.missing.length===1?'':'s')+' of object had nothing to match';
         toast(note);
       });
       m.appendChild(b);
     });
-    if(!any) menuHead(m,'there is only one slide');
     overlayMount(btn,m);               /* on the overlay stack */
   }
   /* One worded menu for lining up, spacing out and stacking, under three
@@ -3343,8 +3309,8 @@
     [['w','Match widths to the widest'],
      ['h','Match heights to the tallest'],
      ['both','Match width and height to the biggest'],
-     ['last','Same size as the one selected last'],
-     ['first','Same size as the one selected first'],
+     ['last','Same size as the last selected'],
+     ['first','Same size as the first selected'],
      ['largest','Same size as the largest'],
      ['smallest','Same size as the smallest']],'same',
     function(mode){sameSize(mode);});
@@ -3371,11 +3337,12 @@
       return sw;
     },true);
   /* ---- Shadow options ----
-     Under the four presets: the shadow's colour and its numbers. Built
-     once, the first time showFmt sees a shadowable selection. The rows are
-     re-valued by fxSyncAll, never rebuilt, because a row rebuilt under the
-     pointer dies mid-drag. Each change is one setting of every selected
-     object (shadowSet), and an object with no shadow starts from Soft. */
+     Under the four presets, while something selected has a shadow: the
+     shadow's colour and its numbers. Built once, the first time showFmt
+     sees a shadowable selection. The rows are re-valued by fxSyncAll, never
+     rebuilt, because a row rebuilt under the pointer dies mid-drag. Each
+     change is one setting of every selected object (shadowSet), and an
+     object with no shadow starts from Soft. */
   function shadowOptsBuild(menu){
     /* the first shadowable selected object: the one the pressed state reads */
     function shdFirst(){
@@ -3387,14 +3354,6 @@
     function shdColNow(){return shadowNums(shdFirst()).c;}
     var block=document.createElement('div');
     block.className='shd-opts';
-    var hd=document.createElement('div');
-    hd.className='hd-lab';hd.textContent='Shadow options';
-    block.appendChild(hd);
-    var none=document.createElement('div');
-    none.className='shd-none';
-    none.textContent='No shadow yet: changing a shadow option below starts '
-      +'from Soft.';
-    block.appendChild(none);
     var cr=document.createElement('div');
     cr.className='fx-row';
     var cl=document.createElement('span');
@@ -3431,7 +3390,7 @@
     fxKeyGuard(menu);
     fxRange(block,{id:'fmt-shd-op',label:'Opacity',aria:'Shadow opacity',
       min:0,max:100,step:1,unit:'%',words:'percent',
-      tip:'How solid the shadow is: 100% is solid',
+      tip:'How solid the shadow is',
       get:function(){return Math.round(shadowNums(shdFirst()).a*100);},
       put:function(v,commit){shadowSet('a',v/100,commit);}});
     /* 62B: Blur, Distance and Angle rows go here, in that order */
@@ -3442,23 +3401,21 @@
     var shdPt=function(){return pagePt(pageOf(pres.slides[cur]))/SW_REF_H;};
     fxRange(block,{id:'fmt-shd-blur',label:'Blur',aria:'Shadow blur',
       min:0,max:100,step:0.5,unit:'pt',words:'points',digits:2,
-      tip:'How soft the shadow\u2019s edge is, in points on this page: 0 is '
-        +'a hard edge',
+      tip:'How soft the shadow’s edge is',
       show:function(v){return v*shdPt();},
       read:function(n){return n/shdPt();},
       get:function(){return shadowNums(shdFirst()).b;},
       put:function(v,commit){shadowSet('b',v,commit);}});
     fxRange(block,{id:'fmt-shd-dist',label:'Distance',aria:'Shadow distance',
       min:0,max:100,step:0.5,unit:'pt',words:'points',digits:2,
-      tip:'How far the shadow falls from the object, in points on this page',
+      tip:'How far the shadow falls from the object',
       show:function(v){return v*shdPt();},
       read:function(n){return n/shdPt();},
       get:function(){return shadowNums(shdFirst()).d;},
       put:function(v,commit){shadowSet('d',v,commit);}});
     fxRange(block,{id:'fmt-shd-ang',label:'Angle',aria:'Shadow angle',
       min:0,max:359,step:1,unit:'\u00b0',words:'degrees',
-      tip:'The direction the shadow falls: 0\u00b0 to the right, 90\u00b0 '
-        +'straight down',
+      tip:'Which way the shadow falls',
       get:function(){
         var g=+shadowNums(shdFirst()).ang||0;return ((g%360)+360)%360;},
       put:function(v,commit){shadowSet('ang',v,commit);}});
@@ -3479,9 +3436,8 @@
        as the colour it shows ("Black, button" said neither) */
     var cb=menu.querySelector('#fmt-shd-col');
     if(cb&&nm) cb.setAttribute('aria-label','Shadow colour: '+nm.textContent);
-    var none=menu.querySelector('.shd-none');
-    if(none) none.hidden=!all.length||!all.every(function(x){
-      return shadowNums(x).none;});
+    var opts=menu.querySelector('.shd-opts');
+    if(opts) opts.hidden=all.every(function(x){return shadowNums(x).none;});
   }
   /* Rotate offers PowerPoint's four, then the small steps. Two rows of
      three: the quarter turn and a flip, the 15 degree steps and the other
@@ -3493,9 +3449,9 @@
   wireFloatDropdown('fmt-rotwrap','fmt-rot','fmt-rot-menu',
     [['f:h','Flip left to right'],['f:v','Flip top to bottom']],'rot',
     function(v){flipSel(v.slice(2));},
-    function(){
+    function(v){
       var i=document.createElement('span');
-      i.innerHTML=bic('swap');
+      i.innerHTML=bic(v==='f:v'?'rowheight':'width');
       return i.firstChild;
     });
   /* Straighten, at the foot of Flip, and the angle's arrows: a click is 1
@@ -3506,9 +3462,9 @@
     var menu=$('#fmt-rot-menu');
     if(menu){
       var st=document.createElement('button');
-      st.type='button';st.id='fmt-rot-0';st.className='dbtn rot-deg-0';
-      st.innerHTML=bic('reset')+' Straighten';
-      st.title='Turn back to 0°; a line goes level or upright';
+      st.type='button';st.id='fmt-rot-0';st.className='sh-opt';
+      st.innerHTML=bic('reset')+'<span class="sh-opt-t">Straighten</span>';
+      st.title='Turn the object back to 0°';
       st.addEventListener('click',function(e){
         e.stopPropagation();turnSel(0);overlayHide(menu);});
       menu.appendChild(st);
@@ -3565,7 +3521,7 @@
       var l3=stage.querySelector('.annot-layer');
       if(l3){renderAnnots(l3,s3);selectAnnot(l3,fi);}
       showFmt();
-      toast('Caption removed. Ctrl+Z puts it back');
+      toast('Caption removed');
       return;
     }
     addCaption(selAnnot);
@@ -3585,7 +3541,7 @@
     if(cs.length!==2) return;
     var fi=capTarget(an[cs[0]])?cs[0]:cs[1],ti=(fi===cs[0])?cs[1]:cs[0];
     if(tieCaption(fi,ti))
-      toast('Caption attached. Its figure number updates when slides move');
+      toast('Caption attached');
   });
   capBtnWire('#fmt-capnum',function(s3,cs){
     if(cs.length===1) numberCaption(cs[0]);});
@@ -3614,7 +3570,7 @@
         if(capTarget(x)&&!x.hide&&x.cap&&fmap[x.cap]) any=true;});});
     if(!any&&!refIndex().list.some(function(t){
       return (t.kind==='figure'||t.kind==='table'||t.kind==='listing')&&t.n;})){
-      toast('Nothing numbered yet: add a caption first');
+      toast('Nothing is numbered yet. Add a caption first');
       return;
     }
     refDlgOpen($('#fmt-capref'),{only:'figtab',idx:i,at:at});
@@ -3625,17 +3581,17 @@
     host.innerHTML='';
     var cs=selIdxs(); if(cs.length!==1) return;
     var a=(pres.slides[cur].annots||[])[cs[0]]; if(!a||a.k==='arrow') return;
-    /* shown again: syncOptDoors hides the row, and its heading, while it is
-       empty, so Pinned would otherwise open an empty box */
+    /* shown again: syncOptDoors hides the row while it is empty, so Pinned
+       would otherwise open an empty box */
     host.hidden=false;
-    var hl=host.previousElementSibling; if(hl) hl.hidden=false;
     var now=a.anch||'';
-    optChip(host,'Top left, not pinned',!now,
-      'Not pinned: measured from the top left',function(){setAnchor(cs[0],'');buildPinRows();
+    /* three rows of three, each place where it lies on the page */
+    optChip(host,'Not pinned',!now,
+      '',function(){setAnchor(cs[0],'');buildPinRows();
         showFmt();});
     ['tc','tr','cl','c','cr','bl','bc','br'].forEach(function(k){
       optChip(host,ANCHORS[k][0],now===k,
-        'Keeps its distance from here if the page size changes',function(){
+        'Keep the distance from here if the page changes size',function(){
           setAnchor(cs[0],k);buildPinRows();showFmt();});
     });
   }
@@ -3692,7 +3648,7 @@
     });
     return APP.api('/api/gitstate',{path:path}).then(function(g){
       if(!g||!g.repo||!g.commit){
-        toast('Not in a git repository — commit the notebook first');
+        toast('The notebook is not in git. Commit it first');
         return false;
       }
       a.lockver={commit:g.commit.id,msg:g.commit.msg||'',
@@ -3718,7 +3674,7 @@
     }
     if(a.lockver){
       delete a.lockver;
-      toast('Unlocked — this figure follows notebook refreshes again');
+      toast('Unlocked. The figure updates from the notebook again');
       done();
       return;
     }
@@ -3733,7 +3689,7 @@
     if(!a||a.k!=='cell'||!a.ref) return;
     var it=resolveRef(a.ref);
     var card=cardEl(a.ref);
-    if(!it||!card){toast("That card's notebook is not open");return;}
+    if(!it||!card){toast('That card’s notebook is not open');return;}
     closeDeck();
     if(APP.activate) APP.activate(it.nb);
     setTimeout(function(){
@@ -3969,13 +3925,12 @@
         if(setOk&&!bad) return;
         warn.hidden=false;
         warn.textContent=bad
-          ?('That is not valid LaTeX yet — '
+          ?('That is not valid LaTeX yet: '
             +(bad.getAttribute('title')
               ||'check the braces and backslashes')
             +'. The red box shows where it gave up.')
-          :('That did not typeset — usually an unclosed { or a '
-            +'misspelt command. It is still saved exactly as you '
-            +'typed it.');
+          :('That did not typeset. Look for an unclosed { or a '
+            +'misspelt command. It is saved as you typed it.');
       }).catch(function(e){
         warn.hidden=false;
         warn.textContent='That does not parse as LaTeX yet: '
@@ -4092,7 +4047,7 @@
       if(!pal.childNodes.length) buildPal();
       dlg.hidden=false;
       $('#eq-ok').textContent=(editIdx!=null||(inlineAt&&inlineAt.rep))
-        ?'Update it':(inlineAt?'Insert in the text':'Insert');
+        ?'Update':(inlineAt?'Insert in the text':'Insert');
       src.focus();src.select();
       render();
     }
@@ -4272,7 +4227,7 @@
         +'**emphasis** and a [link](https://example.org).\n\n'
         +'- a point\n- another one';
       dlg.hidden=false;
-      $('#md-ok').textContent=(editIdx!=null)?'Update it'
+      $('#md-ok').textContent=(editIdx!=null)?'Update'
         :'Insert';
       src.focus();src.select();
       render();
@@ -4399,15 +4354,12 @@
       chip.className='aa-chip aa-chipbtn';
       chip.type='button';
       chip.textContent=typeLabel(srcKey,false,keySample())+' ▾';
-      chip.title='Which kind of object to change; hover to outline them';
+      chip.title='The kind of object to change';
       chip.setAttribute('aria-haspopup','true');
       host.appendChild(chip);
       var tail=document.createElement('span');
       tail.textContent='look like this one.';
       host.appendChild(tail);
-      var n=document.createElement('span');
-      n.className='aa-n';n.id='aa-n';
-      host.appendChild(n);
       var pick=document.createElement('div');
       pick.className='sh-menu aa-typemenu';pick.id='aa-typemenu';
       pick.hidden=true;
@@ -4443,24 +4395,22 @@
       var host=$('#aa-props'); if(!host) return;
       host.innerHTML='';
       APPLY_GROUPS.forEach(function(g){
-        var rows=APPLY_PROPS.filter(function(r){return r[2]===g;});
+        /* only what an object of this kind has */
+        var rows=APPLY_PROPS.filter(function(r){
+          return r[2]===g&&applyRowFits(r,srcKind);});
         if(!rows.length) return;
         menuHead(host,g.toLowerCase());
         rows.forEach(function(r){
-          var fits=applyRowFits(r,srcKind);
           var lab=document.createElement('label');
-          lab.className='find-ck'+(fits?'':' aa-no');
+          lab.className='find-ck';
           var ck=document.createElement('input');
           ck.type='checkbox';
           ck.checked=!!applyPick[r[0]];
-          ck.disabled=!fits;
           ck.addEventListener('change',function(){
             if(ck.checked) applyPick[r[0]]=1; else delete applyPick[r[0]];
           });
           lab.appendChild(ck);
           lab.appendChild(document.createTextNode(' '+r[1]));
-          if(!fits) lab.title=r[1]+' is not something '
-            +(APPLY_WHYNOT[srcKind.split(' ').pop()]||'this')+' has.';
           host.appendChild(lab);
         });
       });
@@ -4519,9 +4469,7 @@
       tieSync();
       var c=$('#aa-count');
       if(c) c.textContent=scopeWords();
-      var n=$('#aa-n');
       var hits=typeCount(srcKey,idxs,srcA);
-      if(n) n.textContent=hits+' to change';
       var ok=$('#aa-ok');
       if(ok){
         ok.disabled=!idxs.length||!hits;
@@ -4560,7 +4508,7 @@
       if(ok&&lab)
         lab.textContent=wholeType(scopeIdxs())
           ?('Make this the '+styleDef(srcA.style).label+' look')
-          :('Keep them linked to '+styleDef(srcA.style).label);
+          :('Keep the boxes linked to '+styleDef(srcA.style).label);
     }
     function commit(){
       if(!srcA) return;
@@ -4580,10 +4528,8 @@
       /* the one real cost of writing the fields rather than the style,
          said plainly rather than discovered later */
       if(isStyleKey(srcKey))
-        msg+=' — they no longer match the '
-          +typeLabel(srcKey,false,samp)+' style, so Re-apply would put '
-          +'them back';
-      toast(msg+'. Ctrl+Z undoes the lot.');
+        msg+='. Re-apply puts them back to their style';
+      toast(msg);
     }
     /* Name it and wear it. Every matching box in scope, the source
        included, ends up wearing a new type whose parent is the style they
@@ -4608,9 +4554,8 @@
       deckStyles()[base]=rec;
       var n=restyleAll([base]);
       close();
-      toast(p.label+' now looks like this \u2014 all '+n+' '
-        +typeLabel(srcKey,n!==1,samp)+', and its looks follow. Ctrl+Z '
-        +'undoes it.',6000);
+      toast(p.label+' now looks like this in all '+n+' '
+        +typeLabel(srcKey,n!==1,samp)+'. Ctrl+Z undoes it',6000);
     }
     function commitAsVariation(idxs,want,samp){
       var base=srcA.style,p=styleDef(base);
@@ -4639,8 +4584,8 @@
       markDirty();refresh();
       close();
       toast(hits.length+' '+typeLabel(srcKey,hits.length!==1,samp)
-        +(hits.length===1?' now uses':' now use')+' \u201c'+nm
-        +'\u201d \u2014 Ctrl+Z undoes',7000);
+        +(hits.length===1?' now uses':' now use')+' “'+nm
+        +'”. Ctrl+Z undoes it',6000);
       });
     }
     /* The type list closes on a press off it, heard once for the dialog (not

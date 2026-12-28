@@ -211,8 +211,8 @@
     (f.list||[]).slice(0,12).forEach(function(p){
       var c=document.createElement('button');
       c.className='std-chip';
-      c.textContent=slideNo(p.si)+', '+annotLabel(p.a);
-      c.title='Go to it';
+      c.textContent='Slide '+slideNo(p.si)+': '+annotLabel(p.a);
+      c.title='Go to the object';
       c.addEventListener('click',function(){
         go(p.si);
         var l=stage.querySelector('.annot-layer');
@@ -228,8 +228,7 @@
       act.addEventListener('click',function(){
         var n=f.fix()||0;
         markDirty();refresh();
-        toast(n+' figure'+(n===1?'':'s')+' matched \u2014 Ctrl+Z '
-          +'undoes it');
+        toast(n+' figure'+(n===1?'':'s')+' matched');
         renderStdPane();
       });
       box.appendChild(act);
@@ -539,11 +538,11 @@
         +i0.odd.length+' '+(i0.odd.length===1?'is':'are')+' '
         +stdOddShow(i0.prop,i0.odd)+'.';
       return inner.length===1?first
-        :(first+' Their '+(inner.length-1)+' other '
-          +'difference'+(inner.length===2?'':'s')+' go too.');
+        :(first+' '+(inner.length-1)+' other difference'
+          +(inner.length===2?' goes':'s go')+' too.');
     }
-    return 'They match now. Give them the '+d.label
-      +' style to change them all in one edit.';
+    return 'These boxes match. With the '+d.label
+      +' style, one edit changes every box.';
   }
   function standardise(){
     var boxes=stdBoxes(),out=[],named={},loose=[];
@@ -578,7 +577,7 @@
       out.push({kind:'band',band:b,list:b.boxes,inner:inner,
         sev:inner.length?'warn':'info',
         head:b.boxes.length+' boxes at about '+Math.round(sizePt(b.size))
-          +' pt'+(inner.length?(' — '+inner[0].odd.length+' '
+          +' pt'+(inner.length?(', '+inner[0].odd.length+' '
             +(inner[0].odd.length===1?'has':'have')+' a different '
             +inner[0].prop.label):', no named style yet'),
         why:stdBandWhy(b,d,inner)});
@@ -587,7 +586,8 @@
         if(g) out.push({kind:'geom',band:b,g:g,sev:'warn',
           head:(k==='x'?'Boxes not lined up between slides'
                        :'Boxes of different widths between slides'),
-          why:g.odd.length+' of '+g.all.length+' boxes have a different '
+          why:g.odd.length+' of '+g.all.length+' boxes '
+            +(g.odd.length===1?'has':'have')+' a different '
             +(k==='x'?'left edge':'width')+' from the other '
             +(g.all.length-g.odd.length)
             +', so the boxes seem to jump as the slides change.'});
@@ -607,7 +607,7 @@
     markDirty();      /* the single histPush for the whole sweep */
     refresh();        /* markDirty repaints one thumbnail; this does the rest */
     renderStdPane();  /* the finding disappears: that is the feedback */
-    toast(note+' — Ctrl+Z puts them back');
+    toast(note+'. Ctrl+Z undoes it');
   }
   /* adopting a band does not stamp STYLE_DEFAULTS' values onto it, which
      would resize and recolour most of the band. The definition is built
@@ -656,7 +656,8 @@
      applyStyleTo cannot do */
   function stdAlign(g){
     stdFix(g.odd,function(a){a[g.geom]=g.mode;},
-      g.odd.length+' box'+(g.odd.length===1?'':'es')+' lined up');
+      g.odd.length+' box'+(g.odd.length===1?'':'es')
+        +(g.geom==='w'?' made the same width':' lined up'));
   }
   /* the slide number and a specimen of the box's own words, in its own
      colour, ground, face, weight and slant. Shared by the finding cards
@@ -664,7 +665,8 @@
   function stdSpecimenInto(c,p){
     var sn=document.createElement('span');
     sn.className='std-chipn';
-    sn.textContent=String(slideNo(p.si));
+    if(!(typeof isStarboard==='function'&&isStarboard()))
+      sn.textContent='Slide '+slideNo(p.si);
     c.appendChild(sn);
     var sp=document.createElement('span');
     sp.className='std-chiptx';
@@ -735,9 +737,8 @@
          where the box has none), not a label of its type. Same treatment
          as the Style system's Text column. */
       stdSpecimenInto(c,p);
-      c.title=bad?((oddWhy[k]||'This is the one that differs')
-        +' — click to go to it')
-        :'This one matches the rest — click to go to it';
+      c.title=bad?(oddWhy[k]||'This box is different')
+        :'This box matches the rest';
       c.addEventListener('click',function(){
         /* go() clears the selection and re-renders, so the layer this box
            lives on does not exist until after it returns */
@@ -770,7 +771,9 @@
     var act=document.createElement('button');
     act.className='dbtn std-do';
     if(f.kind==='geom'){
-      act.textContent='Line all '+f.g.all.length+' up';
+      act.textContent=f.g.geom==='w'
+        ?'Make all '+f.g.all.length+' the same width'
+        :'Line up all '+f.g.all.length;
       act.addEventListener('click',function(){stdAlign(f.g);});
     } else if(f.kind==='named'){
       act.textContent='Reset these '+f.odd.length;
@@ -790,9 +793,8 @@
     if(f.kind==='band'&&f.inner&&f.inner.length){
       var alt=document.createElement('button');
       alt.className='dbtn std-do std-do2';
-      alt.textContent='Just make them match, no style';
-      alt.title='Fix the '+f.inner[0].prop.label+' without giving them a '
-        +'named style';
+      alt.textContent='Just make the boxes match';
+      alt.title='Change only the '+f.inner[0].prop.label;
       alt.addEventListener('click',function(){stdFlatten(f.inner[0]);});
       box.appendChild(alt);
     }
@@ -811,24 +813,26 @@
        task at hand. */
     var bad=r.findings.filter(function(f){return f.sev==='warn';});
     var n=bad.length+fl;
-    var what=r.boxes+' text box'+(r.boxes===1?'':'es')
-      +(figs?(', '+figs+' figure'+(figs===1?'':'s')):'');
+    var what=[[r.boxes,'text box','es'],[figs,'figure','s']]
+      .filter(function(k){return k[0];})
+      .map(function(k){return k[0]+' '+k[1]+(k[0]===1?'':k[2]);})
+      .join(' and ');
     if(head) head.textContent=n
-      ?(n+' to check, '+what):('no differences found, '+what);
+      ?(n+' to check'+(what?' in '+what:''))
+      :(what?'No differences in '+what:'No text boxes yet');
     list.innerHTML='';
     if(!bad.length){
-      var msg=document.createElement('div');
-      msg.className='pf-ok';
-      msg.textContent=!r.boxes
-        ?'No text boxes yet.'
-        :r.styled
-        ?'No text formatting differences found.'
-        :'No clear differences found. Use Style system to give boxes text styles.';
-      list.appendChild(msg);
-      /* say what was checked: "No differences found" over an empty screen
-         reads as a check that did not run. Show one line per group
-         compared (the named styles, then the size bands), each with a live
-         specimen, without adding a card for things that already match. */
+      if(r.boxes&&!r.styled){
+        var msg=document.createElement('div');
+        msg.className='pf-ok';
+        msg.textContent='Text boxes with no style are compared by size only. '
+          +'Give a box a style in Style system';
+        list.appendChild(msg);
+      }
+      /* say what was checked: "No differences" over an empty screen reads
+         as a check that did not run. Show one line per group compared (the
+         named styles, then the size bands), each with a live specimen,
+         without adding a card for things that already match. */
       var groups=[];
       styleOrder().forEach(function(id){
         var l=r.named&&r.named[id]; if(!l||l.length<2) return;
@@ -836,8 +840,8 @@
       });
       (r.bands||[]).forEach(function(b){
         if(b.boxes.length<2) return;
-        groups.push({label:b.boxes.length+' boxes at about '
-          +Math.round(sizePt(b.size))+' pt',boxes:b.boxes});
+        groups.push({label:'About '+Math.round(sizePt(b.size))+' pt',
+          boxes:b.boxes});
       });
       if(groups.length){
         menuHead(list,'compared, and they match');
@@ -846,14 +850,14 @@
           row.className='std-find std-checked';
           var h=document.createElement('div');
           h.className='std-h';
-          h.textContent=g.label+' \u2014 '+g.boxes.length+' boxes match';
+          h.textContent=g.label+': '+g.boxes.length+' boxes match';
           row.appendChild(h);
           var who=document.createElement('div');who.className='std-who';
           g.boxes.slice(0,12).forEach(function(p){
             var c=document.createElement('button');
             c.className='std-chip std-ok';
             stdSpecimenInto(c,p);
-            c.title='Slide '+slideNo(p.si)+' \u2014 click to go to it';
+            c.title='Go to slide '+slideNo(p.si);
             c.addEventListener('click',function(){
               go(p.si);
               if(typeof p.ai==='number'){
@@ -873,11 +877,10 @@
           list.appendChild(row);
         });
       }
-      appendFigLint(list);
-      return;
     }
     bad.forEach(function(f){list.appendChild(stdRow(f));});
     appendFigLint(list);
+    ovBare(list,!list.firstChild);
   }
   function renderStdOverview(){
     renderStdInto($('#std-ov-body'),$('#std-ov-sub'));
@@ -1040,7 +1043,10 @@
     /* a shelf open when the ribbon turns sideways is not carried into the
        column */
     if(on&&mode==='edit'&&typeof rbnShelfDismiss==='function') rbnShelfDismiss();
+    var was=deckEl.classList.contains('rbn-side');
     deckEl.classList.toggle('rbn-side',on&&mode==='edit');
+    /* the row's pairs and tiles are the row's: a column has neither */
+    if(was!==deckEl.classList.contains('rbn-side')) sizeRibbonGroups();
     var b=$('#vw-side');
     if(b) b.setAttribute('aria-pressed',on?'true':'false');
     applyZoom();           /* the stage just changed width */
@@ -1189,18 +1195,13 @@
   function openRibbonCustomise(){
     var old=$('#rbn-cust'); if(old) old.remove();
     var m=document.createElement('div');
-    m.className='sh-menu canvas-menu rbn-cust';m.id='rbn-cust';
-    var head=document.createElement('div');
-    head.className='hd-lab';
-    head.textContent='your ribbon';
-    m.appendChild(head);
+    m.className='sh-menu rbn-cust';m.id='rbn-cust';
     /* the layout comes first: this menu tunes an arrangement, and the
        gallery chooses which arrangement is being tuned */
     var lay=document.createElement('button');
     lay.className='dbtn vw-opt';lay.type='button';
     lay.innerHTML=bic('layouts')+' Ribbon layouts';
-    lay.title='Rearrange the ribbon. Current: '
-      +((rbnLayoutById(rbnCurrentId())||{}).name||'Default');
+    lay.title='Choose how the ribbon is arranged';
     lay.addEventListener('click',function(e){
       e.stopPropagation();overlayDrop(m);openRibbonGallery();});
     m.appendChild(lay);
@@ -1208,8 +1209,7 @@
     note.className='ff-none';
     var tabB=$('.rbn-tab[data-tab="'+activeTab()+'"]');
     note.textContent='The '+(tabB?tabB.textContent.trim():activeTab())
-      +' tab. Untick to put a button '
-      +'away; the arrows move it within its group.';
+      +' tab. Untick a button to put it away. The arrows move it.';
     m.appendChild(note);
     ribbonGroupsHere().forEach(function(g){
       var gid=ribbonGroupId(g);
@@ -1239,8 +1239,7 @@
         [['\u2191',-1],['\u2193',1]].forEach(function(dir){
           var mb=document.createElement('button');
           mb.className='dbtn rbn-move';mb.textContent=dir[0];
-          mb.title=(dir[1]<0?'Move it earlier':'Move it later')
-            +' in this group';
+          mb.title=dir[1]<0?'Move the button earlier':'Move the button later';
           mb.setAttribute('aria-label',
             (dir[1]<0?'Move earlier':'Move later')+': '
             +ribbonCtlLabel(el));
@@ -1260,7 +1259,7 @@
         m.appendChild(row);
       });
     });
-    menuHead(m,'all of it');
+    menuLine(m);
     var rb=document.createElement('button');
     rb.className='dbtn vw-opt';
     rb.textContent='Put the ribbon back to normal';
@@ -1444,53 +1443,15 @@
      back. */
   var FOLDKEY2='jv-deck-fold:';
   /* ---- Auto-hide ----
-     The document view's presentations panel has an auto-hide option
-     (#pr-auto / initRailAuto, app.js): opt-in, remembered, and the surface
-     slides away and returns when the pointer reaches its edge;
-     `aria-pressed` means auto-hide is on. The editor's slide column and
-     ribbon behave the same way, with the same words and aria. Keys follow
-     this file's convention (SCOPE-keyed through lsGet/lsSet), not app.js's.
-     Declarations only: initFilmAuto/initRibbonAuto are called from the
-     boot sequence in 99-boot.js, never from here. */
-  var FILMAUTOKEY='jv-deck-filmauto:',RBNAUTOKEY='jv-deck-rbnauto:';
-  var filmAuto=false,rbnAuto=false;
-  function filmAutoOn(){return filmAuto;}
-  function setFilmSide(right){
-    deckEl.classList.toggle('film-right',!!right);
-    lsSet('jv-film-side',right?'right':'left');
-    applyZoom();fitEditRibbon();
-  }
-  function setFilmAuto(on){
-    filmAuto=!!on;
-    deckEl.classList.toggle('film-auto',filmAuto);
-    if(!filmAuto) deckEl.classList.remove('film-peek');
-    lsSet(FILMAUTOKEY+SCOPE,filmAuto?'1':'0');
-    /* the stage just changed width, and the ribbon just stopped (or
-       started) sharing the row with a column */
-    applyZoom();
-    fitEditRibbon();
-  }
-  function initFilmAuto(){
-    deckEl.classList.toggle('film-right',lsGet('jv-film-side')==='right');
-    document.addEventListener('mousemove',function(e){
-      if(!filmAuto||mode!=='edit'||deckEl.hidden) return;
-      var col=$('#deck-create');
-      var peek=deckEl.classList.contains('film-peek');
-      var right=deckEl.classList.contains('film-right');
-      var edge=deckEl.getBoundingClientRect();
-      if(!peek){
-        if(right?e.clientX>=edge.right-4:e.clientX<=edge.left+4)
-          deckEl.classList.add('film-peek');
-        return;
-      }
-      if(!col) return;
-      /* the same 40px margin the present bar leaves, so the column does
-         not vanish the instant you aim at a control near its edge */
-      var cr=col.getBoundingClientRect();
-      if(right?e.clientX<cr.left-40:e.clientX>cr.right+40)
-        deckEl.classList.remove('film-peek');
-    });
-  }
+     The ribbon slides away and returns when the pointer reaches the tabs:
+     opt-in, remembered, and `aria-pressed` means auto-hide is on, as for
+     the document view's presentations panel (#pr-auto / initRailAuto,
+     app.js). The panels at the sides have theirs in 05b-docks.js. The key
+     follows this file's convention (SCOPE-keyed through lsGet/lsSet), not
+     app.js's. initRibbonAuto is called from the boot sequence in
+     99-boot.js, never from here. */
+  var RBNAUTOKEY='jv-deck-rbnauto:';
+  var rbnAuto=false;
   function setRibbonAuto(on){
     rbnAuto=!!on;
     /* one bar, one state: an explicit fold and an auto-hide both claim to
@@ -1505,9 +1466,8 @@
       if(!b) return;
       b.setAttribute('aria-pressed',rbnAuto?'true':'false');
       /* the title says what clicking will do, the way #pb-auto's does */
-      b.title=rbnAuto
-        ?'Auto-hide is on. Click to keep the tools in place'
-        :'Hide the ribbon until you point at the tabs';
+      b.title=rbnAuto?'Keep the ribbon on screen'
+        :'Hide the ribbon until you point at its tabs';
     });
     lsSet(RBNAUTOKEY+SCOPE,rbnAuto?'1':'0');
     applyZoom();            /* the stage just changed height */
@@ -1615,14 +1575,17 @@
      ribbon fold and not on `pres`. Keyed on SCOPE, which is declared
      further down this file: reading it at var-declaration time would file
      every preference under the literal string "undefined". */
-  var FILMKEY='jv-deck-film:',FILMWKEY='jv-deck-filmw:';
+  var FILMKEY='jv-deck-film:',
+    /* along the bottom of the slide it has a height instead */
+    FILMHKEY='jv-deck-filmh',FILM_H_MIN=92;
   var FILM_VIEWS=[['thumb','Thumbnails'],
     ['head','Headings'],
     ['both','Thumbnails and headings'],
     /* not a strip mode, but the same question of how to view the deck, so
        it is the same menu */
     ['overview','Overview map'],
-    /* the talk as its sections and the presentations linked in */
+    /* the talk as its sections and the presentations linked in, for a
+       presentation on its own */
     ['parts','Contents']];
   var filmView=null;
   function filmMode(){
@@ -1644,9 +1607,8 @@
     if(b){
       b.setAttribute('aria-pressed',on?'true':'false');
       b.innerHTML=on?'&#9662;':'&#9652;';
-      b.title=on
-        ?'Show the tools again (Ctrl+F1)'
-        :'Hide the tools (Ctrl+F1). Click a tab to bring them back';
+      b.title=on?'Show the ribbon (Ctrl+F1)'
+        :'Hide the ribbon (Ctrl+F1)';
     }
     lsSet(FOLDKEY2+SCOPE,on?'1':'0');
     /* the stage just changed height, so the page has to be re-fitted */
@@ -1710,7 +1672,7 @@
      nothing either: it only shows a group's name */
   var RBN_FIT_OUT={'rbn-folded':1,'rbn-shelved':1,'rbn-fit':1,'rbn-odd':1,
     'has-val':1,'shelf-open':1,'fmt-open':1,'rbn-kbd':1,'rbn-grow':1,
-    'rbn-lone':1};   /* sizeRibbonGroups writes it before the fit */
+    'rbn-lone':1,'rbn-one':1};   /* sizeRibbonGroups writes them first */
   function ribbonOutCls(c){return RBN_FIT_OUT[c]===1;}
   function ribbonRungCls(c){return c.indexOf('erc')===0;}
   /* the auto-hides' peeks follow the pointer and move nothing in the bar;
@@ -1725,14 +1687,9 @@
      nothing in the bar. It is left out of the key so that a fit made while
      the editor is parked (Make slides fits it while its dialog
      is up) is the one found when the editor is shown. .parked, above, only
-     moves the editor off the page and skips its drawing.
-     deck-menu-open is there while a menu is open (overlaySync) and only
-     hides the Files pane's tab. In the key it would make the first fit
-     under an open menu a new one, and a new fit unfolds the groups to
-     measure them, which closes the menu in use. */
+     moves the editor off the page and skips its drawing. */
   function ribbonBodyVolatile(c){
-    return c==='creating-docs'||c==='slide-editing'||c==='deck-open'
-      ||c==='deck-menu-open';
+    return c==='creating-docs'||c==='slide-editing'||c==='deck-open';
   }
   function ribbonClsLess(v,drop){
     var t=String(v||'').split(/\s+/),o=[];
@@ -2558,6 +2515,16 @@
       var t={nohint:st.nohint,erc:st.erc,nostatus:st.nostatus,tight:st.tight,F:F};
       if(!over(t)) st.F=F;
     });
+    /* ...and then the spacing: a fold often frees more than the tightest
+       rungs had to find, so they go back, the last one first, while the
+       row still fits */
+    var back=function(change){
+      var t=ribbonFitCopy(st);change(t);
+      if(ctx.stale||over(t)) return false;
+      st=t;return true;
+    };
+    if(st.F.length&&st.tight&&back(function(t){t.tight=0;}))
+      while(st.erc>0&&back(function(t){t.erc--;}));
     return st;
   }
   /* what rebuilding the fold buttons used to do, now done only where it
@@ -3163,11 +3130,6 @@
     else if(e.shiftKey&&t===after()) go=list[list.length-1];
     if(go){e.preventDefault();go.focus();}
   }
-  function rbnFoldTitle(name,compact){
-    return compact
-      ?(name+' \u2014 click to choose')
-      :(name+' \u2014 click to show its buttons');
-  }
   /* the fold button's name: the group's, unless the group names it itself
      (data-fold-name: Code > Selected code folds into More) */
   function rbnFoldName(g){
@@ -3200,9 +3162,6 @@
       /* a no-break space before the chevron, so a name that wraps keeps
          its chevron on the last word ("Text sequence" / "▾") */
       +'<span>'+esc(name)+'\u00a0\u25be</span><span class="rbn-foldval"></span>';
-    btn.title=rbnFoldTitle(name,compact);
-    /* the live title, for the readout to restore after the row was dead */
-    btn.setAttribute('data-title',btn.title);
     var menu=document.createElement('div');
     menu.className='sh-menu rbn-foldmenu';menu.hidden=true;
     menu.appendChild(row);
@@ -3347,13 +3306,15 @@
       /* only when it changes: the observer that calls this watches
          `disabled`, and re-setting the same value is still a mutation */
       if(btn.disabled!==dead) btn.disabled=dead;
-      var live=btn.getAttribute('data-title')||'';
-      var want=dead?(live.split(' \u2014 ')[0]+' \u2014 '
-        +(g.hasAttribute('data-dead')?why
-          :!picked?'select something on the slide first'
-          :why==='no entrance'?'give it an entrance effect first'
-          :'not available for what is selected')):live;
-      if(live&&btn.title!==want) btn.title=want;
+      /* a tip only while it is greyed, to say why: its own words say
+         the rest. (Once pointed at, a tip is kept as data-tip.) */
+      var want=dead?(g.hasAttribute('data-dead')
+          ?why.charAt(0).toUpperCase()+why.slice(1)
+        :!picked?'Select something first'
+        :why==='no entrance'?'Give the object an entrance effect first'
+        :'Not available for what is selected'):'';
+      if((btn.getAttribute('title')||btn.getAttribute('data-tip')||'')
+         !==want) btn.title=want;
     }
     return moved;
   }
@@ -3486,9 +3447,6 @@
       var name=rbnFoldName(g);
       var sp=btn.querySelector(':scope>span:not(.rbn-foldval)');
       if(sp&&sp.textContent!==name+'\u00a0\u25be') sp.textContent=name+'\u00a0\u25be';
-      var t=rbnFoldTitle(name,g.classList.contains('rbn-compact'));
-      if(btn.getAttribute('data-title')!==t){
-        btn.title=t;btn.setAttribute('data-title',t);}
       var ex=(rbnShelfFor===g)?'true':'false';
       if(btn.getAttribute('aria-expanded')!==ex) btn.setAttribute('aria-expanded',ex);
     }
@@ -3527,7 +3485,6 @@
     if(!m||!btn) return;
     if(!m.hidden){closeViewMenu();return;}
     m.innerHTML='';
-    menuHead(m,'view');
     VIEW_FOLD.forEach(function(p){
       var real=$('#'+p[0]);
       if(!real||(viewWasHidden&&viewWasHidden[p[0]])) return;
@@ -3550,11 +3507,11 @@
     /* a second entry point. Right-clicking the ribbon is where this kind
        of control lives in other applications, but it is not discoverable
        by itself. */
-    menuHead(m,'the ribbon itself');
+    menuLine(m);
     var gal=document.createElement('button');
     gal.className='dbtn vw-opt';gal.type='button';
     gal.textContent='Ribbon layouts';
-    gal.title='Rearrange the ribbon';
+    gal.title='Choose how the ribbon is arranged';
     gal.addEventListener('click',function(e){
       e.stopPropagation();closeViewMenu();openRibbonGallery();});
     m.appendChild(gal);
@@ -3597,12 +3554,6 @@
        buttons in the row: each is a stateful toggle, and a toggle whose
        state is only visible after opening a menu is not trusted. Two of
        them are not guides at all. */
-    var vsb=$('#vw-versions');
-    if(vsb) vsb.addEventListener('click',function(){
-      deckEl.classList.toggle('strip-off');
-      syncStripBtn();
-      applyZoom();          /* the stage just changed width */
-    });
     var r=$('#vw-rulers'),g=$('#vw-grid'),sd=$('#vw-side'),f=$('#vw-full');
     if(r) r.addEventListener('click',function(){
       guides.rulers=!guides.rulers;saveGuides();syncViewBtns();syncGuides();});
@@ -3871,10 +3822,10 @@
       return it?it.title:'Empty frame';
     }
     if(a.k==='text'&&a.maths)
-      return 'Equation — '
+      return 'Equation: '
         +(labelCut(String(a.text||'').replace(/\$/g,''),26)||'(empty)');
     if(a.k==='text')
-      return (isShapeText(a)?'Shape':'Text')+' — '
+      return (isShapeText(a)?'Shape':'Text')+': '
         +(labelCut(a.text,26)||'(empty)');
     /* a name the user gave wins over the guessed kind, since a dozen rows
        saying "Shape - box" cannot be navigated */
@@ -3882,21 +3833,21 @@
     /* its description or file name, which tell two pictures apart */
     if(a.k==='image'){
       var inm=labelCut(a.alt||a.fname,26);
-      return inm?'Image \u2014 '+inm:'Image';
+      return inm?'Image: '+inm:'Image';
     }
     if(a.k==='video') return mediaLabel(a);
-    if(a.k==='web') return 'Web page \u2014 '+webHost(a.url);
+    if(a.k==='web') return 'Web page: '+webHost(a.url);
     if(a.k==='camera') return 'Camera';
     /* the language and first line, which tell two code boxes apart */
     if(a.k==='code')
-      return cbLangName(a.lang)+' code \u2014 '
+      return cbLangName(a.lang)+' code: '
         +(labelCut(String(a.text||'').trim().split('\n')[0],24)||'(empty)');
     /* the words it shows, which tell two HTML boxes apart */
     if(a.k==='html')
-      return 'HTML box — '+(labelCut(hbWords(a.html),24)||'(empty)');
+      return 'HTML box: '+(labelCut(hbWords(a.html),24)||'(empty)');
     if(a.k==='flip'){
       var nf=flipFrames(a).length;
-      return 'Flip book \u2014 '+(nf?(nf+' figure'+(nf===1?'':'s')):'empty');
+      return 'Flip book: '+(nf?(nf+' figure'+(nf===1?'':'s')):'empty');
     }
     if(a.k==='table')
       return 'Table '+((a.rows||[]).length)+'\u00d7'
@@ -3904,15 +3855,15 @@
     if(a.k==='arrow') return a.nohead?'Line':'Arrow';
     if(a.k==='chart'){            /* what is seen of it: 47c, 47e */
       a=chsStart(a);
-      return 'Chart \u2014 '+chartKindName(a).toLowerCase()+', '
+      return 'Chart: '+chartKindName(a).toLowerCase()+', '
         +(a.series||[]).filter(function(se){return se&&!se.hide;}).length
         +' series';
     }
     if(typeof mkOf==='function'&&mkOf(a)) return mkName(mkSlide(a),a);
     if(a.k==='draw') return 'Drawing';
     if(a.k==='rect'&&typeof lineIcon==='function'&&lineIcon(a.shape))
-      return 'Icon — '+shpNameOf(a.shape).toLowerCase();
-    if(a.k==='rect') return 'Shape — '+shpNameOf(a.shape||'rect').toLowerCase();
+      return 'Icon: '+shpNameOf(a.shape).toLowerCase();
+    if(a.k==='rect') return 'Shape: '+shpNameOf(a.shape||'rect').toLowerCase();
     return a.k;
   }
   /* ---- Inspector pane registry ----
@@ -3938,7 +3889,7 @@
     flmpane:'#fmt-film',
     proofpane:'#lb-proof',
     valpane:'#lb-vals',
-    jnpane:'#et-notes'};
+    jnpane:'#et-notes',filespane:'#vw-files'};
   function paneSyncBtns(){
     var on=[];                   /* a button may open one of two */
     Object.keys(PANE_BTN).forEach(function(p){
@@ -3950,8 +3901,9 @@
         b.setAttribute('aria-pressed',String(on.indexOf(b)>=0));});
     });
     $$('.pane-tab',deckEl).forEach(function(b){
-      var el=$('#'+b.dataset.pane);
-      b.setAttribute('aria-pressed',String(!!el&&!el.hidden));});
+      var on=String(dockUp(b.dataset.pane));
+      if(b.getAttribute('aria-pressed')!==on) b.setAttribute('aria-pressed',on);
+    });
     /* the Versions strip button repaints itself from the pane state */
     if(typeof syncStripBtn==='function') syncStripBtn();
   }
@@ -4011,195 +3963,6 @@
     },true);
     return {soon:soon,held:function(){return down||!!due;}};
   }
-  function paneShow(id){
-    /* a folded group's pop-up that opened the pane would lie over it */
-    $$('.rbn-foldmenu',deckEl).forEach(function(m){
-      if(!m.hidden) overlayHide(m);});
-    paneTabVisible(id,true);
-    var target=$('#'+id),left=target&&target.classList.contains('dock-left');
-    PANE_IDS.forEach(function(p){
-      if(p===id) return;
-      var el=$('#'+p);
-      if(el&&el.classList.contains('dock-left')===!!left) el.hidden=true;
-    });
-    var el2=$('#'+id); if(el2) el2.hidden=false;
-    paneSyncBtns();
-    syncPaneDock();
-  }
-  function paneTabVisible(id,on){
-    var tab=deckEl.querySelector('.pane-tab[data-pane="'+id+'"]');
-    if(!tab) return;
-    var hidden={};
-    try{hidden=JSON.parse(lsGet('jv-pane-hidden')||'{}');}catch(e){}
-    if(!hidden||typeof hidden!=='object') hidden={};
-    if(on) delete hidden[id]; else hidden[id]=1;
-    lsSet('jv-pane-hidden',JSON.stringify(hidden));
-    if(on&&id==='citepane') lsSet('jv-refs-pane-tab','1');
-    if(on&&id==='jnpane') lsSet('jv-notes-pane-tab','1');
-    tab.hidden=!on;
-    if(tab.parentElement.classList.contains('pane-tab-wrap'))
-      tab.parentElement.hidden=!on;
-    homeShowSync();
-  }
-  /* Layers and Speaker notes each have a tab down the edge of the slide.
-     Home's two tiles for them are there only where that tab is not on
-     screen (the side tabs put away, the one tab hidden, or a kind of file
-     with no side tabs), so neither is on screen twice. View has both
-     either way. */
-  function homeShowSync(){
-    var host=$('#pane-tabs'),
-      off=deckEl.classList.contains('no-pane-tabs')
-        ||(!!host&&getComputedStyle(host).display==='none');
-    [['#hm-layers','selpane'],['#hm-notes','notespane']].forEach(function(p){
-      var b=$(p[0]),
-        tab=deckEl.querySelector('.pane-tab[data-pane="'+p[1]+'"]');
-      if(!b) return;
-      var edge=!!tab&&!off&&!tab.hidden;
-      if(b.hidden!==edge) b.hidden=edge;
-    });
-    if(typeof syncRibbonGroups==='function') syncRibbonGroups();
-  }
-  function paneHide(id){
-    var el=$('#'+id);
-    /* already closed is nothing to do. applyPage closes the Versions pane
-       on every render of a deck slide, and writing `hidden` onto a hidden
-       pane is still a mutation, which the observer below would answer
-       with a second syncPaneDock, re-fitting the page twice per slide
-       change. Nothing docked or undocked, so the stage keeps its size,
-       unless the strip already disagrees with the panes: a pane left open
-       through a talk still docks again on the way back to the editor. */
-    if(el&&el.hidden){
-      paneSyncBtns();
-      if((!!dockedPane()&&mode==='edit')!==deckEl.classList.contains('pane-open'))
-        syncPaneDock();
-      return;
-    }
-    if(el) el.hidden=true;
-    paneSyncBtns();
-    syncPaneDock();
-  }
-  /* Each file keeps its own side panes for the session. A pane opened in
-     one file does not follow into the next file opened, where it would
-     take room from a slide it was never opened for; going back puts the
-     side tabs' panes back. Called on every arrival (openDeck). */
-  var panesFile='',panesOfFile={};
-  var PANES_BACK=['selpane','notespane','linkpane','citepane','jnpane',
-    'animpane'];
-  function panesArriving(nm){
-    if(!nm||nm===panesFile) return;
-    var open=PANE_IDS.filter(function(p){
-      var el=$('#'+p);return !!el&&!el.hidden;});
-    if(panesFile) panesOfFile[panesFile]=open;
-    panesFile=nm;
-    var want=panesOfFile[nm]||[];
-    open.forEach(function(p){if(want.indexOf(p)<0) paneHide(p);});
-    want.forEach(function(p){
-      var el=$('#'+p);
-      if(!el||!el.hidden||PANES_BACK.indexOf(p)<0) return;
-      /* drawn as its side tab draws it */
-      paneShow(p);
-      if(p==='selpane') renderSelPane();
-      else if(p==='notespane'&&typeof renderNotesPane==='function')
-        renderNotesPane();
-      else if(p==='linkpane'&&typeof renderLinkPane==='function')
-        renderLinkPane();
-      else if(p==='citepane'&&typeof rpDraw==='function') rpDraw();
-      else if(p==='jnpane'&&typeof jnPaneDraw==='function') jnPaneDraw();
-    });
-  }
-  /* the open pane still in its default place, if any (syncPaneDock) */
-  function dockedPane(){
-    var docked=null;
-    $$('.selpane',deckEl).forEach(function(p){
-      if(!p.hidden&&p.style.right!=='auto') docked=p;});
-    return docked;
-  }
-  /* ---- one pane open at a time, and the stage makes room for it -------
-     Every pane is an .selpane in the stage wrapper. Rather than have each
-     one remember to tell the stage, ask the DOM: if any is open, dock.
-     Called after anything that opens or closes one. */
-  function syncPaneDock(){
-    /* Only a pane still in its default place is docked. wirePane sets
-       right:auto the moment one is dragged, and a pane deliberately moved
-       is floating, so reserving a strip on the right for it would leave a
-       gap beside nothing. Dragging it back to the edge, or reopening it,
-       docks it again. */
-    var docked=null,left=null;
-    $$('.selpane',deckEl).forEach(function(p){
-      /* a maximised pane is over the page, not beside it: the page keeps
-         its size under it for when it is restored */
-      if(p.hidden||p.style.right==='auto'||p.classList.contains('pane-max')) return;
-      if(p.classList.contains('dock-left')) left=p; else docked=p;
-    });
-    var was=paneDockState();
-    /* reserve the width the pane actually has: it is resizable, and a
-       strip sized to the default would leave a widened pane over the
-       page again */
-    if(docked) paneWSet(Math.round(docked.offsetWidth||232)+'px',
-      docked.classList.contains('own-w'));
-    deckEl.classList.toggle('pane-open',!!docked&&mode==='edit');
-    deckEl.classList.toggle('pane-left-open',!!left&&mode==='edit');
-    var lw=left?Math.round(left.offsetWidth||232)+'px':'';
-    var ss=$('#story-strip');
-    if(stage.style.getPropertyValue('--pane-left-w')!==lw){
-      stage.style.setProperty('--pane-left-w',lw);
-      if(ss) ss.style.setProperty('--pane-left-w',lw);
-    }
-    var lt=$('#pane-tabs-left');
-    if(lt) lt.style.setProperty('--pane-left-w',lw);
-    /* the page is fitted to the stage's width, so the stage changing size
-       has to re-fit it, or the slide keeps the size it had before the
-       pane opened and the pane lands on top of it. Only then: every slide
-       change hides the already-hidden Versions pane, the observer hears
-       the write, and each call would re-render every item twice for a
-       stage that had not moved. What the dock does to the stage is the
-       input: unchanged by this call and the same as the last one fitted
-       is no change. (applyZoom does nothing while the deck is hidden or
-       has no page, so neither counts as fitted.) */
-    var dock=paneDockState();
-    if(deckEl.hidden||!stage.querySelector('.slide')){paneDockWas=null;return;}
-    if(dock===was&&dock===paneDockWas) return;
-    paneDockWas=dock;
-    /* a logbook's page, at the zoom it opened with, fitted to the room left
-       beside the pane (57h lbDockZoom, design pass 31) */
-    if(typeof lbDockZoom==='function') lbDockZoom();
-    applyZoom();
-  }
-  var paneDockWas=null;
-  function paneDockState(){
-    return [deckEl.classList.contains('pane-open'),
-      deckEl.classList.contains('pane-left-open'),
-      stage.style.getPropertyValue('--pane-left-w'),paneWNow,mode].join('|');
-  }
-  /* The pane's width, written on what reads it. deck.css sizes four
-     things by --pane-w: the stage's right padding, a pane's own default
-     width, the edge tabs beside an open pane, and the end of the story
-     strip that the pane lies over. A custom property on
-     the deck is inherited by every element in the editor, so each step of
-     dragging a pane's edge would restyle all of them. It is written on
-     those elements instead. deck.css's .deck{--pane-w:272px}
-     is the value before the first write. `own`: a pane with a width of its
-     own (.own-w), wider while it has code in it. The rest of the page makes
-     room for it, and no pane takes its width from it. */
-  var paneWNow='';
-  function paneWSet(v,own){
-    if(v===paneWNow) return;
-    paneWNow=v;
-    $$('.deck-stage,'+(own?'':'.selpane,')+'.pane-tabs,.story-strip',deckEl)
-      .forEach(function(el){el.style.setProperty('--pane-w',v);});
-  }
-  /* Five panes are opened from eight places between them, and one of them
-     forgetting to dock would put us straight back to a pane covering the
-     page. So WATCH the attribute instead of trusting the call sites. */
-  (function(){
-    if(!window.MutationObserver) return;
-    var t=null;
-    var ob=new MutationObserver(function(){
-      clearTimeout(t);t=setTimeout(syncPaneDock,0);
-    });
-    $$('.selpane',deckEl).forEach(function(p){
-      ob.observe(p,{attributes:true,attributeFilter:['hidden']});});
-  })();
   /* every folder name in use on this slide, in the order items appear */
   function folderNames(s){
     var seen={},out=[];
@@ -4337,7 +4100,7 @@
       k.className='sp-kind k-'+a.k;r.appendChild(k);
       var t=document.createElement('span');t.className='sp-t';
       t.textContent=annotLabel(a);
-      t.title=t.textContent+' \u2014 double-click to rename';
+      t.title='Double-click to rename';
       /* double-click to rename, the way the group folders above already
          work. Clearing it puts the kind-derived name back rather than
          leaving a blank row. */
@@ -4372,8 +4135,8 @@
       eye.innerHTML=bic('eye');
       /* hidden means hidden from the editor, the show, the PDF and the
          PowerPoint alike. It is how a spare is kept on a slide. */
-      eye.title=a.hide?'Show it again'
-        :'Hide it: not shown while editing, presenting or in exports';
+      eye.title=a.hide?'Show the object again'
+        :'Hide the object, while presenting too';
       eye.setAttribute('aria-label',a.hide?'Show':'Hide');
       eye.addEventListener('click',function(e){
         e.stopPropagation();toggleFlag(i,'hide');});
@@ -4383,11 +4146,8 @@
       lk.className='sp-act'+(lm?' on':'')+(lm==='pos'?' half':'');
       lk.type='button';
       lk.innerHTML=bic(lm==='pos'?'pin':lm?'lock':'unlock');
-      lk.title=lm===''
-        ? 'Not locked. Click to lock its position'
-        : lm==='pos'
-        ? 'Position locked. Click to lock it fully'
-        : 'Fully locked. Click to unlock';
+      lk.title=lm===''?'Lock the position'
+        :lm==='pos'?'Lock completely':'Unlock the object';
       lk.setAttribute('aria-label',
         lm===''?'Lock position':lm==='pos'?'Lock fully':'Unlock');
       lk.addEventListener('click',function(e){
@@ -4470,29 +4230,28 @@
        toggle and not a fourth panel to keep in step. */
     if(clicks) tool(bic(spByBuild?'objects':'play')
       +(spByBuild?' By layer':' By click'),
-      spByBuild
-        ? 'Show what is in front of what'
-        : 'Show in the order things appear, one heading per click',
+      spByBuild?'List what is in front first'
+        :'List things in the order they appear',
       true,
       function(){spByBuild=!spByBuild;renderSelPane();});
     /* the click-everything mode, reachable from the list of the things
        you would be clicking */
     if(clicks) tool(bic('appear')+' Quick animate',
-      'Click objects in the order they should appear, then Finish',
+      'Click things in the order they should appear',
       ann.length>=1&&typeof seqArmStart==='function',
       function(){seqArmStart();});
     var inGrp=selGroups().length>0;
     /* Folders and groups are both organization only. Groups add a colour
        and whole-group eye/lock controls; folders remain the lighter label. */
     function newFolder(){
-      askText({title:'New folder',label:'Call this folder',
-        value:'Folder '+(folderNames(s).length+1),ok:'File them'},
+      askText({title:'New folder',label:'Name',
+        value:'Folder '+(folderNames(s).length+1),ok:'Create'},
       function(nm){
         if(nm===null) return;
         nm=nm.trim(); if(!nm) return;
         selN.forEach(function(i){if(s.annots[i]) s.annots[i].fold=nm;});
         markDirty();renderSelPane();
-        toast(selN.length+' item'+(selN.length===1?'':'s')+' filed under '
+        toast(selN.length+' object'+(selN.length===1?'':'s')+' filed under '
           +'“'+nm+'”');
       });
     }
@@ -4505,15 +4264,14 @@
     function quickTool(ic,label,title,on,fn){
       if(on) tool(bic(ic)+' '+label,title,true,fn);
     }
-    quickTool('group','Group','Group selected items (Ctrl+G)',selN.length>=2,
+    quickTool('group','Group','Group (Ctrl+G)',selN.length>=2,
       function(){groupSel();renderSelPane();});
-    quickTool('unlink','Ungroup','Ungroup selected items (Ctrl+Shift+G)',inGrp,
+    quickTool('unlink','Ungroup','Ungroup (Ctrl+Shift+G)',inGrp,
       function(){ungroupSel();renderSelPane();});
-    quickTool('copy','Duplicate','Duplicate selected items',selN.length>=1,
+    quickTool('copy','Duplicate','',selN.length>=1,
       function(){dupAnnots(selN);});
-    quickTool('frame','New folder','Put the selected items in a named '
-      +'folder',selN.length>=1,newFolder);
-    quickTool('exit','Out of folder','Take selected items out of their folder',
+    quickTool('frame','New folder','Put the selected objects in a folder',selN.length>=1,newFolder);
+    quickTool('exit','Out of folder','',
       selN.some(function(i){return s.annots[i]&&s.annots[i].fold;}),outFolder);
     /* Everything else is a row of the one menu: these are reuse and
        inspection verbs, not everyday Layers filing. */
@@ -4534,35 +4292,33 @@
     var primInst=(prim&&prim.cmp&&prim.cinst)?prim:null;
     /* the ribbon's split button, as two rows */
     act(bic('plus')+' Add a clone',
-      'Clone the selection: change one and the others follow',
+      'Add a copy that changes when this does',
       selN.length>=1,
       function(){cmpCloneNow();});
     act(bic('menu')+' Clone options',
-      'What the clones share, and where the clone goes',selN.length>=1,
+      'Choose what the clones share',selN.length>=1,
       function(b){cmpAddMenu(b);});
     act(bic('link')+' Link…',
-      'Link the selected objects so their size stays the same',
+      'Keep the selected objects the same size',
       selN.length>=2&&!primInst,function(b){cmpLinkPop(b);});
     act(bic('unlink')+' Unlink',
-      'Make the selected clones or linked objects ordinary objects again',
+      'Make these ordinary objects again',
       !!primInst,function(){cmpUnlinkSel();});
-    act(bic('locate')+' Its clones',
-      'Every place this clone is; pick one to go there',!!primInst,
+    act(bic('locate')+' Clones',
+      'See where the clones are',!!primInst,
       function(b){cmpInstMenu(primInst.cmp,b);});
     act(bic('history')+' History',
-      'This object\u2019s earlier states, each with a button to restore '
-      +'it',
+      'See earlier versions of this object',
       !!prim,function(){showObjHist();});
     act(bic('tree')+' Where from',
-      'This figure\u2019s notebook, cell and lineage, and whether it has '
-      +'changed',
+      'See which notebook and cell made this',
       !!(prim&&provRef(prim)),function(){showProvPane();});
     act(bic('swap')+' Match ▾',
-      'Copy one object\u2019s look to others, and what is matched',
+      'Copy one object\u2019s look to others',
       selN.length>=1,function(b){matchMenuAt(b);});
     if(selN.length){
       var more=tool(bic('menu')+' More ▾',
-        'Link, clone, inspect, or match what is selected',true,
+        'Link, clone or match what is selected',true,
         function(b){openSpActions(b,acts);});
       more.setAttribute('aria-haspopup','true');
       more.setAttribute('aria-expanded','false');
@@ -4603,11 +4359,11 @@
       fi.innerHTML=bic('frame');fw.appendChild(fi);
       var fn=document.createElement('span');
       fn.className='sp-t sp-gname';fn.textContent=fname;
-      fn.title=fname+' \u2014 double-click to rename this folder';
+      fn.title='Double-click to rename';
       fn.addEventListener('dblclick',function(e){
         e.stopPropagation();
         askText({title:'Rename this folder',value:fname,
-          note:'Empty takes the items out of it',ok:'Rename'},
+          note:'Leave the name empty to remove the folder',ok:'Rename'},
         function(nm){
         if(nm===null) return;
         nm=nm.trim();
@@ -4655,7 +4411,7 @@
       var chip=document.createElement('button');
       chip.className='sp-gcol';chip.type='button';
       chip.style.background=meta.color||GRP_COLORS[0];
-      chip.title='Group colour — click to change';
+      chip.title='Change the group’s colour';
       chip.setAttribute('aria-label','Group colour');
       chip.addEventListener('click',function(e){
         e.stopPropagation();
@@ -4693,7 +4449,7 @@
       var eye=document.createElement('button');
       eye.className='sp-act'+(allHidden?' on':'');eye.type='button';
       eye.innerHTML=bic('eye');
-      eye.title=allHidden?'Show every item in this group':'Hide this whole group';
+      eye.title=allHidden?'Show this group':'Hide this group';
       eye.setAttribute('aria-label',allHidden?'Show group':'Hide group');
       eye.addEventListener('click',function(e){
         e.stopPropagation();
@@ -4714,8 +4470,9 @@
       var gl=document.createElement('button');
       gl.className='sp-act'+(gm?' on':'')+(gm==='pos'?' half':'');
       gl.type='button';gl.innerHTML=bic(gm==='pos'?'pin':gm?'lock':'unlock');
-      gl.title=gm==='all'?'Unlock this whole group'
-        :gm==='pos'?'Fully lock this whole group':'Lock this group’s positions';
+      gl.title=gm==='all'?'Unlock this group'
+        :gm==='pos'?'Lock this group completely'
+        :'Lock where this group is';
       gl.setAttribute('aria-label',gl.title);
       gl.addEventListener('click',function(e){
         e.stopPropagation();var next=gm==='all'?'':gm==='pos'?'all':'pos';
@@ -4727,7 +4484,7 @@
       f.appendChild(gl);
       var dp=document.createElement('button');
       dp.className='sp-act';dp.type='button';dp.innerHTML=bic('copy');
-      dp.title='Duplicate the whole group';
+      dp.title='Duplicate this group';
       dp.setAttribute('aria-label','Duplicate the whole group');
       dp.addEventListener('click',function(e){
         e.stopPropagation();
@@ -4810,7 +4567,7 @@
       : inf.n==null
       ? 'On the slide from the start'
       : ('Arrives on click '+inf.n
-         +(inf.type&&inf.type!=='none'?(' \u2014 '+fxName(inf.type)):''));
+         +(inf.type&&inf.type!=='none'?(', '+fxName(inf.type)):''));
     if(inf.out!=null) t+=', and goes on click '+inf.out;
     return t+'. Click to change it.';
   }
@@ -4849,7 +4606,7 @@
     return groups;
   }
   /* ---- One popover for both ends of a build ----
-     Modelled on the series-tie panel: a floating .canvas-menu of rows
+     Modelled on the series-tie panel: a floating menu of rows
      that re-renders rather than closing, because "arrives on a click" and
      "goes on a click" are two answers to one question, and closing after
      the first would make a swap two visits. It is not the ribbon's effect
@@ -4868,17 +4625,12 @@
     var s=pres.slides[cur];
     var a=s&&(s.annots||[])[idx];
     if(!a) return;
-    var m=document.createElement('div');
-    m.className='sh-menu canvas-menu';m.id='step-menu';
+    var m=cmMenu('step-menu');
+    /* (a press leaves the menu open, drawn again with the new answer) */
     function rowIn(label,fn,title,icon,on){
-      var b=document.createElement('button');
-      b.className='dbtn vw-opt'+(on?' on':'');
-      if(icon) b.innerHTML=icon+' ';
-      b.appendChild(document.createTextNode(label));
-      if(title) b.title=title;
-      b.setAttribute('role','menuitem');
-      b.addEventListener('click',function(e){e.stopPropagation();fn();});
-      m.appendChild(b);
+      var b=cmRow(m,label,'',fn,title,icon);
+      b._stay=true;m.appendChild(b);
+      if(on!=null) cmOn(b,on);
       return b;
     }
     function commit(){
@@ -4897,8 +4649,7 @@
            beats offering rows that would silently fight the tie */
         var note=document.createElement('div');
         note.className='selpane-empty';
-        note.textContent='with '+tie+'. Change that from its own '
-          +'right-click menu.';
+        note.textContent='with '+tie+'. Right-click the object to change that.';
         m.appendChild(note);
       } else {
         rowIn('On the slide from the start',function(){
@@ -4909,7 +4660,7 @@
           if(!a3.anim)
             a3.anim={type:'fade',order:nextAnimOrder(pres.slides[cur])};
           commit();
-        },'Arrives on a click of its own',bic('locate'),!!a2.anim);
+        },'Appear on a separate click',bic('locate'),!!a2.anim);
         if(a2.anim) how(false,fxNow(a2).t);
       }
       var a4=live();
@@ -4921,7 +4672,7 @@
       rowIn('Stays on the slide',function(){
         animStays(live());
         commit();
-      },'It does not leave until the slide changes',bic('none'),
+      },'',bic('none'),
         nowOut==null);
       /* every click something arrives on, bullets included */
       var s4=pres.slides[cur],ac=arrivalClicks(s4,idx,'out'),hit=false;
@@ -4932,13 +4683,13 @@
         rowIn('Goes when '+x.who.slice(0,34)+' arrives',function(){
           claimSet(s4,ac.tl,idx,'out',x.c);
           commit();
-        },'One click swaps them (click '+(n4+1)+')',
+        },'Swap the two on one click',
           bic('exit'),ac.now===x.c);
       });
       rowIn('Goes on one more click at the end',function(){
         claimSet(s4,ac.tl,idx,'out',null);
         commit();
-      },'Adds a click on which only this object leaves',bic('exit'),
+      },'Leave on a separate click',bic('exit'),
         nowOut!=null&&!hit);
       if(nowOut!=null) how(true,fxNow(a4,true).t);
     }
@@ -4950,7 +4701,7 @@
         spStepClose();
         if(l) selectAnnot(l,idx);
         fxpOpen(spStepAt(idx,atEl),out);
-      },'Choose how it '+(out?'leaves':'arrives'),fxIcon(t),false);
+      },null,fxIcon(t));
     }
     build();
     deckEl.appendChild(m);
@@ -4980,290 +4731,9 @@
     if(l){renderAnnots(l,s);selectMany(l,added);}
     renderSelPane();
   }
-  /* ---- panes can be dragged by the header and resized by the corner;
-     both are remembered per pane across sessions. ---- */
-  var PANE_KEY='jv-panes';
-  function paneStore(){
-    try{return JSON.parse(lsGet(PANE_KEY)||'{}');}catch(e){return {};}
-  }
-  function paneSave(id,box){
-    var st=paneStore();st[id]=box;lsSet(PANE_KEY,JSON.stringify(st));
-  }
-  function wirePane(pane){
-    if(!pane||pane._wired) return;pane._wired=1;
-    var id=pane.id,h=pane.querySelector('.selpane-h');
-    /* a visible resize handle. The native corner grip is a few grey
-       pixels on a dark pane, and a docked pane grows left from its right
-       edge. This is a full-height strip down the left edge: dragging it
-       sets the width, or moves the left edge of a floated pane. The
-       ResizeObserver below remembers the result, as it does for the
-       corner. */
-    if(!pane.querySelector('.selpane-grip')){
-      var grip=document.createElement('div');
-      grip.className='selpane-grip';grip.title='Drag to resize';
-      grip.addEventListener('pointerdown',function(ev){
-        ev.preventDefault();ev.stopPropagation();
-        var r0=pane.getBoundingClientRect(),right=r0.right;
-        var hostR=pane.offsetParent
-          ?pane.offsetParent.getBoundingClientRect():{left:0};
-        var floating=(pane.style.right==='auto');
-        function mv(e2){
-          var w=Math.max(190,Math.min(window.innerWidth-40,
-            pane.classList.contains('dock-left')?e2.clientX-r0.left
-              :right-e2.clientX));
-          pane.style.width=w+'px';
-          if(floating) pane.style.left=(right-w-hostR.left)+'px';
-        }
-        function up(){
-          document.removeEventListener('pointermove',mv);
-          document.removeEventListener('pointerup',up);
-          syncPaneDock();
-        }
-        document.addEventListener('pointermove',mv);
-        document.addEventListener('pointerup',up);
-      });
-      pane.appendChild(grip);
-    }
-    /* moved and resized are different states. A pane keeps its docked
-       right/bottom anchors until it is dragged; resizing by the corner
-       grip changes only its size. The ResizeObserver below fires when a
-       pane is first shown, so treating the two alike would record an x/y
-       for every pane, load it as "moved", and stop it ever docking
-       again. */
-    function place(box){
-      var host=pane.offsetParent;
-      var hw=host?host.clientWidth:innerWidth;
-      var hh=host?host.clientHeight:innerHeight;
-      if(box.moved){
-        /* moving is what detaches it from the edge it was docked to */
-        pane.style.right='auto';pane.style.bottom='auto';
-        pane.style.left=Math.max(0,Math.min(hw-80,box.x))+'px';
-        pane.style.top=Math.max(0,Math.min(hh-60,box.y))+'px';
-      }
-      if(box.w) pane.style.width=Math.min(hw,box.w)+'px';
-      if(box.h) pane.style.height=Math.min(hh,box.h)+'px';
-    }
-    var saved=paneStore()[id];
-    if(saved) place(saved);
-    if(h){
-      h.style.cursor='move';
-      h.addEventListener('pointerdown',function(ev){
-        if(ev.target.closest('button')) return;
-        ev.preventDefault();
-        var hostR=pane.offsetParent
-          ?pane.offsetParent.getBoundingClientRect()
-          :{left:0,top:0};   /* a fixed pane drags in viewport space */
-        var r=pane.getBoundingClientRect();
-        var dx=ev.clientX-r.left,dy=ev.clientY-r.top;
-        /* the height survives the drag. A docked pane is sized by its top
-           and bottom anchors, and the first move sets bottom:auto, which
-           would collapse the pane to its content. Its measured height is
-           written first. */
-        if(!pane.style.height) pane.style.height=Math.round(r.height)+'px';
-        function mv(e2){
-          place({moved:1,x:e2.clientX-hostR.left-dx,
-            y:e2.clientY-hostR.top-dy});
-        }
-        function up(e2){
-          document.removeEventListener('pointermove',mv);
-          document.removeEventListener('pointerup',up);
-          /* letting go at the edge docks the pane: within 28px of the
-             right edge (or dropped where a docked pane sits) the anchors
-             come back and `moved` is not written */
-          var host=pane.offsetParent,hw=host?host.clientWidth:innerWidth;
-          var pr=pane.getBoundingClientRect();
-          var hr=host?host.getBoundingClientRect():{left:0,top:0};
-          var nearEdge=(hw-(pr.right-hr.left))<=40&&(pr.top-hr.top)<=60;
-          if(nearEdge){
-            pane.style.left='';pane.style.top='';pane.style.right='';
-            pane.style.bottom='';pane.style.height='';
-            paneSave(id,{w:pane.offsetWidth});   /* the dock sizes its height */
-            syncPaneDock();
-            return;
-          }
-          /* `moved` is set here and only here: a drag is the one gesture
-             that means "I want this somewhere else" */
-          paneSave(id,{moved:1,x:pane.offsetLeft,y:pane.offsetTop,
-            w:pane.offsetWidth,h:pane.offsetHeight});
-          syncPaneDock();
-        }
-        document.addEventListener('pointermove',mv);
-        document.addEventListener('pointerup',up);
-      });
-    }
-    /* the native resize grip changes width/height; remember those too -
-       and only those, so a resize never counts as a move */
-    if(window.ResizeObserver) new ResizeObserver(function(){
-      if(pane.hidden||!pane.offsetParent) return;
-      var st=paneStore()[id]||{};
-      if(Math.abs((st.w||0)-pane.offsetWidth)<3
-        &&Math.abs((st.h||0)-pane.offsetHeight)<3) return;
-      st.w=pane.offsetWidth;st.h=pane.offsetHeight;
-      paneSave(id,st);
-      /* a widened pane needs a wider strip reserved for it, but not from
-         inside the observer callback: syncPaneDock re-fits the page, the
-         page reflows, and the browser reports "ResizeObserver loop
-         completed with undelivered notifications". One frame later is
-         outside the loop. */
-      if(!st.moved) requestAnimationFrame(syncPaneDock);
-    }).observe(pane);
-  }
-  /* PANE_IDS is the list of panes to wire, so every inspector pane can be
-     dragged and resized */
-  PANE_IDS.forEach(function(id){wirePane(document.getElementById(id));});
-  function paneTabsBoot(){
-    var autos={};
-    try{autos=JSON.parse(lsGet('jv-pane-auto')||'{}');}catch(e){}
-    var sides={};
-    try{sides=JSON.parse(lsGet('jv-pane-sides')||'{}');}catch(e){}
-    var rightTabs=$('#pane-tabs'),leftTabs=$('#pane-tabs-left');
-    function placeSide(id){
-      var p=$('#'+id),tab=deckEl.querySelector('.pane-tab[data-pane="'+id+'"]');
-      if(!p||!tab) return;
-      var left=sides[id]==='left';
-      p.classList.toggle('dock-left',left);
-      (left?leftTabs:rightTabs).appendChild(tab.parentElement.classList.contains(
-        'pane-tab-wrap')?tab.parentElement:tab);
-      var b=p.querySelector('[data-pane-side]');
-      if(b){
-        b.innerHTML=bic(left?'dockright':'dockleft')+' '+(left?'Move right':'Move left');
-        b.title=left?'Move this pane to the right':'Move this pane to the left';
-      }
-    }
-    ['selpane','notespane','animpane','linkpane','citepane','jnpane']
-      .forEach(function(id){
-      var p=$('#'+id),head=p&&p.querySelector('.pane-head-actions');
-      if(!head) return;
-      var b=document.createElement('button');
-      b.type='button';b.className='dbtn pane-side';b.dataset.paneSide=id;
-      b.addEventListener('click',function(e){
-        e.stopPropagation();sides[id]=sides[id]==='left'?'right':'left';
-        lsSet('jv-pane-sides',JSON.stringify(sides));
-        p.style.right='';p.style.left='';p.style.top='';p.style.bottom='';
-        p.style.height='';
-        paneSave(id,{w:p.offsetWidth});
-        placeSide(id);syncPaneDock();
-      });
-      b.classList.add('rbn-sm');
-      var foot=document.createElement('div');foot.className='pane-footer';
-      foot.appendChild(b);p.appendChild(foot);
-      var hide=document.createElement('button');
-      hide.type='button';hide.className='dbtn pane-side pane-tabhide';
-      hide.innerHTML=bic('exit')+' Hide tab';
-      hide.title='Hide this pane and its tab (View brings it back)';
-      hide.addEventListener('click',function(e){
-        e.stopPropagation();paneHide(id);paneTabVisible(id,false);
-      });
-      hide.classList.add('rbn-sm');foot.appendChild(hide);
-      var tab=deckEl.querySelector('.pane-tab[data-pane="'+id+'"]');
-      if(tab){
-        var wrap=document.createElement('span');wrap.className='pane-tab-wrap';
-        tab.parentNode.insertBefore(wrap,tab);wrap.appendChild(tab);
-        var close=document.createElement('button');close.type='button';
-        close.className='pane-tab-close';close.textContent='×';
-        close.setAttribute('aria-label','Hide '+tab.textContent.trim()+' tab');
-        close.title='Hide tab';
-        close.addEventListener('click',function(){paneHide(id);paneTabVisible(id,false);});
-        wrap.appendChild(close);
-      }
-      placeSide(id);
-      var hidden={};
-      try{hidden=JSON.parse(lsGet('jv-pane-hidden')||'{}');}catch(e){}
-      if(tab){tab.hidden=!!(hidden&&hidden[id]);
-        /* References has its edge tab once it has been opened, so a file
-           that cites nothing gets no extra tab */
-        if(id==='citepane'&&lsGet('jv-refs-pane-tab')!=='1') tab.hidden=true;
-        if(id==='jnpane'&&lsGet('jv-notes-pane-tab')!=='1') tab.hidden=true;
-        tab.parentElement.hidden=tab.hidden;}
-    });
-    function autoSave(){lsSet('jv-pane-auto',JSON.stringify(autos));}
-    var linksDoor=$('#vw-linked-pane');
-    if(linksDoor) linksDoor.addEventListener('click',function(){
-      var p=$('#linkpane');if(!p) return;
-      if(p.hidden){paneShow('linkpane');renderLinkPane();}
-      else paneHide('linkpane');
-    });
-    /* View > Side tabs puts the edge tabs away. It is a per-browser
-       choice, like the panes' own places; the panes still open from
-       View > Panels. The switch is in View > Window. */
-    var vt=$('#vw-panetabs');
-    var fs=$('#vw-film-side');
-    if(fs) fs.addEventListener('click',function(){
-      setFilmSide(!deckEl.classList.contains('film-right'));
-    });
-    function tabsSet(on,save){
-      deckEl.classList.toggle('no-pane-tabs',!on);
-      if(vt) vt.setAttribute('aria-pressed',String(on));
-      if(save) lsSet('jv-pane-tabs',on?'':'0');
-      homeShowSync();
-    }
-    tabsSet(lsGet('jv-pane-tabs')!=='0',false);
-    if(vt) vt.addEventListener('click',function(){
-      var on=deckEl.classList.contains('no-pane-tabs');
-      tabsSet(on,true);
-      /* the stage's right padding changed: fit the page to it */
-      if(mode==='edit') applyZoom();
-      toast(on?'The Layers, Notes and Links tabs are back down the right'
-        :'Side tabs hidden — View › Window › Side tabs brings them back');
-    });
-    $$('.pane-tab',deckEl).forEach(function(b){
-      b.addEventListener('click',function(){
-        var id=b.dataset.pane,p=$('#'+id);if(!p) return;
-        if(!p.hidden){paneHide(id);return;}
-        paneShow(id);
-        if(id==='selpane') renderSelPane();
-        else if(id==='notespane'&&typeof renderNotesPane==='function'){
-          renderNotesPane();notesCaret();}
-        else if(id==='linkpane'&&typeof renderLinkPane==='function')
-          renderLinkPane();
-        else if(id==='citepane'&&typeof rpDraw==='function') rpDraw();
-        else if(id==='jnpane'&&typeof jnPaneDraw==='function') jnPaneDraw();
-      });
-    });
-    $$('[data-pane-auto]',deckEl).forEach(function(b){
-      var id=b.dataset.paneAuto,p=$('#'+id);if(!p) return;
-      function sync(){p.classList.toggle('pane-auto-hide',!!autos[id]);
-        b.setAttribute('aria-pressed',String(!!autos[id]));}
-      sync();
-      b.addEventListener('click',function(e){
-        e.stopPropagation();autos[id]=!autos[id];autoSave();sync();});
-      p.addEventListener('mouseleave',function(){
-        if(autos[id]&&p.style.right!=='auto') paneHide(id);});
-    });
-    $$('[data-pane-pop]',deckEl).forEach(function(b){
-      b.addEventListener('click',function(e){
-        e.stopPropagation();var id=b.dataset.panePop,p=$('#'+id);if(!p) return;
-        if(p.style.right==='auto'){
-          p.style.left='';p.style.top='';p.style.right='';p.style.bottom='';
-          p.style.height='';paneSave(id,{w:p.offsetWidth});
-          b.title='Pop this pane out';b.setAttribute('aria-label','Pop out '+id);
-        } else {
-          var r=p.getBoundingClientRect(),h=p.offsetParent
-            ?p.offsetParent.getBoundingClientRect():{left:0,top:0};
-          p.style.width=Math.round(r.width)+'px';
-          p.style.height=Math.round(r.height)+'px';
-          p.style.left=Math.max(8,r.left-h.left-18)+'px';
-          p.style.top=Math.max(8,r.top-h.top+18)+'px';
-          p.style.right='auto';p.style.bottom='auto';
-          paneSave(id,{moved:1,x:p.offsetLeft,y:p.offsetTop,
-            w:p.offsetWidth,h:p.offsetHeight});
-          b.title='Dock this pane at the side';
-          b.setAttribute('aria-label','Dock '+id);
-        }
-        syncPaneDock();
-      });
-    });
-    paneSyncBtns();
-  }
   (function(){
-    var ob=$('#objects-btn'),pane=$('#selpane'),cl=$('#selpane-close');
-    if(!ob||!pane) return;
-    function set(open){
-      if(open){paneShow('selpane');renderSelPane();}
-      else paneHide('selpane');
-    }
-    ob.addEventListener('click',function(){set(pane.hidden);});
-    if(cl) cl.addEventListener('click',function(){set(false);});
+    var ob=$('#objects-btn');
+    if(ob) ob.addEventListener('click',function(){dockToggle('selpane');});
   })();
   (function(){
     var lb=$('#lay-btn'),lm=$('#lay-menu'),ld=$('#lay-drop');

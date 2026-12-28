@@ -1,4 +1,4 @@
-"""The shell: Home, + Open, tabs and groups, sleeping tabs, repositories,
+"""The shell: Home, Open, tabs and groups, sleeping tabs, repositories,
 the side list, Live servers and drag and drop.
 
 Covered: a refresh never leaves an empty page (the address may name a
@@ -318,7 +318,8 @@ def test_each_tab_closes_by_its_own_close_and_more_than_three_ask():
     assert "if(atGroup===id) gpOff();" in gp
     # and a repository's page closes its notebooks, staying open itself
     shell = lift_fn(src, "rpShell")
-    assert "fpBtn('','exit','Close notebooks','Close every notebook '" in shell
+    assert ("fpBtn('','exit','Close notebooks','Close its notebooks and "
+            "keep the repository open'") in shell
     # (its notebooks: the group's tabs and the ones it opened)
     assert "return k.indexOf('nb:')===0;});" in shell
     assert "tcClose(ks,'notebook');" in shell
@@ -392,11 +393,11 @@ def test_the_app_takes_a_path_off_recent_and_leaves_the_open_list(server):
 
 # ---- 8. One opener --------------------------------------------------------
 
-def test_the_doors_open_plus_open_at_their_own_tab():
+def test_the_doors_open_the_pop_up_at_their_own_tab():
     src = _app()
     door = lift_fn(src, "opDoor")
-    # under the door when it is on screen, else + Open, else the top
-    assert "[$('#ot-plus'),$('#pr-plus')].filter(vis)[0]||null" in door
+    # under the door when it is on screen, else under File, else the top
+    assert "[$('#dc-file'),$('#app-file')].filter(vis)[0]||null" in door
     assert "opOpen(at,tab);" in door
     op = lift_fn(src, "opOpen")
     assert "var t=want||opTab();" in op
@@ -411,12 +412,11 @@ def test_the_doors_open_plus_open_at_their_own_tab():
     assert "e.stopPropagation();opDoor(b,'repo');});" in rb
     assert "rpPick();" not in rb
     # what the dialogs offered is here: the app's folder list stays the
-    # Open dialog, which + Open's From this computer opens
+    # Open dialog, which Open's From this computer opens
     assert "else showDlg();" in lift_fn(src, "opBoot")
     page = assets.page_template()
     pop = page[page.index('id="op-nb-file"'):]
-    assert "drop files anywhere in this window" in \
-        re.sub(r"\s+", " ", pop[:pop.index("</button>")])
+    assert "</i> From this computer" in pop[:pop.index("</button>")]
 
 
 # ---- Words and layout ----------------------------------------------------
@@ -461,7 +461,7 @@ def test_the_words_name_the_thing():
             "'Remove it'", "'Keep it'", "Shared on it", "Could not stop it",
             "sharing it:", "This notebook’s: ", "or a repository’s",
             "+' open from it'", "Nothing open from it", "Filter each "
-            "notebook on '", "Untick them all", "'Its folders, and",
+            "notebook on '", "Untick all all", "'Its folders, and",
             "anything like “", "open it behind", "Pin it, so it never",
             "Nothing pinned yet", "'None yet'", "Load it again",
             "Unload it to save memory", "cells folded away'",
@@ -473,12 +473,13 @@ def test_the_words_name_the_thing():
               "welcome screen", "Make it big enough", "Open or create",
               "Tabs at side, at the top row"):
         assert g not in flat, g
-    # "...until you open one": File's Repository, Home's, the dialog's
-    for bid in ("file-repo", "welcome-repo", "repodlg"):
+    # File's Repository, Home's, and the dialog they open
+    for bid in ("file-repo", "welcome-repo"):
         b = flat[flat.index(f'id="{bid}"'):]
-        b = b[:b.index("</button>") if bid != "repodlg"
-              else b.index('id="rpd-err"')]
-        assert "until you open a file" in b and "open one" not in b, bid
+        b = b[:b.index("</button>")]
+        assert 'title="Look through a GitHub repository"' in b, bid
+    assert "A public repository opens in its own tab, as a list of its " \
+        "files." in flat
     for want in ("'Switch to this tab'", "'Opens the presentation and "
                  "updates its figures'", "'Reload this notebook from its "
                  "link'", "'Reload this notebook from disk'",
@@ -488,35 +489,29 @@ def test_the_words_name_the_thing():
                  "'Shared presentations'", "row('Current file',",
                  "'Load notebook again'", "return on?'Unpin':'Pin';",
                  "'Expand the group':'Collapse the group'",
-                 "'\\nCollapse its cells'", "Turn off group '\n      "
+                 "Click to load its cells", "Turn off group '\n      "
                  "+'filtering'", "'Untick every file'",
                  "'No file name contains “'", "'Desktop app: Windows only "
                  "for now.'", "Add to Home Screen.',\n        'Safari can "
                  "do this, and so can Chrome and Edge on iOS 16.4"):
         assert want in src, want
-    for want in ("Go to Home. Nothing is closed.",
-                 "Open a notebook, presentation or repository: new, pinned "
-                 "or recent",
-                 "Live servers: start, stop or connect a server, and see "
-                 "what each server is sharing",
-                 "Share a presentation live through a live server",
+    for want in ('title="Go to Home"', "Start or join a live server",
+                 "See the live servers you use",
                  # (Home's players name each feature:
                  # tests/test_home_page.py)
-                 "until you open a file", "File &rsaquo; Tabs at the side "
-                 "brings this list "
-                 "back", "A short tour of where you are: Home, a notebook or "
-                 "the slide editor", "Rename, recolour, collapse or ungroup "
-                 "this group", "Collapse the group to its label (its tabs "
-                 "stay open)", '<h2 id="presentation-hub-title">All '
+                 "List your open files down the left",
+                 "A short look round this page",
+                 '<h2 id="presentation-hub-title">All '
                  'presentations</h2>', "No presentations yet",
                  "No Jupyter notebooks yet"):
         assert want in flat, want
     # four entry points to one dialog, one name (the editor's File > Open
     # keeps its short Presentation); Home's is Open/Import, a folder's files
     # and the Files pane's list every kind, so they are Open
-    for door, words in (("pr-library", "All presentations"),
-                        ("pj-library", "</i> Open")):
-        b = page[page.index(f'id="{door}"'):]
+    for html, door, words in (
+            (page, "pr-library", "All presentations"),
+            (assets.deck_html(), "pj-library", "</i> Open")):
+        b = html[html.index(f'id="{door}"'):]
         assert words in b[:b.index("</button>")], door
     rt = assets.load("js/web-runtime.js")
     assert "Python could not start in this browser. Reload to try again." \

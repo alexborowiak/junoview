@@ -445,22 +445,20 @@
   function cwDoEl(a){
     var d=cwEl('div','cw-do'),n=cwOf(a).length;
     var pick=cwPick&&cwPick.a===a&&cwPick.l?cwPick.l:'';
-    var add=cwBtn('plus','Add step','A step that lights the lines chosen here, '
-      +'or highlighted in the code'+(n?', after the step that is up':''),
+    var add=cwBtn('plus','Add step','Add a step that lights the lines you chose',
       function(){cwAdd();});
     add.classList.add('primary');
     d.appendChild(add);
     if(pick&&cwK>=0&&cwOf(a)[cwK]&&!cwOf(a)[cwK].o)
-      d.appendChild(cwBtn('tick','Use for this step','Light the lines chosen '
-        +'here at step '+(cwK+1)+' instead',function(){
+      d.appendChild(cwBtn('tick','Use for this step','Light the lines you chose at step '+(cwK+1),function(){
         a.walk.s[cwK].l=cwPick.l;cwPick=null;cwCommit(a);}));
-    d.appendChild(cwBtn('code','All the code','A step that lights every line',
+    d.appendChild(cwBtn('code','All the code','Add a step that lights every line',
       function(){cwAdd({});}));
     if(a.out&&typeof a.out==='object'&&cwOutAt(a)<0)
       d.appendChild(cwBtn('output','Output','Add a step that shows the output',
         function(){cwAdd({o:1});}));
     if(n) d.appendChild(cwBtn(cwTm?'stop':'play',cwTm?'Stop':'Preview',
-      cwTm?'Stop the preview':'Go through the steps on the slide',
+      cwTm?'':'Play the steps on the slide',
       function(){cwPlay(a);}));
     return d;
   }
@@ -485,7 +483,7 @@
       var li=cwEl('input','cw-in');
       li.type='text';li.value=st.l==='0'?'':(st.l||'');
       li.placeholder='all';li.spellcheck=false;
-      li.title='The lines lit, such as 3-5, 8. Empty lights every line';
+      li.title='Which lines to light up, such as 3-5, 8';
       li.addEventListener('keydown',function(e){
         e.stopPropagation();
         if(e.key==='Enter'){e.preventDefault();li.blur();}
@@ -503,7 +501,7 @@
     var ta=cwEl('textarea','cw-in');
     ta.rows=Math.max(1,Math.min(4,String(st.t||'').split('\n').length));
     ta.value=st.t||'';ta.placeholder='under the code (optional)';
-    ta.title='A few words shown under the code at this step';
+    ta.title='Words to show under the code';
     ta.addEventListener('keydown',keysHeld);
     ta.addEventListener('focus',function(){
       if(cwK!==k){cwK=k;cwPick=null;cwShow(a,k);cwRowMark(k);}});
@@ -517,13 +515,13 @@
     });
     tw.appendChild(ta);d.appendChild(tw);
     var b=cwEl('div','cw-do');
-    var e1=cwBtn('up','Earlier','Show this step one click sooner',
+    var e1=cwBtn('up','Earlier','',
       function(){cwMove(a,k,k-1);});
-    var l1=cwBtn('down','Later','Show this step one click later',
+    var l1=cwBtn('down','Later','',
       function(){cwMove(a,k,k+1);});
     e1.disabled=k===0;l1.disabled=k===n-1;
     b.appendChild(e1);b.appendChild(l1);
-    b.appendChild(cwBtn('trash','Delete','Delete this step',
+    b.appendChild(cwBtn('trash','Delete','',
       function(){cwDel(a,k);}));
     d.appendChild(b);
     return d;
@@ -543,7 +541,7 @@
     l2.appendChild(cwEl('span','','Lines shown at once'));
     r.type='number';r.min=2;r.max=200;r.placeholder='all';
     r.value=cwRows(a)||'';
-    r.title='Lines tall; the code scrolls to the lit lines. Empty shows it all';
+    r.title='How many lines to show at once';
     r.addEventListener('keydown',function(e){
       e.stopPropagation();
       if(e.key==='Enter'){e.preventDefault();r.blur();}
@@ -554,8 +552,7 @@
       cwCommit(a);
     });
     l2.appendChild(r);d.appendChild(l2);
-    d.appendChild(cwBtn('eraser','Remove the walkthrough','Take every step off '
-      +'this code box',function(){
+    d.appendChild(cwBtn('eraser','Remove the walkthrough','Take every step off this code',function(){
       delete a.walk;cwK=-1;cwPrev=null;cwCommit(a);}));
     return d;
   }

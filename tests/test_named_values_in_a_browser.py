@@ -17,6 +17,7 @@ import zipfile
 import pytest
 
 import test_logbook_word_features_in_a_browser as _word
+from decks_browser_helpers import menu_row
 from test_endnotes_and_lists_in_a_browser import SAVED
 from test_logbook_word_features_in_a_browser import _deck, _new_logbook
 
@@ -214,8 +215,7 @@ def test_a_right_click_on_highlighted_words_opens_values_with_them(page):
     pg.mouse.click(at[0], at[1], button="right")
     pg.keyboard.up("Shift")
     pg.wait_for_function("!!document.getElementById('lb-menu')", timeout=5000)
-    pg.evaluate("[...document.querySelectorAll('#lb-menu .lb-ctx-b')]"
-                ".find(b=>b.textContent.trim()==='Value').click()")
+    menu_row(pg, "Named value", "#lb-menu")
     pg.wait_for_function("!document.getElementById('valpane').hidden",
                          timeout=5000)
     time.sleep(0.4)

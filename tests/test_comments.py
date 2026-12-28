@@ -144,8 +144,11 @@ def test_the_keys_and_the_right_click_row():
     assert "if(!(e.ctrlKey||e.metaKey)||!e.altKey) return;" in boot
     assert "e.code!=='KeyM'" in boot
     assert "if(deckEl.hidden||mode!=='edit') return;" in boot
-    assert ("    if(typeof cmtMenuRows==='function') cmtMenuRows(m,row,at);"
-            in js)
+    # on an object's menu and on the page's
+    assert ("if(typeof cmtMenuRows==='function') cmtMenuRows(c.sec,c.row,c.at);"
+            in lift_fn(js, "openCanvasMenu"))
+    assert ("if(typeof cmtMenuRows==='function') cmtMenuRows(b.sec,b.row,at);"
+            in lift_fn(js, "openPageMenu"))
     rows = lift_fn(js, "cmtMenuRows")
     assert "row('New comment','Ctrl+Alt+M'" in rows
     helpp = assets.load("html/help.html")

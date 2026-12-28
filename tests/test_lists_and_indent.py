@@ -286,11 +286,11 @@ def test_the_paragraph_window_says_what_moves(out):
     # the line's level first, the box's indent second, each named for what
     # it moves, so that with the caret in one bullet not every line moves
     assert menu.index('id="fmt-para-lvl"') < menu.index('id="fmt-para-ind"')
-    assert '<div class="hd-lab">level</div>' in menu
+    assert '<div class="hd-lab">this paragraph</div>' in menu
     # said in full, and its chips are Decrease / Increase
     assert '<div class="hd-lab">Indent the whole box</div>' in menu
     fmt = assets.load("js/deck/30-format-bar.js")
-    assert "optChip(lvlRow,'+ Level',false," in fmt
+    assert "optChip(lvlRow,'Indent',false," in fmt
     assert "optChip(ind,'Increase',false," in fmt
     assert "optChip(ind,'Decrease',false," in fmt
     # the box indent keeps you typing, as the alignments do
@@ -301,7 +301,7 @@ def test_indent_and_outdent_act_on_paragraphs_or_the_whole_selected_box(out):
     html = assets.deck_html()
     for bid in ("fmt-indent", "fmt-outdent"):
         b = html.split(f'id="{bid}"')[1].split("</button>")[0]
-        assert "list level (" in re.sub(r"\s+", " ", b)
+        assert "one level (" in re.sub(r"\s+", " ", b)
     fn = out.split("  function listIndent(out){")[1].split("\n  }\n")[0]
     assert "var how=paraCmdL(function(p){paraLevel(p,out?-1:1);}" in fn
     assert "'Already at the first level'" in fn

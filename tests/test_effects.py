@@ -91,8 +91,8 @@ def test_a_direction_is_said_as_it_comes_and_as_it_goes():
     assert _js("[fxWay('slide','l',false),fxWay('slide','l',true),"
                "fxWay('turn','l',false),fxWay('turn','l',true),"
                "fxWay('clock','a',false),fxWay('fade','',false)]") == [
-        "From the left", "To the left", "On its left edge",
-        "On its left edge", "Anticlockwise", ""]
+        "From the left", "To the left", "On the left edge",
+        "On the left edge", "Anticlockwise", ""]
     # a word for every direction there is
     assert _js("FX.every(function(f){return (f.d||[]).every(function(d){"
                "return fxWay(f.id,d,0)&&fxWay(f.id,d,1);});})") is True

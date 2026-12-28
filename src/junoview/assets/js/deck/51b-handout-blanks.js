@@ -16,11 +16,9 @@
 
      What is marked is shown by the menu's ticks, by Object info and by the
      list at the foot of the same menu, where a click on a row goes to it. */
-  var HOH_KINDS=[['box','An empty box','frame','An empty box of the same size, '
-      +'to draw or write in'],
-    ['out','Left out','exit','Nothing, and the place left empty'],
-    ['words','Words as blanks','blanks','A line to write on for every word; '
-      +'the box stays as it is']];
+  var HOH_KINDS=[['box','An empty box','frame','An empty box to draw or write in'],
+    ['out','Left out','exit','Leave an empty space'],
+    ['words','Words as blanks','blanks','A line to write on for every word']];
   function hohWordy(a){
     return !!a&&(a.k==='text'||!a.k)&&!a.bib;}
   function hohOf(a){
@@ -306,15 +304,14 @@
         .replace(/\s+/g,' ').trim();
       head('The highlighted words: “'+(w.length>30?w.slice(0,29)+'…':w)+'”');
       var is=hohMarked(run.el,run.o.s,run.o.e);
-      row('blanks','Left blank in '+hohWhere(),'A line to write on in '
-        +hohWhere()+'; the '+(isLogbook()?'page':'slide')+' keeps the words',
+      row('blanks','Left blank in '+hohWhere(),'Leave a line to write on',
         function(){hohWordsSet(!is);again();},is);
     } else if(objs.length){
       var same=objs.map(hohOf),one=same.every(function(k){return k===same[0];})
         ?same[0]:null;
       head((objs.length===1?'This object':'These '+objs.length+' objects')
         +' in '+hohWhere());
-      row('eye','Shown','As on the '+(isLogbook()?'page':'slide'),function(){
+      row('eye','Shown','',function(){
         hohObjSet('');again();},one==='');
       var wordy=objs.some(hohWordy);
       var lines=objs.every(function(a){return a.k==='arrow';});
@@ -340,7 +337,7 @@
     m.appendChild(box);
     all.forEach(function(x){
       var b=document.createElement('button');
-      b.type='button';b.className='dbtn vw-opt hoh-go';
+      b.type='button';b.className='dbtn hoh-go';
       b.innerHTML=bic('locate')+' <span class="hoh-at"></span>'
         +'<span class="hoh-t"></span>';
       b.children[1].textContent=isLogbook()&&x.key!=null?''
@@ -349,15 +346,13 @@
       var most=x.run?44:22;
       b.lastChild.textContent=(x.t.length>most?x.t.slice(0,most-1)+'…':x.t)
         +(x.run?'':', '+hohSay(x.how));
-      b.title='Go to '+(x.run?'these words':'this object')
-        +': '+(x.run?'a blank':hohSay(x.how))+' in '+hohWhere();
+      b.title='Go to '+(x.run?'these words':'this object');
       b.addEventListener('mousedown',function(e){e.preventDefault();});
       b.addEventListener('click',function(e){
         e.stopPropagation();overlayHide(m);hohGo(x);});
       box.appendChild(b);
     });
-    row('eye','Show everything in '+hohWhere(),'Nothing is blank, boxed or '
-      +'left out of '+(isLogbook()?'a copy to fill in':'the handouts'),
+    row('eye','Show everything in '+hohWhere(),'Leave nothing blank',
       function(){
         overlayHide(m);hohClearAll();});
   }
@@ -422,8 +417,7 @@
     /* a logbook has no handouts: what it leaves blank is in the copy its
        PDF / print makes with Blanks to fill in */
     KIND_SAYS.logbook.push(['#pr-hoh',{w:'Blanks to fill in',
-      tip:'Leave words, a picture or an equation blank in a copy to fill in '
-        +'(File \u203a PDF / print)'}],
+      tip:'Leave words blank in a copy, to be filled in'}],
       ['.rbn-handouts>.rbn-lab',{w:'Worksheet'}]);
   }
   /* ---- a logbook's Word file ----------------------------------------------

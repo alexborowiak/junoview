@@ -125,9 +125,8 @@ def test_add_source_by_doi_and_cite_it_where_you_were(open_deck):
         "Journal article", "Book", "Chapter in a book", "Conference paper",
         "Thesis", "Report", "Web page", "Other"]
     # three places to keep it outside a project: none is a project's
-    places = pg.evaluate("[...document.querySelectorAll('#src-where "
-                         ".src-place')].map(l=>l.querySelector('.src-pl')"
-                         ".textContent)")
+    places = pg.evaluate("[...document.querySelectorAll('#src-place option')]"
+                         ".map(o=>o.textContent)")
     assert places == ["Only this presentation", "Global references"], places
     # its verbs in sight in a laptop's window, the fields scrolling
     assert pg.evaluate("(()=>{const r=document.getElementById('src-cite')"
@@ -287,9 +286,8 @@ def test_references_file_makes_the_projects_and_add_source_keeps_there(
     # Add reference: the project's references file is the first place
     pg.evaluate("document.getElementById('ref-add').click()")
     pg.wait_for_function("!document.getElementById('src-dlg').hidden")
-    places = pg.evaluate("[...document.querySelectorAll('#src-where "
-                         ".src-place')].map(l=>[l.querySelector('.src-pl')"
-                         ".textContent,l.querySelector('input').checked])")
+    places = pg.evaluate("[...document.querySelectorAll('#src-place option')]"
+                         ".map(o=>[o.textContent,o.selected])")
     assert places[0] == ["This project’s references file", True], places
     src_fill(pg, kind="Thesis", author="Ng, Tui", title="Melt ponds",
              school="Otago", year="2021")

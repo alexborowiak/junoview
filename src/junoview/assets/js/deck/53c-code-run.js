@@ -1105,7 +1105,7 @@
         if(!J.t0){
           clearTimeout(J.timer);
           J.timer=setTimeout(function(){
-            cbRunnerStop(R,J.id,'Fetching the packages took too long \u2014 '
+            cbRunnerStop(R,J.id,'Fetching the packages took too long: '
               +'check the connection and run again.');
           },CB_LOAD_LIMIT);
         }
@@ -1217,7 +1217,7 @@
         if(waits&&onStatus) onStatus('');
         /* the frame or Python never coming up is a stop too */
         J.timer=setTimeout(function(){
-          cbRunnerStop(R,id,CB_RUNS[lang]+' did not start \u2014 '
+          cbRunnerStop(R,id,CB_RUNS[lang]+' did not start: '
             +(lang==='python'?'it is downloaded the first time (about 7 MB); '
               +'check the connection and run again.'
               :lang==='r'?'it is downloaded the first time (about 30 MB); '
@@ -1417,8 +1417,8 @@
       return ask.then(function(s){
         var ok=(s==='granted');
         lsSet(CB_DATA_SAVE_KEY+d.id,ok?'1':'',true);
-        if(!ok) toast('Junoview was not allowed to save into '+cbDataQ(d.name)
-          +' — the code can still read it',8000);
+        if(!ok) toast('Junoview may not save into '+cbDataQ(d.name)
+          +'. The code can still read it',8000);
         return ok;
       });
     }).catch(function(){return false;});
@@ -1475,15 +1475,14 @@
     var b=$('#cb-data'),d=pres&&pres.cbDir;
     if(!b) return;
     b.setAttribute('aria-pressed',String(!!d));
-    b.title=d?'Python code in this presentation reads the files in the '
-      +'folder '+cbDataQ(d.name)+'. Click to change or unlink it'
-      :'Link a folder for Python code to read. Nothing is copied in';
+    b.title=d?'Your code reads the files in '+cbDataQ(d.name)
+      :'Choose a folder for your code to read';
   }
   function cbDataSet(d,more){
     pres.cbDir=d;
     markDirty();cbDataSync();
-    toast('Python code reads the files in '+cbDataQ(d.name)+' — '
-      +'pd.read_csv("file.csv") finds a file in it'+(more||''),8000);
+    toast('Python code can now read the files in '+cbDataQ(d.name)
+      +(more||''),6000);
   }
   function cbDataId(){
     return 'dir:'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
@@ -1529,8 +1528,7 @@
     /* the link stays in the browser, so an undo has it back */
     delete pres.cbDir;
     markDirty();cbDataSync();
-    toast('Unlinked '+cbDataQ(d.name)+' — Python code no longer reads '
-      +'its files');
+    toast('Unlinked '+cbDataQ(d.name));
   }
   function cbDataDoor(){
     var d=pres&&pres.cbDir;
@@ -2066,8 +2064,7 @@
       list.forEach(function(e){
         if(!seen[e.si]){seen[e.si]=1;refreshThumb(e.si);}});
       if(!opts.quiet)
-        toast(failed?'Run all stopped at an error on slide '+failed
-          +' — '+ran+' of '+list.length+' code boxes ran'
+        toast(failed?'Stopped at an error on slide '+failed
           :'Ran '+ran+' code box'+(ran===1?'':'es'));
       return {ran:ran,total:list.length,failed:failed};
     });
@@ -2111,8 +2108,7 @@
     toast('Running the code boxes before the .pptx is made…');
     return cbRunAll({quiet:true}).then(function(r){
       if(r.failed)
-        toast('A code box on slide '+r.failed+' stopped at an error — '
-          +'the .pptx shows it as it is');
+        toast('A code box on slide '+r.failed+' stopped at an error',6000);
     },function(){});
   }
 

@@ -35,7 +35,7 @@
     ['hbar','hbar','','Horizontal bar','Bars across the page, with room for long names'],
     ['hbar-s','hbar','std','Stacked horizontal','Horizontal bars, each category piled into one'],
     ['hbar-p','hbar','pct','100% horizontal','Horizontal bars of shares'],
-    ['scatter','scatter','','Scatter','A point for each number; numbers in the first column make a number axis'],
+    ['scatter','scatter','','Scatter','A point for each number'],
     ['area','area','','Area','A line for each series, filled down to zero'],
     ['area-s','area','std','Stacked area','The series piled on one another'],
     ['area-p','area','pct','100% area','The series as shares of the whole'],
@@ -881,7 +881,7 @@
     CHART_WF.forEach(function(k){
       var l=document.createElement('label');l.className='cp-lim';
       var ci=document.createElement('input');ci.type='color';
-      ci.className='cp-col';ci.title=k[1]+', its colour';
+      ci.className='cp-col';ci.title=k[1]+' colour';
       ci.value=/^#[0-9a-f]{6}$/i.test(now[k[0]])?now[k[0]]:'#4fb3d9';
       var draw=function(){
         chsWrite(a);
@@ -902,7 +902,7 @@
     });
     btn(r,'Theme colours',!a.wfc,function(){
       chartPaneWrite(function(a2){delete a2.wfc;},'wfc');},
-      'The colours this presentation gives its charts','wfc');
+      'Use the chart colours of this presentation','wfc');
   }
   /* ---- What a type takes to PowerPoint ----
      The arithmetic the slide was drawn from, so the .pptx does not do it
@@ -1029,8 +1029,7 @@
       +'cells are skipped.';
     if(ct==='box') return 'One column per group, its name at the top. Blank cells '
       +'are skipped.';
-    if(ct==='waterfall') return 'One row per step: up if above zero, down if '
-      +'below. Tick Total '
-      +'for a total bar; left blank, it adds up the steps above.';
+    if(ct==='waterfall') return 'Each row is a step, up or down. Tick Total '
+      +'for a bar of the steps so far.';
     return '';
   }

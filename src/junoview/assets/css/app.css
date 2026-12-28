@@ -24,8 +24,8 @@ body.presrail-min{--presrail-w:46px;}
    measurePb re-insets the slide under the bar's real height after every
    wrap. */
 /* align-items:stretch so every SECTION is as tall as the bar and a
-   single-button group (+ Open) can fill both rows rather than floating at
-   the top of an empty column */
+   single-button group can fill both rows rather than floating at the top
+   of an empty column */
 /* Not centred: a centred bar re-centres when the viewport width changes
    (for example when the tree view removes the page scrollbar), sliding
    every button sideways. Left-aligned, a button's position depends only
@@ -90,8 +90,6 @@ label:has(>input[type=checkbox],>input[type=radio]){user-select:none;
    is centred in it rather than pinned to the top. */
 .appbar .abgrp-row{align-items:stretch;}
 .appbar .fgrp{justify-content:center;}
-/* + Open is one button in its own section. It is not stretched to fill the
-   band, which would make it taller than the 28px bar. */
 /* File provenance gets its own compact line above the controls it is not
    changing. Keeping it out of .appbar gives the filters their width back. */
 .nb-filebar{display:flex;align-items:center;gap:5px;min-height:34px;
@@ -199,15 +197,8 @@ body.tree-mode #ab-filters,body.tree-mode #ab-scope,
 body.tree-mode #pt-grp,body.tree-mode #md-grp,body.tree-mode #ck-grp,
 body.tree-mode #ot-grp,body.tree-mode #sec-scope-grp,
 body.tree-mode #copy-grp{display:none!important;}
-/* the stacked View column: Raw over Tree. Its width is fixed to the longest
-   label it can hold ("Document"), because the Tree button renames itself
-   and a wider word would shove Present sideways. */
-/* min-width, not width: it is the floor that stops the group shifting
-   sideways when the Tree button renames itself "Document". A wider
-   word in one stack simply makes that stack wider, which is what every
-   other column on this bar does too. */
-.vw-stack{display:flex;flex-direction:column;gap:3px;flex:none;
-  min-width:92px;}
+/* the stacked View column: Raw over Tree, one width */
+.vw-stack{display:flex;flex-direction:column;gap:3px;flex:none;}
 .vw-stack .toggle{width:100%;justify-content:center;}
 .appbar-div{flex:none;width:1px;height:70px;background:#ffffff38;
   margin:1px 0 0;border-radius:1px;}
@@ -259,9 +250,9 @@ body.tabs-row-on .nb-filebar{min-height:var(--open-tabs-h);
   margin-bottom:-3px;}
 .open-tabs-row[hidden],.open-tabs-row [hidden]{display:none!important;}
 /* the button for the side list sits at the title row's far right: a worded
-   button, not a tab, and never squeezed (the strip scrolls first). Open,
-   after the tabs, has the same faint outline. */
-.open-tabs-row .ot-plus,
+   button, not a tab, and never squeezed (the strip scrolls first). All
+   tabs, after the tabs, has the same faint outline. */
+.open-tabs-row .ot-all,
 .ot-files-at.jv-files-to{flex:none;align-self:center;height:24px;
   margin:0 2px 2px 6px;padding:0 9px;gap:6px;background:none;
   border:1px solid var(--chrome-line,#ffffff1f);border-radius:6px;
@@ -269,28 +260,11 @@ body.tabs-row-on .nb-filebar{min-height:var(--open-tabs-h);
   color:var(--chrome-ink-2,#8ba0b2);font:11.5px var(--sans);
   white-space:nowrap;}
 .ot-files-at.jv-files-to[hidden]{display:none!important;}
-.open-tabs-row .ot-plus:hover,
+.open-tabs-row .ot-all:hover,
 .ot-files-at.jv-files-to:hover,
-.open-tabs-row .ot-plus[aria-expanded="true"]{
+.open-tabs-row .ot-all[aria-expanded="true"]{
   border-color:var(--chrome-ink-3,#ffffff40);color:var(--chrome-ink,#d7e3ec);}
-.open-tabs-row .ot-plus .bic{width:12px;height:12px;}
-/* Open, moved out of the tab row to the title row's right (app.js
-   homeTabsRow): the same outlined button, shown while the row is */
-.ot-plus#ot-plus{flex:none;align-self:center;height:24px;margin:0 6px;
-  padding:0 9px;gap:6px;background:none;box-shadow:none;
-  border:1px solid var(--chrome-line,#ffffff1f);border-radius:6px;
-  color:var(--chrome-ink-2,#8ba0b2);font:11.5px var(--sans);
-  white-space:nowrap;}
-.ot-plus#ot-plus:hover,.ot-plus#ot-plus[aria-expanded="true"]{
-  border-color:var(--chrome-ink-3,#ffffff40);color:var(--chrome-ink,#d7e3ec);}
-.ot-plus#ot-plus .bic{width:12px;height:12px;}
-.ot-plus#ot-plus[hidden],body:not(.tabs-row-on) .ot-plus#ot-plus{
-  display:none!important;}
-/* Quick note and its options' caret are one split button */
-.open-tabs-row .ot-note{margin-right:0;border-top-right-radius:0;
-  border-bottom-right-radius:0;}
-.open-tabs-row .ot-note-caret{margin-left:-1px;padding:0 6px;
-  border-top-left-radius:0;border-bottom-left-radius:0;}
+.open-tabs-row .ot-all .bic{width:12px;height:12px;}
 /* no scrollbar: in a one-button-high row it drew a white bar under the
    tabs and made the whole bar taller. The strip still scrolls (wheel,
    trackpad), and app.js keeps the tab on screen in view. */
@@ -376,8 +350,7 @@ body.styling .top-tabstrip .tab.current:not(.top-pres-tab) .tab-ico{
 /* the reader's title row: its tabs join the filter row under it, which
    is the header's own colour; the line along the bottom is drawn inside
    the row so the tab on screen can cover it */
-.nb-filebar{--tab-on:var(--chrome-0,#0b141d);
-  --tab-row:var(--chrome-1,#0d1a26);}
+.nb-filebar{--tab-on:var(--chrome-0,#0b141d);}
 body.tabs-row-on .nb-filebar{border-bottom-width:0;
   box-shadow:inset 0 -1px 0 var(--chrome-line,#ffffff12);}
 .top-tabstrip .tab-ico{display:inline-flex;align-items:center;
@@ -397,13 +370,11 @@ body.tabs-row-on .nb-filebar{border-bottom-width:0;
      presentations begin (app.js draws the notebooks first and
      50-review-and-overview.js appends the decks);
    - the X is in place on the lit tab. An unlit tab has a faint X at its
-     end on a chip of the row's colour, brighter on hover or keyboard
-     focus, with its name ending before it, so no tab changes width and
-     none has an empty end. A touch screen (no hover) keeps every X in
-     its place;
+     end, brighter on hover or keyboard focus, with its name ending before
+     it, so no tab changes width and none has an empty end. A touch screen
+     (no hover) keeps every X in its place;
    - Tabs at side has a button edge, like Save and Autosave in the same
-     row.
-   --tab-row is the title row's colour, set where --tab-on is. */
+     row. */
 .top-tabstrip .tab{position:relative;gap:6px;}
 .top-tabstrip .top-pres-main{gap:6px;}
 .top-tabstrip .tab-b{padding:4px 4px;}
@@ -432,30 +403,18 @@ body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab):not(:hover)
 .top-tabstrip>.tab:not(.top-pres-tab):not(.tg-in)+.tab.top-pres-tab:not(.tg-in)::before,
 .top-tabstrip>.tab.top-pres-tab:not(.tg-in)+.tab:not(.top-pres-tab):not(.tg-in)::before
   {left:-5px;top:6px;bottom:6px;opacity:1;}
-/* faint at rest, on a chip of the row's own colour, so a tab has no empty
-   end where its X will come; brighter on the hovered tab's chip */
+/* faint at rest, so a tab has no empty end where its X will come */
 @media (hover:hover){
   .top-tabstrip .tab:not(.current) .tab-b,
   body.welcoming .top-tabstrip .tab.current .tab-b,
   body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab) .tab-b,
   body.styling .top-tabstrip .tab.current:not(.top-pres-tab) .tab-b{
-    --tab-chip:var(--tab-row,var(--chrome-0,#0b141d));
-    position:absolute;right:4px;top:50%;translate:0 -50%;
-    opacity:1;background:var(--tab-chip);
-    box-shadow:-5px 0 5px -2px var(--tab-chip);}
+    position:absolute;right:4px;top:50%;translate:0 -50%;opacity:1;}
   .top-tabstrip .tab:not(.current) .tab-b>*,
   body.welcoming .top-tabstrip .tab.current .tab-b>*,
   body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab) .tab-b>*,
   body.styling .top-tabstrip .tab.current:not(.top-pres-tab) .tab-b>*{
     opacity:.4;}
-  .top-tabstrip .tab:not(.current):is(:hover,:focus-within) .tab-b,
-  body.welcoming .top-tabstrip .tab.current:is(:hover,:focus-within) .tab-b,
-  body.slide-editing .top-tabstrip
-    .tab.current:not(.top-pres-tab):is(:hover,:focus-within) .tab-b,
-  body.styling .top-tabstrip
-    .tab.current:not(.top-pres-tab):is(:hover,:focus-within) .tab-b{
-    --tab-chip:color-mix(in srgb,var(--chrome-ink,#d7e3ec) 7%,
-      var(--tab-row,var(--chrome-0,#0b141d)));}
   .top-tabstrip .tab:not(.current):is(:hover,:focus-within) .tab-b>*,
   body.welcoming .top-tabstrip .tab.current:is(:hover,:focus-within) .tab-b>*,
   body.slide-editing .top-tabstrip
@@ -573,7 +532,7 @@ body.tabs-dragging,body.tabs-dragging *{cursor:grabbing!important;
 .tg-mark[hidden]{display:none;}
 .tg-head.tg-drop-into{outline:2px solid var(--accent);outline-offset:1px;}
 /* the group's own panel */
-.tg-panel{width:264px;box-sizing:border-box;display:flex;
+.tg-panel{width:max-content;min-width:264px;box-sizing:border-box;display:flex;
   flex-direction:column;gap:7px;padding:12px;border-radius:10px;
   background:var(--chrome-0,#0b141d);color:var(--chrome-ink,#d7e3ec);
   border:1px solid var(--chrome-line,#ffffff1f);
@@ -594,22 +553,20 @@ body.tabs-dragging,body.tabs-dragging *{cursor:grabbing!important;
   border:2px solid var(--chrome-0,#0b141d);background:var(--tg);
   box-shadow:0 0 0 1px var(--chrome-line,#ffffff2a);}
 .tg-sw[aria-checked="true"]{box-shadow:0 0 0 2px var(--chrome-ink,#d7e3ec);}
+/* (a long name is cut short, and does not make the panel wider) */
 .tg-p-tabs{display:flex;flex-direction:column;gap:1px;max-height:190px;
-  overflow-y:auto;}
+  width:0;min-width:100%;overflow-y:auto;}
 .tg-row{display:flex;align-items:center;gap:8px;padding:4px 5px;
   border-radius:5px;cursor:pointer;}
 .tg-row:hover{background:color-mix(in srgb,var(--chrome-ink,#d7e3ec) 7%,
   transparent);}
 .tg-row input{margin:0;flex:none;accent-color:var(--tg,var(--accent));}
 .tg-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.tg-p-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:3px;}
+.tg-p-acts{display:flex;gap:6px;margin-top:3px;}
 /* a project's chip: its files are its members, not tabs put in a group */
 .tg-panel.tg-proj :is(#tg-tabs-h,#tg-tabs,#tg-ungroup){display:none;}
-/* Close tabs: a row of its own under Collapse and Ungroup */
-.tg-p-btn.tg-p-wide{flex-basis:100%;}
 .tg-p-btn:disabled{opacity:.5;cursor:default;}
-.tg-p-btn{flex:1;display:inline-flex;align-items:center;
-  justify-content:center;gap:6px;height:28px;padding:0 10px;
+.tg-p-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;
   border-radius:6px;border:1px solid var(--chrome-line,#ffffff2a);
   background:none;color:inherit;font:12px var(--sans);cursor:pointer;}
 .tg-p-btn:hover{border-color:var(--tg,var(--accent));}
@@ -640,6 +597,8 @@ body.light .presrail .tabstrip .tg-head.current{background:#0000000d;}
 .tm-row .bic{width:13px;height:13px;flex:none;}
 .tm-row span:last-child{overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;}
+.tm-row[aria-checked="true"]::after{content:"\2713";margin-left:auto;
+  padding-left:14px;flex:none;}
 .tm-dot{width:10px;height:10px;margin:0 1.5px;border-radius:50%;flex:none;
   background:var(--tg);}
 /* the line before its Close rows */
@@ -735,7 +694,7 @@ body.tabs-row-on .serverpage{top:var(--open-tabs-h);}
 .sv-title{margin:0;display:inline-flex;align-items:center;gap:9px;
   font:600 20px var(--sans);}
 .sv-title .bic{width:20px;height:20px;}
-.sv-proto{padding:2px 7px;border-radius:999px;border:1px solid var(--line);
+.sv-proto{padding:2px 7px;border-radius:5px;border:1px solid var(--line);
   color:var(--ink-3);font:600 11.5px var(--sans);}
 .sv-head .dbtn .bic{width:13px;height:13px;}
 #sv-pin.on{border-color:var(--accent);color:var(--ink);}
@@ -760,8 +719,8 @@ details.sv-card>summary.sv-h{color:var(--ink);width:auto;}
 .sv-dim{color:var(--ink-3);}
 .sv-err{margin:8px 0 0;color:var(--danger);}
 .sv-err[hidden]{display:none;}
-.sv-state{display:inline-flex;align-items:center;gap:6px;padding:2px 9px;
-  border-radius:999px;border:1px solid var(--line);font:600 11.5px var(--sans);
+.sv-state{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;
+  border-radius:5px;border:1px solid var(--line);font:600 11.5px var(--sans);
   color:var(--ink-2);}
 .sv-dot{width:8px;height:8px;border-radius:50%;background:var(--ink-3);}
 .sv-on .sv-dot{background:#3fb950;}
@@ -796,7 +755,7 @@ details.sv-card>summary.sv-h{color:var(--ink);width:auto;}
 .sv-table th:nth-child(4){width:200px;}
 .sv-table td.gp-act{white-space:nowrap;}
 .sv-table td.gp-act .dbtn{margin-left:6px;}
-.sv-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;
+td.sv-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;}
 .sv-form{display:grid;gap:10px;margin-top:12px;max-width:560px;}
 .sv-field{display:grid;gap:4px;}
@@ -820,7 +779,9 @@ details.sv-card>summary.sv-h{color:var(--ink);width:auto;}
 /* ---- References page ----
    Uses the Servers page's frame (.serverpage, .sv-box). The editor draws
    the contents (23b-ref-library.js): the four views and Find, a list to
-   pick a project or a file from, and a row per reference. */
+   pick a project or a file from, and a row per reference. (A notebook's
+   Info has rows and buttons of these names too, so these are named by the
+   page they are on.) */
 .rf-box{max-width:1100px;}
 .rf-body{margin-top:14px;}
 .rf-body .bic{width:13px;height:13px;flex:none;}
@@ -832,21 +793,21 @@ details.sv-card>summary.sv-h{color:var(--ink);width:auto;}
 .rf-hint{margin:10px 0 0;max-width:80ch;color:var(--ink-2);}
 .rf-hint.rf-empty{color:var(--ink-3);}
 .rf-hint.rf-warn{color:var(--danger);}
-.rf-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;}
-.rf-acts.rf-lib{margin-top:12px;justify-content:flex-start;}
+.rf-body .rf-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;
+  grid-column:2;grid-row:1/span 2;justify-content:flex-end;}
+.rf-body .rf-acts.rf-lib{margin-top:12px;justify-content:flex-start;}
 .rf-list{display:grid;gap:8px;margin-top:14px;}
-.rf-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;
-  align-items:start;padding:10px 12px;border:1px solid var(--line);
-  border-radius:8px;background:var(--paper);}
-.rf-row.rf-carried{border-style:dashed;}
+.rf-body .rf-row{display:grid;grid-template-columns:minmax(0,1fr) auto;
+  gap:6px 12px;align-items:start;padding:10px 12px;
+  border:1px solid var(--line);border-radius:8px;background:var(--paper);}
+.rf-body .rf-row.rf-carried{border-style:dashed;}
 .rf-main{min-width:0;display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;}
 .rf-key{font:600 12px var(--mono);color:var(--ink);overflow-wrap:anywhere;}
 .rf-ref{color:var(--ink-2);overflow-wrap:anywhere;}
 .rf-where{grid-column:1;display:flex;flex-wrap:wrap;gap:4px;}
-.rf-acts{grid-column:2;grid-row:1/span 2;justify-content:flex-end;}
-.rf-row .dbtn{padding:2px 8px;font-size:11.5px;}
-.rf-chip{display:inline-flex;align-items:center;gap:4px;padding:1px 8px;
-  border-radius:999px;border:1px solid var(--line);font:600 11px var(--sans);
+.rf-body .rf-row .dbtn{padding:2px 8px;font-size:11.5px;}
+.rf-chip{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;
+  border-radius:5px;border:1px solid var(--line);font:600 11px var(--sans);
   color:var(--ink-2);max-width:260px;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;}
 .rf-chip .bic{width:11px;height:11px;}
@@ -868,8 +829,8 @@ details.sv-card>summary.sv-h{color:var(--ink);width:auto;}
   padding:5px 8px;border:0;border-radius:6px;background:none;color:var(--ink-2);
   font:13px var(--sans);text-align:left;cursor:pointer;}
 .rf-pick-row:hover{background:var(--paper-2);color:var(--ink);}
-.rf-pick-row.is-on{background:var(--paper-2);color:var(--ink);
-  box-shadow:inset 3px 0 0 var(--accent);}
+.rf-pick-row.is-on{color:var(--ink);
+  background:color-mix(in srgb,var(--accent) 20%,transparent);}
 .rf-pick-t{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;}
 .rf-pick-n{flex:none;color:var(--ink-3);font:11px var(--mono);}
@@ -888,8 +849,8 @@ details.sv-card>summary.sv-h{color:var(--ink);width:auto;}
   .rf-two{grid-template-columns:minmax(0,1fr);}
   .rf-pick{position:static;}
   .rf-pick-list{max-height:220px;}
-  .rf-row{grid-template-columns:minmax(0,1fr);}
-  .rf-acts{grid-column:1;grid-row:auto;justify-content:flex-start;}
+  .rf-body .rf-row{grid-template-columns:minmax(0,1fr);}
+  .rf-body .rf-acts{grid-column:1;grid-row:auto;justify-content:flex-start;}
 }
 @media (max-width:640px){
   .sv-box{padding:18px 16px 40px;}
@@ -1152,8 +1113,8 @@ body:not(.light) .cell-collect:hover{color:var(--cyan);}
 body:not(.light) .col-btn{border-color:#ffffff26;color:var(--chrome-ink-2);}
 body:not(.light) .col-btn:hover{color:#fff;border-color:var(--cyan);}
 .col-src{margin-left:auto;flex:none;display:inline-flex;align-items:center;
-  gap:5px;padding:2px 8px;border:1px solid var(--line);border-radius:20px;
-  background:none;color:var(--ink-3);font:10px var(--mono);cursor:pointer;
+  gap:5px;padding:2px 7px;border:1px solid var(--line);border-radius:5px;
+  background:none;color:var(--ink-3);font:11px var(--sans);cursor:pointer;
   max-width:40%;}
 .col-src span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .col-src:hover{color:var(--cyan-deep);border-color:var(--cyan);}
@@ -1204,7 +1165,7 @@ body:not(.light) .col-btn:hover{color:#fff;border-color:var(--cyan);}
 .col-pick-row:hover,.col-pick-row:focus-visible{background:var(--surface-hover);}
 .col-pick-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;}
-.col-pick-s{flex:none;font:10.5px var(--mono);color:var(--chrome-ink-2);}
+.col-pick-s{flex:none;font:11px var(--sans);color:var(--chrome-ink-2);font-variant-numeric:tabular-nums;}
 .col-pick-none{padding:16px;color:var(--chrome-ink-2);text-align:center;}
 .col-pick-foot{display:flex;justify-content:flex-end;}
 /* ---- Collection canvas ----
@@ -1557,12 +1518,12 @@ html.deck-on .apptop{padding-right:var(--jv-sbw,0px);}
 .cps-lab{flex:1;min-width:0;display:flex;align-items:center;gap:8px;
   cursor:pointer;font:12.5px var(--sans);}
 .cps-ck{flex:none;margin:0;}
-.cps-num{flex:none;min-width:1.7em;text-align:right;font:10.5px var(--mono);
-  color:var(--chrome-ink-2);}
+.cps-num{flex:none;min-width:1.7em;text-align:right;font:11px var(--sans);
+  color:var(--chrome-ink-2);font-variant-numeric:tabular-nums;}
 .cps-lab .badge{flex:none;}
 .cps-it{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;}
-.cps-under{flex:none;font:10.5px var(--mono);color:var(--chrome-ink-2);}
+.cps-under{flex:none;font:11px var(--sans);color:var(--chrome-ink-2);}
 .cps-row .col-btn{padding:2px 7px;}
 .col-btn:disabled{opacity:.4;cursor:default;}
 /* a button with nothing behind it yet (Open slides, before a deck is
@@ -1618,7 +1579,7 @@ body.no-rail .tabstrip{margin-left:0;}
 /* a version tab: name on top, the commit it is pinned to underneath */
 .tab-t.tab-t-ver{display:flex;flex-direction:column;line-height:1.15;
   padding:3px 0;}
-.tab-ver{font-family:var(--mono);font-size:8.5px;letter-spacing:.06em;
+.tab-ver{font-family:var(--sans);font-size:10.5px;
   color:var(--cyan);opacity:.9;font-weight:400;}
 body.light .tab-ver{color:var(--cyan-deep);}
 .tab-b{background:none;border:none;color:inherit;opacity:.55;
@@ -1775,11 +1736,6 @@ body.presrail-hidden .presrail-show{display:block;}
    dimmer than a row: links to more, not things that are here */
 .pr-door{color:#69788a;font-size:11.5px;padding:7px 10px;}
 .pr-door:hover{color:#cdd9e3;}
-/* Open, under the open files: a faint outline */
-.pr-door.pr-plus{width:calc(100% - 8px);margin:4px 4px 2px;padding:5px 9px;
-  border:1px solid var(--chrome-line,#ffffff1f);border-radius:7px;}
-.pr-door.pr-plus:hover,.pr-door.pr-plus[aria-expanded="true"]{
-  border-color:var(--chrome-ink-3,#ffffff40);}
 .pr-none{padding:6px 10px;color:#4e5f70;font:11px var(--sans);
   font-style:italic;}
 body.presrail-min .pr-none{display:none;}
@@ -1840,8 +1796,14 @@ body.creating-docs .apptop{
 .nbshell.tab-look-up.nb-asleep{display:block!important;}
 .tab-look{pointer-events:none;scroll-behavior:auto;}
 .tab-look-nap{display:flex;align-items:center;justify-content:center;}
-/* the open file's Add slide would stand half out from under the look */
+/* What is the open file's and would stand out round the look: the ribbon
+   over a project's list, and beside the bar under the slide the last row
+   of the thumbnails or of a panel in their place */
 body.tab-look-on #film-adds{visibility:hidden;}
+body.tab-look-on .deck :is(.rbn-tabs>*,.rbn-tabset>*,.edit-tools>*,.rbn-grp),
+body.tab-look-on .deck.tall-left .selpane.dock-left:not(#filespane,#jnpane)>*,
+body.tab-look-on .deck.tall-right .selpane:not(.dock-left,#filespane,#jnpane)>*{
+  opacity:0;}
 .top-tabstrip .tab.tab-looking,.sht-tab.tab-looking{
   box-shadow:inset 0 0 0 1.5px var(--cyan);}
 /* ---------- welcome (app mode, nothing open) ---------- */
@@ -2177,6 +2139,7 @@ body:not(.light) .wj-none{color:var(--ink-3);}
   background:color-mix(in srgb,var(--accent) 14%,transparent);}
 .recent-pin.on,.recent-i:hover .recent-pin.on{color:var(--accent);}
 /* Remove from Recent, beside a Recent row's pin: the same */
+.recent-slot{flex:none;width:20px;}
 .recent-x{flex:none;width:20px;height:20px;padding:0;border:0;
   background:none;color:var(--ink-3);cursor:pointer;
   border-radius:4px;display:inline-flex;align-items:center;
@@ -2251,8 +2214,8 @@ body.doc-presenting .selpane.varspane{display:none;}
 .docfind>.bic{width:14px;height:14px;opacity:.6;flex:none;}
 .docfind-in{width:210px;min-width:0;border:none;background:none;outline:none;
   font-family:var(--sans);font-size:13px;color:var(--ink);}
-.docfind-n{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);
-  min-width:60px;text-align:right;}
+.docfind-n{font-family:var(--sans);font-size:11px;color:var(--ink-3);
+  min-width:60px;text-align:right;font-variant-numeric:tabular-nums;}
 .docfind-b{background:none;border:none;cursor:pointer;color:var(--ink-3);
   font-size:11px;line-height:1;padding:3px 5px;border-radius:5px;}
 .docfind-b:hover{background:var(--paper-2);color:var(--ink);}
@@ -2288,11 +2251,8 @@ mark.jv-hit.jv-run.on{box-shadow:0 2px 0 color-mix(in srgb,#cf9a4e
 
 /* ---- Section scope list ----
    A list of boxes to tick, with bulk controls above it. */
-.ckf-bulk{display:flex;align-items:center;gap:6px;padding:0 8px 8px;
-  border-bottom:1px solid var(--line);margin-bottom:6px;}
-.ckf-bulk .ckf-all{margin:0;}
-.ckf-count{margin-left:auto;font-family:var(--mono);font-size:10px;
-  color:var(--ink-3);}
+.ckf-bulk{display:flex;align-items:center;gap:4px;padding:0 0 6px;
+  border-bottom:1px solid var(--chrome-line);margin-bottom:5px;}
 .scope-box{flex:none;width:13px;height:13px;border-radius:3px;
   border:1.5px solid var(--line-2,#9fb0c0);position:relative;
   background:var(--paper);}
@@ -2302,10 +2262,12 @@ mark.jv-hit.jv-run.on{box-shadow:0 2px 0 color-mix(in srgb,#cf9a4e
   left:3.5px;top:.5px;width:4px;height:8px;
   border:solid var(--on-accent-deep);
   border-width:0 2px 2px 0;transform:rotate(42deg);}
-.scope-row.part .scope-box{border-color:var(--cyan-deep);}
+/* some of what is inside it: a dash, whichever way its own tick stands */
+.scope-row.part .scope-box{border-color:var(--cyan-deep);
+  background:var(--paper);}
 .scope-row.part .scope-box::after{content:"";position:absolute;
-  left:2px;top:4.5px;width:7px;height:0;border-top:2px solid
-  var(--cyan-deep);}
+  left:1.5px;top:4px;width:7px;height:0;border:0;transform:none;
+  border-top:2px solid var(--cyan-deep);}
 
 /* The front page's buttons are one shape rather than sized to their own
    words; see .wj-new above. */
@@ -2444,19 +2406,14 @@ dialog.install-dlg::backdrop{background:var(--overlay,#061019a8);}
 .auto-slides-head,.auto-slides-foot{display:flex;align-items:center;gap:9px;}
 .auto-slides-head h2{margin:1px 0 0;font-size:19px;line-height:1.1;
   color:var(--chrome-ink);}
-.auto-slides-scopes{display:flex;flex-direction:column;gap:6px;margin:0;
+.auto-slides-scopes{display:flex;flex-direction:column;gap:3px;margin:0;
   padding:0;border:0;}
 .auto-slides-scopes legend{padding:0 0 5px;font:600 11.5px var(--sans);color:var(--chrome-ink-2);}
-.auto-slide-scope,.auto-anim{display:flex;align-items:flex-start;gap:10px;
-  padding:9px 10px;border:1px solid var(--chrome-line);border-radius:7px;
+.auto-slide-scope,.auto-anim{display:flex;align-items:flex-start;gap:9px;
+  padding:4px 6px;margin-left:-6px;border-radius:6px;
   color:var(--chrome-ink-2);font:12px var(--sans);line-height:1.25;
-  cursor:pointer;background:#ffffff05;}
-.auto-slide-scope:hover,.auto-anim:hover{border-color:var(--cyan);
-  background:#ffffff0c;}
-.auto-slide-scope:has(>input:checked),.auto-anim:has(>input:checked){
-  border-color:color-mix(in srgb,var(--accent) 70%,transparent);
-  background:color-mix(in srgb,var(--accent) 13%,transparent);
-  color:var(--chrome-ink);}
+  cursor:pointer;}
+.auto-slide-scope:hover,.auto-anim:hover{background:var(--surface-hover);}
 .auto-slide-scope input,.auto-anim input{margin:2px 0 0;accent-color:var(--accent);
   flex:none;}
 .auto-slide-scope span,.auto-anim span{display:flex;flex-direction:column;gap:2px;
@@ -2466,13 +2423,12 @@ dialog.install-dlg::backdrop{background:var(--overlay,#061019a8);}
   color:var(--chrome-ink-2);}
 .auto-slide-scope.disabled{opacity:.48;cursor:not-allowed;}
 /* which animation to use, when a presentation keeps a rule to lend */
-.auto-anim-how{display:flex;align-items:center;gap:8px;padding:0 2px 0 34px;
+.auto-anim-how{display:flex;align-items:center;gap:8px;padding:2px 0 0 22px;
   font:12px var(--sans);color:var(--chrome-ink-2);}
 .auto-anim-how[hidden]{display:none;}
-.auto-anim-how select{flex:1 1 auto;min-width:0;font:12px var(--sans);
+.auto-anim-how select{min-width:0;font:12px var(--sans);
   padding:4px 6px;border-radius:6px;color:var(--chrome-ink);
   background:var(--input-bg);border:1px solid var(--border-strong);}
-.auto-anim-how select:disabled{opacity:.55;}
 .auto-slides-foot{margin-top:1px;}
 .auto-slides-summary{min-width:0;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;font:12px var(--sans);color:var(--chrome-ink-2);}
@@ -2557,7 +2513,7 @@ dialog.install-dlg::backdrop{background:var(--overlay,#061019a8);}
 .presentation-hub-folder .bic{width:13px;height:13px;flex:none;}
 .presentation-hub-folder-name{flex:1;min-width:0;overflow:hidden;
   text-overflow:ellipsis;white-space:nowrap;}
-.presentation-hub-folder-count{flex:none;font-size:9px;
+.presentation-hub-folder-count{flex:none;font-size:11px;
   background:#ffffff10;border-radius:8px;padding:1px 6px;}
 .presentation-hub-folder-btn{display:none;background:none;border:none;
   color:var(--chrome-ink-2);cursor:pointer;padding:2px 4px;border-radius:4px;}
@@ -2587,7 +2543,7 @@ dialog.install-dlg::backdrop{background:var(--overlay,#061019a8);}
 .pv-txt{flex:1;min-width:0;}
 .pv-name{font:600 13px var(--sans);color:var(--chrome-ink);overflow:hidden;
   text-overflow:ellipsis;white-space:nowrap;}
-.pv-sub{font:10.5px var(--sans);color:var(--chrome-ink-2);overflow:hidden;
+.pv-sub{font:11px var(--sans);color:var(--chrome-ink-2);overflow:hidden;
   text-overflow:ellipsis;white-space:nowrap;}
 .pv-open{flex:none;}
 .pv-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(164px,1fr));
@@ -2596,7 +2552,7 @@ dialog.install-dlg::backdrop{background:var(--overlay,#061019a8);}
 .pv-slide{margin:0;min-width:0;display:flex;flex-direction:column;gap:4px;}
 .pv-slide .mini-diagram{max-width:100%;border-radius:4px;
   box-shadow:0 1px 0 #00000040;}
-.pv-slide figcaption{font:10.5px var(--sans);color:var(--chrome-ink-2);
+.pv-slide figcaption{font:11px var(--sans);color:var(--chrome-ink-2);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .pv-slide figcaption b{font:600 10px var(--mono);color:var(--chrome-ink);
   margin-right:2px;}
@@ -2618,6 +2574,15 @@ dialog.install-dlg::backdrop{background:var(--overlay,#061019a8);}
 .presentation-hub.is-folder #presentation-hub-dir:not([hidden]){display:grid;
   grid-template-columns:repeat(auto-fill,minmax(230px,1fr));
   align-content:start;}
+/* one list of files, not two of the same: Recent while it has every file,
+   and a search's results */
+.presentation-hub.few .presentation-hub-lib,
+.presentation-hub.finding :is(.presentation-hub-recenthead,
+  #presentation-hub-recent){display:none;}
+.presentation-hub:is(.few,.finding):not(.is-folder) .presentation-hub-columns{
+  grid-template-columns:minmax(0,1fr) minmax(300px,1.1fr);}
+.presentation-hub.finding section:not(.presentation-hub-lib,
+  .presentation-hub-preview):has(>#presentation-hub-dir[hidden]){display:none;}
 /* Home's recent rows show the same preview beside the row you point at */
 .pv-card{position:fixed;z-index:245;width:392px;max-width:calc(100vw - 24px);
   padding:12px;border-radius:10px;border:1px solid var(--chrome-line);
@@ -2669,8 +2634,8 @@ dialog.install-dlg::backdrop{background:var(--overlay,#061019a8);}
 .odlg-i.nb{color:var(--accent);font-weight:500;}
 .odlg-i .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   flex:1;min-width:0;}
-.odlg-i .sz{font-family:var(--mono);font-size:10px;color:var(--chrome-ink-3);
-  flex:none;}
+.odlg-i .sz{font-family:var(--sans);font-size:11px;color:var(--chrome-ink-3);
+  flex:none;font-variant-numeric:tabular-nums;}
 .odlg-empty{padding:26px;text-align:center;color:var(--chrome-ink-3);
   font-size:12.5px;overflow-wrap:anywhere;}
 /* remembered files: reopen anything you've had open, name over path */
@@ -2694,7 +2659,7 @@ dialog.install-dlg::backdrop{background:var(--overlay,#061019a8);}
 .odlg-r-nm{font-size:12.5px;color:var(--accent);font-weight:500;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   max-width:100%;min-width:0;}
-.odlg-r-p{font-family:var(--mono);font-size:10px;color:var(--chrome-ink-3);
+.odlg-r-p{font-family:var(--mono);font-size:10.5px;color:var(--chrome-ink-3);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   max-width:100%;min-width:0;direction:rtl;text-align:left;}
 .odlg-foot{border-top:1px solid var(--chrome-line);padding:10px 12px;}
@@ -2850,13 +2815,12 @@ body.light .ckf-state.ovr.s-collapsed{color:var(--accent-deep);}
 body.light .ckf-state:hover,body.light .ckf-state.ovr:hover{
   border-color:var(--cyan);color:var(--ink);}
 /* one click puts every type back under the overall Output filter */
-.ckf-reset{display:block;width:100%;margin-top:6px;padding:5px 6px;
-  font-family:var(--sans);font-size:11.5px;color:var(--chrome-ink-2);background:none;
-  border:1px solid #ffffff22;border-radius:5px;cursor:pointer;}
-.ckf-reset:hover:enabled{border-color:var(--cyan);color:#fff;}
-.ckf-reset:disabled{opacity:.45;cursor:default;}
-body.light .ckf-reset{border-color:var(--line);color:var(--ink-3);}
-body.light .ckf-reset:hover:enabled{color:var(--ink);}
+.ckf-reset{display:block;margin-top:4px;padding:5px 6px;text-align:left;
+  font:12px var(--sans);color:var(--chrome-ink-2);background:none;
+  border:0;border-radius:5px;cursor:pointer;}
+.ckf-reset[hidden]{display:none;}
+.ckf-reset:hover,.ckf-reset:focus-visible{color:var(--chrome-ink);
+  background:var(--surface-hover);}
 /* the tab's ⌚ Versions menu */
 .vers-menu{min-width:232px;max-width:330px;
   max-height:min(70vh,540px);overflow-y:auto;}
@@ -2871,6 +2835,8 @@ body.light .ckf-reset:hover:enabled{color:var(--ink);}
   height:8px;border-radius:50%;box-sizing:border-box;
   border:1.5px solid var(--chrome-ink-2);}
 .jvq-row.on::before{background:var(--cyan);border-color:var(--cyan);}
+/* a row that opens something is not one of the choices */
+.jvq-row.jvq-door::before{display:none;}
 .jvq-row:hover,.jvq-row:focus-visible{outline:none;
   background:var(--surface-hover);}
 .jvq-l{display:block;}
@@ -2904,7 +2870,7 @@ body.light .ckf-reset:hover:enabled{color:var(--ink);}
   padding:6px 8px;border-radius:5px;cursor:pointer;}
 .vers-row .vers-l{display:block;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;}
-.vers-row .vers-sub{display:block;font-size:9.5px;color:#7e93a4;
+.vers-row .vers-sub{display:block;font-size:11px;color:#7e93a4;
   margin-top:1px;}
 .vers-row:hover{background:#ffffff0c;}
 .vers-row.on{color:#7fd0e0;}
@@ -2966,8 +2932,8 @@ body:not(.light) .ot-stub:hover{color:var(--cyan);}
 .mark-menu-row.on{color:var(--cyan);}
 .mark-menu-row .bic{width:14px;height:14px;flex:none;}
 .mark-menu-row .mark-menu-name{flex:1;min-width:0;}
-.mark-menu-row .mark-menu-count{font-family:var(--mono);font-size:10px;
-  color:var(--chrome-ink-2);}
+.mark-menu-row .mark-menu-count{font-family:var(--sans);font-size:11px;
+  color:var(--chrome-ink-2);font-variant-numeric:tabular-nums;}
 .mark-menu-check{width:14px;text-align:center;flex:none;}
 .mark-menu-clear{margin-top:3px;border-top:1px solid #ffffff1b;padding-top:6px;}
 body.light .nb-filebar{background:var(--chrome-1);border-bottom-color:var(--chrome-line);}
@@ -2977,14 +2943,11 @@ body.light .mark-menu{background:var(--chrome-2);border-color:var(--line);box-sh
 .scope-menu{min-width:250px;max-width:330px;max-height:min(64vh,440px);
   overflow-y:auto;}
 /* selection is the ROW itself — highlighted means "the filters act here" */
-.scope-row{text-transform:none;align-items:center;gap:5px;cursor:pointer;
-  border:1px solid transparent;user-select:none;}
-.scope-row.on{background:color-mix(in srgb,var(--accent) 14%,transparent);border-color:color-mix(in srgb,var(--accent) 35%,transparent);color:#eaf6fa;}
-.scope-row.on:hover{background:color-mix(in srgb,var(--accent) 20%,transparent);}
-/* only some of the sub-headings inside are selected */
-.scope-row.part{background:color-mix(in srgb,var(--accent) 6%,transparent);border-color:color-mix(in srgb,var(--accent) 20%,transparent);}
+.scope-row{text-transform:none;align-items:center;gap:6px;cursor:pointer;
+  user-select:none;}
+.scope-row.on{color:var(--chrome-ink);}
 .scope-row:focus-visible{outline:2px solid var(--cyan);outline-offset:1px;}
-body.light .scope-row.on{background:color-mix(in srgb,var(--accent) 13%,transparent);color:var(--ink);}
+body.light .scope-row.on{color:var(--ink);}
 .scope-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;}
 .scope-l2{padding-left:16px;}
 .scope-l3{padding-left:32px;opacity:.9;}
@@ -2996,18 +2959,16 @@ body.light .scope-row.on{background:color-mix(in srgb,var(--accent) 13%,transpar
 .scope-chev.open{transform:rotate(90deg);}
 .scope-chev:hover{color:var(--cyan);}
 /* how many sub-headings ride along with this one */
-.scope-n{font-family:var(--mono);font-size:10px;
+.scope-n{font-family:var(--sans);font-size:11px;
   color:color-mix(in srgb,var(--cyan) 70%,var(--chrome-ink));
-  background:color-mix(in srgb,var(--accent) 9%,transparent);border-radius:20px;padding:1px 5px;margin-left:6px;}
+  background:color-mix(in srgb,var(--accent) 9%,transparent);border-radius:20px;padding:1px 5px;margin-left:6px;font-variant-numeric:tabular-nums;}
 /* the footer action in the Apply-to menu */
-.scope-copy{margin:8px 0 0;border-top:1px solid #ffffff1f;
-  border-radius:0 0 5px 5px;padding-top:8px;}
-.scope-copy[disabled]{opacity:.45;cursor:default;}
-.ckf-all{display:block;width:100%;text-align:left;font-family:var(--sans);
-  font-size:12px;color:var(--cyan);background:color-mix(in srgb,var(--accent) 8%,transparent);
-  border:1px solid color-mix(in srgb,var(--accent) 20%,transparent);border-radius:5px;padding:5px 7px;
-  margin:0 0 6px;cursor:pointer;}
-.ckf-all:hover{background:color-mix(in srgb,var(--accent) 15%,transparent);color:var(--chrome-ink);}
+.ckf-all{text-align:left;font:12px var(--sans);color:var(--chrome-ink-2);
+  background:none;border:0;border-radius:5px;padding:5px 7px;cursor:pointer;}
+.ckf-all:hover,.ckf-all:focus-visible{background:var(--surface-hover);
+  color:var(--chrome-ink);}
+.scope-copy{margin-top:4px;}
+.scope-copy[hidden]{display:none;}
 body.light .ckfilter-menu{background:var(--chrome-2);
   border-color:var(--chrome-line);}
 body.light .ckf-row{color:var(--ink-2);}
@@ -3069,7 +3030,7 @@ body.light .ckf-h{color:var(--ink-3);}
   font-family:var(--sans);font-size:11.5px;line-height:1.45;
   padding:6px 10px;border-radius:5px;border:1px solid var(--border-strong);
   box-shadow:0 6px 24px var(--shadow);pointer-events:none;max-width:300px;
-  white-space:pre-line;display:none;}
+  white-space:pre-line;overflow-wrap:anywhere;display:none;}
 /* the shortcut chip a data-kbd control appends to its tooltip */
 .apptip-kbd{display:inline-block;margin-left:8px;padding:1px 7px;
   border:1px solid #ffffff33;border-bottom-width:2px;border-radius:4px;
@@ -3759,7 +3720,7 @@ body.jv-site.welcoming.light .apptip{background:#141414;color:#f4f5f5;
   transition:color .15s,background-color .15s,border-color .15s,
     box-shadow .15s,opacity .15s;}
 .tt-btn:hover{border-color:var(--cyan);color:var(--ink);}
-.tt-hidden-note{font-family:var(--mono);font-size:10.5px;color:var(--amber);
+.tt-hidden-note{font-family:var(--sans);font-size:11px;color:var(--amber);
   display:none;align-items:center;gap:6px;}
 .tree-canvas.has-hidden ~ .tt-hidden-note,
 .tree-toolbar .tt-hidden-note.show{display:inline-flex;}
@@ -3878,7 +3839,7 @@ body:not(.light) .tree-empty{color:var(--chrome-ink-2);}
 .rtv-root a.rtv-name:hover{text-decoration:underline;}
 .rtv-ic{display:inline-flex;flex:none;}
 .rtv-ic .bic{width:14px;height:14px;opacity:.8;}
-.rtv-n{flex:none;font-family:var(--mono);font-size:10.5px;color:var(--ink-3);}
+.rtv-n{flex:none;font-family:var(--sans);font-size:11px;color:var(--ink-3);font-variant-numeric:tabular-nums;}
 .rtv-dot{flex:none;width:6px;height:6px;border-radius:50%;
   background:var(--accent);}
 /* the branches: each row hangs off its folder's line by a short tick,
@@ -3912,9 +3873,9 @@ body:not(.light) .tree-empty{color:var(--chrome-ink-2);}
 .rtv-txt .rtv-name{font-size:12.5px;font-weight:600;overflow:hidden;
   text-overflow:ellipsis;white-space:nowrap;}
 .rtv-sub{display:flex;align-items:center;gap:6px;min-width:0;
-  font-family:var(--mono);font-size:10px;color:var(--ink-3);
-  white-space:nowrap;overflow:hidden;}
-.rtv-badge{flex:none;font-size:9.5px;letter-spacing:.04em;padding:0 5px;
+  font-family:var(--sans);font-size:11px;color:var(--ink-3);
+  white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums;}
+.rtv-badge{flex:none;font-size:10.5px;padding:0 5px;
   border-radius:7px;border:1px solid currentColor;line-height:14px;}
 .rtv-badge.new{color:var(--accent);}
 .rtv-badge.changed{color:var(--amber);}
@@ -4039,7 +4000,7 @@ a.rpv-name:hover{text-decoration:underline;text-underline-offset:3px;}
   color:var(--paper);}
 .rpv-body .rp-file.is-picked{background:color-mix(in srgb,var(--accent) 10%,
   transparent);}
-.rp-sz{flex:none;font-family:var(--mono);font-size:10.5px;color:var(--ink-3);}
+.rp-sz{flex:none;font-family:var(--sans);font-size:11px;color:var(--ink-3);font-variant-numeric:tabular-nums;}
 .rp-selbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
   margin-top:10px;padding:8px 10px;border-radius:9px;
   border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);
@@ -4068,7 +4029,7 @@ a.rpv-name:hover{text-decoration:underline;text-underline-offset:3px;}
 .rp-open{display:none;}
 .rpv-body .rp-file.is-open .nm{font-weight:600;}
 .rpv-body .rp-file.is-open .rp-open{display:inline-block;flex:none;
-  font-family:var(--mono);font-size:9.5px;letter-spacing:.04em;
+  font-family:var(--sans);font-size:10.5px;
   line-height:14px;padding:0 7px;border-radius:9px;color:var(--accent);
   border:1px solid color-mix(in srgb,var(--accent) 45%,transparent);}
 /* the file it was opened to show, lit for a moment */
@@ -4381,33 +4342,11 @@ body.light .vars-menubtn{color:var(--ink-2);}
 .files-menubtn .bic{width:13px;height:13px;vertical-align:-2px;}
 body.light .files-menubtn{color:var(--ink-2);}
 
-/* ---- The side pane ----
-   Lists every presentation beside the slide editor. It shows only while
-   the editor is open, on the `hidden` its menu entry (View >
-   Presentations) sets, and the editor steps aside for it where the window
-   is wide enough (body.files-open, --deck-left below). It sits under the
-   editor's menus (z 100+); narrower than 900px it floats over the
-   editor. */
-:root{--files-w:300px;}
-.filespane{position:fixed;left:var(--presrail-w,0px);top:0;bottom:0;
-  width:min(var(--files-w),86vw);z-index:85;
-  display:flex;flex-direction:column;
-  background:var(--chrome-2);color:var(--chrome-ink);
-  border-right:1px solid var(--chrome-line);
-  box-shadow:8px 0 26px var(--shadow);}
-.filespane[hidden],body:not(.slide-editing) .filespane,
-body.doc-presenting .filespane{display:none;}
-@media (min-width:1000px){
-  .filespane{box-shadow:none;}
-}
-/* its title */
-.fs-head{display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:none;
-  padding:8px 8px 8px 12px;border-bottom:1px solid var(--chrome-line);}
-.fs-title{display:inline-flex;align-items:center;gap:7px;min-width:0;
-  font-family:var(--sans);font-size:13px;font-weight:600;
-  color:var(--chrome-ink);white-space:nowrap;}
-.fs-title .bic{width:14px;height:14px;flex:none;color:var(--accent);}
-.fs-head #filespane-close{margin-left:auto;flex:none;}
+/* ---- The list of files ----
+   One of the panels beside the slide (#filespane; deck.css has the
+   panels themselves, 05b-docks.js the docks). What is here is its rows
+   and buttons. */
+.fs-title{display:inline-flex;align-items:center;gap:7px;min-width:0;}
 .fs-view{display:flex;flex-direction:column;flex:1 1 auto;min-height:0;}
 /* inside the pane, so they outweigh .dbtn (whose sheet comes later):
    the ribbon's sans words at a pane's size */
@@ -4450,16 +4389,15 @@ body.doc-presenting .filespane{display:none;}
 .rp-ic{display:inline-flex;flex:none;}
 .rp-ic .bic{width:13px;height:13px;opacity:.75;}
 .rp-dir .nm{color:var(--chrome-ink-2);}
-.rp-n{font-family:var(--mono);font-size:10px;color:var(--chrome-ink-3);
-  flex:none;}
-.rp-in{font-family:var(--mono);font-size:10px;color:var(--chrome-ink-3);
+.rp-n{font-family:var(--sans);font-size:11px;color:var(--chrome-ink-3);
+  flex:none;font-variant-numeric:tabular-nums;}
+.rp-in{font-family:var(--sans);font-size:11px;color:var(--chrome-ink-3);
   flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;direction:rtl;}
 .rp-dot{width:6px;height:6px;border-radius:50%;flex:none;
   background:var(--accent);}
 /* a soft badge, not a ring round every changed file */
-.rp-badge{flex:none;font-family:var(--mono);font-size:9.5px;
-  letter-spacing:.04em;padding:1px 7px;border-radius:9px;line-height:14px;
+.rp-badge{flex:none;font-family:var(--sans);font-size:10.5px;padding:1px 7px;border-radius:9px;line-height:14px;
   background:color-mix(in srgb,currentColor 15%,transparent);}
 .rp-badge.new{color:var(--accent);}
 .rp-badge.changed{color:var(--amber);}
@@ -4468,34 +4406,12 @@ body.doc-presenting .filespane{display:none;}
 .rp-file.busy{animation:rp-busy 1s ease-in-out infinite alternate;}
 @keyframes rp-busy{to{background:color-mix(in srgb,var(--accent) 22%,
   transparent);}}
-/* the drag edge is visible: a grabber at the pane's middle and a line
-   along it, lit on hover. It sits just outside the pane so it never
-   catches the list's scroll bar. */
-.rp-grip{position:absolute;top:0;right:-9px;bottom:0;width:9px;
-  cursor:col-resize;z-index:2;touch-action:none;}
-.rp-grip::before{content:'';position:absolute;top:0;bottom:0;left:-1px;
-  width:2px;background:transparent;transition:background .12s;}
-.rp-grip>span{position:absolute;top:50%;left:1px;width:7px;height:34px;
-  margin-top:-17px;border-radius:4px;background:var(--chrome-2);
-  border:1px solid var(--chrome-line);
-  background-image:radial-gradient(circle,var(--chrome-ink-3) 1px,
-    transparent 1.3px);
-  background-size:5px 5px;background-position:center;}
-.rp-grip:hover::before,.rp-grip:focus-visible::before,
-.filespane.gripping .rp-grip::before{background:var(--accent);}
-.rp-grip:hover>span,.rp-grip:focus-visible>span,
-.filespane.gripping .rp-grip>span{border-color:var(--accent);}
-.rp-grip:focus-visible{outline:none;}
-/* while it is dragged, nothing under the pointer is selected or hovered */
-body.files-gripping{cursor:col-resize;user-select:none;}
-body.files-gripping *{cursor:col-resize!important;}
-
 /* the project's buttons wrap onto as many rows as the pane's width needs,
    so none is pushed off its right edge */
 .pj-h{display:flex;flex-wrap:wrap;align-items:center;gap:5px;flex:none;
   padding:8px 10px 0;}
-.pj-n{flex:none;font-family:var(--mono);font-size:10px;font-weight:400;
-  color:var(--chrome-ink-3);}
+.pj-n{flex:none;font-family:var(--sans);font-size:11px;font-weight:400;
+  color:var(--chrome-ink-3);font-variant-numeric:tabular-nums;}
 .pj-tools[hidden]{display:none;}
 .pj-tools:not([hidden]){display:flex;align-items:center;gap:6px;flex:none;
   padding:7px 10px;border-bottom:1px solid var(--chrome-line);}
@@ -4507,7 +4423,7 @@ body.files-gripping *{cursor:col-resize!important;}
 .pj-chev:hover{opacity:1;color:var(--chrome-ink);}
 .pj-part .nm,.pj-member .nm{color:var(--chrome-ink-2);}
 .pj-part.rp-dim,.pj-member.rp-dim{opacity:.55;}
-.pj-tag{flex:none;font-family:var(--mono);font-size:9.5px;
+.pj-tag{flex:none;font-family:var(--sans);font-size:11px;
   color:var(--chrome-ink-3);}
 /* a row's actions, over its right end on hover or focus: by opacity, so
    the row never re-wraps under the pointer */
@@ -4530,10 +4446,6 @@ body.pj-drag-on,body.pj-drag-on *{cursor:grabbing!important;}
 body.pj-drag-on #pj-pres-list{user-select:none;}
 /* a row's menu: the folder it is in is ticked, Delete is in the warning
    colour */
-.pj-menu .vw-opt{display:flex;align-items:center;gap:6px;}
-.pj-menu .vw-opt.on::after{content:"\2713";margin-left:auto;
-  color:var(--accent);}
-.pj-menu .vw-opt.warn{color:var(--danger,#ff6b57);}
 /* a row pointed at shows its slides beside the pane */
 .pj-pv{position:fixed;z-index:105;width:214px;max-height:min(72vh,560px);
   overflow:hidden;padding:8px 10px;border-radius:10px;
@@ -4544,74 +4456,9 @@ body.pj-drag-on #pj-pres-list{user-select:none;}
 .pj-pv .pv-list{display:flex;flex-direction:column;gap:6px;margin-top:6px;}
 .pj-pv .pv-head{min-width:0;}
 .pj-pv .pv-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-/* the slide editor steps aside for the pane where the window gives the
-   room (deck.css reads --deck-left), and the pane runs the editor's full
-   height. The breakpoint is chosen so the pane does not cover the
-   editor's File button and its tabs. */
+/* the editor begins after the document view's own rail (deck.css reads
+   --deck-left) */
 body{--deck-left:var(--presrail-w);}
-@media (min-width:1000px){
-  body.files-open{--deck-left:calc(var(--presrail-w) + var(--files-w));}
-}
-@media (min-width:900px) and (max-width:999.98px){
-  body.files-open.slide-editing{
-    --deck-left:calc(var(--presrail-w) + var(--files-w));}
-}
-body.files-right.files-open,
-body.files-right.files-open.slide-editing,body.files-auto.files-open.slide-editing{
-  --deck-left:var(--presrail-w);}
-body.files-right .filespane{left:auto;right:0;border-right:0;
-  border-left:1px solid var(--chrome-line);}
-body.files-right .filespane .rp-grip{left:0;right:auto;}
-/* tucked away only over the slide editor, where its doors are */
-body.files-auto.slide-editing .filespane{transform:translateX(-100%);
-  transition:transform .18s ease;z-index:125;}
-body.files-auto.slide-editing.files-right .filespane{transform:translateX(100%);}
-body.files-auto.slide-editing.files-peek .filespane{transform:none;}
-/* (its drag edge, just outside it, is not left at the window's edge) */
-body.files-auto.slide-editing:not(.files-peek) .filespane .rp-grip{
-  display:none;}
-/* over the slide editor it comes out under the editor's bars, never over
-   File, the tabs or the ribbon */
-body.files-auto.slide-editing .filespane{top:var(--deck-chrome-h,0px);
-  bottom:var(--fp-foot,0px);}
-@media (min-width:900px){
-  body.files-right.files-open:not(.files-auto) .deck.editing{
-    right:var(--files-w);}
-}
-/* the side pane's tab, on the window's edge while the pane is shut or
-   tucked away, in the slide editor only. It sits below the editor's bars,
-   so only the row under the ribbon steps aside for it (--deck-tab-w,
-   deck.css): the ribbon keeps the window's width to fit its groups in */
-.filespane-tab{display:none;position:fixed;left:var(--presrail-w,0px);
-  top:calc(var(--deck-chrome-h,140px) + 14px);z-index:124;
-  width:24px;min-height:78px;padding:8px 4px;
-  border:1px solid var(--chrome-line);border-left:0;border-radius:0 7px 7px 0;
-  background:var(--chrome-2);color:var(--chrome-ink-2);cursor:pointer;
-  font:11px/1.1 var(--sans);writing-mode:vertical-rl;
-  align-items:center;justify-content:center;gap:6px;}
-.filespane-tab .bic{width:14px;height:14px;transform:rotate(90deg);}
-.filespane-tab:hover{color:var(--chrome-ink);background:var(--surface-active);
-  border-color:var(--accent);}
-body.slide-editing:not(.files-open) .filespane-tab,
-body.slide-editing.files-auto:not(.files-peek) .filespane-tab{display:flex;}
-body.files-right .filespane-tab{left:auto;right:0;border-left:1px solid
-  var(--chrome-line);border-right:0;border-radius:7px 0 0 7px;}
-body.doc-presenting .filespane-tab{display:none!important;}
-/* an editor menu is open: the tab would sit over it (overlaySync) */
-body.deck-menu-open .filespane-tab{visibility:hidden;}
-/* a window over the editor dims it all, but the tab is above the editor's
-   layer: a press on it would shut the window and lose what was typed. It
-   stands down while one is open (fpUnder in app.js; a class, not a :has()
-   on body, which would walk the document after every change). */
-.filespane-tab.fp-under{visibility:hidden;}
-body.slide-editing:not(.files-open):not(.files-right),
-body.slide-editing.files-auto:not(.files-right){--deck-tab-w:24px;}
-/* narrower still, it floats over the editor -- under the editor's own
-   bars (--deck-chrome-h, measured), never over File, the tabs or the
-   ribbon */
-@media (max-width:899.98px){
-  body.slide-editing .filespane{z-index:101;top:var(--deck-chrome-h,0px);}
-}
 
 /* the rail tabs are gone; any straggler CSS stays harmless, but the
    varpanel must never render inside the rail again */
@@ -4710,17 +4557,13 @@ button.jv-q[hidden]{display:none;}
    While a project's file is on screen (body.proj-on, 57w-projects.js) the
    side pane is the project's tree, and the tabs along the top are its open
    files; a notebook's tab and a group's label stay at rest until Home. */
-.fs-title-ic{display:inline-flex;}
-.fs-title-w{min-width:0;overflow:hidden;text-overflow:ellipsis;}
-.fs-title{max-width:calc(100% - 40px);}
+.fs-title-w{min-width:0;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;}
 .pjt-h{display:flex;align-items:center;flex-wrap:wrap;gap:5px;flex:none;
   padding:8px 10px 0;}
-.pjt-h2{padding-top:5px;}
 /* The side pane is for finding and opening: making and adding files is
    File control's (and a folder's right-click), so those rows are not here */
-.pjt-h:not(.pjt-h2),.pjt-hadd{display:none;}
-.pjt-h2:not(.pjt-hadd){padding-top:8px;}
-.pjt-h .jv-q{margin-left:auto;}
+.pjt-h{display:none;}
 .pjt-list{position:relative;}
 .pjt-row{position:relative;user-select:none;}
 .pjt-row.is-open .nm{font-weight:600;}
@@ -4733,13 +4576,10 @@ button.jv-q[hidden]{display:none;}
   color:var(--chrome-ink-3);}
 .pjt-out .bic{width:11px;height:11px;opacity:.7;}
 .pjt-list.dropping-top{outline:1px dashed var(--accent);outline-offset:-3px;}
-/* All images and All references: two equal buttons under the tree, kept
-   in view while the list scrolls */
-.pjt-all{display:grid;grid-template-columns:1fr 1fr;gap:6px;flex:none;
+/* the project's own pages under the tree, kept in view while the list
+   scrolls */
+.pjt-all{display:flex;flex-wrap:wrap;gap:5px;flex:none;
   padding:8px 10px;border-top:1px solid var(--chrome-line);}
-.filespane .pjt-all .rp-btn{justify-content:center;padding:6px 8px;
-  font-size:12px;font-weight:600;}
-.filespane .pjt-all .rp-btn .bic{width:14px;height:14px;}
 .pjt-all .rp-btn.is-cur{border-color:var(--accent);color:var(--accent);}
 /* a file dropped from the desktop onto a project's tree, File control or a
    picture's page goes into the project, so the "drop to open" sheet steps
@@ -4752,8 +4592,6 @@ body.pj-drag-on #pjt-list{user-select:none;}
    are listed, and back) is gone, not laid out under the other */
 .filespane .fs-view[hidden]{display:none;}
 
-.fs-footer{display:flex;gap:6px;padding:8px;border-top:1px solid var(--chrome-line);}
-.fs-footer>.rp-btn,#pj-pres-h>.rp-btn{flex:1 1 auto;justify-content:center;}
 
 /* Group labels read as tabs; a repository has its own close action. */
 .top-tabstrip .tg-head .tg-pill{height:30px;border-radius:6px;

@@ -349,6 +349,11 @@
     var b=document.createElement('b');b.textContent=value;
     d.appendChild(a);d.appendChild(b);host.appendChild(d);
   }
+  function lbWcName(words){
+    var s=document.createElement('span');
+    s.className='lb-wc-name';s.textContent=words;
+    return s;
+  }
   /* Drawn again as the words change, but never under a number being
      typed; a change made in it (`own`) draws it at once, and the box the
      keyboard was in has the keyboard again. */
@@ -384,8 +389,7 @@
       menuHead(m,'counted, heading by heading');
       T.heads.forEach(function(h){
         var row=lbWcRow(m,h.name||'Before the first heading',h.w,h.on,
-          h.on?'Counted. Untick to leave these words out of the count'
-            :'Left out of the count',
+          'Count these words',
           function(on){lbWcSet(lbWcToggle('off',h.key,on));});
         if(h.lim&&h.w>h.lim) row.classList.add('lb-wc-over');
         row.appendChild(lbWcNumBox(h.lim,'A word limit for the words under '
@@ -402,15 +406,14 @@
       menuHead(m,'counted as well');
       T.parts.forEach(function(p){
         lbWcRow(m,p.name,p.w,p.on,
-          p.on?'Counted. Untick to leave these words out of the count'
-            :'Left out of the count',
+          'Count these words',
           function(on){lbWcSet(lbWcToggle('no',p.id,on));});
       });
     }
-    menuHead(m,'word limit');
+    menuLine(m);
     var lr=document.createElement('div');lr.className='lb-wc-limrow';
-    lr.appendChild(lbWcNumBox(T.n,'The word limit for the whole logbook',
-      'e.g. 3000',
+    lr.appendChild(lbWcName('Word limit'));
+    lr.appendChild(lbWcNumBox(T.n,'The word limit for the whole logbook','',
       function(v){lbWcSet(function(W){if(v) W.n=v; else delete W.n;});}));
     var say=document.createElement('span');say.className='lb-wc-say';
     if(T.n){
@@ -418,20 +421,20 @@
       say.textContent=d>=0?lbWcNum(d)+(d===1?' word':' words')+' left'
         :lbWcNum(-d)+(d===-1?' word':' words')+' over the limit';
       if(d<0) say.classList.add('lb-wc-over');
-    } else say.textContent='No limit set';
+    } else say.textContent='words';
     lr.appendChild(say);
     m.appendChild(lr);
     /* an aim for the day: the writer's, for every logbook */
-    menuHead(m,'aim for today');
     var dr=document.createElement('div');dr.className='lb-wc-limrow';
     var aim=lbDayAim();
-    dr.appendChild(lbWcNumBox(aim,'How many words to write in a day',
-      'e.g. 500',function(v){
+    dr.appendChild(lbWcName('Aim for today'));
+    dr.appendChild(lbWcNumBox(aim,'How many words to write in a day','',
+      function(v){
         lsSet(LB_DAY_AIM_KEY,v?String(v):'',true);
         lbCountSync();lbWcDraw(null,true);
       }));
     var ds=document.createElement('span');ds.className='lb-wc-say';
-    ds.textContent=!aim?'No aim set'
+    ds.textContent=!aim?'words'
       :T.day>=aim?'Reached: '+lbWcNum(T.day)+' words today'
       :lbWcNum(aim-Math.max(0,T.day))+' to go';
     dr.appendChild(ds);

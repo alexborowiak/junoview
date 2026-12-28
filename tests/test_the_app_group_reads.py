@@ -45,7 +45,7 @@ def test_reader_uses_the_editor_app_menu():
     page = assets.load("html/page.html")
     assert 'id="app-appwrap"' not in page and "App &#9662;" not in page
     assert 'id="app-filewrap"' in page
-    assert 'help and\n support">File &#9662;</button>' in page
+    assert '">File &#9662;</button>' in page
     # the menu holds heading <div>s, so it ends at the wrap
     menu = page.split('id="app-file-menu"')[1].split("</span>")[0]
     heads = re.findall(r'<div class="dc-mhead">([^<]+)</div>', menu)

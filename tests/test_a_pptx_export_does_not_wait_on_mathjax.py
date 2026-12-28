@@ -214,7 +214,7 @@ def test_the_message_names_what_went_as_tex_and_why():
     assert got[0] == ""
     assert got[1].startswith("1 placed cell kept its equations as the "
                              "LaTeX they were written in")
-    assert "MathJax" in got[1] and "offline" in got[1]
+    assert got[1].endswith("because MathJax has not loaded")
     assert got[2].startswith("2 placed cells kept their equations")
     # MathJax there after all: no excuse is made for it
     assert "MathJax" not in got[3]

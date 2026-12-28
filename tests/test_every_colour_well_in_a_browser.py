@@ -697,12 +697,12 @@ def _sty_panel(pg):
     pg.wait_for_function("typeof window.SemApp.deckChoose==='function'")
     pg.evaluate("SemApp.enterStyling({name:'v',style:{}},()=>{})")
     pg.evaluate("document.getElementById('sb-doc').click()")
-    pg.wait_for_selector("#stylepanel:not([hidden]) .sp-row "
+    pg.wait_for_selector("#stylepanel:not([hidden]) .sty-row "
                          "input[type=color]")
     pg.wait_for_timeout(150)
 
 
-SP = "#stylepanel .sp-row input[type=color]"
+SP = "#stylepanel .sty-row input[type=color]"
 
 
 def _stamped(pg):

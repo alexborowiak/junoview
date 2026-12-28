@@ -63,7 +63,7 @@
       :a.k==='flip'?'a flip book':'a frame'));
     var num=(a.cap&&map[a.cap])?map[a.cap].n:0;
     /* a table is Table N, as its caption and references say */
-    if(num) bits[0]=capWord(a)+' '+num+' — '+bits[0];
+    if(num) bits[0]=capWord(a)+' '+num+', '+bits[0];
     var ca=reviewCaption(sl,a);
     /* A caption normally travels with its figure, which would bypass
        deckReview's private/hidden guard. Apply the same audience
@@ -255,7 +255,7 @@
         if(named) return;
         out.push({sev:'warn',si:si,i:i,
           head:'Slide '+slideNo(si)+': a figure with no caption',
-          why:'No caption, and no words on the slide name it.'});
+          why:'Nothing on the slide says what the figure is.'});
       });
       /* --- 2. a caption with no figure --- */
       (sl.annots||[]).forEach(function(a,i){
@@ -266,7 +266,7 @@
           if(figOfCap(sl,a)>=0) return;
           out.push({sev:'err',si:si,i:i,
             head:'Slide '+slideNo(si)+': a caption with no figure',
-            why:'“'+t.slice(0,60)+'” — its figure was deleted.'});
+            why:'The figure of “'+t.slice(0,60)+'” was deleted.'});
         } else if(looks){
           out.push({sev:'warn',si:si,i:i,
             head:'Slide '+slideNo(si)+': a caption that is not attached to '
@@ -332,9 +332,8 @@
         if(a.dec||(a.alt&&String(a.alt).trim())) return;
         var what=a.k==='chart'?'chart':'picture';
         out.push({sev:'warn',si:si,i:i,
-          head:'This '+what+' has no description',
-          why:'Read aloud as “'+(annotLabel(a)||what)+'”. Add alt '
-            +'text.'});
+          head:'Slide '+slideNo(si)+': a '+what+' with no alt text',
+          why:'It is read aloud as “'+(annotLabel(a)||what)+'”.'});
       });
     });
     /* --- 5. the talk does not fit the time it has ---
@@ -359,7 +358,7 @@
             head:over>0?'This runs long':'This runs short',
             why:'The goals add up to '+fmtMins(goal)+' and '+timed
               +' rehearsed slide'+(timed===1?'':'s')+' averaged '
-              +fmtMins(real)+' \u2014 '+fmtMins(Math.abs(over))
+              +fmtMins(real)+', '+fmtMins(Math.abs(over))
               +(over>0?' over. Cut a slide, or move the goal.'
                 :' under. There is time for more.')});
       }
@@ -422,7 +421,7 @@
     if(!lints.length) return text;
     var head='## What this review found\n\n';
     var body=lints.map(function(l){
-      var where=(l.si!=null)?('Slide '+slideNo(l.si)+' \u2014 '):'';
+      var where=(l.si!=null)?('Slide '+slideNo(l.si)+': '):'';
       return '- **'+(l.sev==='err'?'':'')+where+l.head+'.** '+l.why;
     }).join('\n');
     return head+body+'\n\n---\n\n'+text;
@@ -461,7 +460,7 @@
     var ov=document.createElement('div');
     ov.className='deck-review';ov.id='deck-review';
     ov.innerHTML='<div class="rv-head">'
-      +'<span class="rv-t">For review</span>'
+      +'<span class="rv-t">Words for review</span>'
       +'<span class="deck-spring"></span>'
       +'<button class="dbtn" id="rv-copy">'+bic('copy')+' Copy</button>'
       +'<button class="dbtn" id="rv-dl">'+bic('markdown')
@@ -487,7 +486,7 @@
       +'\nA picture needs alt text: Object › Alt text. Empty marks it '
       +'decorative.\nA link to a deleted slide is broken.'
       +'\nThe same slide twice is usually a mistake.',
-      'For review'),rvt.nextSibling);
+      'Words for review'),rvt.nextSibling);
     document.body.appendChild(ov);
     ov.querySelector('#rv-text').value=text;
     var host=ov.querySelector('#rv-lints');
@@ -592,16 +591,28 @@
      of the current one, and as it scrolls into view (ovwIO) beyond that,
      in a placeholder box of the same size and the slide's colour. This
      avoids drawing every miniDiagram on each open, pick-up, duplicate and
-     delete. */
+     delete. Copied or drawn, it is the strip's size shown to scale
+     (ovwToScale), so one slide has one picture. */
   var ovwIO=null,OVW_NEAR=32;
+  var OVW_H=76;       /* mirrors .ovw-tile .mini-diagram in deck.css */
+  /* the strip's drawing in a tile: smaller as a whole, words and all */
+  function ovwToScale(c,sl){
+    var h=miniHOf(sl),box=document.createElement('span');
+    box.className='ovw-pic';
+    if(c.style.aspectRatio){
+      box.style.aspectRatio=c.style.aspectRatio;c.style.aspectRatio='';}
+    c.style.width=c.style.height=(100*h/OVW_H).toFixed(3)+'%';
+    c.style.transform='scale('+(OVW_H/h).toFixed(5)+')';
+    box.appendChild(c);
+    return box;
+  }
   function ovwThumb(sl,i,copyOf,body){
     /* in the show the room sees the map, without what only you may see: the
        strip's copy has it, a slide drawn now has not (miniDiagram) */
     var c=(mode==='view'&&sl&&(sl.annots||[]).some(function(a){
       return a&&a.priv;}))?null:copyOf(sl);
-    if(c) return c;
-    if(Math.abs(i-cur)<=OVW_NEAR||!window.IntersectionObserver)
-      return miniOf(sl);
+    if(c||Math.abs(i-cur)<=OVW_NEAR||!window.IntersectionObserver)
+      return ovwToScale(c||miniOf(sl),sl);
     if(!ovwIO) ovwIO=new IntersectionObserver(function(es){
       es.forEach(function(e){
         if(!e.isIntersecting) return;
@@ -609,7 +620,8 @@
         var t=e.target.closest('.ovw-tile'),s2=t&&pres.slides[+t.dataset.i];
         if(!s2||!e.target.parentNode) return;
         var paintWas=paintSlide;
-        try{e.target.parentNode.replaceChild(miniOf(s2),e.target);}
+        try{e.target.parentNode.replaceChild(ovwToScale(miniOf(s2),s2),
+          e.target);}
         finally{paintSlide=paintWas;}
       });
     },{root:body,rootMargin:'300px'});
@@ -687,8 +699,8 @@
           right-click a tile for the rest */
        ['pic','image','Pictures','Save the picked slides as PNG or SVG '
          +'pictures'],
-       ['hide','hideslide','Hide','Hide the picked slides in the show. Again to '
-         +'show them'],
+       ['hide','hideslide','Hide','Hide the picked slides when presenting. '
+         +'Press again to show them'],
        ['opt','flag','Optional','Mark the picked slides optional for Running late. '
          +'Again to undo'],
        ['del','exit','Delete','Delete the picked slides (Delete)']].forEach(function(b){
@@ -789,9 +801,8 @@
             tile.dataset.i=String(i);
             /* (the words under it are cut at two lines) */
             tile.title=(lab.textContent?lab.textContent+'\n':'')
-              +(sorting?('Slide '+slideNo(i)+' \u2014 click to pick, '
-                +'double-click to open, drag to move')
-              :((sl&&sl.opt?'Optional \u2014 ':'')+'Go to slide '+slideNo(i)));
+              +(sorting?'Double-click to open. Drag to move'
+                :((sl&&sl.opt?'Optional. ':'')+'Go to slide '+slideNo(i)));
             /* the strip's whole slide menu, over the sorter */
             tile.addEventListener('contextmenu',function(e){
               if(!sorting) return;
@@ -918,10 +929,10 @@
           if(allOn) delete pres.slides[i][key]; else pres.slides[i][key]=1;});
         markDirty();renderFilm();draw();
         if(typeof syncHomeDoors==='function') syncHomeDoors();
-        var n=idxs.length,sn=n===1?'slide':n+' slides';
-        toast(key==='hide'?(allOn?'Showing the '+sn+' again'
-            :'Hidden \u2014 the show goes past the '+sn)
-          :(allOn?'No longer optional':'Optional \u2014 Running late skips '
+        var n=idxs.length;
+        toast(key==='hide'?(allOn?'Shown again when presenting'
+            :'Hidden when presenting')
+          :(allOn?'No longer optional':'Optional. Running late skips '
             +(n===1?'it':'them')));
         return;
       }
@@ -984,8 +995,8 @@
             normSections();markDirty();refresh();
             picked=pres.slides[cur]?[pres.slides[cur]]:[];
             anchor=picked[0]||null;draw();
-            toast(n===1?'Slide deleted \u2014 Ctrl+Z brings it back'
-              :n+' slides deleted \u2014 Ctrl+Z brings them back');
+            toast(n===1?'Slide deleted. Ctrl+Z brings it back'
+              :n+' slides deleted. Ctrl+Z brings them back');
           });
       }
     }
@@ -1219,8 +1230,7 @@
     if(!Object.keys(pres.cuts).length) delete pres.cuts;
     if(wasActive) showCut='';
     markDirty();renderFilm();presenterSync&&presenterSync();
-    toast('Deleted “'+name+'” — every slide stayed'
-      +(wasActive?', showing every slide':''));
+    toast('Deleted “'+name+'”. Its slides are still here');
     cutsSync();   /* the menu and the tab's strip, as renameCut does */
   }
   /* a slide is in a cut when it names it — and a slide that names no
@@ -1417,10 +1427,10 @@
     b.hidden=(mode!=='view')||!lateCan();
     b.setAttribute('aria-pressed',on?'true':'false');
     b.innerHTML=bic('flag')+(on?' Running late: on':' Running late');
-    b.title=(on?'Show the remaining optional slides again (L)'
-      :'Skip the remaining optional slides from here (L)')
-      +(say.saves?' — '+say.saves:'')
-      +(say.behind?'; '+say.behind:'');
+    b.title=(on?'Show the optional slides again (L)'
+      :'Skip the optional slides that are left (L)')
+      +(say.saves?'\n'+say.saves.charAt(0).toUpperCase()+say.saves.slice(1):'')
+      +(say.behind?'\n'+say.behind.charAt(0).toUpperCase()+say.behind.slice(1):'');
     /* and the Talk panel's, which says its state in a word */
     var tb=$('#talk-late');
     if(tb){
@@ -1428,9 +1438,9 @@
       tb.parentNode.hidden=!lateCan();
       var st=tb.querySelector('.tk-state');
       if(st) st.textContent=on
-        ?(lateOnly?'On — skipping '+Object.keys(lateOnly).length
+        ?(lateOnly?'On, skipping '+Object.keys(lateOnly).length
           +' optional slide'+(Object.keys(lateOnly).length===1?'':'s')
-          :'On — skipping optional slides'):'Off';
+          :'On, skipping optional slides'):'Off';
       tb.title=b.title;
     }
     /* what it saves and how far behind, under the row, and the fewest
@@ -1449,9 +1459,7 @@
         var t='Skip just '+lateNames(say.enough.pick)+', saves '
           +lateClock(say.enough.sec);
         if(lab) lab.textContent=t;
-        je.title='Enough to catch up: skip only '+lateNames(say.enough.pick)
-          +', the fewest optional slides ahead that cover how far behind '
-          +'you are';
+        je.title='Skip just enough to catch up: '+lateNames(say.enough.pick);
         je.dataset.only=say.enough.pick.map(function(x){return x.i;}).join(',');
       }
     }
@@ -1493,12 +1501,12 @@
     if(lateOnly&&say){
       (lateAhead(cur)).forEach(function(x){if(lateOnly[x.i]) sec+=x.sec;});
       toast(n?('Skipping '+lateNames(lateAhead(cur).filter(function(x){
-        return lateOnly[x.i];}))+' — saves '+lateClock(sec))
+        return lateOnly[x.i];}))+', to save '+lateClock(sec))
         :'No optional slides left');
       return n;
     }
     toast(n?('Skipping '+n+' optional slide'+(n===1?'':'s')
-      +(say&&say.sec?' — saves '+lateClock(say.sec):'')
+      +(say&&say.sec?', to save '+lateClock(say.sec):'')
       +(say&&say.behind?' ('+say.behind+')':''))
       :'No optional slides left');
     return n;
@@ -1508,8 +1516,7 @@
     if(ix.length>1){optSlides(ix);return;}
     if(sl.opt) delete sl.opt; else sl.opt=1;
     markDirty();renderFilm();
-    toast(sl.opt?'Optional \u2014 "Running late" will skip it'
-      :'No longer optional');
+    toast(sl.opt?'Optional. Running late skips it':'No longer optional');
   }
   /* Hide slide, as in PowerPoint: the slide stays in the deck, in its place
      and with its number, and the show goes straight past it. This differs
@@ -1620,9 +1627,7 @@
     var b=$('#talk-builds');
     if(b){
       b.setAttribute('aria-pressed',talkNoBuilds?'true':'false');
-      b.title=talkNoBuilds
-        ? 'Animations are off. Press again to play them (A)'
-        : 'Skip animations and transitions: one click, one slide (A)';
+      b.title=talkNoBuilds?'Play the animations (A)':'Skip the animations (A)';
       var lab=b.querySelector('.tk-state');
       if(lab) lab.textContent=talkNoBuilds?'Skipped':'Playing';
     }
@@ -1768,9 +1773,8 @@
          about what to show next, which is what advance asks. */
       var nx=nextShown(cur,1);
       if(nx>=0) go(nx);
-      /* a binder set to play straight through goes on into the next
-         presentation */
-      else if(typeof binderPlayOn==='function'&&binderPlayOn(1)){}
+      /* a project's own show goes on into its next file */
+      else if(typeof folderPlayOn==='function'&&folderPlayOn(1)){}
       /* a board is one place, looked over until Esc: it has no end to come
          to, so a click on it is not one */
       else if(mode==='view'&&typeof isStarboard==='function'&&isStarboard()){}
@@ -1811,8 +1815,8 @@
       if(typeof narrStepped==='function') narrStepped();}
     else {
       var pv=nextShown(cur,-1);
-      /* ...and back into the one before, at its end */
-      if(pv<0&&typeof binderPlayOn==='function'&&binderPlayOn(-1)) return;
+      /* ...and, in a project's own show, into the file before, at its end */
+      if(pv<0&&typeof folderPlayOn==='function'&&folderPlayOn(-1)) return;
       /* At the first slide in a cut, Back does nothing, because raw cur-1
          can be a slide this version leaves out. */
       go(pv>=0?pv:cur);
@@ -1974,8 +1978,6 @@
     if(isCol&&(window.SemApp||{}).active===colKey(nm)&&deckEl.hidden
        &&!document.body.classList.contains('welcoming')) vwOpen=true;
     if(vwOpen) t.className+=' current editing';
-    var kindWord=isBinder?'project':isCol?'collection':isView?'custom view'
-      :pKind?pKind:isPoster?'poster':'presentation';
     var selected=isCur&&(editing||vwOpen);
     /* a project's file goes by its name there, in its project or by
        itself */
@@ -1983,12 +1985,7 @@
     /* On the editor's title row the tab is the name, so it is also where
        the rename is; the centred name steps aside while the tabs are
        there. */
-    var title=selected
-      ?('\u201c'+said+'\u201d is open'+(top&&!isView?' — double-click to rename'
-        :''))
-      :('Open '+kindWord+' "'+said+'"'
-        +(isCol?' — cells from your notebooks, with your notes'
-          :isView?' — restyles the notebook itself':''));
+    var title=selected&&top&&!isView?'Double-click to rename':'';
     var action=top?document.createElement('button'):t;
     if(top){
       /* A regular tab has its own focusable button; the close button is
@@ -2015,8 +2012,8 @@
     del.type='button';
     del.className=top?'tab-b':'pr-del';
     /* named as its tab names it (a project's file without the project) */
-    del.title='Close "'+lbl.textContent+'" (it stays saved)';
-    del.setAttribute('aria-label','Close "'+lbl.textContent+'"');
+    del.title='Close “'+lbl.textContent+'”';
+    del.setAttribute('aria-label','Close “'+lbl.textContent+'”');
     del.innerHTML=bic('exit')||'&#10005;';
     del.addEventListener('click',function(e){
       e.stopPropagation();e.preventDefault();
@@ -2379,7 +2376,7 @@
       head.appendChild(b);
     }
     if(opts.pin) btn('pv-pin',bic('pin'),'Pin below',
-      'Keep the preview under the files, showing the file picked',opts.pin);
+      'Keep the preview under the files',opts.pin);
     var verb=opts.verb||'Open';
     if(opts.open) btn('primary pv-open',bic('open'),verb,
       verb+' \u201c'+name+'\u201d',opts.open);
@@ -2407,7 +2404,7 @@
         open:opts.open&&function(){opts.open(name);}}));
     if(!d){note(opts.about);return 0;}
     if(isViewPres(d)){
-      note('A custom view restyles its notebook \u2014 it has no slides.');
+      note('A custom view has no slides.');
       return 0;
     }
     /* a notes page: its first notes, as cards */
@@ -2421,7 +2418,7 @@
     if(isColPres(d)){
       var ni=(d.items||[]).length;
       note(ni?('A collection of '+ni+' item'+(ni===1?'':'s')
-        +' \u2014 '+(d.items||[]).slice(0,6).map(function(x){
+        +': '+(d.items||[]).slice(0,6).map(function(x){
           return colTitleOf(x,true);}).join(', ')
         +(ni>6?' \u2026':'')):'An empty collection.');
       return 0;
@@ -2683,10 +2680,10 @@
           q:hubQuery(),sub:hubDirWords(r),open:function(){hubDirOpen(r);},
           verb:r.pptx||r.pdf?'Import':r.docx?'Open':'',
           about:r.pptx?'A PowerPoint file. Import makes a new presentation'
-            +' from its slides; the .pptx file is not changed.'
-            :r.docx?'A Word document. Open makes a new logbook from it;'
-            +' the .docx file is not changed.'
-            :r.pdf?'A PDF. Import brings in the pages you choose; the PDF is'
+            +' from its slides. The .pptx file is not changed.'
+            :r.docx?'A Word document. Open makes a new logbook from it.'
+            +' The .docx file is not changed.'
+            :r.pdf?'A PDF. Import brings in the pages you choose. The PDF is'
             +' not changed.':''});
       });
     },90);
@@ -2694,13 +2691,10 @@
   function hubDirRow(r){
     var b=document.createElement('button');
     b.type='button';b.className='presentation-hub-row is-file';
-    b.title=r.docx
-      ?('Open '+r.name+' as a new logbook (the .docx file is not changed)')
-      :r.pptx
-      ?('Import '+r.name+' as a new presentation (the .pptx file is not'
-        +' changed)')
-      :r.pdf?('Choose pages of '+r.name+' to bring in (the PDF is not changed)')
-      :('Open '+r.name+' \u2014 Save writes back to it');
+    b.title=r.docx?'Open '+r.name+' as a logbook'
+      :r.pptx?'Open '+r.name+' as a presentation'
+      :r.pdf?'Choose which pages of '+r.name+' to bring in'
+      :'Open '+r.name;
     var ic=document.createElement('span');
     ic.innerHTML=r.docx?bic('logbook'):bic(r.pptx||r.pdf?'present':'doc');
     var nm=document.createElement('span');nm.className='presentation-hub-row-name';
@@ -2824,8 +2818,7 @@
   function presentationLibraryRow(p,click){
     var b=document.createElement('button');
     b.type='button';b.className='presentation-hub-row';
-    b.title='Open '+presentationKind(p)+' \u201c'+p.name+'\u201d'
-      +' \u2014 Ctrl+click to add it to the open list and stay here';
+    b.title='Open “'+p.name+'” (Ctrl+click to stay here)';
     var ic=document.createElement('span');ic.innerHTML=presentationIcon(p);
     var name=document.createElement('span');name.className='presentation-hub-row-name';
     name.textContent=p.name;
@@ -2854,8 +2847,7 @@
     pin.className='presentation-hub-pin'+(pinned?' on':'');
     pin.setAttribute('role','button');pin.tabIndex=0;
     pin.innerHTML=bic('pin');
-    pin.title=pinned?'Pinned to the top of Recent \u2014 click to unpin'
-      :'Pin to the top of Recent, so it never drops off the list';
+    pin.title=pinned?'Unpin this file':'Keep this file at the top of Recent';
     pin.setAttribute('aria-label',pin.title);
     function flip(e){
       e.stopPropagation();e.preventDefault();
@@ -2988,7 +2980,7 @@
     var h=document.createElement('div');
     h.className='presentation-hub-folder';
     h.dataset.folder=f;
-    h.title='Folder “'+f+'” — drag presentations onto it';
+    h.title='Drag presentations here to move them in';
     var ic=document.createElement('span');ic.innerHTML=bic('open');
     var t=document.createElement('span');t.className='presentation-hub-folder-name';
     t.textContent=f;
@@ -3036,6 +3028,8 @@
     if(root.hidden) return;
     recentHost.innerHTML='';allHost.innerHTML='';
     var q=hubQuery();
+    /* a search has one list of results, not the same files twice */
+    root.classList.toggle('finding',!!q);
     /* the copies kept in a binder are its, not loose here, but a search
        still finds them */
     var kept=(!q&&typeof binderOwnNames==='function')?binderOwnNames():{};
@@ -3095,9 +3089,13 @@
     var dirRows=hubDirRender(q);
     /* found nowhere at all: said once, where the eye starts */
     if(q&&!recent.length&&!all.length&&!dirRows.length){
-      recentHost.innerHTML='';
-      emptyPresentationList(recentHost,'No match');
+      allHost.innerHTML='';
+      emptyPresentationList(allHost,'No match');
     }
+    /* Recent already shows every file, and there is no folder to sort them
+       into: the second list would be the first again */
+    root.classList.toggle('few',!q&&!order.length
+      &&all.length<=recent.length);
     var names=recent.concat(all).map(function(p){return p.name;});
     if(!root.hidden){  /* a list re-drawn behind a closed dialog paints none */
       if(/^file:/.test(hubPvName)){
@@ -3307,7 +3305,7 @@
       var w=BAR_DOCK_WORDS[c.dock]||BAR_DOCK_WORDS.pop;
       db.innerHTML=bic(w[0])+' <span id="deck-pres-dock-say">'+w[1]
         +'</span>\u00a0\u25be';
-      db.title='This bar is '+w[2]+'. Where it sits, and what it lists';
+      db.title='Choose where this bar goes and what it lists';
       db.setAttribute('aria-label',db.title);
     }
     if(typeof applyZoom==='function') applyZoom();
@@ -3328,13 +3326,13 @@
     while(savedByName(name)||loadDraft(name)){n2++;name=base+' '+n2;}
     var cp=deep(src);cp.name=name;
     if(!draftSet(name,JSON.stringify(cp),true)){
-      toast('Could not copy — this browser had no room for it',8000);
+      toast('Not copied: this browser is full',8000);
       return '';
     }
     noteSessionOpen(name);
     renderPresTabs();renderDeckPresentationDrawer();
     if(typeof renderPresentationHub==='function') renderPresentationHub();
-    toast('Copied to “'+name+'” — it is open beside this one');
+    toast('Copied to “'+name+'”');
     return name;
   }
   function barRowActs(host,acts){
@@ -3402,7 +3400,7 @@
         var q=presentationSummary(nm)||{name:nm};
         var r=row(mine?'current':'',presentationIcon(q),nm,
           presentationKind(q),
-          mine?'The presentation you are in':('Switch to “'+nm+'”'),
+          mine?'You are in this file':'Switch to “'+nm+'”',
           mine?null:function(){
             if(!barDocked()) closeDeckPresentationDrawer();
             choosePresentation(nm);
@@ -3459,8 +3457,7 @@
       var nbs=openNotebookRows();
       nbs.forEach(function(n){
         var r=row('',bic('doc'),n.label,n.kind,
-          'End the show and show this notebook'
-          +(n.path?(' ('+n.path+')'):''),
+          'End the show and go to this notebook',
           function(){
             if(!barDocked()) closeDeckPresentationDrawer();
             closeDeck();
@@ -3506,7 +3503,7 @@
           var kind=v.why||'';
           var r=row('',bic('history'),lab,
             kind||((typeof histClock==='function'&&v.at&&v.nm)?histClock(v.at):''),
-            'Open the history on this version',function(){
+            'See this version',function(){
               if(!barDocked()) closeDeckPresentationDrawer();
               if(typeof openHistory==='function') openHistory(v.id||'');
             });
@@ -3871,17 +3868,17 @@
      secs:[['Introduction',0],['Methods',2],['Results',3],
        ['Conclusions',5]],
      slides:[
-      ['title',[{ph:'Talk title \u2014 the finding in one line'},
+      ['title',[{ph:'Talk title: the finding in one line'},
         {ph:'Your name, Institution, Meeting, date'}]],
       ['title-body',['Why this matters',{ph:'The question, why this '
         +'room should care, and what was already known.'}]],
       ['text-cell',['Data and method',{ph:'The data, the method in '
         +'brief, and what is new about it.'}]],
-      ['title-full',[{ph:'Result 1 \u2014 say it as a sentence'}]],
-      ['title-halves',[{ph:'Result 2 \u2014 say it as a sentence'}]],
+      ['title-full',[{ph:'Result 1, as a sentence'}]],
+      ['title-halves',[{ph:'Result 2, as a sentence'}]],
       ['title-body',['Conclusions',{ph:'Three take-home points, one '
         +'line each.'}]],
-      ['section',['Thank you \u2014 questions?']]]},
+      ['section',['Thank you. Questions?']]]},
     {id:'lab',label:'Lab meeting',stem:'lab meeting',theme:'paper',
      blurb:'Progress, results, blockers, next steps',
      slides:[
@@ -3889,9 +3886,9 @@
         {ph:'Your name, Lab meeting, date'}]],
       ['title-body',['Since last time',{ph:'What you set out to do, '
         +'and what got done.'}]],
-      ['cell-text',[{ph:'The result \u2014 say it as a sentence'},
+      ['cell-text',[{ph:'The result, as a sentence'},
         {ph:'What it shows, and how sure you are.'}]],
-      ['title-halves',[{ph:'A comparison \u2014 say it as a sentence'}]],
+      ['title-halves',[{ph:'A comparison, as a sentence'}]],
       ['title-body',['Where I\u2019m stuck',{ph:'The problems, and '
         +'what you want the room\u2019s help with.'}]],
       ['title-body',['Next steps',{ph:'What you will do before the '
@@ -3910,21 +3907,21 @@
       ['title-body',['The question',{ph:'The question in one '
         +'sentence, and why it matters.'}]],
       ['section',['Chapter 1']],
-      ['title-full',[{ph:'Chapter 1\u2019s main result \u2014 say it '
+      ['title-full',[{ph:'Chapter 1\u2019s main result, '
         +'as a sentence'}]],
       ['section',['Chapter 2']],
-      ['title-full',[{ph:'Chapter 2\u2019s main result \u2014 say it '
+      ['title-full',[{ph:'Chapter 2\u2019s main result, '
         +'as a sentence'}]],
       ['section',['Chapter 3']],
-      ['title-full',[{ph:'Chapter 3\u2019s main result \u2014 say it '
+      ['title-full',[{ph:'Chapter 3\u2019s main result, '
         +'as a sentence'}]],
-      ['title-body',['Contributions',{ph:'What the thesis adds \u2014 '
+      ['title-body',['Contributions',{ph:'What the thesis adds, '
         +'one line per chapter.'}]],
       ['title-body',['Future work',{ph:'The questions this opens, and '
         +'what you would do next.'}]],
       ['title-body',['Acknowledgements',{ph:'Supervisors, '
         +'collaborators, funders, family.'}]],
-      ['section',['Thank you \u2014 questions?']]]},
+      ['section',['Thank you. Questions?']]]},
     /* the conference poster hall's classic: the A0 three-column
        template from Layouts, on the white page a new poster gets */
     {id:'poster',label:'Poster',stem:'poster',page:'a0p',
@@ -4037,9 +4034,8 @@
     /* its name first, as a collection's is: a view is found again by its
        name, on Home and under All presentations */
     askText({title:'Save as view',label:'Name',value:first,ok:'Save',
-      help:'A custom view keeps this notebook with its filters, hidden '
-        +'cells and styles, under a name of its own. It has a tab while it '
-        +'is open, and is listed on Home.',
+      help:'Keeps the notebook with these filters, hidden cells and '
+        +'styles. Home lists it.',
       check:function(v){
         var n=String(v||'').trim();
         return (n&&(savedByName(n)||loadDraft(n)))
@@ -4170,9 +4166,8 @@
       var on=$('#layout-menu-grid .lay[aria-pressed="true"] .lay-lb');
       return on?on.textContent.trim():'';
     })(),function(word){
-      return 'Lay THIS slide out one of the ready-made ways. Your words '
-        +'and figures stay; they move into the new places'
-        +(word?('. It is laid out as '+word+' now'):'');
+      return 'Change how this slide is laid out'
+        +(word?'. It is '+word+' now':'');
     });
     /* Home's strip lights the layout the next slide takes */
     if(typeof syncNewSlideMarks==='function') syncNewSlideMarks();
@@ -4247,15 +4242,15 @@
         var b=back?null:framePart(it.ns,a.part);
         if(b){if(a.ts) b.style.zoom=a.ts;applyCrop(b,a);frame.appendChild(b);}
         applyCellColor(frame,a);
-        p.title=it.nb+' — '+it.title;
+        p.title=it.nb+': '+it.title;
         p.appendChild(frame);
         var pc=buildPartChooser(s,ai);
         if(pc) p.appendChild(pc);
       } else {
         var t=document.createElement('span');t.className='pane-t';
         t.textContent=a.ref?('missing: '+a.ref)
-          :(ai===activePane?'▸ now click an output in the notebook'
-            :'empty — click to select this frame');
+          :(ai===activePane?'Now click an output in the notebook'
+            :'Empty. Click to select this frame');
         p.appendChild(t);
       }
       if(a.ref){
@@ -4337,6 +4332,13 @@
     var l=$('#film-list');
     var w=l?l.clientWidth:0;
     if(!w) return MINI_H;
+    /* in a row along the bottom it is the height that is given: the list's,
+       less the current one's ring, the scroll bar and a caption */
+    if(filmFlat()){
+      w=Math.max(36,l.offsetHeight-16-(filmMode()==='both'?17:0));
+      l.style.setProperty('--film-mh',w+'px');
+      return w;
+    }
     /* the padding and the row's own gutters the CSS spends before the
        thumbnail gets the rest */
     return Math.max(MINI_H,Math.round((w-46)/MINI_AR));
@@ -4846,8 +4848,8 @@
         var total=(pres.slides||[]).length;
         /* the editor asks the question itself; the change lands in its
            answer */
-        askText({title:'Which slides?',label:'A range like 4-9, or one number',
-          value:'1-'+total,ok:'Use these'},function(got){
+        askText({title:'Which slides?',label:'Slide numbers, such as 4-9',
+          value:'1-'+total,ok:'Use these slides'},function(got){
           var mm=got&&got.match(/^\s*(\d+)\s*(?:[-\u2013]\s*(\d+))?\s*$/);
           if(!mm){sel.value=sc.kind==='all'?'all'
             :sc.kind==='sec'?('sec:'+sc.sec):'range';return;}
@@ -5031,7 +5033,7 @@
     }
     var head=document.createElement('div');head.className='dg-viewhead';
     var n=tstyleWearers(id);
-    dgSectionHead(head,base.label+' — '+(word?'a word style':
+    dgSectionHead(head,base.label+': '+(word?'a word style':
       'a paragraph style')+', '+(n?(n+' '+(word?'run':'paragraph')
       +(n===1?'':'s')+' in this file'):'not used yet'));
     body.appendChild(head);
@@ -5079,8 +5081,7 @@
       var b=document.createElement('button');
       b.type='button';b.className='dbtn';b.textContent=p[1];
       b.setAttribute('aria-pressed',String(!!d[p[0]]));
-      b.title=p[1]+(d[p[0]]?' is on: press to turn it off':
-        ': press to turn it on');
+      b.title=p[1];
       b.addEventListener('click',function(){put(p[0],d[p[0]]?0:1);});
       em.appendChild(b);
     });
@@ -5096,9 +5097,8 @@
           sw.style.background=tokVal(p[0]);b.appendChild(sw);
         }
         b.appendChild(document.createTextNode(k==='bg'&&!p[0]?'None':p[1]));
-        b.title=(k==='bg'?'Background: ':'Colour: ')
-          +(p[0]?p[1]+', a theme colour (changes with the theme)':
-            (k==='bg'?'none':'the colour of the text around it'));
+        b.title=p[0]?p[1]
+          :k==='bg'?'No background':'The colour of the text around';
         b.addEventListener('click',function(){put(k,p[0]);});
         c.appendChild(b);
       });
@@ -5140,7 +5140,7 @@
     var rs=document.createElement('button');rs.type='button';rs.className='dbtn';
     rs.innerHTML=bic('undo')+' Back to the default';
     rs.disabled=!Object.keys(own).length;
-    rs.title='How '+base.label+' looks in a new presentation';
+    rs.title='Back to how '+base.label+' looks in a new presentation';
     rs.addEventListener('click',function(){
       tstyleReset(id);tstylesApply();markDirty();dgRail(ov);dgBody(ov);});
     foot.appendChild(rs);
@@ -5276,8 +5276,7 @@
     ci.value=/^#[0-9a-f]{6}$/i.test(rv)?rv:(isFill?'#16273a':'#e6eef5');
     ci.classList.toggle('dgt-unset',!own||none);
     ci.classList.toggle('dgt-nofill',none);
-    ci.title=(isFill?'Fill':'Colour')+' of this box'
-      +(none?' — none':own?'':' — not set on the box');
+    ci.title=isFill?'Fill colour':'Colour';
     ci.addEventListener('click',function(e){e.stopPropagation();});
     wellHold(ci,a,['color','txcol','bg','bgc','bgcol','fill','fillc',
       'grad','fp'],dgWrite);
@@ -5291,9 +5290,8 @@
     var nb=document.createElement('button');
     nb.className='dbtn dgt-colb';nb.type='button';
     nb.textContent=isFill?'None':'Default';
-    nb.title=!isFill?'Take this box’s own colour off'
-      :none?'No fill. Press to put the fill back'
-      :'No fill behind this box';
+    nb.title=!isFill?'Back to the style’s colour'
+      :none?'Put the fill back':'Take the fill off';
     if(isFill){
       /* every box can have its fill taken or given back, so this one
          shows on the cell pointed at rather than down the whole column */
@@ -5339,7 +5337,7 @@
       ox.value=r.a.font;ox.textContent=r.a.font;sel.appendChild(ox);
     }
     sel.value=r.a.font||'';
-    sel.title='Typeface of this box. Default is the style’s own';
+    sel.title='Font';
     sel.addEventListener('click',function(e){e.stopPropagation();});
     sel.addEventListener('keydown',keysHeld);
     sel.addEventListener('change',function(){
@@ -5373,8 +5371,7 @@
          the type's size, which only applying the type writes onto a box */
       var eff=r.a.k==='table'?2.2:2.6;
       inp.placeholder=String(Math.round(sizePt(eff)));
-      inp.title='Text size in points — empty is drawn at '
-        +Math.round(sizePt(eff))+' pt';
+      inp.title='Text size, in points';
     } else {
       inp.value=(v0!=null)?Math.round(v0*10)/10:'';
       inp.title=key.toUpperCase()+' of this box';
@@ -5424,6 +5421,11 @@
     wrap.appendChild(b);
     return wrap;
   }
+  /* a box whose words fit the table's one-line field. A list, and words on
+     several lines, are only read there: the field would join the lines. */
+  function dgOneLine(a){
+    return a.k==='text'&&!boxHasList(a)&&!/\n/.test(String(a.text||''));
+  }
   function dgTable(body,ov){
     var rows=dgRows();
     var odd=rows.filter(dgOddRow);
@@ -5440,7 +5442,7 @@
       bar.appendChild(b);
       return b;
     }
-    btn('Select all','Tick every box of this kind, on every slide',
+    btn('Select all','Tick all of this kind',
       function(){
         shown.forEach(function(r){dgMarked[dgRowKey(r)]=1;});
         dgBodyKeep(ov);
@@ -5448,35 +5450,34 @@
     if(odd.length){
       var ob=btn(bic('eye')+' Only the '+odd.length
           +(odd.length===1?' that differs':' that differ'),
-        'Show only the boxes that differ from their style',
+        'Show only rows that differ from their style',
         function(){dgOnlyOdd=!dgOnlyOdd;dgBodyKeep(ov);});
       ob.setAttribute('aria-pressed',String(dgOnlyOdd));
     }
     var marked=dgMarkedRows(rows);
     /* the rest of the bar is about ticked rows: not there until some are */
     var picked=marked.length||dgMatchArm;
-    if(picked) btn('Clear selection','Clear every tick',function(){
+    if(picked) btn('Clear selection','',function(){
       dgMarked={};dgMatchArm=false;dgBodyKeep(ov);});
     if(picked) btn(dgMatchArm
-        ?'Now click the one to match'
+        ?'Now click the row to match'
         :(bic('swap')+' Match style of'),
       dgMatchArm
-        ?'Click the row you want the ticked boxes to look like'
-        :'Tick boxes, press this, then click the one to match',
+        ?'Click the row that the ticked rows should look like'
+        :'Make the ticked rows look like another row',
       function(){dgMatchArm=!dgMatchArm;dgBodyKeep(ov);},
       dgMatchArm?'primary':'');
     var what=document.createElement('select');
     what.className='dg-scope';
-    [['all','everything'],['pos','only where it sits'],
-     ['size','only how big it is'],['colour','only its colours'],
-     ['font','only its type']].forEach(function(pr){
+    [['all','everything'],['pos','only the position'],
+     ['size','only the size'],['colour','only the colours'],
+     ['font','only the type']].forEach(function(pr){
       var o=document.createElement('option');
       o.value=pr[0];o.textContent='match '+pr[1];
       if(dgMatchWhat===pr[0]) o.selected=true;
       what.appendChild(o);
     });
-    what.title='What is matched: everything, or just one '
-      +'part of it';
+    what.title='Choose what is matched';
     what.addEventListener('change',function(){
       dgMatchWhat=what.value;dgBodyKeep(ov);});
     if(picked) bar.appendChild(what);
@@ -5492,7 +5493,7 @@
       var szi=document.createElement('input');
       szi.type='number';szi.className='dgt-n dgt-szin';
       szi.step='1';szi.min='4';szi.max='200';szi.placeholder='pt';
-      szi.title='Size in points for the ticked boxes, or all if none';
+      szi.title='Text size, in points';
       var setSize=function(){
         var pt=parseFloat(szi.value);
         if(!isFinite(pt)||pt<=0){toast('Type a size in points first');
@@ -5502,7 +5503,7 @@
           r.a.size=sizeClamp(Math.round(ptSize(pt)*100)/100);});
         dgWrite();
         toast(to.length+' box'+(to.length===1?'':'es')+' at '
-          +Math.round(pt)+' pt — Ctrl+Z undoes it');
+          +Math.round(pt)+' pt');
       };
       szi.addEventListener('click',function(e){e.stopPropagation();});
       szi.addEventListener('keydown',function(e){
@@ -5516,7 +5517,7 @@
       szb.textContent=marked.length?('Set '+marked.length+' ticked')
         :shown.length===1?'Set 1 box'
         :((shown.length<rows.length?'Set these ':'Set all ')+shown.length);
-      szb.title='Set this size on the ticked boxes, or all if none';
+      szb.title='Change the text size of these boxes';
       szb.addEventListener('click',function(e){
         e.stopPropagation();setSize();});
       szw.appendChild(szb);
@@ -5528,7 +5529,7 @@
       var np=dgPickedCount();
       var only=document.createElement('button');
       only.className='dbtn dg-b primary';
-      only.textContent=np+' slide'+(np===1?'':'s')+' picked — show all';
+      only.textContent=np+' slide'+(np===1?'':'s')+' picked. Show all';
       only.title='Show every slide again';
       only.addEventListener('click',function(e){
         e.stopPropagation();dgSheetPick={};dgBodyKeep(ov);});
@@ -5555,6 +5556,8 @@
     /* The first column is the words, and for a plain text box you can type
        in it. A box with a list, and anything that is not text, shows its
        label, because a one-line input cannot show a three-level list. */
+    /* (which slide, where there is more than one) */
+    var many=pres.slides.length>1;
     var heads=['','Slide','Contents',' X',' Y',' Width'];
     if(isTx) heads=heads.concat(['Size','Font']);
     /* a column only where some box here has the thing it sets */
@@ -5563,6 +5566,7 @@
     if(hasInk) heads.push('Colour');   /* the format bar's words */
     if(hasFill) heads.push('Fill');
     if(odd.length) heads.splice(3,0,'Differs from style');
+    if(!many) heads.splice(1,1);
     tbl.style.gridTemplateColumns=heads.map(function(h){
       return DG_COLW[h.trim()]||'minmax(52px,.5fr)';}).join(' ');
     tbl.classList.toggle('dgt-arming',dgMatchArm);
@@ -5589,7 +5593,7 @@
       }
       var ck=document.createElement('input');
       ck.type='checkbox';ck.checked=on;ck.className='dgt-ck';
-      ck.title='Tick this box for Match style of';
+      ck.title='Tick the boxes to change together';
       ck.addEventListener('click',function(e){e.stopPropagation();});
       ck.addEventListener('change',function(){
         if(ck.checked) dgMarked[dgRowKey(r)]=1;
@@ -5597,12 +5601,12 @@
         dgBodyKeep(ov);
       });
       cell(ck,'dgt-ckc');
-      cell(String(slideNo(r.si)),'dgt-si');
-      if(r.a.k==='text'&&!boxHasList(r.a)){
+      if(many) cell(String(slideNo(r.si)),'dgt-si');
+      if(dgOneLine(r.a)){
         var ti=document.createElement('input');
         ti.type='text';ti.className='dgt-tx';
         ti.value=String(r.a.text||'');
-        ti.title='The words in this box. Enter commits it.';
+        ti.title='Change the words here';
         /* Each is a specimen of its own box, falling back to the style
            where the box says nothing itself, so a column of identical grey
            inputs does not hide which box is which. */
@@ -5634,9 +5638,13 @@
         cell(ti,'dgt-what');
       } else {
         var lb2=document.createElement('span');
-        lb2.className='dgt-lab';lb2.textContent=annotLabel(r.a);
-        lb2.title=boxHasList(r.a)
-          ?'A list: edit its words on the slide'
+        var isList=boxHasList(r.a),isTxt=r.a.k==='text';
+        lb2.className='dgt-lab';
+        lb2.textContent=isTxt&&!isList
+          ?String(r.a.text).replace(/\s*\n\s*/g,' ').trim()
+          :annotLabel(r.a);
+        lb2.title=isList?'A list: change its words on the slide'
+          :isTxt?'Several lines: change the words on the slide'
           :annotLabel(r.a);
         cell(lb2,'dgt-what');
       }
@@ -5659,7 +5667,7 @@
             dgMatchArm=false;
             if(n){dgWrite();
               toast(n+' box'+(n===1?'':'es')+' now match slide '
-                +slideNo(r.si)+' — Ctrl+Z undoes it');}
+                +slideNo(r.si));}
             else dgBodyKeep(ov);
             return;
           }
@@ -5794,7 +5802,7 @@
       dgOutline=!dgOutline;dgBody(ov);});
     body.appendChild(tg);
     var sheetScope=dgScopeSelect(dgSheetScope,function(){dgBodyKeep(ov);});
-    sheetScope.title='Outlines from these slides only';
+    sheetScope.title='Choose which slides to show';
     body.appendChild(sheetScope);
     /* The column picks slides, so it needs the same two buttons the table
        has. Select all takes the slides this column is actually showing,
@@ -5812,7 +5820,7 @@
         if(dgInScope(dgSheetScope,i)) dgSheetPick[i]=1;});
       dgBodyKeep(ov);
     });
-    pickBtn('Clear','Clear every picked slide',function(){
+    pickBtn('Clear','Pick none',function(){
       dgSheetPick={};dgBodyKeep(ov);
     }).disabled=!dgPickedAny();
     var pc=document.createElement('span');
@@ -5832,9 +5840,8 @@
       /* the slide's name, not just its number, since hovering is for
          finding out which slide you are looking at */
       var nm=slideTitle(sl);
-      cell.title='Slide '+slideNo(i)+(nm?' \u2014 '+nm:'')
-        +' \u2014 click to go there';
-      var mini=miniDiagram(sl);
+      cell.title='Go to slide '+slideNo(i)+(nm?': '+nm:'');
+      var mini=miniAt(MINI_H,sl);
       cell.appendChild(mini);
       /* Move it from here. One drag proxy per object, at the same page
          percentages inside the same relatively-positioned miniature, shown
@@ -5871,8 +5878,7 @@
         px.className='dg-drag'+(a.k==='arrow'?' is-arrow':'');
         px.style.left=bx+'%';px.style.top=by+'%';
         px.style.width=bw+'%';px.style.height=bh+'%';
-        px.title=(annotLabel(a)||a.k)+' \u2014 slide '+slideNo(i)
-          +(nm?' ('+nm+')':'')+'. Drag to move it from here.';
+        px.title=(annotLabel(a)||a.k)+'. Drag to move it';
         px.addEventListener('pointerdown',function(e){
           var sx=e.clientX,sy=e.clientY,dragging=false;
           var mr=mini.getBoundingClientRect();
@@ -5899,7 +5905,7 @@
             if(i===cur) refresh();
             renderFilm();
             dgBodyKeep(ov);
-            toast('Moved on slide '+slideNo(i)+' \u2014 Ctrl+Z undoes it');
+            toast('Moved on slide '+slideNo(i));
           }
           px.addEventListener('pointermove',mv);
           px.addEventListener('pointerup',up);
@@ -5984,11 +5990,8 @@
       head.type='button';
       head.className='dg-placehead'+(dgPlacePick===g.key?' on':'');
       head.textContent=g.ws.length+' box'+(g.ws.length===1?'':'es')+' here';
-      head.title=dgPlacePick===g.key
-        ?'At x '+Math.round(g.a.x||0)+', y '+Math.round(g.a.y||0)
-          +'. Click again to unpick it.'
-        :'Pick this position at x '+Math.round(g.a.x||0)+', y '
-          +Math.round(g.a.y||0)+'.';
+      head.title=dgPlacePick===g.key?'Unpick this place'
+        :'Pick this place for the others';
       head.addEventListener('click',function(e){
         e.stopPropagation();
         dgPlacePick=(dgPlacePick===g.key)?'':g.key;
@@ -6005,7 +6008,7 @@
         var s=document.createElement('button');
         s.className='dg-slidechip';
         s.textContent=(w.s+1);
-        s.title='Slide '+slideNo(w.s)+' \u2014 go to it';
+        s.title='Go to slide '+slideNo(w.s);
         s.addEventListener('click',function(e){
           e.stopPropagation();dgClose();go(w.s);});
         list.appendChild(s);
@@ -6066,7 +6069,7 @@
     var note=document.createElement('button');
     note.type='button';note.className='dg-cnt-note';
     note.textContent=odd.length+' box'+(odd.length===1?' differs':'es differ');
-    note.title='Show these boxes, and what differs on each';
+    note.title='Show these boxes';
     note.addEventListener('click',function(e){
       e.stopPropagation();
       dgSel=id;dgView='boxes';dgOnlyOdd=true;dgMatchArm=false;dgDoor=false;
@@ -6112,7 +6115,7 @@
         +' pt',' dg-cnt-loose');
       var b=document.createElement('button');
       b.type='button';b.className='dbtn dg-cnt-fix';
-      b.textContent='Make them '+sug;
+      b.textContent='Change to '+sug;
       b.title='Give all '+bd.boxes.length+' the '+sug+' style';
       b.addEventListener('click',function(e){
         e.stopPropagation();stdAdopt(bd);dgRail(ov);dgBody(ov);});
@@ -6160,9 +6163,8 @@
       }
       b.appendChild(ct);
       var par=isVar?parentOf(id):'';
-      b.title=(d.label||id)+' — '+(d.size||2.6)+'% of the page height'
-        +(par?(', a variation of '+(styleDef(par)||{}).label):'')
-        +(n?(', used by '+n+' box'+(n===1?'':'es')):', not used yet');
+      b.title=(n?'Used by '+n+' box'+(n===1?'':'es'):'Not used yet')
+        +(par?', a variation of '+(styleDef(par)||{}).label:'');
       b.addEventListener('click',function(){
         dgSel=id;dgMatchArm=false;dgOnlyOdd=false;dgDoor=false;
         dgRail(ov);dgBody(ov);});
@@ -6275,6 +6277,17 @@
         dgSel=key;dgView='boxes';dgMatchArm=false;dgOnlyOdd=false;
         dgDoor=false;dgRail(ov);dgBody(ov);});
       rail.appendChild(b2);
+    });
+    /* a heading is for a list: over a single row it is only a line between
+       that row and the ones above */
+    $$('.hd-lab',rail).forEach(function(h){
+      var n=0,e=h.nextElementSibling;
+      while(e&&!e.classList.contains('hd-lab')){
+        if(e.classList.contains('dg-row')) n++;
+        e=e.nextElementSibling;}
+      if(n>1) return;
+      if(h.previousElementSibling){h.className='cm-line';h.textContent='';}
+      else h.remove();
     });
     /* the boxes wearing nothing, banded by size, after the rows, since they
        are the one thing without a row of their own */
@@ -6398,8 +6411,8 @@
            dgBoard). */
         b.dataset.si=e.si;
         b.dataset.what=(mine?((styleDef(id)||{}).label||id):annotLabel(a))
-          +' — slide '+slideNo(e.si)
-          +(bad?' — no longer matches this style':'');
+          +', slide '+slideNo(e.si)
+          +(bad?', no longer matches this style':'');
         board.appendChild(b);
       });
     });
@@ -6465,8 +6478,7 @@
         if(v===now) o.selected=true;
         pick.appendChild(o);
       });
-      pick.title='Which of these a new slide\u2019s '+(d0(id).label||id)
-        +' box is given';
+      pick.title='The '+(d0(id).label||id)+' style that new slides use';
       pick.addEventListener('change',function(){
         pres.slot=pres.slot||{};
         if(pick.value===id) delete pres.slot[id];
@@ -6508,8 +6520,7 @@
       if(col) b.style.color=col;
       if(dd.bg&&dd.bg!=='none') b.style.background=tokVal(dd.bg);
       if(dd.bdc&&dd.bdc!=='none') b.style.borderColor=tokVal(dd.bdc);
-      b.title='Make the style \u201c'+look.label+'\u201d, based on '
-        +(d.label||id)+': '+look.note;
+      b.title='Make “'+look.label+'” a style: '+look.note;
       b.addEventListener('click',function(){
         if(typeof ensurePresetLook!=='function') return;
         var vid=ensurePresetLook(id,look);
@@ -6594,7 +6605,7 @@
       dgGhostsFor(board,id);
       dgKeyList(key,id);
     });
-    ck.title='Draw every other object on these slides too';
+    ck.title='Show everything else on the slides too';
     key.appendChild(ck);
     dgKeyList(key,id);
     /* The board can fill a laptop-height viewport. Put its controls first,
@@ -6612,6 +6623,8 @@
       host.appendChild(p);
     }
   }
+  /* the slides can narrow the list, where there is more than one */
+  function dgSheetOn(){return dgSheetOpen&&pres.slides.length>1;}
   function dgSheetButton(ov){
     var b=document.createElement('button');
     b.type='button';b.className='dbtn dg-sheet-toggle';
@@ -6638,7 +6651,7 @@
       tabs.appendChild(b);
     });
     nav.appendChild(tabs);
-    if(dgView!=='look') nav.appendChild(dgSheetButton(ov));
+    if(dgView!=='look'&&pres.slides.length>1) nav.appendChild(dgSheetButton(ov));
     body.appendChild(nav);
   }
   function dgSample(wear){
@@ -6668,12 +6681,13 @@
         return;
       }
       var objHead=document.createElement('div');objHead.className='dg-viewhead';
-      dgSectionHead(objHead,dgKindLabel()+' \u2014 every one in this '
+      dgSectionHead(objHead,dgKindLabel()+' in this '
         +(kindWord(presKind(pres))||'presentation'));
-      objHead.appendChild(dgSheetButton(ov));body.appendChild(objHead);
+      if(pres.slides.length>1) objHead.appendChild(dgSheetButton(ov));
+      body.appendChild(objHead);
       body.className='dg-body dg-view-boxes';
       dgTable(body,ov);
-      if(dgSheetOpen){
+      if(dgSheetOn()){
         if(sheetcol) sheetcol.hidden=false;
         dgSheet(body,ov);
       }
@@ -6746,8 +6760,7 @@
     szIn.step='1';szIn.min='4';szIn.max='200';
     szIn.value=String(Math.round(sizePt(typePct)));
     szIn.setAttribute('aria-label','Text size in points');
-    szIn.title=Math.round(sizePt(typePct))+' pt text ('+typePct.toFixed(1)
-      +'% of the page height) — type a size in points';
+    szIn.title='Text size, in points';
     szIn.addEventListener('keydown',function(e){
       e.stopPropagation();
       if(e.key==='Enter'){e.preventDefault();szIn.blur();}
@@ -6782,7 +6795,7 @@
     grp('Typeface');
     var fsel=document.createElement('select');
     fsel.className='dg-font';
-    fsel.title='The typeface of every box with this style';
+    fsel.title='The font of every box with this style';
     [['','Default face'],['sans','Sans'],['serif','Serif'],
      ['mono','Mono'],['system','System'],['hand','Handwritten']]
       .forEach(function(pr){
@@ -6808,9 +6821,7 @@
       var v=d[key];
       var rv=tokVal(v);   /* what a deck colour resolves to */
       ci.value=(v&&v!=='none'&&/^#[0-9a-f]{6}$/i.test(rv))?rv:fallback;
-      ci.title=label+' \u2014 every box of this type'
-        +(tokRef(v)?(' (a theme colour: '+tokRef(v)+'; a change here '
-          +'unhooks it)'):'');
+      ci.title=label;
       /* the boxes are held as they were when the colour began to move,
          so a colour passed over on the way takes none of them */
       var held=null,was=[key in rec,rec[key]];
@@ -6828,7 +6839,7 @@
       if(none){
         var nb=document.createElement('button');
         nb.className='dbtn dg-b';nb.textContent=none;
-        nb.title='No '+label.toLowerCase()+' at all';
+        nb.title='No '+label.toLowerCase();
         nb.setAttribute('aria-pressed',(v==='none').toString());
         nb.addEventListener('click',function(){
           dgRestamp(id,function(){
@@ -6847,7 +6858,7 @@
     grp('');
     var rst=document.createElement('button');
     rst.className='dbtn dg-b';rst.textContent='Reset appearance';
-    rst.title='Back to this style’s built-in look';
+    rst.title='Back to how this style started';
     rst.addEventListener('click',function(){
       dgRestamp(id,function(){
         var st=deckStyles();
@@ -6919,13 +6930,10 @@
           :(others.length
             ?(bic('align')+' Move the other '+others.length+' box'
               +(others.length===1?'':'es')+' here')
-            :'They are all in this place already'));
+            :'Every box is in this place already'));
       put.classList.toggle('primary',!!others.length);
       put.disabled=!others.length;
-      put.title=others.length
-        ?('Move them onto the place you picked'
-          +(m.how==='all'
-            ?'. Tick rows to move fewer':''))
+      put.title=others.length?(m.how==='all'?'Tick rows to move fewer':'')
         :(ws.length&&!tgt?'Click a group above first':'');
     }
     put.addEventListener('click',function(){
@@ -6942,15 +6950,14 @@
       });
       if(!n) return;
       markDirty();refresh();renderFilm();dgBodyKeep(ov);
-      toast(n+' '+(d.label||id)+' box'+(n===1?'':'es')
-        +' moved — Ctrl+Z undoes it');
+      toast(n+' '+(d.label||id)+' box'+(n===1?'':'es')+' moved');
     });
     putRow.appendChild(put);
     putSync();
     right.appendChild(putRow);
 
     if(dgView==='boxes') dgTable(body,ov);
-    if((dgView==='place'||dgView==='boxes')&&dgSheetOpen){
+    if((dgView==='place'||dgView==='boxes')&&dgSheetOn()){
       if(sheetcol) sheetcol.hidden=false;
       dgSheet(body,ov);
     }
@@ -6960,7 +6967,7 @@
     var ov=document.createElement('div');
     ov.className='deck-design';ov.id='deck-design';
     ov.innerHTML='<div class="dh-head">'
-      +'<span class="dh-t">Style system — “'+esc(pres.name||'Untitled')
+      +'<span class="dh-t">Style system of “'+esc(pres.name||'Untitled')
       +'”</span><span class="deck-spring"></span>'
       /* the screen whose job is "what is the standard" needs a way to pick
          one */
@@ -7035,16 +7042,24 @@
   }
   /* A slide's thumbnail is the shape of its page. A strip of slides can
      hold an A0 portrait beside a 16:9, so the box takes its shape from the
-     slide and the sizes inside it from that box's height. The strip's
-     width stays fixed, as a printed contact sheet's would. */
-  function miniOf(s){
-    var pg=pageOf(s);
-    if(pg.id==='16x9') return miniDiagram(s);
-    var keep=miniHNow,d;
-    miniHNow=Math.round(keep*MINI_AR*pg.ah/pg.aw);
-    try{d=miniDiagram(s);}finally{miniHNow=keep;}
-    d.style.aspectRatio=pg.aw+' / '+pg.ah;
+     slide and the sizes inside it from that box's height: `h`, or without
+     one the strip's, whose width stays fixed, as a printed contact sheet's
+     would. */
+  function miniOf(s,h){
+    var pg=pageOf(s),d=miniAt(h||miniHOf(s),s);
+    if(pg.id!=='16x9') d.style.aspectRatio=pg.aw+' / '+pg.ah;
     return d;
+  }
+  /* how high the strip draws a slide, in the shape of its page */
+  function miniHOf(s){
+    var pg=pageOf(s);
+    return pg.id==='16x9'?miniHNow:Math.round(miniHNow*MINI_AR*pg.ah/pg.aw);
+  }
+  /* a slide drawn for a box `h` px high. The words and lines of a drawing
+     are px, so one drawn for the strip has the wrong size in any other box */
+  function miniAt(h,s){
+    var keep=miniHNow;miniHNow=h;
+    try{return miniDiagram(s);}finally{miniHNow=keep;}
   }
   function miniDiagram(s){
     var d=document.createElement('span');

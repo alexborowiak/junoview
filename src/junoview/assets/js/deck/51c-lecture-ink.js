@@ -315,14 +315,11 @@
           e.stopPropagation();overlayDrop(m);fn();});
         m.appendChild(b);
       }
-      row('handout','PDF or handouts','Print the slides with this '
-        +'ink',function(){printAsk({lec:L.id});});
-      row('pen','Put on the slides','Each stroke becomes a drawing you can move or '
-        +'delete',function(){lecToSlides(L);});
-      row('text','Rename','Give this lecture a name of your own',
+      row('handout','PDF or handouts','Print the slides with this ink',function(){printAsk({lec:L.id});});
+      row('pen','Put on the slides','Turn each stroke into a drawing on the slide',function(){lecToSlides(L);});
+      row('text','Rename','',
         function(){lecRename(L);});
-      row('trash','Delete','Delete the ink kept from this lecture. The slides '
-        +'are not changed',function(){lecDrop(L);});
+      row('trash','Delete','Delete this ink. The slides stay as they are',function(){lecDrop(L);});
     });
     overlayMount(btn,m);
   }
@@ -343,8 +340,7 @@
     markDirty();renderSlide();
     if(typeof renderFilm==='function') renderFilm();
     toast(made+' drawing'+(made===1?'':'s')+' put on the slides'
-      +(lost?'; '+lost+' slide'+(lost===1?' is':'s are')+' gone':'')
-      +'. Ctrl+Z takes the drawings off',8000);
+      +(lost?'. '+lost+' slide'+(lost===1?' is':'s are')+' gone':''),6000);
   }
   function lecRename(L){
     askText({title:'Name this lecture',value:lecName(L),ok:'Rename'},
@@ -359,7 +355,7 @@
     pres.lecs=pres.lecs.filter(function(x){return x!==L;});
     if(!pres.lecs.length) delete pres.lecs;
     markDirty();
-    toast('Lecture ink deleted. Ctrl+Z brings the ink back');
+    toast('Lecture ink deleted. Ctrl+Z brings it back');
   }
   function lecBoot(){
     var b=$('#pr-lecink');

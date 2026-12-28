@@ -18,6 +18,7 @@ file exists to catch early.
 
 from __future__ import annotations
 
+from helpers_js import lift_fn
 from junoview.notebook.presentations import as_presentations
 
 # --------------------------------------------------------------- sections
@@ -45,11 +46,11 @@ def test_a_section_is_a_tag_plus_a_name_and_the_order_is_derived(out):
     # ...and it is not called moveSection, because that name belongs to the
     # menu's nudge-one-place verb. deck/ is one scope in fifteen files, so
     # two declarations would be one function: the drop body would win,
-    # "Move the section up" would pass it dir=-1 which it would read as
+    # "Move up" would pass it dir=-1 which it would read as
     # beforeAt=-1 and splice the run in before the last slide, and no toast
     # would fire because that body returns nothing.
     assert "function moveSection(id,dir){" in out
-    assert "var n=moveSection(run.id,-1);" in out
+    assert "row('Move up',function(){moved(moveSection(id,-1));}" in out
     assert "pres.slides.indexOf(keep)" in out
 
 
@@ -100,7 +101,7 @@ def test_a_drop_on_a_divider_answers_two_questions(out):
     sides: above it is the end of the run before, below it is the start of
     the run after. Same index, different owner.
     """
-    assert "function filmDropTarget(row,clientY){" in out
+    assert "function filmDropTarget(row,e){" in out
     assert "return {to:at,sec:(prev&&prev.sec)||''};" in out
     assert "return {to:at,sec:id};" in out
     # the moved slide joins what it landed in, or normSections drags it
@@ -325,10 +326,8 @@ def test_every_property_the_brief_named_can_be_unticked(out):
                   "'Width'", "'Height'", "'Left / right position'",
                   "'Up / down position'", "'Box background'"):
         assert label in out
-    # a row that does not fit the selected kind is greyed and explained,
-    # never hidden -- a list that reshuffles when you click a different
-    # object is one you have to re-read every time
-    assert "aa-no" in out and "var APPLY_WHYNOT=" in out
+    # a row that does not fit the selected kind of object is not there
+    assert "applyRowFits(r,srcKind);" in out
 
 
 def test_every_applied_field_is_a_field_match_props_actually_copies():
@@ -441,33 +440,27 @@ def test_adopting_a_band_does_not_punish_you_for_tidying_up(out):
 
 def test_nothing_the_check_finds_is_reported_as_an_error(out):
     """Nothing it finds is broken, and a consistency check that shouts is
-    one people stop opening. Two empty states, no 'err' severity."""
+    one people stop opening. No 'err' severity, and an empty check says once
+    what it looked at."""
     std = out.split("function standardise(){")[1].split(
         "function renderStdPane(){")[0]
     assert "sev:'err'" not in std
-    assert "No text formatting differences found." in out
-    assert ("No clear differences found. Use Style system to give boxes "
-            "text styles.") in out
+    assert "(what?'No differences in '+what:'No text boxes yet')" in std
+    # boxes with no style have only their size to go by
+    assert "'Text boxes with no style are compared by size only. '" in std
 
 
 # ------------------------------------------------------------- the strip
 
 def test_the_slide_column_can_be_dragged_wider(out):
-    """200px was the resting width, but it was written as a hard cap with
-    the resize handle hidden beside it -- so the slide column was the one
-    part of the editor nobody could make bigger.
-
-    The old expression stays as the clamp's DEFAULT, so a session that has
-    never touched the handle is unchanged.
-    """
-    assert ("clamp(150px,var(--film-w,min(var(--dc-w),200px)),"
-            "var(--film-max,46vw))") in out
+    """The column has a width to start from, and least and most widths for
+    the handle to drag it between."""
+    assert "clamp(150px,var(--film-w,240px),var(--film-max,46vw))" in out
     assert 'id="film-resize"' in out
     # --film-w on the deck, never --dc-w: the document view's own margin
     # reads that one, so overloading it makes dragging the slide column
     # shove the notebook sideways
     assert "deckEl.style.setProperty('--film-w',w+'px');" in out
-    assert "min(var(--dc-w),200px)" in out
 
 
 def test_the_strip_cannot_eat_the_ribbon(out):
@@ -565,7 +558,9 @@ def test_the_mode_and_the_width_are_preferences_not_document_state(out):
     file: resolving at var-declaration time files every preference under
     the literal string "undefined".
     """
-    assert "var FILMKEY='jv-deck-film:',FILMWKEY='jv-deck-filmw:';" in out
+    assert "var FILMKEY='jv-deck-film:'," in out
+    # how wide the thumbnails' side is stands in the docks' record
+    assert "lsSet(DOCK_KEY,JSON.stringify(dockS()),true);" in out
     assert "var filmView=null;" in out
     assert "if(filmView===null){" in out
     assert "lsSet(FILMKEY+SCOPE,m);" in out
@@ -718,7 +713,7 @@ def test_a_cut_filter_belongs_to_one_deck_and_one_run(out):
     assert "var startingTalk=(m==='view'&&mode!=='view');" in mode
     assert mode.index("if(slideSkipped(cur)){") < mode.index("rehStart();")
     assert "if(to>=0) cur=to;" in mode
-    assert "has no slides — showing every slide" in mode
+    assert "has no slides, so every slide" in mode
     assert ("else if(endingTalk){\n      rehStop();presTimerStop();"
             "lateFrom=-1;") in mode
     assert "if(startingTalk||endingTalk) presenterSync();" in mode
@@ -744,7 +739,8 @@ def test_each_cut_row_can_select_rename_and_delete(out):
     assert "b.appendChild(document.createTextNode(p[1]));" in menu
     assert "if(p[2]()) syncCuts();" in menu
     assert "nm=nm.trim();if(!nm) return;" in menu
-    assert '.dc-mi[aria-pressed="true"]::before' in out
+    assert ('.dc-mi:is([aria-checked="true"],[aria-pressed="true"])::after{'
+            in out)
     assert ".pl-cutrow{display:grid;" in out
 
 
@@ -791,7 +787,7 @@ def test_the_overview_is_a_navigation_layer_not_a_canvas(out):
     # it draws what already exists and computes no fact of its own,
     # which is why it cannot disagree with the strip it zooms out of
     assert "var runs=sectionRuns();" in out
-    assert "return miniOf(sl);" in out
+    assert "return ovwToScale(c||miniOf(sl),sl);" in out
     assert "+(slideSkipped(i)?' cut':'');" in out
 
 
@@ -898,11 +894,12 @@ def test_cut_is_an_answer_and_not_the_absence_of_one(out):
         in out
     # ...which needs a row that means "stop overriding", or the falsy
     # value goes straight back to doing double duty
-    assert "function(){setTrans(i,null);}," in out
-    assert "var ub=sm.row('Use the section\\u2019s ('" in out
+    rows = lift_fn(out, "transSlideRows")
+    assert "cmRow(m,'Use the section\\u2019s',''" in rows
+    assert "setTrans(i,null);}" in rows
     # offered only where an override has something to fall back to
-    assert ("var secM=(oSl&&oSl.sec)?((pres.sections||{})[oSl.sec]||null)"
-            ":null;") in out
+    assert "sm=s.sec?((pres.sections||{})[s.sec]||null):null" in rows
+    assert "    if(sm) cmGroup(" in rows
     # a SECTION keeps the old write: nothing sits above one for its Cut
     # to be confused with
     assert "if(kind) m.trans=kind; else delete m.trans;" in out

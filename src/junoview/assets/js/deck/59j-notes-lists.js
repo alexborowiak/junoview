@@ -222,7 +222,7 @@
     head.appendChild(say);
     head.appendChild(jnEl('span','jn-nq-n',hits.length+' note'+(hits.length===1?'':'s')));
     if(o.edit){
-      var ch=jnBtn(bic('settings'),'Change','What this list shows, and how',
+      var ch=jnBtn(bic('settings'),'Change','Choose what this list shows',
         function(){jnNqAsk(box);},'jn-nq-ch');
       ch.addEventListener('mousedown',function(e){e.preventDefault();});
       head.appendChild(ch);

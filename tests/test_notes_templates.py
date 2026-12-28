@@ -163,14 +163,15 @@ def test_from_a_template_and_a_quick_note_have_their_doors():
     assert 'data-tab="jnorg"' in grp
     assert "</i><span>From a template &#9662;</span></button>" in \
         b[:b.index("</button>") + 9]
-    # the title row, after the tabs and before Open, in the reader and in
-    # the editor alike
-    at = page.index('id="ot-note"')
-    assert page.index('id="top-tabstrip"') < at < page.index(
-        'id="ot-plus"') < page.index('<span class="nb-file-spacer"')
-    assert "Quick note" in page[at:page.index("</button>", at)]
+    # File > New, in the reader and in the editor alike; not among the tabs
+    for doc in (page, html):
+        at = doc.index('class="dc-mi jv-quick-note"')
+        assert doc.rindex('<div class="dc-mhead">', 0, at) == doc.rindex(
+            '<div class="dc-mhead">new</div>', 0, at)
+        assert ">Quick note</button>" in doc[at:doc.index("</button>", at) + 9]
+    assert "ot-note" not in page
     app = assets.app_js()
-    assert "#ot-note,#ot-note-caret," in app
+    assert "closest('.jv-quick-note')" in lift_fn(app, "quickNoteRowBoot")
     assert "jvDeck.then(function(){if(APP.notesQuick) APP.notesQuick();});" in app
     deck = assets.deck_js()
     boot = lift_fn(deck, "jnQuickBoot")

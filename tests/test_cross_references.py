@@ -688,9 +688,9 @@ def test_insert_reference_names_the_thing():
                 "its caption, heading or slide title", "Give it a number"):
         assert old not in refs, old
     assert "' labels '+ts.length+' things; '+refThing(ts[0])+' in '" in refs
-    assert "'that use the old label still work':'Give '+refThing(t)+' a label'" \
+    assert "rn.title='Give '+refThing(t)+(t.lbls.length?' another label':' a label'" \
         in refs
-    assert "toast(said+'in a new text box: drag the text box into place',5000);" \
+    assert "toast(said+'in a new text box',5000);" \
         in refs
     mint = refs.split("  function refMint(t,I){")[1].split("\n  }\n")[0]
     assert "var fnm=(mem0.short&&mem0.short[t.file])||t.file;" in mint

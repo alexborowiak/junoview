@@ -262,7 +262,7 @@
       TS.forEach(function(x){
         var r=pjtMenuRow(m,'',x[1],function(){
           if(APP.tabSizeSet) APP.tabSizeSet(x[0]);},
-          x[1]+' tabs along the top and along the bottom');
+          'Change the look of the tabs');
         r.setAttribute('aria-checked',String(x[0]===now));
         r.setAttribute('role','menuitemradio');
       });

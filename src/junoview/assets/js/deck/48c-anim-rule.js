@@ -27,9 +27,8 @@
      Applying is one undo step: every slide is worked out on a copy, then
      all take it in one task with a single markDirty. */
   var AR_KINDS=[
-    ['title','Titles','The slide’s heading: the box with its top heading type'],
-    ['text','Text boxes','Words: bullets, paragraphs, captions, a notebook’s '
-      +'markdown'],
+    ['title','Titles','The slide’s heading'],
+    ['text','Text boxes','Paragraphs, bullets and captions'],
     ['figure','Figures & charts','Notebook figures and outputs, flip books, charts'],
     ['image','Pictures & media','Pictures, video and audio, web pages, '
       +'HTML boxes'],
@@ -713,8 +712,8 @@
     var t=$('#anr-copy-t');
     if(t) t.textContent=at===cur?'Copy this slide':('Copy slide '+slideNo(at));
     var cp=$('#anr-copy');
-    if(cp) cp.title='Fill the rule in from what '+(at===cur?'this slide'
-      :('slide '+slideNo(at)))+' already does';
+    if(cp) cp.title='Start from '+(at===cur?'this slide’s animations'
+      :'the animations of slide '+slideNo(at));
   }
   function arPreview(){
     var at=arPvIdx(),pv=$('#anr-pv'),s=pres.slides[at];
@@ -1037,8 +1036,8 @@
       var ruleMoved=had!==JSON.stringify(pres.animRule||null);
       /* nothing to take back: no undo step, nothing redrawn */
       if(!changed.length&&!ruleMoved){
-        toast(how==='replace'?'Nothing to change \u2014 the slides already '
-          +'do what the rule says':'Nothing new to animate');
+        toast(how==='replace'?'Nothing to change: the slides already follow '
+          +'the rule':'Nothing new to animate');
         if(done) done({things:0,slides:0,gone:0});
         return;
       }
@@ -1061,10 +1060,9 @@
         +(trN===1?' slide':' slides'));
       if(!said.length&&changed.length) said.push('Clicks put in order on '
         +changed.length+(changed.length===1?' slide':' slides'));
-      toast(said.length?(said.join(', ')+' \u2014 Ctrl+Z undoes it')
-        :(rule.nw?'New slides will use these animations. Nothing new to '
-          +'animate here'
-          :'Rule forgotten for new slides \u2014 Ctrl+Z undoes it'));
+      toast(said.length?said.join(', ')+'. Ctrl+Z undoes it'
+        :rule.nw?'New slides will use these animations'
+        :'New slides will not be animated');
       if(done) done({things:n,slides:slides,gone:gone});
     }
     /* the click that asked for it is answered first: the dialog goes in

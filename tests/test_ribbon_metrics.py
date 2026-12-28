@@ -103,7 +103,9 @@ def test_the_ribbon_uses_the_width_above_the_thumbnail_rail():
     2-3 to the rail made every ribbon pay for its width and hid controls
     that the window had room to show."""
     css = assets.deck_css()
-    assert ".deck>.deck-create{grid-column:1;grid-row:4;min-height:0;}" in css
+    # (and runs on down past the bar under the slide)
+    assert ".deck>.deck-create{grid-column:1;grid-row:4/6;min-height:0;}" in css
+    assert ".deck>.deck-sheets{grid-column:2;grid-row:5;}" in css
     assert ".deck>.rbn-tabs{grid-column:1/-1;grid-row:2;}" in css
     assert ".deck>.edit-tools{grid-column:1/-1;grid-row:3;}" in css
     assert ".deck-main{grid-column:2;grid-row:4;}" in css

@@ -52,7 +52,7 @@ _SHOWS = [{"id": "f1", "name": "  Short talk ", "runs": [
 _FOLDER = {"name": "Climate", "kind": "binder", "slides": [],
            "members": [{"deck": "Climate - Intro", "own": 1},
                        {"deck": "Methods"}],
-           "at": "", "play": "through", "shows": _SHOWS}
+           "at": "", "shows": _SHOWS}
 
 
 @needs_js
@@ -178,7 +178,6 @@ def test_python_reads_a_folder_whole(tmp_path):
     (d / "Data.link.json").write_text(json.dumps(
         {"junoview": "link", "name": "Data talk"}), encoding="utf-8")
     rec = {"name": "Climate", "kind": "binder", "slides": [], "at": "",
-           "play": "through",
            "members": [{"deck": "Climate - Intro", "own": 1,
                         "file": "Intro.junoview.html"},
                        {"deck": "Data talk", "link": "Data.link.json"},
@@ -227,8 +226,6 @@ def test_the_wiring():
     # a custom show's runs are what the show skips to and stops at
     assert "if(typeof folderSkip==='function'&&folderSkip(i)) return true;" \
         in lift_fn(deck, "slideSkipped")
-    po = lift_fn(deck, "binderPlayOn")
-    assert po.index("folderPlayOn(dir)") < po.index("b.play!=='through'")
     assert "if(endingTalk&&typeof folderPlayEnd==='function') " \
         "folderPlayEnd();" in lift_fn(deck, "setUIModeRun")
     # a folder's record keeps its shows when it changes, and its group

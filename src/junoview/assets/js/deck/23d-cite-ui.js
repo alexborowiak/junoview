@@ -31,12 +31,12 @@
     var bn=(typeof projMine==='function')?projMine():'';
     var out=[];
     if(bn) out.push({id:'project',label:'This project’s references file',
-      hint:'Every file of “'+bn+'” can cite it'});
+      hint:'Every file of “'+bn+'” can cite the reference'});
     if(!citeUiOnPage())
       out.push({id:'file',label:'Only this '+(kindWord(presKind(pres))||'presentation'),
         hint:'Kept inside this file'});
     out.push({id:'global',label:'Global references',
-      hint:'Every file of Junoview can cite it'});
+      hint:'Every file of Junoview can cite the reference'});
     return out;
   }
   function citeUiTaken(k){
@@ -98,7 +98,7 @@
     booktitle:'Book title',publisher:'Publisher',address:'Place published',
     edition:'Edition',year:'Year',volume:'Volume',number:'Issue',pages:'Pages',
     doi:'DOI',url:'Link',school:'University',institution:'Institution',
-    organization:'Website',urldate:'Accessed on',howpublished:'Where it appeared'};
+    organization:'Website',urldate:'Accessed on',howpublished:'Published in'};
   /* how to type it, never an example that looks typed */
   var SRC_HINTS={author:'One per line: Family, Given (Smith, Jane A.)',
     editor:'One per line: Family, Given',doi:'10.…',url:'https://…',
@@ -148,9 +148,9 @@
       +'<span class="deck-spring"></span>'
       +'<button class="dbtn dc-icon" id="src-close" type="button" aria-label="Cancel"'
       +' title="Cancel (Esc)">'+bic('exit')+'</button></div>'
-      +'<div class="src-doi" id="src-doi-row"><label for="src-find">Find it by its DOI</label>'
+      +'<div class="src-doi" id="src-doi-row"><label for="src-find">DOI</label>'
       +'<input class="ask-in" id="src-find" type="text" spellcheck="false" autocomplete="off"'
-      +' placeholder="10.1038/s41586-020-2649-2, or a doi.org link">'
+      +' placeholder="10.1038/s41586-020-2649-2">'
       +'<button class="dbtn" id="src-find-go" type="button">'+bic('find')+' Fill in</button></div>'
       +'<div class="src-said" id="src-said" hidden></div>'
       /* the fields scroll; the DOI above and the verbs below stay put */
@@ -178,6 +178,7 @@
       } else if(e.key==='Enter'&&e.target.id==='src-find'){e.preventDefault();srcDoi();}
     });
     (deckEl||document.body).appendChild(d);
+    dlgStill(d);
     d.querySelector('#src-close').addEventListener('click',srcClose);
     d.querySelector('#src-cancel').addEventListener('click',srcClose);
     d.querySelector('#src-ok').addEventListener('click',function(){srcDone(false);});
@@ -200,7 +201,10 @@
     });
     var box=d.querySelector('#src-fields');box.innerHTML='';
     var small=null;
+    /* the DOI is the field at the top, unless that is put away */
+    var top=!d.querySelector('#src-doi-row').hidden;
     T[2].forEach(function(f){
+      if(f==='doi'&&top) return;
       var lab=document.createElement('label');lab.className='src-f'+(SRC_SMALL[f]?' src-small':'');
       var nm=document.createElement('span');nm.className='src-fl';
       nm.textContent=(f==='booktitle'&&T[0]==='inproceedings')?'Conference'
@@ -226,35 +230,45 @@
     var wh=d.querySelector('#src-where');wh.innerHTML='';
     wh.hidden=!st.o.places;
     if(st.o.places){
-      var h=document.createElement('div');h.className='src-fl';h.textContent='Keep it in';
+      var h=document.createElement('label');h.className='src-fl';
+      h.htmlFor='src-place';h.textContent='Keep in';
       wh.appendChild(h);
-      var row=document.createElement('div');row.className='src-places';
-      wh.appendChild(row);
+      var pl=document.createElement('select');pl.className='ask-in';pl.id='src-place';
       st.o.places.forEach(function(p){
-        var l=document.createElement('label');l.className='src-place';
-        var r=document.createElement('input');r.type='radio';r.name='src-place';r.value=p.id;
-        r.checked=(p.id===st.place);
-        r.addEventListener('change',function(){if(r.checked) st.place=p.id;});
-        l.appendChild(r);
-        var w=document.createElement('span');w.className='src-pl';w.textContent=p.label;
-        l.appendChild(w);
-        var hn=document.createElement('span');hn.className='src-ph';hn.textContent=p.hint;
-        l.appendChild(hn);
-        row.appendChild(l);
-      });
+        var op=document.createElement('option');op.value=p.id;op.textContent=p.label;
+        pl.appendChild(op);});
+      pl.value=st.place;
+      wh.appendChild(pl);
+      var hn=document.createElement('span');hn.className='src-ph';
+      wh.appendChild(hn);
+      function said(){
+        st.place=pl.value;
+        hn.textContent=st.o.places.filter(function(p){
+          return p.id===st.place;})[0].hint;
+      }
+      pl.addEventListener('change',said);said();
     }
     var key=d.querySelector('#src-key');
     key.value=st.key;key.readOnly=!!st.o.key;
-    key.title=st.o.key?'Fixed, so existing citations still find it':'The name [@key] cites; made from first author and year';
+    key.title=st.o.key?'The key cannot change, because citations use it'
+      :'The short name used in citations';
   }
   /* what is typed, into the entry (BibTeX's field names) */
+  function srcDoiBare(v){
+    return String(v||'').trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i,'')
+      .replace(/^doi:\s*/i,'');
+  }
   function srcRead(){
     var d=srcEl(),st=srcState;
+    if(!d.querySelector('#src-doi-row').hidden){
+      var doi=srcDoiBare(d.querySelector('#src-find').value);
+      if(doi) st.ent.doi=doi; else delete st.ent.doi;
+    }
     $$('[data-f]',d).forEach(function(inp){
       var f=inp.getAttribute('data-f'),v=String(inp.value||'').trim();
       if(f==='author'||f==='editor') v=srcNamesOut(v);
       if(f==='pages') v=v.replace(/\s*[–—-]+\s*/g,'--');
-      if(f==='doi') v=v.replace(/^https?:\/\/(dx\.)?doi\.org\//i,'').replace(/^doi:\s*/i,'');
+      if(f==='doi') v=srcDoiBare(v);
       if(v) st.ent[f]=v; else delete st.ent[f];
     });
     if(!st.o.key&&!st.keyTyped) st.key=srcKeyFor(st.ent);
@@ -328,10 +342,12 @@
       w.textContent='“Cite it as”: letters, numbers and _ : . - + only, no spaces';return;}
     if(!st.o.key&&st.o.taken&&st.o.taken(st.key)){
       w.textContent='[@'+st.key+'] is taken by another source: change “Cite it as”';return;}
-    /* a field of another kind, typed before the kind was changed, goes */
+    /* a field of another kind, typed before the kind was changed, goes
+       (the DOI is asked for every kind) */
     var keep=srcTypeOf(st.ent.type)[2];
     SRC_TYPES.forEach(function(t){t[2].forEach(function(f){
-      if(keep.indexOf(f)<0&&!(st.o.old&&st.o.old[f])) delete st.ent[f];});});
+      if(f!=='doi'&&keep.indexOf(f)<0&&!(st.o.old&&st.o.old[f]))
+        delete st.ent[f];});});
     var ent=st.ent,key=st.key,place=st.place,cb=st.cb;
     srcClose();
     cb(key,ent,place,andCite);
@@ -396,7 +412,7 @@
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
     citePaneSync();
-    toast('Cited [@'+key+'] in a new text box: drag it where it belongs',5000);
+    toast('Cited [@'+key+'] in a new text box',5000);
   }
   /* Add source, from the References tab: kept where it is asked to be,
      and cited at once when that is what was pressed */
@@ -408,7 +424,7 @@
         else {
           if(isLogbook()) lbRerender(); else renderSlide();
           citePaneSync();
-          toast('Added [@'+key+'] to '+where+' — Insert citation puts it in',5000);
+          toast('Added [@'+key+'] to '+where,5000);
         }
       });
   }
@@ -540,16 +556,14 @@
     if(at<0){
       /* the list is made of what is cited, so there is none before that */
       if(!citeUsed().length)
-        toast('Nothing is cited yet. Insert citation cites a source in a text '
-          +'box',5000);
+        toast('Nothing is cited yet. Press Insert citation first',5000);
       else citeInsertBibBox();
       return;
     }
     if(at!==cur) go(at);
     var l=stage.querySelector('.annot-layer');
     if(l) selectAnnot(l,ai);
-    toast('The list of references is on slide '+slideNo(at)
-      +': it keeps itself up to date as you cite',5000);
+    toast('The references are on slide '+slideNo(at),5000);
   }
   function citeImportAsk(){
     var bn=(typeof projMine==='function')?projMine():'';

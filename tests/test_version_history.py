@@ -41,7 +41,7 @@ def test_commit_hash_expands_openable_git_versions(out):
     assert "function ghFromUrl" in out and "function ghCommits" in out
     assert "raw.githubusercontent.com" in out and "api.github.com" in out
     assert "function ghRawAt" in out
-    assert "GitHub rate limit" in out
+    assert "GitHub has had" in out
     assert "tab-verbtn" not in out      # the buried tab buttons are gone
     assert "function showVersMenu" in out
     assert "git commits" in out and "vers-sub" in out
@@ -277,7 +277,7 @@ def test_the_old_deck_is_drawn_by_the_renderer_that_draws_the_new_one(out):
     """
     assert "function withDeck(obj,fn){" in out
     assert "try{return fn();}finally{pres=saved;}" in out
-    assert "return miniDiagram(side[1]);}));" in out
+    assert "return miniOf(side[1],104);}));" in out
     full = out[out.index("function histFullSlides("):
                out.index("function histCompare(")]
     assert "btn.innerHTML=bic('expand')+' Show full slides';" in full

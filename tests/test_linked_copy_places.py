@@ -88,9 +88,9 @@ def test_nothing_added_says_why_for_each_place():
       cur=9;var a=cmpWhereNone('next');
       cur=2;var b=cmpWhereNone('next');
       out([a,b,cmpWhereNone('section'),cmpWhereNone('list')]);""")
-    assert got == ["This is the last slide", "The next slide has one already",
-                   "Every slide in this section has one already",
-                   "Every slide you listed has one already"]
+    assert got == ["This is the last slide", "The next slide has a clone already",
+                   "Every slide in this section has a clone already",
+                   "Every slide you listed has a clone already"]
 
 
 def test_grid_rows_are_stored_as_a_set_stores_them():

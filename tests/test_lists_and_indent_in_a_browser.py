@@ -496,8 +496,9 @@ def test_the_paragraph_window_moves_the_line_and_then_the_box(app, w, h):
     if not pg.locator("#fmt-para-menu").is_visible():
         press(pg, "#fmt-para")
     box_in = pg.locator("#fmt-para-ind .opt-chip").nth(1)
-    # the title uses the review's wording (was "WHOLE BOX")
-    assert "every line of the box" in box_in.get_attribute("title")
+    # (its title is a hint by now, the pointer having been over the menu)
+    assert "Move every line in" in (box_in.get_attribute("title")
+                                    or box_in.get_attribute("data-tip"))
     bb = box_in.bounding_box()
     pg.mouse.click(bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2)
     pg.wait_for_timeout(350)

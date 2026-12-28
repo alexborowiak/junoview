@@ -199,7 +199,9 @@ def test_the_source_options_are_in_the_images_tab(out):
     """The row shows the path, and the number, the commit, the refresh and
     the live-link switch sit beside it rather than on the ribbon."""
     assert "  function imgActs(r){" in out
-    assert "    mid.appendChild(imgActs(r));" in out
+    assert "    if(acts.firstChild) mid.appendChild(acts);" in out
+    # a pasted picture has nothing to read again, so no Refresh
+    assert "    if(ref||r.pic==='path'||r.pic==='file')" in out
     # words, not more glyphs: the lock chip beside them is already
     # icon-only, and three more would be four mysteries in a 260px pane
     assert "      b.textContent=label;b.title=title;" in out
@@ -216,11 +218,12 @@ def test_refresh_is_one_figure_and_says_so(out):
     # through the tab nbTabOf gives (fin says which), under the figure's own
     # ref and never re-pointed to a second tab's key
     assert "      return fin({n:resyncFigure(a,p.ref)});" in out
-    assert "('Re-read only this figure from ' + r.from)" in out
+    assert "act('Refresh',ref?'Read this figure again'" in out
     # only a picture with no source is refused, and the message says the
     # deck holds the only copy, so there is nothing to re-read or lose
     assert "      if(picState(a2)==='kept'){" in out
-    assert "        toast('Pasted \\u2014 no source file');" in out
+    assert ("        toast('This picture was pasted, so it has no file to "
+            "refresh from');") in out
 
 
 def test_a_figure_update_is_reviewed_before_it_writes(out):
@@ -231,7 +234,7 @@ def test_a_figure_update_is_reviewed_before_it_writes(out):
     assert "  function reviewFigureUpdates(list,unread){" in out
     # figReviewNote supplies the line, and it says what the right column is
     # from the same map as the captions
-    assert "return 'Saved in the file is on the left; the source '" in out
+    assert "return 'Left: saved in this file. Right: the '" in out
     assert "intro.textContent=figReviewNote(" in out
     assert "keep.innerHTML=bic('none')+' Keep current'" in out
     assert "?'new version':('all '+rows.length+' new versions')" in out
@@ -253,10 +256,8 @@ def test_a_figure_update_is_reviewed_before_it_writes(out):
 def test_the_live_switch_says_what_it_will_do_on_hover(out):
     """Both states of the live switch explain themselves on hover: either
     one can be the surprising one."""
-    assert ("          ?('Reloads from the notebook each time. Click to "
-            "keep the file’s copy instead.')") in out
-    assert ("          :('The file’s copy is shown. Click to make it a "
-            "live link to the notebook.')") in out
+    assert ("        live?'Keep a copy in this file instead'") in out
+    assert ("          :'Read the figure from the notebook each time instead',") in out
     assert "      act(live?'Live link':'Kept'," in out
 
 
@@ -272,8 +273,7 @@ def test_a_notebook_figure_shows_its_number_and_its_commit(out):
     # the commit, and the one verb that moves it
     assert "        var lv=r.a.lockver&&r.a.lockver.commit;" in out
     assert "        act(lv?String(lv):'Pin to commit'," in out
-    assert ("             +' \\u2014 click to move it to the notebook"
-            "\\u2019s current '") in out
+    assert ("          lv?'Use the latest commit instead'") in out
     # a pin needs a repository to point into
     assert "      if(APP.mode==='app'){" in out
 
@@ -542,20 +542,32 @@ def test_a_kept_figure_restored_reports_no_unlinking():
     assert got == {"n": 1, "unlinked": 0}
 
 
-def test_both_undo_toasts_read_the_new_shape(out):
-    """embRestore returns {n, unlinked}; a caller still treating it as a
-    number would report "Back to the figures" for a restore of nothing,
-    because {} is truthy."""
+def test_both_undo_messages_say_what_was_put_back(out):
+    """embRestore returns {n, unlinked}; a caller treating it as a number
+    would report a restore of nothing, because {} is truthy."""
     # one put-back (figsPutBack) serves the deck-wide routes and one
     # (figOneDone) serves a figure's own two routes
     assert "    var back=embRestore(touched);" in out
-    assert "    toast(back.n" in out
     assert "        var back=embRestore([k]);" in out
-    assert "        toast(back.n" in out
-    # and each says so when the mode changed under them
-    assert ("+' kept copies again rather than live links'):''))") in out
-    assert ("            +(back.unlinked?', now a kept copy, not a live "
-            "link':''))") in out
+    assert out.count("toast(putBackSays(back));") == 2
+
+
+def test_a_put_back_figure_that_was_a_live_link_says_so():
+    from helpers_js import run_fn
+
+    says = run_fn(assets.deck_js(), "putBackSays", [
+        [{"n": 0, "unlinked": 0}], [{"n": 1, "unlinked": 0}],
+        [{"n": 3, "unlinked": 0}], [{"n": 1, "unlinked": 1}],
+        [{"n": 3, "unlinked": 1}], [{"n": 3, "unlinked": 2}],
+        [{"n": 3, "unlinked": 3}]])
+    if says is None:
+        pytest.skip("no JS engine")
+    assert says == [
+        "Nothing left to put back", "Figure put back", "3 figures put back",
+        "Figure put back. The figure is no longer a live link",
+        "3 figures put back. 1 figure is no longer a live link",
+        "3 figures put back. 2 figures are no longer live links",
+        "3 figures put back. The figures are no longer live links"]
 
 
 # ---- Asking the notebook is a separate question ----
@@ -975,7 +987,7 @@ def test_a_linked_picture_is_described_as_a_link():
       console.log(JSON.stringify({from:rows.map(function(r){return r.from;})}));
     """)
     assert got["from"][0] == "https://example.com/plot.png"
-    assert "only copy" in got["from"][1]
+    assert got["from"][1] == "pasted or dropped in"
 
 
 # ---- Where the notebook was ----
@@ -1080,13 +1092,10 @@ def test_the_door_promises_only_what_this_mode_can_do(out):
     but cannot work is the capability-without-a-door failure in
     reverse."""
     assert "  function picCanEmbed(){return APP.mode==='app';}" in out
-    assert "      picCanEmbed()\n        ? 'A file path or web address" in out
-    # read and kept even here; a refusing site leaves it a link
-    assert "        : 'A web address. The picture is saved in the file" in out
     # the editor's own question, not the browser's prompt()
     assert ("          label:picCanEmbed()?"
-            "'A path on this computer, or a web address'") in out
-    assert "            :'A web address',value:'',ok:'Place it'," in out
+            "'Path on this computer, or web address'") in out
+    assert "            :'Web address',value:'',ok:'Place picture'," in out
 
 
 def test_every_linked_picture_can_actually_be_read(out):

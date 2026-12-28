@@ -128,7 +128,7 @@
         ||items.some(function(x){return s.type?x.note.type===s.type.id
           :!!jnDtOf(x.note,s);});});
     top.appendChild(jnKbSelect('jn-dt-by',mode==='timeline'?'From':'By',
-      'Which date the notes are put on',srcs.map(function(s){
+      'Choose which date puts a note on its day',srcs.map(function(s){
         return [s.key,s.words];}),src.key,function(v){
         jnPrefSet('dates-by',v);jnBoardsDraw();}));
     var to=null;
@@ -137,8 +137,7 @@
       to=tos.filter(function(p){return p.id===toId;})[0]
         ||(toId==='-'?null:tos.filter(function(p){
           return /due|end|until|finish/i.test(p.id+' '+p.name);})[0]||tos[0]||null);
-      if(tos.length) top.appendChild(jnKbSelect('jn-dt-to','To','The date each '
-        +'bar ends on',[['-','The same day']].concat(tos.map(function(p){
+      if(tos.length) top.appendChild(jnKbSelect('jn-dt-to','To','Choose the date each bar ends on',[['-','The same day']].concat(tos.map(function(p){
           return [p.id,src.type.name+': '+p.name];})),to?to.id:'-',function(v){
           jnPrefSet('dates-to',v);jnBoardsDraw();}));
     }
@@ -156,8 +155,7 @@
     c.setAttribute('role','button');
     jnPaint(c,x.note.color||(x.note.type&&(jnTypeOf(x.page,x.note.type)||{}).color)||'');
     c.appendChild(jnEl('span','jn-dt-chip-t',jnName(x.note)));
-    c.title=jnName(x.note)+(can?': press to open the note, drag the note to '
-      +'another day':': press to open the note');
+    c.title=jnName(x.note)+(can?'. Drag it to another day':'');
     function open(){
       if(B.dragged) return;
       if(typeof jnOpenBest==='function') jnOpenBest(x.page,x.note.id);
@@ -233,11 +231,10 @@
       (few?here.slice(0,3):here).forEach(function(x){
         c.appendChild(jnDtChip(B,x,jnDtCan(x.note,src)&&!ro));});
       if(here.length>4) c.appendChild(jnBtn('',open?'Fewer':(here.length-3)+' more',
-        open?'Show three of the notes of '+jnDayTitle(day):'Show every note of '
-          +jnDayTitle(day),(function(d){return function(){
+        open?'Show fewer notes':'Show every note of this day',(function(d){return function(){
             B.dtOpenDay=B.dtOpenDay===d?'':d;B.drawSoon();};})(day),'jn-dt-more'));
       if(!src.ro&&!ro){
-        c.title=jnDayTitle(day)+': double-click to begin a note on this day';
+        c.title='Double-click to start a note on this day';
         c.addEventListener('dblclick',(function(d){return function(e){
           if(e.target.closest('.jn-dt-chip')) return;
           B.takeOpen('text',jnDtSeed(src,d));};})(day));
@@ -326,8 +323,7 @@
     if(['day','week','month'].indexOf(zoom)<0) zoom='week';
     var ppd={day:32,week:12,month:4}[zoom];
     top.appendChild(jnEl('span','jn-spring'));
-    top.appendChild(jnKbSelect('jn-dt-zoom','Show','How much time the timeline '
-      +'shows at once',[['day','Days'],['week','Weeks'],['month','Months']],zoom,
+    top.appendChild(jnKbSelect('jn-dt-zoom','Show','Choose how much time shows at once',[['day','Days'],['week','Weeks'],['month','Months']],zoom,
       function(v){jnPrefSet('dates-zoom',v);jnBoardsDraw();}));
     var rows=[];
     items.forEach(function(x){
@@ -403,10 +399,7 @@
       bar.tabIndex=0;bar.setAttribute('role','button');
       bar.title=jnName(r.x.note)+': '+jnDayTitle(r.a,true)
         +(r.b!==r.a?' to '+jnDayTitle(r.b,true):'')
-        +(!can?': press to open the note'
-          :'. Drag the bar to move the dates'+(to?', or an end of the bar '
-          +'to change that date':'')+' (Alt+Left and Alt+Right'
-          +(to?'; with Shift, the end':'')+')');
+        +(can?'. Drag to change the dates':'');
       if(can&&to){
         bar.appendChild(jnEl('span','jn-dt-end l'));
         bar.appendChild(jnEl('span','jn-dt-end r'));

@@ -38,13 +38,13 @@
   "caption": "Click the comment mark to read Sam's comment",
   "alt": "The Word file opened as a logbook, Melt season report, with the Comments pane beside the page holding Sam's comment on the highlighted words the last fifteen years.",
   "ring": [
-   977,
-   28,
+   1001,
+   26,
    52,
    49
   ],
   "zoom": [
-   723,
+   747,
    0,
    560,
    420
@@ -55,13 +55,13 @@
   "caption": "Click File › Word (.docx) to save the logbook for Word",
   "alt": "The File menu of the logbook, with Word (.docx) under Export beside PDF / print, PDF file (.pdf), LaTeX (.tex) and Standalone HTML.",
   "ring": [
-   813,
-   100,
+   842,
+   99,
    152,
-   58
+   57
   ],
   "zoom": [
-   609,
+   638,
    0,
    560,
    420

@@ -209,25 +209,27 @@ def test_a_thumbnail_a_heading_and_a_bottom_tab_each_split():
     menu = lift_fn(deck, "openFilmMenu")
     # the thumbnail's: "Start a section here" said it the old way
     assert "row('§ Start a section here'" not in menu
-    assert "var spr=!isAlt0?splitRunAt(i):null;" in menu
-    assert "var canSplit=!!(spr&&!spr.part&&i>spr.at);" in menu
+    assert ("var run0=!isAlt?splitRunAt(i):null,own=run0&&!run0.part;"
+            in menu)
+    assert "if(own&&i>run0.at)" in menu
     # a section is a part of one presentation; a new presentation is a
     # file of its own in the binder. Both are offered from here
     assert "row('New section from here',function(){" \
         "splitHere(i);}," in menu
     assert "row('Make a new presentation from here',function(){" in menu
-    assert "folderMakeFrom(ix,'',(i===spr.at&&spr.id)?spr.id:'');}," in menu
+    assert ("folderMakeFrom(ix,'',(i===run0.at&&run0.id)?run0.id:'');},"
+            in menu)
     # with the everyday verbs, not under versions and matching
     assert menu.index("row('Delete',function(){delSlide(i);}") \
         < menu.index("'New section from here'") \
         < menu.index("'Make a new presentation from here'") \
-        < menu.index("menuHead(m,'versions');")
+        < menu.index("filmVersionRows(b,i,ar,isAlt);")
     # a heading's: a new presentation in the binder
-    assert "?'Move to a new presentation in the project'" in menu
-    assert "folderMakeSection(run.id);}," in menu
+    head = lift_fn(deck, "filmRunMenu")
+    assert "row('Move to a new presentation'," in head
+    assert "folderMakeSection(id);}," in head
     # a heading's: this section, into several
-    assert "row('Split this '+rw,function(){splitOpen(run.at);}," \
-        in menu
+    assert "row('Split this section',function(){splitOpen(run.at);}," in head
     # a bottom tab's
     sm = lift_fn(deck, "shtMenu")
     assert ("shtMenuRow(m,t.id||all.length>1?'Split this section'\n"
@@ -239,4 +241,4 @@ def test_a_thumbnail_a_heading_and_a_bottom_tab_each_split():
     here = lift_fn(deck, "splitHere")
     assert "title:'New section from here'" in here
     assert "cur=i;activePane=-1;selAnnot=null;selSet=[];" in here
-    assert "Ctrl+Z puts it back." in here
+    assert "Ctrl+Z puts it back" in here

@@ -7,7 +7,7 @@
      is first scrolled to, one at a time, at twelve moments a second, and
      kept until the page is closed. */
   var flmPv={},fpkUI=null,fpkDo=null,
-    fpkSays='Each comes with sliders to change it, and its code.';
+    fpkSays='Each drawing comes with sliders and code.';
   /* a drawing's moments for a small moving picture: {F, s, h}, or null
      when it could not be run. Asked for twice, it runs once. */
   function flmPreview(e){
@@ -65,8 +65,8 @@
     fpkKinds().forEach(function(k){
       fpkSort(u,k,FLM_EG.filter(function(e){return e[2]===k;}));});
     var foot=mmdEl('div','aa-foot');
-    u.own=scrBtn('code','Write your own','Start from a ball, a word and a '
-      +'few lines of code',function(){fpkTake({e:FLM_OWN,el:u.own});});
+    u.own=scrBtn('code','Write your own','Write the drawing in JavaScript or '
+      +'Python',function(){fpkTake({e:FLM_OWN,el:u.own});});
     u.say=mmdEl('span','fpk-foot');
     u.say.setAttribute('aria-live','polite');
     var no=mmdEl('button','dbtn','Cancel');
@@ -78,6 +78,7 @@
     [head,u.kinds,u.list,foot].forEach(function(n){box.appendChild(n);});
     d.appendChild(box);
     ($('#dgm-dlg')||deckEl).parentNode.appendChild(d);
+    dlgStill(d);
     d.addEventListener('mousedown',function(e){if(e.target===d) fpkClose();});
     d.addEventListener('keydown',function(e){fpkArrows(e,u);});
     u.io=new IntersectionObserver(function(es){

@@ -61,6 +61,7 @@
     arrangeHeadsBoot();         /* Arrange's three headings */
     alignRowBoot();             /* the Align group on the row */
     weightBoot();               /* a weight in points of your own */
+    picResetBoot();             /* Reset picture, in Corrections */
     shpBoot();                  /* a shape's words and handles */
     shbBoot();                  /* Merge shapes, on the Object tab */
     diagramBoot();              /* Diagram, and its dialog */
@@ -109,7 +110,7 @@
     tablePaneBoot();            /* the Table pane's button */
     citeBoot();                 /* the Citations pane's button */
     spActionsBoot();            /* the Layers pane's Actions popover */
-    paneTabsBoot();             /* Layers/Notes edge tabs and pane controls */
+    docksBoot();                /* the panels round the slide, their tabs */
     stripMoreBoot();            /* every strip's Show-all button */
     presentTabBoot();           /* the Present tab and Layers on Home */
     hohBoot();                  /* handouts to fill in */
@@ -184,10 +185,9 @@
      tabs beside its notebook tabs whenever either list is rebuilt. */
   APP.renderPresentationTabs=renderTopPresTabs;
   renderPresTabs();
-  /* the two auto-hides: their button and pointer listeners only. The
+  /* the ribbon's auto-hide: its button and pointer listeners only. The
      remembered STATE is applied on first entry to edit mode, beside the
      ribbon fold's restore -- nothing here has geometry to measure yet. */
-  initFilmAuto();
   initRibbonAuto();
   initRibbonDense();          /* Compact: the class, and its switch */
   initRibbonNames();          /* a group's name for the keyboard */

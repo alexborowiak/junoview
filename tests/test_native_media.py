@@ -216,7 +216,7 @@ def test_the_clock_and_the_kind():
     """)
     assert got["c"] == ["0:00", "0:10", "1:05", "60:00"]
     assert got["k"] == ["video", "audio", "video", "audio", ""]
-    assert got["l"] == ["Video — Onset, 0:12", "Audio, 0:10", "Video"]
+    assert got["l"] == ["Video: Onset, 0:12", "Audio, 0:10", "Video"]
 
 
 def test_a_self_contained_save_carries_every_clip_once():

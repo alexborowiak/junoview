@@ -63,7 +63,8 @@ def test_flip_has_a_door_on_the_object_tab():
     rot = js.split("wireFloatDropdown('fmt-rotwrap','fmt-rot','fmt-rot-menu',"
                    )[1].split("],'rot',")[0]
     assert rot.count("['") == 2
-    assert "st.innerHTML=bic('reset')+' Straighten';" in js
+    assert ("st.innerHTML=bic('reset')+'<span "
+            "class=\"sh-opt-t\">Straighten</span>';") in js
     assert "e.stopPropagation();turnSel(0);overlayHide(menu);" in js
     lay = assets.load("js/deck/07-ribbon-layouts.js")
     assert lay.count("'fmt-rotwrap'") == lay.count("'fmt-rotl'") >= 8

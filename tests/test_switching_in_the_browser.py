@@ -255,7 +255,7 @@ def test_match_slide_does_not_follow_a_presentation_switch(app):
     pg.wait_for_timeout(300)
     pg.click("#hm-match")
     pg.wait_for_timeout(200)
-    pg.click("#match-menu .vw-opt")       # Copy this layout to
+    pg.click("#match-menu .vw-opt")       # Copy this layout to other slides
     pg.wait_for_timeout(300)
     assert pg.evaluate(
         "document.getElementById('deck').classList.contains('slide-matching')")
@@ -462,7 +462,7 @@ def test_a_collection_gone_back_to_keeps_its_cards(app):
     pg.evaluate("rx=>{const b=[...document.querySelectorAll('button,"
                 "[role=menuitem]')].find(b=>new RegExp(rx).test("
                 "b.textContent.trim())&&b.offsetParent);b.click()}",
-                "^New collection")
+                "[Nn]ew collection\u2026$")
     pg.wait_for_timeout(400)
     pg.click("#ask-ok")
     pg.wait_for_timeout(600)

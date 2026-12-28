@@ -24,9 +24,9 @@
   }
   /* the editor's own question: cb(url) once it is a good one */
   function askWebUrl(current,cb){
-    askText({title:current?'The page\u2019s address':'A live web page',
+    askText({title:current?'Change the web page':'Web page',
       label:'Web address',value:current||'https://',
-      ok:current?'Change it':'Place it',select:!current},function(u){
+      ok:current?'Change':'Place page',select:!current},function(u){
       if(u==null) return;
       u=String(u).trim();
       if(!webUrlOk(u)){toast('That is not an http or https address');return;}
@@ -171,11 +171,11 @@
       });
       zr.appendChild(b);
     }
-    zb('Smaller','minus',-10,'Show more of the page in the box');
+    zb('Smaller','minus',-10,'Show more of the page');
     var zv=document.createElement('span');zv.className='web-zoomval';
     zv.textContent=webZoomOf(a)+'%';zr.appendChild(zv);
-    zb('Larger','plus',10,'Show the page larger in the box');
-    zb('100%','reset',0,'The page at its own size');
+    zb('Larger','plus',10,'Make the page larger');
+    zb('100%','reset',0,'Show the page at its own size');
     m.appendChild(zr);
     menuHead(m,'a picture of the page');
     function row(ic,label,tip,fn,dis){
@@ -187,11 +187,9 @@
       m.appendChild(b);
     }
     var idx=selAnnot;
-    row(bic('image'),a.snap?'Take a new picture of it':'Take a picture of it',
-      'Keep a picture for offline and exports. Share this tab when '
-        +'asked',function(){webSnapTake(idx);});
-    row(bic('open'),'From a picture file','Use a picture file as the page’s '
-      +'picture',webSnapFile);
+    row(bic('image'),a.snap?'Take a new picture':'Take a picture',
+      'Keep a picture for when there is no internet',function(){webSnapTake(idx);});
+    row(bic('open'),'From a picture file','Use a picture from this computer',webSnapFile);
     row(bic('trash'),'Remove the picture','Keep the live page only',
       function(){fmtApply(function(x){if(x.k==='web'){delete x.snap;
         delete x.snapAt;}});},!a.snap);

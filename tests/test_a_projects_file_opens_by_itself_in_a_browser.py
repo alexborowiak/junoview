@@ -28,8 +28,8 @@ METHODS = "Climate - Methods"
 AT = """()=>{const b=document.getElementById('qat-proj');
   return {project:SemApp.projOn(),file:(SemApp.deckState()||{}).name,
     button:b&&b.offsetParent?b.textContent.trim():'',
-    files:!!document.querySelector('#pjt-list .pjt-row')
-      &&!!document.getElementById('filespane-tab').offsetParent,
+    files:[...document.querySelectorAll('.pane-tab[data-pane="filespane"]')]
+      .some(b=>b.offsetParent&&b.textContent.trim()==='File control'),
     tabs:[...document.querySelectorAll('#top-tabstrip .top-pres-tab')]
       .filter(e=>e.offsetWidth).map(e=>(e.querySelector('.tab-t')||e)
         .textContent.trim())};}"""

@@ -166,7 +166,7 @@
       cv.setAttribute('aria-label',(o.small?'The notes linked to this one: '
         :'Graph of ')+V.G.nodes.length+' note'+(V.G.nodes.length===1?'':'s')
         +' and '+V.G.edges.length+' link'+(V.G.edges.length===1?'':'s')
-        +'. Arrow keys go from note to note, Enter opens one');
+        +'. Arrow keys go from note to note, Enter opens a note');
       paint();
     };
     function near(i){
@@ -387,8 +387,7 @@
      View, whose presses are 59c's jnHomeView) */
   function jnGraphSeg(B,seg,bar){
     if(B.o.kind==='page'){B.graphB=document.getElementById('jn-vw-graph');return;}
-    var b=jnBtn(bic('graph'),'Graph','The notes as a graph of the links between '
-      +'them',function(){jnGraphSet(B,!jnGraphOnFor(B));});
+    var b=jnBtn(bic('graph'),'Graph','See how the notes link together',function(){jnGraphSet(B,!jnGraphOnFor(B));});
     b.setAttribute('aria-pressed','false');
     B.graphB=b;
     if(!seg){b.classList.add('jn-graph-b');bar.appendChild(b);return;}
@@ -499,7 +498,7 @@
         if(B.graphV) B.graphV.zoom(B.graphV.z/1.3);}));
       zs.appendChild(jnBtn(bic('plus'),'Zoom in','Closer (+)',function(){
         if(B.graphV) B.graphV.zoom(B.graphV.z*1.3);}));
-      zs.appendChild(jnBtn(bic('expand'),'Fit','The whole graph in view',function(){
+      zs.appendChild(jnBtn(bic('expand'),'Fit','See the whole graph',function(){
         if(B.graphV){B.graphV.fit();B.graphV.paint();}}));
       el.appendChild(zs);
       el.appendChild(say);

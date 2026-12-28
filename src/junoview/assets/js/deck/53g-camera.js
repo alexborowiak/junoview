@@ -100,7 +100,7 @@
     d.appendChild(face);
     if(stage&&stage.contains(layer)) camLive(d,face,said);
     if(editing){
-      d.appendChild(mkResize('Drag to resize the camera'));
+      d.appendChild(mkResize('Drag to resize'));
       d.appendChild(mkRotate());
     }
     return d;

@@ -136,7 +136,8 @@
     lbSecStore(key,ps);
     markDirty();
     refresh();
-    toast(st[gid].v[st[gid].on].name+' of this page: change its words; the page’s thumbnail switches between versions',7000);
+    toast(st[gid].v[st[gid].on].name+' of this page. Switch between versions '
+      +'on its thumbnail',7000);
   }
   /* Switch group `gid` to version `n` */
   function lbVerSwitch(gid,n){
@@ -189,46 +190,42 @@
     delete pres.lbver[gid];
     if(!Object.keys(pres.lbver).length) delete pres.lbver;
     markDirty();refresh();
-    if(!quiet) toast('Kept '+g.v[n].name+'; the other versions are gone (Ctrl+Z brings them back)',6000);
+    if(!quiet) toast('Kept '+g.v[n].name+' and deleted the other versions. '
+      +'Ctrl+Z brings them back',6000);
   }
   /* the versions menu of a group */
   function lbVerMenu(gid,ev){
     var g=(pres.lbver||{})[gid];
     if(!g) return;
-    var old=$('#film-menu'); if(old) old.remove();
-    var m=document.createElement('div');
-    m.className='sh-menu film-menu';m.id='film-menu';
-    function row(label,fn,title,on){
-      var b=document.createElement('button');
-      b.className='dbtn vw-opt'+(on?' on':'');
-      b.textContent=label;
-      if(title) b.title=title;
-      b.addEventListener('click',function(e){e.stopPropagation();m.remove();fn();});
-      m.appendChild(b);
-      return b;
-    }
-    menuHead(m,'versions of this page');
+    var l=cmList('film-menu','film-menu','Versions of this page');
     g.v.forEach(function(v,n){
-      row((n===g.on?'● ':'○ ')+v.name,function(){lbVerSwitch(gid,n);},
-        n===g.on?'On show':'Show this version',n===g.on);
-    });
-    menuHead(m,g.v[g.on].name);
-    row('Rename this version',function(){lbVerRename(gid,g.on);});
-    row('Delete this version',function(){lbVerDelete(gid,g.on);});
-    row('Keep only this version',function(){lbVerKeep(gid,g.on);});
-    floatAt(m,ev);
+      cmOn(l.row(v.name,function(){lbVerSwitch(gid,n);}),n===g.on);});
+    l.group([
+      cmRow(l.m,'Rename this version','',function(){lbVerRename(gid,g.on);},
+        null,'pen'),
+      cmRow(l.m,'Delete this version','',function(){lbVerDelete(gid,g.on);},
+        null,'trash'),
+      cmRow(l.m,'Keep only this version','',function(){lbVerKeep(gid,g.on);},
+        null,'star')]);
+    l.open(ev);
+  }
+  /* where a page's versions open from the menu: over its thumbnail */
+  function lbVerAt(k){
+    var t=$('#film-list .film-row[data-idx="'+k+'"]'),
+      r=(t||deckEl).getBoundingClientRect();
+    return {clientX:r.left+(t?30:120),clientY:r.top+(t?20:200)};
   }
   /* the rows the page's right-click menu adds (57k) */
-  function lbVerMenuRows(m,row,k){
+  function lbVerMenuRows(row,k){
     var gs=lbVerOnPage(k);
     row(gs.length?'Add a version of this page':'Make a version of this page',
       function(){lbVerAdd(k);},
-      'Another version of the words on this page, to change; the page '
-      +'switches between them','versions');
+      'Change one version and keep the other',
+      'versions');
     gs.forEach(function(gid){
       var g=pres.lbver[gid];
-      row('Switch version ('+g.v.length+' of them)',function(){
-        lbVerMenu(gid,{clientX:120,clientY:200});},null,'versions');
+      row('Switch version',function(){
+        lbVerMenu(gid,lbVerAt(k));},g.v.length+' versions','swap');
     });
   }
   /* each page's thumbnail says how many versions its words have */
@@ -253,6 +250,6 @@
       }
       b.dataset.gid=gs[0];
       b.innerHTML=bic('versions')+' '+(g.on+1)+'/'+g.v.length;
-      b.title=g.v[g.on].name+' of '+g.v.length+' versions: click to switch';
+      b.title='Choose another version';
     });
   }

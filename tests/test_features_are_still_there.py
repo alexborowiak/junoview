@@ -6,7 +6,8 @@ frontend offers, in ``tests/features.txt``, and fails when an entry is no
 longer in the assets:
 
 - ``id`` lines are element ids written in the HTML templates and scripts
-  (buttons, menus, panes, inputs);
+  (buttons, menus, panes, inputs), and the ids given to ``cmMenu`` and
+  ``cmList``, which make a menu;
 - ``door`` lines are an icon and its words as the scripts build them
   (``bic('upload'),'Add files here'``), which is how a menu row or a
   button made in code looks.
@@ -32,7 +33,7 @@ ASSETS = ROOT / "src" / "junoview" / "assets"
 LIST = Path(__file__).with_name("features.txt")
 
 _ID = re.compile(
-    r"""(?:\bid\s*=\s*\\?["']|\.id\s*=\s*["'])"""
+    r"""(?:\bid\s*=\s*\\?["']|\.id\s*=\s*["']|\bcm(?:Menu|List)\(["'])"""
     r"""([A-Za-z][A-Za-z0-9_-]*)\\?["']""")
 _DOOR = re.compile(
     r"""bic\('([a-z0-9-]+)'\)\s*(?:\+\s*'\s*|,\s*')([^'\\<]{2,60})'""")

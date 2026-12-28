@@ -103,7 +103,7 @@ def test_one_gallery_for_every_door():
     # Objects > Chart, the Chart pane and the right-click row
     assert "chartGalleryPop(at||$('#dc-chart'),''" in out
     assert "chartGallery(chartKindKey(a),function(k){" in out
-    assert "chartGalleryPop(ev,chartKindKey(cv),function(k){" in out
+    assert "chartGalleryPop(c.ev,chartKindKey(v),function(k){" in out
     assert "row('Chart type','',function(){" in out
     assert "window.SemDeckChart.insert(ev," in out
     # the four-row list of types is gone with the table it read

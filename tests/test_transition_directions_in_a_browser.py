@@ -23,6 +23,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from decks_browser_helpers import menu_row, menu_ticks
 from test_captions_style_and_match_in_a_browser import browser  # noqa: F401
 from test_linked_pictures_and_the_link_pop_up_in_a_browser import (  # noqa: F401
     SQUARE,
@@ -251,39 +252,35 @@ def test_a_slide_and_a_section_choose_a_direction_in_their_menus(open_deck):
     pg.evaluate("SemApp.deckGo(1)")
     pg.wait_for_timeout(300)
 
-    def menu(sel):
-        xy = pg.evaluate(f"(()=>{{const r={sel}.getBoundingClientRect();"
+    def menu(sel, on):
+        xy = pg.evaluate(f"(()=>{{const e={sel};"
+                         "e.scrollIntoView({block:'nearest'});"
+                         "const r=e.getBoundingClientRect();"
                          "return [r.x+r.width/2,r.y+r.height/2]})()")
         pg.mouse.click(*xy, button="right")
         pg.wait_for_timeout(300)
-        # Slide transition is one row of the menu, its choices a menu of
-        # their own, the direction among them
-        pg.evaluate("[...document.querySelectorAll('#film-menu .vw-opt')]"
-                    ".find(b=>b.textContent.trim()"
-                    ".startsWith('Slide transition')).click()")
-        pg.wait_for_timeout(300)
+        # Slide transition is one row of the menu; its list has the kinds,
+        # and under them the directions of the one that is on
+        menu_row(pg, "Slide transition", "#film-menu", press=False)
+        assert menu_ticks(pg, "#film-menu") == on
 
-    menu("document.querySelectorAll('.film-row')[1]")
-    assert pg.evaluate("document.querySelector('#film-menu .trans-dirrow')"
-                       ".textContent") == "Direction: from the right"
-    pg.evaluate("document.querySelector('#film-menu .trans-dirrow').click()")
-    pg.wait_for_timeout(250)
-    pg.click("#trans-dir-menu [data-dir='b']")
-    pg.wait_for_timeout(250)
+    menu("document.querySelectorAll('.film-row')[1]",
+         ["Push", "From the right"])
+    menu_row(pg, "From the bottom", "#film-menu")
     assert _trans(pg)[1:3] == ["push:b", "push"]
-    # a slide with no transition of its own has its section's to turn, and
-    # takes it as its own
+    # a slide with no transition of its own has its section's
     pg.evaluate("SemApp.deckGo(3)")
     pg.wait_for_timeout(300)
-    menu("[...document.querySelectorAll('.film-sec-n')].pop()")
-    assert pg.evaluate("document.querySelector('#film-menu .trans-dirrow')"
-                       ".textContent") == "Direction: from the right"
-    pg.evaluate("document.querySelector('#film-menu .trans-dirrow').click()")
-    pg.wait_for_timeout(250)
-    pg.click("#trans-dir-menu [data-dir='t']")
-    pg.wait_for_timeout(250)
+    menu("[...document.querySelectorAll('.film-row')].pop()",
+         ["Use the section’s"])
+    pg.keyboard.press("Escape")
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(200)
+    menu("[...document.querySelectorAll('.film-sec-n')].pop()",
+         ["Uncover", "From the right"])
+    menu_row(pg, "From the top", "#film-menu")
     assert pg.evaluate("SemApp.deckPres().sections.k.trans") == "uncover:t"
-    assert pg.evaluate("document.querySelector('#trans-dir-menu')===null")
+    assert pg.evaluate("document.querySelector('#film-menu')===null")
     pg.keyboard.press("Control+z")
     pg.wait_for_timeout(300)
     assert pg.evaluate("SemApp.deckPres().sections.k.trans") == "uncover"

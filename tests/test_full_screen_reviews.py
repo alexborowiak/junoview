@@ -9,7 +9,7 @@ from __future__ import annotations
 
 def test_the_two_reviews_have_a_full_screen_view_each(out):
     for oid, title in (("std-ov", "Check consistency"),
-                       ("tidy-ov", "Tidy up this page")):
+                       ("tidy-ov", "Tidy page")):
         assert f'<div class="img-ov" id="{oid}" hidden role="dialog"' in out, oid
         assert f'<span class="img-ov-t">{title}</span>' in out, title
         for part in ("sub", "rerun", "close", "body"):
@@ -46,7 +46,10 @@ def test_layout_ideas_is_full_screen_and_on_the_overlay_stack(out):
     assert "document.addEventListener('keydown',ideasKey,true);" not in out
 
 
-def test_the_review_grid_has_room_to_read(out):
-    assert (".std-list{display:grid;"
-            "grid-template-columns:repeat(auto-fill,minmax(360px,1fr));") in out
+def test_the_review_cards_have_room_to_read(out):
+    """Cards of one width, and the sheet as wide as the cards it holds."""
+    assert ".std-list{display:flex;flex-wrap:wrap;gap:10px;}" in out
+    assert (".std-list>:is(.std-find,.pf-row){box-sizing:border-box;"
+            "width:360px;") in out
+    assert "#std-ov,#tidy-ov,#pf-ov,#img-ov{width:max-content;" in out
     assert ".img-ov .std-h{font-size:14px;}" in out

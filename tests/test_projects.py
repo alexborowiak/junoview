@@ -489,17 +489,18 @@ def test_the_picture_source_words_name_the_thing():
                  "a file outside the project:"):
         assert gone not in deck, gone
     words = lift_fn(deck, "projSrcRefreshAll")
-    assert "'Files that need permission to be read — '" in words
+    assert "'Press Refresh from source to allow reading '" in words
     assert "'Pictures whose notebooks are not open: '" in words
+    assert "'Every file already matches its source'" in words
     assert "changed:'changed since taken'" in deck
     assert "ok:'Add the files'" in lift_fn(deck, "projUploadSorted")
-    menu = lift_fn(deck, "pjtMenu")
-    assert "'Another file from your computer in place of '+projBase(f.path)" in menu
-    assert "'Keep '+projBase(f.path)+' unchanged, no '" in menu
-    # one Replace button, one wording, on the picture's own page too
-    assert ("+'from your computer in place of '+projBase(f.path)+'; the new "
-            "file '" in lift_fn(deck, "projImagePage"))
-    assert "wherever no permission is '" in lift_fn(deck, "projImagesTop")
+    # one Replace, on the file's menu and on the picture's own page
+    assert "pjtMenuRow(m,bic('upload'),'Replace',function(){" \
+        "projReplaceAsk(bn,f.id);}," in lift_fn(deck, "pjtMenu")
+    assert "'Replace','Use another picture from '" in lift_fn(
+        deck, "projImagePage")
+    assert "'Read every picture again from where it came from'" in lift_fn(
+        deck, "projImagesTop")
 
 
 def test_a_projects_folder_on_disk_carries_its_pictures_and_text(tmp_path):
@@ -557,11 +558,10 @@ def test_the_wiring():
     # Move into project, beside Copy into project
     assert "partBtn('folder','Move into project'" in deck
     assert "projMoveIn(nm,x[0],x[1])" in deck
-    page = (ASSETS / "html" / "page.html").read_text(encoding="utf-8")
-    for i in ("pjt-new", "pjt-folder", "pjt-upload", "pjt-add", "pjt-home",
-              "pjt-settings", "pjt-find", "pjt-list", "pjt-file"):
-        assert f'id="{i}"' in page
     html = (ASSETS / "html" / "deck.html").read_text(encoding="utf-8")
+    for i in ("pjt-new", "pjt-folder", "pjt-upload", "pjt-add",
+              "pjt-settings", "pjt-find", "pjt-list", "pjt-file"):
+        assert f'id="{i}"' in html
     assert 'id="et-pimage"' in html and "Project image" in html
     for k in ("upload", "download", "trash", "quote"):
         assert k in branding._ICON_PATHS

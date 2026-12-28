@@ -17,7 +17,14 @@ from pathlib import Path
 
 import pytest
 
-from decks_browser_helpers import INIT, ROOT, launch, serve
+from decks_browser_helpers import (
+    INIT,
+    ROOT,
+    launch,
+    menu_row,
+    menu_rows,
+    serve,
+)
 from junoview.web import build_web
 
 pytestmark = pytest.mark.skipif(
@@ -895,10 +902,13 @@ def test_a_logbooks_ribbon_is_words_ribbon(page):
         return !!(e&&e.offsetParent);};
       return {bold:on('fmt-bold'),size:on('fmt-size'),list:on('fmt-bullets'),
         h1:!!document.querySelector('.rbn-lbstyles .lb-st[data-st="h1"]').offsetParent,
-        present:on('dc-play'),panes:on('pane-tabs'),boxstyle:on('fmt-fillcolwrap')};}""")
+        present:on('dc-play'),boxstyle:on('fmt-fillcolwrap'),
+        panels:[...document.querySelectorAll('.pane-tab')]
+          .filter(b=>b.getClientRects().length).map(b=>b.dataset.pane)};}""")
+    # and its side panels are the ones a logbook has
     assert seen == {"bold": True, "size": True, "list": True, "h1": True,
-                    "present": False, "panes": False,
-                    "boxstyle": False}, seen
+                    "present": False, "boxstyle": False,
+                    "panels": ["film", "filespane", "jnpane"]}, seen
     # Bold from Home works on the running text
     pg.keyboard.press("Shift+Home")
     pg.evaluate("document.getElementById('fmt-bold').click()")
@@ -1218,19 +1228,14 @@ def test_a_logbooks_own_right_click_menu(page):
     pg.mouse.click(c[0], c[1], button="right")
     pg.keyboard.up("Shift")
     time.sleep(0.4)
-    heads = pg.evaluate("[...document.querySelectorAll('#lb-menu .lb-ctx-h')]"
-                        ".map(h=>h.textContent)")
-    assert heads[:4] == ["Clipboard", "Paragraph style", "Paragraph", "Align"]
-    assert "Insert" in heads
-    text = pg.evaluate("document.getElementById('lb-menu').textContent")
-    assert "Animation" not in text and "Bring to front" not in text
-    assert "Outdent" in text and "Heading 1" in text
-    # nothing highlighted: Cut and Copy are there, greyed
-    assert pg.evaluate("[...document.querySelectorAll('#lb-menu .lb-ctx-b')]"
-                       ".find(b=>b.textContent.trim()==='Cut').disabled")
-    pg.evaluate("[...document.querySelectorAll('#lb-menu .lb-ctx-b')]"
-                ".find(b=>b.textContent.trim()==='Heading 1').click()")
-    time.sleep(0.6)
+    rows = menu_rows(pg, "#lb-menu")
+    assert {"Paragraph style", "List", "Align", "Insert", "Outdent",
+            "Heading 1"} <= set(rows), rows
+    assert not {"Animate", "Bring to front"} & set(rows), rows
+    # nothing highlighted: nothing to cut or copy, so neither row
+    assert not {"Cut", "Copy"} & set(rows), rows
+    menu_row(pg, "Heading 1", "#lb-menu")
+    time.sleep(0.3)
     assert pg.evaluate("document.querySelectorAll('.lb-body.lb-live .lb-tx p')"
                        "[0].getAttribute('data-st')") == "h1"
     assert not pg.evaluate("!!document.getElementById('lb-menu')")

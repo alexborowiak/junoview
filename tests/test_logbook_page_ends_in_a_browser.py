@@ -24,6 +24,7 @@ from pathlib import Path
 import pytest
 
 import test_logbook_word_features_in_a_browser as _word
+from decks_browser_helpers import menu_row, menu_ticks
 from test_logbook_page_numbers_in_a_browser import _go, _tab, shot
 from test_logbook_word_features_in_a_browser import _caret_at, _deck
 
@@ -233,11 +234,10 @@ def test_the_switches_on_layout_and_the_right_click_menu(page, tmp_path):
     pg.keyboard.up("Shift")
     time.sleep(0.5)
     shot(pg, "t1105-rightclick")
-    b = pg.evaluate("""() => {const b=[...document.querySelectorAll(
-      '#lb-menu .lb-ctx-b')].find(b=>b.textContent==='Keep with next');
-      const on=b.getAttribute('aria-pressed');b.click();return on;}""")
+    assert "Keep with next" in menu_ticks(pg, "#lb-menu")
+    menu_row(pg, "Keep with next", "#lb-menu")
     time.sleep(0.8)
-    assert b == "true" and _first_lines(pg)[1] == (45, 1)
+    assert _first_lines(pg)[1] == (45, 1)
     # a heading's are its own
     _tab(pg, "home")
     _caret_at(pg, 44, 2)

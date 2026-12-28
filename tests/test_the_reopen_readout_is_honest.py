@@ -13,9 +13,8 @@ def test_boot_says_where_the_deck_is(out):
     fn = out.split("  function rememberedFileBoot(h,forName){")[1].split("\n  }")[0]
     assert ("          fileWaits='reopen';status();") in fn
     # (a binder's file by its own name, not "<binder> - <name>")
-    assert ("toast('\\u201c'+deckShownName(forName)+'\\u201d is in its "
-            "file '\n            +'\\u2014 open it again '\n"
-            "            +'beside Save',12000);") in fn
+    assert ("toast('“'+deckShownName(forName)+'” is in a file. Open it '\n"
+            "            +'again beside Save',12000);") in fn
 
 
 def test_binding_a_file_settles_the_wait(out):

@@ -28,6 +28,8 @@ from decks_browser_helpers import (
     launch,
     library_file,
     make_talk,
+    menu_row,
+    menu_rows,
     open_page,
     serve,
     stage_click,
@@ -261,22 +263,21 @@ def test_a_thumbnails_right_click_makes_the_rest_a_new_presentation(page):
     assert not any("Start a section" in r for r in rows)
     page.keyboard.press("Escape")
     time.sleep(0.3)
-    # the sixth: with the everyday verbs, asked for a name
+    # the sixth: after the everyday verbs, in Section, asked for a name
     click(page, '#film-list .film-row[data-idx="5"]', button="right")
-    rows = _menu_rows(page, "#film-menu .vw-opt")
-    # (a row's text ends with its key: "DeleteDel")
+    rows = menu_rows(page, "#film-menu")
     # a section of this presentation, or a new presentation (a file of its
-    # own in the binder), both from here
-    assert rows.index("DeleteDel") < rows.index(
+    # own in the project), both from here
+    assert rows.index("Delete") < rows.index("Section") < rows.index(
         "New section from here") < rows.index(
         "Make a new presentation from here")
-    click(page, "#film-menu .vw-opt", 0, "New section from here")
+    menu_row(page, "New section from here", "#film-menu")
     q = page.evaluate("""() => ({t:document.getElementById('ask-t')
       .textContent,w:document.getElementById('ask-what').textContent,
       v:document.getElementById('ask-in').value,
       ok:document.getElementById('ask-ok').textContent})""")
     assert q["t"] == "New section from here"
-    assert q["v"] == f"{LONG} (2)" and q["ok"] == "Make the section"
+    assert q["v"] == f"{LONG} (2)" and q["ok"] == "Create"
     assert q["w"] == (f"Slides 6–25 become a section of their own, "
                       f"after “{LONG}”, in this presentation. Ctrl+Z puts "
                       f"it back.")
@@ -295,8 +296,8 @@ def test_a_thumbnails_right_click_makes_the_rest_a_new_presentation(page):
     click(page, "#film-menu .vw-opt", 0, "Split this section")
     d = _dlg(page)
     assert d["t"] == "Split “Second half”" and d["whichShown"]
-    assert [o[0] for o in d["opts"]] == [f"{LONG} — 5 slides",
-                                         "Second half — 20 slides"]
+    assert [o[0] for o in d["opts"]] == [f"{LONG}, 5 slides",
+                                         "Second half, 20 slides"]
     assert [x[0] for x in d["list"]] == ["Second half", "Second half (2)"]
     # the other presentation, chosen in the dialog
     page.select_option("#spl-which", index=0)
@@ -338,7 +339,7 @@ def test_a_linked_presentation_is_split_where_it_lives(site):
         d = _dlg(pg)
         assert d["t"] == f"Split “{names[0]}”"
         assert [o[1] for o in d["opts"]] == [False, True]
-        assert d["opts"][1][0] == "Methods — 3 slides (linked)"
+        assert d["opts"][1][0] == "Methods, 3 slides (linked)"
         click(pg, "#spl-cancel")
         assert not errors, errors
     finally:

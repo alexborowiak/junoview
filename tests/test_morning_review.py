@@ -74,7 +74,8 @@ def test_the_present_tab_and_its_buttons(out):
     # every button presses the menu row of the same name
     assert "[['pr-here','pl-here'],['pr-start','pl-start']," in out
     assert "function presentTabSync(){" in out
-    assert "var on=/:\\s*on\\s*$/.test(row.textContent||'');" in out
+    # ...and is lit as that row is ticked
+    assert "        row.getAttribute('aria-pressed')||'false');" in out
     assert "  presentTabBoot();" in out
     assert 'body.th-colorful .rbn-grp[data-tab="present"]{' in out
 
@@ -105,9 +106,9 @@ def test_big_screen_text_and_readable_style_system(out):
 
 
 def test_mismatched_text_in_plain_words(out):
-    assert "return 'They match now. Give them the '+d.label" in out
+    assert "return 'These boxes match. With the '+d.label" in out
     assert "act.textContent='Give all '+f.band.boxes.length+' the '" in out
-    assert "alt.textContent='Just make them match, no style';" in out
+    assert "alt.textContent='Just make the boxes match';" in out
     assert "+'longer match the style'," in out
     # what a card is, in the title's "?"
     assert "Finds text and figures that look as if they should match" in out

@@ -158,7 +158,8 @@ def test_the_talk_panel_switch_and_the_words():
     words = lift_fn(js, "narrClkWords")
     assert "' click'+(c===1?'':'s')" in words
     assert "', moves to the next slide by '" in words
-    assert "narrClkTitle(narrOf(s))" in js      # the strip's mark
+    # the strip's mark
+    assert "nmk.title='This slide has recorded narration';" in js
 
 
 def test_both_normalisers_keep_the_clicks():
@@ -286,7 +287,6 @@ def test_the_exported_page_plays_with_narration():
     # and whether the show runs by itself
     assert ("JSON.stringify(narr),\n          pres.auto&&pres.auto.on"
             "?1:0,") in exp.replace("\r\n", "\n")
-    assert "or Play with narration to let" in exp
     tbl = lift_fn(js, "htmlNarrTable")
     assert "if(Array.isArray(n.clk)) e.clk=n.clk;" in tbl
     pl = lift_fn(js, "htmlPlayer")

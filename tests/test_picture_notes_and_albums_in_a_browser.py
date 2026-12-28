@@ -23,8 +23,13 @@ from decks_browser_helpers import (
     INIT,
     ROOT,
     click,
+    files_panel,
+    files_pop,
     launch,
+    menu_row,
+    menu_rows,
     pane_click,
+    peek_files,
     serve,
 )
 from junoview.web import build_web
@@ -163,6 +168,14 @@ def test_each_picture_has_notes_in_tabs_in_all_images(page):
     assert any(s.endswith(" Checked. Sent.") for s in said), said
 
 
+def _tree(pg):
+    """the project's list beside one of its presentations"""
+    _show(pg, "d:Climate - Results")
+    pg.wait_for_function("SemApp.deckState().name==='Climate - Results'",
+                         timeout=8000)
+    files_panel(pg)
+
+
 def test_a_picture_whose_file_is_gone_is_tied_to_the_new_one(page):
     """A picture naming a project file that is no longer there is saved as
     a file again, and is then one picture of that file, not two."""
@@ -192,6 +205,7 @@ def test_a_picture_whose_file_is_gone_is_tied_to_the_new_one(page):
 def test_a_photo_album_holds_pictures_that_stay_in_all_images(page):
     pg = page
     aid = _new_album(pg, "Figures for the journal")
+    peek_files(pg)
     assert pg.evaluate("""()=>[...document.querySelectorAll(
       '#pjt-list .pjt-row')].some(r=>r.textContent.includes(
       'Figures for the journal'))""")
@@ -247,7 +261,7 @@ def test_a_photo_album_holds_pictures_that_stay_in_all_images(page):
 
 def _slide_menu(pg, xy):
     """the picture selected, then its right-click; every row's words,
-    those folded behind More too"""
+    those behind another row too"""
     # a press on the empty slide first: the format bar of a caption just
     # added is over the picture above it
     at = pg.evaluate("""()=>{const r=document.querySelector(
@@ -259,16 +273,7 @@ def _slide_menu(pg, xy):
     time.sleep(0.4)
     pg.mouse.click(*xy, button="right")
     pg.wait_for_selector("#canvas-menu")
-    return pg.evaluate("""()=>[...document.querySelectorAll(
-      '#canvas-menu .vw-opt')].map(b=>b.textContent.trim())""")
-
-
-def _menu_pick(pg, words):
-    if not pg.evaluate("""(w)=>[...document.querySelectorAll(
-      '#canvas-menu .vw-opt')].some(b=>b.textContent.includes(w)
-      &&b.getClientRects().length)""", words):
-        click(pg, "#canvas-menu .cm-moret")
-    click(pg, "#canvas-menu .vw-opt", 0, words)
+    return menu_rows(pg)
 
 
 def test_a_slide_picture_is_saved_to_an_album_and_captioned(page):
@@ -291,13 +296,13 @@ def test_a_slide_picture_is_saved_to_an_album_and_captioned(page):
     rows = _slide_menu(pg, xy)
     assert "Save to folder or photo album" in rows, rows
     assert "Caption from the notes: Caption" in rows, rows
-    _menu_pick(pg, "Caption from the notes: Caption")
+    menu_row(pg, "Caption from the notes: Caption")
     caps = pg.evaluate("""()=>SemApp.deckPres().slides[0].annots.filter(
       a=>a.style==='caption').map(a=>a.text)""")
     assert caps == ["Figure {fig}. Sea ice, September."]
     # Save to: the album
     _slide_menu(pg, xy)
-    _menu_pick(pg, "Save to folder or photo album")
+    menu_row(pg, "Save to folder or photo album")
     pg.wait_for_function("!!document.getElementById('pic-keep')", timeout=5000)
     click(pg, "#pic-keep .pic-keep-alb", 0, "Talk figures")
     pg.wait_for_function("""(id)=>{const a=SemApp.projAlbums().find(
@@ -314,7 +319,7 @@ def test_a_slide_picture_is_saved_to_an_album_and_captioned(page):
     # and the menu shows it in the album, a press away from taking it out
     rows = _slide_menu(pg, xy)
     assert "Caption from the notes: Caption" in rows
-    _menu_pick(pg, "Save to folder or photo album")
+    menu_row(pg, "Save to folder or photo album")
     pg.wait_for_function("!!document.getElementById('pic-keep')", timeout=5000)
     assert pg.evaluate("""()=>document.querySelector('#pic-keep .pic-keep-alb')
       .classList.contains('on')""")
@@ -427,6 +432,7 @@ def test_file_control_lists_an_album_and_takes_a_picture_into_it(page):
 def test_an_album_folds_open_in_the_tree(page):
     pg = page
     aid = _new_album(pg, "Talk figures")
+    _tree(pg)
     row = f'#pjt-list .pjt-row[data-key="a:{aid}"]'
     kid = f'#pjt-list .pjt-row[data-key="a:{aid}/fimg1"]'
     here = "(s)=>!!document.querySelector(s)"
@@ -443,6 +449,7 @@ def test_an_album_folds_open_in_the_tree(page):
     time.sleep(0.6)
     assert pg.evaluate("SemApp.projPage()") == "f:fimg1"
     # Delete on it takes it out of the album, and deletes no file
+    _tree(pg)
     pg.evaluate("(s)=>document.querySelector(s).focus()", kid)
     pg.keyboard.press("Delete")
     time.sleep(0.4)
@@ -453,6 +460,7 @@ def test_an_album_folds_open_in_the_tree(page):
 def test_an_album_goes_with_its_folder(page):
     pg = page
     aid = _new_album(pg, "Talk figures")
+    _tree(pg)
     pg.evaluate("(d)=>SemApp.projMoveTo(d,'figures')", "a:" + aid)
     time.sleep(0.4)
     assert _album(pg, aid)["loc"] == "figures"
@@ -509,6 +517,8 @@ def test_an_album_deleted_while_it_is_open_takes_its_page_and_tab(page):
     up = "()=>(document.querySelector('#deck-pfile')||{innerText:''})" \
         ".innerText.includes('Short lived')"
     assert pg.evaluate(up)
+    # from the list over File control: an album's page has no side tabs
+    files_pop(pg)
     row = "(s)=>document.querySelector(s).focus()"
     pg.evaluate(row, f'#pjt-list .pjt-row[data-key="a:{aid}"]')
     pg.keyboard.press("Delete")

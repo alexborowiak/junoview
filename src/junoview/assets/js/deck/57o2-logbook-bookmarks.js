@@ -386,8 +386,8 @@
       +'<label class="tbl-opt lb-bm-show"><input type="checkbox" id="lb-bm-show">'
       +'<span><b>Show bookmarks in the text</b></span></label>'
       +'<p class="ref-dlg-foot">'+(words
-        ?'On the highlighted words.':'Where the caret is.')
-      +' A name is letters, numbers and _ (a space becomes _).</p>';
+        ?'Added on the highlighted words.':'Added where the caret is.')
+      +' Names can have letters, numbers and _.</p>';
     var q=d.querySelector('#lb-bm-name'),list=d.querySelector('#lb-bm-list'),
       ck=d.querySelector('#lb-bm-show');
     q.value=words?lbBmName(words.split(/\s+/).slice(0,3).join('_')):'';
@@ -412,6 +412,7 @@
     function draw(){
       list.textContent='';
       var bms=lbBmList();
+      ck.parentNode.hidden=!bms.length;
       if(!bms.length){
         var none=document.createElement('p');none.className='ref-dlg-none';
         none.textContent='No bookmarks yet.';
@@ -425,8 +426,8 @@
           +'<span class="ref-dlg-n">'+esc(b.name)+'</span>'
           +'<span class="ref-dlg-w">'+esc((b.words||b.near).slice(0,80))+'</span>'
           +'<span class="ref-dlg-n">'+(pg?'page '+esc(pg):'')+'</span>';
-        [['Go to','Go to this bookmark',function(){shut();lbBmGo(b.name);}],
-         ['Rename','Another name for it; links to it follow',function(){
+        [['Go to','',function(){shut();lbBmGo(b.name);}],
+         ['Rename','',function(){
            var nm=row.querySelector('.ref-dlg-n'),inp=document.createElement('input');
            if(row.querySelector('input')) return;
            inp.type='text';inp.className='ref-dlg-q';inp.value=b.name;
@@ -445,7 +446,7 @@
            inp.addEventListener('blur',function(){
              setTimeout(function(){if(inp.isConnected) take();},0);});
          }],
-         ['Delete','Take the bookmark off; its words stay',function(){
+         ['Delete','The words stay',function(){
            lbBmDel(b.name);draw();}]].forEach(function(x){
           var bt=document.createElement('button');bt.type='button';bt.className='dbtn';
           bt.textContent=x[0];bt.title=x[1];

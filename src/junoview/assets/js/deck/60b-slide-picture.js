@@ -883,13 +883,13 @@
   function spMenuRows(row,i){
     var w=spWord();
     row('Copy as a picture',function(){spCopy(i);},
-      'This '+w+' on the clipboard as a picture, to paste anywhere','image');
+      'Copy this '+w+' as a picture','image');
     row('Save as a picture',function(){
       /* over the sorter: the slides picked there */
       var p=(spEl('deck-overview')&&ovwPicks)?ovwPicks():[];
       if(typeof overviewClose==='function') overviewClose();
       spOpen(i,p.indexOf(i)>=0?p:[]);
-    },'A PNG or SVG file of this '+w+', or of several','download');
+    },'Save this '+w+', or several','download');
   }
   /* test hook: the blobs a save would write */
   window.SemDeckPicture=function(o){

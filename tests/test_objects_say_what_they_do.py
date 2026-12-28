@@ -32,11 +32,10 @@ def test_the_angle_and_a_lines_length_are_on_the_object_tab():
     assert "<span>Angle</span>" in row and "<span>Length</span>" in row
     assert '<span class="rbn-lab">Size &amp; position</span>' in html
     # the units, said where the numbers are
-    for tip in ('title="Left edge, in mm from the left of\n the page"',
-                'title="Top edge, in mm from the top of\n the page"',
-                'title="Width in mm"',
-                "title=\"Height in mm. A text box&rsquo;s\n height follows "
-                "its words\""):
+    for tip in ('title="Distance from the left, in mm"',
+                'title="Distance from the top, in mm"',
+                'title="Width, in mm"',
+                'title="Height, in mm"'):
         assert tip in html, tip
     # the pane nothing could open, and its door, are gone with their wiring
     out = assets.deck_js()
@@ -63,9 +62,9 @@ def test_lock_position_is_one_name_with_the_lock_icon():
     lock = html.split('id="fmt-lock"')[1].split("</button>")[0]
     assert '<i data-ic="lock"></i> Lock position' in lock
     assert "Lock in place" not in html
-    sel = assets.load("js/deck/25-selecting.js")
-    assert ("'Cannot be clicked. Unlock from Layers, or Alt+drag to select "
-            "it','lock']]") in sel
+    menu = assets.load("js/deck/25b-right-click.js")
+    assert ("['all','Lock fully','Clicks go through the object. Unlock it in "
+            "Layers','lock']]") in menu
 
 
 def test_lock_aspect_ratio_is_for_a_box_with_a_shape():
@@ -106,8 +105,8 @@ def test_every_size_match_is_in_same_size():
     assert _menu_rows(js, "fmt-samewrap", "same") == [
         "w", "h", "both", "last", "first", "largest", "smallest"]
     for word in ("'Match width and height to the biggest'",
-                 "'Same size as the one selected last'",
-                 "'Same size as the one selected first'"):
+                 "'Same size as the last selected'",
+                 "'Same size as the first selected'"):
         assert word in js, word
     assert "Match LAST" not in js and "Match both to" not in js
 
@@ -117,7 +116,7 @@ def test_match_holds_every_make_these_match_verb():
     # the wording for the two directions, then the rest
     for row in ("row('Copy this look to the next object',",
                 "row('Copy the next object’s look to this',",
-                "check('Multi-select',",
+                "row('Multi-select',",
                 "menuHead(m,'what is matched');",
                 "row('Make every '+kind+' match this',",
                 "row('Arrange these like a group you click',",
@@ -140,12 +139,13 @@ def test_rotate_says_flip_as_the_toasts_do_and_turns_a_line():
     assert "['f:h','Flip left to right']" in rot
     assert "['f:v','Flip top to bottom']" in rot
     html = assets.deck_html()
-    assert 'title="Flip left to right or top to bottom, or straighten"' \
+    assert 'title="Flip or straighten the object"' \
         in html
-    # what cannot be mirrored stands the two flip rows down
+    # what cannot be mirrored has no flip rows, and what is not turned has
+    # nothing to straighten
     sync = lift_fn(assets.deck_js(), "rotMenuSync")
     assert "$$('[data-rot^=\"f:\"]',m)" in sync
-    assert "'Text boxes, tables and charts cannot be '" in sync
+    assert "hidden=!can" in sync and "hidden=!turned" in sync
     assert "if(typeof rotMenuSync==='function') rotMenuSync();" in \
         assets.load("js/deck/25-selecting.js")
 
@@ -215,7 +215,7 @@ def test_spacing_is_typed_as_well_as_picked():
     assert "optNum(br,'Before','pt',a.pspace?ptOf(a.pspace):0,0,400,1," in fn
     assert "optNum(br,'After','pt',a.paft?ptOf(a.paft):0,0,400,1," in fn
     # the presets are named in points at this box's size
-    assert "optChip(prow,st[0]?(ptOf(st[0])+' pt'):'None'," in fn
+    assert "optChip(prow,pt?(pt+' pt'):'None'," in fn
     # and a field is never rebuilt under the caret
     assert "if(fo&&fo.tagName==='INPUT'&&menu.contains(fo)) return;" in fn
     # the space after is drawn, and added to the next one's before
@@ -238,9 +238,9 @@ def test_the_size_box_speaks_this_pages_points_both_ways():
     # a floor in points on any page, not 1.2% of its height (29 pt on A1); the
     # smallest step, not 6 pt
     assert "function sizeMin(pg){return ptSize(0.2,pg);}" in fmt
-    assert "b.title=d.label+' — '+Math.round(sizePt(d.size))+' pt, '" in fmt
+    assert "b.title=d.label+': '+Math.round(sizePt(d.size))+' pt, '" in fmt
     strip = assets.load("js/deck/55-sections-and-strip.js")
-    assert "Math.round(sizePt(r[2].size))+' pt'" in strip
+    assert "Math.round(sizePt(r[2].size))+' pt)'" in strip
 
 
 def test_opacity_and_a_weight_of_your_own_are_typed():
@@ -276,19 +276,19 @@ def test_the_mini_toolbar_formats_words_and_wears_words():
 def test_the_review_wording():
     out = assets.deck_js()
     html = assets.deck_html()
-    sel = assets.load("js/deck/25-selecting.js")
-    for say in ("'Icon colour ▾'", "'Every colour for this icon’s lines'",
-                "menuHead(m,'clones');", "row('Unlink',",
+    sel = (assets.load("js/deck/25-selecting.js")
+           + assets.load("js/deck/25b-right-click.js"))
+    for say in ("'Icon colour ▾'", "'Change the colour of the icon'",
+                "row('Unlink',",
                 # Unlink takes the clone's links too
-                "'Make this an ordinary object; other clones stay'",
-                "'Saved. There are no other clones yet.'",
+                "'Make this an ordinary object again'",
+                "'Saved. There are no other clones yet'",
                 "' other clone'+(k===1?'':'s')+' updated'",
-                "'pinning, clones, matching, who sees it, order, master, "
-                "chart, guides'",
-                "menuHead(m,'web link');", "menuHead(m,'default style');",
-                "return 'Master: '+((mm&&mm.name)||'none');",
+                "row(c.one.link?'Change the web link':'Add a web link',",
+                "row('Use this look for new boxes',",
+                "row('Slide master',",
                 "row('Copy this look to the next object',",
-                "row('Copy the next object’s look to this',",
+                "row('Copy the next object\\u2019s look to this',",
                 "row('Arrange these like a group you click',"):
         assert say in sel, say
     for gone in ("'component'", "Detach this one", "' instance'",
@@ -304,7 +304,7 @@ def test_the_review_wording():
     assert '<option value="__custom">Other font</option>' in out
     fmt = assets.load("js/deck/30-format-bar.js")
     assert "optChip(ind,'Decrease',false," in fmt
-    assert "'Move every line of the box out'" in fmt
+    assert "'Move every line out'" in fmt
     assert "lvl.textContent=steps?(steps+' step'+(steps===1?'':'s')):'None';" \
         in fmt
     assert '<div class="hd-lab">Vertical alignment</div>' in html

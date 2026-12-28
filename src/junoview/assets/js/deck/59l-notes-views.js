@@ -254,10 +254,9 @@
     if(!jnRo(page)){
       pjtMenuRow(m,bic('text'),'Rename',function(){jnViewRename(page,v.id);});
       pjtMenuRow(m,bic('reload'),'Update to what is shown',function(){
-        jnViewUpdate(B,page,v.id);},'Save the current layout, order and filters to '
-          +'this view');
+        jnViewUpdate(B,page,v.id);},'Save what is shown now to this view');
       pjtMenuRow(m,bic('trash'),'Delete',function(){jnViewDel(page,v.id);},
-        'Delete the view; the notes stay','warn');
+        'The notes stay','warn');
     }
     jnMenuAt(btn,m,ev);
   }
@@ -270,7 +269,7 @@
     l.forEach(function(v){
       var k=jnViewKinds().filter(function(x){return x[0]===v.view;})[0];
       var r=pjtMenuRow(m,bic(k?k[1]:'grid'),v.name,function(){
-        jnFoldShut(btn);jnViewOpen(B,v,page);},'Open this view: '+jnViewSay(v));
+        jnFoldShut(btn);jnViewOpen(B,v,page);},jnViewSay(v));
       r.dataset.view=v.id;
       if(jnViewSame(v,now)){
         r.classList.add('on');r.setAttribute('aria-current','true');}
@@ -278,13 +277,11 @@
         e.preventDefault();e.stopPropagation();
         jnViewMenu(btn,B,page,v,e);});
     });
-    if(l.length) menuHead(m,'');
+    if(l.length) menuLine(m);
     if(!jnRo(page)) pjtMenuRow(m,bic('bookmark'),'Save view',function(){
-      jnFoldShut(btn);jnViewSave(B,page);},'Keep this layout, filters and '
-        +'order by a name');
+      jnFoldShut(btn);jnViewSave(B,page);},'Save this layout, order and filters');
     if(l.length) pjtMenuRow(m,bic('settings'),'Edit views',function(){
-      jnFoldShut(btn);jnEditViews(B,page);},'Rename, update and delete the '
-        +'saved views');
+      jnFoldShut(btn);jnEditViews(B,page);},'');
     jnMenuAt(btn,m);
   }
   /* Edit views: each by its name (renamed where it stands), Open, Update to
@@ -316,8 +313,7 @@
     if(!ro){
       add.appendChild(ai);
       add.appendChild(jnBtn(bic('bookmark'),'Save view',
-        'Save the current layout, filters and order as a '
-          +'view',create,'jn-views-save'));
+        'Save this layout, order and filters',create,'jn-views-save'));
       box.appendChild(add);
     }
     var list=jnEl('div','jn-labs-list');box.appendChild(list);
@@ -349,17 +345,15 @@
           i.blur();jnKeysIn(sh,name);
         });
         r.appendChild(i);
-        r.appendChild(jnBtn(bic('open'),'Open','Show the notes as “'+v.name+'” shows '
-          +'them',function(){jnViewOpen(B,v,page);shut();},'jn-views-open'));
+        r.appendChild(jnBtn(bic('open'),'Open','Show the notes this way',function(){jnViewOpen(B,v,page);shut();},'jn-views-open'));
         if(!ro){
-          var up=jnBtn(bic('reload'),'Update','“'+v.name+'” keeps what is shown now',
+          var up=jnBtn(bic('reload'),'Update','Save what is shown now to this view',
             function(){jnViewUpdate(B,page,v.id);draw();jnKeysIn(sh);},
             'jn-views-up');
           up.disabled=jnViewSame(v,now);
           if(up.disabled) up.title='“'+v.name+'” is up to date';
           r.appendChild(up);
-          r.appendChild(jnBtn(bic('trash'),'Delete','Delete the view “'+v.name
-            +'”. The notes stay as they are',function(){
+          r.appendChild(jnBtn(bic('trash'),'Delete','The notes stay',function(){
               jnViewDel(page,v.id);draw();jnKeysIn(sh);},'jn-views-del'));
         }
         list.appendChild(r);

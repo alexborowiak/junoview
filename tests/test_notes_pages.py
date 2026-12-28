@@ -343,17 +343,17 @@ def test_a_notes_page_is_the_fourth_kind_of_file():
 
 def test_every_place_that_makes_a_file_makes_a_notes_page():
     html, page = assets.deck_html(), assets.page_template()
-    for pid, words in (("mi-newnotes", "Notes"), ("fc-new-notes", "Notes")):
+    for pid, words in (("mi-newnotes", "Notes"), ("fc-new-notes", "Notes"),
+                       ("pj-newnotes", "Notes")):
         at = html.index(f'id="{pid}"')
         assert words in html[at:html.index("</button>", at)], pid
     for pid, words in (("pr-newnotes", "New notes page"),
                        ("welcome-newnotes", "New notes page"),
-                       ("presentation-hub-notes", "New notes page"),
-                       ("pj-newnotes", "Notes")):
+                       ("presentation-hub-notes", "New notes page")):
         at = page.index(f'id="{pid}"')
         assert words in page[at:page.index("</button>", at)], pid
     deck = assets.deck_js()
-    assert "'sht-new-notes',bic('notes'),'Notes'" in deck
+    assert "'sht-new-notes','notes','Notes'" in deck
     assert "id='pjt-new-notes'" in deck
     # the reader's Home opens the editor for it, as for the other kinds
     app = assets.app_js()
@@ -423,7 +423,7 @@ def test_a_press_is_heard_while_a_note_is_being_written():
     assert "if(drawT||jnAfterPress(B.drawSoon)) return;" in board
     assert "jnPressBoot();" in lift_fn(deck, "jnBoot")
     # Keep in moves the note being written, which goes on being written
-    assert "if(B.take) B.take.setPage(s.value);" in board
+    assert "if(B.take&&!B.takeAdd) B.take.setPage(p);" in board
 
 
 def test_speaker_notes_say_so():

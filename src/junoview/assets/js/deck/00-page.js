@@ -231,7 +231,7 @@
       {k:'text',x:2.5,y:9.4,w:95,h:2.6,text:'1. Introduction',
         size:1.9,b:1,style:'h2'},
       {k:'text',x:2.5,y:12.6,w:95,h:7.5,
-        text:'Motivation, question, and data — two or three sentences.',
+        text:'Motivation, question and data, in two or three sentences.',
         size:1.4,style:'body'},
       {k:'text',x:2.5,y:21.6,w:95,h:2.6,text:'2. Results',size:1.9,b:1,style:'h2'},
       {k:'cell',x:2.5,y:24.8,w:46,h:32},
@@ -974,8 +974,8 @@
       val.textContent=word;val.hidden=!word;
       nb.classList.toggle('has-val',!!word);
       /* the whole name, for the rung that shortens the readout */
-      nb.title='Add a slide after this one'
-        +(word?(', laid out as '+word):', laid out as the highlighted layout');
+      nb.title='Add a slide'
+        +(word?' laid out as '+word:' with the highlighted layout');
     }
   }
   /* a small button's readout: its current choice beside its word, in the
@@ -1164,8 +1164,8 @@
     if(t) t.textContent=one?'This slide':'Every slide';
     b.setAttribute('aria-pressed',one.toString());
     b.title=one
-      ?'Page size changes this slide only. Click to change every slide'
-      :'Page size changes every slide. Click to change this slide only';
+      ?'The page size is for this slide only. Click for every slide'
+      :'The page size is for every slide. Click for this slide only';
   }
   /* The deck's page stays the one the slides share: a size every slide
      has is the deck's, and a slide stores one only when it differs. */
@@ -1193,7 +1193,7 @@
     '#39a9c0','#ff6b57','#7fd7c0'];
   /* Which slides, and what on them, for the overlay. Which slides is this
      session's (a range means something only in the deck it was set in).
-     What on them, and outlines or faint copies, are this browser's, as the
+     What to show, and outlines or faint copies, are this browser's, as the
      other view switches are. Read when drawn, never at load. */
   var OVL_KINDS=[['head','Headings'],['text','Text'],
     ['fig','Figures and pictures'],['table','Tables'],
@@ -1259,10 +1259,10 @@
     return parts.length>1?parts.slice(0,-1).join(', ')+' and '
       +parts[parts.length-1]:(parts[0]||'');
   }
+  /* '' while the overlay is off: the line is not there then */
   function ovlNowSay(){
     var no=(typeof slideNo==='function')?slideNo:function(i){return i+1;};
-    if(!otherSlidesOn)
-      return 'Overlay slides is off.';
+    if(!otherSlidesOn) return '';
     var ns=[];
     ovlDrawn.forEach(function(si){var k=no(si);if(ns.indexOf(k)<0) ns.push(k);});
     ns.sort(function(a,b){return a-b;});
@@ -1273,7 +1273,7 @@
   }
   function ovlNowSync(){
     var e=document.querySelector('#vw-other-panel .ovl-now');
-    if(e) e.textContent=ovlNowSay();
+    if(e){e.textContent=ovlNowSay();e.hidden=!e.textContent;}
   }
   function syncOtherSlideGhosts(){
     var page=stage&&stage.querySelector('.slide');
@@ -1370,6 +1370,7 @@
     }
     var now=document.createElement('p');now.className='ovl-now';
     now.setAttribute('role','status');now.textContent=ovlNowSay();
+    now.hidden=!now.textContent;
     m.appendChild(now);
     menuHead(m,'Which slides');
     var picks=[];
@@ -1397,7 +1398,7 @@
       sr.l.appendChild(secSel);
       picks.push(sr);
     }
-    menuHead(m,'What on them');
+    menuHead(m,'What to show');
     var kinds=document.createElement('div');kinds.className='ovl-kinds';
     m.appendChild(kinds);
     var boxes=OVL_KINDS.map(function(k){
@@ -1779,7 +1780,7 @@
         var ztt=typeof isStarboard==='function'&&isStarboard()
           ? 'Click to see everything on the board':deckZoom
           ? 'Click to fit the whole page in the window'
-          : 'Fitted to the window — click to re-fit after scrolling';
+          : 'Click to fit the page again after scrolling';
         if(zl.title!==ztt) zl.title=ztt;
       }
     } else if(typeof isStarboard==='function'&&isStarboard()){
@@ -1834,10 +1835,12 @@
     syncGuides();   /* rulers and grid track whatever size the page ended up */
     /* the page is fitted to the dock as it is now, so the dock's own
        watcher (syncPaneDock) has nothing left to re-fit for it */
-    if(typeof paneDockState==='function') paneDockWas=paneDockState();
+    if(typeof paneDockState==='function'){
+      paneDockWas=paneDockState();dockTabsFit();}
     /* a logbook's pages: their step measured again once the scroll view
        has sized them (57h lbZoomSettle) */
     if(mode==='edit'&&typeof lbZoomSettle==='function') lbZoomSettle();
+    if(typeof lbHfFit==='function') lbHfFit();
   }
   function setZoom(z){deckZoom=z;applyZoom();}
   /* Zooming glides, and the point you are looking at stays put. A wheel
@@ -2164,9 +2167,7 @@
   function toggleGuideLock(){
     guides.lock=!guides.lock;saveGuides();
     drawCustomGuides(stage?stage.querySelector('.slide'):null);
-    toast(guides.lock
-      ?'Guides locked — clicks go through them to the page'
-      :'Guides unlocked — drag one to move it');
+    toast(guides.lock?'Guides locked':'Guides unlocked');
   }
   /* A guide line without the rulers: lays one where the page was
      right-clicked, rounded to the same two decimals a dragged one is, and
@@ -2183,10 +2184,10 @@
     drawCustomGuides(slideEl);
     var mm=Math.round(v/100*pageOf().mm[axis==='x'?0:1]);
     toast((axis==='x'?'Vertical':'Horizontal')+' guide at '+mm+' mm'
-      +(guides.lock?' — guides are locked, press L to move it'
+      +(guides.lock?'. Guides are locked: press L to unlock them'
         :(typeof isStarboard==='function'&&isStarboard())
-          ?' — drag to move, or out of view to remove'
-          :' — drag to move, or off the page to remove'));
+        ?'. Drag it out of view to remove it'
+        :'. Drag it off the page to remove it'));
   }
   /* One opener for the doors onto the guide-box tool that are not the
      ribbon button (the canvas row, the ruler corner): neither of them
@@ -2300,7 +2301,7 @@
     if(i<0||!cg.b[i]) return false;
     cg.b.splice(i,1);
     setCustomGuides(cg);drawCustomGuides(stage.querySelector('.slide'));
-    toast('Guide box deleted \u2014 Ctrl+Z brings it back');
+    toast('Guide box deleted');
     return true;
   }
   /* ---- guide BOXES: a region to lay out inside ------------------------
@@ -2494,8 +2495,7 @@
     if(!boxesOnly){cg.x=[];cg.y=[];}
     setCustomGuides(cg);
     drawCustomGuides(stage.querySelector('.slide'));
-    toast((boxesOnly?'Guide boxes cleared':'Guides cleared')
-      +' \u2014 Ctrl+Z brings them back');
+    toast(boxesOnly?'Guide boxes cleared':'Guides cleared');
   }
   /* drag a NEW guide out of a ruler, or an existing one to move/remove */
   function startGuideDrag(ev,axis,existing){
@@ -2733,65 +2733,62 @@
     return out;
   }
   /* ---- The review centre ----
-     "Is this ready?" in one pane. Each existing engine (print preflight,
-     Tidy page, Standardise, Check for drift, Export for review) runs dry
-     for its count, and each row's button opens the existing full surface.
-     The detail views keep every fix they have. ---- */
+     "Is this ready?" in one panel. Each check (Print check, Tidy page,
+     Check consistency, Words for review, Accessibility, Update) runs dry
+     for its count and has one row, and a press on the row opens it. The
+     checks of this slide come first, then those of the whole file. ---- */
   function renderReviewPane(){
     var list=$('#reviewpane-list'),head=$('#reviewpane-count');
     if(!list) return;
     list.innerHTML='';
     var total=0;
-    /* `none`: what the badge says when nothing is counted but the row is
-       not clear either (a source Update could not read) */
-    function cat(name,scope,count,btnLabel,fn,tip,none){
-      /* a board is one plane, with no slides and no deck */
-      if(typeof isStarboard==='function'&&isStarboard())
-        scope=scope.replace(/^(this slide|whole presentation)/,'the board');
+    function over(words){
+      /* a board is one plane: nothing to divide the checks by */
+      if(typeof isStarboard==='function'&&isStarboard()) return;
+      var h=document.createElement('div');h.className='rv-cat-over';
+      h.textContent=typeof kindTip==='function'?kindTip(words,list):words;
+      list.appendChild(h);
+    }
+    /* `none`: what the count says when nothing is counted but the row is
+       not clear either (a source Update could not read); `more`: why */
+    function cat(name,count,fn,tip,none,more){
       total+=count||(none?1:0);
-      var row=document.createElement('div');row.className='rv-cat';
-      var h=document.createElement('div');h.className='rv-cat-h';
+      var b=document.createElement('button');
+      b.type='button';b.className='rv-cat';
       var nm=document.createElement('span');nm.className='rv-cat-nm';
-      nm.textContent=name;h.appendChild(nm);
+      nm.innerHTML=name;b.appendChild(nm);
       var ct=document.createElement('span');
       ct.className='rv-cat-n'+(count||none?' has':'');
       ct.textContent=count?String(count):(none||'clear');
-      h.appendChild(ct);
-      row.appendChild(h);
-      var sc=document.createElement('div');sc.className='rv-cat-scope';
-      sc.textContent=scope;row.appendChild(sc);
-      var b=document.createElement('button');
-      b.className='dbtn rv-cat-open';b.type='button';
-      b.innerHTML=btnLabel;
+      b.appendChild(ct);
+      if(more){
+        var sc=document.createElement('span');sc.className='rv-cat-scope';
+        sc.textContent=more;b.appendChild(sc);
+      }
       if(tip) b.title=tip;
       b.addEventListener('click',function(e){
         e.stopPropagation();fn();});
-      row.appendChild(b);
-      list.appendChild(row);
+      list.appendChild(b);
     }
-    cat('Print & export readiness','this slide',preflight().length,
-      bic('flag')+' Open Print check',
+    over('This slide');
+    cat(bic('flag')+' Print check',preflight().length,
       function(){showPreflight();},
-      'Blurry figures, items off the page, low contrast, empty frames');
-    cat('Layout & spacing','this slide',tidyFindings().length,
-      bic('align')+' Open Tidy page',
+      'Find blurry figures, faint words and objects off the page');
+    cat(bic('align')+' Tidy page',tidyFindings().length,
       function(){showTidyPane();},
-      'Near-miss alignments, uneven gaps and duplicates');
+      'Find objects that nearly line up, uneven gaps and duplicates');
+    over('Whole presentation');
     var r=standardise();
-    cat('Check consistency','whole presentation',
+    cat(bic('scope')+' Check consistency',
       r.findings.filter(function(f){return f.sev==='warn';}).length+figLint().length,
-      bic('scope')+' Open Check consistency',
       function(){var b2=$('#dsg-std'); if(b2) b2.click();},
-      'Things that should match but do not');
-    cat('Content & wording','whole presentation',reviewLints().length,
-      bic('doc')+' Open the words for review',
+      'Find text and figures that should match and do not');
+    cat(bic('doc')+' Words for review',reviewLints().length,
       function(){var b3=$('#mi-review'); if(b3) b3.click();},
-      'The words as Markdown for a reviewer, with points to check');
-    cat('Accessibility','whole presentation',a11yFindings().length,
-      bic('alttext')+' Open the accessibility check',
+      'Read just the words, with a list of points to check');
+    cat(bic('alttext')+' Accessibility',a11yFindings().length,
       function(){showA11y();},
-      'Missing alt text, headings not read first and faint words, each '
-      +'with a fix');
+      'Find missing alt text, headings not read first and faint words');
     /* a source the last Update could not read is "not read" here until a
        read of it succeeds, rather than "clear" beside "Could not read 1
        source" */
@@ -2799,17 +2796,16 @@
     /* an unloaded tab is "not compared" (its page is let go, nothing on it
        to compare), never "clear" */
     var asleep=(typeof updAsleep==='function')?updAsleep():[];
-    var scope='whole presentation';
-    if(unread.length) scope+='. Could not read '+unread.join(', ');
-    if(asleep.length) scope+='. The tab'+(asleep.length===1?' ':'s ')
+    var why=[];
+    if(unread.length) why.push('Could not read '+unread.join(', '));
+    if(asleep.length) why.push('The tab'+(asleep.length===1?' ':'s ')
       +asleep.map(function(x){return x.stem;}).join(', ')
-      +(asleep.length===1?' is':' are')+' unloaded';
-    cat('Figures out of date',scope,staleFigures().length,
-      bic('reload')+' Update figures',
+      +(asleep.length===1?' is':' are')+' unloaded');
+    cat(bic('reload')+' Update figures',staleFigures().length,
       function(){resyncAllFigures();},
-      'Figures whose notebook or file has changed; one click re-reads '
-      +'them',
-      unread.length?'not read':asleep.length?'not compared':'');
+      'Read the figures again from their notebooks and files',
+      unread.length?'not read':asleep.length?'not compared':'',
+      why.join('. '));
     if(head) head.textContent=total
       ?(total+' to look at')
       :'All clear';
@@ -2909,8 +2905,8 @@
           fix:to==='#ffffff'?'Use white words':'Use dark words',
           run:function(){
             a.color=to;markDirty();a11yGo(si,i);
-            toast('Readable now — '+((contrast(to,against)||0)
-              .toFixed(1))+':1. Ctrl+Z puts the old colour back');
+            toast('The contrast is now '+((contrast(to,against)||0)
+              .toFixed(1))+':1');
           }});
       });
       /* 4. link text that does not say where it goes */
@@ -2919,7 +2915,7 @@
         var bad=a11yLinkWords(a);
         if(!bad) return;
         out.push({sev:'warn',si:si,i:i,what:bad.what,why:bad.why,
-          fix:'Go to it',run:function(){a11yGo(si,i);}});
+          fix:'Go to the object',run:function(){a11yGo(si,i);}});
       });
     });
     /* check 5: slides are listed by title, so a slide a screen reader
@@ -2933,7 +2929,7 @@
         out.push({sev:'warn',si:si,i:null,what:'No title',
           why:'This slide has no title: give one line a heading style '
             +'(Home \u203a Styles).',
-          fix:'Go to it',run:function(){a11yGo(si,null);}});
+          fix:'Go to the slide',run:function(){a11yGo(si,null);}});
         return;
       }
       var k=t.toLowerCase();
@@ -2942,7 +2938,7 @@
             +(seen[k]+1),
           why:'\u201c'+t.slice(0,60)+'\u201d twice: add a word that tells '
             +'them apart.',
-          fix:'Go to it',run:function(){a11yGo(si,null);}});
+          fix:'Go to the slide',run:function(){a11yGo(si,null);}});
       } else seen[k]=si;
     });
     return out;
@@ -3042,7 +3038,7 @@
         bits.push(lab.ylabel.replace(/\$/g,'')+' against '
           +lab.xlabel.replace(/\$/g,'')+'.');
       else if(lab.ylabel||lab.xlabel)
-        bits.push('Its axis: '+(lab.ylabel||lab.xlabel).replace(/\$/g,'')+'.');
+        bits.push('Axis: '+(lab.ylabel||lab.xlabel).replace(/\$/g,'')+'.');
       if(a.k==='video') bits.unshift('A clip.');
     }
     /* ...and its caption, which says what the author meant by it */
@@ -3145,18 +3141,22 @@
           .observe(p,{attributes:true,attributeFilter:['hidden']});
     }
   }
+  /* a check that found nothing is its title row alone: the count beside
+     the name has said so, and the window is as wide as that row */
+  function ovBare(list,on){
+    list.hidden=on;
+    var ov=list.closest('.img-ov');
+    if(ov) ov.classList.toggle('ov-bare',on);
+  }
   function renderPreflightInto(list,head){
     if(!list) return;
     var issues=preflight();
     var errs=issues.filter(function(x){return x.sev==='err';}).length;
     if(head) head.textContent=issues.length
       ?(issues.length+' to look at'+(errs?', '+errs+' serious':''))
-      :'Nothing to fix';
+      :'Ready to print';
     list.innerHTML='';
-    if(!issues.length){
-      list.innerHTML='<div class="pf-ok">Ready to print.</div>';
-      return;
-    }
+    ovBare(list,!issues.length);
     issues.forEach(function(x){
       var row=document.createElement('button');
       row.className='pf-row pf-'+x.sev;
@@ -3194,7 +3194,7 @@
     setZoom((natural/fitW)*(d>0?0.6/d:1));
     toast(d>0?'This is how the page looks from '+d+' m away'
       :'This is about the printed size'+(pg&&pg.mm?', '+pg.mm[0]+' \u00d7 '
-        +pg.mm[1]+' mm':'')+'. Scroll to see the rest.',7000);
+        +pg.mm[1]+' mm':'')+'. Scroll to see the rest',7000);
   }
   /* opens the full-screen view; the pane is kept for the pane owner */
   function showPreflight(){
@@ -3348,25 +3348,35 @@
     return ((a.w||0)*(a.h||0))>=1200;
   }
   function ohThumb(a){
-    var d=document.createElement('div');
+    var d=document.createElement('div'),words=a.k==='text';
     d.className='oh-thumb';
     var w=Math.max(6,Math.min(100,a.w||18));
-    var h=Math.max(6,Math.min(100,a.h||12));
-    d.style.aspectRatio=(w/h).toFixed(3);
-    if(a.k==='text'){
-      d.classList.add('oh-text');
-      d.textContent=String(a.text||'').trim().slice(0,40)||'(empty)';
-      if(a.color) d.style.color=tokVal(a.color);
-      if(a.bg!==0&&a.bgc) d.style.background=tokVal(a.bgc);
-      if(isShapeText(a)) d.style.background=cssFill(a,strokeCol(a));
-    } else if(a.k==='rect'){
+    var h=Math.max(6,Math.min(100,a.h||(isShapeText(a)&&a.fh)||12));
+    /* (a width is a share of the page's width, a height of its height) */
+    var pg=pageOf(pres.slides[cur]);
+    d.style.setProperty('--oh-ar',(w*pg.aw/(h*pg.ah)).toFixed(3));
+    if(isShp(a)){
       var col=strokeCol(a);
-      d.style.borderColor=col;
-      if(a.fill||a.grad) d.style.background=cssFill(a,col);
+      if((a.shape||'rect')!=='rect'){
+        /* its own outline, as a thumbnail draws it */
+        d.classList.add('oh-shape');
+        d.appendChild(drawShapeSvg(a.shape,col,1,a,'oh'+(miniSeq++),null));
+      } else {
+        d.style.borderColor=col;
+        if(a.fill||a.grad) d.style.background=cssFill(a,col);
+      }
+      words=words&&!!String(a.text||'').trim();
+    } else if(words&&a.bg!==0&&a.bgc) d.style.background=tokVal(a.bgc);
+    if(words){
+      d.classList.add('oh-text');
+      var t=document.createElement('span');
+      t.textContent=String(a.text||'').trim().slice(0,40)||'(empty)';
+      d.appendChild(t);
+      if(a.color) d.style.color=tokVal(a.color);
     } else if(a.k==='arrow'){
       d.classList.add('oh-line');
       d.style.borderColor=strokeCol(a);
-    } else {
+    } else if(!isShp(a)){
       d.classList.add('oh-block');
       d.textContent=annotLabel(a);
     }
@@ -3382,6 +3392,7 @@
        the current selection now, so give that state its own honest empty
        message instead of claiming the last object disappeared. */
     if(!ohOid){
+      ovBare(list,false);
       if(ttl) ttl.textContent='This object';
       if(head) head.textContent='';
       var empty=document.createElement('div');
@@ -3400,11 +3411,13 @@
       ?'this object is gone'
       :(hist.length===1?'No changes yet'
         :hist.length+' states');
+    /* with nothing earlier to go back to, the count has said it all */
+    ovBare(list,!!live&&hist.length<2);
+    if(list.hidden) return;
     if(!live){
       var g=document.createElement('div');
       g.className='pf-ok';
-      g.textContent='This object is no longer on the page. Ctrl+Z brings '
-        +'back a deletion; this pane only shows what is still here.';
+      g.textContent='This object is no longer on the page.';
       list.appendChild(g);
       return;
     }
@@ -3438,7 +3451,7 @@
         var pb=document.createElement('button');
         pb.className='dbtn oh-prev';
         pb.textContent='Preview';
-        pb.title='Draw this state large enough to read';
+        pb.title='See this state bigger';
         pb.addEventListener('click',function(ev){
           ev.stopPropagation();
           var open=row.classList.toggle('oh-open');
@@ -3460,7 +3473,7 @@
       if(!e.now){
         var b=document.createElement('button');
         b.className='dbtn oh-do';b.textContent='Revert';
-        b.title='Put the object back to this state (Ctrl+Z undoes it)';
+        b.title='Go back to this state';
         b.addEventListener('click',function(){ohRestore(e.a);});
         act.appendChild(b);
       }
@@ -3507,7 +3520,7 @@
     markDirty();
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectAnnot(l,at);}
-    toast('Put back (Ctrl+Z undoes it)');
+    toast('Earlier state put back');
     renderObjHist();
   }
   function showObjHist(){
@@ -3522,10 +3535,7 @@
     syncInspectorPanes(true);
   }
   (function(){
-    var cl=$('#objhist-close'),rr=$('#objhist-rerun');
-    if(rr) rr.addEventListener('click',function(){
-      syncInspectorPanes(true);
-    });
+    var cl=$('#objhist-close');
     if(cl) cl.addEventListener('click',function(){
       var p=$('#objhist'); if(p) p.hidden=true;
       syncPaneDock();
@@ -3633,7 +3643,7 @@
           list:cl.map(function(m){return {si:cur,ai:m.x.i,a:m.x.a};}),
           head:cl.length+' objects are not quite lined up',
           why:'Their '+e[1]+' are '+gapMm(sp,e[3])+' apart.',
-          act:'Line up their '+e[1],
+          act:'Line up the '+e[1],
           fix:(function(cl2,rd,horiz,tgt){return function(){
             cl2.forEach(function(m){
               var d=tgt-rd(m.x.r);
@@ -3676,7 +3686,7 @@
             +' with uneven gaps',
           why:'Gaps: '+gaps.map(function(g){
             return gapMm(g,horiz);}).join(', ')+'.',
-          act:'Space them evenly',
+          act:'Space the objects evenly',
           fix:(function(rs2,horiz2){return function(){
             /* the outer two do not move: distributing between them is
                what "even" means, and moving the ends would slide the
@@ -3742,7 +3752,7 @@
       var c=document.createElement('button');
       c.className='std-chip';
       c.textContent=annotLabel(p.a);
-      c.title='Select it';
+      c.title='Select this object';
       c.addEventListener('click',function(){
         var l=stage.querySelector('.annot-layer');
         if(l) selectAnnot(l,p.ai);
@@ -3761,7 +3771,7 @@
       /* Some fixes remove the selected object without going through
          selectAnnot. Keep every selection-dependent surface honest. */
       showFmt();
-      toast(n+' object'+(n===1?'':'s')+' tidied \u2014 Ctrl+Z undoes it');
+      toast(n+' object'+(n===1?'':'s')+' tidied');
       renderTidyPane();
     });
     box.appendChild(act);
@@ -3772,15 +3782,9 @@
     var f=tidyFindings();
     if(head) head.textContent=f.length
       ?(f.length+' to look at')
-      :'';
+      :'Nothing to tidy';
     list.innerHTML='';
-    if(!f.length){
-      var msg=document.createElement('div');
-      msg.className='pf-ok';
-      msg.textContent='Nothing to tidy.';
-      list.appendChild(msg);
-      return;
-    }
+    ovBare(list,!f.length);
     f.forEach(function(x){list.appendChild(tidyRow(x));});
   }
   function renderTidyOverview(){

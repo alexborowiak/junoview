@@ -464,7 +464,8 @@ def test_the_sorter_draws_with_the_strip_and_draws_what_it_must():
     tile = ovw[ovw.index("  function ovwThumb(sl,i,copyOf,body){"):]
     # (the strip's copy, but in a show never one of a private object)
     assert "a&&a.priv;}))?null:copyOf(sl);" in tile[:400]
-    assert "return miniOf(sl);" in tile[:600]
+    # (copied or drawn, it is the strip's size shown to scale)
+    assert "return ovwToScale(c||miniOf(sl),sl);" in tile[:700]
     close = ovw[ovw.index("  function overviewClose(){"):]
     assert "if(ovwIO){ovwIO.disconnect();ovwIO=null;}" in close[:300]
 

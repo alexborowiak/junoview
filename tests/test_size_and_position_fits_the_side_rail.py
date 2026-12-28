@@ -32,8 +32,9 @@ def test_in_the_rail_the_grid_wraps_a_line_wide():
     # the basis is the rail's line: a wrapping flex item's auto basis is
     # its one-line width, which is the overflow all over again
     assert "flex:1 0 100%;" in g and "width:100%;" in g
-    # a cell grows to pair up; it never shrinks, which would cut a field
-    assert "flex:1 0 auto;" in _rule(css, ".deck.rbn-side .rbn-geogrid>*")
+    # a cell is as wide as it needs to be; it never shrinks, which would cut
+    # a field
+    assert "flex:0 0 auto;" in _rule(css, ".deck.rbn-side .rbn-geogrid>*")
     # Rotate is its own height in the rail, not the grid's 100% track
     assert "height:auto;" in _rule(
         css, ".deck.rbn-side .rbn-geogrid>.sh-drop:not([hidden])")
@@ -42,7 +43,8 @@ def test_in_the_rail_the_grid_wraps_a_line_wide():
 def test_the_horizontal_ribbon_keeps_its_grid():
     css = assets.deck_css()
     g = _rule(css, ".rbn-row>.rbn-stack.rbn-geogrid")
-    assert "display:grid;" in g and "grid-template-columns:auto auto auto;" in g
+    assert "display:grid;" in g
+    assert "grid-template-columns:auto auto auto auto;" in g
     # the rail's rule is one class more specific than the grid's, so it
     # wins there without !important and only there
     assert "!important" not in _rule(

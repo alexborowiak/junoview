@@ -112,12 +112,12 @@ def render_item(item: Item, sec_id: str = "", sec_title: str = "") -> str:
         cb_parts.append(
             f'<div class="cb-part cb-fig"{pt_attr}>'
             f'<div class="figzoom" aria-hidden="false">'
-            f'<button class="fz-btn fz-out" title="Smaller (this figure)"'
+            f'<button class="fz-btn fz-out" title="Make this figure smaller"'
             f'>&#8722;</button>'
-            f'<button class="fz-btn fz-in" title="Bigger (this figure)"'
+            f'<button class="fz-btn fz-in" title="Make this figure bigger"'
             f'>&#43;</button>'
             f'<button class="fz-btn fz-max" '
-            f'title="Expand this figure full screen">{_ic("expand")}</button>'
+            f'title="Show this figure full screen">{_ic("expand")}</button>'
             f'</div>{fig_html}</div>')
     if others:
         ot_types: list[str] = []
@@ -195,8 +195,8 @@ def render_item(item: Item, sec_id: str = "", sec_title: str = "") -> str:
             f'<button class="plot-trace-btn" type="button" '
             f'data-trace="{html.escape(item.anchor or item.item_id)}" '
             f'aria-label="Plot trace" '
-            f'title="See every cell that builds this plot — as a code trace '
-            f'and a dependency graph">{_ic("tree")} Trace</button>')
+            f'title="Show every cell that builds this plot">'
+            f'{_ic("tree")} Trace</button>')
 
     body = out_html
     htmlsrc = ""
@@ -218,7 +218,7 @@ def render_item(item: Item, sec_id: str = "", sec_title: str = "") -> str:
                 '<pre class="note-src code"><code>'
                 f'{html.escape(item.caption)}</code></pre>'
                 '<button class="htmltoggle" '
-                'title="Toggle this note between rendered and raw HTML">'
+                'title="Switch between the page and its HTML">'
                 '<span class="ht-show">&lt;/&gt;</span>'
                 f'<span class="ht-hide">{_ic("exit")} raw</span></button>')
         caption = ""
@@ -245,14 +245,14 @@ def render_item(item: Item, sec_id: str = "", sec_title: str = "") -> str:
         # separate and multi-select: reactions and categories belong on the
         # cell without moving it away from its existing outline row.
         f'<button class="cell-pin" type="button" aria-pressed="false" '
-        f'title="Pin this cell: the filters cannot hide it, whatever '
-        f'they are set to" aria-label="Pin this cell">{_ic("pin")}</button>'
+        f'title="Pin this cell, so that filters never hide it" '
+        f'aria-label="Pin this cell">{_ic("pin")}</button>'
         f'<button class="cell-mark" type="button" data-mark="" '
-        f'title="Label this cell with reactions or categories" '
+        f'title="Label this cell" '
         f'aria-label="Label this cell">{_ic("tag")}</button>'
         f'<button class="cell-eye" type="button" '
-        f'title="Hide this cell (it stays in the sidebar so you can bring '
-        f'it back)" aria-label="Hide this cell">{_ic("eye")}</button>'
+        f'title="Hide this cell. The sidebar brings it back" '
+        f'aria-label="Hide this cell">{_ic("eye")}</button>'
         f'</header>'
         f'<div class="cardbody">{body}</div>'
         f'{htmlsrc}{caption}{prov}{code_block}')
@@ -433,29 +433,27 @@ def render_varpanel(doc: Document) -> str:
                 f'data-trace="{html.escape(anchor_of[last.item_id])}" '
                 f'data-var="{html.escape(v.name)}" '
                 f'aria-label="Trace this variable" '
-                f'title="Trace this variable: every cell that builds '
-                f'{html.escape(v.name)}, from its last definition back, '
-                f'and the code those cells use from the repository">'
-                f'{_ic("tree")} Trace variable</button>')
+                f'title="Show every cell that builds {html.escape(v.name)}">'
+                f'{_ic("tree")} Trace</button>')
         sites = "".join(
             f'<a class="var-use" href="#card-{html.escape(s.item_id)}" '
-            f'title="Jump to this cell">'
+            f'title="Go to this cell">'
             f'<span class="vu-tag vu-{s.role}">{s.role}</span>'
             f'<span class="vu-t">{html.escape(s.title)}</span></a>'
             for s in v.sites)
         n = v.n_used
-        count_tip = (f"read in {n} later cell{'s' if n != 1 else ''}"
-                     if n else "never read after its definition")
+        count_tip = (f"Used in {n} later cell{'s' if n != 1 else ''}"
+                     if n else "Not used again")
         rows.append(
             f'<div class="varrow" data-i="{i}" '
             f'data-group="{html.escape(v.group)}" '
             f'data-name="{html.escape(v.name.lower())}">'
             f'<div class="var-line">'
             f'<button class="var-chev" aria-expanded="false" '
-            f'title="Show every cell that defines or uses this variable">'
+            f'title="Show the cells that use it">'
             f'›</button>'
             f'<a class="var-name" href="#card-{html.escape(def_id)}" '
-            f'title="Jump to where {html.escape(v.name)} is defined">'
+            f'title="Go to where {html.escape(v.name)} is defined">'
             f'{html.escape(v.name)}</a>'
             f'<span class="var-type vg-{html.escape(v.group)}" '
             f'title="{html.escape(v.type_label)}">'
@@ -472,9 +470,9 @@ def render_varpanel(doc: Document) -> str:
         'aria-label="Filter variables by name">'
         '<div class="var-order" role="group" aria-label="Arrange variables">'
         '<button class="varord-btn active" data-vorder="order" '
-        'title="In the order they are first defined">order</button>'
+        'title="List them in the order they are defined">order</button>'
         '<button class="varord-btn" data-vorder="type" '
-        'title="Grouped by what they are">type</button>'
+        'title="Group them by type">type</button>'
         '</div></div>'
         f'<div class="varlist">{"".join(rows)}</div>'
         '<div class="var-empty" hidden>No variables match.</div></div>')
@@ -505,11 +503,10 @@ def render_sections(doc: Document) -> str:
             f'<span class="eyebrow">{eyebrow}</span>'
             f'<h2>{title}</h2></div>'
             f'<button class="sec-eye" data-sec="{sid}" '
-            f'title="Hide just this heading (the cards below stay)" '
+            f'title="Hide just this heading" '
             f'aria-label="Hide just this heading">{_ic("eye")}</button>'
             f'<button class="sec-hideall" data-sec="{sid}" '
-            f'title="Hide this whole section — the heading and every card '
-            f'in it (restore it from the sidebar)" '
+            f'title="Hide this section. The sidebar brings it back" '
             f'aria-label="Hide this whole section">hide section</button>'
             f'</div>{cards}</section>')
     return "".join(sections_html)
@@ -585,7 +582,7 @@ def render_graph_panel(doc: Document) -> str:
         '<div class="railgraph">'
         '<div class="railgraph-h"><span class="eyebrow">analysis graph</span>'
         '<button class="rg-collapse" aria-expanded="true" '
-        'title="Collapse graph">\u2013</button></div>'
+        'title="Collapse the graph">\u2013</button></div>'
         f'<div class="railgraph-b">{graph_svg}</div></div>')
 
 

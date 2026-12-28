@@ -62,7 +62,7 @@
       /* a board has one page and no edge, so nothing about other slides,
          a page's border, its furniture or its thumbnails */
       '.rbn-apply','#bg-border-btn','#bg-scope','.rbn-furn','#dsg-layout',
-      '.rbn-vover','#vw-film-side',
+      '.rbn-vover',
       '#cb-walk','.rbn-cwfx',   /* there are no clicks */
       /* Spacing lays a slide out in its page, which a board has not; a
          board's show always starts at its starting point (so no This
@@ -120,8 +120,8 @@
     /* no show, so no ink; PDF / print is File's */
     '#pr-handouts','#pr-lecink',
     /* Spacing lays a slide's boxes out (a document's is on Layout), and
-       there are no side tabs to put away; Views is ways to see slides */
-    '.rbn-spacing','#vw-panetabs','.rbn-view']);
+       Views is ways to see slides */
+    '.rbn-spacing','.rbn-view']);
   /* A notes page has no slides, so nothing of the ribbon is for it but
      its own groups (kindHides and deck.css: the groups tagged for it, on
      Home, which it calls Notes), and File leaves out what needs a
@@ -164,12 +164,6 @@
   /* a notes page's tabs are Home, Insert, Organise and View, as a
      logbook's ribbon has */
   KIND_LABELS.notes={images:'Insert'};
-  /* what a tab says it holds when pointed at, for a notes page */
-  var KIND_TIPS={notes:{
-    home:'New notes, search, selecting and filtering; with a note open, its '
-      +'pin, labels, date, type and words',
-    images:'Pictures, drawings, checkboxes, fields, links, embeds, tags and lists',
-    view:'Order, groups, table, saved views, calendar and backlinks'}};
   function kindTabs(){
     var bar=$('#edit-tools'); if(!bar) return;
     /* every group a kind moved goes home first */
@@ -204,14 +198,6 @@
         b.textContent=b.getAttribute('data-lab0');
         b.removeAttribute('data-lab0');
       }
-      var tip=(KIND_TIPS[k]||{})[t];
-      if(tip){
-        if(!b.hasAttribute('data-tip0')) b.setAttribute('data-tip0',kindTipNow(b));
-        b.title=tip;
-      } else if(b.hasAttribute('data-tip0')){
-        b.title=b.getAttribute('data-tip0');
-        b.removeAttribute('data-tip0');
-      }
     });
     /* A logbook's ribbon has no Paragraph window, so Justify stands on
        the row with Left, Centre and Right, as Word's does; elsewhere it
@@ -221,6 +207,7 @@
       var jTo=(k==='logbook'&&dflt)?jRow:jHome;
       if(jb.parentNode!==jTo){
         jTo.appendChild(jb);
+        jb.classList.toggle('vw-opt',jTo===jHome);
         /* it carries the window's "not on a logbook" tag from boot, which
            does not hold on the row */
         if(jTo===jRow){
@@ -243,75 +230,31 @@
   /* ---- A logbook's words on the controls it shares ----
      A control a logbook shares with a presentation says "page" and
      "logbook" there, not "slide" and "deck": `w` its words, `tip` what it
-     says when pointed at, `al` its name for a screen reader. `swap` is for
-     tiles built as the editor boots, whose tips differ by that one word.
-     The presentation's own words are kept on the control (data-kw0,
-     data-kt0, data-ka0) and put back for the next presentation. */
+     says when pointed at, `al` its name for a screen reader. The
+     presentation's own words are kept on the control (data-kw0, data-kt0,
+     data-ka0) and put back for the next presentation. */
   var KIND_SAYS={logbook:[
-    ['#dsg-tokens',{w:'Logbook colours',tip:'The five colours of every page: page, '
-      +'words, headings, boxes, lines'}],
+    ['#dsg-tokens',{w:'Logbook colours'}],
     ['.rbn-deckwide>.rbn-lab',{w:'Whole logbook'}],
-    ['[data-tidy="tight"]',{tip:'Close up the gaps between what is on this '
-      +'page'}],
-    ['[data-tidy="normal"]',{tip:'Space what is on this page evenly'}],
-    ['[data-tidy="airy"]',{tip:'Spread what is on this page out, with wider '
-      +'gaps'}],
-    ['#hm-history',{tip:'Earlier versions of this logbook: restore one page '
-      +'or the whole logbook'}],
-    ['#comments-btn',{tip:'Comments on this page (Ctrl+Alt+M for a new one). Never '
-      +'printed'}],
-    ['#tx-link',{tip:'Link the selection to a web page, page, heading or bookmark '
-      +'(Ctrl+K)'}],
-    ['#rbn-search-in',{tip:'Search the commands, or the logbook’s words '
-      +'(Alt+Q)'}],
-    ['#rbn-search-adv',{tip:'Find and replace in the logbook: which pages, '
-      +'match case, whole words'}],
-    ['#rbn-tab-home',{tip:'The words: their font, size and colour, styles, '
-      +'lists and alignment'}],
-    ['#film-resize',{al:'Page column width',tip:'Drag to resize the page '
-      +'thumbnails (or use the arrow keys)'}],
+    ['#tx-link',{tip:'Link to a web page, heading or bookmark (Ctrl+K)'}],
+    ['#film-resize',{al:'Page column width'}],
     ['#deck-stage',{al:'Page'}],
     ['#hm-lay-tidy',{al:'Arrange what is on this page'}],
-    ['#et-media',{tip:'Add a video or audio clip from your computer'}],
-    ['#icon-strip .icon-tile',{swap:1}],
-    ['#tx-strip .fx-tile',{swap:1}]],
+    ['#mi-pic',{tip:'Save pages as pictures'}]],
     /* a notes page has no slides for Search to read */
-    notes:[['#rbn-search-in',{tip:'Search the commands (Alt+Q). Notes are '
-      +'found with Search notes, on Home'}]],
+    notes:[['#rbn-search-in',{tip:'Search for a button (Alt+Q)'}]],
     /* a board is one plane: its speaker notes are the board's */
     starboard:[['.rbn-deckwide>.rbn-lab',{w:'Whole starboard'}],
       ['#deck-stage',{al:'Starboard'}],
-      ['#rbn-tab-home',{tip:'The starting point, background, grid and star, '
-        +'copy and paste, and earlier versions'}],
       ['.rbn-decktype>.rbn-lab',{w:'Starboard text'}],
-      ['#imgpane-all',{w:'Full screen',tip:'Every picture and figure, full '
-        +'screen'}],
-      ['.np-tab[data-np="slide"]',{w:'Board',
-      tip:'What you want to say on this board'}],
-      ['.np-tab[data-np="time"]',{tip:'How long the board and the talk '
-        +'should take'}],
-      ['#hm-history',{tip:'Earlier versions of this starboard, to look at or '
-        +'restore'}],
-      ['#mi-pic',{tip:'PNG or SVG of the board'}],
-      ['#mi-pdffile',{tip:'A .pdf file made now, with no print window: the '
-        +'board is a picture in it'}],
-      ['#mi-video',{tip:'The board as a video file, with your narration as '
-        +'the sound'}],
-      ['#tx-link',{tip:'Link the words or object to a web page (Ctrl+K)'}],
-      ['#cb-themeto',{tip:'Give this code style to other code boxes too'}],
-      ['#mi-tocol',{tip:'A page of the board\u2019s figures and notes, linked '
-        +'to it'}],
-      ['#pr-talk,#pl-talk',{tip:'For the room you are in: bigger words, '
-        +'narration on or off'}],
+      ['#imgpane-all',{w:'Full screen',tip:'See every picture on the board'}],
+      ['.np-tab[data-np="slide"]',{w:'Board'}],
+      ['#mi-pic',{tip:'Save the board as a picture'}],
+      ['#mi-pdffile',{tip:'Save the board as a PDF'}],
+      ['#tx-link',{tip:'Link to a web page (Ctrl+K)'}],
+      ['#mi-tocol',{tip:'Put this board\u2019s figures on one page'}],
       ['#pr-start',{tip:'Show the board full screen (F5)'}],
-      ['#pr-presenter',{tip:'A second window with your notes and a clock'}],
-      ['#pr-timing',{tip:'How long the talk should take, and your rehearsal '
-        +'times'}],
-      ['#pr-trace',{tip:'Show the code trail under the board while '
-        +'presenting'}],
-      ['#pr-narrate',{tip:'Present, recording your voice'}],
-      ['#pr-video',{tip:'Save the talk as a video file, with its '
-        +'narration'}]]};
+      ['#pr-presenter',{tip:'See your notes and a clock'}]]};
   /* ---- A board's and a logbook's words, for the tips not listed above ----
      A board is one plane: whatever a shared control says of this slide,
      these slides or the presentation is said of the board. A logbook's
@@ -366,8 +309,7 @@
           kindSayWord(e,s[1].w);
         }
         var had=kindTipNow(e);
-        var tip=s[1].tip||(s[1].swap&&/\bslide\b/.test(had)
-          ?had.replace(/\bslide\b/g,'page'):'');
+        var tip=s[1].tip||'';
         if(tip){e.setAttribute('data-kt0',had);e.title=tip;}
         if(s[1].al){
           e.setAttribute('data-ka0',e.getAttribute('aria-label')||'');
@@ -520,9 +462,7 @@
     var fp=$('#find-pop'),ft=$('#find-m-text');
     if(fp) fp.setAttribute('data-kind',k||'deck');
     if(ft) ft.click();
-    /* (a kind with no side tabs has Home's Layers tile) */
-    if(typeof homeShowSync==='function') homeShowSync();
-    kindStrip(k==='starboard'||k==='notes');
+    syncPaneDock();             /* the panels this kind has (dockCan) */
     kindTabs();
     kindSays();
     if(typeof syncRibbonGroups==='function') syncRibbonGroups();
@@ -539,21 +479,6 @@
     else if(k==='starboard'){
       if(!quiet&&typeof sbAdopt==='function') sbAdopt();
       if(typeof sbStarSoon==='function') sbStarSoon();
-    }
-  }
-  /* the slide strip has nothing to show for a board: it has one page. A
-     logbook's strip is its Navigation pane's Pages (57h), shown by that
-     pane's own switch. The strip's own switch is left as it was for the
-     presentations you go back to. */
-  var kindStripHad=null;
-  function kindStrip(on){
-    if(on){
-      if(kindStripHad===null)
-        kindStripHad=deckEl.classList.contains('strip-off');
-      deckEl.classList.add('strip-off');
-    } else if(kindStripHad!==null){
-      deckEl.classList.toggle('strip-off',kindStripHad);
-      kindStripHad=null;
     }
   }
   /* ---- the New doors -------------------------------------------------- */
@@ -589,7 +514,7 @@
      which says it is for now. Returns what reads the choice made. */
   function nfWhere(host){
     var opts=saveWhereOpts(),lab=document.createElement('div');
-    lab.className='ask-lab nf-where-lab';lab.textContent='Keep it in';
+    lab.className='ask-lab nf-where-lab';lab.textContent='Keep in';
     host.appendChild(lab);
     var g=document.createElement('div');g.className='nf-where';
     g.setAttribute('role','radiogroup');
@@ -798,8 +723,8 @@
   /* ---- The group ----
      A group is the talk (or logbook, or board) it was made from, and the
      names in its `group`. The binder machinery (57d) already shows
-     separate documents side by side (sheet tabs, Left and Right, its tab
-     lit while a member is on screen), so a group is read as a binder
+     separate documents side by side (sheet tabs, its tab lit while a
+     member is on screen), so a group is read as a binder
      whose first member is the document itself (binderRec asks groupRec).
      It differs in where it is kept: on the document, not in a record of
      its own, so it has no name of its own to rename. */
@@ -815,7 +740,7 @@
     var members=[{deck:name}];
     g.forEach(function(d){if(d!==name) members.push({deck:d});});
     return {name:name,kind:'binder',slides:[],members:members,at:'',
-      play:'one',group:1};
+      group:1};
   }
   /* a change to a group: on the document on screen, or on one closed */
   function groupEdit(root,fn){
@@ -867,8 +792,8 @@
       binderCtx={name:root};
       shtWas='';
       if(typeof renderFilm==='function') renderFilm();
-      toast(added===1?'Added to the project: it has a tab of its own'
-        :added+' added to the project, each with a tab of its own',4000);
+      toast(added===1?'Added to the project'
+        :added+' files added to the project',4000);
     }
     return added;
   }
@@ -884,7 +809,7 @@
   function groupEditAsBinder(root,fn){
     var done=false;
     groupEdit(root,function(g){
-      var b={name:root,kind:'binder',slides:[],group:1,at:'',play:'one',
+      var b={name:root,kind:'binder',slides:[],group:1,at:'',
         members:[{deck:root}].concat(g.map(function(d){return {deck:d};}))};
       if(fn(b)===false) return false;
       g.length=0;
@@ -919,9 +844,9 @@
     h.textContent='Add to “'+root+'”';
     var p=document.createElement('p');p.className='grp-say';
     p.textContent=rk
-      ?'Presentations, logbooks and starboards open as tabs beside this one.'
-      :'Logbooks and starboards open as tabs beside this presentation. Add '
-        +'a presentation to make it part of this one.';
+      ?'Presentations, logbooks and starboards open as tabs beside this file.'
+      :'Logbooks and starboards open as tabs beside this presentation. Other '
+        +'presentations become part of this presentation.';
     var list=document.createElement('div');list.className='grp-list';
     var rows=groupCandidates(root);
     if(!rows.length){

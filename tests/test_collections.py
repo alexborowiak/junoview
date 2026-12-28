@@ -204,7 +204,7 @@ def test_the_feed_keeps_copies_and_links():
 
 def test_the_help_says_how():
     help_ = assets.load("html/help.html")
-    assert "<h3>Collections &mdash; cells from any notebook, with your " \
+    assert "<h3>Collections: cells from any notebook, with your " \
         "notes</h3>" in help_
     fmt = open("DECK-FORMAT.md", encoding="utf-8").read()
     assert '"collection" for a collection' in fmt
@@ -561,7 +561,7 @@ def test_the_canvas_doors():
 
 def test_the_help_says_how_the_canvas_works():
     help_ = assets.load("html/help.html")
-    sec = help_.split("<h3>Collections &mdash;")[1].split("<h3>")[0]
+    sec = help_.split("<h3>Collections:")[1].split("<h3>")[0]
     for words in ("<b>Feed</b> and <b>Canvas</b>", "<b>Fit all</b>",
                   "<b>Arrange</b>", "<b>Earlier</b>", "<kbd>Alt</kbd>",
                   "<kbd>Ctrl</kbd>+wheel"):
@@ -1694,8 +1694,8 @@ def test_a_relayout_lets_a_held_box_go_and_says_so():
     now = tools.split("function now(fn){")[1].split("var zg=")[0]
     assert now.index("var held=colLetGo(cv);") < now.index("fn(cv,held);")
     # (the shorter wording; see test_the_canvas_says_less.py)
-    assert "+' went back.');" in now
-    assert "'; the box you were '+held+' went back first'" in lift_fn(
+    assert "+' went back');" in now
+    assert "'. The box you were '+held+' went back first'" in lift_fn(
         js, "colArrange")
     wire = lift_fn(js, "colCanvasWire")
     let = wire.split("cv.letGo=function(){")[1].split("};")[0]
@@ -2299,7 +2299,8 @@ def test_the_pass_runs_whenever_the_canvas_settles():
                       "cv.rest", "cv.room", "cv.gw"):
         assert gone_name not in js, gone_name
     # and the help says the rule
-    help_ = " ".join(assets.load("html/help.html").split())
+    help_ = " ".join(assets.load("html/help.html").split()).replace(
+        "&rsquo;", "'")
     assert "Boxes never cover each other unless you put one there" in help_
     assert "they stay down until you press <b>Arrange</b>" in help_
     assert "Changing only a box's width never puts it on another" in help_
@@ -2312,7 +2313,7 @@ def test_the_pass_runs_whenever_the_canvas_settles():
         in help_
     assert "later, a box that grows above it moves it down like any other" \
         in help_
-    assert "the box stays where it is, and what it then reaches is moved" \
+    assert "The box stays where it is, and what it then reaches is moved" \
         in help_
 
 

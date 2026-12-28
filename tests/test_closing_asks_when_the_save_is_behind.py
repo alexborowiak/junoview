@@ -37,7 +37,7 @@ def test_the_tab_and_the_rail_both_ask(out):
     assert "    var w=deckUnsavedWhere();" in fn
     # the editor's own question, with verbs on its buttons
     assert ("      askYes({title:'Save \\u201c'+nm+'\\u201d before closing?',\n"
-            "        what:'It has changes not yet saved to '+w+'.'\n"
+            "        what:'There are changes not yet saved to '+w+'.'\n"
             # (and that nothing else holds it, when nothing does)
             "          +(fileHandles[pres.name]||savedByName(pres.name)?''\n"
             "            :' Closing without saving removes it from this "

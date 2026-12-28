@@ -111,7 +111,7 @@ def test_the_column_in_the_font_group(out):
     assert "if(id==='fmt-case-menu') return buildCaseRows;" in out
     assert "caseClearBoot();" in out
     # and on the mini toolbar
-    assert "['#fmt-clear','Clear','Clear the highlighted words" in out
+    assert "['#fmt-clear','Clear','Take the" in out
 
 
 def test_clear_goes_back_to_the_style(out):

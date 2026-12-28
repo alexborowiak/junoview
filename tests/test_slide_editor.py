@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import re
 
-from helpers_js import effects_js, run_json
+from helpers_js import effects_js, lift_fn, lift_var, run_json
 from junoview.notebook.presentations import as_presentations
 
 
@@ -397,7 +397,7 @@ def test_slides_have_their_own_background_and_border(out):
 
 
 def test_panes_dock_beside_the_page_and_are_draggable_and_remembered(out):
-    """Objects / Animations / Versions / Print check share one shell that
+    """Layers, Animation, Speaker notes and the rest share one shell that
     drags by its header, resizes by its native corner grip, and remembers
     where you put it (localStorage jv-panes), restored on the next open.
 
@@ -413,44 +413,44 @@ def test_panes_dock_beside_the_page_and_are_draggable_and_remembered(out):
     assert 'id="nbspane"' not in out
     assert 'id="dc-nbs-menu"' not in out
     assert "function wirePane(pane){" in out
-    assert "var PANE_KEY='jv-panes';" in out
+    assert "var PANE_KEY='jv-panes'" in out
     for pid in ("'selpane'", "'animpane'", "'preflight'"):
         assert pid in out
     assert ".selpane{resize:both;overflow:hidden;" in out
-    # docking: one width variable drives the pane and the stage's padding,
-    # so they can never disagree
-    # 272 because a row is a dot, a name, an eye, a lock and a build number,
-    # and at 232 the name gave way
-    assert ".deck{--pane-w:272px;}" in out
-    assert (".deck.pane-open .deck-stage{"
-            "padding-right:calc(var(--pane-w) + 40px);}") in out
+    # docking: one width drives a side's panel and the stage's padding on
+    # that side, so they can never disagree
+    assert ".deck.editing.pane-left-open .deck-stage{" in out
+    assert ".deck.editing.rail-right .deck-stage{padding-right:42px;}" in out
     assert "function syncPaneDock(){" in out
 
 
 def test_everyday_panes_have_a_real_side_dock(out):
-    """Edge tabs recover minimized or auto-hidden panes."""
+    """A tab beside each panel shows it and puts it away."""
     assert 'class="pane-tabs" id="pane-tabs"' in out
-    for pane in ("selpane", "notespane", "linkpane"):
-        assert f'data-pane="{pane}"' in out
-    assert 'data-pane-pop="selpane"' in out
-    assert 'data-pane-auto="notespane"' in out
-    assert 'data-pane-pop="linkpane"' in out
-    assert "function paneTabsBoot(){" in out
-    assert "paneTabsBoot();" in out
-    assert ".deck.pane-open .pane-tabs{right:var(--pane-w);}" in out
-    # watched, not trusted to the call sites: the panes are opened from
-    # several places and one forgetting to dock would put a pane back over
+    assert 'class="pane-tabs pane-tabs-left" id="pane-tabs-left"' in out
+    for pane in ("film", "filespane", "jnpane", "selpane", "notespane",
+                 "animpane", "linkpane", "citepane", "openpane"):
+        assert f'data-pane="{pane}"' in out, pane
+    # the row at a panel's head: apart from the page, and away to its tab
+    for pane in ("filespane", "jnpane", "selpane", "notespane", "animpane",
+                 "linkpane"):
+        assert f'data-pane-pop="{pane}"' in out, pane
+        assert f'data-dock-shut="{pane}"' in out, pane
+    assert "docksBoot();" in out
+    # the tabs stand at the panel's inner edge
+    assert (".deck.editing.pane-left-open .pane-tabs.pane-tabs-left"
+            "{left:var(--pane-left-w);}") in out
+    # watched, not trusted to the call sites: the panels are opened from
+    # several places, and one forgetting to dock would put a panel back over
     # the page
-    assert "attributeFilter:['hidden']" in out
+    assert ("ob.observe(p,{attributes:true,attributeFilter:['hidden']});"
+            in lift_fn(out, "docksBoot"))
     # Moved and resized are different states. The ResizeObserver fires the
-    # moment a pane is first shown, so treating them alike would record an
-    # x/y for every pane, mark it "moved" on the next load and stop it ever
+    # moment a panel is first shown, so treating them alike would record an
+    # x/y for every panel, mark it "moved" on the next load and stop it ever
     # docking again. Only a drag sets `moved`.
     assert "paneSave(id,{moved:1,x:pane.offsetLeft,y:pane.offsetTop," in out
     assert "if(box.moved){" in out
-    # and the strip reserved is the width the pane actually has, since it
-    # is resizable
-    assert "Math.round(docked.offsetWidth||232)+'px'," in out
 
 
 def test_linked_copies_are_a_persistent_side_pane_not_ribbon_tiles(out):
@@ -519,12 +519,13 @@ def test_the_notebook_block_is_gone_from_above_the_thumbnails(out):
     assert "          if(tb){toast('Open a notebook to pick a figure from');" in out
     # the lock trio kept its words and its app-only treatment, one per
     # row in the Update menu -- which is a LIST, not .sh-menu's grid
-    for label in ("Lock all figures", "Unlock all", "Load locked versions"):
+    for label in ("Lock all figures", "Unlock all figures",
+                  "Load locked versions"):
         assert label in out
     assert '<div class="sh-menu upd-menu" id="hm-upd-menu" hidden></div>' in out
-    assert ".sh-menu.upd-menu{display:block;width:250px;padding:5px;}" in out
+    assert ".sh-menu.upd-menu{display:block;width:max-content;" in out
     assert (".upd-menu .dbtn{display:flex;width:100%;text-align:left;\n"
-            "  white-space:normal;margin-top:3px;}") in out
+            "  white-space:normal;}") in out
 
 
 def test_browser_saves_offer_a_way_out(out):
@@ -1045,20 +1046,20 @@ def test_paste_here_is_reachable_from_where_you_clicked(out):
     is clicked the pointer is over the menu, not the page.
     """
     assert "function openCanvasMenu(layer,s,ev,dry){" in out
-    assert "var at=pctPoint(layer,ev);" in out
+    assert "?{x:50,y:50}:pctPoint(layer,ev);" in lift_fn(out, "cmAt")
     assert "row('Paste here','Ctrl+Alt+V',function(){pasteBuf('here',at);}," in out
     assert "openCanvasMenu(layer,s,ev);" in out
     assert "function repeatSelection(scope){" in out
     assert "row('All other slides'" in out
     assert "row('Every slide in this section'" in out
-    assert "row('A slide range'" in out
+    assert "row('Some slides\\u2026'" in out
     assert "function promoteStyleFromBox(a,restamp,quiet){" in out
     assert "row('Use this look for new boxes'" in out
     # the one Apply dialog has one name everywhere, naming the type
     # ("Make every Caption box match this")
-    assert "row('Make every '+typeLabel(typeKeyOf(fa),false,fa)" in out
+    assert "row('Make every '+typeLabel(typeKeyOf(a),false,a)" in out
     assert "Apply this look to other objects" not in out
-    assert "row('New style based on '+styleDef(fa.style).label" in out
+    assert "row('New style based on '+name" in out
     # a right-click picks but never drags; otherwise the menu would open on
     # top of a move gesture this handler had already started
     assert ('if(ev.button===2\n           '
@@ -1151,9 +1152,7 @@ def test_copying_one_group_member_pastes_one_independent_object(out):
     assert "var old=gk.slice(1),m=sourceMeta&&sourceMeta[old];" in out
     assert "s.grpmeta[gmap[gk]]=m2;" in out
     assert "&&idxs.indexOf(j)<0;})) delete a.grp;" in out
-    pane_dup = out[out.index("function dupAnnots(idxs){"):
-                   out.index("/* ---- panes can be dragged by the header and resized by"
-                             " the corner;")]
+    pane_dup = lift_fn(out, "dupAnnots")
     assert "cloneAnnots(mkWith(s,idxs),2,2)" in pane_dup
     assert "nextGrp(" not in pane_dup
 
@@ -1258,14 +1257,16 @@ def test_the_lock_is_set_in_words_as_well_as_by_icon(out):
     selection is in more than one.
     """
     assert "function setLockSel(mode){" in out
-    assert "var lmNow=lms.every(function(x){return x===lms[0];})" in out
-    assert "if(lmNow===o[0]) b.classList.add('on');" in out
+    rows = lift_fn(out, "cmArrangeRows")
+    assert "now=ms.every(function(x){return x===ms[0];})?ms[0]:null;" in rows
+    assert "o[2],o[3]),now===o[0]);" in rows
     # the pane button: three states, and a tooltip naming the state it is
     # in as well as what the click does next
     assert "function cycleLock(i){" in out
     assert "if(m==='') a2.lock='pos';" in out
     assert "lk.innerHTML=bic(lm==='pos'?'pin':'lock');" in out
-    assert "'Fully locked. Click to unlock';" in out
+    assert ("lk.title=lm===''?'Lock the position'\n"
+            "        :lm==='pos'?'Lock completely':'Unlock the object';") in out
     # the middle state reads as a different thing, not a dimmer full lock
     assert ".sp-act.on.half{color:var(--amber);}" in out
 
@@ -1315,9 +1316,8 @@ def test_select_by_counts_what_it_will_actually_take(out):
 
 
 def test_select_by_has_two_doors_and_neither_costs_ribbon_width(out):
-    """The canvas menu lists the rows inline: it is already a menu, and
-    burying them a level deeper would cost a click for nothing. The Arrange
-    menu has one row that opens the same list: that menu is shown for every
+    """The right-click menu lists the rows, each saying how many it takes.
+    The Match menu has one row that opens the same list: that menu is shown for every
     kind of item, and the ribbon has no width for a button of its own. That
     row is Match's, with every other "everything like this one" verb, and
     Arrange only lines things up.
@@ -1325,20 +1325,17 @@ def test_select_by_has_two_doors_and_neither_costs_ribbon_width(out):
     assert "function openSelectByMenu(anchor,ev){" in out
     assert "['s:by','Select all like this']]" not in out
     # named for what it selects, and where
-    assert "row('Select objects like this on this slide','Select objects " \
-        "of the same kind, style or colour'," in out
+    assert "row('Select objects like this on this slide','Choose by kind, " \
+        "style or colour'," in out
     assert "'objects',function(){openSelectByMenu(btn);});" in out
-    assert ("?'select on the board':isLogbook()?'select on this page'\n"
-            "            :'select on this slide');") in out
-    # a long menu scrolls vertically and never horizontally; it is three
-    # word columns at about the same width
-    assert (".canvas-menu{display:grid;grid-template-columns:repeat(3,"
-            "minmax(0,1fr));" in out)
-    assert "overflow-y:auto;overflow-x:hidden;}" in out
+    assert ("String(r.n),function(){selectBy(r.key,r.val);}"
+            in lift_fn(out, "cmMoreRows"))
+    # a long menu scrolls, and is as wide as its longest row
+    assert ".sh-menu.cm-list,.cm-fly{box-sizing:border-box;" \
+        "width:max-content;" in out
     for label in ("Bring to front", "Bring forward", "Send backward",
                   "Send to back"):
         assert f"row('{label}'" in out
-    assert "'2 objects':1,'arrange':1,'link':1" in out
     assert "function arrangeMenuSync(){" in out
     assert "var hide=many&&(n<(three?3:2));" in out
     assert "if(b.hidden!==hide) b.hidden=hide;" in out
@@ -1535,8 +1532,8 @@ def test_a_slide_wide_object_is_not_part_of_every_row(out):
     # armed and reported through the existing match bar, not a new one
     assert "if(dir==='layout'&&idxs.length<2){" in out
     # named for what it does, on Match and Arrange
-    assert "row('Arrange these like a group you click','Then click a " \
-        "group to copy its positions and spacing'" in out
+    assert ("row('Arrange these like a group you click','Copy the spacing of "
+            "another group','group',") in out
 
 
 def test_tidy_up_reports_before_it_rearranges(out):
@@ -1563,10 +1560,8 @@ def test_tidy_up_reports_before_it_rearranges(out):
     # every fix is attached to its own row's button
     assert "act.addEventListener('click',function(){\n      var n=f.fix()" \
         in out
-    # it joins the panes that share the corner and the remembered geometry;
-    # every pane is wired from PANE_IDS, the one list
-    assert ("  PANE_IDS.forEach(function(id){"
-            "wirePane(document.getElementById(id));});") in out
+    # it is one of the panels that share the side of the page
+    assert "'tidypane'" in lift_var(out, "PANE_IDS")
 
 
 def test_the_tidy_tolerances_are_named_and_argued(out):
@@ -1673,7 +1668,8 @@ def test_object_inspectors_follow_the_live_selection(out):
     selection. Closed panes keep the potentially expensive work
     demand-driven.
     """
-    assert 'id="objhist-rerun"' in out
+    # (so it has no button to refresh it)
+    assert 'id="objhist-rerun"' not in out
     assert "syncInspectorPanes(true);" in out
     assert "function syncInspectorPanes(force){" in out
     assert "if(histOpen&&a) ensureOids(s);" in out
@@ -1940,8 +1936,7 @@ def test_shared_colours_have_a_permanent_home_door(out):
     tokens = out[out.index('id="dsg-tokens"'):]
     tokens = tokens[:tokens.index("</button>")]
     assert '<svg class="bic"' in tokens and "Theme colours" in tokens
-    # the tooltip names the five colours the rows are
-    assert "page, words, headings, boxes, lines" in tokens
+    assert "Change the colours of the whole presentation" in tokens
     assert "var b=$('#dsg-tokens');" in out
     assert "openTokenPicker(this);" in out
     assert "['k:tokens','This deck" not in out
@@ -2402,9 +2397,8 @@ def test_a_frame_can_say_where_it_came_from(out):
     # and the trace door is the existing one, not a second drawing
     assert "if(window.SemTrace&&pr[0]) window.SemTrace.open(pr[0],pr[1]);" \
         in out
-    # every pane is wired from PANE_IDS, the one list
-    assert ("  PANE_IDS.forEach(function(id){"
-            "wirePane(document.getElementById(id));});") in out
+    # every panel is wired from PANE_IDS, the one list
+    assert "PANE_IDS.concat(['filespane','openpane']).forEach(" in out
 
 
 def test_staleness_is_answered_honestly_or_not_at_all(out):
@@ -2621,8 +2615,8 @@ def test_a_fully_locked_object_cannot_be_deleted(out):
     assert "return !lockedAll((s.annots||[])[i]);});" in out
     assert "var held=idxs.length-kept.length;" in out
     # refusing silently would read as "Delete is broken"
-    assert "toast(held===1?'That item is fully locked" in out
-    assert "if(held) toast(held+' fully locked item'" in out
+    assert "toast(held===1?'That object is locked" in out
+    assert "if(held) toast(held+' locked object'" in out
     # and it is the KEPT list that gets spliced, not the original
     assert "kept.sort(function(x,y){return y-x;}).forEach(function(i){" in out
 
@@ -2652,29 +2646,25 @@ def test_the_furniture_prompts_name_every_token_they_accept(out):
     assert out.count(",FURN_HELP);") == 2
     # ...and the ribbon tooltips, which are the other place you read before
     # clicking. The two tooltips word them alike, and name the date.
-    assert out.count("{sn}/{sN} within the section,") == 2
-    assert out.count("{name}, {date}, {n}/{N} page of total,") == 2
+    assert out.count("You can use {name}, {date}, {n}, {N}, {sn}, {sN} and "
+                     "{sec}") == 2
 
 
 def test_the_figure_reference_list_can_actually_appear(out):
-    """The list is built from figures that already have a `cap`, and `cap`
-    is minted by figNumbers(), so figNumbers must run before the guard, not
-    inside `if(figs.length)`. Otherwise, on a deck where nothing has been
-    tied or numbered, no figure has a cap, the list is empty, the guard
-    fails, figNumbers never runs, and the section can never appear.
+    """The row is there when anything in the project is numbered. The
+    project's index answers that: it reads every file and mints nothing, and
+    only what has a number counts. A figure whose number is minted by
+    figNumbers() after the row is asked for could never bring it up.
+
+    One row then opens Insert reference, which lists every figure and table
+    of the project, not the first eight.
     """
-    menu = out[out.index("function openCanvasMenu(layer,s,ev,dry){"):]
-    menu = menu[:menu.index("function deleteSel(){")]
-    # the project's index answers whether anything is numbered (it reads
-    # every file and mints nothing), and only a figure with a number counts.
-    # One row then opens Insert reference, which lists every figure and
-    # table of the project, not the first eight
-    assert "var anyFig=refIndex().list.some(function(t){" in menu
+    rows = lift_fn(out, "cmCaptionRows")
+    assert "refIndex().list.some(function(t){" in rows
     # and a listing (a code box with a numbered caption)
     assert ("return (t.kind==='figure'||t.kind==='table'||t.kind==='listing')"
-            "&&t.n;});") in menu
-    assert "figs.slice(0,8).forEach" not in menu
-    assert "refDlgOpen(null,{only:'figtab',idx:capSel[0]});" in menu
+            "&&t.n;})") in rows
+    assert "refDlgOpen(null,{only:'figtab',idx:k});" in rows
     assert ".menu-scroll{max-height:210px;overflow-y:auto;" in out
 
 
@@ -2695,7 +2685,7 @@ def test_a_caption_is_something_you_add_not_only_something_you_tie(out):
     assert "tieCaption(i,ci);" in out
     # a door on the canvas and one on the ribbon, and the ribbon one is
     # the same button in two states -- the #fmt-revert pattern
-    assert "row('Add a caption','',function(){addCaption(capSel[0]);}," in out
+    assert "c.row('Add a caption','',function(){addCaption(k);}," in out
     assert 'id="fmt-caption"' in out
     # the second state removes the caption; untying is the right-click
     # menu's
@@ -2716,20 +2706,19 @@ def test_deleting_a_figure_unties_its_caption(out):
     # nothing left to say and would render where a number had been
     assert "fmapDel=fmapDel||figNumbers();" in out
     assert r"c.text=String(c.text||'').replace(/\{fig\}/g,nDel);" in out
-    assert "+' detached. The text is still there');" in out
+    assert "else if(untied) toast(untied+' caption'" in out
 
 
 def test_the_caption_rows_carry_icons_like_their_neighbours(out):
     """Every caption row carries an icon, like its neighbours in the menu.
     """
-    assert "'It moves and resizes with the figure','link');" in out
-    assert "+'when slides move',\n" \
-        "            'numbers');" in out
-    assert "            null,'unlink');" in out
-    # one row for every figure of the project (its words name the figure or
-    # table)
-    assert "+'caption; the reference keeps up as the figure or table moves',\n" \
-        "              'locate');" in out
+    rows = lift_fn(out, "cmCaptionRows")
+    for say in ("'The words then move with the figure','link');",
+                "'A numbered line of words underneath','caption');",
+                "null,'unlink');",
+                # one row for every figure of the project
+                "kept up to date',\n        'locate');"):
+        assert say in rows, say
 
 
 def test_inserting_a_figure_token_keeps_the_rich_runs(out):
@@ -2797,7 +2786,7 @@ def test_the_consistency_check_says_what_it_is_opened_for(out):
     assert "<span>Fix mismatched text</span></button>" not in out
     # the pane and the overview wear the button's name
     assert '<span class="img-ov-t">Check consistency</span>' in out
-    assert "Find things that should match but are formatted" in out
+    assert "Find things that should match but do not" in out
     # The count includes figures, while the list suppresses cards that
     # merely say something already matches...
     assert "var figs=figBoxes().length,fl=figLint().length;" in out
@@ -2985,8 +2974,7 @@ def test_pasted_prose_becomes_a_text_box(out):
     assert "e.preventDefault();pasteTextBox(mk,true,hk);" in out
     # the source spells the dash as a backslash-u escape, like its
     # siblings, so the pin must too (a raw string keeps it literal)
-    assert (r"toast((at?'Text dropped':'Text pasted')+' \u2014 Ctrl+Z "
-            r"undoes it');") in out
+    assert ("toast(at?'Text dropped':'Text pasted');") in out
 
 
 def test_words_dropped_on_any_page_go_in(out):
@@ -3118,13 +3106,10 @@ def test_the_order_badges_are_gated_like_the_build_bubbles():
 def test_reading_order_has_a_door_where_you_would_look(out):
     """The canvas right-click (order is a slide property, offered with
     or without a selection) and the Timeline pane (builds follow it)."""
-    # named for what the panel is: the order on this slide
-    ellipsis = "'Order on this slide',''"   # no "..."
-    # (the pane has no copy of its own; the canvas menu keeps the button,
-    # and the double-click quick menu has one too; a board's says "the
-    # board")
-    assert out.count(ellipsis) == 2, out.count(ellipsis)
-    assert "menuHead(m,bOne?'board':'slide');" in out
+    # named for what the panel is: the order on this slide, or on a board
+    own = lift_fn(out, "cmPageOwn")
+    assert "row(board?'Order on the board':'Order on this slide',''," in own
+    assert "{fly:'This slide',ic:'thumbrail',of:['slide','play']}" in out
 
 
 def test_rord_is_schema_and_survives_the_python_rebuild():
@@ -3212,9 +3197,8 @@ def test_the_slide_column_and_the_ribbon_can_auto_hide(out):
     assert ".deck.editing.rbn-auto.rbn-peek:not(.rbn-fold)>.edit-tools" in out
     assert "if(ribbonFolded()) return;" in out
     # both remembered, in the deck's own SCOPE-keyed convention
-    assert "FILMAUTOKEY" in out and "RBNAUTOKEY" in out
+    assert "RBNAUTOKEY" in out and "var DOCK_KEY=" in out
     # words plus icon, and the state is aria-pressed -- never a bare glyph
-    assert "Auto-hide this column" in out
     assert 'id="rbn-auto"' in out
     assert "Auto-hide</button>" in out or "Auto-hide<" in out
 
@@ -3373,20 +3357,21 @@ def test_the_flip_book_tie_has_a_door_from_the_thing_being_tied(out):
     backwards from the way anyone thinks about it (select the book, open its
     pane, and only then select your text).
     """
-    assert "menuHead(m,'shows with');" in out
-    # offered only when there is something to tie and a book to tie it to.
-    # The sweep also collects stepping charts in the same pass, so this reads
-    # the collection, not the shape of one line of it.
-    sweep = "if(x.k==='flip'&&flipFrames(x).length)"
-    assert sweep + "{tieBooks.push(xi);return;}" in out
-    assert "if(tieBooks.length&&tieMine.length" in out
+    ties = lift_fn(out, "cmTieRows")
+    # offered only when there is something to tie and a book, or a chart
+    # that steps, to tie it to
+    assert "if(x.k==='flip'&&flipFrames(x).length) books.push(i);" in ties
+    assert ("if(!mine.length||!(books.length||charts.length)) return;"
+            in ties)
     # a flip book is not linked to itself
-    assert "var x=(tieS.annots||[])[i];return x&&x.k!=='flip';});" in out
+    assert "return c.an[i]&&c.an[i].k!=='flip';});" in ties
     # the row reflects the tie that already exists rather than lying
-    assert "var tied=one&&one.fb===bk.fid&&one.fbf!=null;" in out
+    assert "tied=one&&one.fb===bk.fid&&one.fbf!=null;" in ties
     # and it opens the existing control without disturbing the selection,
     # which is the whole reason one click is enough
-    assert "row(lab,'',function(){showFlipPane(true,bi);}," in out
+    assert "function(){showFlipPane(true,bi);}," in ties
+    # for a picture, a shape or some words, one object or several
+    assert out.count("of:['moves','ties','swap']}") == 2
 
 
 def test_the_three_tie_modes_keep_their_words(out):
@@ -3436,28 +3421,13 @@ def test_removing_animations_says_what_is_left(out):
     assert "var left=slideStops(s);" in out
     # Remove all takes exits and movements too, and says so
     assert "'Nothing here is animated. The slide still takes '" in out
-    assert "        if(animOut(a)!=null){animStays(a);nx++;}" in out
-    assert "        if(a.motion){delete a.motion;delete a.mo;nm++;}" in out
-    assert "' left, stepping the flip book')" in out
-    # the claim survives only as the else-branch of the ternary, so it
-    # is said only when nothing is in fact left. Asserted as the CODE
-    # form rather than as a count: the comment above it quotes the old
-    # unconditional sentence, and a test that forbids its own
-    # explanation teaches people to delete the explanation.
+    assert "        if(animOut(a)!=null){animStays(a);gone++;}" in out
+    assert "        if(a.motion){delete a.motion;delete a.mo;gone++;}" in out
+    assert ":' for its flip book'):''),left?6000:undefined);" in out
+    # and the count of the clicks still there is said with it
     i = out.index("var clr=$('#anim-clear');")
     body = out[i:i + 3000]
-    assert "(left?(' \u2014 '+left+' click'+(left===1?'':'s')" in body
-    assert ":' \u2014 everything is on the slide from the start'));" \
-        in body
-
-
-def test_the_shows_with_section_is_not_folded_away(out):
-    """The "shows with" section stays in sight on a picture or a shape: a
-    foldable section would put the button behind another button. A text
-    box's menu leads with the everyday rows and folds it with the pages.
-    """
-    assert "'chart':1,'shows with':1,'repeat on slides':1," in out
-    assert "'shows with':1,'default style':1};" in out
+    assert "(left?'. '+left+' click'+(left===1?' is':'s are')+' left'" in body
 
 
 def test_the_build_list_shows_every_stop_not_only_the_builds(out):
@@ -3679,7 +3649,7 @@ def test_the_sequencing_bar_is_named_and_shows_its_keys(out):
     # chooser
     assert 'class="rbn-grp rbn-seq"' not in out
     assert "  function cfgSeq(host){" in out
-    assert "    cfgHead(host,'quick animate \\u2014 click things in order');" \
+    assert "    cfgHead(host,'quick animate');" \
         in out
     # the chooser, its keys, and the state it drives
     seq = run_json(effects_js() + "console.log(JSON.stringify(SEQ_FX));")
@@ -3896,10 +3866,10 @@ def test_replacing_one_object_with_another_is_one_verb(out):
     than leaving people to set an entrance on one, an exit on the other, and
     check the numbers match.
     """
-    assert "menuHead(m,'one replaces the other');" in out
+    assert "c.row('Replace '+nm(gone)+' with '+nm(comes)," in out
     assert "animOutPut(gone,comes.anim.order||0);" in out
     # re-running it must not push the swap one click further every time
-    assert "comes.anim.order=nextAnimOrder(s5);" in out
+    assert "comes.anim.order=nextAnimOrder(s);" in out
 
 def test_pairing_words_to_figures_is_one_command(out):
     """Five findings, five plots, one sentence each, in order, is the
@@ -3919,7 +3889,7 @@ def test_pairing_words_to_figures_is_one_command(out):
     assert "delete a.tie; delete a.fb; delete a.fbf; delete a.fbm;" in out
     # never silently truncated: three sentences against five figures is
     # a real thing to do, and the toast has to say what was left over
-    assert "left over with nothing to sit beside" in out
+    assert "had nothing to pair with" in out
     # both readings offered rather than chosen for you
     assert "'one at a time'," in out
     assert "'building up'," in out
@@ -3929,4 +3899,4 @@ def test_a_series_is_its_own_plural(out):
     """The menu reads "Pair 2 up with the 2 series", not "2 seriess": a
     series is its own plural.
     """
-    assert "?('figure'+(w.slots.length===1?'':'s')):'series';" in out
+    assert "what=flip?'figure'+(k===1?'':'s'):'series';" in out

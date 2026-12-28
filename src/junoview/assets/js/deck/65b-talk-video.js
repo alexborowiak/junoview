@@ -130,6 +130,21 @@
     });
   }
   /* ---- the recording -------------------------------------------------- */
+  /* A sound that says it is running may not have begun: its clock can stand
+     still for seconds after. The recorder counts the pictures from the first
+     picture and the sound from the first sound, so one started in that wait
+     has every slide late by it. Resolves true once the clock has moved a
+     fifth of a second, false if it has not in ten seconds or on Cancel. */
+  function tvSounding(ac,run){
+    var from=ac.currentTime,asked=performance.now();
+    return new Promise(function(res){
+      var t=setInterval(function(){
+        var on=ac.currentTime-from>=0.2;
+        if(!on&&!run.stop&&performance.now()-asked<10000) return;
+        clearInterval(t);res(on&&!run.stop);
+      },20);
+    });
+  }
   /* The canvas is painted on every tick, not only when the picture
      changes: a canvas's stream sends a frame when it is drawn, and a
      slide held for a minute must still be a minute of frames. The voices
@@ -220,8 +235,7 @@
       /* the clock starts when the recorder does: the first a page makes can
          take a second to begin */
       mr.onstart=function(){
-        on=true;
-        began=ac.currentTime;t0=began+0.05;
+        on=true;t0=ac.currentTime+0.05;
         plan.forEach(function(p){
           if(!p.voice) return;
           var s=ac.createBufferSource();
@@ -234,10 +248,15 @@
         at=0;paint(bb[0]);
         return spWithin(ac.resume?ac.resume():null,3000);
       }).then(function(){
+        return ac.state==='running'&&tvSounding(ac,run);
+      }).then(function(on){
         if(run.stop){shut();res(null);return;}
         /* a clock that does not run would record for ever */
-        if(ac.state!=='running') throw new Error('the browser held the sound '
+        if(!on) throw new Error('the browser held the sound '
           +'back. Press Save video again');
+        /* the file's length is counted from here: what the recorder takes
+           before it says it has begun is in the file too */
+        began=ac.currentTime;
         mr.start(1000);
         asked=performance.now();
         wait=setInterval(waiting,1000/TV_FPS);

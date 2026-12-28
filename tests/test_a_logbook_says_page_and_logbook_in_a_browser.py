@@ -23,9 +23,10 @@ pytestmark = pytest.mark.skipif(
     os.environ.get("JUNOVIEW_BROWSER_TESTS") != "1",
     reason="set JUNOVIEW_BROWSER_TESTS=1 for real-browser checks")
 
+# a control's words, and its tip as it is shown on this kind of file
 SAYS = """() => {const t=s=>{const e=document.querySelector(s);
   return [e.textContent.trim().replace(/\\s+/g,' '),
-          e.title.replace(/\\s+/g,' ')];};
+          SemApp.deckTip(e.title,e).replace(/\\s+/g,' ')];};
   return {colours:t('#dsg-tokens'),group:t('.rbn-deckwide>.rbn-lab')[0],
     tight:t('[data-tidy="tight"]')[1],history:t('#hm-history')[1],
     comments:t('#comments-btn')[1],search:t('#rbn-search-in')[1],
@@ -56,19 +57,16 @@ def test_a_logbooks_words_and_a_presentations_back_again(page):
     pg.keyboard.type("Words.", delay=0)
     time.sleep(0.5)
     got = pg.evaluate(SAYS)
-    assert got["colours"][0] == "Logbook colours"
-    assert "every page" in got["colours"][1] and "slide" not in got["colours"][1]
+    assert got["colours"] == ["Logbook colours",
+                              "Change the colours of the whole logbook"]
     assert got["group"] == "Whole logbook"
-    assert got["tight"] == "Close up the gaps between what is on this page"
-    assert "this logbook" in got["history"] and "one page" in got["history"]
-    assert "this page" in got["comments"] and "talk" not in got["comments"]
-    # the tips and names written as the editor runs, too
-    assert "the logbook" in got["search"] and "slide" not in got["search"]
-    assert "slide" not in got["home"] and "styles" in got["home"]
+    for tip in ("tight", "history", "comments", "search", "home"):
+        assert "slide" not in got[tip] and "presentation" not in got[tip], got
     assert got["stage"] == "Page"
     # a file of one run is its tab along the top: no second tab below
     assert got["sheet"] is None
-    assert "this logbook" in got["swatch"] and "deck" not in got["swatch"]
+    # ...nor in what is written as the editor runs
+    assert got["swatch"].endswith(", from this logbook’s colours")
     # Search lists a logbook's commands, and none a logbook has no use for
     assert any(r.startswith("Code block") for r in _found(pg, "code block"))
     assert not [r for r in _found(pg, "animation") if "Add animation" in r]
@@ -84,13 +82,11 @@ def test_a_logbooks_words_and_a_presentations_back_again(page):
     time.sleep(0.5)
     assert pg.evaluate("SemApp.deckPres().kind||''") == ""
     got = pg.evaluate(SAYS)
-    assert got["colours"][0] == "Theme colours"
+    assert got["colours"] == ["Theme colours",
+                              "Change the colours of the whole presentation"]
     assert got["group"] == "Whole presentation"
-    assert got["tight"] == "Close up the gaps between what is on this slide"
-    assert "this presentation" in got["history"]
-    assert "this file" in got["search"] and "slides" in got["home"]
     assert got["stage"] == "Slide" and got["sheet"] is None
-    assert "this deck" in got["swatch"]
+    assert got["swatch"].endswith(", from this presentation’s colours")
     # ...and none of a logbook's own furniture
     assert pg.evaluate("document.getElementById('sht-words').hidden")
     assert not pg.evaluate("document.querySelector("
@@ -100,8 +96,8 @@ def test_a_logbooks_words_and_a_presentations_back_again(page):
     assert not [r for r in _found(pg, "heading") if "Home › Styles" in r]
     assert not [r for r in _found(pg, "page") if "Layout › Page" in r]
     assert _found(pg, "indent")[0].startswith("Indent")
-    # a notes page: Search finds commands only, and says so; then a
-    # logbook again says the logbook's words, not the notes page's
+    # a notes page: Search finds buttons only, and its tip says no more;
+    # then a logbook again has the words it had
     pg.evaluate("document.getElementById('pr-newnotes').click()")
     time.sleep(2)
     pg.keyboard.press("Enter")       # the question a new file asks: Create
@@ -109,9 +105,9 @@ def test_a_logbooks_words_and_a_presentations_back_again(page):
     pg.keyboard.press("Escape")
     time.sleep(0.4)
     assert pg.evaluate("SemApp.deckPres().kind") == "notes"
-    assert "Notes are found with Search notes" in pg.evaluate(SAYS)["search"]
+    assert pg.evaluate(SAYS)["search"] == "Search for a button (Alt+Q)"
     _new_logbook(pg)
-    assert "the logbook" in pg.evaluate(SAYS)["search"]
+    assert "words in this file" in pg.evaluate(SAYS)["search"]
 
 
 def test_numbered_headings_are_listed_with_their_numbers(page):

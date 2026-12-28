@@ -37,13 +37,13 @@
  },
  {
   "img": "step-4.webp",
-  "caption": "Click Home › Update › Every figure and picture to compare",
-  "alt": "The slide made from the notebook, the chart still ending in 2019, with the Update menu open at Every figure and picture.",
+  "caption": "Click Home › Update › Update every figure and picture",
+  "alt": "The slide made from the notebook, the chart still ending in 2019, with the Update menu open at Update every figure and picture.",
   "ring": [
-   1120,
-   153,
-   328,
-   51
+   1140,
+   115,
+   303,
+   46
   ],
   "zoom": null
  },
@@ -53,7 +53,7 @@
   "alt": "The Review figure update box: the figure saved in the presentation on the left, the notebook's new figure on the right.",
   "ring": [
    1336,
-   36,
+   35,
    188,
    51
   ],
@@ -64,10 +64,10 @@
   "caption": "The figure on the slide now runs to 2024 as well",
   "alt": "The same slide, the chart on the slide now running to 2024 with the trend line.",
   "ring": [
-   919,
-   368,
-   535,
-   301
+   956,
+   370,
+   522,
+   293
   ],
   "zoom": null
  }

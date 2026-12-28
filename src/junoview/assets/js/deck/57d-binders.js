@@ -12,18 +12,17 @@
      opens one member: the binder's tab is lit, the sheet tabs are its
      members, and the strip heads the member on screen and lists the
      others as headings that the fold rule opens and closes (an open one
-     shows its slides as pictures; a click on one shows that slide). Left
-     and Right go between members. Presenting shows one member or, with
-     play set, runs on into the next, and a show remembers where it left
-     each one. Download binder writes one .junoview.html holding the
+     shows its slides as pictures; a click on one shows that slide).
+     Presenting shows one member, and the arrow keys stop at its ends:
+     only a show of the project itself (folderPlay in 57v-folders.js) goes
+     on into another. Download binder writes one .junoview.html holding the
      binder and a copy of every member, which opens as a binder again. */
   var binderCtx=null;        /* {name} while one of its members is shown */
   var binderOpenMem={};      /* binder -> {deck: open in the strip} */
   function isBinderPres(p){return !!(p&&p.kind==='binder');}
   function binderNorm(p){
     var b={name:String((p&&p.name)||'binder'),kind:'binder',slides:[],
-      members:[],at:(p&&typeof p.at==='string')?p.at:'',
-      play:(p&&p.play==='through')?'through':'one'};
+      members:[],at:(p&&typeof p.at==='string')?p.at:''};
     var seen={};
     ((p&&Array.isArray(p.members))?p.members:[]).forEach(function(m){
       var d=(m&&typeof m.deck==='string')?m.deck:'';
@@ -140,7 +139,7 @@
       if(!isBinderPres(d)) return false;
       var b=binderNorm(d);
       if(fn(b)===false) return false;
-      d.members=b.members;d.at=b.at;d.play=b.play;
+      d.members=b.members;d.at=b.at;
       if(b.one) d.one=1;
       if(b.gone&&b.gone.length) d.gone=b.gone; else delete d.gone;
       if(b.shows&&b.shows.length) d.shows=b.shows; else delete d.shows;
@@ -517,45 +516,6 @@
     /* its zoom and place as they were left this visit */
     if(!same&&typeof deckViewPut==='function') deckViewPut(deck);
   }
-  /* the member before or after the one on screen, in the editor or the
-     show (with a show's memory of where it left each) */
-  function binderStep(dir,atEnd){
-    var nm=binderOn();
-    if(!nm) return false;
-    var b=binderRec(nm);
-    var tabs=binderTabs(b,pres.name,binderMemberHere)
-      .filter(function(t){return !t.missing
-        &&!(typeof folderIsOne==='function'&&folderIsOne(t.deck))
-        /* a notes page is not part of a show */
-        &&!(mode==='view'&&(presFacts(t.deck)||{}).kind==='notes');});
-    var t=partRunStep(tabs,dir);
-    if(!t) return false;
-    if(mode==='view'){
-      partShowAt['m:'+pres.name]=cur;
-      var mem=partShowAt[t.key];
-      /* played straight through: the next one from its start, the one
-         before from its end */
-      var at=(typeof mem==='number')?mem:atEnd?Infinity:0;
-      binderShow(t.deck,at===Infinity?((loadDraft(t.deck)||savedByName(t.deck)
-        ||{slides:[]}).slides.length-1):at);
-    } else binderShow(t.deck);
-    return true;
-  }
-  /* advance() at a member's last slide, backStep() at its first: a
-     binder set to play straight through runs on into the next member */
-  function binderPlayOn(dir){
-    /* Present all, or a custom show of the folder's, goes first: Present
-       all continues into files kept in folders in it */
-    if(mode==='view'&&typeof folderPlayOn==='function'){
-      var fr=folderPlayOn(dir);
-      if(fr!==null) return fr;
-    }
-    var nm=binderOn();
-    if(!nm||mode!=='view') return false;
-    var b=binderRec(nm);
-    if(!b||b.play!=='through') return false;
-    return binderStep(dir,dir<0);
-  }
   /* ---- adding, copying, moving, removing ----------------------------- */
   /* the presentations a binder can take: decks, not views, collections or
      binders, and not one it holds already */
@@ -619,7 +579,8 @@
     ov.className='deck-overview bnd-pick';ov.id='bnd-pick';
     ov.addEventListener('mousedown',function(e){
       if(e.target===ov) binderPickClose();});
-    var dlg=document.createElement('div');dlg.className='bp-dlg';
+    var dlg=document.createElement('div');
+    dlg.className='bp-dlg'+(rows.length?'':' bp-bare');
     dlg.setAttribute('role','dialog');dlg.setAttribute('aria-modal','true');
     dlg.setAttribute('aria-label','Add to “'+nm+'”');
     ov.appendChild(dlg);
@@ -659,8 +620,7 @@
     var foot=document.createElement('div');foot.className='bp-foot';
     /* Open: a file from this computer too, at the foot's start */
     if(how==='open'&&typeof folderOpenFromComputer==='function'){
-      var pc=partBtn('upload','From this computer','Copy a Junoview file '
-        +'from this computer into “'+nm+'”',
+      var pc=partBtn('upload','From this computer','Copy a file from this computer into “'+nm+'”',
         function(){binderPickClose();folderOpenFromComputer(nm,false);});
       pc.id='bp-computer';foot.appendChild(pc);
     }
@@ -668,24 +628,21 @@
     cnt.id='bp-count';foot.appendChild(cnt);
     var sp2=document.createElement('span');sp2.className='deck-spring';
     foot.appendChild(sp2);
-    foot.appendChild(partBtn('exit','Cancel','Close without adding (Esc)',
+    foot.appendChild(partBtn('exit','Cancel','Cancel (Esc)',
       binderPickClose));
     /* Two ways in, said plainly: a copy (the original is left as it is)
        or the file itself, moved */
-    var mv=partBtn('folder','Move into project','Each moves into “'+nm
-      +'” and is no longer kept outside it',
+    var mv=partBtn('folder','Move into project','Keep the files only in “'+nm+'”',
       function(){binderPickAdd('move');});
     mv.id='bp-move';mv.hidden=linking||!rows.length;foot.appendChild(mv);
-    var cp=partBtn('copy','Copy into project','A copy of each goes into “'+nm
-      +'”; the original is left as it is (Enter)',
+    var cp=partBtn('copy','Copy into project','Leave the originals as they are (Enter)',
       function(){binderPickAdd(true);},'primary');
     cp.id='bp-copy';cp.hidden=linking||!rows.length;foot.appendChild(cp);
     /* Link: each stays where it is and the project shows it; finding a
        missing linked file puts the ticked one in its place */
     var ln=partBtn('link',relink?'Use in place of “'+relink+'”':'Link',
-      relink?'The ticked presentation takes the place of “'+relink
-        +'” in “'+nm+'” (Enter)':'Each stays where it is and is changed '
-        +'there; “'+nm+'” shows it as it is now (Enter)',
+      relink?'Use the ticked file instead (Enter)'
+        :'Leave the files where they are and show them here (Enter)',
       function(){binderPickAdd(false);},'primary');
     ln.id='bp-link';ln.hidden=!linking;foot.appendChild(ln);
     dlg.appendChild(foot);
@@ -901,7 +858,7 @@
     });
     binderPickClose();
     if(!added.length){
-      toast('Could not copy them — this browser had no room',8000);
+      toast('Not copied: this browser is full',8000);
       return;
     }
     binderEdit(nm,function(b){b.members=b.members.concat(added);});
@@ -1012,8 +969,7 @@
     if(!m.own||quiet){out();return;}
     /* a copy kept in the binder is nowhere else: asked */
     askYes({title:'Take “'+binderShort(nm,m)+'” out of the project?',
-      what:'It is kept in this project. It stays in your '
-        +'presentations as “'+deck+'”.',
+      what:'The file stays in your presentations as “'+deck+'”.',
       ok:'Take out of project',cancel:'Keep in project'},function(y){if(y===true) out();});
   }
   /* A project's preview, for Home's card, the library's and the look over
@@ -1081,7 +1037,7 @@
       if(m.own&&m.ro) roOf[m.deck]=1;
       if(m.hide) hideOf[m.deck]=1;
     });
-    var rec={name:b.name,kind:'binder',slides:[],play:b.play,at:b.at,
+    var rec={name:b.name,kind:'binder',slides:[],at:b.at,
       one:b.one?1:undefined,
       members:decks.map(function(d){
         var o={deck:d.name,own:1};
@@ -1113,9 +1069,7 @@
         a.click();
         setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
       });
-    toast('Downloaded '+fname+' — the project and a copy of each '
-      +'of its '+decks.length+' presentation'+(decks.length===1?'':'s'),
-      7000);
+    toast('Downloaded '+fname,5000);
   }
   /* an imported file's binder names its decks as the file did; the ones
      the import had to rename are followed (importDeckText) */
@@ -1236,8 +1190,8 @@
         if(!deckEl.hidden) renderFilm();
         toast(!n?'Deleted the project “'+nm+'”'
           :y===true?('Deleted “'+nm+'” and its '+files)
-          :('Deleted the project “'+nm+'”; its '+files
-            +(n===1?' is':' are')+' among your files on Home'),7000);
+          :('Deleted the project “'+nm+'”. Its '+files
+            +(n===1?' is':' are')+' on Home'),7000);
         if(APP.homeLists) APP.homeLists();
       });
   }

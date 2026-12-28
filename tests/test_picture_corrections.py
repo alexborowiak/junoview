@@ -29,7 +29,9 @@ def test_the_window_and_its_presets():
     js = assets.load("js/deck/30-format-bar.js")
     assert "PIC_STEPS" not in js and "SAT_STEPS" not in js
     assert "if(id==='fmt-pic-menu') return buildPicPanel;" in js
-    assert "optChip(hosts.g,'Reset picture',false," in js
+    # Reset picture is at the foot, while there is something to put back
+    assert 'id="fmt-pic-reset"' in html
+    assert "rs.hidden=rs.disabled=!a.pfx;" in js
     assert "function pfxTidy(p){" in js
     body = js.split("function buildPicPanel(){")[1].split("\n  }\n")[0]
     assert "id:'fmt-pic-bri'" in body and "id:'fmt-pic-con'" in body

@@ -117,7 +117,8 @@ body{margin:0;font-family:var(--sans);color:var(--ink);
 .outline-tools summary::-webkit-details-marker{display:none;}
 .outline-tools summary::after{content:"▾";margin-left:auto;}
 .outline-tools:not([open]) summary::after{content:"▸";}
-.outline-options-menu{display:grid;grid-template-columns:1fr 1fr;gap:6px;
+.outline-options-menu{display:grid;grid-template-columns:auto auto;
+  justify-content:start;gap:6px;
   padding-top:7px;}
 .outline-options-menu label{grid-column:1/-1;display:flex;align-items:center;
   gap:5px;font:11px var(--sans);color:var(--chrome-ink-2);}
@@ -143,8 +144,8 @@ body{margin:0;font-family:var(--sans);color:var(--ink);
 /* the notebook's first heading, under the notebook's name */
 .raildoct{font-size:12.5px;line-height:1.4;color:var(--chrome-ink-2);
   margin-top:5px;}
-.railmeta{font-family:var(--mono);font-size:10.5px;color:var(--chrome-ink-2);
-  margin-top:8px;letter-spacing:.02em;}
+.railmeta{font-family:var(--sans);font-size:11px;color:var(--chrome-ink-2);
+  margin-top:8px;font-variant-numeric:tabular-nums;}
 /* where this notebook came from: path, git commit and earlier versions,
    with the reload button beside it. It is docked above the notebook
    ribbon, and the margin that spaced it under the notebook's name is
@@ -181,6 +182,9 @@ body{margin:0;font-family:var(--sans);color:var(--ink);
   padding:7px 16px 8px;border-top:1px solid var(--chrome-line);
   background:var(--chrome-1);}
 body.rbc1 .stylebar{gap:4px;}
+.stylebar .appbar-div{height:18px;margin:0 2px;}
+.stylebar .appbar-div:has(+#sb-override[hidden]+#sb-reset[hidden]){
+  display:none;}
 body.rbc1 .stylebar .toggle{padding:0 9px;}
 .stylebar[hidden]{display:none;}
 .sb-name{font-family:var(--sans);font-size:13px;font-weight:600;
@@ -188,11 +192,11 @@ body.rbc1 .stylebar .toggle{padding:0 9px;}
   text-overflow:ellipsis;white-space:nowrap;}
 body.light .sb-name{color:var(--ink);}
 .sb-spring{flex:1;}
-.stylebar .toggle{height:30px;box-sizing:border-box;padding:0 13px;
-  font-size:11.5px;flex:none;white-space:nowrap;
+.stylebar .toggle{height:27px;box-sizing:border-box;padding:0 10px;
+  font-size:12px;flex:none;white-space:nowrap;
   border:1px solid var(--btn-border);background:var(--btn-bg);
   color:var(--btn-ink);
-  border-radius:6px;cursor:pointer;font-family:var(--mono);
+  border-radius:6px;cursor:pointer;font-family:var(--sans);
   display:inline-flex;align-items:center;line-height:1;}
 .stylebar .toggle:hover{border-color:var(--accent);color:var(--chrome-ink);}
 .stylebar .toggle[hidden]{display:none!important;}
@@ -206,26 +210,33 @@ body.light .sb-name{color:var(--ink);}
   overflow-y:auto;background:var(--chrome-2);border:1px solid var(--chrome-line);
   border-radius:9px;padding:11px 12px 13px;
   box-shadow:0 14px 44px var(--shadow);}
-.stylepanel[hidden]{display:none;}
-.sp-h{font:600 11px var(--sans);color:var(--chrome-ink-3);padding:0 0 8px;}
+.stylepanel[hidden],.stylepanel [hidden]{display:none;}
+.sp-h{font:600 13px var(--sans);color:var(--chrome-ink);padding:0 0 8px;}
 .sp-sub{font-size:11.5px;color:var(--chrome-ink-2);
   padding:0 0 9px;line-height:1.45;}
-.sp-row{display:flex;align-items:center;gap:8px;padding:4px 0;}
+.sty-row{display:flex;align-items:center;gap:8px;min-height:24px;
+  padding:3px 0;}
+.sty-row .toggle{height:24px;padding:0 8px;}
 .sp-rl{flex:1;font-size:12px;color:var(--chrome-ink);}
-.sp-row input[type=color]{width:34px;height:24px;padding:0;flex:none;
+.sty-row input[type=color]{width:34px;height:24px;padding:0;flex:none;
   background:none;border:1px solid var(--chrome-line);border-radius:5px;
   cursor:pointer;}
-.sp-row input[type=range]{width:118px;flex:none;}
-.sp-row select,.sp-num{background:var(--input-bg);
+/* no colour chosen yet: an empty well */
+.sty-row input[type=color].is-unset{border-style:dashed;
+  border-color:var(--chrome-ink-3);}
+.sty-row .is-unset::-webkit-color-swatch{background:none!important;}
+.sty-row .is-unset::-moz-color-swatch{background:none!important;}
+.sty-row input[type=range]{width:104px;flex:none;
+  accent-color:var(--accent);}
+.sty-row select,.sp-num{background:var(--input-bg);
   border:1px solid var(--border-strong);color:var(--chrome-ink);
-  font-family:var(--mono);font-size:11px;padding:4px 6px;
+  font-family:var(--sans);font-size:12px;padding:3px 6px;
   border-radius:5px;flex:none;}
 .sp-num{width:56px;}
-.sp-val{font-family:var(--mono);font-size:10px;color:var(--chrome-ink-3);width:38px;
-  text-align:right;flex:none;}
-.sp-btns{display:flex;gap:6px;padding-top:10px;margin-top:8px;
-  border-top:1px solid var(--chrome-line);}
-.sp-btns .toggle{flex:1;justify-content:center;}
+.sp-val{font:11.5px var(--sans);font-variant-numeric:tabular-nums;
+  color:var(--chrome-ink-2);width:38px;text-align:right;flex:none;}
+.sp-btns{display:flex;gap:6px;justify-content:flex-end;padding-top:10px;
+  margin-top:8px;border-top:1px solid var(--chrome-line);}
 .sp-warn{font-size:11px;color:var(--warning);padding:7px 0 2px;line-height:1.4;}
 /* while styling: markdown cells and headings advertise that they are
    clickable targets, and each carries its own style button */
@@ -258,9 +269,6 @@ body.styling .sectionhead.sty-sel{outline:2px solid var(--cyan);
 .rf-panel.rf-float{position:fixed;z-index:200;width:300px;margin-top:0;
   background:var(--chrome-2);box-shadow:0 12px 40px var(--shadow);
   max-height:min(70vh,560px);overflow-y:auto;}
-.rf-row{display:flex;flex-direction:column;gap:1px;margin-bottom:8px;
-  min-width:0;}
-.rf-row:last-child{margin-bottom:0;}
 .rf-k{font:600 11px var(--sans);color:var(--chrome-ink-2);}
 /* one tidy line per fact: truncate, don't break a URL mid-word across
    three lines. The full value is on the element's title. */
@@ -270,8 +278,8 @@ body.styling .sectionhead.sty-sel{outline:2px solid var(--cyan);
 /* the commit message is prose — it may wrap, on word boundaries */
 .rf-v.rf-sub{white-space:normal;overflow-wrap:anywhere;}
 .rf-v.hash{color:var(--cyan);}
-.rf-sub{color:var(--chrome-ink-2);font-size:9.5px;}
-.rf-acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px;}
+.rf-sub{color:var(--chrome-ink-2);font-size:11px;}
+.rf-panel .rf-acts{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px;}
 .rf-live{color:var(--success);}
 .rf-old{color:var(--amber);}
 /* the commit hash is a control, so it has to look like one */
@@ -297,7 +305,7 @@ body.styling .sectionhead.sty-sel{outline:2px solid var(--cyan);
 .rf-top .rf-reload{flex:none;font:500 12px var(--sans);letter-spacing:0;
   padding:5px 9px;}
 .rf-panel .rf-row{display:grid;grid-template-columns:68px minmax(0,1fr);
-  column-gap:10px;row-gap:4px;align-items:baseline;margin-bottom:9px;}
+  min-width:0;column-gap:10px;row-gap:4px;align-items:baseline;margin-bottom:9px;}
 .rf-panel .rf-row>:not(.rf-k){grid-column:2;}
 .rf-panel .rf-row>.rf-commits{grid-column:1/-1;}
 .rf-panel .rf-row>.rf-hashbtn{justify-self:start;}
@@ -307,6 +315,8 @@ body.styling .sectionhead.sty-sel{outline:2px solid var(--cyan);
 .rf-panel .rf-v{font:12.5px/1.45 var(--sans);color:var(--chrome-ink);}
 .rf-panel .rf-v.rf-sub{font:11px/1.45 var(--mono);
   color:color-mix(in srgb,var(--chrome-ink) 80%,transparent);}
+/* (what a commit says is words, not a path) */
+.rf-panel .rf-hashbtn~.rf-v.rf-sub{font-family:var(--sans);}
 .rf-panel .rf-v.rf-old{color:var(--amber);}
 .rf-panel .rf-row>.rf-hashbtn{font-size:11.5px;}
 .rf-commits[hidden]{display:none;}
@@ -323,11 +333,11 @@ body.styling .sectionhead.sty-sel{outline:2px solid var(--cyan);
   color:var(--chrome-ink-2);font-size:12px;line-height:1;}
 .rf-newtab:hover{background:var(--surface-hover);border-color:var(--chrome-line);
   color:var(--chrome-ink);}
-.rf-ch{font-family:var(--mono);font-size:10px;color:var(--cyan);}
+.rf-ch{font-family:var(--mono);font-size:11px;color:var(--cyan);}
 .rf-cm{font-family:var(--sans);font-size:11px;color:var(--chrome-ink);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.rf-cd{grid-column:2;font-family:var(--mono);font-size:9px;
-  color:var(--chrome-ink-2);}
+.rf-cd{grid-column:2;font-family:var(--sans);font-size:11px;
+  color:var(--chrome-ink-2);font-variant-numeric:tabular-nums;}
 
 /* ---------- nav ---------- */
 .nav{padding:14px 12px 8px;flex:1 0 auto;}
@@ -377,10 +387,10 @@ body.styling .sectionhead.sty-sel{outline:2px solid var(--cyan);
 .navitem.navitem-dup:not(.is-pinned):not([class*=" mk-"]):not(.cell-off):not(.cell-keep-visible){
   display:none;}
 .navsec-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.navsec-c{font-family:var(--mono);font-size:10px;
+.navsec-c{font-family:var(--sans);font-size:11px;
   color:color-mix(in srgb,var(--cyan) 70%,var(--chrome-ink));
   background:color-mix(in srgb,var(--accent) 9%,transparent);border-radius:20px;padding:1px 7px;min-width:18px;
-  text-align:center;}
+  text-align:center;font-variant-numeric:tabular-nums;}
 .navsec-c:empty{display:none;}
 .navitems{margin:2px 0 4px 4px;padding-left:8px;
   border-left:1px solid var(--chrome-line);}
@@ -513,13 +523,13 @@ body.light .navitem.ckmain-print .dot,body.light .nk.ckmain-print .dot{
   white-space:nowrap;font-family:var(--mono);font-size:12px;
   color:var(--chrome-ink);text-decoration:none;}
 .var-name:hover{color:var(--chrome-ink);text-decoration:underline;}
-.var-type{flex:0 1 auto;min-width:3em;font-family:var(--mono);font-size:9.5px;
+.var-type{flex:0 1 auto;min-width:3em;font-family:var(--mono);font-size:10.5px;
   color:var(--chrome-ink-2);background:var(--surface-hover);border-radius:4px;
   padding:1px 5px;max-width:92px;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;}
-.var-count{font-family:var(--mono);font-size:10px;color:var(--cyan);
+.var-count{font-family:var(--sans);font-size:11px;color:var(--cyan);
   background:color-mix(in srgb,var(--accent) 9%,transparent);border-radius:20px;padding:1px 7px;min-width:18px;
-  text-align:center;flex:none;}
+  text-align:center;flex:none;font-variant-numeric:tabular-nums;}
 .var-count:empty{display:none;}
 /* the unfolded sites list: defined / redefined / used, one card each */
 .var-uses{margin:0 0 4px 16px;padding-left:8px;
@@ -928,7 +938,7 @@ dialog.cell-history{position:fixed;inset:0;margin:auto;z-index:2001;}
 .ch-commit{display:flex;flex-direction:column;gap:4px;width:100%;
   margin-bottom:4px;padding:9px;text-align:left;border:1px solid transparent;
   border-radius:6px;background:none;color:var(--ink-2);cursor:pointer;}
-.ch-commit small{font:10px var(--mono);color:var(--ink-3);}
+.ch-commit small{font:11px var(--sans);color:var(--ink-3);font-variant-numeric:tabular-nums;}
 .ch-commit span{font-size:12px;line-height:1.35;}
 .ch-commit:hover{background:var(--paper-2);}
 .ch-commit[aria-current="true"]{border-color:var(--cyan);background:var(--paper-2);}
@@ -1157,7 +1167,7 @@ body:not(.light) .fz-btn:hover{color:#fff;border-color:var(--cyan);}
 .card.showhtml .cardbody>.note{display:none;}
 .card.showhtml .note-src{display:block;}
 .htmltoggle{position:absolute;top:8px;right:64px;z-index:2;
-  font-family:var(--mono);font-size:10px;letter-spacing:.04em;
+  font-family:var(--sans);font-size:11px;
   color:var(--ink-3);background:none;border:1px solid var(--line);
   cursor:pointer;padding:2px 7px;border-radius:5px;opacity:0;
   transition:opacity .15s,color .15s;}

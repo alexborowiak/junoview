@@ -366,7 +366,7 @@
       src:png,name:name,alt:a.alt||said.slice(0,250),dec:a.dec};
     return {t:'text',x:box.x,y:box.y,w:w,h:h,rot:a.rot,op:a.op,
       name:name+' (HTML source)',
-      text:'HTML box — Junoview draws this HTML as a web page. '
+      text:'HTML box: Junoview draws this HTML as a web page. '
         +'The HTML source:\n'+String(a.html||'').replace(/\r/g,''),
       sizePct:1.3,color:'#1f2328',align:'left',bgc:'#f6f8fa',
       bdc:'#d0d7de',font:'Consolas',bullets:false,fit:''};
@@ -582,7 +582,7 @@
     if(editing){
       var ph=document.createElement('div');
       ph.className='an-html-ph';
-      ph.textContent='Empty HTML box — double-click to type HTML';
+      ph.textContent='Empty HTML box. Double-click to type HTML';
       d.appendChild(ph);
       if(run.heldJs||run.heldNet) d.appendChild(hbHeldBar(run,a,i));
       d.appendChild(hbChrome(a,i,run));
@@ -686,10 +686,7 @@
     });
     bar.appendChild(ed);
     bar.appendChild(hbCheck('an-html-js','Run scripts',
-      'Run scripts in this HTML box. The scripts run sealed off from the '
-        +'presentation. A script can still send this HTML box to a web '
-        +'address, even with Load from the internet off, so run scripts '
-        +'only in HTML you trust',
+      'Let the scripts in this HTML run. Only do so for HTML you trust',
       !!run.js,function(on){
         hbSet(i,function(x){
           if(on){x.js=1;hbAllow(x,['js']);} else delete x.js;},
@@ -697,8 +694,7 @@
             :'Scripts are off in this HTML box');
       }));
     bar.appendChild(hbCheck('an-html-net','Load from the internet',
-      'Let this HTML box load pictures, fonts and data from https '
-        +'addresses',!!run.net,function(on){
+      'Let this HTML fetch pictures, fonts and data',!!run.net,function(on){
         hbSet(i,function(x){
           if(on){x.net=1;hbAllow(x,['net']);} else delete x.net;},
           on?'This HTML box may load from https addresses'
@@ -721,9 +717,8 @@
   function hbEditLabel(btn,editing){
     btn.innerHTML=bic(editing?'eye':'pen')+'<span>'
       +(editing?'Show rendered HTML':'Edit HTML')+'</span>';
-    btn.title=editing
-      ?'Close the HTML source and show this HTML box rendered (Esc)'
-      :'Edit the HTML (double-click or Enter)';
+    btn.title=editing?'Stop editing (Esc)'
+      :'Edit the HTML (or double-click it)';
   }
   function hbCheck(cls,label,tip,on,fn){
     var l=document.createElement('label');
@@ -751,12 +746,12 @@
     var l=stage.querySelector('.annot-layer');
     if(!n){
       if(l){renderAnnots(l,s);selectAnnot(l,i);}
-      toast('This HTML box is locked — unlock it on the Object tab');
+      toast('This HTML box is locked. Unlock it on the Object tab');
       return;
     }
     markDirty();
     if(l){renderAnnots(l,s);selectAnnot(l,i);}
-    if(said) toast(said+(n>1?' — '+n+' HTML boxes':''));
+    if(said) toast(said+(n>1?' for '+n+' HTML boxes':''));
   }
   /* The tab is as wide as its controls whatever the box's size, so near
      the slide's right edge it would run off the slide, and on a slide
@@ -805,7 +800,7 @@
     var s=pres.slides[cur],a=s&&(s.annots||[])[i];
     if(!a||a.k!=='html'||!layer||mode!=='edit') return false;
     if(lockedAll(a)){
-      toast('This HTML box is locked — unlock it on the Object tab');
+      toast('This HTML box is locked. Unlock it on the Object tab');
       return true;
     }
     var box=layer.querySelector('.an-item.an-html[data-idx="'+i+'"]');

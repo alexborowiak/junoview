@@ -134,7 +134,7 @@ def test_a_part_is_a_heading_of_its_own():
     kept = lift_fn(deck, "filmSecRowKept")
     assert "deckWhere(lk.deck).text" in kept
     css = assets.load("css/deck.css")
-    rule = re.search(r"\.film-sec\.linked\{([^}]*)\}", css).group(1)
+    rule = re.search(r"\n\.film-sec\.linked\{([^}]*)\}", css).group(1)
     assert "border:1px solid color-mix(in srgb,var(--part-c,var(--accent))" \
         in rule
     # two lines: the name gets the strip's width, not what is left of it
@@ -151,11 +151,12 @@ def test_the_rule_has_doors_where_parts_are():
     boot = lift_fn(deck, "pzBoot")
     assert "tick('pz-fold-'+r,function(v){if(v) partFoldCfgSet({rule:r});});" \
         in boot
-    # a part's right-click menu offers the three, the current one marked
-    menu = lift_fn(deck, "openFilmMenu")
-    assert "menuHead(m,'moving between presentations');" in menu
-    assert "partFoldCfgSet({rule:o[0]})" in menu
-    assert "b.classList.add('on')" in menu
+    # a part's right-click menu offers the three, the current one ticked
+    menu = lift_fn(deck, "filmRunMenu")
+    assert "{fly:'Collapse by themselves',ic:'collapse',of:['folding']}" \
+        in menu
+    assert ("cmOn(row(o[1],function(){partFoldCfgSet({rule:o[0]});},o[2]),\n"
+            "          c.rule===o[0]);") in menu
     # a change is applied at once, from where you stand
     st = lift_fn(deck, "partFoldCfgSet")
     assert "partFoldSess={};partFoldAt={};" in st and "renderFilm()" in st
@@ -203,7 +204,7 @@ def test_the_part_you_reach_stays_where_it_was_on_screen():
         < rf.index("filmKeepCurrent(list);")
     # only a heading on screen holds still; the talk's own: its row
     rd = lift_fn(deck, "filmAnchorRead")
-    assert "er.bottom<=lr.top||er.top>=lr.bottom) return null;" in rd
+    assert "er[x[1]]<=lr[x[0]]||er[x[0]]>=lr[x[1]]) return null;" in rd
     sel = lift_fn(deck, "filmAnchorSel")
     assert ".film-sec[data-sec=" in sel and ".film-row[data-idx=" in sel
 

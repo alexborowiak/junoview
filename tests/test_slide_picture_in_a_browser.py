@@ -32,6 +32,7 @@ from pathlib import Path
 
 import pytest
 
+from decks_browser_helpers import menu_row, menu_rows
 from junoview.notebook.presentations import as_presentations
 from junoview.server.routes import _make_handler
 from junoview.server.state import _PROJECT_FILE, _AppState
@@ -382,11 +383,9 @@ def test_the_strips_menu_and_the_sorter(pg):
       .getBoundingClientRect();return [r.left+60,r.top+30];}""")
     pg.mouse.click(row[0], row[1], button="right")
     pg.wait_for_timeout(400)
-    rows = pg.evaluate("[...document.querySelectorAll('#film-menu button')]"
-                       ".map(b=>b.textContent.trim())")
+    rows = menu_rows(pg, "#film-menu")
     assert "Copy as a picture" in rows and "Save as a picture" in rows
-    pg.evaluate("[...document.querySelectorAll('#film-menu button')].find("
-                "b=>b.textContent.trim()==='Save as a picture').click()")
+    menu_row(pg, "Save as a picture", "#film-menu")
     pg.wait_for_timeout(300)
     assert pg.evaluate("document.getElementById('pic-this-t').textContent"
                        ) == "This slide (2)"

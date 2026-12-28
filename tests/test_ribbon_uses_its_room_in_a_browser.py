@@ -135,16 +135,21 @@ def test_size_and_position_has_no_hole_and_source_comes_first(pg):
     _shot(pg, "object-text-1300")
     lock, flip, ang = (_box(pg, c) for c in
                        ("fmt-lock", "fmt-rot", "fmt-geom-ang"))
-    assert abs(lock["y"] - flip["y"]) < 2 and flip["x"] > lock["r"] - 1
-    assert ang["y"] >= lock["b"] - 1
-    assert ang["x"] <= lock["x"] + 1 and ang["r"] >= flip["r"] - 12
+    # a text box has nothing to flip: Lock position stands alone, two rows
+    # tall, with the angle beside it
+    assert flip["h"] == 0 and lock["h"] >= 48
+    assert 0 <= ang["x"] - lock["r"] < 24
     assert pg.evaluate("document.getElementById('fmt-dup')"
                        ".closest('.rbn-grp').classList.contains('rbn-clones')")
     _select(pg, IMAGE)
     _tab(pg, "object")
     _shot(pg, "object-image-1300")
-    assert _box(pg, "fmt-lockar")["y"] >= _box(pg, "fmt-lock")["b"] - 1
-    assert _box(pg, "fmt-geom-ang")["y"] >= _box(pg, "fmt-rot")["b"] - 1
+    # the two locks one over the other, then Flip, then the angle
+    lock, ar, flip, ang = (_box(pg, c) for c in (
+        "fmt-lock", "fmt-lockar", "fmt-rot", "fmt-geom-ang"))
+    assert ar["y"] >= lock["b"] - 1 and abs(ar["x"] - lock["x"]) < 2
+    assert flip["h"] >= 48 and 0 <= flip["x"] - ar["r"] < 24
+    assert 0 <= ang["x"] - flip["r"] < 24
     # Source stands left of every other group on the tab
     assert pg.evaluate("""(()=>{const s=document.querySelector('.rbn-sources')
         .getBoundingClientRect().left;

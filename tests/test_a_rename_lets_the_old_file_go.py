@@ -21,5 +21,6 @@ def test_the_old_file_is_let_go(out):
     # renamed (`mine()`), because the library renames others too
     assert "      if(mine()){fileHandle=null;fileName='';}" in fn
     assert "      if(mine()&&saveTarget==='file') fileWaits='pick';" in fn
-    assert "      toast('Renamed \\u2014 the next Save asks where',10000);" in fn
+    assert ("      toast('Renamed. The next Save asks where to keep the "
+            "file',9000);") in fn
     assert "Still writing " not in out

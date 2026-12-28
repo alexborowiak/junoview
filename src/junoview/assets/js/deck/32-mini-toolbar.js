@@ -16,9 +16,11 @@
      3. Text colour is a button. It opens the ribbon's colour menu beside
         this bar, and a swatch under the pointer previews on the words, as
         the ribbon's do.
-     4. Each row is named and fills the bar's width. The letters and the
-        size are on the first row; Text colour, Highlight and Box colour
-        are stacked, each with its name in front.
+     4. Every control is as wide as what is in it, and the rows are shared
+        out so that they come out about as long as each other: the typeface
+        and the size, the letters, the paragraph and the bar's own, then
+        Text colour, Highlight and Box colour, each with its name in
+        front.
      5. It appears for a highlighted run in words being typed in -- a text
         box's, a logbook's, a note's -- and for nothing else: not a caret
         alone, a table cell or the speaker notes, and not a text box that
@@ -37,11 +39,12 @@
     ['#fmt-strike','S','Strikethrough','mini-s'],
     ['#fmt-sup','x\u00b2','Superscript (Ctrl+Shift+=)',''],
     ['#fmt-sub','x\u2082','Subscript (Ctrl+=)',''],
-    ['#tx-link','Link','Link the highlighted words (Ctrl+K)','mini-link'],
-    ['#fmt-clear','Clear','Clear the highlighted words’ formatting '
-      +'(Ctrl+Space)','mini-clear'],
-    ['#anim-point','Point out','Circle, underline or light up the highlighted '
-      +'words, on a click','mini-point']
+    ['#tx-link','Link','Link the highlighted words (Ctrl+K)','mini-link',
+      'link'],
+    ['#fmt-clear','Clear','Take the formatting off (Ctrl+Space)',
+      'mini-clear','eraser'],
+    ['#anim-point','Point out','Circle or underline these words on a click',
+      'mini-point','pointout']
   ];
   var miniEl=null,miniPend=false;
   /* the words the bar is over are an editor's own (a note's) */
@@ -62,13 +65,17 @@
          &&e.target.classList.contains('mini-szin')){
         e.stopPropagation();return;}
       e.preventDefault();e.stopPropagation();});
-    var r1=document.createElement('div');r1.className='mini-row mini-top';
-    var r2=document.createElement('div');r2.className='mini-row';
-    m.appendChild(r1);m.appendChild(r2);
+    function rowNew(){
+      var r=document.createElement('div');r.className='mini-row';
+      m.appendChild(r);
+      return r;
+    }
+    var r1=rowNew(),r2=rowNew(),r3=rowNew();
     function btn(p,host){
       var b=document.createElement('button');
       b.type='button';b.className='dbtn mini-btn '+(p[3]||'');
-      b.textContent=p[1];b.title=p[2];b.dataset.for=p[0];
+      b.innerHTML=(p[4]?bic(p[4])+' ':'')+esc(p[1]);
+      b.title=p[2];b.dataset.for=p[0];
       b.addEventListener('click',function(e){
         e.stopPropagation();
         var real=$(p[0]); if(!real||real.disabled) return;
@@ -77,27 +84,25 @@
       });
       host.appendChild(b);
     }
-    MINI_BTNS.slice(0,6).forEach(function(p){btn(p,r1);});
     /* the highlighted words' size, in points */
     var sz=document.createElement('span');sz.className='mini-size';
     var dn=document.createElement('button');
     dn.type='button';dn.className='dbtn mini-szb';dn.textContent='A\u2212';
-    dn.title='Smaller highlighted words';
+    dn.title='Make the words smaller';
     var inp=document.createElement('input');
     inp.type='number';inp.min='0.2';inp.max='999';inp.step='any';
     inp.className='mini-szin';inp.setAttribute('aria-label',
       'Size of the highlighted words, in points');
-    inp.title='Size of the highlighted words, in points';
+    inp.title='Text size, in points';
     var un=document.createElement('span');un.className='mini-unit';
     un.textContent='pt';
     var up=document.createElement('button');
     up.type='button';up.className='dbtn mini-szb';up.textContent='A+';
-    up.title='Bigger highlighted words';
+    up.title='Make the words bigger';
     /* as the ribbon has them: the size, then A- and A+ side by side */
     sz.appendChild(inp);sz.appendChild(un);
     sz.appendChild(dn);sz.appendChild(up);
     holdRepeat(dn);holdRepeat(up);   /* held, they keep sizing */
-    r1.appendChild(sz);
     /* The typed size. Typing takes the focus from the box, and a box that
        loses it is closed and drawn again, so the run is kept as character
        offsets and put back when Enter is pressed: the box is opened again,
@@ -141,7 +146,6 @@
         if(sizeSelection(ptStep(now,p[1]),p[1])) miniSize();
       });
     });
-    MINI_BTNS.slice(6).forEach(function(p){btn(p,r1);});
     /* Pin: this bar at once, without the bubble, from now on */
     var pin=document.createElement('button');
     pin.type='button';pin.className='dbtn mini-pin';
@@ -150,14 +154,10 @@
     pin.setAttribute('aria-pressed',String(miniPinned()));
     pin.addEventListener('click',function(e){
       e.stopPropagation();miniPinSet(!miniPinned());});
-    r1.appendChild(pin);
-    /* the typeface, first on the second row */
-    var fw=document.createElement('span');fw.className='mini-grp';
-    miniLab(fw,'Typeface');
     var fsel=document.createElement('select');
     fsel.className='mini-font';
     fsel.setAttribute('aria-label','Typeface of the highlighted words');
-    fsel.title='Typeface of the highlighted words';
+    fsel.title='Font';
     var fKeep=null;
     fsel.addEventListener('mousedown',function(){fKeep=fontRunKeep();});
     fsel.addEventListener('keydown',function(e){e.stopPropagation();
@@ -169,7 +169,8 @@
       var rb=$('#fmt-font');   /* no words kept: the whole box, as Font */
       if(rb){rb.value=v;rb.dispatchEvent(new Event('change',{bubbles:true}));}
     });
-    fw.appendChild(fsel);r2.appendChild(fw);
+    r1.appendChild(fsel);r1.appendChild(sz);
+    MINI_BTNS.slice(0,8).forEach(function(p){btn(p,r2);});
     [['Outdent',true,'Ctrl+Alt+['],['Indent',false,'Ctrl+Alt+]']]
       .forEach(function(x){
         /* not mini-btn: miniSync greys a mini-btn with no ribbon control to
@@ -177,21 +178,18 @@
         var b=document.createElement('button');
         b.type='button';b.className='dbtn mini-ind';
         b.innerHTML=bic(x[1]?'outdent':'indent')+' '+x[0];
-        b.title=x[0]+' paragraph ('+x[2]+')';
+        b.title=x[2];
         b.addEventListener('click',function(e){
           e.stopPropagation();listIndent(x[1]);});
-        r2.appendChild(b);
+        r3.appendChild(b);
       });
+    btn(MINI_BTNS[8],r3);r3.appendChild(pin);
     /* The colours, one row each and stacked: Text colour, Highlight and
        Box colour. Each is its name, the colours used most recently (filled
        by miniSwatches) and More for every other, so the three runs line up
        under one another. */
-    var after=r2;
     function colourRow(lab,target,id,title){
-      var row=document.createElement('div');
-      row.className='mini-row mini-cols';
-      m.insertBefore(row,after.nextSibling);after=row;
-      var g=document.createElement('span');g.className='mini-grp';
+      var g=rowNew();
       miniLab(g,lab);
       var sw=document.createElement('span');
       sw.className='mini-sw';sw.dataset.t=target;g.appendChild(sw);
@@ -207,38 +205,34 @@
         var menu=cpDoorFromBar(door,target);
         if(menu) miniBeside(menu,box);
       });
-      g.appendChild(door);row.appendChild(g);
-      return row;
+      g.appendChild(door);
+      return g;
     }
     colourRow('Text colour','text','mini-txcol',
-      'All the text colours, the colour picker and the eye dropper');
+      'See every text colour');
     colourRow('Highlight','highlight','mini-highlight',
-      'Highlight colours and opacity');
+      'See every highlight colour');
     /* the box behind the words: a text box's own, not a logbook's or a
        note's, which have no box (miniSync) */
     colourRow('Box colour','fill','mini-boxcol',
-      'All the colours for the box behind the words').classList
+      'See every box colour').classList
       .add('mini-boxrow');
     /* The deck's word styles (Emphasis, Term, Code) are the ribbon's Word
        style group, not a row here: the bar keeps to font, colour and
        paragraph. */
-    /* in a logbook, the paragraph's style (Heading 1 and so on), on a row
-       of its own there and nowhere else */
-    var r4=document.createElement('div');r4.className='mini-row mini-lbrow';
-    r4.hidden=true;m.appendChild(r4);
-    var pw=document.createElement('span');pw.className='mini-grp';
-    miniLab(pw,'Paragraph');
+    /* in a logbook, the paragraph's style, there and nowhere else: the
+       headings on one row, the others on another */
+    var r4=rowNew(),r5=rowNew();
+    [r4,r5].forEach(function(r){r.classList.add('mini-lbrow');r.hidden=true;});
     LB_STYLES.forEach(function(p){
       var b=document.createElement('button');
       b.type='button';b.className='dbtn mini-pst';b.dataset.st=p[0];
       b.textContent=p[1];
-      b.title=p[0]?'Make the paragraph '+p[1]:'An ordinary paragraph';
       b.setAttribute('aria-pressed','false');
       b.addEventListener('click',function(e){
         e.stopPropagation();lbStyle(p[0]);miniSync();});
-      pw.appendChild(b);
+      (/^h\d$/.test(p[0])?r5:r4).appendChild(b);
     });
-    r4.appendChild(pw);
     deckEl.appendChild(m);
     miniEl=m;
     return m;
@@ -475,10 +469,9 @@
     if(!miniEl) return;
     /* a logbook's paragraph styles, and a note's (whose words are typed as
        a logbook's): the paragraph's pressed */
-    var r4=miniEl.querySelector('.mini-lbrow');
     var jt=typeof jnTxEl==='function'?jnTxEl():null;
     var lb=!!jt||(typeof isLogbook==='function'&&isLogbook());
-    if(r4) r4.hidden=!lb;
+    $$('.mini-lbrow',miniEl).forEach(function(r){r.hidden=!lb;});
     if(!lb) return;
     var tx=jt||lbEditor(),st=null;
     if(tx){
@@ -522,7 +515,7 @@
     b.type='button';b.className='dbtn mini-bubble';b.id='mini-bubble';
     b.hidden=true;
     b.innerHTML=bic('styles')+' Format';
-    b.title='Format the words: bold, size, colour, styles';
+    b.title='Change the font, size, colour and style';
     b.setAttribute('aria-label','Format the words');
     /* the press keeps the words highlighted */
     b.addEventListener('mousedown',function(e){

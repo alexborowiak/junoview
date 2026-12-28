@@ -223,7 +223,14 @@ def test_homes_preview_goes_when_the_file_is_opened(
         ctx.close()
 
 
-def test_the_files_edge_tab_stands_down_under_a_dialog(
+TABS_IN_REACH = """()=>[...document.querySelectorAll('.pane-tab')]
+  .filter(t=>t.getClientRects().length).map(t=>{
+    const r=t.getBoundingClientRect(),
+      e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+    return !!e&&e.closest('.pane-tab')===t;})"""
+
+
+def test_the_side_tabs_stand_behind_a_dialog(
         chromium, site):  # noqa: F811
     ctx, page, errors = _open(chromium, site)
     try:
@@ -232,16 +239,16 @@ def test_the_files_edge_tab_stands_down_under_a_dialog(
         page.wait_for_timeout(500)
         page.evaluate("()=>document.getElementById('rbn-tab-lbrefs').click()")
         page.wait_for_timeout(500)
+        tabs = page.evaluate(TABS_IN_REACH)
+        assert tabs and all(tabs), tabs
         page.evaluate("""()=>[...document.querySelectorAll(
           '#edit-tools button')].find(b=>/^Add\\s+reference/.test(
           b.innerText.trim())).click()""")
         page.wait_for_timeout(700)
-        assert page.evaluate(
-            "()=>!!document.querySelector('.fp-under')")
+        assert not any(page.evaluate(TABS_IN_REACH))
         page.keyboard.press("Escape")
         page.wait_for_timeout(900)
-        assert not page.evaluate(
-            "()=>!!document.querySelector('.fp-under')")
+        assert page.evaluate(TABS_IN_REACH) == tabs
         assert errors == []
     finally:
         ctx.close()

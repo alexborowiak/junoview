@@ -78,17 +78,14 @@ def test_the_lists_are_pinned_and_recent_each_row_with_its_pin():
     # dialog lists
     assert "nbPins.forEach(function(p){nbRow(nbp,p,true);});" in fill
     assert "pins.indexOf(p)<0;}).slice(0,12);" in fill
-    # an empty list names what it would hold
-    for none in ("No pinned notebooks", "No recent notebooks",
-                 "No pinned repositories", "No recent repositories"):
-        assert "'" + none + "'" in fill, none
-    assert "opNone(prp,'No pinned '+noun)" in fill
-    assert "opNone(pr,'No recent '+noun)" in fill
-    assert "OP_PINS_NONE" not in _app() and "'None yet'" not in fill
+    # an empty list is not there, and neither is its heading
+    assert "opPinsShown([nb,nbp,pr,prp,rp,rpp]);" in fill
+    assert "'No pinned" not in fill and "'No recent" not in fill
+    assert "'None yet'" not in fill
     # a notebook's row is its name, the path on hover, as Home's; one
     # already open says so, and its tooltip what a click does
     assert "open?'Open':''," in fill
-    assert "open?'Switch to this notebook':'Open '+sp.path," in fill
+    assert "open?'Go to this notebook':'Open '+sp.path," in fill
     # a Recent row can be taken off the list (Remove from Recent); a
     # pinned one is unpinned instead
     assert "on?null:recentX(p,'recent-x op-x'));" in fill
@@ -112,7 +109,7 @@ def test_the_link_boxes_are_the_dialogs_own():
     # the repository dialog and the Repositories tab: one repoTyped, and
     # one repoHere for the repositories near what is on screen
     assert "var err=repoTyped(inp.value,rpdHide);" in lift_fn(src, "rpdGo")
-    assert "repoHere(here,rpdHide);" in lift_fn(src, "rpdRender")
+    assert "repoHere(here,rpdHide,out);" in lift_fn(src, "rpdRender")
     boot = lift_fn(src, "opBoot")
     assert "Promise.resolve(openTyped(v))" in boot
     assert "var err=repoTyped(i?i.value:'',function(){opShut(false);});" in boot

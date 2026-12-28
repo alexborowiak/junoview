@@ -39,7 +39,9 @@ from decks_browser_helpers import (
     in_a_project,
     launch,
     library_file,
+    menu_row,
     open_link_picker,
+    project_files,
     serve,
 )
 from junoview.web import build_web
@@ -159,10 +161,9 @@ def _open_from_page(pg, deck="Climate - Intro"):
 
 
 def _door(pg):
-    """the button under the slide: File control, with the project in its
-    tooltip"""
-    return pg.evaluate("""()=>{const b=document.getElementById(
-      'sht-contents');return [b.textContent.trim(),b.title];}""")
+    """the button under the slide: File control"""
+    return pg.evaluate("document.getElementById('sht-contents')"
+                       ".textContent.trim()")
 
 
 def _show(pg):
@@ -391,7 +392,7 @@ def test_home_lists_the_folder_and_badges_its_files(page):
     click(pg, "#qat-proj", text="Climate")
     time.sleep(0.8)
     assert pg.evaluate("SemApp.deckState().name") == "Climate - Methods"
-    assert _door(pg) == ["File control", "Open project “Climate”"]
+    assert _door(pg) == "File control"
     # it is never among the recent ones under its full name
     pg.evaluate("SemApp.goHome(true)")
     time.sleep(0.6)
@@ -537,7 +538,7 @@ def test_a_group_file_opened_alone_opens_on_the_page(page):
                         "file": "A.junoview.html"},
                        {"deck": "Elsewhere - B", "own": 1,
                         "file": "B.junoview.html"}],
-           "at": "", "play": "through"}
+           "at": ""}
     d = tempfile.mkdtemp()
     p = os.path.join(d, "group.junoview.html")
     with open(p, "w", encoding="utf-8") as f:
@@ -583,7 +584,7 @@ def test_a_linked_file_that_is_missing_is_found_again(page):
     _open_record(pg, {"name": "Linked test", "kind": "binder", "slides": [],
                       "members": [{"deck": "Climate - Intro"},
                                   {"deck": "Gone talk"}],
-                      "at": "", "play": "through"})
+                      "at": ""})
     pg.wait_for_function("""()=>{const o=document.querySelector(
       '#deck-folder .fdp-name');return o&&o.textContent==='Linked test';}""",
                          timeout=10000)
@@ -607,14 +608,6 @@ def test_a_linked_file_that_is_missing_is_found_again(page):
     assert rows == [["AGU 2026", "1"], ["Climate - Intro", "0"]], rows
 
 
-def _tabs(pg):
-    """the project's files, listed beside the editor by name; the bar under
-    the slide is the file's own parts, and the tabs along the top are only
-    what is open"""
-    return pg.evaluate("""()=>[...document.querySelectorAll(
-      '#pjt-list .pjt-deck .nm')].map(t=>t.textContent.trim())""")
-
-
 def test_a_logbook_added_is_one_more_file(page):
     """A logbook added to a presentation with sections gives two files, two
     tabs and two rows. The sections are parts of one presentation. The
@@ -627,10 +620,10 @@ def test_a_logbook_added_is_one_more_file(page):
     in_a_project(pg, "Course overview project")
     click(pg, "#sht-add")
     words = pg.evaluate("""()=>[...document.querySelectorAll(
-      '.sht-add-menu .sht-add-h, .sht-add-menu .sht-add-tile')].map(
+      '.sht-add-menu .hd-lab, .sht-add-menu .vw-opt')].map(
       e=>e.textContent.trim())""")
     assert words == ["New", "Presentation", "Logbook", "Starboard",
-                     "Notes", "Open", "Open"]
+                     "Notes", "Open a file\u2026"]
     click(pg, "#sht-new-log")
     # the logbook made in it asks its name
     answer_name(pg)
@@ -643,7 +636,7 @@ def test_a_logbook_added_is_one_more_file(page):
     time.sleep(0.5)
     assert pg.evaluate("document.querySelector('.lb-live .lb-tx').textContent") \
         == "hello"
-    tabs = _tabs(pg)
+    tabs = project_files(pg)
     assert tabs[-2:] == ["Course overview", "Logbook"], tabs
     assert pg.evaluate("document.getElementById('deck').dataset.kind") \
         == "logbook"
@@ -689,7 +682,7 @@ def test_a_binder_of_one_file_with_headings_is_a_row_each(page):
     want = [["Era5", "Presentation"], ["Sea ice", "Presentation"],
             ["Work and future", "Presentation"]]
     assert _rows(pg) == want, _rows(pg)
-    assert _tabs(pg) == ["Era5", "Sea ice", "Work and future"], _tabs(pg)
+    assert project_files(pg) == ["Era5", "Sea ice", "Work and future"]
     assert [_count(pg, n) for n in ("Postdoc - Work and future",
                                     "Postdoc - Sea ice",
                                     "Postdoc - Era5")] == [2, 2, 2]
@@ -724,8 +717,7 @@ def test_a_heading_becomes_a_new_presentation_in_the_binder(page):
       .classList.contains('rbn-tab-off')""")
     click(pg, "#film-list .film-sec .film-sec-t", text="Topic 3: Currents",
           button="right")
-    click(pg, "#film-menu .vw-opt",
-          text="Move to a new presentation")
+    menu_row(pg, "Move to a new presentation", "#film-menu")
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden",
                          timeout=5000)
     q = pg.evaluate("""()=>[document.querySelector('#ask-dlg .eq-t,#ask-t')
@@ -735,7 +727,7 @@ def test_a_heading_becomes_a_new_presentation_in_the_binder(page):
     pg.keyboard.press("Enter")
     answer_new_project(pg)
     time.sleep(1.2)
-    assert _tabs(pg) == ["Course overview", "Topic 3: Currents"], _tabs(pg)
+    assert project_files(pg) == ["Course overview", "Topic 3: Currents"]
     heads = pg.evaluate("""()=>[...document.querySelectorAll(
       '#film-list .film-sec .film-sec-t')].map(e=>e.textContent)""")
     assert "Topic 3: Currents" not in heads and len(heads) == 11, heads
@@ -744,7 +736,7 @@ def test_a_heading_becomes_a_new_presentation_in_the_binder(page):
         pg.keyboard.press(key)
         pg.wait_for_function(f"SemApp.deckPres().slides.length==={n}",
                              timeout=5000)
-        assert _tabs(pg) == ["Course overview", "Topic 3: Currents"], key
+        assert project_files(pg) == ["Course overview", "Topic 3: Currents"], key
     click(pg, "#sht-contents")
     _on_page(pg)
     assert _rows(pg) == [["Course overview", "Presentation"],
@@ -786,7 +778,7 @@ def test_a_logbooks_section_becomes_a_new_logbook(page):
     pg.keyboard.press("Enter")
     answer_new_project(pg)
     time.sleep(1.2)
-    assert _tabs(pg) == ["Field", "Second"], _tabs(pg)
+    assert project_files(pg) == ["Field", "Second"]
 
     def words():
         return pg.evaluate("""()=>[...document.querySelectorAll('.lb-live .lb-tx')]
@@ -846,7 +838,7 @@ def test_a_talk_of_presentations_in_a_folder_is_a_row_each(page):
     assert [r[:2] for r in rows] == [
         ["era5-verification", "Presentation"], ["post-doc", "Presentation"],
         ["post-doc", "Logbook"], ["sea-ice", "Presentation"]], rows
-    assert sorted(_tabs(pg)) == sorted(names), _tabs(pg)
+    assert sorted(project_files(pg)) == sorted(names)
     # the header separates contents from storage and file actions
     assert pg.evaluate("""()=>[...document.querySelectorAll(
       '#deck-folder .fdp-cols span')].map(e=>e.textContent).join('|')""") \
@@ -903,7 +895,7 @@ def test_a_folder_in_a_folder(page):
     _open_record(pg, {"name": "Outer", "kind": "binder", "slides": [],
                       "members": [{"deck": "Climate", "own": 1},
                                   {"deck": "AGU 2026"}],
-                      "at": "", "play": "through"})
+                      "at": ""})
     pg.wait_for_function("""()=>{const o=document.querySelector(
       '#deck-folder .fdp-name');return o&&o.textContent==='Outer';}""",
                          timeout=10000)
@@ -1018,7 +1010,7 @@ def test_a_files_tab_has_its_mark(page):
       '#top-tabstrip .top-pres-tab')].filter(t=>t.offsetWidth).map(
       t=>!!t.querySelector('.tab-ico svg'))""")
     assert marks and all(marks), marks
-    assert _door(pg) == ["File control", "Open project “Climate”"]
+    assert _door(pg) == "File control"
     assert pg.evaluate("""()=>[...document.querySelectorAll(
       '#sht-tabs .sht-tab')].map(t=>t.textContent.trim())""") == ["Intro"]
 
@@ -1139,7 +1131,7 @@ def test_a_binders_file_menu_and_label_say_what_is_on_screen(page):
     assert pg.evaluate("SemApp.deckState().name") == "Climate - Methods"
     assert "Climate - Intro" not in pg.evaluate(
         "SemApp.deckNames().map(p=>p.name)")
-    assert [t.rstrip(" *") for t in _tabs(pg)] == ["Methods", "Results"]
+    assert [t.rstrip(" *") for t in project_files(pg)] == ["Methods", "Results"]
 
 
 def test_open_finds_as_you_type_over_file_control(page):

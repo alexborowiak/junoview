@@ -327,8 +327,8 @@
       :mode==='h'?'Matched heights to the tallest'
       :mode==='both'?'Matched sizes to the biggest'
       :('Same size as the '+
-        (mode==='first'?'one selected first':mode==='last'
-         ?'one selected last':mode)));
+        (mode==='first'?'first selected':mode==='last'
+         ?'last selected':mode)));
     rerenderSel();
   }
   /* ---- Centre on the page ----
@@ -439,20 +439,19 @@
     rerenderSel();
     toast(horiz?'Flipped left to right':'Flipped top to bottom');
   }
-  /* Rotate's two flip rows stand down for a selection with nothing a
-     flip can mirror, and say why (from showFmt) */
+  /* Flip's rows are there for what they can change: the two flips for
+     something with a mirror image, Straighten for something turned, and the
+     button itself while it has a row (from showFmt) */
   function rotMenuSync(){
-    var m=$('#fmt-rot-menu'); if(!m) return;
-    var s=pres.slides[cur];
-    var can=selIdxs().some(function(i){
-      return typeof i==='number'&&canFlip((s&&s.annots||[])[i]);});
-    $$('[data-rot^="f:"]',m).forEach(function(b){
-      if(!b.dataset.t0) b.dataset.t0=b.title;
-      if(b.disabled!==!can) b.disabled=!can;
-      var t=can?b.dataset.t0:'Text boxes, tables and charts cannot be '
-        +'flipped';
-      if(b.title!==t) b.title=t;
-    });
+    var m=$('#fmt-rot-menu'),w=$('#fmt-rotwrap'); if(!m) return;
+    var s=pres.slides[cur],objs=selIdxs().map(function(i){
+      return typeof i==='number'?(s&&s.annots||[])[i]:null;})
+      .filter(Boolean);
+    var can=objs.some(canFlip),turned=objs.some(function(a){
+      return a.k==='arrow'||(+a.rot||0)%360!==0;});
+    $$('[data-rot^="f:"]',m).forEach(function(b){b.hidden=!can;});
+    var st=$('#fmt-rot-0'); if(st) st.hidden=!turned;
+    if(w&&!can&&!turned) w.hidden=true;
   }
   /* ---- A line, turned and mirrored ----
      A line has no box to turn: it is its two ends and the corners dragged
@@ -594,7 +593,7 @@
      appearing to be broken. */
   function needTwo(items,what){
     if(items.length>=2) return false;
-    toast('Select at least two items');
+    toast('Select at least two objects');
     return true;
   }
   /* ...and one that found nothing it may move */
@@ -602,10 +601,10 @@
     var ix=selIdxs(),an=pres.slides[cur].annots||[];
     toast(!ix.length?'Select something first'
       :ix.some(function(i){return lockedAll(an[i]);})
-      ?'Fully locked. Unlock from the right-click menu or Layers pane'
+      ?'The object is locked. Unlock it from the right-click menu'
       :ix.every(function(i){return placedByJoins(i)&&!pinned(an[i]);})
       ?LINE_HELD
-      :'Locked in place. Turn off Lock position on the Object tab first');
+      :'The object is locked in place. Turn off Lock position on the Object tab');
   }
   /* The Arrange menu contains both one-object actions and multi-selection
      actions. Hide the latter until they can do something, so a single
@@ -682,12 +681,12 @@
   var ALIGN_SAY={left:'left edges',top:'top edges',right:'right edges',
     bottom:'bottom edges',hcenter:'centres, one above another',
     vmiddle:'middles, side by side'};
-  var ALIGN_ONE={left:'Move it to the left edge of the ',
-    top:'Move it to the top edge of the ',
-    right:'Move it to the right edge of the ',
-    bottom:'Move it to the bottom edge of the ',
-    hcenter:'Centre it left to right on the ',
-    vmiddle:'Centre it top to bottom on the '};
+  var ALIGN_ONE={left:'Move to the left edge of the ',
+    top:'Move to the top edge of the ',
+    right:'Move to the right edge of the ',
+    bottom:'Move to the bottom edge of the ',
+    hcenter:'Centre left to right on the ',
+    vmiddle:'Centre top to bottom on the '};
   /* what one thing lines up with: the margins, the page, or on a board
      (which has no page) the screen (alignFrame) */
   function alignTo(){
@@ -741,7 +740,7 @@
   function distributeSel(axis){
     var items=arrangeRects();
     if(items.length<3){
-      toast('Select at least three items to space them out evenly');
+      toast('Select at least three objects to space them out evenly');
       return;
     }
     var horiz=(axis==='h');
@@ -986,29 +985,14 @@
      same rows inline instead — it is already a menu, and burying them one
      level deeper there would cost a click for nothing. */
   function openSelectByMenu(anchor,ev){
-    var old=$('#selby-menu'); if(old) old.remove();
-    var rows=selectByRows();
-    var m=document.createElement('div');
-    m.className='sh-menu canvas-menu';m.id='selby-menu';
-    menuHead(m,'select on this slide');
-    if(!rows.length){
-      var b0=document.createElement('button');
-      b0.className='dbtn vw-opt';b0.disabled=true;
-      b0.textContent='Nothing else on this slide is like it';
-      m.appendChild(b0);
-    }
+    var l=cmList('selby-menu'),rows=selectByRows();
+    if(!rows.length)
+      l.row('Nothing else here is like this object').disabled=true;
     rows.forEach(function(r){
-      var b=document.createElement('button');
-      b.className='dbtn vw-opt';
-      b.appendChild(document.createTextNode(r.label));
-      var k=document.createElement('kbd');
-      k.textContent=String(r.n);b.appendChild(k);
-      b.addEventListener('click',function(e){
-        e.stopPropagation();overlayDrop(m);selectBy(r.key,r.val);});
-      m.appendChild(b);
-    });
-    if(ev) floatAt(m,ev);
-    else overlayMount(anchor,m);        /* on the overlay stack */
+      l.row(r.label,function(){selectBy(r.key,r.val);},null,'',
+        String(r.n));});
+    if(ev) l.open(ev);
+    else overlayMount(anchor,l.m);        /* on the overlay stack */
   }
   /* the geometry and look that travel; content never does.
 
@@ -1127,9 +1111,6 @@
     ['op',     'Opacity',                   'Background','*',                               ['op']]
   ];
   var APPLY_GROUPS=['Type','Spacing','Size','Position','Colour','Background'];
-  /* why a row is greyed, said in words rather than in kind names */
-  var APPLY_WHYNOT={text:'a text box',cell:'a placed frame',rect:'a shape',
-    image:'a picture',arrow:'an arrow',draw:'a drawing',table:'a table'};
   /* everything ticked except "Named style". Ticking that one re-tags the
      target boxes, which is a bigger claim than "make these look alike" —
      it changes what they are, and the next Re-apply would then move them.
@@ -1300,7 +1281,7 @@
     if(!src||!dst) return null;
     if(slideReadOnly(dst)){
       toast('Slide '+(typeof slideNo==='function'?slideNo(toIdx):toIdx+1)
-        +' is read-only (linked presentation); its tab’s right-click menu allows edits');
+        +' is read only. Right-click its tab to allow edits');
       return null;
     }
     /* buckets by kind, in reading order down the page then across */
@@ -1777,7 +1758,7 @@
       if(!sl||!(sl.annots||[]).length){
         toast('Lay something out on this slide first');return;}
       /* the ribbon's word for it is layout, not arrangement */
-      askText({title:'Save this slide\u2019s layout',label:'Call this layout',
+      askText({title:'Save this slide\u2019s layout',label:'Name',
         value:slideTitle(sl).slice(0,30)||'Layout',ok:'Save',
         note:'Kept in this browser, for every presentation you open here'},
       function(nm){
@@ -1786,8 +1767,7 @@
       var l=arrList();
       l.push(arrFromSlide(sl,nm));
       arrSave(l);
-      toast('“'+nm+'” saved — offered on every presentation you '
-        +'open here');
+      toast('“'+nm+'” saved');
       });
     });
     });
@@ -1969,8 +1949,7 @@
             if(!n){toast('There is nothing on this slide to arrange');
               return;}
             markDirty();refresh();
-            toast(n+' item'+(n===1?'':'s')+' arranged \u2014 '
-              +t[1]+'. Ctrl+Z undoes it.');
+            toast(n+' object'+(n===1?'':'s')+' arranged');
           });
       });
     /* the best of your own library, best fit first; a poor fit is an
@@ -1981,16 +1960,13 @@
       .slice(0,3)
       .forEach(function(o){
         card(ideaPreviewArr(o.arr,sl),
-          (o.arr.label||o.arr.name||'Arrangement')+', '+Math.round(o.fit*100)
-            +'% fit',
-          'Your saved arrangement, simulated on this slide\u2019s '
-          +'objects',
+          o.arr.label||o.arr.name||'Saved layout','',
           function(){
             var n=arrApply(o.arr,cur);
             markDirty();refresh();
-            toast(n?(n+' item'+(n===1?'':'s')+' laid out like \u201c'
-                +(o.arr.label||o.arr.name||'Arrangement')+'\u201d \u2014 Ctrl+Z undoes it')
-              :'Nothing matched \u201c'+(o.arr.label||o.arr.name||'Arrangement')+'\u201d');
+            toast(n?(n+' object'+(n===1?'':'s')+' laid out like “'
+                +(o.arr.label||o.arr.name||'Arrangement')+'”')
+              :'Nothing matched “'+(o.arr.label||o.arr.name||'Arrangement')+'”');
           });
       });
     /* and the layouts, built-in and the deck's own, on this slide's
@@ -1998,8 +1974,7 @@
     layoutIdeasFor(sl).forEach(function(o){
       var mine=(pres.layouts||[]).indexOf(o.l)>=0;
       card(ideaPreviewLayout(o.l,sl),
-        (mine?'Your layout: ':'Layout: ')+(o.l.label||o.l.id)+', '
-          +Math.round(o.fit*100)+'% fit',
+        (mine?'Your layout: ':'Layout: ')+(o.l.label||o.l.id),
         'This slide laid out as \u201c'+(o.l.label||o.l.id)+'”. Ctrl+Z undoes it.',
         function(){
           var s=pres.slides[cur]; if(!s) return;
@@ -2007,8 +1982,7 @@
           applyLayout(s,o.l);
           if(typeof animRuleFresh==='function') animRuleFresh(s,had);
           activePane=-1;markDirty();refresh();
-          toast('Laid out as \u201c'+(o.l.label||o.l.id)
-            +'\u201d \u2014 Ctrl+Z undoes it');
+          toast('Laid out as “'+(o.l.label||o.l.id)+'”');
         });
     });
     ((typeof deckEl!=='undefined'&&deckEl)||document.body).appendChild(p);
@@ -2064,7 +2038,7 @@
          'arr:N' name onto the wrong one */
       b.dataset.arrId=arr.id;
       var th=document.createElement('span');th.className='layico2 lay-savedth';
-      th.appendChild(miniDiagram({layout:'blank',panes:[],annots:arr.annots||[]}));
+      th.appendChild(miniAt(22,{layout:'blank',panes:[],annots:arr.annots||[]}));
       b.appendChild(th);
       var lb=document.createElement('span');lb.className='lay-lb';
       lb.textContent=arr.label||('Saved '+(i+1));
@@ -2207,8 +2181,8 @@
     ['fill',  'Fill and border', 'fill',
      'Fill and background, the border or line, opacity and shadow'],
     ['size',  'Size',            'width',  'Width and height'],
-    ['place', 'Position',        'locate', 'Where it sits on the slide'],
-    ['turn',  'Rotation',        'rotr',   'How far it is turned']];
+    ['place', 'Position',        'locate', 'Distance from the left and top edges'],
+    ['turn',  'Rotation',        'rotr',   '']];
   var MATCH_FIELDS={
     text:['size','font','b','i','u','strike','align','lh','pspace','paft',
       'ind','list','arc','color','txcol','thead','grid','cols','ts',
@@ -2282,13 +2256,12 @@
     b.classList.remove('has-val');
     b.title=on
       ?(!matchArm.idxs.length
-        ?'Click the object to match from, then the one to change. Esc stops'
+        ?'Click the object to copy from, then the object to change'
         :matchArm.dir==='to'
-        ?'The next object you click takes the look of “'
-          +matchArm.name+'”. Esc stops'
-        :'“'+matchArm.name+'” takes the look of the next '
-          +'object you click. Esc stops')
-      :'Give this look to the next object you click; ▾ for more';
+        ?'The next object you click gives its look to “'+matchArm.name+'”'
+        :'“'+matchArm.name+'” gives its look to the next object you click')
+        +' (Esc to stop)'
+      :'Give this look to the next object you click';
     if(on){
       if(w&&w.hidden) w.hidden=false;
       if(b.hidden) b.hidden=false;
@@ -2318,7 +2291,7 @@
       matchLastSet('keys',ks);
       if(matchArm&&!matchArm.what) matchArm.keys=ks;
       matchDockSync();
-    },objs,true);
+    },objs,true,true);
   }
   /* the ticked rows in words, for the bar */
   function matchKeysSaid(){
@@ -2346,55 +2319,44 @@
     var s=pres.slides[cur],a0=s&&annotByIdx(s,selAnnot);
     var several=selIdxs().filter(function(i){
       return typeof i==='number';}).length>=2;
-    function row(txt,tip,ic,fn,cls){
+    /* a row that is only ticked (`stay`) leaves the menu up */
+    function row(txt,tip,ic,fn,stay){
       var b=document.createElement('button');
-      b.type='button';b.className='dbtn vw-opt'+(cls?' '+cls:'');
+      b.type='button';b.className='dbtn vw-opt';
       /* the icon is trusted bic() markup; the LABEL stays a text node */
       b.innerHTML=bic(ic)+' ';
       b.appendChild(document.createTextNode(txt));
       b.title=tip;
       b.addEventListener('click',function(e){
-        e.stopPropagation();overlayDrop(m);fn();});
+        e.stopPropagation();if(!stay) overlayDrop(m);fn();});
       m.appendChild(b);
       return b;
     }
-    function check(txt,tip,on,fn){
-      var lab=document.createElement('label');
-      lab.className='find-ck match-ck';lab.title=tip;
-      var ck=document.createElement('input');
-      ck.type='checkbox';ck.checked=!!on;
-      ck.addEventListener('click',function(e){e.stopPropagation();});
-      ck.addEventListener('change',function(){fn(ck.checked);});
-      lab.addEventListener('click',function(e){e.stopPropagation();});
-      lab.appendChild(ck);
-      lab.appendChild(document.createTextNode(' '+txt));
-      m.appendChild(lab);
-      return lab;
-    }
-    menuHead(m,'which way');
     row('Copy this look to the next object',
-      'Give this look to the next object you click','swap',function(){armMatch('to');});
+      'Then click the object to change','swap',function(){armMatch('to');});
     row('Copy the next object’s look to this',
-      'The selected object takes the look of the next one you click, once','swap',function(){armMatch('from');});
-    check('Multi-select','Keep matching each object you click until Esc',L.multi,
-      function(on){
+      'Then click the object to copy from','swap',function(){armMatch('from');});
+    var many=row('Multi-select','Match every object you click, until Esc',
+      'checklist',function(){
+        var on=!matchLast().multi;
         matchLastSet('multi',on);
         if(matchArm) matchArm.multi=on;
-      });
+        cmOn(many,on);
+      },true);
+    cmOn(many,L.multi);
     menuHead(m,'what is matched');
     matchKeysGrid(m,a0?[a0]:[]);
     menuHead(m,'more ways to match');
     var kind=a0?typeLabel(typeKeyOf(a0),false,a0):'object of this kind';
-    row('Make every '+kind+' match this','Choose what is matched and '
-      +'which slides, then every '+kind+' on them takes this look','inherit',
+    row('Make every '+kind+' match this','Choose what to match and on which slides','inherit',
       function(){
         if(typeof window.SemDeckApplyDlg==='function')
           window.SemDeckApplyDlg();
       });
     if(several)
-      row('Arrange these like a group you click','Then click a group to copy its positions and spacing','group',function(){
+      row('Arrange these like a group you click','Copy the spacing of another group','group',function(){
           armMatch('layout');});
-    row('Select objects like this on this slide','Select objects of the same kind, style or colour',
+    row('Select objects like this on this slide','Choose by kind, style or colour',
       'objects',function(){openSelectByMenu(btn);});
     overlayMount(btn,m);               /* on the overlay stack */
   }
@@ -2419,7 +2381,7 @@
       if(lay) selectMany(lay,idxs);
     }
     if(dir==='layout'&&idxs.length<2){
-      toast('Select the objects you want laid out — two or more');
+      toast('Select two or more objects first');
       return;
     }
     var name=idxs.length?matchLabelOf(s,idxs[0]):'';
@@ -2431,16 +2393,15 @@
     deckEl.classList.add('matching');
     syncMatchBar();matchBtnSync();miniSoon();
     if(!idxs.length)
-      toast('Click the object to match from, then the one to change',6000);
+      toast('Click the object to match from, then the object to change',6000);
     else if(dir==='to')
       toast(matchArm.multi
-        ?'Click each object that should look like “'+name+'”. '
-          +'Press Match again, or Esc, when you are done'
-        :'Click the object that should look like “'+name+'” '
-          +'— on this slide or another',6000);
+        ?'Click each object that should look like “'+name+'”. Esc stops'
+        :'Click the object that should look like “'+name+'”, on any '
+          +'slide',6000);
     else if(dir==='from')
-      toast('Click the object “'+name+'” should look like '
-        +'— on this slide or another',6000);
+      toast('Click the object that “'+name+'” should look like, on any '
+        +'slide',6000);
   }
   /* What Match holds, by its own ids: slides and objects are numbered, and
      the numbers change as others are added, deleted or brought forward
@@ -2474,7 +2435,7 @@
     var mo=$('#objmatch-dock-menu');if(mo) overlayDrop(mo);
     /* the button was kept on screen while it waited */
     if(typeof showFmt==='function') showFmt();
-    if(n) toast(n+' object'+(n===1?'':'s')+' matched. Ctrl+Z undoes it.');
+    if(n) toast(n+' object'+(n===1?'':'s')+' matched');
   }
   /* ---- Matching slides by pointing ----
      The slide to match can be picked from a menu that lists it by number
@@ -2490,7 +2451,7 @@
   var slideArm=null;
   function armSlideMatch(dir){
     if((pres.slides||[]).length<2){
-      toast('Add another slide first \u2014 there is nothing to match');
+      toast('Add another slide first');
       return;
     }
     ensureSids();
@@ -2515,7 +2476,7 @@
     deckEl.classList.remove('matching','slide-matching');
     syncMatchBar();
     renderFilm();
-    if(n) toast(n+' slide'+(n===1?'':'s')+' matched. Ctrl+Z undoes it.');
+    if(n) toast(n+' slide'+(n===1?'':'s')+' matched. Ctrl+Z undoes it');
   }
   /* ---- A match belongs to one presentation ----
      The editor is one long-lived IIFE, so these arms outlive a `pres`
@@ -2541,8 +2502,7 @@
     if(!slideArm) return false;
     if(!slideArmFind()){
       cancelSlideMatch();
-      toast('The slide to match is not in this file any more. '
-        +'Open another and press Match slide');
+      toast('The slide to match is no longer in this file');
       return true;
     }
     var from=(slideArm.dir==='from')?i:slideArm.slide;
@@ -2559,19 +2519,19 @@
     }
     slideArm.n+=1;
     markDirty();
-    var note='Matched '+r.moved+' item'+(r.moved===1?'':'s')
+    var note='Matched '+r.moved+' object'+(r.moved===1?'':'s')
       +' on slide '+(typeof slideNo==='function'?slideNo(to):to+1);
     if(r.missing.length)
-      note+=' \u2014 '+r.missing.length+' kind'
+      note+='. '+r.missing.length+' kind'
         +(r.missing.length===1?'':'s')+' had nothing to match';
     if(slideArm.dir==='from'){
       cancelSlideMatch();
       refresh();
-      toast(note+'. Ctrl+Z undoes it.');
+      toast(note);
     } else {
       syncMatchBar();
       refresh();
-      toast(note+' \u2014 keep clicking, or press Esc');
+      toast(note+'. Click more, or press Esc');
     }
     return true;
   }
@@ -2590,8 +2550,7 @@
     if(!matchFind()){
       var lost=matchArm.name;
       cancelMatch();
-      toast('“'+lost+'” is not in this file any more. '
-        +'Select another object and press Match');
+      toast('“'+lost+'” is no longer in this file');
       return;
     }
     var s=pres.slides[cur];
@@ -2606,7 +2565,8 @@
          Keep the mode armed: going back to the named slide is the safe,
          predictable way to finish the gesture. */
       if(matchArm.slide!==cur){
-        toast('Match layout works on its own slide; go back to slide '+slideNo(matchArm.slide));
+        toast('Match layout works on one slide. Go back to slide '
+          +slideNo(matchArm.slide));
         return;
       }
       /* the reference is the group (or the run) the clicked object is
@@ -2623,12 +2583,7 @@
       matchArm.n+=n;
       markDirty();refresh();
       cancelMatch();
-      toast(n+' laid out like the '+pat.n+' you clicked \u2014 '
-        +(pat.horiz?'across':'down')+', '
-        +(pat.align==='mid'?'centres':pat.align==='near'
-          ?(pat.horiz?'top edges':'left edges')
-          :(pat.horiz?'bottom edges':'right edges'))
-        +' agreeing, '+gapMm(pat.gap,pat.horiz)+' apart');
+      toast(n+' laid out like the '+pat.n+' you clicked');
       return;
     }
     /* armed with nothing selected, this is the model */
@@ -2672,9 +2627,8 @@
     }
     if(!n){
       toast(!keys?'Nothing changed: those already look alike'
-        :!keys.length
-        ?'Nothing ticked: tick what to match below'
-        :'Nothing changed: they already match. Tick more below',6000);
+        :!keys.length?'Tick what to match first'
+        :'Nothing changed: the objects already match',5000);
       return;
     }
     matchArm.n+=n;
@@ -2684,8 +2638,7 @@
        or Esc is pressed */
     if(!matchArm.multi) cancelMatch();
     else {matchBtnSync();
-      toast(matchArm.n+' matched — keep clicking, or press Match '
-        +'again to stop');}
+      toast(matchArm.n+' matched. Click more, or press Esc');}
   }
   /* ---- Matching a layout, not a look -----------------------------------
      "Make these three look like the four above". Which is a
@@ -2866,7 +2819,7 @@
     var pick=!matchArm.idxs.length,nm='“'+matchArm.name+'”';
     var say=$('#md-say');
     say.textContent=pick
-      ?'Match: click the object to match from, then the one to change'
+      ?'Match: click the object to match from, then the object to change'
       :matchArm.dir==='to'
       ?'Click '+(matchArm.multi?'each object':'the object')
         +' that should take the look of '+nm
@@ -2888,8 +2841,7 @@
     }
     var say=document.createElement('span');
     say.className='md-say';say.id='md-say';d.appendChild(say);
-    var k=btn('md-keys','tick','What is matched','What the clicked object '
-      +'takes: the same rows as Link',function(b){
+    var k=btn('md-keys','tick','What is matched','Choose what to copy',function(b){
         var old=$('#objmatch-dock-menu'); if(old){overlayDrop(old);return;}
         var m=document.createElement('div');
         m.className='sh-menu match-menu cmp-menu cmp-pop';
@@ -2911,7 +2863,7 @@
       });
     var lab=document.createElement('label');
     lab.className='find-ck match-ck';
-    lab.title='Keep matching each object you click until Stop or Esc';
+    lab.title='Match more than one object';
     var ck=document.createElement('input');
     ck.type='checkbox';ck.id='md-multi';
     ck.addEventListener('change',function(){
@@ -2951,14 +2903,14 @@
           var n=arrangeSlide(s,stage.querySelector('.annot-layer'),
           arrangeOpts(b.getAttribute('data-tidy')));
         var lbk=typeof isLogbook==='function'&&isLogbook();
-        if(!n){toast(lbk?'Spacing moves the pictures and boxes on a page, '
-          +'and this page has none':'There is nothing on this slide to arrange');
+        if(!n){toast(lbk?'There are no pictures or boxes on this page to arrange'
+          :'There is nothing on this slide to arrange');
           return;}
         /* nothing moved: no step, and no "arranged" */
         if(JSON.stringify(s.annots||[])===was){
           toast('Already spaced like that');return;}
         markDirty();refresh();
-        toast(n+' item'+(n===1?'':'s')+' arranged. Ctrl+Z undoes it.');
+        toast(n+' object'+(n===1?'':'s')+' arranged');
       });
     });
   })();
@@ -3168,16 +3120,15 @@
       +(bad.length===1?'':'s')+': '+bad.join(', ')):'';
     var rest;
     if(n) rest=n+' figure'+(n===1?'':'s')+' updated from '
-      +(n===1?'its source':'their sources')
-      +' \u2014 position, size and crop unchanged';
-    else if(tried) rest='Could not read the live cards; are their sources open?';
+      +(n===1?'its source':'their sources');
+    else if(tried) rest='Could not read the figures. Are their notebooks open?';
     else if(fail) rest=read
       ?('The '+read+' source'+(read===1?'':'s')
         +' that could be read already match')
       :'Nothing was checked against disk';
     else rest=read
       ?('Re-read '+read+' source'+(read===1?'':'s')
-        +' \u2014 every figure already matches')
+        +'. Every figure already matches')
       :'Every figure in this file already matches its source';
     return fail?(fail+'. '+rest):rest;
   }
@@ -3327,6 +3278,16 @@
       return r;
     },function(e){updFromClear();updPaneAgain();throw e;});
   }
+  /* what putting figures back did (embRestore): how many, and which of
+     them stopped following their notebook */
+  function putBackSays(back){
+    var n=back.n,u=back.unlinked;
+    if(!n) return 'Nothing left to put back';
+    return (n===1?'Figure':n+' figures')+' put back'+(!u?''
+      :'. '+(u<n?u+(u===1?' figure is':' figures are')
+        :n===1?'The figure is':'The figures are')
+        +' no longer '+(u===1?'a live link':'live links'));
+  }
   /* Puts back the copies that Update replaced (embRestore). Used by both
      the Check pane's Source freshness and Home > Update. The Check pane is
      redrawn afterwards so its count for a figure that is stale again is
@@ -3338,13 +3299,7 @@
        nothing on a closed pane. */
     if(typeof imgPaneRefresh==='function') imgPaneRefresh();
     updPaneAgain();
-    toast(back.n
-      ?('Back to the figures from before — '+back.n
-        +' of them'+(back.unlinked?(', and '
-          +(back.unlinked===back.n?'they are':
-            back.unlinked+' are')
-          +' kept copies again rather than live links'):''))
-      :'Nothing left to put back');
+    toast(putBackSays(back));
     return back;
   }
   /* redraws the Check pane, if open, with what this run found; its Source
@@ -3353,7 +3308,7 @@
     var rp=document.getElementById('reviewpane');
     if(rp&&!rp.hidden&&typeof renderReviewPane==='function')
       renderReviewPane();
-    /* ...and Where this came from, whose words say whether the figure is
+    /* ...and Where the figure came from, whose words say whether the figure is
        in step with its notebook */
     var pp=document.getElementById('provpane');
     if(pp&&!pp.hidden) renderProvPane();
@@ -3618,11 +3573,11 @@
       else if(files.indexOf(f)<0) files.push(f);
     });
     var keep=' Position, size and crop stay unchanged.';
-    if(!files.length) return 'Saved in the file is on the left; the source '
-      +'now is on the right.'+keep;
+    if(!files.length) return 'Left: saved in this file. Right: the '
+      +'source now.'+keep;
     var nm=files.length===1?files[0]
       :files.slice(0,-1).join(', ')+' and '+files[files.length-1];
-    return 'Saved in the file is on the left; on the right, '+(now
+    return 'Left: saved in this file. Right: '+(now
       ?'the source now, or for '+nm+', the notebook as Junoview last read '
         +(files.length===1?'the file':'the files')
       :'the notebook as Junoview last read '+nm)+'.'+keep;
@@ -3700,7 +3655,7 @@
         if(t&&unread[t]) stale[t]=unread[t];
       });
       Object.keys(stale).forEach(function(t){
-        sub.textContent+=' '+stale[t]+' could not be re-read; showing tab '+t
+        sub.textContent+=' '+stale[t]+' could not be read again, so this shows tab '+t
           +' as last read.';
       });
       head.appendChild(sub);
@@ -3846,8 +3801,7 @@
     if(r.n) msg=r.chart
       ?(x?'Updated the chart data from '+lastRead
         :'Re-read the chart data from the notebook')
-      :'Updated from '+(x?lastRead:'the notebook')
-        +' \u2014 position, size and crop unchanged';
+      :'Updated from '+(x?lastRead:'the notebook');
     else if(r.same) msg=x?'This figure matches '+lastRead
       :'This figure already matches the notebook';
     else {
@@ -3855,7 +3809,7 @@
       var t=r.tab||'',open=t&&APP.shells&&APP.shells[t];
       return t?updNote(open?{gone:[{stem:t,n:1}]}
         :{closed:[{stem:t,file:updFileOf(t)}]})
-        :'Could not read the live card';
+        :'Could not read the figure in its notebook';
     }
     var more=[];
     (r.used||[]).forEach(function(u){
@@ -3883,10 +3837,7 @@
     if(r.n&&!r.chart&&k)
       toastUndo(msg,'Put the old figure back',function(){
         var back=embRestore([k]);
-        toast(back.n
-          ?('Back to the figure from before'
-            +(back.unlinked?', now a kept copy, not a live link':''))
-          :'Nothing left to put back');
+        toast(putBackSays(back));
         again();
       },long?12000:9000);
     else toast(msg,long?9000:0);
@@ -3904,7 +3855,7 @@
     var p=provOf(a);
     if(!p){
       if(head) head.textContent='';
-      if(ttl) ttl.textContent='Where this came from';
+      if(ttl) ttl.textContent='Where the figure came from';
       var g=document.createElement('div');
       g.className='pf-ok';
       g.textContent='Select a figure from a notebook.';
@@ -3933,12 +3884,12 @@
         'The notebook differs from the saved copy. Re-run it, or press '
           +'Take the notebook\u2019s version below.'],
       nolive:['Showing the saved copy',
-        'The notebook is not open; this is the copy saved in this file.'],
+        'The notebook is not open. This is the copy saved in this file.'],
       /* the tab is open, only unloaded */
       asleep:['Showing the saved copy',
         figAsleepSays(p.asleep)+'. This is the copy saved in this file.'],
       nosaved:['Live from the notebook',
-        'Not saved in this file yet; the next save keeps a copy.'],
+        'Not saved in this file yet. The next save keeps a copy.'],
       missing:['Nothing to show',
         'Neither the notebook nor a saved copy was found.']
     }[st]||['Unknown',''];
@@ -3958,7 +3909,7 @@
         b.innerHTML=bic('locate')+' ';
         b.appendChild(document.createTextNode(
           stp.title||stp.card||'a cell'));
-        b.title='Open this cell in its notebook (leaves the editor)';
+        b.title='Open this cell in its notebook';
         b.addEventListener('click',function(){
           /* Leave the deck first. `.deck` is an opaque full-window
              overlay, so scrolling a card into view behind it has no visible
@@ -4014,7 +3965,7 @@
               b.appendChild(document.createTextNode(f.path));
               var span=window.SemApp.rtLines(f);
               b.title=span.charAt(0).toUpperCase()+span.slice(1)
-                +' of '+f.path+'. Opens its code in the plot trace (leaves the editor)';
+                +' of '+f.path;
               b.addEventListener('click',function(){
                 provJumpOut(function(){
                   if(!(window.SemTrace&&pr[0])) return;
@@ -4049,7 +4000,7 @@
     var jump=document.createElement('button');
     jump.className='dbtn vw-opt';
     jump.innerHTML=bic('route')+' Open the plot trace';
-    jump.title='Every cell that built this figure, in execution order';
+    jump.title='The cells that made this figure';
     jump.addEventListener('click',function(){
       provJumpOut(function(){
         if(window.SemTrace&&pr[0]) window.SemTrace.open(pr[0],pr[1]);
@@ -4066,7 +4017,7 @@
       up.className='dbtn vw-opt';
       up.innerHTML=bic('reload')
         +' Take the notebook\u2019s version of this figure';
-      up.title='Replace the saved copy; position, size and crop stay';
+      up.title='Put the new figure here, at the same place and size';
       up.addEventListener('click',function(){
         /* the tab it was compared with, when not the slides' own, reported
            as the Images panel's Refresh reports it (figOneDone), with the
@@ -4174,7 +4125,7 @@
     if(!a||a.k!=='cell'||!a.ref||refIsLive(a.ref)
        ||provState(provOf(a))!=='stale') return false;
     toastUndo('This figure is the copy kept before its notebook was run '
-      +'again.','Use the new version',function(){
+      +'again','Use the new version',function(){
         reviewOneFigure(a).then(function(r){
           figOneDone(r,a,null,typeof imgPaneRefresh==='function'
             ?imgPaneRefresh:null);});
@@ -4752,8 +4703,8 @@
   function objFrom(a){
     if(a.k==='image')
       return (typeof picAddr==='function'&&picAddr(a))||a.fname||a.psrc
-        ||(isMmd(a)?'Drawn from its Mermaid text'
-          :isFilm(a)?'Drawn by its code':'Pasted or dropped in');
+        ||(isMmd(a)?'Drawn from Mermaid text'
+          :isFilm(a)?'Drawn by code':'Pasted or dropped in');
     var pref=provRef(a);
     if(!pref) return '';
     var ci2=resolveRef(pref),po=provOf(a);
@@ -4814,12 +4765,12 @@
       var dpi=(typeof figDpiOf==='function')
         ?figDpiOf(fe,fe.closest('.slide'),null):0;
       if(dpi) row('Prints at','≈'+dpi+' dpi at this size'+(dpi<150
-        ?' — may look blurred in print: aim for 200 or more (save it at dpi=300, or as SVG)':''));
+        ?'. It may print blurred: 200 or more is better':''));
       if(fe.getAttribute('data-lockwords')) row('Version',fe.getAttribute('data-lockwords'));
       if(fe.classList.contains('an-frozen'))
-        row('Figure','Older than the notebook. Press Live figure to update it');
+        row('Figure','Older than the notebook. Press Live figure to update');
       if(fe.classList.contains('an-embedded'))
-        row('Figure','The copy saved in this file — its notebook is not open');
+        row('Figure','A saved copy. Its notebook is not open');
     }
     if((a.k==='video')&&typeof mediaLabel==='function') row('Clip',mediaLabel(a));
     if(lockedAll(a)) row('Locked','Fully');
@@ -4843,7 +4794,7 @@
     /* each object a click away */
     function goRow(host,txt,tip,fn){
       var b=document.createElement('button');
-      b.type='button';b.className='dbtn vw-opt oi-go';
+      b.type='button';b.className='dbtn oi-go';
       b.innerHTML=bic('locate')+' <span></span>';
       b.lastChild.textContent=txt;b.title=tip;
       b.addEventListener('click',function(e){
@@ -4858,7 +4809,7 @@
       var sh=document.createElement('button');
       sh.type='button';sh.className='dbtn oi-lines';
       sh.innerHTML=bic('route')+' '+(lnkLinesOn?'Hide':'Show')+' link lines';
-      sh.title='Arrows from this object to what it is linked to';
+      sh.title='Draw a line to everything this is linked to';
       sh.addEventListener('click',function(e){
         e.stopPropagation();overlayDrop(m);lnkLinesToggle();});
       hd.appendChild(sh);
@@ -4874,7 +4825,7 @@
       var list=cmpInstances(a.cmp).filter(function(g){
         return !(g.si===cur&&g.idxs.indexOf(selAnnot)>=0);});
       var cs=el('oi-sec');
-      el('oi-count','\u201c'+(def.name||'Clones')+'\u201d \u2014 '
+      el('oi-count','\u201c'+(def.name||'Clones')+'”: '
         +(list.length?(list.length+' other clone'
           +(list.length===1?'':'s')):'no other clones yet'),
         el('oi-sechd','',cs));
@@ -4895,9 +4846,9 @@
         e.stopPropagation();overlayDrop(m);fn();});
       bar.appendChild(b);
     }
-    btnOf('history','Object history','Past states, with a button to restore each',showObjHist);
+    btnOf('history','Object history','See earlier versions of this object',showObjHist);
     if(provRef(a))
-      btnOf('tree','Where from','The notebook and cell that made it, and if it is up to date',showProvPane);
+      btnOf('tree','Where from','See which notebook and cell made this',showProvPane);
     if(a.k==='image'&&picAddr(a))
       btnOf('copy','Copy path','Copy where this picture is read from',
         function(){
@@ -4905,9 +4856,9 @@
             toast('Path copied');}catch(e){toast(from);}
         });
     if(def||others.length)
-      btnOf('tree','Link graph','Everything linked to this object, directly or not',function(){
+      btnOf('tree','Link graph','See everything linked to this object',function(){
           lnkGraphOpen({si:cur,i:selAnnot,a:a});});
     if(def||others.length)
-      btnOf('unlink','Unlink','Remove all links; the look stays',cmpUnlinkSel);
+      btnOf('unlink','Unlink','Remove every link this object has',cmpUnlinkSel);
     overlayMount(btn,m);
   }

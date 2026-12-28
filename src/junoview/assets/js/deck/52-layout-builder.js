@@ -137,6 +137,7 @@
     var board=document.createElement('div');
     board.className='lb-board';
     board.style.aspectRatio=(pg.aw||16)+' / '+(pg.ah||9);
+    board.style.setProperty('--lb-ar',String((pg.aw||16)/(pg.ah||9)));
     lbItems.forEach(function(it,i){
       var el=document.createElement('div');
       var wt=slotWantOf(it);
@@ -235,7 +236,7 @@
         star:bic('star'),fill:bic('fill'),footer:bic('footer'),
         numbers:bic('numbers')}[pr[3]]||bic('text');
       b.innerHTML=ic+' '+esc(pr[1]);
-      b.title='Add a box for '+pr[1].toLowerCase();
+      b.title='Add a box for the '+pr[1].toLowerCase();
       b.addEventListener('click',function(){
         var base=pr[2],y=6;
         lbItems.forEach(function(it){
@@ -272,7 +273,7 @@
     del.className='dbtn dg-b dbtn-warn';
     del.innerHTML=bic('exit')+' Remove box';
     del.disabled=lbSel<0;
-    del.title='Take the highlighted box off the layout';
+    del.title='Remove the highlighted box';
     del.addEventListener('click',function(){
       if(lbSel<0) return;
       lbItems.splice(lbSel,1);lbSel=-1;lbRender();
@@ -316,8 +317,8 @@
     var foot=document.createElement('div');foot.className='lb-foot';
     var nm=document.createElement('input');
     nm.className='lb-name';nm.type='text';nm.value=lbName;
-    nm.placeholder='Call this layout';
-    nm.title='The name it shows under its tile';
+    nm.placeholder='Layout name';
+    nm.setAttribute('aria-label','Layout name');
     nm.addEventListener('keydown',function(e){e.stopPropagation();});
     nm.addEventListener('input',function(){lbName=nm.value;});
     foot.appendChild(nm);
@@ -329,7 +330,7 @@
       ml.appendChild(document.createTextNode('Master '));
       var sel=document.createElement('select');sel.className='pz-sel';
       sel.id='lb-mast';
-      sel.title='The slide master that slides made from this layout use';
+      sel.title='The slide master this layout uses';
       [['','None']].concat(mk.map(function(id){
         return [id,ms[id].name||'Master '+id];})).forEach(function(x){
         var o=document.createElement('option');o.value=x[0];
@@ -342,18 +343,15 @@
     save.className='dbtn primary';
     save.innerHTML=bic('copy')+' '+(lbEdit?'Save changes':'Save this layout');
     save.disabled=!lbItems.length;
-    save.title=lbItems.length
-      ?'Keep it. It joins the New slide gallery and Change layout.'
-      :'Add at least one box first';
+    save.title=lbItems.length?'Save this layout':'Add at least one box first';
     save.addEventListener('click',function(){
       if(!lbItems.length) return;
       var label=(lbName||'').trim()||'My layout';
       var flowed=lbSaveLayout(lbEdit,label,lbItems,lbMast);
       lbClose();
-      toast(flowed?'\u201c'+label+'\u201d saved \u2014 '+flowed+' slide'
-        +(flowed===1?' laid out this way follows':'s laid out this way follow')
-        +' it. Ctrl+Z puts '+(flowed===1?'it':'them')+' back'
-        :'\u201c'+label+'\u201d saved to New slide',flowed?8000:undefined);
+      toast(flowed?'“'+label+'” saved. '+flowed+' slide'
+          +(flowed===1?' uses':'s use')+' it'
+        :'“'+label+'” saved to New slide',flowed?6000:undefined);
     });
     foot.appendChild(save);
     body.appendChild(foot);
@@ -367,12 +365,12 @@
         var row=document.createElement('div');row.className='lb-row';
         var t=document.createElement('span');
         t.className='lb-rowt';
-        t.textContent=l.label+', '+(l.items||[]).length+' slot'
-          +((l.items||[]).length===1?'':'s');
+        t.textContent=l.label+', '+(l.items||[]).length+' box'
+          +((l.items||[]).length===1?'':'es');
         row.appendChild(t);
         var ed=document.createElement('button');
         ed.className='dbtn dg-b';ed.textContent='Edit';
-        ed.title='Open this layout on the board';
+        ed.title='Change this layout';
         ed.addEventListener('click',function(){
           lbEdit=l.id;lbName=l.label;lbItems=deep(l.items||[]);
           lbMast=l.mast||'';
@@ -381,7 +379,7 @@
         row.appendChild(ed);
         var rm=document.createElement('button');
         rm.className='dbtn dg-b dbtn-warn';rm.textContent='Delete';
-        rm.title='Slides already laid out this way keep their boxes';
+        rm.title='Slides that use this layout do not change';
         rm.addEventListener('click',function(){
           var at=myLayouts().indexOf(l);
           if(at>=0) myLayouts().splice(at,1);
@@ -454,9 +452,8 @@
     markDirty();
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s);selectAnnot(l,i);}
-    toast((n.k==='table'?'A table':'A chart')+' in the panel. '
-      +(n.k==='table'?'Type in its cells':'Its numbers are in the Chart pane')
-      +'; Ctrl+Z empties the panel again');
+    toast(n.k==='table'?'Table added. Type in its cells'
+      :'Chart added. Its numbers are in the Chart panel');
   }
   function layoutBuilderBoot(){
     var b=$('#hm-lay-new');

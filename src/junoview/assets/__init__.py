@@ -84,6 +84,7 @@ def app_js() -> str:
 DECK_PARTS = (
     "00-page",
     "05-figures-and-ribbon",
+    "05b-docks",
     "07-ribbon-layouts",
     "10-decks",
     "11-autodeck",
@@ -103,6 +104,7 @@ DECK_PARTS = (
     "23d-cite-ui",
     "23e-ref-pane",
     "25-selecting",
+    "25b-right-click",
     "26-several-selected",
     "30-format-bar",
     "32-mini-toolbar",

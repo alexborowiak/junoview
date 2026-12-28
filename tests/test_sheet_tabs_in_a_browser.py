@@ -33,6 +33,8 @@ from decks_browser_helpers import (
     library_file,
     open_from_file_control,
     open_page,
+    peek_files,
+    project_files,
     serve,
 )
 from junoview.web import build_web
@@ -214,7 +216,7 @@ def test_a_tabs_menu_moves_it_and_its_ends_say_so(page):
     click(page, "#sht-tabs .sht-tab", 0, button="right")
     rows = page.evaluate("""() => [...document.querySelectorAll(
       '.sht-menu .vw-opt')].map(r=>[r.textContent.trim(),r.disabled])""")
-    assert ["← Move left", True] in rows and ["Move right →", False] in rows
+    assert ["Move left", True] in rows and ["Move right", False] in rows
     click(page, ".sht-menu .vw-opt", 0, "Move right")
     assert _names(page)[:2] == ["Topic 2: Salinity", "Topic 1: Heat"]
     assert _strip_sections(page)[:2] == ["s1", "s0"]
@@ -267,13 +269,11 @@ def test_a_projects_bar_shows_open_files(site):
     pw, browser, page, errors = _open(site, deck="Term 1")
     try:
         assert _names(page) == ["Week 1 lecture"]
-        assert page.evaluate("""() => [...document.querySelectorAll(
-          '#pjt-list .pjt-deck .nm')].map(e=>e.textContent)""") == [
+        # File control lists the project's files, beside the one on screen
+        assert project_files(page) == [
             "Week 1 lecture", "Week 2 lecture", "Week 3 lecture",
             "Week 4 lecture"]
-        # the Files list is folded at the side until it is pointed at
-        page.mouse.move(12, 180, steps=3)
-        time.sleep(0.8)
+        peek_files(page)
         c = center(page, "#pjt-list .pjt-row", 0, "Week 3 lecture")
         assert c[0] - c[2] / 2 >= 0, c
         page.mouse.move(c[0], c[1], steps=3)
@@ -314,13 +314,8 @@ def _bar_y(page):
 
 
 def test_auto_hide_with_a_real_pointer(page):
-    # Settings is Home > Sections'; the lower bar holds Zoom.
-    click(page, "#rbn-tab-home")
-    page.evaluate("document.getElementById('pz-settings').click()")
-    time.sleep(0.3)
-    assert page.evaluate("!document.getElementById('pz-dlg').hidden")
-    click(page, "#pz-autohide")
-    click(page, "#pz-done")
+    # the bar's own Auto-hide, at its right
+    click(page, "#deck-sheets [data-dock-auto]")
     assert page.evaluate("document.getElementById('deck').classList"
                          ".contains('sheets-auto')")
     # the pointer leaves the bar for the slide: it slides away
@@ -338,12 +333,10 @@ def test_auto_hide_with_a_real_pointer(page):
     page.mouse.move(foot[0], 300, steps=6)
     time.sleep(1.3)
     assert _bar_y(page) != "none"
-    # off again in Sections' Settings
-    click(page, "#rbn-tab-home")
-    page.evaluate("document.getElementById('pz-settings').click()")
-    time.sleep(0.3)
-    click(page, "#pz-autohide")
-    click(page, "#pz-done")
+    # off again the same way, with the bar out
+    page.mouse.move(foot[0], foot[1], steps=8)
+    time.sleep(0.6)
+    click(page, "#deck-sheets [data-dock-auto]")
     assert not page.evaluate("document.getElementById('deck').classList"
                              ".contains('sheets-auto')")
 

@@ -238,7 +238,7 @@ def test_the_gallery_has_two_bands_and_a_door_on_the_row(out):
     Business colours is one click each. The gallery is one button on the Text
     tab."""
     html = assets.deck_html()
-    assert '<div class="ss-band">Type</div>' in html
+    assert '<div class="ss-band">Fonts and sizes</div>' in html
     assert '<div class="ss-band">Colour themes</div>' in html
     assert 'id="ss-cgrid"' in html and 'id="ss-csave"' in html
     assert 'id="dsg-sets"' in html

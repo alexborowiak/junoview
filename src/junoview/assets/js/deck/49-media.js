@@ -112,7 +112,7 @@
   function mediaLabel(a){
     var tr=mediaTrimOf(a);
     var len=(tr.e<Infinity)?(tr.e-tr.s):(+a.dur||0);
-    return (a.audio?'Audio':'Video')+(a.name?' — '+a.name:'')
+    return (a.audio?'Audio':'Video')+(a.name?': '+a.name:'')
       +(len?', '+mediaClock(len):'');
   }
   /* every store key an item names: a clip's bytes, and the plots a code
@@ -300,8 +300,8 @@
     var kind=mediaKind(file);
     if(!kind) return false;
     if(file.size>MEDIA_CAP){
-      toast('That clip is '+Math.round(file.size/1048576)+' MB — over '
-        +'the '+(MEDIA_CAP/1048576)+' MB limit for a clip',6000);
+      toast('That clip is '+Math.round(file.size/1048576)+' MB. A clip can be '
+        +'up to '+(MEDIA_CAP/1048576)+' MB',6000);
       return true;
     }
     var ask=placeAsk();
@@ -312,7 +312,7 @@
         mediaPut(key,{src:src,mime:String(file.type||''),
           name:String(file.name||'')});
         placeSaid(ask,placeMedia(key,info,kind,file.name,ask),'The clip',
-          'Placed'+(info.dur?' — '+mediaClock(info.dur):'')
+          'Placed'+(info.dur?', '+mediaClock(info.dur):'')
           +(file.size>MEDIA_WARN
             ?'. At '+Math.round(file.size/1048576)+' MB this clip will '
               +'make the saved file large':''),
@@ -446,7 +446,7 @@
     }
     var info=$('#md-info'),rec=mediaStore()[a.vkey];
     if(info) info.textContent=rec
-      ?('Stored offline in this file — '
+      ?('Stored in this file, '
         +Math.round(rec.src.length*0.75/1024)+' KB'
         +(rec.mime?', '+rec.mime:''))
       :(a.vkey?'Loading the clip from this browser’s store'

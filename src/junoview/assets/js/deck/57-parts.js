@@ -364,7 +364,7 @@
     if(/^a\d/.test(String(p.page||''))&&!pageOf().poster)
       return '“'+name+'” is a poster';
     if(partReaches(name,pres.name))
-      return '“'+name+'” already links this one in';
+      return '“'+name+'” already links to this presentation';
     if(partLinksOf(pres).indexOf(name)>=0)
       return '“'+name+'” is already linked in';
     return '';
@@ -415,7 +415,7 @@
       what:(o.what||'')+(n===1?'The slide becomes':'The '+partCount(n)
         +' become')+' this presentation’s own. “'+l.deck+'” stays as it '
         +'is.',
-      ok:o.ok||'Make a copy',cancel:'Keep it linked'},function(y){
+      ok:o.ok||'Make a copy',cancel:'Keep linked'},function(y){
       if(y!==true) return;
       (o.run||partUnlink)(id);
       if(then) then();
@@ -430,12 +430,13 @@
     var src=partSource(name),n=src?(src.slides||[]).length:0;
     var was=relink?partLink(relink):null;
     askYes({title:was?('Link “'+name+'” in place of “'+was.deck+'”?')
-        :('Link “'+name+'” in?'),
-      what:(n===1?'Its slide ':'Its '+partCount(n)+' ')+(was
-        ?(n===1?'takes':'take')+' the place of “'+was.deck+'”’s'
+        :('Link “'+name+'” to this presentation?'),
+      what:(n===1?'The slide':'The '+partCount(n))+' of “'+name+'” '+(was
+        ?(n===1?'takes':'take')+' the place of “'+was.deck+'”'
         :(n===1?'goes':'go')+' at the end')
-        +', read only here. It updates from “'+name+'”.',
-      ok:'Link it in'},function(y){
+        +', read only here, and '+(n===1?'updates':'update')+' when “'+name
+        +'” changes.',
+      ok:'Link'},function(y){
       if(y!==true){then(null);return;}
       then(relink?partRelink(relink,name):partAdd(name));
     });
@@ -500,14 +501,13 @@
     var name=secName(id),v0=name,n=2;
     while(!partNameFree(v0)) v0=name+' ('+(n++)+')';
     askText({title:'Move to its own presentation',value:v0,ok:'Move',
-      what:'Its '+partCount(run.n)+' become a presentation of their '
-        +'own, linked in here.'},
+      what:(run.n===1?'The slide becomes':'The '+partCount(run.n)+' become')
+        +' a new presentation, linked to this one.'},
     function(v){
       v=(v==null)?'':String(v).trim();
       if(!v){if(then) then('');return;}
       if(!partNameFree(v)){
-        if(then) then('There is already something called “'+v
-          +'” — pick another name');
+        if(then) then('“'+v+'” is taken. Pick another name');
         return;
       }
       var slides=pres.slides.slice(run.at,run.at+run.n).map(function(s){
@@ -740,13 +740,13 @@
     var st=partState[id]||{},l=partLink(id),n=r.n+' slide'+(r.n===1?'':'s');
     var ro=l&&l.edit?', edits here change it too':', read only';
     switch(st.why){
-      case 'missing':return {t:'“'+l.deck+'” cannot be found — '
-        +'showing its slides as they were',warn:1};
+      case 'missing':return {t:'“'+l.deck+'” cannot be found, so these '
+        +'are its slides as they were',warn:1};
       case 'waiting':return {t:'Looking for “'+l.deck+'”'};
-      case 'cycle':return {t:'“'+l.deck+'” links this one in',warn:1};
-      case 'self':return {t:'It cannot be linked into itself',warn:1};
-      case 'empty':return {t:'“'+l.deck+'” has no slides — showing '
-        +'them as they were',warn:1};
+      case 'cycle':return {t:'“'+l.deck+'” links to this presentation',warn:1};
+      case 'self':return {t:'A presentation cannot be linked into itself',warn:1};
+      case 'empty':return {t:'“'+l.deck+'” has no slides, so these '
+        +'are as they were',warn:1};
       case 'both':return {t:n+', changed here and in “'+l.deck
         +'”',warn:1};
       case 'here':return {t:n+', changed here',warn:1};
@@ -822,9 +822,8 @@
       tile.dataset.i=i;
       var num=document.createElement('span');num.className='ct-n';
       num.textContent=String(slideNo(i));tile.appendChild(num);
-      try{tile.appendChild(miniDiagram(s));}catch(err){}
-      tile.title=ro?LK_RO:'Drag into another section, or click to show '
-        +'this slide';
+      try{tile.appendChild(miniOf(s,63));}catch(err){}
+      tile.title=ro?LK_RO:'Click to see this slide. Drag it to move it';
       tile.draggable=!ro;
       tile.addEventListener('click',function(){
         partsClose();cur=i;activePane=-1;selAnnot=null;selSet=[];refresh();});
@@ -863,7 +862,7 @@
     list.forEach(function(t){tn+=partRowSlides(t);tb+=partRowBytes(t);});
     var tot=document.createElement('div');tot.className='ct-total';
     var tnm=ctCell('ct-c-name',bn||pres.name);
-    tnm.title='All of it';tot.appendChild(tnm);
+    tnm.title='Total';tot.appendChild(tnm);
     tot.appendChild(ctCell('ct-c-n',String(tn)));
     tot.appendChild(ctCell('ct-c-sz',partFmtBytes(tb)));
     tot.appendChild(ctCell('ct-c-where',list.length+' '+row1.toLowerCase()
@@ -888,8 +887,7 @@
       ex.type='button';ex.className='ct-ex';
       ex.disabled=!canShow;
       ex.innerHTML=ctShow[t.key]?'&#9662;':'&#9656;';
-      ex.title=ctShow[t.key]?'Hide the slide thumbnails':'Show the slide '
-        +'thumbnails';
+      ex.title=ctShow[t.key]?'Hide the thumbnails':'Show the thumbnails';
       ex.setAttribute('aria-expanded',String(!!ctShow[t.key]));
       ex.addEventListener('click',function(){
         ctShow[t.key]=!ctShow[t.key];renderParts();});
@@ -920,17 +918,17 @@
       hd.appendChild(nc);
       hd.appendChild(ctCell('ct-c-n',String(partRowSlides(t))));
       hd.appendChild(ctCell('ct-c-sz',partFmtBytes(partRowBytes(t))));
-      /* says where its slides live, plus a button for the other settings */
+      /* says where its slides live, plus a button for what can be done */
       var whereW=document.createElement('span');
       whereW.className='ct-where-w'+(t.part?(partEditable(t.id)?' ed':' ro'):'');
       whereW.textContent=partWhere(t);
       var chip=document.createElement('button');
       chip.type='button';chip.className='ct-chip';
       chip.setAttribute('aria-haspopup','true');
-      chip.textContent='Other settings ';
+      chip.textContent='More ';
       var cv=document.createElement('span');cv.className='ct-cv';
       cv.innerHTML='&#9662;';chip.appendChild(cv);
-      chip.title='Show, rename, move or collapse “'+t.name+'”';
+      chip.title='Rename, move or collapse “'+t.name+'”';
       chip.addEventListener('click',function(e){
         e.stopPropagation();
         setTimeout(function(){shtMenu(t,null,chip);},0);
@@ -990,8 +988,7 @@
     body.appendChild(ul);
     /* the add buttons sit under the list they add to */
     var adds=document.createElement('div');adds.className='ct-add';
-    var nw=partBtn('plus',bn?'New presentation':'New section',bn
-      ?'A new presentation in this project':'A new section, at the end',function(){
+    var nw=partBtn('plus',bn?'New presentation':'New section',bn?'':'Add a section at the end',function(){
         if(bn){partsClose();projNewIn(bn,'','presentation');return;}
         partNewHere(function(why){
           renderParts();
@@ -999,8 +996,7 @@
         });
       });
     nw.id='prt-new';adds.appendChild(nw);
-    var add=partBtn('newdeck','Link a presentation in','Add one of your '
-      +'presentations at the end, linked',function(){
+    var add=partBtn('newdeck','Link a presentation in','Add another presentation at the end, linked',function(){
         if(bn){binderAddDialog(bn,'link');return;}
         partsPicking={};renderParts();partsSay('');});
     add.id='prt-add';adds.appendChild(add);
@@ -1137,8 +1133,8 @@
        title because the title's text is rewritten on every draw */
     head.appendChild(qBtn('In this file: the slides are stored in this '
       +'presentation. Linked file: they are stored in another presentation '
-      +'and change when it does; read only here unless you allow editing. '
-      +'Drag ⠿ to reorder the sections; open a row to drag its slides '
+      +'and change when it does.\n\n'
+      +'Drag ⠿ to reorder the sections. Open a row to drag its slides '
       +'into another.','Contents'));
     var sp=document.createElement('span');sp.className='deck-spring';
     head.appendChild(sp);
@@ -1146,8 +1142,7 @@
       function(){partsPicking=null;renderParts();});
     back.id='prt-back';head.appendChild(back);
     /* same name as Combine's Settings: "Discard edits made here" */
-    var upAll=partBtn('reload','Discard edits made here','Replace changes '
-      +'made here with each linked presentation as it is now',function(){
+    var upAll=partBtn('reload','Discard edits made here','Go back to the linked presentations as they are',function(){
         var up=partsRefresh(true);
         if(up.length){markDirty();refresh();}
         renderParts();
@@ -1233,12 +1228,12 @@
         :LK_RO+'.';
       m.appendChild(p);
       if(l.edit) shtMenuRow(m,'Stop editing here',function(){
-        partEditSet(id,false);});
+        partEditSet(id,false);},'','lock');
       else shtMenuRow(m,'Enable edits here',function(){partEditAsk(id);},
-        'Your edits here change “'+l.deck+'” too');
+        'Your changes will also change “'+l.deck+'”','pen');
       shtMenuRow(m,'Make a copy here',function(){partEmbedAsk(id);},
-        'These slides become this presentation’s own');
-      shtMenuRow(m,'Open “'+l.deck+'”',function(){partEdit(id);});
+        'Stop following “'+l.deck+'”','copy');
+      shtMenuRow(m,'Open “'+l.deck+'”',function(){partEdit(id);},'','open');
       overlayMount(btn,m);
       if(btn) return;
       m.style.position='fixed';m.style.zIndex='240';
@@ -1628,7 +1623,7 @@
     var f=document.createElement('button');
     f.type='button';f.className='film-sec-fold';
     f.innerHTML=r.fold?'&#9656;':'&#9662;';
-    f.title=r.fold?'Expand: show these slides':'Collapse: hide these slides';
+    f.title=r.fold?'Show these slides':'Hide these slides in the list';
     f.addEventListener('click',function(e){
       e.stopPropagation();partTalkFold(r.own,!r.fold);});
     el.appendChild(f);

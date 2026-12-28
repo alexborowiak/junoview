@@ -13,6 +13,7 @@ Opt-in like every Chromium check (``JUNOVIEW_BROWSER_TESTS=1``).
 
 from __future__ import annotations
 
+from decks_browser_helpers import menu_row, menu_rows
 from test_captions_style_and_match_in_a_browser import browser  # noqa: F401
 from test_linked_pictures_and_the_link_pop_up_in_a_browser import (  # noqa: F401
     SQUARE,
@@ -73,13 +74,6 @@ def head(pg):
                        ".textContent||''")
 
 
-def rows(pg, menu="#canvas-menu"):
-    return pg.evaluate(
-        "(m=>[...document.querySelectorAll(m+' .vw-opt')].filter(b=>"
-        "b.offsetHeight).map(b=>[...b.childNodes].filter(n=>n.nodeType===3)"
-        ".map(n=>n.data).join('').trim()))", menu)
-
-
 def control(pg, run, which):
     """The middle of one control of a named run: a button by its words, or
     a swatch by its place (0 is None where there is one)."""
@@ -97,36 +91,27 @@ def press(pg, run, which):
     pg.wait_for_timeout(250)
 
 
-def row(pg, words, menu="#canvas-menu"):
-    xy = pg.evaluate(
-        "(([m,w])=>{const b=[...document.querySelectorAll(m+' .vw-opt')]"
-        ".find(b=>b.offsetHeight&&[...b.childNodes].filter(n=>n.nodeType"
-        "===3).map(n=>n.data).join('').trim()===w);b.scrollIntoView("
-        "{block:'nearest'});const r=b.getBoundingClientRect();"
-        "return [r.x+r.width/2,r.y+r.height/2]})", [menu, words])
-    pg.mouse.click(*xy)
-    pg.wait_for_timeout(400)
-
-
-def test_the_menu_says_what_is_selected_and_every_row_ends_level(open_deck):
+def test_the_menu_says_what_is_selected_and_leads_with_what_they_share(
+        open_deck):
     pg = open_deck(OBJECTS)
     pick(pg, item(0), item(1), item(2))
     menu_on(pg, item(1))
     assert head(pg) == "2 text boxes, 1 shape"
-    assert rows(pg)[:3] == ["Group", "Arrange in a row", "Arrange in a grid"]
     runs = pg.evaluate("[...document.querySelectorAll('#canvas-menu .cm-run')]"
                        ".map(e=>e.getAttribute('aria-label'))")
-    assert runs == ["Text", "Text colour", "Fill", "Border", "Thickness",
-                    "Line style", "Line up", "Equal gaps", "Same size",
-                    "Order"]
-    ends = pg.evaluate("""() => {const by={};
-      for(const e of document.querySelectorAll(
-        '#canvas-menu .cm-set>.cm-run:last-child>*,#canvas-menu>.vw-opt')){
-        const r=e.getBoundingClientRect();if(!r.height) continue;
-        const k=Math.round((r.top+r.bottom)/2);
-        by[k]=Math.max(by[k]||0,r.right);}
-      return Object.values(by);}""")
-    assert max(ends) - min(ends) <= 1, ends
+    assert runs == ["Text", "Align words", "Text colour", "Fill", "Border",
+                    "Thickness", "Line style"]
+    rows = menu_rows(pg)
+    assert rows[:2] == ["Group", "Line up"]
+    at = [rows.index(w) for w in ("Line up", "Same size", "Order")]
+    assert at == sorted(at), rows
+    # the controls are names in one column and what they set in another
+    starts = pg.evaluate("""() => {
+      const m=document.getElementById('canvas-menu'),x=new Set();
+      for(const r of m.querySelectorAll('.cm-run'))
+        x.add(Math.round(r.children[0].getBoundingClientRect().left));
+      return [...x];}""")
+    assert len(starts) == 1, starts
 
 
 def test_each_control_changes_only_what_has_that_part(open_deck):
@@ -147,10 +132,10 @@ def test_each_control_changes_only_what_has_that_part(open_deck):
     press(pg, "Border", 2)
     assert objs(pg)[2]["color"] != "#445566"
     assert objs(pg)[0]["color"] == now[0]["color"]
-    press(pg, "Same size", "Height")
+    assert head(pg), "the menu stays open for the next control"
+    menu_row(pg, "Height", fly="Same size")
     now = objs(pg)
     assert now[0]["fh"] == now[1]["fh"] == now[2]["h"] == 18
-    assert head(pg), "the menu stays open for the next control"
     # one step each
     pg.keyboard.press("Escape")
     for _ in range(5):
@@ -203,7 +188,7 @@ def test_the_layers_list_has_the_same_menu(open_deck):
     words = [i for i, t in enumerate(n) if t.startswith("Text")]
     r = '.sp-row[data-n="{}"]'
     menu_on(pg, r.format(words[0]))
-    assert head(pg) == "this object"
+    assert head(pg) == "" and "Duplicate" in menu_rows(pg)
     pg.keyboard.press("Escape")
     pg.evaluate("[...document.querySelectorAll('.sp-row')].forEach((e,i)=>"
                 "e.dataset.n=i)")
@@ -238,17 +223,17 @@ def test_picked_cells_have_a_menu_of_their_own(open_deck):
         got = [[bool(v) for v in r] for r in t[k]]
         assert got == [[False] * 3, [True, True, False], [True, True, False],
                        [False] * 3], (k, got)
-    row(pg, "Bold")
+    menu_row(pg, "Bold")
     assert objs(pg)[0]["bolds"][1] == [1, 1, None]
     pg.keyboard.press("Control+b")               # and off with the key
     pg.wait_for_timeout(300)
     assert "bolds" not in objs(pg)[0]
     menu_on(pg, cell(2, 1))
-    row(pg, "Clear the words")
+    menu_row(pg, "Clear the words")
     assert objs(pg)[0]["rows"] == [["a", "b", "c"], ["", "", "3"],
                                    ["", "", "6"], ["7", "8", "9"]]
     menu_on(pg, cell(1, 0))
-    row(pg, "Remove 2 rows")
+    menu_row(pg, "Remove 2 rows")
     assert objs(pg)[0]["rows"] == [["a", "b", "c"], ["7", "8", "9"]]
 
 
@@ -256,12 +241,13 @@ def test_a_right_click_on_another_cell_is_about_that_cell(open_deck):
     pg = open_deck(TABLE)
     pick(pg, cell(1, 0), cell(2, 1))
     menu_on(pg, cell(3, 2))
-    assert head(pg) == "this object"
-    assert "Remove row" in rows(pg) and "Merge cells" not in rows(pg)
-    row(pg, "Add row")
+    rows = menu_rows(pg)
+    assert head(pg) == ""
+    assert "Remove row" in rows and "Merge cells" not in rows
+    menu_row(pg, "Add row")
     assert objs(pg)[0]["rows"][3:] == [["7", "8", "9"], ["", "", ""]]
     menu_on(pg, cell(0, 0))
-    row(pg, "Remove column")
+    menu_row(pg, "Remove column")
     assert objs(pg)[0]["rows"][0] == ["b", "c"]
 
 
@@ -273,19 +259,23 @@ def test_several_slides_in_the_strip(open_deck):
     pg = open_deck(SLIDES)
     pick(pg, strip(1), strip(2), key="Control")
     menu_on(pg, strip(2))
-    row(pg, "Hide slides", "#film-menu")
+    menu_row(pg, "Hide slides", "#film-menu")
     assert [s.get("hide") for s in slides(pg)] == [None, 1, 1, None]
     pg.keyboard.press("Control+z")
     pg.wait_for_timeout(300)
     assert not any(s.get("hide") for s in slides(pg))
     pick(pg, strip(1), strip(2), key="Control")
     menu_on(pg, strip(1))
-    row(pg, "Slide transition", "#film-menu")
-    row(pg, "Fade", "#film-menu")
+    menu_row(pg, "Fade", "#film-menu", fly="Slide transition")
     assert [s.get("trans") for s in slides(pg)] == [None, "fade", "fade", None]
-    # one that is not among them is only itself
+    # one that is not among them is only itself (the bar that says how many
+    # are picked stands over the foot of the strip, so they are let go
+    # first, once the fade has finished playing on the slide)
+    pg.wait_for_function("!document.getElementById('trans-pv')", timeout=9000)
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(250)
     menu_on(pg, strip(3))
-    assert "Hide slide" in rows(pg, "#film-menu")
+    assert "Hide slide" in menu_rows(pg, "#film-menu")
 
 
 def test_several_slides_in_the_sorter(open_deck):
@@ -297,7 +287,7 @@ def test_several_slides_in_the_sorter(open_deck):
     menu_on(pg, tile.format(3))
     assert pg.evaluate("getComputedStyle(document.getElementById('film-menu'))"
                        ".zIndex") == "450"
-    row(pg, "Hide slides", "#film-menu")
+    menu_row(pg, "Hide slides", "#film-menu")
     assert [s.get("hide") for s in slides(pg)] == [None, 1, None, 1]
     assert pg.evaluate("[...document.querySelectorAll('.ovw-tile.hid')]"
                        ".map(t=>t.dataset.i).join()") == "1,3"

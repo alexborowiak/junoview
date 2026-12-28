@@ -137,9 +137,8 @@ def test_it_suggests_and_does_not_apply(out):
     """
     assert 'id="ar-sug"' in out
     assert "pickFor[i]=(b&&b.score>=0.75)?b.arr.id:'';" in out
-    # per-slide override, with the score shown so the suggestion can be
-    # judged rather than trusted
-    assert "Math.round(arrScore(a,sl)*100)+'%'" in out
+    # per-slide override: each slide's row has a list of the layouts
+    assert "'Layout for slide '+" in out
 
 
 def test_each_arrangement_is_drawn(out):
@@ -147,7 +146,7 @@ def test_each_arrangement_is_drawn(out):
     draws any slide-shaped thing and an arrangement is a slide, so the
     preview cannot drift from what the canvas would render."""
     body = out.split("function arrThumb(arr){")[1].split("\n    }")[0]
-    assert "miniDiagram({layout:'blank',panes:[],annots:arr.annots||[]})" in body
+    assert "miniAt(52,{layout:'blank',panes:[],annots:arr.annots||[]})" in body
 
 
 def test_unstyled_text_is_ranked_rather_than_lumped_together(out):
@@ -259,11 +258,11 @@ def test_both_libraries_are_reachable_from_the_match_menu(out):
     same verb with a different model, so they belong one click apart --
     and neither costs the ribbon anything."""
     # the menu entry's pictograph comes from SemIcons
-    assert "arr.innerHTML=bic('layouts')+' Arrangements';" in out
+    assert "arr.innerHTML=bic('layouts')+' Saved layouts';" in out
     assert "window.SemDeckArrange=open;" in out
     # the glyphs in this one are written as \\u escapes in the source, so
     # match the ASCII the label is actually made of
-    assert "sets.textContent='\\u25f1 Style sets';" in out
+    assert "sets.title='Ready-made looks, and looks you saved';" in out
     assert "window.SemDeckStyleSets=open;" in out
 
 
@@ -302,8 +301,7 @@ def test_hovering_a_sheet_cell_names_the_slide(out):
     Apply dialog already used it -- the whole point of hovering is
     finding out which slide you are looking at."""
     assert "var nm=slideTitle(sl);" in out
-    assert ("cell.title='Slide '+slideNo(i)+(nm?' " + "\\"
-            + "u2014 '+nm:'')") in out
+    assert "cell.title='Go to slide '+slideNo(i)+(nm?': '+nm:'');" in out
 
 
 def test_objects_can_be_moved_from_the_outline_sheet(out):
@@ -355,7 +353,7 @@ def test_the_outline_sheet_moves_every_kind_including_arrows(out):
 
 def test_the_outline_sheet_can_show_certain_slides_only(out):
     assert "if(!dgInScope(dgSheetScope,i)) return;" in out
-    assert "sheetScope.title='Outlines from these slides only';" in out
+    assert "sheetScope.title='Choose which slides to show';" in out
 
 
 def test_a_typed_range_is_sorted_before_it_is_clamped(out):

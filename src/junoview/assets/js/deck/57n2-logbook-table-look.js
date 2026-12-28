@@ -1050,11 +1050,10 @@
     menuHead(m,'where it shows');
     [['head','Header row',heads>0,'The first row is the headings'],
      ['repeat','Repeat the header row on every page',heads>0&&!ts.once,
-       'Drawn again at the top of every page the table runs on to'],
-     ['band','Banded rows',!!ts.band,'Every other row shaded, to follow a row across'],
+       ''],
+     ['band','Banded rows',!!ts.band,'Shade every other row'],
      ['first','First column',!!ts.first,'The first column bold'],
-     ['tight','Tight rows',!!ts.tight,'No room over and under the words, as '
-       +'Word\u2019s tables have']].forEach(function(o){
+     ['tight','Tight rows',!!ts.tight,'Take out the room above and below the words']].forEach(function(o){
       var lab=document.createElement('label');lab.className='tbl-opt';
       lab.title=o[3];
       var ck=document.createElement('input');ck.type='checkbox';ck.checked=o[2];
@@ -1084,31 +1083,35 @@
     });
     lbTblOpenMenu(at,m);
   }
-  /* the right-click menu's table section, for a table (57h lbMenu: `sect`
-     and `btn` are its own) */
-  function lbTblCtx(sect,btn,ev){
+  /* the right-click menu's rows for a table (57h lbMenu: `sec` and `row`
+     are its own) */
+  function lbTblCtx(sec,row,ev){
     var K=lbTblPick();
     if(!K) return;
-    var one=K.one,nR=K.r1-K.r0+1,nC=K.c1-K.c0+1,t=sect('Table');
+    var nR=K.r1-K.r0+1,nC=K.c1-K.c0+1;
     function op(o){return function(){lbTblOp(o);};}
     function pop(fn){return function(){setTimeout(function(){fn(ev);},0);};}
-    btn(t,'up','Row above','A row above',op('row-above'));
-    btn(t,'down','Row below','A row below',op('row-below'));
-    btn(t,'prev','Column left','A column to the left',op('col-left'));
-    btn(t,'next','Column right','A column to the right',op('col-right'));
-    btn(t,'minus',nR>1?'Delete rows':'Delete row','',op('row-del'));
-    btn(t,'minus',nC>1?'Delete columns':'Delete column','',op('col-del'));
-    btn(t,'table','Delete table','The whole table',op('del'));
-    var c=sect(one?'Cell':'Cells');
-    btn(c,'cellmerge','Merge cells','The highlighted cells as one',op('merge')).disabled=one;
-    btn(c,'cellsplit','Split cells','',pop(lbTblSplitMenu));
-    btn(c,'width','Column width','',pop(lbColWidthMenu));
-    btn(c,'rowheight','Row height','',pop(lbRowHeightMenu));
-    btn(c,'fill','Shading','',pop(lbTblShadeMenu));
-    btn(c,'borders','Borders','',pop(lbTblBordersMenu));
-    btn(c,'table','Table style','',pop(lbTblLookMenu));
-    btn(c,'sortaz','Sort A to Z','The rows by this column',op('sort-az'));
-    btn(c,'sortza','Sort Z to A','The rows by this column',op('sort-za'));
+    sec('rowcol');
+    row('Add row above','',op('row-above'),null,'up');
+    row('Add row below','',op('row-below'),null,'down');
+    row('Add column left','',op('col-left'),null,'prev');
+    row('Add column right','',op('col-right'),null,'next');
+    row(nR>1?'Delete '+nR+' rows':'Delete row','',op('row-del'),null,'minus');
+    row(nC>1?'Delete '+nC+' columns':'Delete column','',op('col-del'),null,
+      'minus');
+    sec('cells');
+    if(!K.one) row('Merge cells','',op('merge'),null,'cellmerge');
+    row('Split cells','',pop(lbTblSplitMenu),null,'cellsplit');
+    row('Shading','',pop(lbTblShadeMenu),null,'fill');
+    row('Borders','',pop(lbTblBordersMenu),null,'borders');
+    sec('cellsize');
+    row('Column width','',pop(lbColWidthMenu),null,'width');
+    row('Row height','',pop(lbRowHeightMenu),null,'rowheight');
+    sec('table');
+    row('Table style','',pop(lbTblLookMenu),null,'styles');
+    row('Sort A to Z','',op('sort-az'),'Sort the rows by this column','sortaz');
+    row('Sort Z to A','',op('sort-za'),'Sort the rows by this column','sortza');
+    row('Delete table','',op('del'),null,'trash');
   }
   /* ---- the Table tab, there while the caret is in a table ----------------- */
   var lbTblIn1=false,lbTblTabWas='';

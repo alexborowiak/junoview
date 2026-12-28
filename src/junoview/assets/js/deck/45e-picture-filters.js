@@ -275,15 +275,17 @@
     }
     var colLab=$('#fmt-pic-g')?$('#fmt-pic-g').previousElementSibling:null;
     var hb=sec('fmt-pic-bl','blur',colLab),hs=sec('fmt-pic-sh','sharpen',colLab);
-    var hr=sec('fmt-pic-du','recolour'),ht=sec('fmt-pic-tc','transparent colour');
+    var foot=$('#fmt-pic-reset');
+    var hr=sec('fmt-pic-du','recolour',foot),
+      ht=sec('fmt-pic-tc','transparent colour',foot);
     if(!hb.querySelector('.fx-row')){
       pfxRows=[
         fxRange(hb,{id:'fmt-pic-blur',label:'',aria:'Blur',min:0,max:60,step:1,
-          unit:'px',words:'pixels',tip:'Blur: 0 is the picture as taken',
+          unit:'px',words:'pixels',tip:'0 is as taken',
           get:function(){return now().bl||0;},
           put:function(v,commit){picApply(function(q){q.bl=v;},null,!commit);}}),
         fxRange(hs,{id:'fmt-pic-sharp',label:'',aria:'Sharpen',min:0,max:100,step:1,
-          unit:'%',words:'percent',tip:'Sharpen: the edges in the picture made stronger',
+          unit:'%',words:'percent',tip:'Make the edges in the picture stronger',
           get:function(){return now().sh||0;},
           put:function(v,commit){picApply(function(q){q.sh=v;},null,!commit);}})];
     }
@@ -355,11 +357,11 @@
       var sw=document.createElement('span');sw.className='pfx-tc';
       sw.style.background=p.tc;sw.title='See-through: '+p.tc;
       ht.appendChild(sw);
-      optChip(ht,'Keep all',false,'No colour of the picture is see-through',function(){
+      optChip(ht,'Keep all',false,'Make no colour see-through',function(){
         picApply(function(q){delete q.tc;delete q.tt;});});
       fxRange(ht,{id:'fmt-pic-tt',label:'Near',aria:'How near a colour has to be',
         min:0,max:100,step:1,unit:'%',words:'percent',
-        tip:'How close a colour must be to the picked one; 0% is exact',
+        tip:'How close a colour must be to the picked colour',
         get:function(){return now().tt||0;},
         put:function(v,commit){picApply(function(q){q.tt=v;},null,!commit);}});
     }

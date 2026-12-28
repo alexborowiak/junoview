@@ -125,7 +125,7 @@ def test_the_stale_names_are_gone():
     for stale in ("shared colours", "insert video", "more than a hundred",
                   "file history", "animation pane,"):
         assert stale not in helptext, stale
-    assert "so there are nine" in helptext
+    assert "opens a gallery of nine" in helptext
 
 
 def test_the_show_keys_and_two_names_are_the_real_ones():

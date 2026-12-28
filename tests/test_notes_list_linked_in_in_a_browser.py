@@ -176,7 +176,7 @@ def test_a_list_linked_into_a_slide_follows(pg):
 PAGE_EDGES = """(()=>{const s=document.querySelector('#deck-stage .slide'),
   p=document.getElementById('jnpane'),r=s.getBoundingClientRect();
   return [Math.round(r.left),Math.round(r.right),
-    p&&!p.hidden?Math.round(p.getBoundingClientRect().left):null];})()"""
+    p&&!p.hidden?Math.round(p.getBoundingClientRect().right):null];})()"""
 
 
 def _notes_pane(pg):
@@ -185,25 +185,26 @@ def _notes_pane(pg):
     return pg.evaluate(PAGE_EDGES)
 
 
-def test_a_logbooks_page_clears_the_notes_pane(pg):
-    """Design pass 31: the Notes pane docked beside a logbook covered the
-    right of its page, words and all. The page, at the zoom the logbook
-    opened with, fits the room left beside the pane, and the room there is
-    as the pane goes; a zoom chosen by hand is kept."""
+def test_a_logbooks_page_clears_the_quick_note_panel(pg):
+    """The page, words and all, stands clear of the Quick note panel beside
+    it. With the panel gone it is centred in the room there is; a zoom
+    chosen by hand is kept, with the panel and without."""
     pg.evaluate("n => SemApp.deckChoose(n)", "paper")
     time.sleep(2)
     left, right, pane = _notes_pane(pg)
-    assert pane is not None and right <= pane, (left, right, pane)
-    beside = right
-    # the pane gone: the page wider again, and inside the window
+    assert pane is not None and left >= pane, (left, right, pane)
+    beside, wide = left, right - left
     left, right, pane = _notes_pane(pg)
-    assert pane is None and beside < right <= 1300, (beside, right)
-    # a zoom the user set is not fitted again: the page, larger than the
-    # room, goes on under the pane
+    assert pane is None and 0 < left < beside, (beside, left)
+    assert right <= 1300 and right - left >= wide, (left, right)
     pg.evaluate("document.getElementById('zoom-in').click()")
     time.sleep(.8)
+    left, right, _pane = pg.evaluate(PAGE_EDGES)
+    big = right - left
+    assert big > wide
     left, right, pane = _notes_pane(pg)
-    assert pane is not None and right > pane, (left, right, pane)
+    assert pane is not None and left >= pane, (left, right, pane)
+    assert abs(right - left - big) <= 1      # each edge is rounded
     _notes_pane(pg)
 
 

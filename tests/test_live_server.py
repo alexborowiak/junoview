@@ -1300,7 +1300,7 @@ def test_a_second_live_presentation_says_the_first_stopped():
     assert "if(gone) toast(liveGoneWords(gone),8000);" in con
     got = _js(lift_fn(LIVE_JS, "liveGoneWords")
               + "\nconsole.log(JSON.stringify(liveGoneWords('A')));\n")
-    assert got == "Stopped live sharing of “A” — one live presentation at " \
+    assert got == "Stopped live sharing of “A”. One live presentation at " \
         "a time"
     assert "toast((gone?liveGoneWords(gone)+'. ':'')+can,8000);" in \
         lift_fn(LIVE_JS, "liveJoin")
@@ -1323,11 +1323,10 @@ def test_the_editor_keeps_the_renewed_sign_in_and_owners_are_pointed_home():
         + "\nliveLost('Talk',401,true);liveLost('Talk',401,false);"
         "liveLost('Talk',404,true);console.log(JSON.stringify(toasts));\n")
     assert got[0][0] == "acts" and got[0][2] == "Live servers"
-    assert got[0][1].endswith("open the presentation again from Live "
-                              "servers")
+    assert got[0][1].endswith("Open the presentation again from Live servers")
     assert got[1] == ["toast", "Live share of “Talk” stopped: the live "
-                      "server no longer accepts this browser’s sign-in — "
-                      "open the link again"]
+                      "server no longer accepts this browser’s sign-in. "
+                      "Open the link again"]
     assert got[2] == ["toast", "“Talk” is no longer on its live server"]
 
 

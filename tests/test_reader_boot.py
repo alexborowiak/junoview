@@ -263,7 +263,8 @@ def test_the_tab_strip_is_measured_once_per_frame():
         "console.log(JSON.stringify({queued:queued,before:before,reads:reads,"
         "left:topTabstrip.scrollLeft,again:frames.length}));")
     got = _run_js(code)
-    assert got == {"queued": 1, "before": 0, "reads": 2, "left": 340,
+    # 340 brings the tab in, and 38 more has it clear of the fade
+    assert got == {"queued": 1, "before": 0, "reads": 2, "left": 340 + 38,
                    "again": 2}
 
 

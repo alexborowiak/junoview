@@ -82,8 +82,8 @@ def test_the_scope_tick_list_is_the_shell_the_others_use(out):
     map so two features cannot share one tick state."""
     html = assets.deck_html()
     assert '<div class="aa-dlg" id="ts-dlg" hidden role="dialog"' in html
-    for cid in ("ts-scope", "ts-count", "ts-ok", "ts-cancel", "ts-close",
-                "ts-all", "ts-none", "ts-what"):
+    for cid in ("ts-scope", "ts-ok", "ts-cancel", "ts-close", "ts-all",
+                "ts-none", "ts-what"):
         assert f'id="{cid}"' in html, cid
     assert "  function transScopeDlg(kind,opt){" in out
     # keyed on the slide object, never its index: a splice from

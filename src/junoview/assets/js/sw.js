@@ -109,9 +109,27 @@ function ownWarm(){
   return WARM.filter(function(u){ return !pinned(u); });
 }
 
+/* A file with no hash in its name is asked of the site again at install
+   (one that has not changed answers 304). The browser's own copy can be ten
+   minutes old, and a page from before a release names scripts that went with
+   the build before it. */
+function fresh(u){
+  return HASHED_RE.test(u) ? u : new Request(u, {cache: 'no-cache'});
+}
+
 self.addEventListener('install', function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){
-    return c.addAll(CORE).then(function(){
+    return c.addAll(CORE.map(fresh)).then(function(){
+      return c.match('./');
+    }).then(function(page){ return page.text(); }).then(function(html){
+      /* A release reaches the site's servers one by one. Where the page is
+         still the last build's, this worker does not install: the one
+         before it carries on with a whole set of files, and the browser
+         tries again at the next visit. */
+      if(html.indexOf(VERSION) < 0)
+        return caches.delete(CACHE).then(function(){
+          throw new Error('The page is not this build yet');
+        });
       /* A new build over an old one: this visitor has the runtime already
          (activate carries it over), so this build's own share of the
          offline copy (the renderer, the example) is fetched now, while
@@ -124,7 +142,7 @@ self.addEventListener('install', function(e){
         });
         if(!update) return;
         return Promise.all(ownWarm().map(function(u){
-          return c.add(u).catch(function(){});
+          return c.add(fresh(u)).catch(function(){});
         }));
       });
     });

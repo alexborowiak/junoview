@@ -62,10 +62,10 @@
     if(!c.ms||!c.ts){
       var one=c.ms
         ?mgBtn('exit','Delete this '+w+' here too',
-          mgThere()+' has deleted it. Ctrl+Z brings it back here',function(){
+          mgThere()+' has deleted it',function(){
             st.pick.del=st.pick.del?0:1;mgChosen();})
         :mgBtn('plus','Put this '+w+' in',
-          'It goes after the '+w+' it follows on '+mgThere(),function(){
+          'In the same place as on '+mgThere(),function(){
             st.pick.whole=st.pick.whole?0:1;mgChosen();});
       tog(one,c.ms?st.pick.del:st.pick.whole);
       host.appendChild(one);
@@ -77,13 +77,12 @@
       n.can+' change'+(n.can===1?'':'s')+' that only '+mgThere()+' made',
       function(){mgEvery();mgChosen(true);}));
     var wh=mgBtn('copy','Take the whole '+w,
-      'Put this '+w+' on '+mgThere()+', with its notes, animations, comments '
-        +'and links',
+      'With the notes, animations, comments and links',
       function(){st.pick.whole=st.pick.whole?0:1;mgChosen(true);});
     wh.id='mg-whole';
     tog(wh,st.pick.whole);
     host.appendChild(wh);
-    var kp=mgBtn('undo','Keep this '+w+' as it is','Nothing is taken',
+    var kp=mgBtn('undo','Keep this '+w+' as it is','',
       function(){st.pick={};mgChosen(true);});
     host.appendChild(kp);
     if(n.conflicts){
@@ -203,7 +202,7 @@
     /* a whole object at once, when it is more than one thing */
     if(o&&!o.st&&rows.length>1){
       var b=mgBtn('download','Take all of this object',
-        'Every change to it on '+mgThere(),function(){
+        'Take every change to this object on '+mgThere(),function(){
           rows.forEach(function(w){st.pick[w.id]='take';});mgChosen();});
       h.appendChild(b);
     }
@@ -256,8 +255,8 @@
     var words=w.whole==='add'?['Leave out','Add']
       :w.whole==='back'?['Leave out','Put back']
       :w.whole==='del'?['Keep','Delete here']:['Keep','Take'];
-    [['keep',words[0],'As this branch has it'],
-     ['take',words[1],'As '+T+' has it']].forEach(function(p){
+    [['keep',words[0],'The version on this branch'],
+     ['take',words[1],'The version on '+T]].forEach(function(p){
       var b=document.createElement('button');
       b.type='button';b.className='dbtn';b.dataset.v=p[0];
       b.innerHTML=bic(p[0]==='keep'?'tick':p[1]==='Delete here'?'exit'

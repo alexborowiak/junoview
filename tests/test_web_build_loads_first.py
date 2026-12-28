@@ -477,22 +477,25 @@ const PLOTLY='https://cdn.plot.ly/plotly-2.35.2.min.js';
 function abs(u){return typeof u==='string'?new URL(u,BASE).href:u.url;}
 function env(opts){
   opts=opts||{};
-  const stores=opts.stores||new Map(),log={fetches:[],claimed:0};
+  const stores=opts.stores||new Map(),log={fetches:[],modes:{},claimed:0};
   class Response {constructor(body,init){init=init||{};this.body=body;
     this.ok=init.ok!==undefined?init.ok:true;this.type=init.type||'basic';}
     clone(){return this;}
+    text(){return Promise.resolve(String(this.body));}
     static error(){return new Response(null,{ok:false,type:'error'});}}
   class Request {constructor(u,init){init=init||{};this.url=abs(u);
     this.mode=init.mode||'cors';this.credentials=init.credentials||'same-origin';
-    this.method='GET';}}
+    this.cache=init.cache||(u&&u.cache)||'default';this.method='GET';}}
   function fetchFn(req){
     if(typeof req==='string') req=new Request(req);
     log.fetches.push([req.url.replace(BASE,''),req.mode]);
+    log.modes[req.url.replace(BASE,'')]=req.cache;
     if(opts.offline||(opts.fail&&opts.fail(req)))
       return Promise.reject(new TypeError('network'));
     if(req.mode==='no-cors'&&!req.url.startsWith(BASE))
       return Promise.resolve(new Response('opaque',{ok:false,type:'opaque'}));
-    return Promise.resolve(new Response('body:'+req.url,
+    return Promise.resolve(new Response(
+      req.url===BASE?(opts.page||'the page of v2'):'body:'+req.url,
       {type:req.url.startsWith(BASE)?'basic':'cors'}));
   }
   function store(n){if(!stores.has(n)) stores.set(n,new Map());
@@ -678,7 +681,87 @@ def test_offline_navigation_to_index_html_is_the_page(tmp_path):
 })();
 """
     out = _run_sw(tmp_path, code)
-    assert out == {"body": "body:https://junoview.com/"}
+    assert out == {"body": "the page of v2"}
+
+
+def test_an_install_asks_the_site_again_for_what_has_no_hash(tmp_path):
+    """GitHub Pages lets a browser keep a file for ten minutes. A new
+    build's worker that took the page from that copy would keep a page
+    from before the release, whose scripts went with the old build: a
+    visitor who pressed Reload would get it with no slide editor."""
+    code = r"""
+(async()=>{
+  const stores=new Map([['junoview-v1',new Map()]]);
+  const a=env({stores});
+  await a.fire('install');
+  console.log(JSON.stringify(a.log.modes));
+})();
+"""
+    modes = _run_sw(tmp_path, code)
+    hashed = {"app.0123456789abcdef.js", SHELL}
+    # a hashed name can hold nothing else: the browser's copy will do
+    assert {modes.pop(u) for u in hashed} == {"default"}
+    assert {"", "web-worker.js", "junoview.zip"} <= set(modes)
+    assert set(modes.values()) == {"no-cache"}
+
+
+def test_a_worker_whose_page_is_not_its_own_does_not_install(tmp_path):
+    """A release reaches the site's servers one by one. A worker that
+    finds the last build's page leaves the one before it in charge, with
+    a whole set of files, and nothing of its own behind."""
+    code = r"""
+(async()=>{
+  const stores=new Map([['junoview-v1',new Map([[BASE,{ok:true}]])]]);
+  const a=env({stores,page:'the page of v1'});
+  let said='installed';
+  await a.fire('install').catch(e=>{said=e.message;});
+  const left=[...stores.keys()];
+  const b=env({stores});
+  await b.fire('install');
+  console.log(JSON.stringify({said,left,
+    then:[...stores.keys()].sort(),page:b.names('junoview-v2').includes('')}));
+})();
+"""
+    out = _run_sw(tmp_path, code)
+    assert out["said"] == "The page is not this build yet"
+    assert out["left"] == ["junoview-v1"]
+    # the next visit finds the page and installs
+    assert out["then"] == ["junoview-v1", "junoview-v2"] and out["page"]
+
+
+def test_a_page_that_is_the_new_build_is_not_told_of_a_newer_one(tmp_path):
+    """A page can come ahead of its worker: opened again before the worker
+    had finished installing, it is the new build already. A page of the
+    build before is told, once the new worker has cleared that build's
+    files away: a browser says the worker is in charge before then."""
+    runtime = assets.load("js/web-runtime.js").replace("__JV_VERSION__", "v2")
+    a = runtime.index("    var hadWorker=")
+    part = runtime[a:runtime.index("\n    });\n", a) + len("\n    });\n")]
+    code = r"""
+async function told(build,had){
+  let change=null,state=null,bars=0;const seen=[];
+  const kept=new Set(['junoview-v1','junoview-v2']);
+  const worker={state:'activating',addEventListener:(t,f)=>{state=f;}};
+  const window={__jvBuild:build,__jvUpdateBar:()=>{bars++;}};
+  const sw={controller:had?{}:null,addEventListener:(t,f)=>{change=f;}};
+  new Function('window','navigator','caches',PART)(window,
+    {serviceWorker:sw},{has:n=>Promise.resolve(kept.has(n))});
+  const rest=()=>new Promise(r=>setTimeout(r,5));
+  sw.controller=worker;change();await rest();seen.push(bars);
+  kept.delete('junoview-v1');worker.state='activated';
+  if(state) state();
+  await rest();seen.push(bars);
+  worker.state='redundant';
+  if(state) state();
+  await rest();seen.push(bars);
+  return seen.concat(!!window.__jvNewBuild);
+}
+(async()=>{console.log(JSON.stringify({first:await told('v2',false),
+  before:await told('v1',true),same:await told('v2',true)}));})();
+"""
+    out = run_js(tmp_path, "const PART=" + json.dumps(part) + ";\n" + code)
+    assert out == {"first": [0, 0, 0, False], "before": [0, 1, 1, True],
+                   "same": [0, 0, 0, False]}
 
 
 # ---- app.js: the example opens without Python --------------------------

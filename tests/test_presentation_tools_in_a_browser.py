@@ -270,7 +270,7 @@ def test_apply_to_offers_the_cells_own_sections(app):
     assert all(", example_climate_analysis" in r for r in rows), rows
     # pick one section only, and turn Code off there
     pg.evaluate("()=>[...document.querySelectorAll('#sec-scope-menu .ckf-all')]"
-                ".find(b=>b.textContent==='Select none').click()")
+                ".find(b=>b.textContent==='Untick all').click()")
     pg.wait_for_timeout(200)
     secs = _cvq(pg, "const o={};cv.model.items.forEach(i=>{const c=cv.boxes"
                 "[i.id]&&cv.boxes[i.id].querySelector('.card');if(c) o[i.id]="

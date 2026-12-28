@@ -21,13 +21,11 @@ def test_remove_lives_on_the_arrival_row_only_and_says_what_stayed(out):
     # and with it the move that brings the thing in (animGoes)
     assert "      animGoes(a);" in fn
     assert "  function animGoes(a){\n    delete a.anim;\n" in out
-    assert ("      toast('Animation removed \\u2014 '+name+' is still on "
-            "the slide');") in fn
+    assert ("      toast('Animation removed');") in fn
     # Remove is on the row where the thing arrives (its first piece, for a
     # box in pieces) and nowhere else
-    assert ("          else if(first) acts.push(['\\u2715 Remove',"
-            "'Take the animation off \\u2014 the object '\n"
-            "             +'stays on the slide',") in out
+    assert ("          else if(first) acts.push(['\\u2715 Remove','The "
+            "object stays on the slide',") in out
     for gone in ("function dropPage(", "Take this bullet out of the text",
                  "function pieceEdit("):
         assert gone not in out, gone

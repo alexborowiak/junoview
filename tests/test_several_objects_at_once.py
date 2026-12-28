@@ -163,7 +163,7 @@ say(o);""")
     assert gone["left"] == ["image", "text", "chart"]
     assert gone["sel"] == ["text", "image", "chart"]
     assert gone["steps"] == 2
-    assert gone["said"] == ["2 captions removed. Ctrl+Z puts them back"]
+    assert gone["said"] == ["2 captions removed"]
 
 
 def test_a_whole_chart_option_reaches_every_selected_chart():
@@ -336,8 +336,9 @@ function go(lock,sel){
 say([go(0,[2]),go('pos',[2]),go(1,[2]),go(0,[1,2]),go(0,[])]);""")
     # a line attached at both ends is not locked, so it is not told to
     # unlock; one that is locked as well is
-    assert got == ["attached", "Locked in place", "Fully locked",
-                   "Locked in place", "Select something first"]
+    assert got == ["attached", "The object is locked in place",
+                   "The object is locked", "The object is locked in place",
+                   "Select something first"]
 
 
 def test_highlight_marks_every_selected_box_in_one_step():

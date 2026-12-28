@@ -223,30 +223,132 @@ def click(page, sel: str, idx: int = 0, text: str | None = None,
     time.sleep(0.45)
 
 
-#: the Files pane's own New, Folder, Add files and Add existing are kept off
-#: it (File control's tab has them); a test presses them for what they do
+_ROWS = """m => [...document.querySelectorAll(m+' .vw-opt')]
+  .map(b => (b.querySelector('.cm-w')||b).textContent.trim())"""
+_ROW_AT = """([m,w]) => {
+  const b=[...document.querySelectorAll(m+' .vw-opt')].find(b =>
+    b.getClientRects().length
+    &&(b.querySelector('.cm-w')||b).textContent.trim()===w);
+  if(!b) return null;
+  b.scrollIntoView({block:'nearest'});
+  const r=b.getBoundingClientRect();
+  return [r.x+r.width/2,r.y+r.height/2];}"""
+_ROW_DOOR = """([m,w]) => {
+  const b=[...document.querySelectorAll(m+' .vw-opt')].find(b =>
+    (b.querySelector('.cm-w')||b).textContent.trim()===w);
+  const f=b&&b.closest('.cm-fly');
+  return f&&f.hidden?f.getAttribute('aria-label'):null;}"""
+
+
+def menu_rows(page, menu: str = "#canvas-menu") -> list[str]:
+    """The rows of an open right-click menu by name, those in its flyouts
+    too (a flyout made as it opens has none until then)."""
+    return page.evaluate(_ROWS, menu)
+
+
+def menu_row(page, words: str, menu: str = "#canvas-menu",
+             fly: str | None = None, press: bool = True):
+    """A row of an open right-click menu, pressed the way a person gets to
+    it: the row that opens its flyout is pointed at first, when it stands in
+    one. `fly` names that row for a flyout made as it opens. With `press`
+    off the pointer only goes there. Returns its place."""
+    door = fly or page.evaluate(_ROW_DOOR, [menu, words])
+    at = None
+    for name in [door, words] if door else [words]:
+        at = page.evaluate(_ROW_AT, [menu, name])
+        assert at, f"no row {name!r} in {menu}: {menu_rows(page, menu)}"
+        page.mouse.move(*at)
+        # a row with a flyout opens it a moment after it is pointed at
+        page.wait_for_function(
+            """([m,w]) => ![...document.querySelectorAll(m+' .cm-flyt')]
+              .some(b => b.querySelector('.cm-w').textContent.trim()===w
+                &&b.getAttribute('aria-expanded')!=='true')""",
+            arg=[menu, name], timeout=5000)
+    if press:
+        page.mouse.click(*at)
+        time.sleep(0.35)
+    return at
+
+
+def menu_ticks(page, menu: str = "#canvas-menu") -> list[str]:
+    """The rows of an open right-click menu that are on."""
+    return page.evaluate("""m => [...document.querySelectorAll(
+      m+' .vw-opt[aria-checked=true]')].map(b =>
+      (b.querySelector('.cm-w')||b).textContent.trim())""", menu)
+
+
+#: File control's list has no New, Folder, Add files or Add existing in sight
+#: (its page has them); a test presses them for what they do
 PANE_DOORS = ("#pjt-new", "#pjt-folder", "#pjt-upload", "#pjt-add",
               "#pjt-nb")
 
 
+def files_panel(page, on: bool = True) -> None:
+    """File control's panel beside the file on screen, brought up by its
+    tab at the side, or put away for the thumbnails by theirs (by its own
+    where there are none). On File control's own page there are no tabs, and
+    nothing to do."""
+    if page.evaluate("""on => {
+          const tab=n=>[...document.querySelectorAll('.pane-tab[data-pane="'
+            +n+'"]')].find(t=>t.getClientRects().length);
+          const t=(on?null:tab('film'))||tab('filespane');
+          if(!t||(!document.getElementById('filespane').hidden)===on)
+            return false;
+          t.click();return true;}""", on):
+        time.sleep(0.5)
+
+
+def files_pop(page) -> None:
+    """File control's list up over its button under the slide, by resting
+    the pointer on the button. The only way to the list from a page of the
+    project's own (All images, an album, a picture), which has no side
+    tabs."""
+    if page.evaluate("document.getElementById('filespane').classList"
+                     ".contains('fp-pop')"):
+        return
+    c = center(page, "#sht-contents")
+    assert c, "no File control button"
+    page.mouse.move(c[0], c[1] - 60)
+    page.mouse.move(c[0], c[1], steps=4)
+    page.wait_for_function("""()=>{const p=document.getElementById(
+      'filespane');return p.classList.contains('fp-pop')
+      &&p.getClientRects().length>0;}""", timeout=5000)
+    time.sleep(0.2)
+
+
 def peek_files(page) -> None:
-    """The Files pane brought out: over the slide editor it is tucked away
-    until its edge tab is hovered."""
-    t = center(page, "#filespane-tab")
-    if t and t[2] > 0:
-        page.mouse.move(t[0], t[1], steps=2)
-        time.sleep(0.3)
+    """File control's list in sight: beside the file on screen, or over its
+    button on a page of the project's own. File control's own page is the
+    list."""
+    files_panel(page)
+    if page.evaluate("""()=>!document.getElementById('deck-folder')
+      &&!document.getElementById('filespane').getClientRects().length
+      &&!!document.getElementById('sht-contents').getClientRects().length"""):
+        files_pop(page)
+
+
+def project_files(page) -> list[str]:
+    """The project's files by name, as File control lists them: on its own
+    page, or beside the file on screen, which gets its thumbnails back."""
+    if page.evaluate("!!document.getElementById('deck-folder')"):
+        return page.evaluate("""()=>[...document.querySelectorAll(
+          '#deck-folder .fdp-row .ct-nm')].map(e=>e.textContent.trim())""")
+    peek_files(page)
+    got = page.evaluate("""()=>[...document.querySelectorAll(
+      '#pjt-list .pjt-deck .nm')].map(e=>e.textContent.trim())""")
+    files_panel(page, False)
+    return got
 
 
 def pane_click(page, sel: str, idx: int = 0, text: str | None = None,
                button: str = "left") -> None:
-    """click(), with the Files pane brought out first for a row in it."""
+    """click(), with File control's panel up first for a row in it."""
     if sel in PANE_DOORS:
         page.evaluate("s=>document.querySelector(s).click()", sel)
         time.sleep(0.45)
         return
-    # the tree and what sits under it are in the pane; a pop-up such as
-    # #pjt-nbpick is over the editor, and the pane brought out would cover it
+    # the tree and what sits under it are in the panel; a pop-up such as
+    # #pjt-nbpick is over the editor
     if sel.lstrip().startswith(("#pjt-list", "#pjt-all", "#filespane")):
         peek_files(page)
     click(page, sel, idx, text, button)
@@ -380,13 +482,20 @@ def contents_up(page) -> None:
     row's own menu. The row's ⠿ handle is a native drag, which the stand-in
     cannot drive, and the menu's move is the same shtMoveTab."""
     click(page, "#deck-parts .ct-row.linked .ct-chip")
-    click(page, ".sht-menu .vw-opt", 0, "Move up the list")
+    click(page, ".sht-menu .vw-opt", 0, "Move up")
 
 
 def stage_click(page) -> None:
-    """A click on the slide's empty corner: the keyboard is the editor's."""
-    st = page.evaluate("""() => {const r=document.getElementById(
-      'deck-stage').getBoundingClientRect();return [r.left+8,r.top+8];}""")
+    """A click on nothing, clear of the side tabs: the keyboard is the
+    editor's."""
+    st = page.evaluate("""() => {const s=document.getElementById('deck-stage'),
+      r=s.getBoundingClientRect();
+      for(let y=8;y<r.height;y+=12) for(let x=8;x<r.width;x+=12){
+        const e=document.elementFromPoint(r.left+x,r.top+y);
+        if(e&&s.contains(e)&&!e.closest('.an-item'))
+          return [r.left+x,r.top+y];}
+      return null;}""")
+    assert st, "nowhere on the stage to press"
     page.mouse.click(st[0], st[1])
     time.sleep(0.3)
 

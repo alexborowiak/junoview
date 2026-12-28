@@ -27,7 +27,8 @@ def test_the_pane_opens_on_order(out):
 
 
 def test_a_code_box_is_named_by_its_first_line(out):
-    assert "    if(a.k==='code')\n      return 'Code \\u2014 '" in out
+    assert ("    if(a.k==='code')\n"
+            "      return 'Code: '") in out
     assert "    return annotLabel(a)||'Object';" in out
     # no kind falls through to the bare word any more
     body = out[out.index("  function itemLabel(s,idx){"):]

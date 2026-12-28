@@ -168,7 +168,8 @@
       var fs=(keys||[]).filter(function(k){return k.indexOf('f:')===0;});
       if(fs.length===1) projPlaceImage(bn,fs[0].slice(2));
       else if(fs.length>1){
-        toast(fs.length+' pictures added to the project: pick the one for this slide',5000);
+        toast(fs.length+' pictures added to the project. Pick the picture for '
+          +'this slide',5000);
         picFilesOpen();
       }
     },'image/*');
@@ -181,7 +182,7 @@
   function picFromNotebook(){
     if(!(APP.order&&APP.order.length)){
       var tb=$('#tab-open');
-      toast('Open a notebook first: From notebook picks one of its figures',5000);
+      toast('Open a notebook first',5000);
       if(tb) tb.click();
       return;
     }
@@ -200,7 +201,7 @@
      the site allows it, else shown from the address, and said */
   function picFromWeb(){
     askText({title:'A picture from the web',label:'The picture’s web address',
-      value:'',ok:'Place it',placeholder:'https://…/picture.png'},function(p){
+      value:'',ok:'Place picture',placeholder:'https://…/picture.png'},function(p){
       if(!p||!p.trim()) return;
       placeFromAddress(p.trim());
     });
@@ -300,8 +301,7 @@
       var cs=document.createElement('select');
       cs.className='rbn-sel pic-in';cs.id='pic-pick-cap';
       cs.setAttribute('aria-label','Caption from the picture’s notes');
-      cs.title='A picture with a tab of notes of this name gets its words as '
-        +'its caption';
+      cs.title='Use the picture’s notes as its caption';
       [['','No caption']].concat(capNames.map(function(n){
         return [n,'Caption: '+n];})).forEach(function(p){
         var o=document.createElement('option');
@@ -365,7 +365,7 @@
       cell.appendChild(t);
       /* Copy, to paste into another file of the project */
       if(r.k==='file'){
-        var cp=pfBtn(bic('copy'),'Copy','Copy “'+r.f.path+'”; Ctrl+V pastes it into any file of the project',
+        var cp=pfBtn(bic('copy'),'Copy','Copy the picture, to paste on a slide',
           function(){overlayHide(d);projPicCopy(bn,r.f.id);});
         cp.className+=' pjt-copy';
         cell.appendChild(cp);
@@ -376,20 +376,18 @@
       +' picture'+(rows.length===1?'':'s');
     var acts=d.querySelector('#pic-pick-acts');acts.innerHTML='';
     if(picFlip){
-      var done=pfBtn(bic('tick'),'Done','Close this list',function(){overlayHide(d);});
+      var done=pfBtn(bic('tick'),'Done','',function(){overlayHide(d);});
       done.id='pic-pick-done';
       acts.appendChild(done);
     } else if(bn){
-      var up=pfBtn(bic('upload'),'Upload pictures','Add pictures to the project’s images folder',function(){
+      var up=pfBtn(bic('upload'),'Upload pictures','Add pictures from this computer',function(){
           projUploadAsk(bn,'images',function(){picFilesDraw();},'image/*');});
       up.id='pic-pick-up';
       acts.appendChild(up);
-      acts.appendChild(pfBtn(bic('image'),'All images','Every picture of the '
-        +'project, with its size, where it is used and its path',function(){
+      acts.appendChild(pfBtn(bic('image'),'All images','See every picture in the project',function(){
           overlayHide(d);projTabShow(bn,'g:images');}));
     } else {
-      acts.appendChild(pfBtn(bic('upload'),'From computer','A picture file '
-        +'from this computer',function(){overlayHide(d);imgPickComputer();}));
+      acts.appendChild(pfBtn(bic('upload'),'From computer','',function(){overlayHide(d);imgPickComputer();}));
     }
   }
   /* a picture of the list onto the slide: a file of the project tied to
@@ -439,8 +437,7 @@
       +'name, or In every file.');
     none.hidden=true;
     /* narrowed to one file, the way back to the whole project's */
-    var every=pfBtn(bic('open'),'Every file','Show the pictures of every file of the '
-      +'project',function(){sel.value='';picAllIn='';apply();});
+    var every=pfBtn(bic('open'),'Every file','Show the pictures of every file',function(){sel.value='';picAllIn='';apply();});
     every.id='pfp-img-every';
     function apply(){
       var k=0;
@@ -449,7 +446,7 @@
         p[0].hidden=!on;
         if(on) k++;
       });
-      n.textContent=k+' of '+pairs.length+' shown';
+      n.textContent=k<pairs.length?k+' of '+pairs.length+' shown':'';
       none.hidden=!!k||!pairs.length;
       every.hidden=!picAllIn;
     }

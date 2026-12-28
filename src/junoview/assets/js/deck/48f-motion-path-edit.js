@@ -90,7 +90,7 @@
     if(!idxs.length){
       toast(t.a.k==='arrow'&&(t.a.c1||t.a.c2)
         ?'This line is attached to an object and moves with it'
-        :'This is locked, so it stays where it is');
+        :'This object is locked, so it stays in place');
       return;
     }
     var box=mopBox(t),asp=mopAsp(t.s),at=nextAnimOrder(t.s);
@@ -123,9 +123,7 @@
     mopPreviewStop();
     timelineWrite(t.s,timelineOf(t.s));
     mopCommit();
-    toast((was.k==='code'?'Move':'Motion path')+' taken off — '
-      +(off.length>1?off.length+' objects are':itemLabel(t.s,t.i)+' is')
-      +' still on the slide');
+    toast((was.k==='code'?'Move':'Motion path')+' removed');
   }
   function mopSet1(key,val){
     var t=mopSel(); if(!t||!t.p) return;
@@ -339,8 +337,7 @@
     return p.pts.map(function(q,i){
       var what='mid',say='Drag to bend the path. Double-click to take this '
         +'point out';
-      if(i===0){what='start';say='Where the motion starts: drag it, and the '
-        +'rest of the path stays';}
+      if(i===0){what='start';say='Where the motion starts. Drag to move this point only';}
       else if(i===n-1&&p.k!=='circle'){what='end';say='Where the motion ends';}
       else if(p.k==='circle'){say=i===1?'Drag to make the circle wider or '
         +'narrower':'Drag to make the circle larger, or to turn it';}
@@ -779,7 +776,7 @@
     if(!t) return;
     var m=document.createElement('div');
     m.className='sh-menu mop-menu';m.id='mop-menu';
-    menuHead(m,t.list.length?'Then along another path':'Move it along a path');
+    menuHead(m,t.list.length?'Then along another path':'Move along a path');
     var grid=document.createElement('div');grid.className='mop-kinds';
     MOP_KINDS.forEach(function(k){
       var b=document.createElement('button');
@@ -793,22 +790,22 @@
     });
     m.appendChild(grid);
     if(t.list.length){
-      menuHead(m,t.list.every(cdmIsMove)?'Its moves'
-        :t.list.some(cdmIsMove)?'Its paths and moves'
-          :t.list.length===1?'Its path':'Its paths');
+      menuHead(m,t.list.every(cdmIsMove)?'Moves'
+        :t.list.some(cdmIsMove)?'Paths and moves'
+          :t.list.length===1?'Path':'Paths');
       t.list.forEach(function(o){
         var r=document.createElement('div');r.className='mop-row';
         var b=document.createElement('button');
         b.type='button';b.className='dbtn sh-opt mop-one';
         b.innerHTML=mopIcon(o.p.k)+'<span>'+esc(mopSay(t.s,o.p))+'</span>';
         b.setAttribute('aria-pressed',o.j===t.j?'true':'false');
-        b.title='Look at this path on the slide';
+        b.title='Show this path on the slide';
         b.addEventListener('click',function(e){
           e.stopPropagation();overlayDrop(m);mopLookAt(o.j);});
         var x=document.createElement('button');
         x.type='button';x.className='dbtn sh-opt mop-out';
         x.innerHTML=bic('trash')+' Remove';
-        x.title='Take this off. The object stays on the slide';
+        x.title='Remove this movement';
         x.addEventListener('click',function(e){
           e.stopPropagation();overlayDrop(m);mopRemove(o.j);});
         r.appendChild(b);r.appendChild(x);m.appendChild(r);
@@ -823,8 +820,8 @@
     var armed=typeof seqOn==='function'&&seqOn();
     b.disabled=!can||armed;
     b.title=can?'Move this along a path on a click'
-      :(t?'This line is attached to an object and moves with it'
-        :'Select something on the slide first');
+      :t?'This line moves with the object it is attached to'
+      :'Select something on the slide first';
     cdmSync(t,can&&!armed);
     chsSync(t);
     var on=!!(t&&t.p)&&!armed,o=on?mopOpt(t.p):null,
@@ -916,32 +913,30 @@
       var c=cfgChip(row,mopIcon(k[0]),k[1],false,k[2],function(){mopAdd(k[0]);});
       c.disabled=!can;
     });
-    cfgChip(row,mopIcon('code'),'Pick a move',false,'A bounce, a swing, a '
-      +'fall and more, with sliders, or your own in code',function(){
+    cfgChip(row,mopIcon('code'),'Pick a move',false,'Choose a bounce, a swing, a fall and more',function(){
         cdmOpen();
         if(cdmSel(t)){cdmWant='new';cdmRender();}}).disabled=!can;
     if(!can&&a.k==='arrow'&&(a.c1||a.c2))
-      cfgNote(host,'It is joined to something, so it goes where that goes.');
+      cfgNote(host,'This line is joined to an object and moves with it.');
     if(!t||!t.p) return;
     if(t.list.length>1){
       var which=cfgRow(host);
       t.list.forEach(function(o){
         cfgChip(which,mopIcon(o.p.k),mopSay(t.s,o.p),o.j===t.j,
-          'Look at this path on the slide',function(){mopLookAt(o.j);});});
+          'See this path on the slide',function(){mopLookAt(o.j);});});
     } else cfgNote(host,mopSay(t.s,t.p)+'.');
     var o=mopOpt(t.p),st=mopStart(t);
     cfgRange(host,'Duration',o.dur,0.1,Math.max(20,o.dur),0.1,
       function(v){return +(+v).toFixed(2)+' s';},
-      'How long it takes to go once',function(v){
+      'How long the movement takes',function(v){
         mopSet1('dur',Math.round(v*100)/100);});
     cfgSelect(host,'Easing',MOP_EASE,o.ease,function(v){mopSet1('ease',v);});
-    cfgHead(host,t.p.k==='code'?'when it makes the move'
-      :'when it starts along the path');
+    cfgHead(host,t.p.k==='code'?'when the move starts'
+      :'when the movement starts');
     var r2=cfgRow(host);
     [['click','On click','locate','On a click of its own'],
      ['with','With previous','together','On the click before'],
-     ['after','After previous','reload','By itself, some seconds after '
-       +'what is before it']].forEach(function(p){
+     ['after','After previous','reload','By itself, after the animation before']].forEach(function(p){
       var c=cfgChip(r2,p[2]==='locate'?bic('locate')
         :(p[2]==='together'?bic('together'):bic('reload')),
         p[1],st.mode===p[0],p[3],function(){mopStartSet(p[0],st.after||1);});
@@ -952,20 +947,20 @@
     });
     if(st.mode==='after') cfgRange(host,'Wait',st.after||1,0.1,
       Math.max(10,st.after),0.1,function(v){return animAfterSay(v);},
-      'Seconds after what is before it',function(v){mopStartSet('after',v);});
+      'Seconds to wait first',function(v){mopStartSet('after',v);});
     cfgRange(host,'Delay',o.dl,0,Math.max(10,o.dl),0.1,function(v){
       return v?(+(+v).toFixed(2)+' s'):'none';},
-      'Seconds to wait after the click before it moves',function(v){
+      'Seconds to wait after the click',function(v){
         mopSet1('dl',Math.round(v*100)/100);});
     cfgRange(host,'Repeat',o.rep,0,Math.max(20,o.rep),1,function(v){
       return v?(v+(+v===1?' time':' times')):'until the slide ends';},
-      'How many times it goes. 0 keeps going until the slide ends',
+      'How many times. 0 keeps going',
       function(v){mopSet1('rep',Math.round(v));});
     var dr=cfgRow(host);
     cfgChip(dr,bic('flyin'),'One way',!o.back,
-      'It stays where the path ends',function(){mopSet1('back',0);});
+      'Stay where the path ends',function(){mopSet1('back',0);});
     cfgChip(dr,bic('swap'),'Back and forth',o.back,
-      'It goes there and comes back',function(){mopSet1('back',1);});
+      'Go there and come back',function(){mopSet1('back',1);});
     if((t.p.k==='poly'||t.p.k==='curve')&&t.p.pts.length>2){
       var sm=cfgRow(host);
       cfgChip(sm,mopIcon('curve'),'Smooth',t.p.k==='curve','',
@@ -981,11 +976,10 @@
       b.addEventListener('click',function(e){e.stopPropagation();fn();});
       acts.appendChild(b);
     }
-    act('Play it here','Goes along this path on the slide',function(){
+    act('Play here','',function(){
       mopPreview();});
-    if(t.p.k==='code') act('Change it','Its sliders, another move, or its '
-      +'code',function(){cdmOpen();});
-    else act('Reverse','The same path, from its end to its start',mopOther);
-    act(t.p.k==='code'?'Take it off':'Remove path','The object stays on the '
+    if(t.p.k==='code') act('Change the move','Open the move’s settings',function(){cdmOpen();});
+    else act('Reverse','Go from the end to the start',mopOther);
+    act(t.p.k==='code'?'Remove the move':'Remove path','The object stays on the '
       +'slide',function(){mopRemove(null);});
   }

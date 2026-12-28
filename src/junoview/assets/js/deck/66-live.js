@@ -774,10 +774,9 @@
         +(LIVE.role==='comment'||LIVE.role==='text'
           ?', '+LIVE_ROLES[LIVE.role]:'')
         +(LIVE.unread?', '+LIVE.unread+' new':'');
-    b.title='Live share (prototype) — '+(ppl.length?ppl.map(function(p){
-      return (p.me===LIVE.me?'You':p.name)+' on slide '+slideNo(p.slide);})
-      .join(', '):'connecting')+'. Click for people, links, changes and '
-      +'chat';
+    b.title=ppl.length?ppl.map(function(p){
+        return (p.me===LIVE.me?'You':p.name)+' on slide '+slideNo(p.slide);})
+        .join(', '):'Connecting';
     if(b.textContent!==was) fitQat();
   }
   /* Who is on which slide, shown on the slide. Each thumbnail someone
@@ -1020,7 +1019,7 @@
     return gone;
   }
   function liveGoneWords(nm){
-    return 'Stopped live sharing of “'+nm+'” — one live presentation at '
+    return 'Stopped live sharing of “'+nm+'”. One live presentation at '
       +'a time';
   }
   /* the stored sign-in follows what the server said last (the token it
@@ -1041,11 +1040,11 @@
     var say='Live share of “'+nm+'” stopped: the live server no longer '
       +'accepts this browser’s sign-in';
     if(owner&&APP.serversShow){
-      toastActs(say+' — open the presentation again from Live servers',
+      toastActs(say+'. Open the presentation again from Live servers',
         [['Live servers',function(){APP.serversShow();}]],12000);
       return;
     }
-    toast(say+' — open the link again',10000);
+    toast(say+'. Open the link again',10000);
   }
   /* What this link may do, asked of the server on connecting and on every
      reconnect, since an admin changing a link's role ends its streams and
@@ -1248,8 +1247,8 @@
         if(e.status===404||e.status===405||e.status===501){
           L.opsOk=false;livePushWhole(tries);return;}
         L.off=true;livePill();
-        toast('Live share: this edit has not reached the server yet ('
-          +e.message+') — it is kept here',8000);
+        toast('Live share: this change has not reached the server yet ('
+          +e.message+'). The change is kept here',8000);
       });
   }
   /* The whole deck, as its file: for an older server, a deck whose
@@ -1288,8 +1287,8 @@
           livePull('',false,true);
         }
         else {L.off=true;livePill();
-          toast('Live share: this edit has not reached the server yet ('
-            +e.message+') — it is kept here',8000);}
+          toast('Live share: this change has not reached the server yet ('
+            +e.message+'). The change is kept here',8000);}
       });
   }
   /* ---- edits in ------------------------------------------------------ */
@@ -1418,7 +1417,7 @@
     opts.push(['connect','Connect an online server']);
     var pick=last.where==='other'&&keys[last.srv]?'srv:'+last.srv
       :last.where==='lan'&&local?'lan':local?'here':'srv:'+online[0];
-    askText({title:'Live share — prototype',what:LIVE_WHAT,
+    askText({title:'Live share (prototype)',what:LIVE_WHAT,
       help:LIVE_HELP,ok:'Share live',rows:[
         {k:'where',label:'Live server',type:'select',value:pick,
           options:opts},
@@ -1611,7 +1610,7 @@
   function livePeopleDraw(B){
     var L=LIVE;
     B.appendChild(liveEl('div','live-note','You: '+(liveNick()||'(no name)')
-      +' — '+liveRoleWords(L)+(L.copies?'':'. Copies are off'
+      +', '+liveRoleWords(L)+(L.copies?'':'. Copies are off'
       +(L.role==='admin'?' for the others':': no Download or Export here'))));
     if(L.canLead) B.appendChild(liveControlRow(L));
     (L.people||[]).forEach(function(p){
@@ -1639,10 +1638,8 @@
   }
   function liveLinksDraw(B){
     var L=LIVE;
-    B.appendChild(liveEl('div','live-note','One link for each kind of access. '
-      +'Changing a link’s access applies at once; changing who can open '
-      +'the link, or removing the link, signs out the people who came in '
-      +'by that link.'));
+    B.appendChild(liveEl('div','live-note','Changing who can open a link, or '
+      +'removing it, signs out the people who came in by it.'));
     (L.invites||[]).forEach(function(inv){
       /* The link this admin came in by. Changing who can open it, or
          removing it, signs its holders out, this browser too, so the link
@@ -1661,7 +1658,7 @@
         if(mine&&b.role!=='admin'){
           askYes({title:'Change your own link?',what:'You came in by this '
             +'link. With “'+liveWords(LIVE_LEVELS,sel.value)+'” you can no '
-            +'longer manage the links.',ok:'Change it',cancel:'Keep admin'},
+            +'longer manage the links.',ok:'Change the link',cancel:'Keep admin'},
           function(y){
             if(y===true) liveInviteSet(inv.id,{role:b.role,anim:b.anim});
             else sel.value=liveLevelOf(inv);
@@ -1902,7 +1899,7 @@
     }
     if(!admin){
       to=liveEl('select','ask-in ask-sel live-chat-to');
-      to.setAttribute('aria-label','Who sees it');
+      to.setAttribute('aria-label','Who sees the message');
       [['all','To everyone'],['host','Only to the host']].forEach(function(o){
         var op=liveEl('option','',o[1]);op.value=o[0];
         if(o[0]===liveChatTo) op.selected=true;
@@ -2037,7 +2034,7 @@
       var sel=$('.live-chat-to',el);
       el.innerHTML='';
       var head=liveEl('div','live-cp-head');
-      head.appendChild(liveEl('span','live-title','Chat'+(C.name?' — '
+      head.appendChild(liveEl('span','live-title','Chat'+(C.name?': '
         +C.name:'')));
       head.appendChild(liveEl('span','live-cp-count',
         (C.here?C.here+' here':'')+(C.followers?(C.here?', ':'')
@@ -2127,11 +2124,11 @@
           askText({title:chat?'Open the chat of “'+i.name+'”?'
               :'Open “'+i.name+'” live?',
             what:'Shared from '+srv+'. You can '
-              +({follow:'follow along as it is shown',
-                comment:'view it and comment',text:'change its words and '
-                +'comment',edit:'edit it',
-                present:'edit and present it',admin:'edit it and manage who '
-                +'can open it'})[i.role||'edit']+'. '+LIVE_WHAT,
+              +({follow:'follow along while the presentation is shown',
+                comment:'read and comment',text:'change the words and '
+                +'comment',edit:'edit',
+                present:'edit and present',admin:'edit, and manage who '
+                +'can open the presentation'})[i.role||'edit']+'. '+LIVE_WHAT,
             help:LIVE_HELP,
             ok:i.mode==='emails'?'Send me a code':'Open it',rows:rows},res);
         });
@@ -2166,7 +2163,7 @@
           present:'Open live. When you present here, the people following '
           +'along follow this computer',
           text:'Open live. You can edit the words here'})[info.role]
-          ||'Open live — edits here reach everyone with the link';
+          ||'Open live. Edits here reach everyone with the link';
         toast((gone?liveGoneWords(gone)+'. ':'')+can,8000);
       }).catch(function(e){
         toast('Could not open it live: '+(e.status?e.message
@@ -2280,7 +2277,8 @@
       var keys=liveStore('keys')||{};
       keys[location.origin]=k[1];liveStore('keys',keys);
       liveStore('last',{srv:location.origin,where:'other',mode:'link'});
-      toast('Connected to this live server. Use File > Live share to share',9000);
+      toast('Connected to this live server. Use File › Live share to '
+        +'share',9000);
       /* it is one of the Servers page's online servers now */
       if(APP.liveServersChanged) APP.liveServersChanged();
       return;

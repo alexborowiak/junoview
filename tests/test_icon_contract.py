@@ -36,6 +36,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from xml.etree import ElementTree
 
+from helpers_js import lift_fn
 from junoview.branding import _ICON_PATHS, icon_svg
 
 SRC = Path(__file__).resolve().parent.parent / "src" / "junoview"
@@ -133,12 +134,12 @@ def test_menu_and_pane_icons_keep_one_meaning():
     assert 'id="nse-nexts">\'+bic(\'next\')' in deck
     assert 'id="rv-dl">\'+bic(\'markdown\')' in deck
 
-    menu_i = deck.index("function openCanvasMenu(layer,s,ev,dry){")
-    menu = deck[menu_i:deck.index("\n  function ", menu_i + 20)]
-    assert "'Lock position'," in menu and \
-        "'Fixed in place; can still be selected and styled','pin']" in menu
-    assert "'Only on your screen and presenter view; never in the show, a " \
-        "PDF or .pptx','eye');" in menu
+    menu = lift_fn(deck, "cmArrangeRows")
+    assert "['pos','Lock position'," in menu
+    assert "'The object can still be selected and changed','pin']" in menu
+    assert "c.row('Show only to me','',function(){setPrivSel(!priv);},\n" \
+        "      'You see the object while presenting and the audience does not','eye')" \
+        in lift_fn(deck, "cmMoreRows")
 
     sec_i = deck.index("function secRow(r){")
     sec = deck[sec_i:deck.index("\n  function ", sec_i + 20)]
@@ -148,10 +149,10 @@ def test_menu_and_pane_icons_keep_one_meaning():
     assert "bic('minus')" not in sec
     assert "b.setAttribute('aria-label',p[2]);" in sec
 
-    film_i = deck.index("function openFilmMenu(i,ev,run){")
-    film = deck[film_i:deck.index("\n  function ", film_i + 20)]
+    film = lift_fn(deck, "openFilmMenu") + lift_fn(deck, "filmRunMenu")
     assert "Remove the divider" not in film
-    assert "},null,'exit');" in film
+    # what deletes has the bin
+    assert "},null,'trash');" in film and "},null,'exit');" not in film
 
 
 # The codepoints banned from button-generating sources: the whole emoji
@@ -264,7 +265,7 @@ _JS_LABELED = {
     ("html/deck.html", "qat-proj"),     # projNameSync: the project's name
     ("html/deck.html", "qat-auto"),     # renderAutosaveItem: "Autosave on"
     ("html/deck.html", "mi-autosave"),  # renderAutosaveItem: "Autosave: on"
-    ("html/deck.html", "ask-alt"),      # askText: o.alt ("Turn it off")
+    ("html/deck.html", "ask-alt"),      # askText: o.alt ("Turn off")
     ("html/page.html", "tv-plots"),     # setBtnText: "Plots" + state word
     ("html/page.html", "tv-markdown"),  # setBtnText
     ("html/page.html", "tv-code"),      # setBtnText

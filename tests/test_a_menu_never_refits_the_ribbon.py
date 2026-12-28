@@ -14,11 +14,10 @@ A dropdown laid flat in the row (.opt-drop[data-flat], Source's menu) is the
 row, and stays in the key, because its buttons are renamed and shown per
 figure. Driven in test_a_menu_never_refits_the_ribbon_in_a_browser.py.
 
-Nor is a menu being open part of the key. overlaySync marks <body> while one
-is, and <body>'s classes are in the key. With the mark among them the first
-fit under an open menu would be a new one, which unfolds the groups to
-measure them, so the first pick in a folded group's menu would close it.
-Driven in the same file.
+Nor is a menu being open part of the key. <body>'s classes are in the key, so
+an open menu puts none there: the first fit under it would be a new one, which
+unfolds the groups to measure them, and the first pick in a folded group's menu
+would close it. Driven in the same file.
 """
 
 from __future__ import annotations
@@ -103,16 +102,15 @@ def test_a_menu_being_open_is_not_part_of_the_key():
     src = _src()
     assert ("ribbonClsLess(document.body.className,ribbonBodyVolatile),"
             in lift_fn(src, "ribbonFitInput"))
-    sync = lift_fn(assets.load("js/deck/45-images.js"), "overlaySync")
-    mark = re.search(r"document\.body\.classList\.toggle\('([^']+)'", sync)
-    assert mark, "overlaySync no longer marks <body>"
+    # opening and shutting a menu leaves <body>'s classes alone
+    imgs = assets.load("js/deck/45-images.js")
+    for name in ("overlaySync", "overlayCloseOne", "overlayClose",
+                 "overlayShow", "overlayHide"):
+        assert "document.body.class" not in lift_fn(imgs, name), name
+    # the editor's own marks on <body> are left out of the key
     in_key = ("function inKey(c){" + lift_fn(src, "ribbonBodyVolatile")
               + lift_fn(src, "ribbonClsLess")
               + "return ribbonClsLess(c,ribbonBodyVolatile);}")
-    shut = "files-top light slide-editing deck-open"
-    got = run_fn(in_key, "inKey", [[shut], [f"{shut} {mark[1]}"]])
-    assert got == ["files-top light"] * 2
-    # what lets the key leave the mark out: no rule of it is for the bar
-    css = assets.core_css() + assets.app_css() + assets.deck_css()
-    assert re.findall(rf"[^\n]*\.{mark[1]}\b[^\n]*", css) == [
-        "body.deck-menu-open .filespane-tab{visibility:hidden;}"]
+    got = run_fn(in_key, "inKey",
+                 [["files-top light slide-editing deck-open"]])
+    assert got == ["files-top light"]

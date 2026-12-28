@@ -36,8 +36,7 @@
     ['arc','Arc','Over an arch, from one end to the other'],
     ['circle','Circle','All the way round, back to where it started'],
     ['loop','Loop','Along a line with a loop in the middle'],
-    ['free','Draw a path','Draw where it goes: drag for a curve, or click '
-      +'each corner']];
+    ['free','Draw a path','Drag a curve, or click each corner']];
   /* what a path is called: its kind, or the move it is (48g2) */
   function mopName(p){
     var w='';

@@ -27,6 +27,7 @@ from pathlib import Path
 
 import pytest
 
+from decks_browser_helpers import menu_row, menu_rows, menu_ticks
 from junoview.notebook.presentations import as_presentations
 from junoview.server.routes import _make_handler
 from junoview.server.state import _PROJECT_FILE, _AppState
@@ -216,27 +217,21 @@ def test_the_canvas_menu_locks_and_lays_a_guide_line_without_rulers(app):
     # Rulers are off: dragging a line off one is not possible
     assert pg.evaluate("document.querySelector('#rulers').hidden") is True
 
-    def menu_row(text):
-        return pg.evaluate("""t=>{const b=[...document.querySelectorAll(
-          '#canvas-menu button')].find(b=>b.textContent.indexOf(t)>=0);
-          if(!b)return null;b.scrollIntoView({block:'nearest'});
-          const r=b.getBoundingClientRect();
-          return [r.x+r.width/2,r.y+r.height/2]}""", text)
-
     # a vertical line, 30% across and 40% down
     pg.mouse.click(*_at(pg, 30, 70), button="right")
     pg.wait_for_selector("#canvas-menu")
-    assert menu_row("Vertical guide here") is not None
-    assert menu_row("Horizontal guide here") is not None
-    pg.mouse.click(*menu_row("Vertical guide here"))
-    pg.wait_for_timeout(300)
+    # off a guide, its rows stand behind Guides, and none is about one
+    rows = menu_rows(pg)
+    assert "Delete this guide" not in rows, rows
+    assert rows.index("Guides") < rows.index("Vertical guide here")
+    menu_row(pg, "Vertical guide here")
     xs = pg.evaluate(_LINES_X)
     assert len(xs) == 2 and sorted(xs)[0] == pytest.approx(30, abs=0.6)
 
     # a horizontal one
     pg.mouse.click(*_at(pg, 55, 60), button="right")
     pg.wait_for_selector("#canvas-menu")
-    pg.mouse.click(*menu_row("Horizontal guide here"))
+    menu_row(pg, "Horizontal guide here")
     pg.wait_for_timeout(300)
     ys = pg.evaluate(_LINES_Y)
     assert len(ys) == 2 and sorted(ys)[0] == pytest.approx(60, abs=0.6)
@@ -256,22 +251,32 @@ def test_the_canvas_menu_locks_and_lays_a_guide_line_without_rulers(app):
                        "'#deck-stage .cguides').length") == 0
     pg.mouse.click(*_at(pg, 40, 70), button="right")
     pg.wait_for_selector("#canvas-menu")
-    pg.mouse.click(*menu_row("Vertical guide here"))
-    pg.wait_for_timeout(300)
+    menu_row(pg, "Vertical guide here")
     assert len(pg.evaluate(_LINES_X)) == 2
 
     # the menu's Lock row locks, ticks itself, and its glyph is the shut
     # one. 40% is where the line was just laid, so this right-click lands
-    # on a guide -- which must open the page's menu, not begin a drag
+    # on a guide, which must open the page's menu, not begin a drag, with
+    # the guide's own rows first
     pg.mouse.click(*_at(pg, 40, 70), button="right")
     pg.wait_for_selector("#canvas-menu")
-    pg.mouse.click(*menu_row("Lock your guides"))
-    pg.wait_for_timeout(300)
+    assert menu_rows(pg)[0] == "Delete this guide"
+    menu_row(pg, "Lock your guides")
     assert pg.evaluate("document.querySelector('#deck-stage .cguides')"
                        ".classList.contains('cg-locked')") is True
     pg.mouse.click(*_at(pg, 40, 70), button="right")
     pg.wait_for_selector("#canvas-menu")
-    assert menu_row("✓ Lock your guides") is not None
+    assert "Lock your guides" in menu_ticks(pg)
+    # unlocked again, that one guide is deleted from the menu
+    menu_row(pg, "Lock your guides")
+    xs = pg.evaluate(_LINES_X)
+    pg.mouse.click(*_at(pg, 40, 70), button="right")
+    pg.wait_for_selector("#canvas-menu")
+    menu_row(pg, "Delete this guide")
+    assert pg.evaluate(_LINES_X) == [x for x in xs if abs(x - 40) > 1]
+    pg.keyboard.press("Control+z")
+    pg.wait_for_timeout(300)
+    assert pg.evaluate(_LINES_X) == xs
     assert errs == [], errs
     ctx.close()
 
@@ -312,14 +317,8 @@ def test_a_guide_box_is_picked_by_its_edge_and_delete_deletes_it(app):
     # the right-click on its edge offers to delete it
     pg.mouse.click(*_at(pg, 48, 15), button="right")
     pg.wait_for_selector("#canvas-menu")
-    row = pg.evaluate("""()=>{const b=[...document.querySelectorAll(
-      '#canvas-menu button')].find(b=>b.textContent.indexOf(
-      'Delete this guide box')>=0);if(!b) return null;
-      const r=b.getBoundingClientRect();return [r.x+r.width/2,
-      r.y+r.height/2];}""")
-    assert row is not None
-    pg.mouse.click(*row)
-    pg.wait_for_timeout(300)
+    assert menu_rows(pg)[0] == "Delete this guide box"
+    menu_row(pg, "Delete this guide box")
     assert pg.evaluate(_BOXES) == []
     assert errs == [], errs
     ctx.close()

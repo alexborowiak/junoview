@@ -24,9 +24,9 @@ def test_the_position_is_read_before_the_wipe_and_put_back_after(out):
 
 def test_the_current_row_comes_on_screen_only_when_it_is_off_it(out):
     assert "  function filmKeepCurrent(list){" in out
-    assert "    if(rr.top>=lr.top&&rr.bottom<=lr.bottom) return;" in out
-    assert "    if(rr.top<lr.top) list.scrollTop-=(lr.top-rr.top);" in out
-    assert "    else list.scrollTop+=(rr.bottom-lr.bottom);" in out
+    assert "    if(rr[x[0]]>=lr[x[0]]&&rr[x[1]]<=lr[x[1]]) return;" in out
+    assert "    if(rr[x[0]]<lr[x[0]]) list[x[2]]-=(lr[x[0]]-rr[x[0]]);" in out
+    assert "    else list[x[2]]+=(rr[x[1]]-lr[x[1]]);" in out
     # never scrollIntoView, which some engines centre or push to the top
     assert "scrollIntoView" not in out[out.index("function filmKeepCurrent("):
                                         out.index("function filmKeepCurrent(") + 600]

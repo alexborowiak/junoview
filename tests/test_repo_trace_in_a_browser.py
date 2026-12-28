@@ -31,6 +31,15 @@ pytestmark = pytest.mark.skipif(
 
 FIX = Path(__file__).parent / "fixtures" / "repo_trace"
 NB = "notebooks/analysis.ipynb"
+def _trace_row(page, name):
+    """a variable's Trace, in sight on the row pointed at"""
+    row = f"#varspane-body .varrow[data-name='{name}']"
+    page.wait_for_selector(row)
+    page.hover(row)
+    page.wait_for_selector(f"{row} .var-trace")
+    page.click(f"{row} .var-trace")
+
+
 TRACE = ".nbshell.tracetab:not([hidden])"
 
 
@@ -49,7 +58,7 @@ def app(tmp_path):
     shutil.copytree(FIX, root)
     subprocess.run([git, "init", "-q", str(root)], check=True)
     # one slide showing the figure: Present's Code trail and the editor's
-    # Where this came from read the same trace
+    # Where the figure came from read the same trace
     deck = {"name": "Trace check", "slides": [
         {"layout": "blank", "sid": "s1", "annots": [
             {"k": "cell", "x": 20, "y": 8, "w": 60, "h": 80,
@@ -146,9 +155,7 @@ def test_trace_this_variable_opens_its_lineage(app):
     page, errors = app
     page.click("#ab-tab-view")         # View > Variables
     page.click("#vars-btn")
-    page.wait_for_selector("#varspane-body .varrow[data-name='y'] "
-                           ".var-trace")
-    page.click("#varspane-body .varrow[data-name='y'] .var-trace")
+    _trace_row(page, "y")
     page.wait_for_selector(
         f"{TRACE} .repo-card[data-repo='notebooks/helpers.py']",
         timeout=30000)
@@ -161,11 +168,10 @@ def test_trace_this_variable_opens_its_lineage(app):
     assert "file src/plotkit/style.py" not in cards
     assert "file notebooks/constants.ipynb" not in cards
     assert cards[-1] == "cell x = np.linspace(0, 1, N_POINTS)"
-    # the button names its object (the pane's rows are narrow): the object
-    # and the action
-    label = page.inner_text("#varspane-body .varrow[data-name='y'] "
-                            ".var-trace").strip()
-    assert label == "Trace variable"
+    # the row says which variable; a screen reader hears it in the button
+    b = "#varspane-body .varrow[data-name='y'] .var-trace"
+    assert page.inner_text(b).strip() == "Trace"
+    assert page.get_attribute(b, "aria-label") == "Trace this variable"
     assert errors == []
 
 
@@ -177,9 +183,7 @@ def test_trace_this_variable_on_an_imported_name(app):
     page, errors = app
     page.click("#ab-tab-view")
     page.click("#vars-btn")
-    page.wait_for_selector("#varspane-body .varrow[data-name='wave'] "
-                           ".var-trace")
-    page.click("#varspane-body .varrow[data-name='wave'] .var-trace")
+    _trace_row(page, "wave")
     page.wait_for_selector(
         f"{TRACE} .repo-card[data-repo='notebooks/helpers.py']",
         timeout=30000)
@@ -211,7 +215,7 @@ def test_where_this_came_from_opens_the_trace_at_the_file(app):
     page.click(".deck.editing .an-item", button="right")
     page.wait_for_selector("#canvas-menu")
     page.evaluate("""[...document.querySelectorAll('#canvas-menu button')]
-      .filter(b=>/^Where this came from/.test(b.textContent.trim()))[0]
+      .filter(b=>/^Where the figure came from/.test(b.textContent.trim()))[0]
       .click()""")
     page.wait_for_function(
         "()=>{var r=document.querySelector('#provpane-list .prov-repo');"
@@ -229,7 +233,7 @@ def test_where_this_came_from_opens_the_trace_at_the_file(app):
 
 
 def test_the_editor_shows_the_same_files(app):
-    """Where this came from and Present's Code trail ask app.js the same
+    """Where the figure came from and Present's Code trail ask app.js the same
     question the trace tab does, and put the answer in the same order: a
     file ahead of the cell that brings it in, and the %run cell (which the
     notebook's own chains never saw bind a name) ahead of the cells that
@@ -243,7 +247,7 @@ def test_the_editor_shows_the_same_files(app):
     page.wait_for_selector("#canvas-menu")
     # the menu is taller than the window and scrolls inside itself
     page.evaluate("""[...document.querySelectorAll('#canvas-menu button')]
-      .filter(b=>/^Where this came from/.test(b.textContent.trim()))[0]
+      .filter(b=>/^Where the figure came from/.test(b.textContent.trim()))[0]
       .click()""")
     page.wait_for_function(
         "()=>{var r=document.querySelector('#provpane-list .prov-repo');"
@@ -264,8 +268,8 @@ def test_the_editor_shows_the_same_files(app):
         "src/plotkit/shapes.py", "notebooks/helpers.py",
         "src/plotkit/style.py", "notebooks/setup_vars.py",
         "notebooks/constants.ipynb"]
-    assert where["files"][1][1].startswith(
-        "Lines 2–3, 5 and 8–10 of notebooks/helpers.py.")
+    assert where["files"][1][1] == \
+        "Lines 2–3, 5 and 8–10 of notebooks/helpers.py"
     page.evaluate("document.querySelector('#provpane-close')"
                   "&&document.querySelector('#provpane-close').click()")
     page.click("#dc-play")
@@ -387,7 +391,7 @@ def test_the_web_build_fetches_only_the_files_the_trace_reads(site):
         # and constants.ipynb, read to learn it defines nothing y reads
         page.click("#ab-tab-view")
         page.click("#vars-btn")
-        page.click("#varspane-body .varrow[data-name='y'] .var-trace")
+        _trace_row(page, "y")
         page.wait_for_selector(
             f"{TRACE} .repo-card[data-repo='src/plotkit/shapes.py']",
             timeout=60000)

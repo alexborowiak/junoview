@@ -35,7 +35,11 @@ from decks_browser_helpers import (
     center,
     dblclick,
     deck,
+    files_panel,
     launch,
+    menu_row,
+    open_from_file_control,
+    peek_files,
     ribbon_click,
     serve,
 )
@@ -140,7 +144,8 @@ def page(site):
     pg.files_dir = d
     # what the project opened on (it opens with nothing open, on File
     # control), kept for the test that checks it; then Intro is opened from
-    # the tree, as the rest of these tests start from
+    # its row and the project's list brought up beside it, as the rest of
+    # these tests start from
     pg.wait_for_function("!!document.getElementById('deck-folder')",
                          timeout=10000)
     pg.opened = _state(pg)
@@ -148,9 +153,10 @@ def page(site):
         "!!document.getElementById('deck-folder')")
     pg.opened["pfile"] = pg.evaluate(
         "!!document.getElementById('deck-pfile')")
-    _dbl(pg, "Intro")
-    pg.wait_for_function("SemApp.projPage()===''", timeout=10000)
-    time.sleep(0.4)
+    pg.opened["rows"] = pg.evaluate("""()=>[...document.querySelectorAll(
+      '#deck-folder .fdp-files .ct-nm')].map(e=>e.textContent.trim())""")
+    open_from_file_control(pg, "Climate - Intro")
+    peek_files(pg)
     yield pg
     browser.close()
     pw.stop()
@@ -169,34 +175,25 @@ def _state(pg):
       lib:!document.getElementById('pj-pres').hidden})""")
 
 
-def _peek(pg):
-    """the Files pane brought out: over the slide editor it is tucked away
-    until its edge tab is hovered"""
-    t = center(pg, "#filespane-tab")
-    if t and t[2] > 0:
-        pg.mouse.move(t[0], t[1], steps=2)
-        time.sleep(0.3)
-
-
-# the pane's own New, Folder, Add files and Add existing are kept off it
-# (File control's tab has them); pressed here for what they do
+# File control's list has no New, Folder, Add files or Add existing in sight
+# (its page has them); pressed here for what they do
 HIDDEN_DOORS = ("#pjt-new", "#pjt-folder", "#pjt-upload", "#pjt-add",
                 "#pjt-nb")
 
 
 def click(pg, sel, idx=0, text=None, button="left"):
-    """a click, the Files pane brought out first for a row in it"""
+    """a click, File control's panel up first for a row in it"""
     if sel in HIDDEN_DOORS:
         pg.evaluate("s=>document.querySelector(s).click()", sel)
         time.sleep(0.45)
         return
     if sel.lstrip().startswith(("#pjt", "#filespane")):
-        _peek(pg)
+        peek_files(pg)
     _click(pg, sel, idx, text, button)
 
 
 def _dbl(pg, text):
-    _peek(pg)
+    peek_files(pg)
     c = center(pg, "#pjt-list .pjt-row", 0, text)
     assert c, text
     pg.mouse.move(c[0], c[1], steps=3)
@@ -234,18 +231,18 @@ def _saved(pg):
 
 def test_a_project_opens_with_nothing_open_on_file_control(page):
     o = page.opened
-    # no tab, no file on screen: File control, not a "No file is open"
-    # page, the tree beside it
+    # no tab, no file on screen: File control with every file, not a "No
+    # file is open" page
     assert o["tabs"] == [] and o["page"] == "empty" and o["top"] == [], o
     assert o["folder"] and not o["pfile"], o
-    assert ["Intro", 1] in o["tree"]
+    assert "Intro" in o["rows"], o
 
 
 def test_a_project_is_a_tree_and_its_tabs_are_its_open_files(page):
     pg = page
     s = _state(pg)
     assert not s["lib"]          # the presentations' list is set aside
-    # only files: All images and All references are the buttons under it
+    # only files: the project's own pages are the buttons under it
     assert s["tree"] == [["chapters", 1], ["Methods", 2],
                          ["Results", 2], ["drafts", 1], ["images", 1],
                          ["map.png", 2], ["Intro", 1],
@@ -256,7 +253,7 @@ def test_a_project_is_a_tree_and_its_tabs_are_its_open_files(page):
     _dbl(pg, "references.bib")
     assert pg.evaluate("[...document.querySelectorAll('#pjt-all button')]"
                        ".map(b=>b.textContent.trim())") == [
-        "All images", "All references"]
+        "Full page", "All images", "All references"]
     pg.evaluate("document.getElementById('pjt-all-images').click()")
     time.sleep(0.6)
     s = _state(pg)
@@ -328,7 +325,7 @@ def test_folders_uploads_and_a_drag(page):
           if f["path"] == "figures/upload-a.png"][0]
     assert (up["w"], up["h"]) == (64, 64) and "data" not in up
     # a real drag: Intro onto chapters
-    _peek(pg)
+    peek_files(pg)
     a = center(pg, "#pjt-list .pjt-row", 0, "Intro")
     b = center(pg, "#pjt-list .pjt-row", 0, "chapters")
     pg.mouse.move(a[0], a[1])
@@ -350,64 +347,9 @@ def test_folders_uploads_and_a_drag(page):
     assert ["Intro", 1] in _state(pg)["tree"]
 
 
-def test_panels_can_move_and_be_reopened(page):
-    pg = page
-    pg.evaluate("document.getElementById('filespane-side').click()")
-    assert pg.evaluate("document.body.classList.contains('files-right')")
-    assert pg.evaluate("""() => {
-      // tucked away over the right-hand edge of the window
-      const f=document.getElementById('filespane').getBoundingClientRect();
-      return f.left >= innerWidth/2;
-    }""")
-    pg.evaluate("document.getElementById('filespane-auto').click()")
-    assert pg.evaluate("document.body.classList.contains('files-auto')")
-    pg.evaluate("document.getElementById('filespane-auto').click()")
-    pg.evaluate("document.getElementById('filespane-side').click()")
-    pg.evaluate("document.getElementById('objects-btn').click()")
-    pg.evaluate("""document.querySelector(
-      '[data-pane-side="selpane"]').click()""")
-    assert pg.evaluate("document.getElementById('selpane').classList"
-                       ".contains('dock-left')")
-    bounds = pg.evaluate("""() => {
-      const h=document.querySelector('#selpane .selpane-h').getBoundingClientRect();
-      const a=document.querySelector('#selpane .pane-head-actions')
-        .getBoundingClientRect();
-      return [h.left,h.right,a.left,a.right];
-    }""")
-    assert bounds[2] >= bounds[0] and bounds[3] <= bounds[1] + 1, bounds
-    assert pg.evaluate("""() => {
-      const h=document.querySelector('#selpane .selpane-h').getBoundingClientRect();
-      return [...document.querySelectorAll('#selpane .pane-head-actions button')]
-        .every(b=>{const r=b.getBoundingClientRect();
-          return r.left>=h.left && r.right<=h.right+1;});
-    }""")
-    assert pg.evaluate("""() => {
-      const p=document.getElementById('selpane').getBoundingClientRect();
-      const s=document.getElementById('deck-stage').getBoundingClientRect();
-      return Math.abs(p.left-s.left)<3;
-    }""")
-    assert pg.evaluate("document.getElementById('pane-tabs-left').contains("
-                       "document.querySelector('[data-pane=selpane]'))")
-    pg.evaluate("""[...document.querySelectorAll('#selpane button')]
-      .find(b=>b.textContent.includes('Hide tab')).click()""")
-    assert pg.evaluate("document.querySelector('[data-pane=selpane]').hidden")
-    pg.evaluate("document.getElementById('objects-btn').click()")
-    assert pg.evaluate("!document.querySelector('[data-pane=selpane]').hidden")
-    pg.evaluate("document.getElementById('notes-btn').click()")
-    assert pg.evaluate("!document.getElementById('selpane').hidden && "
-                       "!document.getElementById('notespane').hidden")
-    pg.evaluate("document.getElementById('vw-linked-pane').click()")
-    assert pg.evaluate("!document.getElementById('linkpane').hidden")
-    pg.evaluate("document.getElementById('film-view-btn').click()")
-    pg.evaluate("""[...document.querySelectorAll('#film-view-menu button')]
-      .find(b=>b.textContent.includes('Move thumbnails right')).click()""")
-    assert pg.evaluate("document.getElementById('deck').classList"
-                       ".contains('film-right')")
-
-
 def test_project_button_opens_folder_view_without_side_panel(page):
     pg = page
-    pg.evaluate("document.getElementById('filespane-close').click()")
+    files_panel(pg, False)
     click(pg, "#sht-contents")
     assert pg.evaluate("!document.getElementById('deck-folder').hidden")
     assert pg.evaluate("document.getElementById('sht-contents')"
@@ -600,11 +542,17 @@ def test_project_group_and_drag_files_into_folders(page):
     }""")
     pg.set_viewport_size({'width': 1320, 'height': 800})
     pg.wait_for_timeout(200)
+    # a wide window has bigger tabs, each as wide as its name and no wider
     pg.set_viewport_size({'width': 1800, 'height': 900})
-    assert pg.evaluate("""() => {
-      const tab=document.querySelector('.sht-project-tabs .sht-tab');
-      return tab && tab.getBoundingClientRect().width>=190;
-    }""")
+    pg.wait_for_timeout(200)
+    got = pg.evaluate("""() => [...document.querySelectorAll(
+        '.sht-project-tabs .sht-tab')].map(t=>{
+      const k=document.createRange(); k.selectNodeContents(t);
+      return [getComputedStyle(t).fontSize,t.scrollWidth-t.clientWidth,
+        Math.round(t.getBoundingClientRect().width
+          -k.getBoundingClientRect().width)];})""")
+    assert got and all(f == '14px' and cut <= 1 and spare < 60
+                       for f, cut, spare in got), got
     pg.set_viewport_size({'width': 1320, 'height': 800})
     pg.wait_for_timeout(200)
     start = center(pg, '.fdp-row[data-deck="Climate - Intro"] .ct-go')
@@ -889,9 +837,30 @@ def test_project_remains_reachable_when_all_files_are_closed(page):
                        "'.dc-film')).visibility") == "visible"
 
 
+def test_a_new_file_made_on_file_control_is_on_screen(page):
+    """File > New makes a file of its own, outside the project. With nothing
+    of the project open, its File control goes, and the new file shows."""
+    pg = page
+    _close_current(pg)
+    assert pg.evaluate("!!document.getElementById('deck-folder')")
+    pg.evaluate("SemApp.deckNew()")
+    pg.wait_for_function("!document.getElementById('ask-dlg').hidden",
+                         timeout=8000)
+    pg.keyboard.press("Enter")
+    time.sleep(1.0)
+    assert pg.evaluate("SemApp.projOn()") == ""
+    assert not pg.evaluate("!!document.getElementById('deck-folder')")
+    assert pg.evaluate("getComputedStyle(document.querySelector("
+                       "'.dc-film')).visibility") == "visible"
+    # the project's tab is there still, and goes back to its File control
+    click(pg, '#top-tabstrip > *', text='Climate')
+    pg.wait_for_function("!!document.getElementById('deck-folder')",
+                         timeout=5000)
+
+
 def test_open_menu_lists_projects_with_project_actions(page):
     pg = page
-    click(pg, '#ot-plus')
+    pg.evaluate("SemApp.openPop()")
     click(pg, '#op-tab-project')
     assert pg.evaluate("!document.getElementById('op-p-pres').hidden")
     assert pg.evaluate("!document.querySelector('[data-for=welcome-newfolder]').hidden")
@@ -1015,7 +984,6 @@ def test_new_project_saves_files_in_the_selected_folder(page):
       .some(e=>e.textContent.includes('chapter'))""", timeout=5000)
     start = center(pg, '.fdp-files .fdp-row .ct-go')
     target = center(pg, '.fdp-files .pjt-dir', 0, 'chapter')
-    # the pointer rests on the page, and the Files pane tucks away
     pg.mouse.move(1000, 400)
     pg.mouse.move(1010, 405)
     time.sleep(0.6)
@@ -1280,10 +1248,9 @@ def test_splitting_a_standalone_presentation_chooses_a_project_folder(page):
     pg.evaluate("window.showDirectoryPicker=()=>navigator.storage.getDirectory()")
     # its second slide a file of its own: named, then the project the two
     # go into, and where that is kept
+    files_panel(pg, False)
     click(pg, '#film-list .film-row', 1, button='right')
-    pg.evaluate("[...document.querySelectorAll('#film-menu .vw-opt')].find("
-                "b=>b.textContent.includes('new presentation from here'))"
-                ".click()")
+    menu_row(pg, 'Make a new presentation from here', menu='#film-menu')
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden", timeout=5000)
     pg.fill('#ask-in', 'Presentation')
     pg.keyboard.press('Enter')

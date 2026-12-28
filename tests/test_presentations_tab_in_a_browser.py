@@ -151,10 +151,10 @@ def test_both_presentations_head_the_strip_and_fold_as_you_move(site):
     q = _owner_talk(pg)
     # linking asks first and says what it does: it is "linked", and read
     # only here until you say
-    assert q["t"] == f"Link “{PART}” in?"
-    assert "Its 14 slides go at the end" in q["w"]
-    assert f"read only here. It updates from “{PART}”" in q["w"]
-    assert q["ok"] == "Link it in"
+    assert q["t"] == f"Link “{PART}” to this presentation?"
+    assert q["w"] == (f"The 14 slides of “{PART}” go at the end, read only "
+                      f"here, and update when “{PART}” changes."), q["w"]
+    assert q["ok"] == "Link"
     h = _heads(pg)
     # both: the part, then the talk's own slides, each a heading
     assert [(x["t"], x["own"]) for x in h] == [(PART, False), (TALK, True)]
@@ -218,7 +218,7 @@ def test_settings_is_a_dialog_and_keep_them_open_runs_straight_on(page):
       .getAttribute('aria-selected')""") == "true"
     assert _checked(page, "pz-fold-always")
     # a choice is made by its words
-    click(page, "#pz-dlg label.pz-opt", 0, "Do not collapse")
+    click(page, "#pz-dlg label.pz-opt", 0, "Leave the sections as they are")
     assert _checked(page, "pz-fold-never")
     assert not _checked(page, "pz-fold-always")
     click(page, "#pz-done")
@@ -234,11 +234,11 @@ def test_settings_is_a_dialog_and_keep_them_open_runs_straight_on(page):
     time.sleep(0.5)
     assert _slide(page) == 14
     assert [x["fold"] for x in _heads(page)] == [False, False]
-    # the limits come alive with Collapse large presentations, and are kept
+    # the limits are there with Collapse large sections, and are kept
     _settings(page)
-    assert page.evaluate("document.getElementById('pz-slides').disabled")
+    assert not page.is_visible("#pz-slides")
     click(page, "#pz-fold-big")
-    assert not page.evaluate("document.getElementById('pz-slides').disabled")
+    assert page.is_visible("#pz-slides")
     page.fill("#pz-slides", "10")
     page.keyboard.press("Tab")
     time.sleep(0.4)
@@ -267,16 +267,14 @@ def test_embed_asks_from_every_door_and_ctrl_z_undoes_it(page):
     assert q["t"] == "Make a copy here?"
     assert "The 14 slides become this presentation’s own" in q["w"]
     assert f"“{PART}” stays as it is" in q["w"]
-    assert (q["ok"], q["no"]) == ("Make a copy", "Keep it linked")
-    # the question is over the dialog, not under it: at first its Cancel
-    # was the box beneath, and the click ticked Hide the bottom tabs
+    assert (q["ok"], q["no"]) == ("Make a copy", "Keep linked")
+    # the question is over the dialog, not under it
     assert page.evaluate("""() => {const b=document.getElementById(
       'ask-cancel').getBoundingClientRect();return document.elementFromPoint(
       b.left+b.width/2,b.top+b.height/2).id;}""") == "ask-cancel"
     click(page, "#ask-cancel")
     # asked over the dialog, which stays, nothing in it changed
     assert _dlg_open(page)
-    assert not _checked(page, "pz-autohide")
     click(page, "#pz-done")
     assert _heads(page)[0]["chip"] == "linked"
     # the sheet tab's menu: Make a copy here, asked
@@ -298,9 +296,8 @@ def test_embed_asks_from_every_door_and_ctrl_z_undoes_it(page):
     _ask(page)
     click(page, "#ask-ok")
     time.sleep(0.5)
-    # the dialog says there are none now
-    assert page.evaluate("""() => [document.getElementById('pz-live-acts')
-      .hidden,document.getElementById('pz-none').hidden]""") == [True, False]
+    # nothing is linked now, so the dialog has nothing about linked ones
+    assert page.evaluate("document.getElementById('pz-set-live').hidden")
     click(page, "#pz-done")
     h = _heads(page)
     # nothing linked is left: the section heads itself, and the talk's own
@@ -325,7 +322,6 @@ def test_where_they_show_each_does_what_it_says(page):
     _settings(page)
     _tick(page, "pz-show-bottom")
     assert page.evaluate("document.getElementById('deck-sheets').hidden")
-    assert page.evaluate("document.getElementById('pz-autohide').disabled")
     _tick(page, "pz-show-bottom")
     assert page.evaluate("!document.getElementById('deck-sheets').hidden")
     # Headings in the thumbnails: off, no headings at all and every slide
@@ -369,16 +365,10 @@ def test_a_binder_has_its_own_add_settings_and_file(site):
     # keys are a choice of three, in a set of their own.
     assert sets == ["Show the sections as", "Between sections",
                     "On every slide",
-                    "Thumbnail headings, while you move between sections",
-                    "Moving to the next presentation while presenting",
-                    "Keyboard shortcut for the next presentation",
-                    "This group of presentations"]
-    assert not _checked(pg, "pz-bplay")
-    # ticked is read back off the binder's own record (pzSync: binderRec)
-    click(pg, "#pz-bplay")
-    assert _checked(pg, "pz-bplay")
-    click(pg, "#pz-bplay")
-    assert not _checked(pg, "pz-bplay")
+                    "Collapsing sections in the thumbnails",
+                    "Moving to the next section while presenting",
+                    "Keyboard shortcut for the next section",
+                    "This project"]
     click(pg, "#pz-done")
     # its one file is File's
     click(pg, "#dc-file")

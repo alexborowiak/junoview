@@ -294,12 +294,12 @@ def test_the_switches_are_governed_wired_and_pressed(out):
     assert "      b.setAttribute('aria-pressed',on?'true':'false');" in out
     assert "        else cmpToggleLink(r[0]);});" in out
     # Crop is greyed and says why for a set with nothing to crop
-    assert "'Crop: this set has no picture or figure to crop'" in out
+    assert "'There is no picture to crop'" in out
     # the add menu offers the bundles and names where the switches are;
     # the whole type grid sits in the add menu itself
     assert "      lnkTypeGrid(gridHost,now,function(k,on){" in out
     # linked objects never share content, and the group says so
-    assert "'Linked objects each keep their own content'" in out
+    assert "'Linked objects keep their own content'" in out
     assert "'Linked objects share'" in out
 
 

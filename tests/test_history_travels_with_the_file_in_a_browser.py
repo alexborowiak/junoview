@@ -62,7 +62,7 @@ def test_the_versions_go_into_the_file_and_open_with_it(open_deck):
       return {t:w.textContent,right:r.right,h:r.height,
         vw:innerWidth};})()""")
     # the app build saves into the project file
-    assert "the project file does not carry the versions" in where["t"]
+    assert "in this browser only, not in the project" in where["t"]
     assert where["right"] <= where["vw"] and 0 < where["h"] < 60
     out = os.environ.get("JUNOVIEW_SHOT_DIR")
     if out:

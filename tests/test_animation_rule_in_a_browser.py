@@ -193,8 +193,8 @@ def apply(pg):
     click(pg, "#anr-apply")
     pg.wait_for_function(
         "(()=>{const t=document.getElementById('deck-toast');"
-        "return t&&!t.hidden&&/animate|Nothing|Rule kept|taken off|"
-        "Clicks put|Transition set|Rule forgotten/.test(t.textContent)})()")
+        "return t&&!t.hidden&&/animated|Nothing|New slides will|taken off|"
+        "Clicks put|Transition set/.test(t.textContent)})()")
     pg.wait_for_timeout(400)
     return pg.evaluate("document.getElementById('deck-toast').textContent")
 
@@ -319,8 +319,11 @@ def test_a_rule_for_three_slides_then_all_then_undo(app, w, h, light):
     click(pg, "#animpane-tab-ord")
     assert pg.evaluate("document.querySelector('#animpane-body .anim-h')"
                        ".textContent") == "4 clicks"
-    last = pg.locator("#animpane-body .anim-step").last
-    last.locator("button", has_text="Earlier").click()
+    # a row shows its buttons once it is the one pressed
+    pg.locator("#animpane-body .anim-step").last.locator(".anim-name").click()
+    pg.wait_for_timeout(600)
+    pg.locator("#animpane-body .anim-step").last.locator(
+        "button", has_text="Earlier").click()
     pg.wait_for_timeout(300)
     s0 = deck(pg)["slides"][0]["annots"]
     assert s0[1]["anim"].get("parts") == [0, 1, 3]
@@ -495,7 +498,7 @@ def test_the_dialog_says_what_it_does_and_keeps_the_keyboard(app, w, h,
     help_ = pg.evaluate(r"""(()=>{const q=document.getElementById('anr-q');
       return [q.textContent.replace(/\s+/g,' ').trim(),
         !!q.querySelector('svg')]})()""")
-    assert help_ == ["How it works", True]
+    assert help_ == ["Help", True]
     # ---- the speeds are read whole (no "Very slow" without its seconds)
     clipped = pg.evaluate("""(()=>{const c=document.createElement('canvas')
       .getContext('2d'),out=[];
@@ -551,7 +554,7 @@ def test_the_dialog_says_what_it_does_and_keeps_the_keyboard(app, w, h,
     assert pg.evaluate("document.getElementById('anr-sum').textContent") \
         == "1 entrance taken off on 1 slide"
     said = apply(pg)
-    assert said == "1 entrance taken off \u2014 Ctrl+Z undoes it"
+    assert said == "1 entrance taken off. Ctrl+Z undoes it"
     assert all(x == "-" for r in anims(pg) for x in r)
     away = pg.locator("#deck-stage .slide").first.bounding_box()
     pg.mouse.click(away["x"] + away["width"] * 0.9,
@@ -757,7 +760,7 @@ def test_copy_keeps_two_columns_together(talk, w, h, light):
     said = apply(pg)
     # nothing on the slide moves (the deck keeps the copied rule for its
     # new slides, which is all the toast has to say)
-    assert "animated" not in said and "taken off" not in said, said
+    assert said == "New slides will use these animations", said
     assert _clicks(pg, "Talk", 0) == before
     # ...and to slide 2, whose columns are not animated yet
     go(pg, 1)

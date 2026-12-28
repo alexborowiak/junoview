@@ -4,39 +4,31 @@
   One figure is still one row; more are one row, "Insert a reference to a
   figure...", that opens a picker naming each figure by its number and
   title. Every figure is still reachable.
-- Paste follows the first section, beside the Cut and Copy it belongs
-  with, and with nothing of Junoview's copied it asks the clipboard, where
-  a picture from another program may be: it is never greyed.
-
-Repeat on slides and make-default stay above More, and "shows with" stays.
-
-Driven: the title's menu reads this object / paste / repeat on slides /
-where it goes / refer to a figure (one row) / flip book / make default, then
-More; the picker lists all seven figures and inserts the chosen one.
+- Paste stands with the Cut and Copy it belongs with, and with nothing of
+  Junoview's copied it asks the clipboard, where a picture from another
+  program may be: it is never greyed.
 """
 
 from __future__ import annotations
 
+from helpers_js import lift_fn
+
 
 def test_one_row_and_a_picker_for_many_figures(out):
-    menu = out[out.index("function openCanvasMenu(layer,s,ev,dry){"):]
-    menu = menu[:menu.index("function deleteSel(){")]
+    rows = lift_fn(out, "cmCaptionRows")
     # one row, whatever the number of figures, opening Insert reference on
     # the figures and tables of the whole project (it names each by its
-    # number and words, as the picker did)
-    assert "row('Insert a reference to a figure\\u2026','',function(){" \
-        in menu
-    assert "refDlgOpen(null,{only:'figtab',idx:capSel[0]});" in menu
-    assert "fbox" not in menu
+    # number and words)
+    assert rows.count("'Insert a reference to a figure\\u2026'") == 1
+    assert "refDlgOpen(null,{only:'figtab',idx:k});" in rows
 
 
 def test_paste_sits_with_cut_and_copy(out):
-    fn = out.split("  function cmPasteUp(m){")[1].split("\n  }\n")[0]
-    assert "!heads[0].hasAttribute('data-sel')) return;" in fn
-    # in that first section, with no heading of its own
-    assert ("    ph.remove();\n"
-            "    block.forEach(function(k){m.insertBefore(k,to);});") in fn
-    assert "    cmPasteUp(m);\n    cmFold(m," in out
-    assert "      } else if(!clipBuf.length){" in out
-    assert "row('Paste','Ctrl+V',function(){clipBtn('paste');}," in out
-    assert "title='Nothing copied yet'" not in out
+    # an object's menu puts Paste in the section Cut and Copy are in
+    edit = lift_fn(out, "cmEditRows")
+    assert edit.index("'Ctrl+X'") < edit.index("'Ctrl+C'") \
+        < edit.index("cmPasteRows(")
+    paste = lift_fn(out, "cmPasteRows")
+    assert "if(!clipBuf.length){" in paste
+    assert "row('Paste','Ctrl+V',function(){clipBtn('paste');}" in paste
+    assert "disabled" not in paste

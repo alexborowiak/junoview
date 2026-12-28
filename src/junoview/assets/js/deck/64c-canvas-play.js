@@ -63,12 +63,11 @@
      does, and Stop leaves it too. */
   var COL_SAY_KEY='jv-colplay-notes';
   function colSayDoor(bar,model,it){
-    var b=colBtn(bic('comment'),'Speaker notes','What you say while this '
-      +'box is on screen, as it plays',function(){
+    var b=colBtn(bic('comment'),'Speaker notes','Write what you say while this box is up',function(){
         var x=colItemNow(model.name,it.id); if(!x) return;
         askText({multi:true,title:'Speaker notes',
           label:'What you say while this box is on screen',
-          value:x.it.say||'',ok:'Keep',okIc:'tick'},function(v){
+          value:x.it.say||'',ok:'Save',okIc:'tick'},function(v){
           /* the box stays picked, as it was when its bar was used */
           setTimeout(function(){
             var A=window.SemApp||{},sh=A.shells&&A.shells[colKey(model.name)];
@@ -196,12 +195,10 @@
   }
   /* ---- the doors: Play, and Play options (on the canvas's row) ---- */
   function colPlayDoors(tools,sh,now){
-    var p=colBtn(bic('play'),'Play','The boxes come in one by one, in '
-      +'reading order',now(function(cv){colPlayStart(cv.sh);}),'col-play');
+    var p=colBtn(bic('play'),'Play','Show the boxes one by one',now(function(cv){colPlayStart(cv.sh);}),'col-play');
     p.setAttribute('data-fold','5');
     tools.appendChild(p);
-    var o=colBtn(bic('appear'),'Play options','How each box comes in, '
-      +'and when',function(b){colPlayMenu(b,sh);},'col-play-o');
+    var o=colBtn(bic('appear'),'Play options','Choose how each box comes in',function(b){colPlayMenu(b,sh);},'col-play-o');
     o.setAttribute('aria-haspopup','menu');
     o.setAttribute('data-short','Options');o.setAttribute('data-fold','2');
     tools.appendChild(o);
@@ -209,7 +206,7 @@
   /* ---- starting and stopping ---- */
   function colPlayStart(sh){
     var cv=sh&&sh._cv; if(!cv) return;
-    if(!colPlayOrder(cv).length){colToast('Nothing to play yet.');return;}
+    if(!colPlayOrder(cv).length){colToast('Nothing to play yet');return;}
     colNudgeFlushAll();colMenuClose();
     if(colPlaySh&&colPlaySh!==sh) colPlayStop(colPlaySh);
     sh._colPlay={seq:[],pend:null,tm:0};
@@ -485,35 +482,31 @@
         if(fold) el.setAttribute('data-fold',fold);
         row.insertBefore(el,more);
       };
-      add(colBtn(bic('prev'),'Back','Back one box (←)',
+      add(colBtn(bic('prev'),'Back','Go back one box (←)',
         function(){colPlayGo(sh,'back');},'col-pk-back'),'7');
       var n=document.createElement('span');
       n.className='col-pk-n';n.setAttribute('role','status');
       n.setAttribute('aria-live','polite');
       add(n);
-      add(colBtn(bic('next'),'Next','The next box comes in (→ or Space)',
+      add(colBtn(bic('next'),'Next','Show the next box (→)',
         function(){colPlayGo(sh,'next');},'col-pk-next'),'8');
-      var f=colBtn(bic('route'),'Follow','The view travels to each box as '
-        +'it comes',function(){
+      var f=colBtn(bic('route'),'Follow','Move the view to each box as it comes in',function(){
           var c=sh._cv; if(!c) return;
           colPlaySet(c.model,'follow',colPlayOpt(c.model).follow?0:1);
           colPlaySync(sh);},'col-pk-follow');
       add(f,'5');
-      add(colBtn(bic('eye'),'Show all','Every box, now (End)',
+      add(colBtn(bic('eye'),'Show all','Show every box now (End)',
         function(){colPlayGo(sh,'all');},'col-pk-all'),'4');
       /* the speaker notes, and the whole display */
-      var nb=colBtn(bic('comment'),'Speaker notes','The speaker notes of the box '
-        +'that came in last',function(){
+      var nb=colBtn(bic('comment'),'Speaker notes','See what you wrote to say',function(){
           lsSet(COL_SAY_KEY,colSayOn()?'':'1',true);
           nb.setAttribute('aria-pressed',colSayOn()?'true':'false');
           colSayPaint(sh);},'col-pk-notes');
       nb.setAttribute('aria-pressed',colSayOn()?'true':'false');
       add(nb,'3');
-      add(colBtn(bic('expand'),'Full screen','The canvas fills the display '
-        +'(Esc leaves full screen)',function(){colFullToggle(sh);},
+      add(colBtn(bic('expand'),'Full screen','Fill the screen',function(){colFullToggle(sh);},
         'col-pk-full'),'6');
-      add(colBtn(bic('stop'),'Stop','Every box back, and editing again '
-        +'(Esc)',function(){colPlayEnd(sh);},'col-pk-stop'),'9');
+      add(colBtn(bic('stop'),'Stop','Stop playing (Esc)',function(){colPlayEnd(sh);},'col-pk-stop'),'9');
     }
     colPlaySync(sh);
     if(cv) colPlayCount(sh);

@@ -210,9 +210,7 @@
     var eye=document.createElement('span');
     eye.className='vo-eye'+(isHidden?' off':'');
     eye.innerHTML=bic('eye');
-    eye.title=isHidden
-      ?'Hidden — click to show it again'
-      :'Hide this step';
+    eye.title=isHidden?'Show this step again':'Hide this step';
     eye.addEventListener('click',function(e){
       e.stopPropagation();spec.toggle(st.ns);doRebuild();});
     h.appendChild(eye);
@@ -450,11 +448,11 @@
     });
     var xa=document.createElement('button');xa.className='vo-xall';
     xa.textContent='Expand all';
-    xa.title='Open the code of every step';
+    xa.title='Show the code of every step';
     xa.addEventListener('click',function(){setAllSteps(v,true);});
     var ca=document.createElement('button');ca.className='vo-xall';
     ca.textContent='Collapse all';
-    ca.title='Fold every step back down';
+    ca.title='Fold every step';
     ca.addEventListener('click',function(){setAllSteps(v,false);});
     if(!isTree){tl.appendChild(xa);tl.appendChild(ca);}
     if(!isTree&&nHidden){
@@ -462,9 +460,8 @@
       sh.className='vo-xall'+(showHidden?' on':'');
       sh.textContent=showHidden?'Hide hidden'
         :('Show hidden ('+nHidden+')');
-      sh.title=showHidden
-        ?'Hide the steps you marked hidden again'
-        :'Show the hidden steps';
+      sh.title=showHidden?'Hide those steps again'
+        :'Show the steps you hid';
       sh.addEventListener('click',function(){
         spec.showHiddenRef.v=!spec.showHiddenRef.v;doRebuild();});
       tl.appendChild(sh);
@@ -648,8 +645,7 @@
       }
     }
     var b=$('#where-btn');
-    if(b) b.title=txt+' — click for every slide as a tile (the '
-      +'Overview map)';
+    if(b) b.title='See every slide at once';
     /* and where this slide comes from, or what this deck is part of */
     if(typeof partChipSync==='function') partChipSync();
     /* and the collection it is made from, one click back */
@@ -1026,9 +1022,7 @@
     }
     renderSelPane();   /* keep the Objects pane on the current slide */
     renderNotesPane(); /* ...and the notes, which are per slide */
-    /* ...and the Images pane, whose heading says "on this slide" and would
-       go on listing the previous slide's pictures until its reload button
-       was pressed */
+    /* ...and the Images pane, which lists this slide's pictures */
     if(typeof renderImgPane==='function'){
       var ip=$('#imgpane'); if(ip&&!ip.hidden) renderImgPane();}
     /* Slide navigation clears the selection and reaches renderSlide
@@ -1771,9 +1765,9 @@
     ['only','Just this series'],
     ['until','This series and every one before']];
   var SERIES_TIPS={
-    from:'It arrives with that series and stays.',
-    only:'It shows only while that series is the newest.',
-    until:'It shows from the start and goes when the next series arrives.'};
+    from:'Arrives with the series and stays.',
+    only:'Shows only while the series is the newest.',
+    until:'Shows from the start and goes when the next series arrives.'};
   /* an annot on this slide by its durable name. Slide-scoped on purpose:
      ensureOids de-duplicates within a slide only, so a chart dragged to
      another slide stops resolving here -- which is the fail-open case
@@ -2403,10 +2397,9 @@
     }
     markDirty();renderSlide();renderFilm();
     if(typeof renderSelPane==='function') renderSelPane();
-    var left=w.words.length-w.n, spare=w.slots.length-w.n;
+    var left=w.words.length-w.n;
     toast(w.n+' paired up in order'
-      +(left?(' \u2014 '+left+' left over with nothing to sit beside'):'')
-      +(spare?(' \u2014 '+spare+' still free'):''));
+      +(left?('. '+left+' had nothing to pair with'):''));
   }
   /* ---- Leaving ----
      `a.out` is a build order: the click on which this object goes away
@@ -2485,17 +2478,17 @@
 
      When it is over the slide is as it was. 48r-focus.js draws them. */
   var FOCUS_FX=[
-    ['zoom','Zoom in','The page moves in on it'],
-    ['lens','Magnify','A larger copy of it floats over the slide'],
+    ['zoom','Zoom in','The page moves in on the object'],
+    ['lens','Magnify','A larger copy floats over the slide'],
     ['spot','Blur the rest','Everything else softens and dims'],
-    ['glow','Glow','It lights up, brighter and dimmer'],
-    ['shine','Shine','A band of light goes across it, once'],
+    ['glow','Glow','The object lights up, brighter and dimmer'],
+    ['shine','Shine','A band of light crosses the object once'],
     /* for a code box only: on its click the code runs and its output
        appears (53c-code-run.js, cbShowRun). Unlike the others it leaves
        the output behind and puts nothing back on the next click.
        (No apostrophes in here: lift_var, which tests lift this table with,
        reads quotes and not comments.) */
-    ['run','Run the code','The code runs and its output appears under it']];
+    ['run','Run the code','The code runs and the output appears underneath']];
   /* the ones an object has that can happen, [{j: its place in the list, f}] */
   function animFocuses(a){
     var out=[];
@@ -2582,16 +2575,16 @@
        wording is terser (and, unlike there, a name wins for cells too).
        The why-a-name-wins comment lives on annotLabel. */
     if(a.k==='text'&&a.maths) return 'Equation';
-    if(a.k==='text') return labelCut(a.text,18)||'Text';
+    if(a.k==='text') return labelCut(a.text,28)||'Text';
     if(a.name) return a.name;
     if(typeof mkOf==='function'&&mkOf(a)) return mkName(s,a);
     if(a.k==='rect') return a.shape?shpNameOf(a.shape):'Shape';
     if(a.k==='cell'){var it=a.ref&&resolveRef(a.ref);
-      return it&&it.title?labelCut(it.title,18):'Empty frame';}
+      return it&&it.title?labelCut(it.title,28):'Empty frame';}
     /* a code box by its first line, so two code boxes do not both read
        "item" in the Animation pane */
     if(a.k==='code')
-      return 'Code \u2014 '+(labelCut((a.text||'').trim().split('\n')[0],22)
+      return 'Code: '+(labelCut((a.text||'').trim().split('\n')[0],22)
         ||'(empty)');
     return annotLabel(a)||'Object';
   }
@@ -3729,8 +3722,7 @@
       /* One name, Theme colours: the row, the chips and the panel all use the
          name of the ribbon button. */
       lab.textContent=deckColWord();
-      lab.title='Change these under Design → '+deckColWord()
-        +'; everything using one follows';
+      lab.title='Change these in Design \u203a '+deckColWord();
       row.appendChild(lab);
       var t=tokens(),seen={},shadeKeys=[];
       Object.keys(t.c).forEach(function(k){
@@ -3744,8 +3736,7 @@
         b.setAttribute('data-c','@'+k);
         b.style.background=t.c[k];
         var nm=TOKEN_LABELS[k]||k;
-        b.title=nm+' — '+deckColWord().toLowerCase().replace(/s$/,'')
-          +'. Change it under Design → '+deckColWord();
+        b.title=nm;
         b.setAttribute('aria-label',nm+' (shared colour)');
         /* Wired here, not by the boot-time sweep. That sweep takes one
            snapshot of $$('#et-fmt .sw...') at load, so a chip built
@@ -3781,10 +3772,7 @@
           b.setAttribute('data-c',ref);
           b.style.background=tokVal(ref);
           var nm=TOKEN_LABELS[k]||k;
-          b.title=nm+', '+tokShadeSay(sh)+' \u2014 follows the '
-            +deckColWord().toLowerCase().replace(/s$/,'')+': '
-            +'change '+nm+' under Design \u2192 '+deckColWord()+' and this '
-            +'changes with it';
+          b.title=nm+', '+tokShadeSay(sh);
           b.setAttribute('aria-label',nm+', '+tokShadeSay(sh));
           b.addEventListener('mousedown',function(e){
             if(activeTextEditable()) e.preventDefault();});
@@ -3804,7 +3792,7 @@
         sb.className='sw sw-tok sw-sec';
         sb.setAttribute('data-c','@section');
         sb.style.background=tokVal('@section')||'#8aa0b0';
-        sb.title='Section colour — the colour of this slide’s section';
+        sb.title='The colour of this slide’s section';
         sb.setAttribute('aria-label','Section colour (shared colour)');
         sb.addEventListener('mousedown',function(e){
           if(activeTextEditable()) e.preventDefault();});
@@ -3819,7 +3807,7 @@
     if(layoutPop) overlayHide(layoutPop);
     var old=$('#tok-pop'); if(old) old.remove();
     var m=document.createElement('div');
-    m.className='sh-menu canvas-menu tok-pop';m.id='tok-pop';
+    m.className='sh-menu tok-pop';m.id='tok-pop';
     /* what the panel is, behind its heading's "?" */
     menuHead(m,deckColWord().toLowerCase()).appendChild(qBtn('The five colours every '
       +'slide is built from. Change one and everything without its own '
@@ -3864,10 +3852,8 @@
       use.className='tok-use'
         +((base||u.boxes||u.slides||u.other)?'':' tok-none');
       use.textContent=tokUsesLabel(u,base);
-      use.title=base
-        ?('Used by everything without a colour of its own')
-        :'Not used yet: pick it from a colour menu’s '
-          +deckColWord()+' row';
+      use.title=base?'Used by everything without a colour of its own'
+        :'Nothing uses this colour yet';
       row.appendChild(use);
       var inp=document.createElement('input');
       inp.type='color';inp.className='ff-in';
@@ -3899,9 +3885,7 @@
         menuHead(m,'extra colours');
         var note2=document.createElement('div');
         note2.className='ff-none';
-        note2.textContent='Put an extra colour on any box from the '
-          +deckColWord()+' row of its colour menu; a change here reaches '
-          +'every box using that colour.';
+        note2.textContent='A change here reaches every box using the colour.';
         m.appendChild(note2);
       }
       used.forEach(function(k){m.appendChild(tokRow(k));});
@@ -3909,8 +3893,9 @@
          only what is in use and they can still be set */
       if(idle.length){
         var more=document.createElement('button');
-        more.className='ff-more';more.type='button';
-        more.textContent=used.length?'More extra colours':'Extra colours';
+        more.className='dbtn vw-opt';more.type='button';
+        more.innerHTML=bic('plus')+'<span>'
+          +(used.length?'More extra colours':'Extra colours')+'</span>';
         more.title='Colours no box uses yet';
         more.addEventListener('click',function(e){
           e.stopPropagation();
@@ -3940,14 +3925,12 @@
     var old=$('#deck-layout-pop');
     if(old){overlayHide(old);return;}
     var m=document.createElement('div');
-    m.className='sh-menu canvas-menu tok-pop deck-layout-pop';
+    m.className='sh-menu tok-pop deck-layout-pop';
     m.id='deck-layout-pop';
-    menuHead(m,'corners and gaps');
     var t=tokens();
-    menuHead(m,'box corners');
     var rr=document.createElement('div');rr.className='ff-row';
     var rl=document.createElement('span');
-    rl.className='tok-nm';rl.textContent='Corner radius';
+    rl.className='tok-nm';rl.textContent='Roundness of box corners';
     rr.appendChild(rl);
     var ri=document.createElement('input');
     ri.type='number';ri.min='0';ri.max='40';ri.className='ff-in';
@@ -3961,7 +3944,6 @@
     var ru=document.createElement('span');
     ru.className='fmt-unit';ru.textContent='px';rr.appendChild(ru);
     m.appendChild(rr);
-    menuHead(m,'arrange spacing');
     var gr=document.createElement('div');gr.className='ff-row';
     var gl=document.createElement('span');
     /* plain wording for the gap the align/distribute commands use (see
@@ -4353,21 +4335,20 @@
       +(d.layouts||[]).length;
     return n+' saved style'+(n===1?'':'s')+' and layout'+(n===1?'':'s');
   }
+  /* is anything saved? Export is there only when there is */
+  function libAny(){
+    var d=libData();
+    return !!(d.styleSets.length||d.colourThemes.length||d.layouts.length);
+  }
   function libExport(){
     var d=libData();
-    if(!d.styleSets.length&&!d.colourThemes.length&&!d.layouts.length){
-      toast('Nothing saved yet: use Save type, Save colours or Save current '
-        +'layout');
-      return;
-    }
     var a=document.createElement('a');
     a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,1)],
       {type:'application/json'}));
     a.download='Junoview styles and layouts.json';
     a.click();
     setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
-    toast('Downloaded '+a.download+' — '+libCount(d)
-      +'. Import it in another browser to use them there',7000);
+    toast('Downloaded '+a.download);
   }
   /* `have` + `come`, by id: pure, so the rules are tested as they run */
   function libSig(x){
@@ -4415,8 +4396,7 @@
         var n=s1.added+c1.added+l1.added;
         toast(n?'Added '+libCount({styleSets:new Array(s1.added),
           colourThemes:new Array(c1.added),layouts:new Array(l1.added)})
-          +' — offered in every presentation you open in this browser'
-          :'Everything in that file is here already',7000);
+          :'Everything in that file is here already',5000);
         if(n&&typeof done==='function') done();
       },function(){toast('That file could not be read',6000);});
     });
@@ -5164,7 +5144,7 @@
     }
     var i=linkSlideIdx(l.sid);
     return i<0?'a slide that is no longer here'
-      :('slide '+slideNo(i)+' — '+(slideTitle(pres.slides[i])||'untitled'));
+      :('slide '+slideNo(i)+', '+(slideTitle(pres.slides[i])||'untitled'));
   }
   /* Following one. The URL half opens in a new tab with `noopener`,
      because a presentation is a window you do not want a linked page
@@ -5449,7 +5429,7 @@
     var n=slideCount();
     var ttl=ov.querySelector('.nse-t');
     if(ttl) ttl.textContent='Slide '+slideNo(notesEdIdx)+' of '+n
-      +(filmText(sl)?(' — '+filmText(sl)):'');
+      +(filmText(sl)?(': '+filmText(sl)):'');
     var ta=ov.querySelector('#nse-ta');
     if(ta&&document.activeElement!==ta) ta.value=(sl&&sl.notes)||'';
     var pv=ov.querySelector('#nse-prev');
@@ -5507,7 +5487,7 @@
       +'so it stays right when they are renumbered.'
       +'</div></div>'
       +'<div class="nse-write">'
-      +'<span class="nse-lab">notes — only you ever see these</span>'
+      +'<span class="nse-lab">notes, seen only by you</span>'
       +'<textarea id="nse-ta" class="nse-ta" spellcheck="true"'
       +' placeholder="What you want to say here."></textarea></div>'
       +'<div class="nse-read">'
@@ -5680,8 +5660,8 @@
     toast('Rehearsal: '+fmtMins(total/60)+', '
       +rehSeen+' slide'+(rehSeen===1?'':'s'));
     /* renderNotesPane deliberately does not own tab bodies. Refresh the
-       history itself so an already-open Rehearsals tab stops saying "No
-       rehearsals yet" as soon as this run lands. */
+       history itself so that an open Timing tab lists this run as soon
+       as it lands. */
     renderReh();
     renderNotesPane();
   }

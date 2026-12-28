@@ -409,7 +409,7 @@ def test_a_word_in_a_box_that_is_turned(open_deck):
     assert m["rot"] == 30
 
 
-# ---- When it comes, and how it looks -------------------------------------------
+# ---- When the mark appears, and how it looks -----------------------------
 
 def test_when_it_comes(open_deck):
     late = {**SHAPE, "anim": {"type": "fade", "order": 0}}

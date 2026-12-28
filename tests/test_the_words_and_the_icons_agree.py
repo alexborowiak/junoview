@@ -35,8 +35,8 @@ def test_the_filters_are_described_in_the_words_they_show():
     for text in (page, helpdoc):
         assert "Visible -> Collapsed -> Hidden" not in text
         assert "Visible &rarr; Collapsed &rarr; Hidden" not in text
-    assert "Click to show, fold or hide them" in page
-    assert "<i>On</i>, <i>Fold</i>, <i>Off</i>" in helpdoc
+    assert "Show, fold or hide plots" in page
+    assert "<i>On</i> to <i>Fold</i> to <i>Off</i>" in helpdoc
     assert "Visible → " not in app.split("TOUR")[-1]
     # the STORED values are untouched -- saved layouts depend on them
     assert "if(v==='visible'||v==='collapsed'||v==='hidden') return v;" in app
@@ -63,16 +63,19 @@ def test_the_tree_toolbar_calls_a_cell_a_cell():
     page = assets.load("html/page.html")
     tree = page.split('id="ab-tree"')[1].split('id="ab-size"')[0]
     assert "node" not in tree, tree[:400]
-    assert "Expand every cell" in tree
-    assert "Collapse every cell back to its title" in tree
+    assert "Open every cell" in tree
+    assert "Close every cell to its title" in tree
 
 
 def test_the_scan_panels_use_one_verb():
     deck = assets.load("html/deck.html")
     assert "Look again" not in deck
     assert "Read again" not in deck
-    # ...and the one that is a different job says what that job is
-    assert "Update this list" in deck
+    for door in ("reviewpane-rerun", "preflight-rerun", "stdpane-rerun",
+                 "tidypane-rerun", "std-ov-rerun", "tidy-ov-rerun",
+                 "pf-ov-rerun"):
+        b = deck[deck.index(f'id="{door}"'):]
+        assert "Check again" in b[:b.index("</button>")], door
 
 
 def test_ctrl_f_is_advertised_where_the_others_are():

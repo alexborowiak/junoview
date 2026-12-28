@@ -179,11 +179,9 @@ def test_the_tabs_are_real_tabs():
     assert ".open-tabs-row .ot-home,.top-tabstrip .tab{height:29px;" in css
     assert "border-bottom:0;border-radius:8px 8px 0 0;" in css
     assert "  background:var(--tab-on,var(--chrome-0,#0b141d));" in css
-    # each row also names its own colour, for an unlit tab's X
-    assert (".nb-filebar{--tab-on:var(--chrome-0,#0b141d);\n"
-            "  --tab-row:var(--chrome-1,#0d1a26);}") in css
-    assert ".deck-qat{--tab-on:var(--chrome-1);--tab-row:var(--chrome-0);}" \
-        in assets.deck_css()
+    # each row names the colour of the row under it
+    assert ".nb-filebar{--tab-on:var(--chrome-0,#0b141d);}" in css
+    assert ".deck-qat{--tab-on:var(--chrome-1);}" in assets.deck_css()
 
 
 def test_the_tab_being_edited_renames_and_is_the_only_one_lit():

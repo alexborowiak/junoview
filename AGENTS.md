@@ -101,8 +101,9 @@ with a `validate()` beside it in `notebook/deck_schema.py`.
   instead.
 - Buttons are words plus icons, never icons alone. The exceptions are the
   small `?` help buttons (`.jv-q`), the collapse arrows beside a code box
-  (`.an-code-chev`), the play button in the home page's wordmark
-  (`.lp-play`) and the bin on a Home row (`.recent-bin`).
+  (`.an-code-chev`), the « that collapses a side's panels (`.dock-shut`),
+  the play button in the home page's wordmark (`.lp-play`) and the bin on a
+  Home row (`.recent-bin`).
 - A list shows only what is in use. A sidebar, rail or table that
   describes a presentation lists the styles, object types and categories
   that presentation uses: no "unused" or zero rows, no heading over an

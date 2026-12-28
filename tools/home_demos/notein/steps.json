@@ -2,7 +2,7 @@
  {
   "img": "step-1.webp",
   "caption": "Insert tab: click From notes",
-  "alt": "The Sea ice talk with the Notes pane beside the slide: each note has a Paste in and a Link in button.",
+  "alt": "The Sea ice talk with the Quick note panel beside the slide: each note has a Paste in and a Link in button.",
   "ring": [
    770,
    73,
@@ -19,16 +19,16 @@
  {
   "img": "step-2.webp",
   "caption": "Click Link in under the note",
-  "alt": "The note Opening line on the slide in a pale yellow box, and the Link in button pressed under the same note in the Notes pane.",
+  "alt": "The note Opening line on the slide in a pale yellow box, and the Link in button pressed under the same note in the Quick note panel.",
   "ring": [
-   1399,
-   590,
-   179,
+   119,
+   547,
+   93,
    40
   ],
   "zoom": [
-   840,
-   325,
+   0,
+   282,
    760,
    570
   ]
@@ -41,11 +41,11 @@
    262,
    229,
    1076,
-   552
+   507
   ],
   "zoom": [
    196,
-   35,
+   29,
    1209,
    907
   ]
@@ -53,16 +53,16 @@
  {
   "img": "step-4.webp",
   "caption": "The slide changes with the note",
-  "alt": "The slide and the Notes pane both showing the new words of the note Opening line.",
+  "alt": "The slide and the Quick note panel both showing the new words of the note Opening line.",
   "ring": [
-   529,
-   467,
-   368,
-   85
+   692,
+   439,
+   507,
+   113
   ],
   "zoom": [
-   333,
-   224,
+   566,
+   210,
    760,
    570
   ]

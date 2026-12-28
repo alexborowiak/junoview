@@ -10,13 +10,12 @@
      verbs (a part's Edit, Update and Embed; a section's Rename, Move
      left and right). A drag moves the tab and its slides. Add makes the
      talk a talk of parts, from an existing or a new presentation. Zoom
-     sits at the right. The Combine tab's Settings dialog holds how parts
-     fold and the bar's Auto-hide. Every slide deck has the bar, and it
-     stays when the ribbon is hidden (Ctrl+F1). The choices are per
-     browser, like the ribbon's. A deck of one run shows Add alone: its
-     one tab would name the file its tab along the top names already. */
-  var SHT_KEY='junoview:sheets';
-  var shtAt={},shtWas='',shtPeekT=null,shtDrag=null,shtMarkEl=null;
+     sits at the right. Every slide deck has the bar, and it stays when
+     the ribbon is hidden (Ctrl+F1). A deck of one run shows Add alone: its
+     one tab would name the file its tab along the top names already.
+     It is one of the editor's panels (Open files, 05b-docks.js): it can be
+     put away, hide by itself, or stand as a list at a side. */
+  var shtAt={},shtWas='',shtDrag=null,shtMarkEl=null;
   /* File colours are a browser preference, independent of project content. */
   var SHT_COLORS=['#b54a39','#a56709','#598133','#17847c',
     '#3d74b5','#7958a7','#b14e83','#9a6250'];
@@ -51,21 +50,11 @@
           lsSet('junoview:tab-colors',JSON.stringify(colors),true);
           shtWas='';shtRender();
         });
-        row.style.borderLeft='4px solid '+SHT_COLORS[i];
+        var dot=document.createElement('span');dot.className='sht-hue';
+        dot.style.background=SHT_COLORS[i];
+        row.insertBefore(dot,row.firstChild);
       });
     overlayMount(anchor||shtTabEl(t.key),m);
-  }
-  function shtCfg(){
-    var o=null;
-    try{o=JSON.parse(lsGet(SHT_KEY)||'null');}catch(e){o=null;}
-    o=(o&&typeof o==='object')?o:{};
-    return {auto:o.auto===true};
-  }
-  function shtCfgSet(patch){
-    var c=shtCfg();
-    Object.keys(patch||{}).forEach(function(k){c[k]=patch[k];});
-    lsSet(SHT_KEY,JSON.stringify(c),true);
-    shtApply();
   }
   /* The tabs as data, pure so a test can run it. `runs` are the strip's
      (sectionRuns), with each part's {part, deck} and every section's
@@ -128,15 +117,15 @@
   /* a custom view and a collection are no deck */
   function shtOff(){
     return !pres||deckEl.hidden||mode!=='edit'||isViewPres(pres)
-      ||isColPres(pres)
-      /* Bottom tabs are off on the Combine tab */
-      ||(typeof pzBottomOn==='function'&&!pzBottomOn());
+      ||isColPres(pres)||!dockFootOn();
   }
+  /* the same list down a panel at the side (05b-docks.js) */
+  function shtSide(){return dockSide('openpane')!=='bottom';}
   /* Whether the bar is up, on its own. The stage's height depends on it
      and the tabs do not change that (the bar is --sht-h tall, full or
      empty), so a light first open settles it before the slide's fit
-     (setUIModeRun) and leaves the tabs to the strip. True when it is
-     down. */
+     (setUIModeRun) and leaves the tabs to the strip. True when there is
+     nothing to draw them on. */
   function shtShow(){
     var bar=$('#deck-sheets');
     if(!bar) return true;
@@ -151,18 +140,18 @@
       moved=true;
     }
     if(moved&&typeof fitTabStrip==='function') fitTabStrip();
-    if(bar.hidden!==off){
-      bar.hidden=off;
-      /* The stage has just changed height. A deck's first open fits its
-         page before the strip draws this bar, which then takes 30px off
-         the stage, so the page must be fitted again. */
-      applyZoom();
-    }
-    var had=deckEl.classList.contains('sheets-on');
+    var had=deckEl.classList.contains('sheets-on'),side=shtSide();
+    bar.hidden=off&&!side;
     deckEl.classList.toggle('sheets-on',!off);
-    /* (the slides' own Contents door stands in for the bar's: 57e) */
-    if(had===off&&typeof pzDoorsSync==='function') pzDoorsSync();
-    return off;
+    if(had===off){
+      /* The stage has just changed height. A deck's first open fits its
+         page before the strip draws this bar, which then takes its height
+         off the stage, so the page must be fitted again. */
+      applyZoom();
+      /* (the slides' own Contents door stands in for the bar's: 57e) */
+      if(typeof pzDoorsSync==='function') pzDoorsSync();
+    }
+    return side?$('#openpane').hidden:off;
   }
   /* from the top of every strip build (renderFilm), both the rebuild and
      the slide change that only moves the mark: the tab on screen follows
@@ -246,6 +235,14 @@
        has no room to fit to. It keeps the fit it had, so it is as it was
        when the editor comes back, and not tightened for one frame first */
     if(!host.getClientRects().length) return;
+    if(shtSide()){
+      /* a list down a panel scrolls: every file is in it */
+      $$('.sht-tab',host).forEach(function(b){
+        b.hidden=false;b._wrap.hidden=false;b.style.maxWidth='';});
+      $('#deck-sheets').classList.remove('sht-tight','sht-lean');
+      shtMoreSync();
+      return;
+    }
     shtFitting=true;
     try{
       var tabs=$$('.sht-tab',host);
@@ -261,7 +258,7 @@
          spacing, so the tab on screen keeps its place */
       var bar=$('#deck-sheets');
       if(bar){
-        bar.classList.toggle('sht-tight',bar.clientWidth<620);
+        bar.classList.toggle('sht-tight',bar.clientWidth<800);
         bar.classList.remove('sht-lean');
       }
       /* the room is measured without "N more", which takes its own share
@@ -278,8 +275,9 @@
           if(b.classList.contains('on')) on=i;
           if(b===ae) fk=i;
         });
-        /* a logbook's word count gives its place to the tab on screen
-           before that tab is cut: the count is on the ribbon as well */
+        /* a logbook's word count and the zoom's two steps give their
+           place to the tab on screen before that tab is cut: the count is
+           on the ribbon as well, and Ctrl with the wheel zooms */
         if(bar&&on>=0&&w[on]>room){
           bar.classList.add('sht-lean');
           room=host.clientWidth;
@@ -331,6 +329,7 @@
   }
   /* into view along the bar only: the bar is always in the window */
   function shtIntoView(host,b){
+    if(shtSide()){b.scrollIntoView({block:'nearest'});return;}
     var hr=host.getBoundingClientRect(),br=b.getBoundingClientRect();
     if(br.left<hr.left) host.scrollLeft-=hr.left-br.left+8;
     else if(br.right>hr.right) host.scrollLeft+=br.right-hr.right+8;
@@ -346,8 +345,7 @@
     more.hidden=!n;
     var t=more.querySelector('.sht-more-t');
     if(t) t.textContent=n+' more';
-    more.title='Show '+n+' more tab'+(n===1?'':'s')+' \u2014 a list of '
-      +(n===1?'it':'them')+', to go to one';
+    more.title='Show '+n+' more tab'+(n===1?'':'s');
   }
   function shtMoreMenu(btn){
     if(shtShut('sht-more-menu')) return;
@@ -472,11 +470,13 @@
     var off=(shtAt[pres.name]||{})[t.key]||0;
     go(t.at+Math.max(0,Math.min(t.n-1,off)));
   }
-  /* a menu of rows: the strip's own row shape */
-  function shtMenuRow(m,label,fn,title){
+  /* a menu of rows: the strip's own row shape. `ic` is the icon of a row
+     that does something; a row of a list of names has none. */
+  function shtMenuRow(m,label,fn,title,ic){
     var b=document.createElement('button');
     b.type='button';b.className='dbtn vw-opt';
-    b.textContent=label;
+    if(ic) b.innerHTML=bic(ic)+' ';
+    b.appendChild(document.createTextNode(label));
     if(title) b.title=title;
     b.addEventListener('click',function(e){
       e.stopPropagation();overlayDrop(m);fn();});
@@ -494,30 +494,35 @@
     var all=shtList(),at=-1;
     all.forEach(function(x,i){if(x.key===t.key) at=i;});
     /* every row names what it acts on */
+    var listed=anchor||shtSide();
     function moves(){
-      shtMenuRow(m,anchor?'↑ Move up the list':'← Move left',function(){
-        shtMoveTab(t.key,at-1);}).disabled=at<=0;
-      shtMenuRow(m,anchor?'↓ Move down the list':'Move right →',function(){
-        shtMoveTab(t.key,at+2);}).disabled=at<0||at>=all.length-1;
+      shtMenuRow(m,listed?'Move up':'Move left',function(){
+        shtMoveTab(t.key,at-1);},'',listed?'up':'prev').disabled=at<=0;
+      shtMenuRow(m,listed?'Move down':'Move right',function(){
+        shtMoveTab(t.key,at+2);},'',listed?'down':'next')
+        .disabled=at<0||at>=all.length-1;
     }
     if(t.note){
       /* a note opened as a page: its tab closes, and nothing more */
       menuHead(m,'“'+t.name+'”');
-      shtMenuRow(m,'Close tab',function(){jnTabClose(t.key);});
+      shtMenuRow(m,'Close tab',function(){jnTabClose(t.key);},'','exit');
     } else if(t.project){
       var project=projOn();
       menuHead(m,'“'+t.name+'”');
       if(t.key!=='g:images'&&t.key.indexOf('n:')!==0)
-        shtMenuRow(m,'Rename',function(){projRename(project,t.key);});
+        shtMenuRow(m,'Rename',function(){projRename(project,t.key);},'',
+          'pen');
+      shtMenuRow(m,'Tab colour',function(){shtColorMenu(project,t,anchor);},
+        '','palette');
+      menuLine(m);
       shtMenuRow(m,'Close tab',function(){
-        projTabClose(project,t.key);shtWas='';shtRender();});
+        projTabClose(project,t.key);shtWas='';shtRender();},'','exit');
       var rest=projTabs(project).filter(function(k){return k!==t.key;});
       if(rest.length) shtMenuRow(m,'Close other tabs',function(){
         /* the one kept comes forward first, so none of the rest does */
         projTabShow(project,t.key);
         rest.forEach(function(k){projTabClose(project,k);});
-        shtWas='';shtRender();});
-      shtMenuRow(m,'Tab colour',function(){shtColorMenu(project,t,anchor);});
+        shtWas='';shtRender();},'','exit');
     } else if(bn){
       /* A file's tab offers moves and nothing else. Whether a file is
          linked or a copy, and taking it out, are controlled from the
@@ -525,9 +530,9 @@
       menuHead(m,'“'+t.name+'”');
       moves();
       shtFoldRows(m,t);
+      menuLine(m);
       shtMenuRow(m,'File control',function(){folderPage();},
-        'Every file in the project “'+bn+'”: linked or copied, the order, '
-        +'Present all and the custom shows');
+        'See every file in the project','folder');
     } else {
     menuHead(m,'“'+t.name+'”');
     if(t.part){
@@ -537,49 +542,52 @@
         ?('Edits here change “'+t.deck+'” too.'):LK_RO+'.';
       m.appendChild(say);
     }
-    shtMenuRow(m,isLogbook()?'Show pages':'Show its slides',
+    shtMenuRow(m,isLogbook()?'Show pages':'Show the slides',
       function(){shtGo(t.key);},
-      isLogbook()?'Go to these pages':'Go to these slides, in this presentation');
+      isLogbook()?'Go to these pages':'Go to these slides','film');
+    if(t.part)
+      shtMenuRow(m,'Open “'+t.deck+'” by itself',function(){partEdit(t.id);},
+        '','open');
+    /* the talk's own slides have their own name */
+    else shtMenuRow(m,'Rename',t.id?function(){renameSection(t.id);}
+      :partOwnRename,'','pen');
+    if(all.length>1) moves();
+    menuLine(m);
     if(t.part){
-      shtMenuRow(m,'Open “'+t.deck+'” by itself',function(){partEdit(t.id);});
       /* read only until enabled */
       if(partEditable(t.id))
-        shtMenuRow(m,'Stop editing here',function(){partEditSet(t.id,false);});
+        shtMenuRow(m,'Stop editing here',function(){
+          partEditSet(t.id,false);},'','lock');
       else shtMenuRow(m,'Enable edits here',function(){partEditAsk(t.id);},
-        'Your edits here change “'+t.deck+'” too');
+        'Your changes will also change “'+t.deck+'”','pen');
       shtMenuRow(m,'Make a copy here',function(){partEmbedAsk(t.id);},
-        'Its slides are copied into this file and stop updating from “'
-          +t.deck+'”');
-    } else if(t.id){
-      shtMenuRow(m,'Rename',function(){renameSection(t.id);});
-      /* changes Saved here to Linked, the other direction of the Contents
-         chip */
-      /* a new presentation in the binder, a file of its own after this
-         one, never a file linked back in here as a part */
-      if(!isLogbook()&&!isStarboard())
-        shtMenuRow(m,binderOn()?'Move to a new presentation in the project'
-          :'Move to a new presentation',
-          function(){folderMakeSection(t.id);},
-          'Move its slides to a new presentation');
-      if(!isLogbook()&&!isStarboard())
-        shtMenuRow(m,'Remove the section, keep the slides',
-          function(){removeSection(t.id);},'Its slides join the section above');
+        'Stop following “'+t.deck+'”','copy');
     }
-    /* the talk's own slides have their own name */
-    else shtMenuRow(m,'Rename',partOwnRename);
     /* split into several presentations (a linked one is split in its own
        file) */
     if(!t.part&&!isLogbook()&&!isStarboard())
       shtMenuRow(m,t.id||all.length>1?'Split this section'
         :'Split this presentation',function(){splitOpen(t.at);},
-        'Into several: every so many slides, or every so many MB');
-    if(all.length>1) moves();
+        'Split by number of slides or by size','cut');
+    if(t.id&&!t.part){
+      /* a new presentation in the binder, a file of its own after this
+         one, never a file linked back in here as a part */
+      if(!isLogbook()&&!isStarboard())
+        shtMenuRow(m,binderOn()?'Move to a new presentation in the project'
+          :'Move to a new presentation',
+          function(){folderMakeSection(t.id);},'','export');
+      if(!isLogbook()&&!isStarboard())
+        shtMenuRow(m,'Remove the section, keep the slides',
+          function(){removeSection(t.id);},
+          'Join the slides to the section before','minus');
+    }
     if(all.length>1&&!isLogbook()&&!isStarboard()) shtFoldRows(m,t);
     }
     if(!anchor&&APP.tabLookOn){
       var lo=APP.tabLookOn();
-      shtMenuRow(m,(lo?'\u2713 ':'')+'Show a tab\u2019s page on hover',
-        function(){APP.tabLookSet(!lo);});
+      menuLine(m);
+      cmOn(shtMenuRow(m,'Show a tab\u2019s page on hover',
+        function(){APP.tabLookSet(!lo);},'','eye'),lo);
     }
     if(anchor){overlayMount(anchor,m);return;}
     overlayMount(null,m);
@@ -587,8 +595,8 @@
     var mw=m.offsetWidth||180,mh=m.offsetHeight||0;
     m.style.left=Math.max(8,Math.min(ev.clientX,innerWidth-mw-8))+'px';
     /* the bar is at the foot of the window: the menu opens upward (and
-       down from the tabs along the top) */
-    m.style.top=(ev.down?Math.min(ev.clientY+4,innerHeight-mh-8)
+       down from the tabs along the top, and from the list at a side) */
+    m.style.top=(ev.down||shtSide()?Math.min(ev.clientY+4,innerHeight-mh-8)
       :Math.max(8,Math.min(ev.clientY-mh-4,innerHeight-mh-8)))+'px';
   }
   /* the same menu on a project's tab along the top (app.js tmOpen) */
@@ -619,13 +627,13 @@
      ['','Use '+foldRuleWords()],
      ['never','Keep the slides expanded']]
       .forEach(function(x){
-        var r=shtMenuRow(m,(now===x[0]?'✓ ':'')+x[1],function(){
+        var r=shtMenuRow(m,x[1],function(){
           foldEachSet(key,x[0]);});
         r.setAttribute('aria-checked',String(now===x[0]));
         r.setAttribute('role','menuitemradio');
       });
     shtMenuRow(m,'Collapse settings',function(){pzSettings();},
-      'Change when slides collapse');
+      'Choose when slides collapse','settings');
   }
   /* a menu from the bar is shut by its own button's second press */
   function shtShut(cls){
@@ -633,107 +641,43 @@
     if(m&&!m.hidden){overlayDrop(m);return true;}
     return false;
   }
-  /* ---- Add, as tiles ----
-     Every file added here is a file of its own in a folder with the file
-     on screen: the folder it is in or, if none, a new folder holding it
-     (folderEnsure). New makes an empty presentation, logbook, starboard
-     or notes page there. Open picks one of your files or a file from this
-     computer and asks whether to open as a link or copy into the folder
-     (binderAddDialog). A new heading in this presentation is the strip's
-     own Section button. */
+  /* ---- Add ----
+     A file added here is one of the project's: the project the file on
+     screen is in or, if none, a new one holding it (folderEnsure). New
+     makes an empty file. Open a file picks one of yours, or one from this
+     computer, and asks whether to link it or copy it in
+     (binderAddDialog). Under those are the project's files that have no
+     tab yet, each with the icon its row in File control has. */
   function shtAddMenu(btn){
     if(shtShut('sht-add-menu')) return;
     var m=document.createElement('div');
-    m.className='sh-menu sht-menu sht-add-menu sht-add-tiles';
-    var bn=(typeof binderOn==='function')?binderOn():'';
-    var fname=(bn&&!(binderRec(bn)||{}).group)?bn:'';
-    var into=fname?'in the project “'+fname+'”'
-      :'in a new project with “'+(pres&&pres.name||'')+'”';
-    function group(head,tiles){
-      var h=document.createElement('div');h.className='sht-add-h';
-      h.textContent=head;m.appendChild(h);
-      var row=document.createElement('div');row.className='sht-add-row';
-      tiles.forEach(function(x){
-        var b=document.createElement('button');
-        b.type='button';b.className='sht-add-tile';b.id=x[0];
-        var ic=document.createElement('span');ic.className='sht-add-ic';
-        ic.innerHTML=x[1];b.appendChild(ic);
-        var w=document.createElement('span');w.className='sht-add-w';
-        w.textContent=x[2];b.appendChild(w);
-        b.title=x[3];
-        b.addEventListener('click',function(e){
-          e.stopPropagation();overlayDrop(m);x[4]();});
-        row.appendChild(b);
-      });
-      m.appendChild(row);
-    }
-    group('New',[
-      ['sht-new-pres',bic('present'),'Presentation',
-        'A new, empty presentation '+into,function(){
-          folderEnsure(function(f){projNewIn(f,'','presentation');});}],
-      ['sht-new-log',bic('logbook'),'Logbook',
-        'A new, empty logbook '+into,function(){
-          folderEnsure(function(f){projNewIn(f,'','logbook');});}],
-      ['sht-new-star',bic('starboard'),'Starboard',
-        'A new, empty starboard '+into,function(){
-          folderEnsure(function(f){projNewIn(f,'','starboard');});}],
-      ['sht-new-notes',bic('notes'),'Notes',
-        'A new, empty notes page '+into,function(){
-          folderEnsure(function(f){projNewIn(f,'','notes');});}]]);
-    group('Open',[
-      ['sht-open',bic('open'),'Open',
-        'Open one of your files, or one from this computer, '+into,
-        function(){folderEnsure(function(f){binderAddDialog(f,'open');});}]]);
+    m.className='sh-menu sht-menu sht-add-menu';
+    menuHead(m,'New');
+    [['sht-new-pres','newdeck','Presentation','presentation'],
+     ['sht-new-log','logbook','Logbook','logbook'],
+     ['sht-new-star','starboard','Starboard','starboard'],
+     ['sht-new-notes','notes','Notes','notes']].forEach(function(x){
+      shtMenuRow(m,x[2],function(){
+        folderEnsure(function(f){projNewIn(f,'',x[3]);});},'',x[1]).id=x[0];
+    });
+    menuLine(m);
+    shtMenuRow(m,'Open a file\u2026',function(){
+      folderEnsure(function(f){binderAddDialog(f,'open');});},'','open')
+      .id='sht-open';
     var project=projOn(),record=project&&projRec(project);
-    if(record){
-      var items=projTreeModel(record,{here:binderMemberHere,
-        kindOf:function(d){var f=presFacts(d);return f?presKind(f):'';}});
-      var files=items.filter(function(x){
+    var files=!record?[]:projTreeModel(record,{here:binderMemberHere,
+      kindOf:function(d){var f=presFacts(d);return f?presKind(f):'';}})
+      .filter(function(x){
         return x.key&&x.k!=='dir'&&!x.missing
-          &&projTabs(project).indexOf(x.key)<0;
-      });
-      if(files.length){
-        var h=document.createElement('div');h.className='sht-add-h';
-        h.textContent='In this project';m.appendChild(h);
-        files.forEach(function(x){
-          var r=shtMenuRow(m,x.name,function(){
-            projTabShow(project,x.key);shtWas='';shtRender();});
-          /* each wears its kind's icon, as its row in File control does */
-          r.innerHTML=pjtIcon(x)+' ';r.appendChild(document.createTextNode(x.name));
-          r.dataset.kind=pjtKind(x);
-        });
-      }
-    }
+          &&projTabs(project).indexOf(x.key)<0;});
+    if(files.length) menuHead(m,'In this project');
+    files.forEach(function(x){
+      var r=shtMenuRow(m,x.name,function(){
+        projTabShow(project,x.key);shtWas='';shtRender();});
+      r.innerHTML=pjtIcon(x)+' ';r.appendChild(document.createTextNode(x.name));
+      r.dataset.kind=pjtKind(x);
+    });
     overlayMount(btn,m);
-  }
-  /* The bar's settings live in the Combine tab's Settings dialog
-     (pzSettings), where each has a sentence. */
-  function shtApply(){
-    var c=shtCfg();
-    deckEl.classList.toggle('sheets-auto',c.auto);
-    if(!c.auto) deckEl.classList.remove('sheets-peek');
-  }
-  /* auto-hide: up while pointed at, while the keyboard is in it, and
-     while a menu opened from it is open; down a moment after. Focus a
-     mouse click leaves on a tab does not hold it up -- the bar would
-     never go again until something else took the focus. */
-  function shtPeek(on,fromRail){
-    clearTimeout(shtPeekT);
-    /* the thumbnails along the bottom, when hidden as well, come and go
-       with the bar (54c-thumb-rail.js) */
-    if(!fromRail&&typeof svRail!=='undefined'&&svRail
-       &&svRail.el.classList.contains('auto')
-       &&deckEl.classList.contains('sheets-auto')) railPeekSet(svRail,on);
-    if(on){deckEl.classList.add('sheets-peek');return;}
-    shtPeekT=setTimeout(function(){
-      var bar=$('#deck-sheets');
-      var held=bar&&(bar.matches(':hover')||!!shtDrag
-        ||!!bar.querySelector(':focus-visible')
-        ||overlayStack.some(function(o){return o.btn&&bar.contains(o.btn);})
-        ||(typeof svRail!=='undefined'&&railHeld(svRail)));
-      if(held){shtPeek(false,true);return;}
-      deckEl.classList.remove('sheets-peek');
-    },700);
   }
   /* ---- Moving a tab ----
      Every tab moves, including the talk's own slides, and its slides go
@@ -825,15 +769,17 @@
     shtTabStop($('#sht-tabs'),nb);
     try{nb.focus({preventScroll:true});}catch(e){nb.focus();}
   }
-  /* where a drag at x lands: before the first tab whose middle is past x */
-  function shtDropWhere(x){
-    var bs=$$('#sht-tabs .sht-tab'),i,r;
+  /* where a drag at x lands: before the first tab whose middle is past x
+     (`down`: at that height, along the list at a side) */
+  function shtDropWhere(x,down){
+    var bs=$$('#sht-tabs .sht-tab'),i,r,a=down?'top':'left',
+      z=down?'bottom':'right';
     for(i=0;i<bs.length;i++){
       r=bs[i].getBoundingClientRect();
-      if(x<r.left+r.width/2) return {i:i,pos:r.left-1};
+      if(x<(r[a]+r[z])/2) return {i:i,pos:r[a]-1};
     }
     r=bs.length?bs[bs.length-1].getBoundingClientRect():null;
-    return {i:bs.length,pos:r?r.right+1:null};
+    return {i:bs.length,pos:r?r[z]+1:null};
   }
   function shtShowMark(w){
     var bar=$('#deck-sheets'),host=$('#sht-tabs');
@@ -844,9 +790,11 @@
       bar.appendChild(shtMarkEl);
     }
     var r=host.getBoundingClientRect(),br=bar.getBoundingClientRect();
-    var show=!!w&&w.pos!=null&&w.pos>=r.left-3&&w.pos<=r.right+3;
+    var down=shtSide(),a=down?'top':'left',z=down?'bottom':'right';
+    var show=!!w&&w.pos!=null&&w.pos>=r[a]-3&&w.pos<=r[z]+3;
     shtMarkEl.hidden=!show;
-    if(show) shtMarkEl.style.left=(w.pos-1-br.left)+'px';
+    shtMarkEl.style[down?'left':'top']='';
+    if(show) shtMarkEl.style[a]=(w.pos-1-br[a])+'px';
   }
   function shtSwallowClick(){
     function eat(ev){ev.preventDefault();ev.stopImmediatePropagation();}
@@ -871,13 +819,15 @@
       d.on=true;
       d.el.classList.add('sht-dragging');
       document.body.classList.add('sht-drag-on');
-      shtPeek(true);
     }
     e.preventDefault();
     var host=$('#sht-tabs'),r=host.getBoundingClientRect();
-    var step=e.clientX<r.left+24?-10:e.clientX>r.right-24?10:0;
-    if(step) host.scrollLeft+=step;
-    var w=shtDropWhere(e.clientX),from=$$('#sht-tabs .sht-tab').indexOf(d.el);
+    var down=shtSide(),step=down
+      ?(e.clientY<r.top+14?-8:e.clientY>r.bottom-14?8:0)
+      :(e.clientX<r.left+24?-10:e.clientX>r.right-24?10:0);
+    if(step) host[down?'scrollTop':'scrollLeft']+=step;
+    var w=shtDropWhere(down?e.clientY:e.clientX,down),
+      from=$$('#sht-tabs .sht-tab').indexOf(d.el);
     /* where it is already: no line, and nothing moves */
     d.w=(w.i===from||w.i===from+1)?null:w;
     shtShowMark(d.w);
@@ -928,6 +878,8 @@
     if(!b) return;
     var host=$('#sht-tabs'),bs=$$('.sht-tab',host),i=bs.indexOf(b);
     var k=e.key,to=null,done=true;
+    /* the list at a side is gone along by Up and Down */
+    if(shtSide()) k={ArrowUp:'ArrowLeft',ArrowDown:'ArrowRight'}[k]||k;
     if(e.shiftKey&&(e.ctrlKey||e.altKey)&&!e.metaKey
        &&(k==='ArrowLeft'||k==='ArrowRight'))
       shtKeyMove(b,k==='ArrowLeft'?-1:1);
@@ -982,7 +934,7 @@
     (cp.slides||[]).forEach(partFree);
     Object.keys(mm).forEach(function(k){if(mm[k]) delete mm[k].lk;});
     if(!draftSet(name,JSON.stringify(cp),true)){
-      toast('Could not copy — this browser had no room for it',8000);
+      toast('Not copied: this browser is full',8000);
       return '';
     }
     /* in the desktop app, saved into the project as it is made */
@@ -990,8 +942,7 @@
     noteSessionOpen(name);
     renderPresTabs();
     renderPresentationHub();
-    toast('“'+name+'” is open beside this one, with every linked slide '
-      +'copied in',7000);
+    toast('“'+name+'” is open beside this one',5000);
     return name;
   }
   function shtBoot(){
@@ -1046,23 +997,6 @@
     if(more) more.addEventListener('click',function(){shtMoreMenu(more);});
     var add=$('#sht-add');
     if(add) add.addEventListener('click',function(){shtAddMenu(add);});
-    var hot=$('#sht-hot');
-    if(hot){
-      hot.addEventListener('mouseenter',function(){shtPeek(true);});
-      /* the bar slides up under a pointer that has not moved, so it may
-         never hear the pointer arrive -- or leave: leaving the hot strip
-         arms the hide too (the bar's own :hover keeps it up) */
-      hot.addEventListener('mouseleave',function(){shtPeek(false);});
-    }
-    if(bar){
-      bar.addEventListener('mouseenter',function(){shtPeek(true);});
-      bar.addEventListener('mouseleave',function(){shtPeek(false);});
-      bar.addEventListener('focusin',function(e){
-        if(e.target&&e.target.matches&&e.target.matches(':focus-visible'))
-          shtPeek(true);
-      });
-      bar.addEventListener('focusout',function(){shtPeek(false);});
-    }
     menuAction('#mi-unlinked',partsUnlinkedCopy);
     /* the Talk panel's parts */
     var tsel=$('#talk-part');
@@ -1070,7 +1004,6 @@
     var tk=$('#talk-pkeys');
     if(tk) tk.addEventListener('click',function(e){
       e.stopPropagation();partKeysNext();});
-    shtApply();
   }
   /* ---- Left and right between parts ----
      An optional setting, off by default and stored per browser, that
@@ -1100,9 +1033,7 @@
   }
   function partKeysOn(){return partKeysMode()!=='off';}
   function partKeysLive(){
-    return partKeysOn()&&!!pres&&(partIds().length>0
-      /* and in a binder, between its presentations */
-      ||(typeof binderOn==='function'&&!!binderOn()));
+    return partKeysOn()&&!!pres&&partIds().length>0;
   }
   /* Left and Right are the parts': Up and Down take the slides over */
   function partKeysArrows(){return partKeysLive()&&partKeysMode()==='arrows';}
@@ -1158,8 +1089,6 @@
   function partShowReset(){partShowAt={};}
   function partJump(dir){
     if(!pres) return false;
-    /* in a binder, Left and Right go between its presentations */
-    if(typeof binderOn==='function'&&binderOn()) return binderStep(dir);
     var t=partRunStep(shtTabs(shtRuns(),cur,partOwnBase()),dir);
     if(!t) return false;
     partGoTab(t);
@@ -1198,10 +1127,11 @@
     if(!row||!sel) return;
     var tabs=partTalkTabs(),bn=(typeof binderOn==='function')&&binderOn();
     row.hidden=!tabs.length;
-    if(kr) kr.hidden=!tabs.length;
+    /* the keys go between the sections of this file, never to another */
+    if(kr) kr.hidden=!partIds().length;
     if(!tabs.length) return;
     var lab=$('#tk-lab-parts');
-    if(lab) lab.textContent=bn?'Presentation':'Part';
+    if(lab) lab.textContent=bn?'File':'Section';
     var sig=JSON.stringify(tabs.map(function(t){return [t.key,t.name];}));
     if(sel._sig!==sig){
       sel.innerHTML='';
@@ -1217,18 +1147,13 @@
   function partTalkKeysSync(){
     var b=$('#talk-pkeys');
     if(!b) return;
-    var how=partKeysMode(),bn=(typeof binderOn==='function')&&binderOn();
-    var what=bn?'presentation':'part';
+    var how=partKeysMode(),what='section';
     b.setAttribute('aria-pressed',String(how!=='off'));
     var st=b.querySelector('.tk-state');
     /* three modes; each click cycles to the next */
     if(st) st.textContent=how==='arrows'?'← → '+what+'s'
       :how==='shift'?'Shift+← → '+what+'s':'Slide by slide';
-    b.title=(how==='arrows'?'Left and Right go to the '+what
-      +' before or after; Up and Down step the slides'
-      :how==='shift'?'Shift+Left and Shift+Right go to the '+what
-        +' before or after; the arrows on their own step the slides'
-      :'The arrows step the slides')+'. Press for the next way';
+    b.title='Choose what the arrow keys go to';
   }
   /* the Talk panel's press: no keys, Left and Right, Shift with them */
   function partKeysNext(){
@@ -1253,7 +1178,7 @@
     var live=partKeysArrows();
     var nx=$('#deck-next'),dn=$('#deck-down'),up=$('#deck-up');
     if(nx) nx.title='Next slide ('+(live?'↓ or Page Down':'→')+')';
-    if(dn) dn.title='Scroll down to the code trail ('
+    if(dn) dn.title='Show the code of this slide ('
       +(live?'Shift+↓':'↓')+')';
     if(up) up.title='Back to the slide ('+(live?'Shift+↑':'↑')+')';
   }

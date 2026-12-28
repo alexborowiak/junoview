@@ -47,7 +47,8 @@ function colToast(m){TOAST.push(m);}
 function toast(m){TOAST.push(m);}
 function askText(o){ASK.push(o);}
 var colMenuEl=null; function colMenuClose(){}
-function colNames(){return ['col'];}
+var COLS=['col'];
+function colNames(){return COLS;}
 function colItemFromCard(){return null;} function colAdd(){return 0;}
 function colSaid(){} function openCollection(){}
 function presentationByName(){return false;}
@@ -97,8 +98,20 @@ def test_the_collect_menus_say_less():
       // ...and with no notebook open (a collection's tab is the active one)
       showing(-1);colCollectShowing(fake('b'));
       newCollection(function(){});
-      console.log(JSON.stringify({menus:menus,toast:TOAST,ask:ASK}));
+      // with no collection made yet: one row, and no heading over it
+      function rows(){var m=document.body.kids[document.body.kids.length-1];
+        return m.kids.map(function(k){
+          return [k.className,k.innerHTML||k.textContent];});}
+      COLS=[];var none=[];
+      colMenu(fake('b'),{pick:function(){}});none.push(rows());
+      showing(27);colCollectShowing(fake('b'));none.push(rows());
+      console.log(JSON.stringify({menus:menus,toast:TOAST,ask:ASK,none:none}));
     """)
+    assert out["none"] == [
+        [["col-menu-row col-menu-new",
+          "<span>Add to a new collection\u2026</span>"]],
+        [["col-menu-row col-menu-new",
+          "<span>Add 27 cells to a new collection\u2026</span>"]]]
     fig, many, one = out["menus"]
     assert fig["head"] == "Add to a collection"
     assert fig["chip"][0] == "With its code"
@@ -107,12 +120,12 @@ def test_the_collect_menus_say_less():
     assert many == {"head": "Add 27 cells to", "chip": None}
     assert one["head"] == "Add 1 cell to"
     assert out["toast"] == [
-        "Collect showing adds the cells a notebook is showing."]
+        "Collect showing adds the cells a notebook is showing"]
     # New collection: what a collection is lives behind the title's "?"
     (ask,) = out["ask"]
     assert ask["title"] == "New collection"
     assert "what" not in ask
-    assert ask["label"] == "Call this collection"
+    assert ask["label"] == "Name"
     assert ask["help"].startswith("A collection gathers cells from your "
                                   "notebooks")
     assert ask["ok"] == "Create"
@@ -181,7 +194,7 @@ def test_the_create_slides_dialog_says_less():
     assert 'aria-label="Help: Create slides"' in head
     q = re.search(r'data-q="([^"]*)"', head).group(1)
     assert "heading the title" in q and "new presentation" in q
-    assert "Add animations" in q
+    assert "Animations brings each slide" in q
     # "From", and a sub-line only where the name alone does not say it
     assert "<legend>From</legend>" in d
     smalls = re.findall(r"<small[^>]*>([^<]*)</small>", d)
@@ -194,7 +207,7 @@ def test_the_create_slides_dialog_says_less():
     # the door's tooltip says what it does, the dialog says how
     door = assets.page_template().split('id="doc-autoslides"', 1)[1]
     title = re.search(r'title="([^"]*)"', door).group(1)
-    assert title == "Make a presentation from this notebook"
+    assert title == "Make slides from this notebook"
 
 
 def test_the_summary_counts_sections_in_a_word():
@@ -233,9 +246,9 @@ def test_the_toast_after_create_is_short():
       console.log(JSON.stringify({toast:TOAST}));
     """)
     assert out["toast"] == [
-        "14 slides from the whole notebook.",
-        "14 slides from the section “Dataset”, animated by “Talk”’s rule.",
-        "1 slide from the cells you marked.",
+        "14 slides from the whole notebook",
+        "14 slides from the section “Dataset”, animated by “Talk”’s rule",
+        "1 slide from the cells you marked",
         "No markdown or figures in the whole notebook",
     ]
     for t in out["toast"]:

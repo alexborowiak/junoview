@@ -29,7 +29,8 @@ def test_one_row_per_thing_numbered_by_the_space_bar(out):
     body = out[start:out.index("    /* The only way into the animation pane is View's A"
                                "nimations. The pane's", start)]
     # the heading is a count, and a row is number + name + effect
-    assert "h1.textContent=total?(total+' click'+(total===1?'':'s')):'No clicks yet';" \
+    assert ("h1.textContent=total?(total+' click'+(total===1?'':'s'))\n"
+            "        :'Nothing on this slide is animated';") \
         in body
     assert "      function row(clickNo,names,tag,opts){" in body
     assert "anim-empty" not in body
@@ -54,11 +55,10 @@ def test_one_row_per_thing_numbered_by_the_space_bar(out):
             "          acts.push(['By bullet',function(){setBy('para');}]);"
             ) in body
     # the mover buttons are words, never a bare arrow
-    assert "          ['\\u2191 Earlier','One step earlier',function(){" in body
-    assert "          ['\\u2193 Later','One step later',function(){" in body
-    assert ("          else if(first) acts.push(['\\u2715 Remove',"
-            "'Take the animation off \\u2014 the object '\n"
-            "             +'stays on the slide',") in body
+    assert "          ['\\u2191 Earlier','',function(){" in body
+    assert "          ['\\u2193 Later','',function(){" in body
+    assert ("          else if(first) acts.push(['\\u2715 Remove','The "
+            "object stays on the slide',") in body
 
 
 def test_a_flip_books_pages_are_rows_with_their_own_click(out):

@@ -230,6 +230,6 @@ def test_no_door_makes_a_binder(page):
     open_from_file_control(page, "Shelf - One")
     click(page, "#sht-add")
     rows = page.evaluate("""() => [...document.querySelectorAll(
-      '.sht-add-menu .sht-add-tile')].map(b=>b.textContent.trim())""")
+      '.sht-add-menu .vw-opt')].map(b=>b.textContent.trim())""")
     assert rows and not [r for r in rows if "binder" in r.lower()], rows
     page.keyboard.press("Escape")

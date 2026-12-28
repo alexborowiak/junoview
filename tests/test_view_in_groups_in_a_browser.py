@@ -99,7 +99,7 @@ _FOLDED = """() => [...document.querySelectorAll('#edit-tools .rbn-grp')]
 @pytest.mark.parametrize("w,h", [(1366, 768), (1280, 720)])
 def test_view_fits_a_laptop_in_its_named_groups(browser, site, w, h):
     """Every group on the row is named. Window holds the settings set once
-    (Side tabs, Look at tabs, Move thumbnails ...) and has seven tiles, so
+    (Side tabs, Tab previews, Move thumbnails ...) and has seven tiles, so
     at a laptop's width it is the one group the ribbon folds, into its own
     button, with nothing wrapping or spilling."""
     ctx, pg, errors = _open(browser, site, w, h)

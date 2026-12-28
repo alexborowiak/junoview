@@ -82,14 +82,13 @@
     var top=mmdEl('div','fpn-top');
     u.name=mmdEl('span','fpn-name');
     top.appendChild(u.name);
-    top.appendChild(scrBtn('swap','Change\u2026','Put another drawing in '
-      +'place of this one',function(){
+    top.appendChild(scrBtn('swap','Change\u2026','Pick another drawing',function(){
         var x=fpnSel();
         if(x) fpkOpen({over:x.a});}));
     body.appendChild(top);
     /* played, and stopped at a moment */
     var pl=mmdEl('div','fpn-play');
-    u.play=scrBtn('play','Play','Play it here on the slide',function(){
+    u.play=scrBtn('play','Play','Play the drawing on the slide',function(){
       if(fpnMoving()) fpnPause(); else fpnPlay();});
     u.play.classList.add('fpn-go');
     u.time=mmdEl('input','fpn-time');
@@ -99,11 +98,10 @@
     u.secs=mmdEl('span','fpn-secs');
     pl.appendChild(u.play);pl.appendChild(u.time);pl.appendChild(u.secs);
     body.appendChild(pl);
-    u.still=scrBtn('image','Use this moment as its picture','What a '
-      +'thumbnail, a PDF and a printed page show of it',fpnStill);
+    u.still=scrBtn('image','Use this moment as the picture','Show this in thumbnails, PDFs and on paper',fpnStill);
     body.appendChild(u.still);
     /* what of it can be changed */
-    u.knobsH=fpnHead(body,'Change it');
+    u.knobsH=fpnHead(body,'Settings');
     u.knobs=mmdEl('div','kn-rows');
     body.appendChild(u.knobs);
     u.bad=mmdEl('p','fpn-bad');
@@ -111,13 +109,13 @@
     u.shape=mmdEl('div','fpn-shape');
     u.shape.appendChild(mmdEl('p','scr-note','The box has another shape now, '
       +'and the drawing is stretched to it.'));
-    u.shape.appendChild(scrBtn('reload','Draw it to fit','Run it again for '
-      +'a box of this shape',function(){
+    u.shape.appendChild(scrBtn('reload','Redraw to fit','Draw again at the '
+      +'box’s shape',function(){
         var x=fpnSel();
         if(x) fpnRun(x,{},true);}));
     body.appendChild(u.shape);
     /* how it plays */
-    fpnHead(body,'How it plays');
+    fpnHead(body,'Timing');
     var how=mmdEl('div','kn-rows');
     body.appendChild(how);
     u.dur=knobRow(how,{name:'dur',kind:'number',label:'Seconds',lo:1,
@@ -127,16 +125,15 @@
         fpnSet('rep',+v);});
     u.back=knobRow(how,{name:'back',kind:'tick',label:'There and back',
       value:!!t.f.back},function(v){fpnSet('back',v?1:0);});
-    u.hold=fpnPick(how,'Starts',[['0','When it appears'],['1','On a click']],
+    u.hold=fpnPick(how,'Starts',[['0','When the drawing appears'],['1','On a click']],
       function(v){fpnSet('hold',+v);});
     u.stops=mmdEl('p','scr-note');
     body.appendChild(u.stops);
     var acts=mmdEl('div','scr-acts');
-    u.full=scrBtn('expand','Fill the slide','As large as the slide, behind '
-      +'everything on it',fpnFull);
+    u.full=scrBtn('expand','Fill the slide','Put the drawing behind everything '
+      +'on the slide',fpnFull);
     acts.appendChild(u.full);
-    acts.appendChild(scrBtn('download','Save as GIF','A moving picture for a '
-      +'message, a web page or another program',function(){
+    acts.appendChild(scrBtn('download','Save as GIF','Save a moving picture to use elsewhere',function(){
         var x=fpnSel();
         if(x) flmGifSave(x.a,x.s);}));
     body.appendChild(acts);
@@ -192,15 +189,13 @@
     u.langs.setAttribute('aria-label','Language');
     [['javascript','JavaScript'],['python','Python']].forEach(function(l){
       cfgChip(u.langs,'',l[1],t.f.lang===l[0],l[0]==='python'
-        ?'Python is downloaded the first time it runs (about 7 MB)':'',
+          ?'Downloads Python the first time (about 7 MB)':'',
         function(){fpnLang(l[0]);});});
     bar.appendChild(u.langs);
     bar.appendChild(mmdEl('span','deck-spring'));
-    u.reset=scrBtn('reset','Put its code back','The code this drawing came '
-      +'with, in place of what is here',fpnReset);
+    u.reset=scrBtn('reset','Put the code back','Go back to the original code',fpnReset);
     bar.appendChild(u.reset);
-    u.run=scrBtn('play','Run','Run the code and play the drawing '
-      +'(Shift+Enter while typing in it)',function(){
+    u.run=scrBtn('play','Run','Run the code (Shift+Enter)',function(){
       if(fpnJob){fpnNext=null;fpnJob.run.stop();return;}
       fpnRunCode();});
     u.run.classList.add('scr-run');
@@ -229,7 +224,7 @@
   /* what it can draw with: pressed, one is typed where the caret is */
   function fpnWords(host,lang,ta){
     var d=mmdEl('details','fpn-words'),sm=mmdEl('summary','',
-      'What it can draw with');
+      'What the code can draw with');
     d.appendChild(sm);
     var p=mmdEl('p','cdm-ref');
     p.innerHTML='<code>draw(t, o)</code> draws one moment: <code>t</code> '
@@ -243,7 +238,7 @@
     var g=mmdEl('div','fpn-ref');
     FLM_WORDS.forEach(function(w){
       var c=w[lang==='python'?1:0],b=mmdEl('button','fpn-word',c);
-      b.title='Type this where the caret is';
+      b.title='Put this where you are typing';
       /* the caret stays where it was */
       b.addEventListener('mousedown',function(e){e.preventDefault();});
       b.addEventListener('click',function(){
@@ -422,7 +417,7 @@
     t.f.still=+k.toFixed(4);
     flmDrawStill(t.a,t.s);
     fpnKept(t);
-    toast('Its picture is this moment now');
+    toast('Picture set to this moment');
   }
 
   /* ---- Changed ---- */
@@ -472,7 +467,7 @@
   function fpnFull(){
     var t=fpnSel();
     if(!t) return;
-    if(lockedAll(t.a)||pinned(t.a)){toast('It is locked: unlock it first');
+    if(lockedAll(t.a)||pinned(t.a)){toast('The drawing is locked. Unlock it first');
       return;}
     var s=t.s,a=t.a;
     histSettle();
@@ -607,8 +602,8 @@
       +(o.dur===1?'':'s')+(o.rep===1?', once'
         :o.rep?', '+o.rep+' times':', again and again')+'.');
     row=cfgRow(host,'cfg-acts');
-    b=row.appendChild(mmdEl('button','anim-mini','Play and change it'));
-    b.type='button';b.title='Its sliders, how long it takes and its code';
+    b=row.appendChild(mmdEl('button','anim-mini','Play and change'));
+    b.type='button';b.title='Change this drawing';
     b.addEventListener('click',function(e){
       e.stopPropagation();flmEdit(selAnnot);});
   }

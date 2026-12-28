@@ -38,7 +38,7 @@
     pin.type='button';pin.className='dbtn svr-pin';
     pin.setAttribute('aria-pressed','false');
     pin.innerHTML=bic('pin')+' Keep shown';
-    pin.title='Keep the thumbnails shown. Off, point at the bottom edge to see them';
+    pin.title='Keep the thumbnails on screen';
     el.appendChild(list);el.appendChild(pin);
     var hot=document.createElement('div');
     hot.className='sv-rail-hot';hot.hidden=true;
@@ -105,8 +105,8 @@
   function railPeek(rail,on){
     railPeekSet(rail,on);
     /* the editor's, with the sheet tabs hidden as well: one bottom edge */
-    if(rail===svRail&&deckEl.classList.contains('sheets-auto')
-       &&typeof shtPeek==='function') shtPeek(on,true);
+    if(on&&rail===svRail&&deckEl.classList.contains('sheets-auto'))
+      dockFly('bottom','openpane',false);
   }
   /* the pages, as a row: `items` are {k: the slide, s: it, num: its number
      on screen, run: its run's key, name and colour}. Drawn again only when
@@ -279,8 +279,14 @@
         hid:typeof slideSkipped==='function'&&slideSkipped(k)};
     });
   }
+  /* the Thumbnails panel, up along the bottom: it is that row already */
+  function svFilmFoot(){
+    return dockSide('film')==='bottom'&&dockHas('film')
+      &&!deckEl.classList.contains('strip-off');
+  }
   function svRailOn(){
-    return !!svRail&&svActive()&&scrollAcross()&&scrollRailOn();
+    return !!svRail&&svActive()&&scrollAcross()&&scrollRailOn()
+      &&!svFilmFoot();
   }
   /* svAfterRender's, every render: true when the page wants a new fit */
   function svRailSync(){
@@ -314,7 +320,7 @@
   function railBoot(){
     var wrap=$('#deck-stagewrap');
     if(!wrap) return;
-    svRail=railMake(wrap,$('#deck-sheets'));
+    svRail=railMake(wrap,$('#deck-next'));
     svRail.el.id='sv-rail';svRail.hot.id='sv-rail-hot';
     svRail.pick=function(i){
       var it=svRail.items[i];

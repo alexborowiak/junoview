@@ -8,6 +8,7 @@ table card, keeping ``ref``), and exported by ``pptx.js`` as a real
 
 from __future__ import annotations
 
+from helpers_js import lift_fn
 from junoview import assets
 
 
@@ -29,7 +30,7 @@ def test_the_renderer_dispatches_and_the_panes_can_name_it():
     out = _out()
     assert "drawChart(layer,s,a,i,placeAnnot);" in out
     # named by the gallery's name for its type
-    assert "'Chart \\u2014 '+chartKindName(a).toLowerCase()+', '" in out
+    assert "'Chart: '+chartKindName(a).toLowerCase()+', '" in out
 
 
 def test_a_chart_is_born_from_a_table_and_keeps_its_ref():
@@ -42,7 +43,8 @@ def test_a_chart_is_born_from_a_table_and_keeps_its_ref():
     assert ("if(a.k==='cell'&&a.ref) return "
             "chartFromRows(chartRowsOfCard(a.ref));" in out)
     assert "row('Turn into a chart','',function(){" in out
-    assert "row('Insert a chart','',function(){" in out
+    # and the page's right-click menu adds one where the press was
+    assert "row('Chart','',function(){" in lift_fn(out, "openPageMenu")
 
 
 def test_update_figures_re_reads_the_chart_numbers_too():

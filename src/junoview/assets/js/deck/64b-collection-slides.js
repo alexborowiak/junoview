@@ -40,8 +40,8 @@
         collected cells and its words as notes, in slide order, into a new
         collection, and links the deck to it the same way, so Update works
         from either start. */
-  var CPS_UNDER={slides:'Its own slides, after it',
-    notes:'The speaker notes of its slide',none:'Leave it out'};
+  var CPS_UNDER={slides:'Slides after the cell',
+    notes:'Speaker notes of the cell’s slide',none:'Leave the words out'};
   function cpsHash(str){return partHash(String(str==null?'':str));}
   /* a heading's words as plain text: emphasis and code marks off, but
      the underscore inside a name (z500_anom) is a letter, not a mark */
@@ -587,11 +587,9 @@
   /* ---- the collection's head: Make slides, Open slides ---- */
   function cpsTools(tools,model){
     var name=model.name;
-    tools.appendChild(colBtn(bic('newdeck'),'Make slides','Each '
-      +'box becomes a slide of a new, linked presentation',
+    tools.appendChild(colBtn(bic('newdeck'),'Make slides','Make a presentation, one slide for each box',
       function(){cpsMakeDialog(name);},'cps-make'));
-    tools.appendChild(colBtn(bic('present'),'Open slides','The '
-      +'presentation made from this collection',
+    tools.appendChild(colBtn(bic('present'),'Open slides','Open the presentation made from this',
       function(b){cpsOpenSlides(name,b);},'cps-open'));
     cpsToolsSync(tools,name);
     ctWatch(tools);   /* one row at any width (below) */
@@ -685,7 +683,7 @@
   function ctMore(row){
     var m=row.querySelector(':scope>.ct-more');
     if(!m){
-      m=colBtn(bic('menu'),'More','The doors this row has no room for',
+      m=colBtn(bic('menu'),'More','',
         function(b){ctMenu(row,b);},'ct-more');
       m.setAttribute('aria-haspopup','menu');
       m.hidden=true;
@@ -1145,8 +1143,8 @@
     var said=ok?('Back to the collection “'+c.name+'”')
       :('Its collection “'+c.name+'” is gone');
     if(b.getAttribute('aria-label')!==said) b.setAttribute('aria-label',said);
-    var tip=ok?('Back to the collection “'+c.name+'” (this deck stays '
-      +'open)'):('“'+c.name+'” is gone. Click to unlink these slides');
+    var tip=ok?('Back to the collection “'+c.name+'”')
+      :('“'+c.name+'” is gone. Click to unlink these slides');
     if(b.title!==tip) b.title=tip;
     b.classList.toggle('gone',!ok);
   }
@@ -1178,7 +1176,7 @@
   function cpsMakeDialog(name){
     var model=colModel(name); if(!model) return;
     var items=model.items||[];
-    if(!items.length){colToast('“'+name+'” is empty — collect a cell '
+    if(!items.length){colToast('“'+name+'” is empty. Collect a cell '
       +'or add a note first');return;}
     cpsDlgClose();
     var ov=document.createElement('div');ov.className='col-pick cps-dlg';
@@ -1907,7 +1905,7 @@
           id:typeof cmtId==='function'?cmtId():('c'+Date.now().toString(36)),
           t:Date.now(),
           text:'Its box is no longer in the collection “'+model.name
-            +'” — the slide is yours now.'}]);
+            +'”. The slide is yours now.'}]);
         did.marked++;
       }
       slides.push(s);
@@ -2109,12 +2107,12 @@
   /* the Home tab's Update menu: from the collection too */
   function cpsUpdMenu(menu){
     if(!pres||!pres.col||!pres.col.name||!menu) return;
-    menuHead(menu,'from the collection');
+    menuLine(menu);
     var b=document.createElement('button');
     b.className='dbtn vw-opt';
-    b.innerHTML=bic('newcol')+' '+esc('Update from “'+pres.col.name
-      +'”');
-    b.title='Take the collection’s latest figures, titles and notes';
+    b.innerHTML=bic('newcol')+' '+esc('Update from the collection “'
+      +pres.col.name+'”');
+    b.title='Get the collection’s latest figures and notes';
     b.addEventListener('click',function(){overlayHide(menu);cpsUpdateAsk();});
     menu.appendChild(b);
   }
@@ -2409,7 +2407,7 @@
     var base=pres.name+' — collection',nm=base,k=1;
     while(presFacts(nm)){k++;nm=base+' '+k;}
     function ask(){
-      askText({title:'Make a collection of its figures',
+      askText({title:'Make a collection of the figures',
         what:built.items.length+' box'+(built.items.length===1?'':'es')
           +(typeof isStarboard==='function'&&isStarboard(pres)
             ?', linked to this board.'
@@ -2420,7 +2418,7 @@
         v=String(v==null?'':v).trim();
         if(!v) return;
         if(presFacts(v)){
-          toast('“'+v+'” is taken — pick another name',5000);
+          toast('“'+v+'” is taken. Pick another name',5000);
           return;
         }
         cpsToCollectionAs(v,built);
@@ -2430,7 +2428,7 @@
       askYes({title:'Linked to “'+was+'”',
         what:'Link these slides to a new collection instead? “'+was
           +'” stays as it is.',
-        ok:'Make a new one',cancel:'Keep the link'},function(y){
+        ok:'Make a new collection',cancel:'Keep the link'},function(y){
         if(y===true) ask();});
     else ask();
   }
@@ -2789,7 +2787,7 @@
                  JSON.parse(e.json))
                 &&!cpsDecksOf(n).filter(function(x){
                   return x!==pres.name;}).length){
-        cpsDeleteSay(n,'Undone — “'+n+'” is deleted too');
+        cpsDeleteSay(n,'Undone. “'+n+'” is deleted too');
         deletePresByName(n);
       }
     });
@@ -2831,7 +2829,7 @@
     cpsDeleteSay(made,'');
     deletePresByName(made);
     cpsToolsSyncFor(name);
-    colToast('Undone — “'+made+'” is deleted',[['Make it again',
+    colToast('Undone. “'+made+'” is deleted',[['Make again',
       function(){cpsOpenMade(name,JSON.parse(e.json));}]]);
   }
   /* what the delete's own toast says instead, for an undo that takes a
@@ -2903,8 +2901,10 @@
     if(!n.length) return '';
     cpsChipSync();
     return n.length===1
-      ?(' — “'+n[0]+'” keeps its slides, unlinked')
-      :(' — '+n.length+' presentations keep their slides, unlinked');
+      ?('. “'+n[0]+'” keeps its slides and is no longer linked to a '
+        +'collection')
+      :('. '+n.length+' presentations keep their slides and are no longer '
+        +'linked to a collection');
   }
   /* ---- the doors ------------------------------------------------------ */
   function cpsBoot(){

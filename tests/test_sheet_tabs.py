@@ -1,12 +1,12 @@
 """Sheet tabs along the bottom of the editor.
 
 Each presentation of a talk is a tab, like sheets in a spreadsheet. The bar
-is always shown but can auto-hide. A copy of a talk can be made with every
-part unlinked ("deep copy").
+stands under the slide, or down a panel at a side, and can auto-hide
+(05b-docks.js). A copy of a talk can be made with every part unlinked
+("deep copy").
 
-shtTabs (the runs as tabs), shtCfg (the setting, read safely) and
-partsUnlinkedCopy (against a stub talk) run under the JS engine; the wiring
-is pinned as text.
+shtTabs (the runs as tabs) and partsUnlinkedCopy (against a stub talk) run
+under the JS engine; the wiring is pinned as text.
 """
 
 from __future__ import annotations
@@ -61,14 +61,70 @@ def test_a_deck_with_no_sections_is_one_tab():
 
 @needs_js
 def test_the_setting_reads_safely():
-    def cfg(stored):
-        return _run(("shtCfg",), "var SHT_KEY='k';var lsGet=function(){"
-                    "return " + json.dumps(stored) + ";};\n"
-                    "console.log(JSON.stringify(shtCfg()));\n")
-    assert cfg(None) == {"auto": False}
-    assert cfg("{bad") == {"auto": False}
-    assert cfg(json.dumps({"auto": True})) == {"auto": True}
-    assert cfg(json.dumps({"auto": "yes"})) == {"auto": False}
+    """A stored record of the panels that is half there, or nonsense, reads
+    as a whole one: every panel on a side that can take it."""
+    head = _deck()
+    a = head.index("  var DOCK_PANELS={")
+    b = head.index("  var dockSt=null;", a)
+    src = head[a:b]
+
+    def norm(stored):
+        from test_collections import _node
+        return _node(src + "\nconsole.log(JSON.stringify(dockNorm("
+                     + json.dumps(stored) + ")));")
+    plain = norm(None)
+    assert plain["side"]["openpane"] == "bottom"
+    assert plain["side"]["film"] == "left" and plain["open"]["left"] == "film"
+    assert plain["auto"] == {"left": False, "right": False, "bottom": False}
+    assert norm("bad") == plain and norm([]) == plain
+    got = norm({"side": {"film": "bottom", "selpane": "bottom",
+                         "jnpane": "right"},
+                "auto": {"bottom": True}, "open": {"right": "jnpane"},
+                "w": {"left": 5000, "right": 300}})
+    # Layers cannot go along the bottom; what a side shows is on that side
+    assert got["side"]["selpane"] == "right"
+    assert got["side"]["film"] == "bottom" and got["open"]["left"] == ""
+    assert got["open"]["right"] == "jnpane" and got["auto"]["bottom"] is True
+    assert got["w"] == {"left": 0, "right": 300}
+    # every panel has a place in the order, whatever was stored
+    assert sorted(got["order"]) == sorted(got["side"])
+
+
+@needs_js
+def test_settings_from_before_the_panels_had_one_record_are_kept():
+    """Where the panes stood was kept a key at a time. They are read into
+    the one record, so nobody's panels move or come back."""
+    from test_collections import _node
+
+    head = _deck()
+    a = head.index("  var DOCK_PANELS={")
+    b = head.index("  var dockSt=null;", a)
+
+    def read(keys):
+        return _node(head[a:b] + "\nvar K=" + json.dumps(keys)
+                     + ";console.log(JSON.stringify(dockNorm(dockFromKeys("
+                       "function(k){return K[k]||null;},'s'))));")
+    plain = read({})
+    assert plain["side"]["selpane"] == "right"
+    assert plain["off"]["citepane"] and not plain["off"]["selpane"]
+    got = read({"jv-pane-sides": json.dumps({"selpane": "left"}),
+                "jv-pane-hidden": json.dumps({"animpane": 1}),
+                "jv-pane-auto": json.dumps({"notespane": 1}),
+                "jv-refs-pane-tab": "1", "junoview:files-side": "right",
+                "jv-deck-filmw:s": "300",
+                "junoview:sheets": json.dumps({"auto": True})})
+    assert got["side"]["selpane"] == "left"
+    assert got["side"]["filespane"] == "right"
+    assert got["off"]["animpane"] and not got["off"]["citepane"]
+    assert got["auto"] == {"left": False, "right": True, "bottom": True}
+    assert got["w"]["left"] == 300
+    # the thumbnails were at the right, with the open files' bar put away
+    got = read({"jv-film-side": "right",
+                "junoview:presentations": json.dumps({"bottom": False})})
+    assert got["side"]["film"] == "right" and got["open"]["right"] == "film"
+    assert got["shut"]["openpane"]
+    # nonsense in a key is nothing at all
+    assert read({"jv-pane-sides": "{bad", "junoview:sheets": "7"}) == plain
 
 
 _STUB = """
@@ -131,15 +187,17 @@ def test_a_talk_with_no_parts_is_told_so():
 def test_the_bar_sits_under_the_slide_with_words_and_icons():
     html = assets.load("html/deck.html")
     wrap = html[html.index('class="deck-stagewrap"'):]
-    assert wrap.index('id="deck-stage"') < wrap.index('id="deck-sheets"') \
-        < wrap.index('id="sht-hot"')
+    assert wrap.index('id="deck-stage"') < wrap.index('id="deck-sheets"')
     bar = html[html.index('id="deck-sheets"'):]
-    bar = bar[:bar.index("</div>\n      <div class=\"sht-hot\"")]
+    bar = bar[:bar.index("\n  </div>")]
     assert 'role="tablist"' in bar and 'id="sht-tabs"' in bar
     # words plus icons, never icon-only
     assert '<i data-ic="plus"></i> Add</button>' in bar
     assert 'class="sht-zoom" id="sht-zoom"' in bar
     assert 'id="sht-cfg"' not in bar
+    # hiding the bar is on the bar, as it is on a panel's head
+    assert 'data-dock-auto="openpane"' in bar
+    assert 'data-dock-shut="openpane"' in bar
     # the copy has a File row too
     assert 'id="mi-unlinked"' in html
 
@@ -151,7 +209,7 @@ def test_the_part_and_its_boot():
     assert boot.index("projectListBoot();") < boot.index("shtBoot();")
     sb = lift_fn(_deck(), "shtBoot")
     for bit in ("#sht-tabs", "#sht-add", "#deck-sheets",
-                "#sht-hot", "menuAction('#mi-unlinked',partsUnlinkedCopy)",
+                "menuAction('#mi-unlinked',partsUnlinkedCopy)",
                 "renameSection(b.dataset.id)",
                 # the pointer's drag and the keyboard, not the browser's
                 # own drag and drop
@@ -249,7 +307,7 @@ def test_the_keyboard_on_a_tab():
     assert "if(k!=='on') o[k]=t[k];" in sr
     assert "back.focus({preventScroll:true})" in sr
     # a drag holds an auto-hidden bar up, and Escape calls one off
-    assert "!!shtDrag" in lift_fn(_deck(), "shtPeek")
+    assert "!!e.buttons" in lift_fn(_deck(), "dockBusy")
     dk = lift_fn(_deck(), "shtDragKey")
     assert "e.key!=='Escape'" in dk and "shtSwallowClick()" in dk
 
@@ -272,8 +330,12 @@ def test_a_projects_open_files_show_whole_too():
     """Every bar is fitted, including a project's, so the file on screen
     always has a tab; the wheel moves which tabs show."""
     fit = lift_fn(_deck(), "shtFit")
-    # (a bar that is not laid out has no room to fit to, and keeps its fit)
-    assert "return;" not in fit.split("host.scrollLeft=0;")[0].replace(
+    # (a bar that is not laid out has no room to fit to, and keeps its fit;
+    # a list down a side panel scrolls instead)
+    before = fit.split("host.scrollLeft=0;")[0]
+    side = before.index("if(shtSide()){")
+    before = before[:side] + before[before.index("\n    }\n", side):]
+    assert "return;" not in before.replace(
         "if(!host||shtFitting) return;", "").replace(
         "if(!host.getClientRects().length) return;", "")
     sb = lift_fn(_deck(), "shtBoot")
@@ -306,12 +368,13 @@ def test_the_page_is_fitted_again_when_the_bar_comes_or_goes():
     takes 30px off the stage. A strip build that leaves it as it was does
     not."""
     got = _run(["shtShow", "shtRender"], """
-var bar={hidden:false},zooms=0,OFF=true;
+var bar={hidden:false},zooms=0,OFF=true,on=true;
 function $(s){return s==='#deck-sheets'?bar:{};}
 function shtOff(){return OFF;}
+function shtSide(){return false;}
 function applyZoom(){zooms++;}
-var deckEl={classList:{toggle:function(){},
-  contains:function(){return false;}}};
+var deckEl={classList:{toggle:function(c,v){if(c==='sheets-on') on=!!v;},
+  contains:function(c){return c==='sheets-on'&&on;}}};
 shtRender();var first=zooms;shtRender();var again=zooms;
 console.log(JSON.stringify({first:first,again:again,hidden:bar.hidden}));""")
     assert got == {"first": 1, "again": 1, "hidden": True}
@@ -327,6 +390,7 @@ def test_whether_the_bar_is_up_is_settled_on_its_own():
 var bar={hidden:true},zooms=0,OFF=false,on=null;
 function $(s){return s==='#deck-sheets'?bar:null;}
 function shtOff(){return OFF;}
+function shtSide(){return false;}
 function applyZoom(){zooms++;}
 var deckEl={classList:{toggle:function(c,v){if(c==='sheets-on') on=v;},
   contains:function(c){return c==='sheets-on'&&!!on;}}};
@@ -356,15 +420,14 @@ def test_a_tabs_verbs_are_the_parts_and_the_sections_own():
                  ".disabled=at<=0;", "if(all.length>1) moves();"):
         assert verb in menu, verb
     add = lift_fn(_deck(), "shtAddMenu")
-    # tiles for New presentation, Logbook and Starboard, each a file in a
-    # folder with the file on screen; and not the words of the row they
-    # replace
+    # one short list: the kinds of new file under New, and Open a file,
+    # which has no heading to itself
     for tid, words in (("sht-new-pres", "'Presentation'"),
                        ("sht-new-log", "'Logbook'"),
                        ("sht-new-star", "'Starboard'"),
-                       ("sht-open", "'Open'")):
+                       ("sht-new-notes", "'Notes'")):
         assert f"['{tid}'," in add and words in add, tid
-    assert "group('New',[" in add and "group('Open',[" in add
+    assert add.count("menuHead(") == 2 and "menuHead(m,'New');" in add
     assert "folderEnsure(function(f){binderAddDialog(f,'open');});" in add
     assert "beside it" not in add and "Link a presentation in" not in add
     # Settings is not on the bar; it remains the Combine tab's dialog, and
@@ -374,20 +437,25 @@ def test_a_tabs_verbs_are_the_parts_and_the_sections_own():
     assert "#sht-cfg" not in boot
     pz = lift_fn(_deck(), "pzBoot")
     assert "on('pz-settings',pzSettings);" in pz
-    assert "tick('pz-autohide',function(v){shtCfgSet({auto:v});" in pz
+    # the bar has its own Auto-hide, so that dialog has no tick for one
+    assert "pz-autohide" not in _deck()
+    assert "tick('pz-show-bottom',function(v){dockToggle('openpane',v);" in pz
     assert "menuAction('#mi-unlinked',partsUnlinkedCopy);" in boot
 
 
 def test_auto_hide_holds_for_the_keyboard_not_a_click():
-    peek = lift_fn(_deck(), "shtPeek")
-    assert "bar.querySelector(':focus-visible')" in peek
-    assert "document.activeElement" not in peek
-    assert "overlayStack.some(" in peek
-    boot = lift_fn(_deck(), "shtBoot")
-    # the bar can slide up under a still pointer: leaving the hot strip
-    # arms the hide as leaving the bar does
-    assert "hot.addEventListener('mouseleave',function(){shtPeek(false);});" \
-        in boot
+    """A side that hides by itself stays out while something in it is typed
+    in or gone along by the keyboard, or has a menu of its own up. A click
+    leaves the focus behind too, so it is :focus-visible that is asked."""
+    busy = lift_fn(_deck(), "dockBusy")
+    assert ":focus-visible" in busy and "overlayStack.length>0" in busy
+    mouse = lift_fn(_deck(), "dockMouse")
+    # the pointer back inside, or the side busy: the hide is called off
+    assert ("if(dockInside(side,e.target)||dockBusy(side,e)){\n"
+            "        clearTimeout(dockGoT[side]);dockGoT[side]=0;return;}"
+            ) in mouse
+    # the bar's own menus keep it up as well
+    assert "'.pj-menu,.pj-pv'" in lift_fn(_deck(), "dockInside")
 
 
 def test_the_bars_css():
@@ -396,8 +464,7 @@ def test_the_bars_css():
     # hiding the ribbon leaves the bottom tabs up
     assert ".deck.rbn-fold .deck-sheets" not in css
     assert ".deck.editing.rbn-fold.sheets-on" not in css
-    assert ".deck.editing.sheets-on:not(.sheets-auto) .selpane{" in css
-    auto = re.search(r"\.deck\.editing\.sheets-auto \.deck-sheets\{([^}]*)\}",
+    auto = re.search(r"\n\.deck\.editing\.sheets-auto \.deck-sheets\{([^}]*)\}",
                      css).group(1)
     assert "transform:translateY(100%)" in auto
     assert ".deck.editing.sheets-auto.sheets-peek .deck-sheets{" \
@@ -406,7 +473,7 @@ def test_the_bars_css():
     assert re.search(r"\.sht-menu\{display:block;", css)
     # a tab keeps its whole name (squeezed, "Topic 2:..." loses what tells
     # them apart); a ring the clipping row cannot cut off; a hidden "more"
-    tab = re.search(r"\.sht-tab\{([^}]*)\}", css).group(1)
+    tab = re.search(r"(?m)^\.sht-tab\{([^}]*)\}", css).group(1)
     assert "flex:none" in tab and "max-width:220px" in tab
     assert ".sht-nm{min-width:0;" in css
     assert ".sht-tab:focus-visible{outline:2px solid var(--focus);" \

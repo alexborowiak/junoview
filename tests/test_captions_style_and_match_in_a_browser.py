@@ -340,7 +340,7 @@ def test_match_next_object_takes_the_look_and_never_the_place(pg):
     assert _shown(pg, "match-dock")
     said = pg.inner_text("#match-dock")
     assert ("Click the object that should take the look of "
-            "“Text — Figure 1. First”") in said, said
+            "“Text: Figure 1. First”") in said, said
     assert "What is matched: Text style, Fill and border" in said
     _click(pg, 5)
     seen = _item(pg, 5)
@@ -377,10 +377,10 @@ def test_paint_style_is_a_brush_then_target_gesture(pg):
     assert pg.inner_text("#hm-copylook").strip() == "Paint style"
     said = ("(b=>b.title||b.getAttribute('data-tip')||'')"
             "(document.getElementById('hm-copylook'))")
-    assert pg.evaluate(said).startswith("Copy one object’s look to another")
+    assert pg.evaluate(said) == "Copy this object’s look to another"
     pg.click("#hm-copylook")
     assert pg.get_attribute("#hm-copylook", "aria-pressed") == "true"
-    assert "Click the object to restyle" in pg.evaluate(said)
+    assert "Click the object to change" in pg.evaluate(said)
     before = _item(pg, 5)
     _click(pg, 5)
     after = _item(pg, 5)
@@ -405,10 +405,17 @@ def test_match_waits_across_a_slide_change(pg):
     assert pg.get_attribute("#fmt-match", "aria-pressed") == "false"
 
 
-def test_link_is_there_for_one_object_with_its_lines_in_the_caret(pg):
+def test_link_is_there_for_one_object_and_its_lines_once_linked(pg):
     _click(pg, 6)
     _tab(pg, "object")
+    # nothing in the file is linked, so there are no link lines to show
     assert _shown(pg, "fmt-cmp-link")
+    assert not _shown(pg, "fmt-cmp-link-caret")
+    _click(pg, 3, shift=True)
+    pg.click("#fmt-cmp-link")
+    pg.wait_for_timeout(300)
+    pg.click("#cmp-link-menu .cmp-go")
+    pg.wait_for_timeout(400)
     pg.click("#fmt-cmp-link-caret")
     pg.wait_for_timeout(300)
     assert _shown(pg, "fmt-lnk-lines") and _shown(pg, "fmt-lnk-snip")
@@ -451,22 +458,26 @@ def test_the_mini_toolbar_has_named_rows_and_a_size(pg):
         "const s=getSelection();s.removeAllRanges();s.addRange(r);})()")
     pg.wait_for_timeout(400)
     assert _shown(pg, "mini-tb")
-    # the letters and size; Typeface; the three colours stacked, a row
-    # each (a logbook adds Paragraph; the word styles are on the ribbon)
-    assert pg.evaluate("[...document.querySelectorAll('#mini-tb .mini-row')]"
-                       ".filter(r=>!r.hidden).length") == 5
-    assert pg.evaluate("[...document.querySelectorAll('#mini-tb .mini-row')]"
-                       ".filter(r=>!r.hidden).flatMap(r=>[...r.querySelectorAll("
-                       "'.mini-lab')]).map(l=>l.textContent)") \
-        == ["Typeface", "Text colour", "Highlight", "Box colour"]
-    # every row ends at the bar's right edge: no ragged gap
-    ends = pg.evaluate("""(()=>{const m=document.getElementById('mini-tb')
-      .getBoundingClientRect();return [...document.querySelectorAll(
-      '#mini-tb .mini-row')].filter(r=>!r.hidden).map(r=>{const k=[
-      ...r.querySelectorAll('button,select,input,.mini-sw')].filter(
-      e=>e.offsetWidth);return Math.round(m.right-Math.max(...k.map(
-      e=>e.getBoundingClientRect().right)));});})()""")
-    assert max(ends) - min(ends) <= 2, ends
+    # the font and size, the letters, the paragraph, then the three
+    # colours, a row each (a logbook adds its paragraph styles; the word
+    # styles are on the ribbon)
+    rows = pg.evaluate("""()=>{const m=document.getElementById('mini-tb'),
+      box=m.getBoundingClientRect();
+      return [...m.querySelectorAll('.mini-row')].filter(r=>!r.hidden).map(
+        r=>{const k=[...r.children].filter(e=>e.offsetWidth).map(
+          e=>e.getBoundingClientRect());return {
+          lab:(r.querySelector('.mini-lab')||{}).textContent||'',
+          left:Math.round(k[0].left-box.left),
+          right:Math.round(box.right-k[k.length-1].right),
+          line:Math.max(...k.map(b=>b.top+b.height/2))
+            -Math.min(...k.map(b=>b.top+b.height/2))};});}""")
+    assert [r["lab"] for r in rows] \
+        == ["", "", "", "Text colour", "Highlight", "Box colour"], rows
+    # the bar is as wide as its widest row, each row starts at its left
+    # edge and is one line
+    assert min(r["right"] for r in rows) <= 10, rows
+    assert len({r["left"] for r in rows}) == 1, rows
+    assert max(r["line"] for r in rows) < 2, rows
     before = float(pg.input_value("#mini-tb .mini-szin"))
     pg.click("#mini-tb .mini-szb:last-of-type")
     pg.wait_for_timeout(400)

@@ -33,6 +33,7 @@ from decks_browser_helpers import (
     launch,
     library_file,
     peek_files,
+    project_files,
     serve,
 )
 from junoview.web import build_web
@@ -118,13 +119,6 @@ def _binders(pg):
       return t&&JSON.parse(t).kind==="binder";}).map(n=>n.name)""")
 
 
-def _tabs(pg):
-    """the project's files, listed beside the editor by name; the bar under
-    the slide is the file's own parts"""
-    return pg.evaluate("""()=>[...document.querySelectorAll(
-      '#pjt-list .pjt-deck .nm')].map(t=>t.textContent.trim())""")
-
-
 def _top(pg):
     """the project's open files: its tabs along the top"""
     return pg.evaluate("""()=>[...document.querySelectorAll(
@@ -170,7 +164,7 @@ def test_post_doc_opens_as_its_binder_a_row_each(page):
     assert _binders(pg) == ["post-doc folder"]
     want = ["era5-verification", "mean and var", "post-doc", "sea-ice",
             "work-and-future-organisation"]
-    assert _tabs(pg) == want, _tabs(pg)
+    assert project_files(pg) == want
     b = _rec(pg, "post-doc folder")
     assert "post-doc" in b["gone"] and "post-doc folder - post-doc" in b["gone"]
     # the binder's page: up already (the binder opened on it), else
@@ -309,7 +303,7 @@ def test_post_doc_opens_as_its_binder_a_row_each(page):
     answer_name(pg)
     time.sleep(1.2)
     assert _binders(pg) == ["post-doc folder"]
-    assert "Logbook" in _tabs(pg), _tabs(pg)
+    assert "Logbook" in project_files(pg)
     assert _strip(pg)[0] != "File control"   # the page went: a logbook's
     # the save menu is the binder's
     click(pg, "#dc-target")
@@ -340,7 +334,7 @@ def test_post_doc_opens_as_its_binder_a_row_each(page):
     time.sleep(2.5)
     pg.evaluate("SemApp.deckChoose('post-doc')")
     time.sleep(1.2)
-    assert _tabs(pg) == [want[0], "Logbook", want[1], want[4]], _tabs(pg)
+    assert project_files(pg) == [want[0], "Logbook", want[1], want[4]]
 
 
 def test_the_editor_boots_with_a_default_folder(page):

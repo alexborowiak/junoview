@@ -414,11 +414,8 @@ def test_file_size_names_the_file_and_says_where_save_writes_none(pg):
     assert said[0]["why"] == (
         "This presentation is kept in the project file, "
         "junoview_project.json. Save writes the project file, not "
-        "measured here. The figures are for File › Download a copy.")
-    assert said[2] == {
-        "head": "Every file saved from this browser",
-        "why": "These settings are kept in this browser, for every file "
-               "Junoview writes from it, not for this file alone."}
+        "measured here.")
+    assert said[2] == {"head": "Every file saved from this browser", "why": ""}
     # ...and they are: the copy's bytes
     assert m["whole"] == pg.evaluate(
         "new Blob([window.SemDeckFileHtml()]).size")
@@ -432,10 +429,7 @@ def test_file_size_names_the_file_and_says_where_save_writes_none(pg):
     said = _said(pg)
     assert said[0] == {"head": "my talk.junoview.html, if saved now", "why": ""}
     assert said[2]["why"] == (
-        "These settings are kept in this browser, for every file "
-        "Junoview writes from it, not for this file alone. "
-        "The next save writes my talk.junoview.html with these "
-        "settings.")
+        "The next save writes my talk.junoview.html with these settings.")
     # Done and a click on the shade hand the focus back the same way
     pg.click("#fsz-done")
     assert _closed(pg) == "dc-file"
@@ -553,12 +547,10 @@ def test_in_a_project_file_size_names_the_projects_file_of_the_presentation(
     _open_file_size(pg)
     said = _said(pg)
     assert said[0]["head"] == ("Alpha.junoview.html, if downloaded now")
-    assert said[0]["why"].startswith(
-        "This presentation is kept in this browser only, in the project "
-        "“Proj”. Save writes no file of this presentation.")
-    assert said[2]["why"] == (
-        "These settings are kept in this browser, for every file "
-        "Junoview writes from it, not for this file alone.")
+    assert said[0]["why"] == (
+        "This presentation is kept in this browser only. "
+        "Save writes no separate file.")
+    assert said[2]["why"] == ""
     pg.keyboard.press("Escape")
     _closed(pg)
     # saved as a folder on this computer: a file for each presentation
@@ -586,13 +578,8 @@ def test_in_a_project_file_size_names_the_projects_file_of_the_presentation(
 #: what File size says of a project kept as a folder on this computer:
 #: while the folder is written as the settings are, and once a setting
 #: has changed since the folder was last written
-EACH = ("These settings are kept in this browser, for every file "
-        "Junoview writes from it, not for this file alone. "
-        "Each file in “Proj” uses these settings when saved.")
-EVERY = ("These settings are kept in this browser, for every file "
-         "Junoview writes from it, not for this file alone. "
-         "A setting has changed: the next save rewrites every "
-         "file in “Proj”.")
+EACH = "Each file in “Proj” uses these settings when saved."
+EVERY = "The next save rewrites every file in “Proj”."
 FILES = ["Proj.junoview/Alpha.junoview.html",
          "Proj.junoview/Beta.junoview.html",
          "Proj.junoview/group.junoview.html"]

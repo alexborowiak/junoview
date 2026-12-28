@@ -487,7 +487,7 @@ def test_the_sections_are_the_cells_own_in_reading_order():
         {"sid": "nb§s1", "title": "Data, nb"},
         {"sid": "nb§s2", "title": "Maps, nb"},
         {"sid": "nb§s9", "title": "Old one, nb"},
-        {"sid": "other§", "title": "All of it, other"},
+        {"sid": "other§", "title": "Everything, other"},
         {"sid": "col", "title": "Your notes"}]
     assert out["ids"] == ["nb§s1", "col", "nb§s2", "col",
                           "nb§s9", "other§"]

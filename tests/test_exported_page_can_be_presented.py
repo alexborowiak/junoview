@@ -19,7 +19,7 @@ def test_the_export_asks_for_the_frames_and_carries_the_player():
     assert "var pics=htmlPicTable(root);" in exp
     assert "+HTML_PLAYER_CSS" in exp
     assert "+String(htmlPlayer)+')(window,'" in exp
-    assert "press Present (or F5) to give" in exp
+    assert "toast('HTML saved'" in exp
     # the PDF and print keep the stacked pages alone
     assert js.count("buildPrintRoot({frames:1})") == 1
     root = lift_fn(js, "buildPrintRoot")

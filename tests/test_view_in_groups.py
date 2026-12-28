@@ -103,7 +103,7 @@ def test_the_options_are_this_browsers_and_the_range_this_sessions():
                   "'Slides'", "'The section'"):
         assert words in build, words
     assert "if(secs.length){" in build
-    for words in ("'Which slides'", "'What on them'", "'Show as'",
+    for words in ("'Which slides'", "'What to show'", "'Show as'",
                   "'Outlines'", "'Faint copies'"):
         assert words in build, words
     # changes come by change and input, never keydown (an overlay's capture
@@ -155,7 +155,7 @@ def test_pressed_shows_in_light_too():
 
 def test_strip_section_names_as_typed():
     css = assets.deck_css()
-    rule = css[css.index(".film-sec-t{"):]
+    rule = css[css.index("\n.film-sec-t{"):]
     rule = rule[:rule.index("}")]
     assert "font-family:var(--sans)" in rule
     assert "uppercase" not in rule and "letter-spacing:0" in rule

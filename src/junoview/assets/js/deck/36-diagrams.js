@@ -19,9 +19,9 @@
   var DIAG_KINDS=[
     ['process','Process','Steps in order, left to right'],
     ['cycle','Cycle','Steps that come round again'],
-    ['list','List','Points one under another; indent for sub-points'],
-    ['hierarchy','Hierarchy','What sits under what; indent a line to '
-      +'put it under the one above']];
+    ['list','List','Points one under another'],
+    ['hierarchy','Hierarchy','What sits under what. Indent a line to put it '
+      +'under the line above']];
   var DIAG_SAMPLE={
     process:'Plan\nBuild\nTest\nShip',
     cycle:'Observe\nHypothesise\nTest\nRefine',
@@ -276,7 +276,7 @@
     var nt=$('#dgm-count');
     if(nt) nt.textContent=items.length?(Math.min(items.length,max)
       +' box'+(Math.min(items.length,max)===1?'':'es')
-      +(items.length>max?' — the first '+max+' of '+items.length:''))
+      +(items.length>max?', the first '+max+' of '+items.length:''))
       :'Type one step to a line';
     if(go) go.disabled=!items.length;
     $$('#dgm-kinds .dgm-kind').forEach(function(b){
@@ -340,7 +340,7 @@
       /* the fifth kind is typed as Mermaid text, in a window of its own */
       var mb=document.createElement('button');
       mb.type='button';mb.className='dgm-kind dgm-mmd';
-      mb.title='Flowcharts, Gantt charts, mind maps and more, from Mermaid text';
+      mb.title='Draw a diagram from Mermaid text';
       mb.innerHTML=mmdMini()+'<span class="dgm-kn">Mermaid text</span>';
       mb.addEventListener('click',function(){diagClose();mmdOpen({});});
       box.appendChild(mb);

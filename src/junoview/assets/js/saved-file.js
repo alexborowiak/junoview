@@ -139,7 +139,7 @@
   /* An older Junoview is not handed a file in the newer form. A file that
      writes each picture once (form 2, the block #junoview-data-2) is
      refused by an older Junoview, which would answer "no" with a toast in
-     its own tab, and this page would say Junoview "was told no". A
+     its own tab, and this page would say the answer was no. A
      Junoview that reads the form says so when it says it is ready
      (`reads`). One that does not is sent nothing, and this page says why
      and what to do. */
@@ -162,14 +162,14 @@
       win.postMessage({junoview:'deck',text:data.textContent,
         file:ownName(),path:String(location.href||'')},
         originOf(targets[at]));
-      say('Junoview is open in the next tab — it asks there before it '
+      say('Junoview is open in the next tab. It asks there before it '
         +'opens “'+(cfg.name||'this presentation')+'”.');
     } else if(d.junoview==='opened'){
       say('Opened in Junoview. This tab has done its job.','ok');
       show(shut,true);
     } else if(d.junoview==='declined'){
-      say('Not opened — Junoview was told no. Press Open in Junoview '
-        +'to ask again.');
+      say('Not opened, because the answer in Junoview was no. Press Open in '
+        +'Junoview to ask again.');
     }
   });
 

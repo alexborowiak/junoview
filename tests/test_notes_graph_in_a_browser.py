@@ -219,7 +219,7 @@ def test_the_graph_is_narrowed_and_widened(pg):
     time.sleep(.6)
     g = _graph(pg)
     assert g["nodes"] == N + 1 and g["edges"] == 11
-    # the keys: the arrows go from dot to dot, Enter opens one
+    # the keys: the arrows go from dot to dot, Enter opens a note
     pg.evaluate("document.querySelector('.jn-graph-cv').focus()")
     pg.keyboard.press("ArrowRight")
     pg.keyboard.press("ArrowRight")

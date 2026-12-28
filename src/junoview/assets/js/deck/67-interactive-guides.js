@@ -400,14 +400,14 @@
       /* an empty slide has nothing on it to click: it is added to */
       {say:'This is the slide',sub:function(){
          var s=pres&&pres.slides[cur];
-         return (s&&(s.annots||[]).length)?'Click anything on it to change it'
-           :'Double-click it to add something';},
+         return (s&&(s.annots||[]).length)?'Click anything on the slide to change it'
+           :'Double-click the slide to add something';},
        at:'#deck-stage .slide',side:'right',next:1},
-      {say:'Your slides',sub:'Drag one to move it',at:'#film-list',
+      {say:'Your slides',sub:'Drag a slide to move it',at:'#film-list',
        side:'right',next:1},
       {say:'Every tool is on these tabs',at:gdTabRow,next:1},
       {say:'Search finds any tool',sub:'Alt+Q',at:'#rbn-search',next:1},
-      {say:'It saves as you work',at:'#dc-save',next:1},
+      {say:'Junoview saves as you work',at:'#dc-save',next:1},
       {say:'Present from here',at:'#dc-play',next:1}]},
     {id:'styles',kind:'pres',name:'Style system',
      end:'Every heading matches now',
@@ -487,7 +487,7 @@
      },
      steps:gdLinkSteps('Big picture','Small picture','picture',
        ['Width','Height'],1).concat([
-      {say:'Drag a corner of this picture',sub:'The other one follows',
+      {say:'Drag a corner of this picture',sub:'The other picture follows',
        at:function(){return gdObjEl('Big picture');},
        needs:function(){return gdLinked('Big picture','Small picture');},
        enter:function(m){
@@ -531,17 +531,17 @@
        done:function(){return gdOnTab('view')||gdShown('#selpane');}},
       {say:'Click Layers',at:'#objects-btn',
        done:function(){return gdShown('#selpane');}},
-      {say:'Hide Front',sub:'Click its eye',side:'left',clear:'#selpane',
+      {say:'Hide Front',sub:'Click the eye',side:'left',clear:'#selpane',
        at:function(){return gdLayerRow('Front','eye');},
        needs:function(){return gdShown('#selpane');},
        done:function(){var o=gdObj('Front');return !!(o&&o.a.hide);}},
-      {say:'Lock Middle',sub:'Click its lock',side:'left',clear:'#selpane',
+      {say:'Lock Middle',sub:'Click the lock',side:'left',clear:'#selpane',
        at:function(){return gdLayerRow('Middle','lock');},
        needs:function(){return gdShown('#selpane');},
        done:function(){
          var o=gdObj('Middle');return !!(o&&lockMode(o.a));}}]},
     {id:'clone',kind:'pres',name:'Clones',
-     end:'Change one and every clone follows',
+     end:'Change one clone and every clone follows',
      /* the box sits left of the middle: its clone has room beside it */
      practice:function(){
        return [gdTitle('One box, used again'),
@@ -554,7 +554,7 @@
       /* then one is changed, to see the other follow. A set that keeps
          one spot puts its clones on the other slides: nothing here to
          move, and these two steps are passed over. */
-      {say:'Drag the clone off the first one',opt:1,
+      {say:'Drag the clone off the first box',opt:1,
        at:function(){return gdCloneEl('Logo');},
        needs:function(){var o=gdObj('Logo');return !!(o&&o.a.cmp);},
        done:function(){
@@ -565,7 +565,7 @@
          var o=gdObj('Logo'),d=o&&o.a.cmp&&typeof cmpStore==='function'
            &&cmpStore()[o.a.cmp];
          return d&&typeof cmpLinks==='function'&&cmpLinks(d).size
-           ?'The first one follows':'';},
+           ?'The first box follows':'';},
        at:function(){return gdCloneEl('Logo');},
        needs:function(){var o=gdObj('Logo');return !!(o&&o.a.cmp);},
        enter:function(m){
@@ -576,7 +576,7 @@
          var c=gdCloneOf('Logo');
          return !c||(Math.abs(c.a.w-m.w)>0.5&&!gdRun.down);}}])},
     {id:'anim',kind:'pres',name:'Animation',
-     end:'It arrives on a click now',
+     end:'The box arrives on a click now',
      practice:function(){
        return [gdTitle('Something that arrives'),
          gdTile(30,36,40,26,'Arrives on a click','Box','#7a5c9e')];
@@ -616,7 +616,7 @@
        done:function(){return gdOnTab('home');}},
       {say:'Click New version',at:'#hm-version',click:1,
        needs:function(){return gdOnTab('home');}},
-      {say:'Change this one',sub:'The first stays as it was',
+      {say:'Change this version',sub:'The first version stays as it was',
        at:'#deck-stage .slide',side:'right',next:1}]},
     {id:'history',kind:'pres',name:'History',
      end:'Every version, kept as you work',
@@ -632,7 +632,7 @@
       {say:function(){return $('#dh-list .dh-snap')?'Each row is a version'
          :'Versions show here';},
        sub:function(){return $('#dh-list .dh-snap')
-         ?'Click one to see what changed':'';},
+         ?'Click a version to see what changed':'';},
        at:'#dh-list',side:'below',next:1,
        needs:function(){return !!$('#deck-history');},
        done:function(m){
@@ -652,12 +652,12 @@
      steps:[
       {say:'This is the page',sub:'Click anywhere and type',
        at:'#deck-stage',side:'right',next:1},
-      {say:'Every page',sub:'Click one to go to it',at:'#film-list',
+      {say:'Every page',sub:'Click a page to go there',at:'#film-list',
        side:'right',next:1},
       {say:'Every tool is on these tabs',at:gdTabRow,next:1},
       {say:'The words so far',at:'#sht-words',side:'above',next:1},
       {say:'Search finds any tool',sub:'Alt+Q',at:'#rbn-search',next:1},
-      {say:'It saves as you work',at:'#dc-save',next:1}]},
+      {say:'Junoview saves as you work',at:'#dc-save',next:1}]},
     {id:'proof',kind:'log',name:'Proofread',
      end:'Each line is one thing to look at',
      steps:[
@@ -684,14 +684,14 @@
       {say:'Click Track changes',at:'#lb-track',
        needs:function(){return gdOnTab('lbreview')||lbTrackOn();},
        done:function(){return lbTrackOn();}},
-      {say:'Type a few words in the text',sub:'They are marked as new',
+      {say:'Type a few words in the text',sub:'Your words are marked as new',
        at:'#deck-stage',side:'right',next:1,
        needs:function(){return lbTrackOn();}},
       {say:'Click Accept all',at:'#lb-accall',click:1}]},
     {id:'contents',kind:'log',name:'Contents',own:1,
      end:'Press Contents again for new headings',
      steps:[
-      {say:'Click in the text where it goes',at:'#deck-stage',
+      {say:'Click where the contents list goes',at:'#deck-stage',
        side:'right',next:1},
       {say:'Click References',opt:1,at:'#rbn-tab-lbrefs',
        done:function(){return gdOnTab('lbrefs');}},
@@ -717,14 +717,14 @@
       {say:'One board with no edges',sub:'Scroll to pan, Ctrl+scroll to zoom',
        at:'#deck-stage',side:'right',next:1},
       {say:'See everything at once',at:'#sb-fit',next:1},
-      {say:'Back to where it starts',at:'#sb-start-go',next:1},
+      {say:'Back to the starting point',at:'#sb-start-go',next:1},
       {say:'Every tool is on these tabs',at:gdTabRow,next:1},
       {say:'Present from the starting point',at:'#dc-play',next:1}]},
     {id:'start',kind:'star',name:'Starting point',own:1,
-     end:'It opens and presents from there',
+     end:'The board opens and presents from there',
      steps:[
       {say:'Click See everything',at:'#sb-fit',click:1},
-      {say:'Zoom in on one box',sub:'Ctrl+scroll over it',
+      {say:'Zoom in on a box',sub:'Ctrl+scroll over the box',
        at:'#deck-stage',side:'right',next:1},
       {say:'Click Set starting point',at:'#sb-start-set',click:1},
       {say:'Click See everything',at:'#sb-fit',click:1},
@@ -736,7 +736,7 @@
       {say:'Click Take a note',at:'#deck-notes .jn-take-in',
        done:function(){return !!gdJnNote();}},
       /* the title, which the table's first column shows */
-      {say:'Give it a title',sub:'Click here and type',next:1,
+      {say:'Give the note a title',sub:'Click here and type',next:1,
        at:function(){return gdJnIn('.jn-ed-title');},
        needs:function(){return !!gdJnNote();}},
       /* a narrow note keeps its options behind This note */
@@ -754,13 +754,13 @@
        at:function(){return gdJnIn('.jn-prop-new');},
        needs:function(){return (!!gdJnEd()&&!!gdJnType())||gdJnField();},
        done:function(){return gdShown('.jn-fieldask')||gdJnField();}},
-      {say:'Name it, then click Add field',side:'right',
+      {say:'Name the field, then click Add field',side:'right',
        at:'.jn-fieldask .jn-fa-add',
        needs:function(){return gdShown('.jn-fieldask')||gdJnField();},
        done:gdJnField},
       /* a field's column shows in the table once a note says something
          for it */
-      {say:'Write something in it',next:1,at:gdJnFieldEl,
+      {say:'Write something in the field',next:1,at:gdJnFieldEl,
        needs:function(){return !!gdJnEd()&&gdJnField();}},
       {say:'Click Close',
        at:function(){return gdJnIn('.jn-close');},
@@ -769,7 +769,7 @@
       {say:'Click Type',sub:'Under Filter',at:'#jn-f-type',
        needs:function(){return !gdJnEd()&&!!gdJnType();},
        done:function(){return gdShown('.jn-filtmenu')||gdJnShows();}},
-      {say:function(){var t=gdJnType();return 'Click '+(t?t.name:'its type');},
+      {say:function(){var t=gdJnType();return 'Click '+(t?t.name:'the type');},
        side:'right',at:gdJnFiltRow,
        needs:function(){return gdShown('.jn-filtmenu')||gdJnShows();},
        done:gdJnShows},
@@ -790,7 +790,7 @@
        needs:function(){return gdShown('#dc-menu')||gdAsked('New project')
          ||!!gdProjIn();},
        done:function(){return gdAsked('New project')||!!gdProjIn();}},
-      {say:'Name it, then click Create',at:'#ask-ok',
+      {say:'Name the project, then click Create',at:'#ask-ok',
        needs:function(){return gdAsked('New project')||!!gdProjIn();},
        done:function(){return !!gdProjIn();}},
       {say:'Click File control',opt:1,at:'#rbn-tab-folder',
@@ -804,7 +804,7 @@
       {say:'Click Create',at:'#ask-ok',
        needs:function(){return gdAsked('New presentation')||!!gdProjFileNow();},
        done:function(){return !!gdProjFileNow();}},
-      {say:'Double-click it to open it',at:gdProjRow,
+      {say:'Open the file with a double-click',at:gdProjRow,
        needs:function(){return !!gdProjFileNow();},
        done:gdProjOpen},
       {say:'Click File control',sub:'To come back to every file',side:'above',

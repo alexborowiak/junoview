@@ -66,31 +66,24 @@ def test_an_unlit_tab_is_as_wide_as_a_lit_one():
     i = css.index("@media (hover:hover){\n  .top-tabstrip .tab:not(.current)"
                   " .tab-b,")
     media = css[i:css.index("\n}\n", i)]
-    rest = _block(media, ".tab-b{\n    --tab-chip:")
-    # out of the flow and faint at rest on a chip of the row's own colour;
-    # the name ends before it, by the room the X has on the lit tab
-    # (a tab still current behind Home is not lit)
+    rest = _block(media, ".tab-b{\n    position:absolute;")
+    # out of the flow and faint at rest, with no patch of its own colour
+    # behind it: a project's tabs are tinted. The name ends before it, by
+    # the room the X has on the lit tab (a tab still current behind Home is
+    # not lit)
     assert "margin-right:24px;" in _block(
         media, ".top-tabstrip .tab:not(.current) .tab-t,\n"
         "  body.welcoming .top-tabstrip .tab.current .tab-t,")
-    assert "position:absolute;" in rest
-    assert "--tab-chip:var(--tab-row,var(--chrome-0,#0b141d));" in rest
-    assert "background:var(--tab-chip);" in rest
+    assert "background" not in rest and "box-shadow" not in rest
     assert ".top-tabstrip .tab:not(.current) .tab-b>*," in media
     assert "opacity:.4;}" in media
-    # the pointer or the keyboard brightens it, on the hovered tab's chip
+    # the pointer or the keyboard brightens it
     assert (".top-tabstrip .tab:not(.current):is(:hover,:focus-within) "
-            ".tab-b,") in media
+            ".tab-b>*,") in media
     assert "opacity:.75;}" in media
     # a touch screen keeps every X in its place: only hover moves one (the
     # X and its icon, both inside the hover rule)
     assert css.count(".top-tabstrip .tab:not(.current) .tab-b") == 2
-
-
-def test_each_title_row_names_its_colour():
-    assert "--tab-row:var(--chrome-1,#0d1a26);" in assets.app_css()
-    assert ".deck-qat{--tab-on:var(--chrome-1);--tab-row:var(--chrome-0);}" \
-        in assets.deck_css()
 
 
 def test_tabs_at_side_is_a_button_not_a_tab():

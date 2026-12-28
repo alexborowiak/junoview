@@ -331,11 +331,11 @@ def test_the_link_graph_shows_the_objects_and_goes_to_one(app):
     nodes = pg.evaluate("[...document.querySelectorAll('#lnk-graph "
                         ".lnk-g-node')].map(e=>e.innerText.replace(/\\n/g,"
                         "' | '))")
-    assert nodes[0] == "Slide 1, selected | Text — Caption one", nodes
+    assert nodes[0] == "Slide 1, selected | Text: Caption one", nodes
     assert len(nodes) == 3, nodes
     assert sorted(n.split(" | ")[0] for n in nodes[1:]) == [
         "Slide 1", "Slide 2"], nodes
-    assert "Slide 2 | Text — Slide two" in nodes, nodes
+    assert "Slide 2 | Text: Slide two" in nodes, nodes
     # four links: text style, width and height to the shape, fill to slide 2
     assert pg.evaluate("document.querySelectorAll('#lnk-graph .lnk-ln')"
                        ".length") == 4

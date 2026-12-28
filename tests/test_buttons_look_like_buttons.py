@@ -116,7 +116,7 @@ def test_menu_and_dialog_headings_are_words(out):
 def test_saved_layouts_says_what_it_is_for(out):
     """One sentence at the top, the two halves named as steps, the one
     thing you can do with an empty library as a button under it, and
-    the empty states in plain words."""
+    the empty state in plain words."""
     i = out.index('id="ar-dlg"')
     dlg = out[i:out.index('id="ss-dlg"', i)]
     # the sentence is the title's "?", the halves are named in a word each
@@ -132,7 +132,7 @@ def test_saved_layouts_says_what_it_is_for(out):
     assert 'class="dbtn ar-savebtn" id="ar-save"' in dlg
     assert ">Tick all</button>" in dlg and ">Untick all</button>" in dlg
     assert "Your saved layouts" not in dlg and "Apply it to these slides" not in dlg
-    # one line each; Save current layout is the button under it
-    assert '<div class="selpane-empty">None saved yet.</div>' in out
-    assert "<div class=\"selpane-empty\">Save a layout first.'" in out
-    assert "'No slides ticked'" in out and "'Nothing chosen'" not in out
+    # one line, over the button that saves the first; nothing beside it
+    assert ("<div class=\"selpane-empty\">Save how this slide is '\n"
+            "          +'laid out, to use it on others.</div>") in out
+    assert "'Nothing chosen'" not in out

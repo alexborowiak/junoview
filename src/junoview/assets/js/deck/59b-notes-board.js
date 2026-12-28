@@ -312,7 +312,7 @@
     di.value=cur0?cur0.slice(0,10):jnDueStr(d0+day+7200000,false);
     ti.value=cur0&&cur0.length>10?cur0.slice(11):cur0?'':'09:00';
     row.appendChild(di);row.appendChild(ti);
-    row.appendChild(jnBtn(bic('tick'),'Set','Set the reminder to this date and time',
+    row.appendChild(jnBtn(bic('tick'),'Set','',
       function(){
         if(!di.value) return;
         overlayDrop(m);fn(di.value+(ti.value?'T'+ti.value:''));
@@ -1341,15 +1341,15 @@
       /* a link to a note, by its name, from the note itself, as well as by
          [[, Ctrl+K and the button on Insert */
       if(!note.items) pjtMenuRow(m,bic('link'),'Link to note',function(){
-        act('link');},'Link to another note at the caret ([[ or Ctrl+K)');
+        act('link');},'Link to another note (Ctrl+K)');
       pjtMenuRow(m,bic('plus'),'Field',function(){act('field',b);},
-        'Add a field: words, number, date, tick, choice or link');
+        'Add a date, a number, a tick or a choice');
       pjtMenuRow(m,bic('image'),'Picture',function(){act('pic');},
-        'A picture from this computer (or paste one)');
+        'Add a picture from this computer');
       pjtMenuRow(m,bic('pen'),'Drawing',function(){act('draw');});
       pjtMenuRow(m,bic('checklist'),note.items?'Hide checkboxes':'Checkboxes',
-        function(){act('items');},note.items?'Turn this checklist back into text'
-          :'Turn the lines of this note into a checklist');
+        function(){act('items');},note.items?'Turn the checklist back into text'
+        :'Turn each line into a tick box');
       jnMenuAt(b,m);
     }
     /* The foot. Add, then This note: the name of the buttons after it and
@@ -1384,22 +1384,21 @@
       acts.innerHTML='';
       if(ro) acts.appendChild(jnEl('span','jn-ro','Read only in this project'));
       else if(note.bin){
-        acts.appendChild(jnBtn(bic('undo'),'Restore','Put this note back',function(){
+        acts.appendChild(jnBtn(bic('undo'),'Restore','',function(){
           field('bin',null);close();}));
         acts.appendChild(jnBtn(bic('trash'),'Delete for good',
-          'Delete this note for good',function(){
+          'This cannot be undone',function(){
             changed=false;done=true;
             jnDo(page,[{k:'del',ids:[note.id]}]);
             if(o.onDone) o.onDone();
           }));
       } else {
         acts.appendChild(jnBtn(bic('plus'),'Add ▾','Add a link, field, picture, '
-          +'drawing or checkboxes',
+        +'drawing or checkboxes',
           function(b){addMenu(b);},'jn-ed-add'));
         open=optsOn();
-        var tg=jnBtn(bic('notes'),'This note '+(open?'◂':'▸'),open
-          ?'Hide this note’s buttons'
-          :'Pin, colour, labels, date, type and more',
+        var tg=jnBtn(bic('notes'),'This note '+(open?'◂':'▸'),open?'Hide this note’s buttons'
+        :'Pin, colour, labels, date and type',
           function(){act('opts');},'jn-ed-opts');
         tg.setAttribute('aria-expanded',String(open));
         acts.appendChild(tg);
@@ -1415,25 +1414,28 @@
           /* (what follows starts a row of its own) */
           acts.appendChild(jnEl('span','jn-ed-brk'));
         }
-        acts.appendChild(jnBtn(bic('archive'),note.arch?'Unarchive':'Archive',
+        if(wrote&&!o.brief) acts.appendChild(jnBtn(bic('archive'),
+          note.arch?'Unarchive':'Archive',
           note.arch?'Put this note back among your notes'
-            :'Put this note away, without deleting it',
+        :'Put this note away without deleting it',
           function(){act('arch');},'jn-ed-arch'));
-        if(wrote||(!jnEmpty(note)&&!o.unsaid))
+        if(!o.brief&&(wrote||(!jnEmpty(note)&&!o.unsaid)))
           /* labelled for what it holds, not "More..." */
           acts.appendChild(jnBtn(bic('menu'),jnPages().length>1
             ?'Copy, move or delete ▾':'Copy or delete ▾',
-            'Copy, link to and delete this note',
+            '',
             function(b){moreMenu(b);},'jn-ed-more'));
       }
       /* (Open as page beside them, not in a row of its own over the note,
          the title pushed down) */
       if(!note.bin) moreActs.forEach(function(x){acts.appendChild(x);});
       acts.appendChild(jnEl('span','jn-spring'));
-      acts.appendChild(when);
+      /* (o.brief: a box in a side panel, whose card has the rest in its
+         right-click menu) */
+      if(!o.brief) acts.appendChild(when);
       /* a note open as a page has Back to notes instead of Close */
       if(o.layout!=='page') acts.appendChild(jnBtn(bic('tick'),'Close',
-        'Close this note (Esc). What you wrote is kept',close,'jn-close'));
+        'Close (Esc)',close,'jn-close'));
       acts.classList.toggle('is-open',open);
       if(optsWrap()){drawActs();return;}
       var same=had?acts.querySelector('.'+had):null;
@@ -1902,9 +1904,9 @@
     var wi=jnEl('input');wi.type='range';wi.min='2';wi.max='20';wi.value='4';
     wi.addEventListener('input',function(){st.w=+wi.value;});
     ws.appendChild(wi);bar.appendChild(ws);
-    var un=jnBtn(bic('undo'),'Undo','Undo the last line (Ctrl+Z)',function(){
+    var un=jnBtn(bic('undo'),'Undo','Ctrl+Z',function(){
       if(strokes.length) undone.push(strokes.pop());paint();});
-    var re=jnBtn(bic('redo'),'Redo','Draw the line again (Ctrl+Y)',function(){
+    var re=jnBtn(bic('redo'),'Redo','Ctrl+Y',function(){
       if(undone.length) strokes.push(undone.pop());paint();});
     bar.appendChild(un);bar.appendChild(re);
     function sync(){
@@ -1915,9 +1917,9 @@
     }
     var foot=jnEl('div','jn-dr-foot');
     foot.appendChild(jnEl('span','jn-spring'));
-    foot.appendChild(jnBtn('','Cancel','Close without adding the drawing (Esc)',
+    foot.appendChild(jnBtn('','Cancel','Esc',
       leave));
-    var add=jnBtn(bic('plus'),'Add drawing','Add the drawing to the note',function(){
+    var add=jnBtn(bic('plus'),'Add drawing','Put the drawing in the note',function(){
       /* the part drawn on, with a margin, not the whole sheet */
       var x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
       strokes.forEach(function(s){if(s.tool!=='rub') s.p.forEach(function(q){
@@ -1939,8 +1941,8 @@
     /* lines drawn are asked about before they go: nothing brings them back */
     function leave(){
       if(!strokes.length){shut();return;}
-      askYes({title:'Throw the drawing away?',
-        what:'It is not in the note yet.',ok:'Throw away',
+      askYes({title:'Discard the drawing?',
+        what:'The drawing is not in the note yet.',ok:'Discard',
         cancel:'Keep drawing',danger:true},function(y){
         if(y===true) shut(); else try{sh.focus();}catch(e){}});
     }
@@ -2105,7 +2107,7 @@
       :'Collapse to their headings',function(){jnSet(l,{fold:fold?null:1});});
     pjtMenuRow(m,bic('archive'),arch?'Unarchive':'Archive',function(){
       unsel();jnArch(l,!arch);});
-    menuHead(m,'');
+    menuLine(m);
     pjtMenuRow(m,bic('copy'),'Make copies',function(){jnCopyMany(l);unsel();});
     pjtMenuRow(m,bic('paste'),'Copy the words',function(){jnCopyWords(l);});
     var others=jnPages().filter(function(p){return ps.indexOf(p)<0&&!jnRo(p);});
@@ -2115,9 +2117,9 @@
         ps.forEach(function(p){jnMoveTo(p,l.filter(function(x){
           return x.page===p;}).map(function(x){return x.id;}),to);});});});
     if(typeof jnUseRows==='function') jnUseRows(m,l,{});
-    menuHead(m,'');
+    menuLine(m);
     pjtMenuRow(m,bic('trash'),'Delete',function(){unsel();jnBin(l);},
-      'Move these notes to the bin','warn');
+      'Move the notes to the bin','warn');
     jnMenuAt(btn,m,ev);
   }
   /* the More menu: on a card, in a note being written, at a right-click */
@@ -2127,7 +2129,6 @@
     if(o.many&&o.many.length>1){jnManyMenu(btn,o.many,ev,o.unsel);return;}
     var n=g.note,m=jnMenu(),one=[{page:g.page,id:id}];
     function after(){if(o.redraw) o.redraw();}
-    function sep(h){menuHead(m,h);}
     if(n.bin){
       pjtMenuRow(m,bic('undo'),'Restore',function(){
         jnSet(one,{bin:null});after();});
@@ -2136,9 +2137,11 @@
       jnMenuAt(btn,m,ev);return;
     }
     if(!o.inEditor){
-      pjtMenuRow(m,bic('text'),'Open',function(){jnOpen(g.page,id);});
-      /* (design pass 14: Pin, Colour, Labels, Date, Type -- the order of
-         the selection's bar and of an open note's foot) */
+      pjtMenuRow(m,bic('notes'),'Open',function(){jnOpen(g.page,id);});
+      if(typeof jnPageRow==='function') jnPageRow(m,g);
+      menuLine(m);
+      /* Pin, Colour, Labels, Reminder, Type: the order of the selection's
+         bar and of an open note's foot */
       pjtMenuRow(m,bic('pin'),n.pin?'Unpin':'Pin to the top',function(){
         jnSet(one,n.pin?{pin:null}:{pin:1,arch:null});after();});
       pjtMenuRow(m,bic('palette'),'Colour',function(){
@@ -2153,27 +2156,23 @@
       pjtMenuRow(m,bic('types'),'Type',function(){
         jnTypeMenu(btn||document.body,g.page,n.type||'',function(id){
           jnSet(one,{type:id||null});after();});});
+      menuLine(m);
       pjtMenuRow(m,bic(n.fold?'expand':'collapse'),n.fold?'Show the whole note'
         :'Collapse the note to its heading',function(){
-          jnSet(one,{fold:n.fold?null:1});after();},
-        n.fold?'Show all of this note on the board again'
-          :'Show only the heading of this note on the board');
+          jnSet(one,{fold:n.fold?null:1});after();});
       pjtMenuRow(m,bic('plus'),'Add field',function(){
         jnOpen(g.page,id);
         setTimeout(function(){
           if(jnOpenNow&&jnOpenNow.ed) jnOpenNow.ed.act('field');},60);
-      },'Add a field: words, number, date, tick, choice or link');
+      },'Add a date, a number, a tick or a choice');
       pjtMenuRow(m,bic('checklist'),n.items?'Hide checkboxes':'Show checkboxes',
         function(){
           var c=deep(n);
           if(c.items) jnToText(c); else jnToItems(c);
           c.at=Date.now();jnPut(g.page,c);after();
         });
-      pjtMenuRow(m,bic('archive'),n.arch?'Unarchive':'Archive',function(){
-        jnArch(one,!n.arch);after();});
     }
     if(n.items&&n.items.some(function(i){return i.c;})){
-      sep('Checklist');
       pjtMenuRow(m,bic('undo'),'Untick every item',function(){
         var c=deep(n);c.items.forEach(function(i){delete i.c;});
         c.at=Date.now();jnPut(g.page,c);after();});
@@ -2183,22 +2182,26 @@
         c.at=Date.now();jnPut(g.page,c);after();});
     }
     var others=jnPages().filter(function(p){return p!==g.page&&!jnRo(p);});
-    sep(others.length?'Copy and move':'Copy');
+    if(m.lastElementChild) menuLine(m);
     pjtMenuRow(m,bic('copy'),'Make a copy',function(){
       jnCopyOf(g.page,id);if(o.close) o.close();else after();});
     pjtMenuRow(m,bic('paste'),'Copy the words',function(){jnCopyWords(one);});
-    if(typeof jnLinkRows==='function') jnLinkRows(m,g,!!o.pgDoor);
+    if(typeof jnLinkRows==='function')
+      jnLinkRows(m,g,!!o.pgDoor||!o.inEditor);
     if(others.length) pjtMenuRow(m,bic('export'),'Move to another notes page',
       function(){jnPageMenu(btn,others,'Move to',function(p){
         if(o.close) o.close();
         jnMoveTo(g.page,[id],p);
       });});
     if(o.uses!==false&&typeof jnUseRows==='function') jnUseRows(m,one,o);
-    sep('');
+    menuLine(m);
+    if(!o.inEditor)
+      pjtMenuRow(m,bic('archive'),n.arch?'Unarchive':'Archive',function(){
+        jnArch(one,!n.arch);after();});
     pjtMenuRow(m,bic('trash'),'Delete',function(){
       if(o.close) o.close();
       jnBin(one);
-    },'Move this note to the bin','warn');
+    },'Move the note to the bin','warn');
     jnMenuAt(btn,m,ev);
   }
   function jnPageMenu(btn,pages,head,fn){
@@ -2228,7 +2231,7 @@
      ['Wider',{span:3},'Three columns wide'],
      ['Full width',{span:6},'As wide as the page']].forEach(function(x){
       pjtMenuRow(m,bic('width'),x[0],function(){fn(x[1]);},x[2]);});
-    menuHead(m,'');
+    menuLine(m);
     [['Tall',{ht:480},'A height of its own, taller than most notes'],
      ['Fit the words',{ht:null},'As tall as its words']].forEach(function(x){
       pjtMenuRow(m,bic('rowheight'),x[0],function(){fn(x[1]);},x[2]);});
@@ -2271,7 +2274,7 @@
     /* its corner, dragged, makes it wider (by whole columns) or taller */
     if(B.o.kind==='page'&&!n.bin&&B.sizeArm){
       var gr=jnEl('span','jn-grip');
-      gr.title='Drag to make this note wider or taller';
+      gr.title='Drag to make this note bigger or smaller';
       gr.addEventListener('pointerdown',function(e){
         if(e.button!==0) return;
         e.preventDefault();e.stopPropagation();
@@ -2393,10 +2396,10 @@
     else {
       var acts=jnEl('div','jn-acts');
       if(n.bin){
-        acts.appendChild(jnBtn(bic('undo'),'Restore','Put this note back',
+        acts.appendChild(jnBtn(bic('undo'),'Restore','',
           function(){jnSet([{page:page,id:n.id}],{bin:null});}));
         acts.appendChild(jnBtn(bic('trash'),'Delete for good',
-          'Delete this note for good',function(){
+          'This cannot be undone',function(){
             jnDo(page,[{k:'del',ids:[n.id]}]);}));
       }
       /* a note's Colour, Archive and More come up on a right-click, as a
@@ -2502,6 +2505,9 @@
     } else if(!cut&&s) s.remove();
   }
   function jnTakeWords(B){
+    /* (the Quick note panel, with a note chosen to add to) */
+    var t=B&&B.o.kind==='pane'?jnQuickTo():null,g=t&&t.id?jnFind(t.id,t.page):null;
+    if(g) return 'Add to \u201c'+jnName(g.note)+'\u201d';
     if(B&&B.st.view==='tpl') return 'New template';
     return B&&B.kbTake&&B.host&&B.host.classList.contains('is-board')
       ?'Take a note in \u201c'+B.kbTake.words+'\u201d':'Take a note';
@@ -2563,29 +2569,23 @@
       q.addEventListener('input',B.qInput);
       q.addEventListener('keydown',B.qKey);
     }
-    var pageSel=null;
-    if(o.kind==='pane'){
-      pageSel=jnEl('select','rbn-sel jn-pagesel');
-      pageSel.setAttribute('aria-label','The notes page shown');
-      pageSel.addEventListener('change',function(){
-        B.st.page=pageSel.value;draw();});
-      bar.appendChild(pageSel);
-    }
+    /* a panel's doors stand along its foot */
+    var doors=o.doors||bar;
+    if(o.doors) o.doors.innerHTML='';
     /* a notes page's views are Home's View (their clicks 59c's) */
     var seg=onPage?document.getElementById('jn-views'):null;
     /* Graph beside Grid and List (59f) */
-    if(typeof jnGraphSeg==='function') jnGraphSeg(B,seg,bar);
+    if(typeof jnGraphSeg==='function') jnGraphSeg(B,seg,doors);
     /* In the Notes pane the calendar comes from a button (59g jnCalPop; a
        page has it as a column, and the button is Calendar ▾ in Home's
        View), and a type's notes can be a table, which scrolls sideways in
        its own box. */
     var calB=onPage?document.getElementById('jn-calpop'):null,tblB=null;
     if(!calB){
-      calB=jnBtn(bic('calendar'),'Calendar ▾','The month, with daily notes and '
-        +'notes due',function(b){jnCalPop(B,b);},'jn-calb');
+      calB=jnBtn(bic('calendar'),'Calendar ▾','See this month and what is due',function(b){jnCalPop(B,b);},'jn-calb');
       calB.setAttribute('aria-haspopup','true');
       calB.setAttribute('aria-expanded','false');
-      bar.appendChild(calB);
+      doors.appendChild(calB);
     }
     B.calB=calB;
     /* On a notes page, shown only while the calendar steps aside (59g
@@ -2599,14 +2599,25 @@
       if(onPage) scheduleRibbonFit();
     };
     if(o.kind==='pane'){
-      tblB=jnBtn(bic('table'),'Table','The notes of this type as a table',function(){
+      tblB=jnBtn(bic('table'),'Table','Show these notes as a table',function(){
           jnPrefSet('pane-view',jnPref('pane-view','')==='table'?'':'table');
           jnBoardsDraw();},'jn-tblb');
-      tblB.hidden=true;bar.appendChild(tblB);
+      tblB.hidden=true;doors.appendChild(tblB);
     }
     var selbar=jnEl('div','jn-selbar');selbar.hidden=true;main.appendChild(selbar);
     var filt=jnEl('div','jn-filt');main.appendChild(filt);
-    var takeH=jnEl('div','jn-take');main.appendChild(takeH);
+    var takeH=jnEl('div','jn-take');
+    /* the Quick note panel: where the note goes and the box it is written
+       in, then the notes of that page */
+    if(o.kind==='pane'){
+      var whereH=jnEl('div','jn-where');
+      main.insertBefore(whereH,bar);main.insertBefore(takeH,bar);
+      B.where=jnQuickWhere(whereH,{page:function(p){
+        if(B.take&&!B.takeAdd) B.take.setPage(p);
+        else if(B.take) B.takeOpen('text');
+        draw();
+      },note:function(){B.takeOpen('text');}});
+    } else main.appendChild(takeH);
     var list=jnEl('div','jn-list');main.appendChild(list);
     /* ---- what is on it ---- */
     function pages(){return (o.pages()||[]).filter(function(p){
@@ -2614,7 +2625,11 @@
     function shownPages(){
       var p=pages();
       if(o.kind!=='pane') return p;
-      return B.st.page&&p.indexOf(B.st.page)>=0?[B.st.page]:p;
+      /* a panel shows the page its note goes to, or every page while that
+         one is yet to be made, and finds in them all */
+      B.st.page=jnQuickPage();
+      if(!B.st.q&&p.indexOf(B.st.page)>=0) return [B.st.page];
+      return p.sort(function(a,b){return (b===B.st.page)-(a===B.st.page);});
     }
     function notesIn(p){
       var by=o.kind==='pane'?'mine':jnPref('sort','mine');
@@ -2681,7 +2696,7 @@
       labelsAll().forEach(function(l){
         if(!has(function(n){return (n.labels||[]).indexOf(l)>=0;})) return;
         chip(bic('tag'),l,B.st.tag===l,function(){
-          B.st.tag=B.st.tag===l?'':l;draw();},'Only the notes labelled “'+l+'”');
+          B.st.tag=B.st.tag===l?'':l;draw();},'Show only notes labelled “'+l+'”');
       });
       jnTypeChips(chip,has,B,draw,shownPages()[0]);
       var cols=jnColors().filter(function(c){
@@ -2742,7 +2757,7 @@
       /* one type's notes: its New is here, as over its table */
       if(t&&!host.classList.contains('is-table')&&!jnRo(p))
         filt.appendChild(jnBtn(bic('plus'),'New '+t.name.toLowerCase(),
-          'A new note of the type '+t.name,function(){jnTypeNew(p,t.id);},
+          '',function(){jnTypeNew(p,t.id);},
           'jn-tbl-new'));
       var clr=jnBtn(bic('exit'),'Clear','Show every note again',
         function(){B.filt('clear');});
@@ -2785,17 +2800,17 @@
       var n=B.sel.length,ns=B.sel.map(function(x){
         return (jnFind(x.id,x.page)||{}).note;}).filter(Boolean);
       var seln=jnBtn(bic('exit'),onRbn?'Unselect '+n:n+' selected',
-        'Unselect every note (Esc)',function(){B.unsel();},'jn-seln');
+        'Pick none (Esc)',function(){B.unsel();},'jn-seln');
       /* on the ribbon it closes the group, after Delete */
       if(!onRbn) host.appendChild(seln);
       var ps=[];
       B.sel.forEach(function(x){if(ps.indexOf(x.page)<0) ps.push(x.page);});
       function keep(){return B.sel.slice();}
       if(B.st.view==='bin'){
-        host.appendChild(jnBtn(bic('undo'),'Restore','Put the selected notes back',function(){
+        host.appendChild(jnBtn(bic('undo'),'Restore','',function(){
           jnSet(keep(),{bin:null});B.unsel();}));
         host.appendChild(jnBtn(bic('trash'),'Delete for good',
-          'Delete the selected notes for good',function(){
+          'This cannot be undone',function(){
             var l=keep();B.unsel();
             ps.forEach(function(p){jnDo(p,[{k:'del',ids:l.filter(function(x){
               return x.page===p;}).map(function(x){return x.id;})}]);});
@@ -2813,40 +2828,42 @@
       }
       var pinned=ns.every(function(x){return x.pin;});
       act(bic('pin'),pinned?'Unpin':'Pin',
-        pinned?'Unpin the selected notes':'Pin the selected notes to the top',function(){
+        pinned?'':'Keep the notes at the top',function(){
           jnSet(keep(),pinned?{pin:null}:{pin:1,arch:null});});
       /* (design pass 58: a ▾ on Colour and Labels, which open lists, as
          Date's and Type's have) */
-      act(bic('palette'),'Colour ▾','The colour of the selected notes',
+      act(bic('palette'),'Colour ▾','Colour the selected notes',
         function(b){jnColorMenu(b,ns.length===1?ns[0].color:null,function(c){
           jnSet(keep(),{color:c||null});});});
       act(bic('tag'),'Labels ▾','Label the selected notes',function(b){
         var l=keep(),have=labelsAll().filter(function(x){
           return ns.every(function(y){return (y.labels||[]).indexOf(x)>=0;});});
         jnLabelMenu(b,ps,have,function(x,on){jnLabelOn(l,x,on);});});
-      act(bic('clock'),'Reminder ▾','A reminder of the selected notes',function(b){
+      act(bic('clock'),'Reminder ▾','Set a date for the selected notes',function(b){
           var l=keep();
           jnDueMenu(b,ns.length===1?ns[0].due:null,function(v){
             jnSet(l,{due:v||null,told:null});});});
-      act(bic('types'),'Type ▾','The type of the selected notes',
+      act(bic('types'),'Type ▾','Make the notes a person, meeting, book or other type',
         function(b){
           var l=keep(),one=ns.length===1?ns[0].type||'':'-';
           jnTypeMenu(b,ps[0],one,function(id){jnSet(l,{type:id||null});});});
-      act(bic('width'),'Size ▾','How wide and tall the selected notes are',
+      act(bic('width'),'Size ▾','Set how wide and tall the notes are',
         function(b){var l=keep();jnSizeMenu(b,function(f){jnSet(l,f);});});
       var arch=ns.every(function(x){return x.arch;});
       act(bic('archive'),arch?'Unarchive':'Archive',
-        arch?'Put the selected notes back':'Put the selected notes away, without deleting the notes',
+        arch?'Put the notes back among your other notes'
+        :'Put the notes away without deleting them',
         function(){var l=keep();B.unsel();jnArch(l,!arch);});
-      act(bic('copy'),'Copy','Make a copy of the selected notes',function(){
+      act(bic('copy'),'Copy','',function(){
         jnCopyMany(keep());B.unsel();});
-      host.appendChild(jnBtn(bic('menu'),'More ▾','Move, copy the words, use in a document',
+      host.appendChild(jnBtn(bic('menu'),'More ▾','Move the notes, copy the '
+        +'words or use them in a file',
         function(b){
           var l=keep(),m=jnMenu(),fold=selFolds.filter(function(f){
             return f.b.hidden;}).reverse();
           fold.forEach(function(f){
             pjtMenuRow(m,f.ic,f.lab,function(){f.fn(b);},f.title);});
-          if(fold.length) menuHead(m,'');
+          if(fold.length) menuLine(m);
           pjtMenuRow(m,bic('paste'),'Copy the words',function(){jnCopyWords(l);});
           var others=jnPages().filter(function(p){
             return (ps.indexOf(p)<0||ps.length>1)&&!jnRo(p);});
@@ -2859,7 +2876,7 @@
           if(typeof jnUseRows==='function') jnUseRows(m,l,{});
           jnMenuAt(b,m);
         }));
-      host.appendChild(jnBtn(bic('trash'),'Delete','Move the selected notes to the bin',
+      host.appendChild(jnBtn(bic('trash'),'Delete','Move the notes to the bin',
         function(){var l=keep();B.unsel();jnBin(l);}));
       if(onRbn){host.appendChild(seln);return;}
       selFit(true);
@@ -2878,11 +2895,11 @@
       if(B.take) return;             /* being written in: left as it is */
       takeH.innerHTML='';takeFolds=[];takeMore=null;
       var ps=shownPages();
-      takeH.hidden=B.st.view==='bin'||B.st.view==='arch'
-        ||ps.every(jnRo);
+      takeH.hidden=o.kind!=='pane'&&(B.st.view==='bin'||B.st.view==='arch'
+        ||ps.every(jnRo));
       if(takeH.hidden) return;
       var b=jnEl('button','jn-take-in',jnTakeWords(B));b.type='button';
-      b.title=o.kind==='page'?'A new note (C)':'A new note';
+      if(o.kind==='page') b.title='A new note (C)';
       b.addEventListener('click',function(){B.takeOpen('text');});
       takeH.appendChild(b);
       [['list',bic('checklist'),'Checklist','A new checklist'+(o.kind==='page'?' (L)':'')],
@@ -2891,9 +2908,8 @@
        ['day',bic('today'),'Today','The note for today'+(o.kind==='page'?' (T)':'')]
       ].forEach(function(k){
         /* on a notes page these are the ribbon's (New, and Organise's
-           Today) and the row is its text */
-        if(o.kind==='page') return;
-        if(o.kind==='pane'&&k[0]!=='list'&&k[0]!=='day') return;
+           Today) and the row is its text; a panel's is its text too */
+        if(o.kind==='page'||o.kind==='pane') return;
         var x=jnBtn(k[1],k[2],k[3],function(){B.takeOpen(k[0]);});
         takeH.appendChild(x);takeFolds.push({b:x,ic:k[1],lab:k[2],title:k[3]});
       });
@@ -2923,8 +2939,7 @@
       takeMore.hidden=true;
       for(var i=takeFolds.length-1;i>=0&&!fits();i--){
         takeFolds[i].b.hidden=true;takeMore.hidden=false;}
-      takeMore.title='More kinds of note: '+takeFolds.filter(function(f){
-        return f.b.hidden;}).map(function(f){return f.lab;}).join(', ');
+      takeMore.title='More kinds of note';
     }
     /* before a new note: a place or a filter it would not be in gives way
        (a new note has no reminder, no link and none of the words searched
@@ -2935,7 +2950,51 @@
       if(B.st.q||(B.st.type&&B.st.type!==has)){
         q.value=B.st.q='';B.st.type='';draw();}
     };
+    /* a note, opened in the box: jnEditor's own options */
+    function takeIn(eo){
+      takeH.innerHTML='';takeH.hidden=false;takeH.classList.add('is-on');
+      var hit=null;
+      eo.onDone=function(kept){
+        B.take=null;
+        document.removeEventListener('mousedown',pressed,true);
+        document.removeEventListener('click',outside,true);
+        /* after what was pressed has heard of it */
+        setTimeout(draw,0);
+        if(o.taken) o.taken(kept,hit);
+      };
+      B.takeAdd=eo.add||'';
+      B.take=jnEditor(eo);
+      B.take.el.classList.add('jn-ed-take');
+      takeH.appendChild(B.take.el);
+      B.take.focus();
+      document.addEventListener('mousedown',pressed,true);
+      document.addEventListener('click',outside,true);
+      host.classList.add('jn-taking');
+      /* A press that starts and ends off the note closes it, and also counts
+         as a press on whatever it was on; one that only closed the note
+         would have to be made twice. A drag across text that ends off the
+         note is not one, nor is a press on an interactive guide's sign. */
+      var out=false;
+      function off(t){
+        return !!t&&!!t.closest&&!takeH.contains(t)
+          &&!t.closest('.sh-menu,.jn-modal,#ask-dlg,#deck-toast,.jn-keep,'
+            +'.jn-where,#edit-tools,#rbn-tabs,.dc-menu,#color-pop,.mini-tb,'
+            +'.mini-bubble,#dc-undo,#dc-redo,'
+            +'#gd-layer');
+      }
+      function pressed(e){out=off(e.target);}
+      function outside(e){
+        if(B.take&&out&&off(e.target)){hit=e.target;B.take.close();}
+      }
+    }
     B.takeOpen=function(kind,seed){
+      /* a panel's note: a new one, or the one chosen to add to */
+      if(o.kind==='pane'&&kind==='text'){
+        if(B.take) B.take.close();
+        var q=jnQuickNote();q.brief=true;
+        takeIn(q);
+        return;
+      }
       var ps=shownPages().filter(function(x){return !jnRo(x);});
       if(!ps.length) return;
       if(kind==='day'){              /* today's note, over the board */
@@ -2963,50 +3022,7 @@
         return;
       }
       function start(){
-        takeH.innerHTML='';takeH.hidden=false;takeH.classList.add('is-on');
-        if(ps.length>1&&o.kind!=='page'){
-          var lab=jnEl('label','jn-take-page','Keep in');
-          var s=jnEl('select','rbn-sel');
-          ps.forEach(function(p){var op=jnEl('option','',jnPageName(p));
-            op.value=p;s.appendChild(op);});
-          s.value=page;
-          s.addEventListener('change',function(){
-            /* a note already kept goes with it, and is written on */
-            if(B.take) B.take.setPage(s.value);
-          });
-          lab.appendChild(s);takeH.appendChild(lab);
-        }
-        B.take=jnEditor({page:page,note:n,fresh:true,unsaid:!!seed,
-          onDone:function(){
-            B.take=null;
-            document.removeEventListener('mousedown',pressed,true);
-            document.removeEventListener('click',outside,true);
-            /* after what was pressed has heard of it */
-            setTimeout(draw,0);
-          }});
-        B.take.el.classList.add('jn-ed-take');
-        takeH.appendChild(B.take.el);
-        B.take.focus();
-        document.addEventListener('mousedown',pressed,true);
-        document.addEventListener('click',outside,true);
-        host.classList.add('jn-taking');
-      }
-      /* A press that starts and ends off the note closes it, and also counts
-         as a press on whatever it was on; one that only closed the note
-         would have to be made twice. A drag across text that ends off the
-         note is not one, nor is a press on an interactive guide's sign. */
-      var out=false;
-      function off(t){
-        return !!t&&!!t.closest&&!takeH.contains(t)
-          &&!t.closest('.sh-menu,.jn-modal,#ask-dlg,#deck-toast,.jn-keep,'
-            +'#edit-tools,#rbn-tabs,.dc-menu,#color-pop,.mini-tb,.mini-bubble,'
-            +'#dc-undo,#dc-redo,'
-            +'#gd-layer');
-      }
-      function pressed(e){out=off(e.target);}
-      function outside(e){
-        if(B.take&&out&&off(e.target)) B.take.close();
-      }
+        takeIn({page:page,note:n,fresh:true,unsaid:!!seed});}
       if(kind==='pic') jnAskPics(function(fs){
         Promise.all([].slice.call(fs||[]).filter(function(f){
           return /^image\//.test(f.type||'');}).map(jnPicFromFile))
@@ -3028,11 +3044,13 @@
     B.addFiles=function(files){
       var ps=shownPages();
       var l=[].filter.call(files||[],function(f){return /^image\//.test(f.type||'');});
-      if(!l.length||!ps.length) return 0;
+      if(!l.length||(!ps.length&&o.kind!=='pane')) return 0;
       Promise.all(l.map(jnPicFromFile)).then(function(got){
         got=got.filter(Boolean);
         if(!got.length){toast('That picture could not be read');return;}
-        jnDo(ps[0],got.map(function(p){
+        var to=o.kind==='pane'?jnQuickPage()||jnQuickMake():ps[0];
+        if(!to) return;
+        jnDo(to,got.map(function(p){
           return {k:'put',note:{id:jnId(),title:'',text:'',pics:[p],
             made:Date.now(),at:Date.now()}};}));
         toast(got.length===1?'Added a note with the picture'
@@ -3176,24 +3194,11 @@
             +'over the board, can be the types':B.st.ntype
             ?'Only one type is shown':'');
         gb.disabled=!!ownG;
-        gb.title=ownG||'The notes in groups, one for each type';
+        gb.title=ownG||'Put notes of the same type together';
         var sb=$('#jn-sort');
-        if(sb){sb.disabled=!!own;sb.title=own||'The order of the notes';}
+        if(sb){sb.disabled=!!own;sb.title=own||'Choose the order of the notes';}
       }
-      if(pageSel){
-        var all=pages();
-        pageSel.hidden=all.length<2;
-        var sig=all.join('\n');
-        if(pageSel.dataset.sig!==sig){
-          pageSel.dataset.sig=sig;pageSel.innerHTML='';
-          var op0=jnEl('option','','Every notes page');op0.value='';
-          pageSel.appendChild(op0);
-          all.forEach(function(p){var op=jnEl('option','',jnPageName(p));
-            op.value=p;pageSel.appendChild(op);});
-        }
-        if(B.st.page&&all.indexOf(B.st.page)<0) B.st.page='';
-        pageSel.value=B.st.page;
-      }
+      if(B.where) B.where.draw();
       drawSel();drawFilt();drawTake();
       if(B.cal) B.cal.draw();
       if(B.calPop&&B.calPop.el.isConnected) B.calPop.draw();
@@ -3216,7 +3221,7 @@
           var pn=jnPick(jnNotesOf(ps[0]),B.st).length;
           if(pn) pt.appendChild(jnEl('span','jn-sec-n',pn+' note'+(pn===1?'':'s')));
           pt.appendChild(jnEl('span','jn-spring'));
-          pt.appendChild(jnBtn(bic('return'),'Back to notes','Back to the notes',
+          pt.appendChild(jnBtn(bic('return'),'Back to notes','',
             function(){B.go('notes');},'jn-allnotes'));
           list.appendChild(pt);
         }
@@ -3302,6 +3307,13 @@
             });
           });
           if(arch.length) sect('Archive',ps[0],arch);
+        } else if(ps.length>1||(o.kind==='pane'&&ps[0]!==B.st.page)){
+          /* of several notes pages, or not the one a panel's note goes to:
+             under the name of each */
+          ps.forEach(function(p){
+            var l=pins.concat(others,arch).filter(function(x){return x.page===p;});
+            if(l.length) sect(jnPageName(p),p,l);
+          });
         } else {
           if(pins.length) sect('Pinned',ps[0],pins,mine);
           if(others.length) sect(pins.length?(B.st.view==='bin'?'':'Others'):'',
@@ -3327,13 +3339,13 @@
       var v=B.st.view;
       /* an empty notes page shows nothing but its imports: the Take a
          note box above it is the way in */
-      var bare=ps.length&&!searching&&!B.st.ntype&&v==='notes';
+      var bare=!searching&&!B.st.ntype&&v==='notes';
       ic.innerHTML=v==='bin'?bic('trash'):v==='arch'?bic('archive')
         :v==='due'?bic('clock'):v==='days'?bic('calendar')
         :v==='tpl'?bic('template'):bic('notes');
       if(!bare) e.appendChild(ic);
-      if(!bare) e.appendChild(jnEl('p','',!ps.length?(o.none||'No notes pages yet')
-        :searching||B.st.ntype?'No notes match':v==='bin'?'The bin is empty'
+      if(!bare) e.appendChild(jnEl('p','',
+        searching||B.st.ntype?'No notes match':v==='bin'?'The bin is empty'
         :v==='arch'?'No archived notes':v==='due'?'No reminders'
         :v==='days'?'No daily notes yet'
         :v==='tpl'?'No templates yet'
@@ -3348,12 +3360,10 @@
       if(how) e.appendChild(jnEl('p','jn-empty-how',how));
       /* the day's note begun here, not only from Organise's Today */
       if(v==='days'&&ps.length&&!searching&&!ps.every(jnRo))
-        e.appendChild(jnBtn(bic('today'),'Today','The note for today',
+        e.appendChild(jnBtn(bic('today'),'Today','Open today’s note',
           function(){B.takeOpen('day');}));
       /* the imports are on the ribbon (Home > Import) and in File, not on
          the empty page under the note being written */
-      if(!ps.length&&o.make) e.appendChild(jnBtn(bic('notes'),'New notes page',
-        'A new notes page',function(){o.make();}));
       return e;
     }
     /* ---- the cards in columns, each under the shortest ---- */
@@ -3724,7 +3734,7 @@
        ['pic','image','Picture'],['draw','pen','Drawing']].forEach(function(k){
         pjtMenuRow(m,bic(k[1]),k[2],function(){B.takeOpen(k[0]);});});
       if(navigator.clipboard&&navigator.clipboard.readText){
-        menuHead(m,'');
+        menuLine(m);
         pjtMenuRow(m,bic('paste'),'Paste as a note',function(){
           navigator.clipboard.readText().then(function(t){
             if(String(t||'').trim()) B.addText(t);
@@ -3803,7 +3813,7 @@
     ai.addEventListener('keydown',function(e){
       if(e.key==='Enter'){e.preventDefault();create();}});
     add.appendChild(ai);
-    add.appendChild(jnBtn(bic('plus'),'Add','Add this label',create));
+    add.appendChild(jnBtn(bic('plus'),'Add','',create));
     box.appendChild(add);
     var list=jnEl('div','jn-labs-list');box.appendChild(list);
     /* a board showing a label follows it: to its new name, or back to
@@ -3838,8 +3848,7 @@
         var n=jnNotesOf(page).filter(function(x){
           return !x.bin&&(x.labels||[]).indexOf(l)>=0;}).length;
         r.appendChild(jnEl('span','jn-labs-n',n+' note'+(n===1?'':'s')));
-        r.appendChild(jnBtn(bic('trash'),'Delete','Delete the label “'+l
-          +'”. The notes keep their words',function(){
+        r.appendChild(jnBtn(bic('trash'),'Delete','Take this label off every note',function(){
             jnDo(page,[{k:'relabel',from:l,to:''}]);follow(l,'');draw();
             jnKeysIn(sh);}));
         list.appendChild(r);

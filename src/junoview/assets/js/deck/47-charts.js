@@ -450,8 +450,7 @@
     /* what the added chart types put in the frame (47b) */
     var more=shown.length?chartExtra(a,d,shown,pal):null;
     if(!shown.length||(more&&more.none)){
-      svg.appendChild(svgText(W/2,H/2,'No data — right-click '
-        +'→ Edit numbers',12,dim,'middle'));
+      svg.appendChild(svgText(W/2,H/2,'No numbers yet',12,dim,'middle'));
       return svg;
     }
     /* the legend first: where it stands is room the plot does not have */
@@ -1313,23 +1312,27 @@
     var ct=chartKind(a),raw=chartRaw(ct),steps=ct==='waterfall';
     var p=document.createElement('div');
     p.className='sh-menu chart-data';p.id='chart-data';
-    menuHead(p,'the chart’s numbers');
+    var hd=menuHead(p,'the chart’s numbers'),plain=!chartGridNote(ct);
+    /* the less usual columns, behind the heading's "?" */
+    if(plain) hd.appendChild(qBtn('Paste a block from a spreadsheet into '
+      +'any cell.\n\nNumbers down the first column make a number axis, for '
+      +'a line or scatter chart.\n\nError bars: add a column called '
+      +'“Name ±”.\n\nA shaded band: add “Name lo” and “Name hi”.',
+      'The chart’s numbers'));
     var modes=document.createElement('div');modes.className='cd-modes';
     var gridB=document.createElement('button'),textB=document.createElement('button');
     gridB.type=textB.type='button';
     gridB.className=textB.className='dbtn cd-mode';
     gridB.textContent='Grid';textB.textContent='Text';
-    gridB.title='A cell for every number';
-    textB.title='The same numbers as lines of comma-separated text';
+    gridB.title='Type the numbers in a grid';
+    textB.title='Type the numbers as text, with commas between them';
     modes.appendChild(gridB);modes.appendChild(textB);
     p.appendChild(modes);
     var note=document.createElement('div');note.className='rd-note';
-    note.textContent='The first column holds the categories (numbers make '
-      +'a number axis for line and scatter). Each other column is a '
-      +'series, named in its top cell. Error bars: add a column called '
-      +'\u201cName \u00b1\u201d. A shaded band: add \u201cName lo\u201d and '
-      +'\u201cName hi\u201d. Paste a block from a spreadsheet into any cell.';
-    if(chartGridNote(ct)) note.textContent=chartGridNote(ct);
+    note.textContent=plain
+      ?'Categories go down the first column. Each other column is a series, '
+        +'named at its top.'
+      :chartGridNote(ct);
     p.appendChild(note);
     if(ct==='hist'){
       var bins=chartBinsRow(a,function(){chsWrite(a);renderSlide();}),
@@ -1534,7 +1537,7 @@
             xc.type='button';xc.className='cd-x';xc.textContent='\u00d7';
             /* (a click's: Tab goes from cell to cell) */
             xc.tabIndex=-1;
-            xc.title='Take this series out';
+            xc.title='Remove this series';
             xc.setAttribute('aria-label','Remove series '+(r[ci]||ci));
             xc.addEventListener('click',function(e){
               e.stopPropagation();
@@ -1549,7 +1552,7 @@
           var xr=document.createElement('button');
           xr.type='button';xr.className='cd-x';xr.textContent='\u00d7';
           xr.tabIndex=-1;
-          xr.title='Take this row out';
+          xr.title='Remove this row';
           xr.setAttribute('aria-label','Remove row '+(r[0]||ri));
           xr.addEventListener('click',function(e){
             e.stopPropagation();rows.splice(ri,1);build();preview();});
@@ -1562,15 +1565,15 @@
       var adds=document.createElement('div');adds.className='cd-adds';
       var ar=document.createElement('button');
       ar.type='button';ar.className='dbtn';ar.textContent='+ Row';
-      ar.title='Another category';
+      ar.title='Add a category';
       ar.addEventListener('click',function(e){
         e.stopPropagation();addRow();build(rows.length-1,0);});
       var as=document.createElement('button');
       as.type='button';as.className='dbtn';as.textContent='+ Series';
-      as.title='Another column of numbers';
+      as.title='Add a column of numbers';
       if(ct==='box'){
-        as.textContent='+ Group';as.title='Another column of values';}
-      if(raw) ar.title='Another row of values';
+        as.textContent='+ Group';as.title='Add a column of values';}
+      if(raw) ar.title='Add a row of values';
       as.addEventListener('click',function(e){
         e.stopPropagation();
         var n=width();
@@ -1621,8 +1624,8 @@
     function apply(){
       clearTimeout(previewT);
       var data=typed();
-      if(!data){toast('Could not read that — a row of series names plus '
-        +'at least one row of numbers');return;}
+      if(!data){toast('A chart needs a row of series names and at least one row of '
+        +'numbers');return;}
       var on=holder();
       if(!on){chartDlgClose();return;}
       s=on;
@@ -1656,8 +1659,9 @@
       if(typeof lnkFollowOne==='function')
         lnkFollowOne(pres.slides.indexOf(s),own);
       markDirty();refresh();chartDlgClose();
-      toast('Chart updated'+(orph?(' \u2014 '+orph+' animation'
-        +(orph===1?' now always shows':'s now always show')):''));
+      toast('Chart updated'+(orph?'. '+orph+' object'
+        +(orph===1?' that arrived with a series now always shows'
+          :'s that arrived with a series now always show'):''),orph?7000:undefined);
     }
     ok.addEventListener('click',function(e){e.stopPropagation();apply();});
     p._apply=apply;
@@ -1770,7 +1774,7 @@
   /* ---- Which series does this belong to ----
      The second route into the object menu's "shows with" section. A flip
      book has a pane listing its figures, but a chart has none, so this
-     borrows openTokenPicker's idiom: a floating .canvas-menu of rows,
+     borrows openTokenPicker's idiom: a floating menu of rows,
      dismissed by clicking away or by Escape.
 
      It re-renders rather than closing. Every row is one commit and the
@@ -1793,21 +1797,11 @@
     var mine=(idxs||[]).filter(function(i){
       return i!==ci&&(s.annots||[])[i];});
     if(!mine.length) return;
-    var m=document.createElement('div');
-    m.className='sh-menu canvas-menu';m.id='series-tie';
-    function rowIn(host,label,fn,title,icon){
-      var b=document.createElement('button');
-      b.className='dbtn vw-opt';
-      /* the icon is trusted bic() markup; the LABEL stays a text node --
-         a series is named by its data and could contain anything */
-      if(icon) b.innerHTML=bic(icon)+' ';
-      b.appendChild(document.createTextNode(label));
-      if(title) b.title=title;
-      b.setAttribute('role','menuitem');
-      b.addEventListener('click',function(e){
-        e.stopPropagation();fn();});
-      host.appendChild(b);
-      return b;
+    var m=cmMenu('series-tie');
+    function rowIn(host,label,fn,title,icon,on){
+      var b=cmRow(m,label,'',fn,title,icon);
+      b._stay=true;host.appendChild(b);
+      return cmOn(b,on);
     }
     function first(){return (s.annots||[])[mine[0]]||{};}
     /* the tie the selection already has to this chart, or null. Read off
@@ -1829,32 +1823,26 @@
       m.innerHTML='';
       menuHead(m,mine.length===1
         ?('“'+annotLabel(first()).slice(0,26)+'” shows with')
-        :(mine.length+' items show with'));
+        :(mine.length+' objects show with'));
       var now=tieNow();
-      var b0=rowIn(m,'Nothing — always shown',function(){setTie(null);},
-        'Shown from its own click','none');
-      if(!now) b0.classList.add('on');
+      rowIn(m,'Nothing',function(){setTie(null);},
+        'Appear on a separate click','none',!now);
       /* every series, in a box that scrolls when there are many */
       var box=document.createElement('div');
       box.className='menu-scroll';m.appendChild(box);
       chartSeriesNames(ch).forEach(function(nm){
         var on=!!(now&&now.at===nm);
-        var b=rowIn(box,(on?'✓ ':'')+nm,function(){
-          setTie(nm,(now&&now.m)||'from');},
-          'Appears with this series of '
-          +(annotLabel(ch)||'the chart'),'plots');
-        if(on) b.classList.add('on');
+        rowIn(box,nm,function(){
+          setTie(nm,(now&&now.m)||'from');},null,'plots',on);
       });
       if(!now) return;
       menuHead(m,'and then');
       SERIES_MODES.forEach(function(md){
         var on=(now.m||'from')===md[0];
-        var b=rowIn(m,(on?'✓ ':'')+md[1],function(){
-          setTie(now.at,md[0]);},SERIES_TIPS[md[0]],'stagger');
-        if(on) b.classList.add('on');
+        rowIn(m,md[1],function(){
+          setTie(now.at,md[0]);},SERIES_TIPS[md[0]],'stagger',on);
       });
     }
-    m.setAttribute('role','menu');
     build();
     floatAt(m,ev);
   }
@@ -2025,7 +2013,7 @@
       document.createElement('input'),at=d.series.filter(function(o){
         return o.name===((se&&se.name)||('Series '+(si+1)));})[0];
     w.type='color';w.className='cp-col';
-    w.title='Its colour';w.setAttribute('aria-label','The colour of '+c);
+    w.title='Change the colour';w.setAttribute('aria-label','The colour of '+c);
     var hue=!at?'':/^(pie|doughnut)$/.test(v.ct)
       ?chartSliceHue(at,i,chartPalette()):chartHueAt(at,i);
     w.value=/^#[0-9a-f]{6}$/i.test(hue)?hue:CHART_PALETTE[0];
@@ -2261,7 +2249,7 @@
       });
       auto=btn(head,'Automatic',a[lk]==null&&a[hk]==null,function(){
         chartPaneWrite(function(a2){delete a2[lk];delete a2[hk];},key,fits);},
-        'Both ends from the numbers',key);
+        'Fit the axis to the numbers',key);
     }
     var ct=chartKind(a),d=chartParse(a);
     var isBar=ct==='bar',isPie=chartPieLike(ct),isH=ct==='hbar';
@@ -2270,9 +2258,9 @@
     function kindIs(k){return function(x){return chartKind(x)===k;};}
     function every(){return true;}
     var more=chartPaneOthers().length;
-    if(more) lab((more+1)+' charts selected. '+(steps?'These are the steps '
-      +'of the last one selected.':'Title, numbers and series are for the '
-      +'last chart selected; the rest is for all '+(more+1)+' charts.'))
+    if(more) lab((more+1)+' charts selected. '+(steps?'These are the steps of '
+      +'the object selected last.':'Title, numbers and series are for the '
+      +'last chart selected. The rest is for all '+(more+1)+' charts.'))
       .className='np-lab cp-hint';
     if(steps){
       if(box&&more) body.appendChild(box);
@@ -2292,15 +2280,14 @@
     var br=row();br.classList.add('cp-fill');
     btn(br,'Edit numbers',false,function(){
       if(typeof selAnnot==='number') chartDataDlg(selAnnot);},
-      ct==='box'?'A column of values for each group'
-        :ct==='hist'?'A column of values'
-        :'One row per category; helper columns for \u00b1 / lo / hi');
+      ct==='box'?'One column for each group'
+      :ct==='hist'?'One column of values':'One row for each category');
     if(a.ref&&a===own) btn(br,'Refresh from table',false,function(){
       var n=chartResyncOne(a);
       if(n){markDirty();refresh();chartPaneSync();
         toast(chartReadSays(a));}
       else toast('The table has not changed');},
-      'Re-read the numbers from the table this chart came from');
+      'Read the numbers from the table again');
     /* ---- what this type alone can be asked ---- */
     if(ct==='hist'){
       lab('Bins');
@@ -2422,21 +2409,21 @@
           chartPaneWrite(function(a2){var s2=ser(a2,si); if(!s2) return;
             if(s2.axis==='y2') delete s2.axis; else s2.axis='y2';},
             'ax-'+si);},
-          'Left or right axis','ax-'+si);
+          'Use the left or the right axis','ax-'+si);
         if(isBar) btn(r,'Line',se.ct==='line',function(){
           chartPaneWrite(function(a2){var s2=ser(a2,si); if(!s2) return;
             if(s2.ct==='line') delete s2.ct; else s2.ct='line';},'ln-'+si);},
-          'Draw this series as a line over the bars','ln-'+si);
+          'Draw this series as a line','ln-'+si);
         btn(r,'Trend',!!se.trend,function(){
           chartPaneWrite(function(a2){var s2=ser(a2,si); if(!s2) return;
             if(s2.trend) delete s2.trend; else s2.trend='linear';},
             'tr-'+si);},
-          'A least-squares line through this series','tr-'+si);
+          'Add a trend line','tr-'+si);
       }
       btn(r,se.hide?'Hidden':'Shown',!se.hide,function(){
         chartPaneWrite(function(a2){var s2=ser(a2,si); if(!s2) return;
           if(s2.hide) delete s2.hide; else s2.hide=1;},'sh-'+si);},
-        'Hide this series from the plot (it stays in the numbers)',
+        'Show or hide this series',
         'sh-'+si);
       var tags=[],helpers=chartY2Ok(ct)||isH;
       if(se.err&&helpers) tags.push('\u00b1 error bars');

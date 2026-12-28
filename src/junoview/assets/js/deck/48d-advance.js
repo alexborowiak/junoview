@@ -241,7 +241,7 @@
     });
     markDirty();advRibbonSync();
     toast((idxs.length===1?'That slide has':idxs.length+' slides have')
-      +' this slide\u2019s times. Ctrl+Z undoes the change');
+      +' this slide’s times');
   }
   function advScopeMenu(btn){
     var m=document.createElement('div');
@@ -264,10 +264,8 @@
       });
     });
     row('scope','Choose slides',function(){
-      transScopeDlg('',{what:'Each of them takes this slide\u2019s times.',
-        count:function(n){return n+' slide'+(n===1?'':'s')
-          +' will take this slide\u2019s times';},
-        give:advGive});
+      transScopeDlg('',{what:'Gives this slide\u2019s times to the slides '
+        +'you tick.',give:advGive});
     });
     overlayMount(btn,m);
   }
@@ -281,8 +279,7 @@
     if(b){
       b.disabled=!n;
       var w=b.closest('.anim-delaywrap');
-      if(w) w.title=n?'Seconds between clicks when they play by themselves. Empty: '
-        +'wait for a click'
+      if(w) w.title=n?'Seconds between clicks. Leave empty to wait for a click'
         :'Nothing on this slide waits for a click';
     }
     if(c) c.setAttribute('aria-pressed',(!(s&&s.advc)).toString());
@@ -334,7 +331,7 @@
     var p=$('#pr-loop');
     if(p) p.setAttribute('aria-pressed',on.toString());
     var l=$('#pl-auto');
-    if(l) l.innerHTML=bic('reload')+' <span>Run by itself: '+(on?'on':'off')+'</span>';
+    if(l) l.setAttribute('aria-pressed',on.toString());
     var tk=$('#talk-auto');
     if(tk){
       var loops=advLoops();

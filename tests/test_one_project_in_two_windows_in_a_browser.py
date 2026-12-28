@@ -34,6 +34,7 @@ from decks_browser_helpers import (
     INIT,
     ROOT,
     deck,
+    files_panel,
     launch,
     open_from_file_control,
     serve,
@@ -122,6 +123,10 @@ def two(site):
     b.evaluate("n=>SemApp.deckFolderOpen('Climate',n)", METHODS)
     b.wait_for_function("SemApp.projOn()==='Climate'", timeout=10000)
     time.sleep(1.0)
+    # File control's list beside the file, in each
+    for pg in (a, b):
+        pg.bring_to_front()
+        files_panel(pg)
     yield ctx, a, b, url
     browser.close()
     pw.stop()
@@ -172,6 +177,7 @@ def _new_folder(pg, name):
 
 def _add_slide(pg):
     pg.bring_to_front()
+    files_panel(pg, False)              # its button is on the thumbnails
     click(pg, "#film-add")
     time.sleep(0.8)
 

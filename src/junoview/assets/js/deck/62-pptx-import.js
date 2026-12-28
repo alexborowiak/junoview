@@ -721,12 +721,12 @@
         note:word?'The Word file itself is not changed.'
           :'The .pptx itself is not changed.',
         help:word?'A Word file can hold things a logbook does not have, so '
-          +'these arrive simplified or are left out; everything else comes '
+          +'these arrive simplified or are left out. Everything else comes '
           +'across editable, in a new logbook.\n\nA chart or a drawing '
           +'this cannot read comes across if you save it as a picture in '
           +'Word first.'
           :'A .pptx can hold things this editor does not have, so these '
-          +'arrive simplified or are left out; everything else comes '
+          +'arrive simplified or are left out. Everything else comes '
           +'across editable.\n\nA chart of a kind this cannot read comes '
           +'across if you save it as a picture in PowerPoint first.',
         ok:word?'Open it':'Import it',cancel:'Not now'},
@@ -798,8 +798,8 @@
       if(canPickFile) setTarget('file');
       toast('Imported '+pr.slides.length+' slide'
         +(pr.slides.length===1?'':'s')
-        +(lost.length?' \u2014 '+lost.length+' thing'
-          +(lost.length===1?'':'s')+' skipped':''),6000);
+        +(lost.length?'. '+lost.length+' thing'+(lost.length===1?'':'s')
+          +' could not be brought in':''),6000);
     });
   }
   function pptxFileB64(file){

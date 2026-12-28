@@ -1128,7 +1128,7 @@
         if(typeof status==='function') status();
         if(!quiet&&typeof toast==='function')
           toast('Not saved: this browser\u2019s storage is full. Use '
-            +'File \u203a Download a copy.',9000);
+            +'File \u203a Download a copy',9000);
       }
       return false;
     }
@@ -1201,7 +1201,7 @@
           if(typeof status==='function') status();
           if(!quiet&&typeof toast==='function')
             toast('Not saved: this browser\u2019s storage is full. Use '
-              +'File \u203a Download a copy.',9000);
+              +'File \u203a Download a copy',9000);
         }
       });
     }
@@ -2322,11 +2322,9 @@
     /* the readout is ellipsised when the bar is tight, so the sentence it
        shows has to survive somewhere: the tooltip. The click hint must
        not replace it wholesale. */
-    var txt=el.textContent?el.textContent+' — ':'';
-    el.title=toBrowser
-      ?txt+'Kept in this browser. Click to save now; Save ▾ › Choose a '
-        +'default folder keeps it as a file on your computer.'
-      :txt;
+    el.title=[el.textContent||'',
+      toBrowser?'Kept in this browser only. Click to save':'']
+      .filter(Boolean).join('. ');
   }
   function whereSaved(){
     if(saveWhere) return saveWhere;   /* the last write, not the target */
@@ -2361,7 +2359,7 @@
          1300px) */
       if(typeof fitQat==='function') requestAnimationFrame(fitQat);
     }
-    b.title=nm?('“'+nm+'” — click to rename'):'Click to name this';
+    b.title=nm?'Rename this':'Name this';
     if(typeof projNameSync==='function') projNameSync();
   }
   function startQatRename(){
@@ -2463,7 +2461,8 @@
          fix are its tooltip and the message Save gives */
       el.textContent='Not saved';
       el.className='deck-status unsaved lsfull';
-      el.title='Browser storage full: edits are not kept. File › Download a copy, or Save ▾ › Choose a default folder.';
+      el.title='This browser is full, so your changes are not being kept. '
+        +'Download a copy, or choose a default folder in the Save menu';
       return;
     }
     /* the remembered file the browser must be allowed to read again: one
@@ -2482,13 +2481,13 @@
       return;
     }
     /* a file that is waiting on one click says so, instead of
-       "unsaved — saving…" for the rest of the session */
+       "unsaved, saving" for the rest of the session */
     if(saveTarget==='file'&&typeof fileWaits!=='undefined'&&fileWaits
        &&source==='draft'){
       el.textContent=fileWaits==='pick'
-        ?'unsaved \u2014 click Save to choose the file'
-        :fileWaits==='fail'?'unsaved \u2014 click Save to try again'
-        :'unsaved \u2014 click Save to keep writing '+(fileName||fileInto());
+        ?'unsaved. Click Save to choose the file'
+        :fileWaits==='fail'?'unsaved. Click Save to try again'
+        :'unsaved. Click Save to keep writing '+(fileName||fileInto());
       el.className='deck-status unsaved';
       markSaveClickable(el);   /* it sets a tooltip of its own */
       el.title=fileWaits==='pick'
@@ -2517,12 +2516,11 @@
     var owed=(typeof owedElsewhere==='function')?owedElsewhere():null;
     if(owed){
       var going=auto&&!owed.wait;
-      el.textContent=going?'unsaved — saving':'unsaved';
+      el.textContent=going?'unsaved, saving':'unsaved';
       el.className='deck-status draft'+(going?' pending':'');
       markSaveClickable(el);
-      el.title='“'+owed.name+'” has changes not yet in '+owed.where
-        +(owed.wait?' — open it and press Save'
-          :auto?' — they are being written':' — Save writes them');
+      el.title='“'+owed.name+'” is not saved in '+owed.where+' yet'
+        +(owed.wait?'. Open it and press Save':'');
       if(el.textContent!==el._lastTxt){
         el._lastTxt=el.textContent;scheduleQatFit();}
       return;
@@ -2551,7 +2549,7 @@
         markSaveClickable(el);
         return;
       }
-      el.textContent=(auto&&deckEdited())?'unsaved — saving':'unsaved';
+      el.textContent=(auto&&deckEdited())?'unsaved, saving':'unsaved';
     } else if(source==='saved'){
       /* say where, not just when: a time alone does not say whether the
          save went to the browser, the project or a file */
@@ -4173,7 +4171,7 @@
     });
     var sp=document.createElement('button');
     sp.className='cellpartbtn split';sp.innerHTML=bic('outline')+' Split in two';
-    sp.title='Split into two frames — one for each part';
+    sp.title='Put each half in a frame of its own';
     sp.addEventListener('mousedown',guardDown);
     sp.addEventListener('click',function(e){
       if(!armed()) return;

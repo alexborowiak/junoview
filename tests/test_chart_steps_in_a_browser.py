@@ -19,6 +19,7 @@ import zipfile
 
 import pytest
 
+from decks_browser_helpers import menu_row
 from helpers_steps_pane import (
     BOX,
     cards,
@@ -161,10 +162,10 @@ def test_who_the_tile_is_for(open_deck):
     b = pg.locator("#anim-steps")
     assert b.inner_text().strip() == "Turn into"
     for pick, on, tip in (
-            ((0,), True, "On a click, this chart turns into another"),
-            ((1,), True, "On a click, this shape turns into another shape"),
-            ((2,), False, "Select a chart, an equation, a shape or a text"),
-            ((0, 1), False, "Select one thing on its own")):
+            ((0,), True, "Make this chart turn into something else"),
+            ((1,), True, "Make this shape turn into something else"),
+            ((2,), False, "Select a chart, equation, shape or text box"),
+            ((0, 1), False, "Select one object first")):
         for n, i in enumerate(pick):
             _click(pg, i, shift=n > 0)
         _tab(pg, "animation")
@@ -182,7 +183,7 @@ def test_a_step_is_made_and_changed_and_undone(open_deck):
     press(pg, "chs-add1")
     # one that is no different says so, and what to do
     assert _a(pg)["states"] == [{}]
-    assert "It still looks like step 1. Change its look" in says(pg)
+    assert "Still the same as step 1. Change the chart’s type" in says(pg)
     assert cards(pg) == [["1", "arrives", False], ["2", "click", True]]
     press(pg, "chs-look")
     _kind(pg, "Line")
@@ -250,7 +251,7 @@ def test_how_a_step_comes_and_in_what_order(open_deck):
     pg.select_option(BOX + "[data-ck='chs-start']", "after")
     pg.wait_for_timeout(200)
     assert _a(pg)["states"][1] == {"ct": "pie", "title": "As a pie", "on": 1}
-    for what, key, least in (("Seconds after it", "after", None),
+    for what, key, least in (("Seconds to wait", "after", None),
                              ("Seconds", "dur", 0.1)):
         box = f"{BOX}.kn-num[aria-label='{what}']"
         for v, want in (("99", 10), ("2.5", 2.5), ("", 2.5),
@@ -327,7 +328,7 @@ def test_the_right_click_menu_and_the_numbers_are_the_steps_own(open_deck):
                      "return [r.x+r.width/2,r.y+r.height/2]})()")
     pg.mouse.click(*xy, button="right")
     pg.wait_for_timeout(300)
-    pg.click("text=Turn into another chart on a click")
+    menu_row(pg, "Turn into another chart on a click…")
     # the ways there are, and it can be made by hand
     pg.wait_for_selector("#wpk-dlg .fpk-tile")
     pg.click("#wpk-dlg button:has-text('Make a step by hand')")
@@ -449,7 +450,7 @@ def test_a_change_to_two_charts_is_to_the_step_each_shows(open_deck):
     _click(pg, 1)
     _click(pg, 0, shift=True)
     assert ("2 charts selected. Title, numbers and series are for the last "
-            "chart selected; the rest is for all 2 charts." in says(pg))
+            "chart selected. The rest is for all 2 charts." in says(pg))
     pg.click("#chartpane label:has-text('Data labels')")
     pg.wait_for_timeout(300)
     one, two = _a(pg, 0), _a(pg, 1)
@@ -603,7 +604,7 @@ def test_code_of_your_own_and_a_slip_in_it(open_deck):
     was = a["states"]
     # it is still the way it was picked as, whose code can be put back
     assert a["gen"]["eg"] == "grow" and "One by one" in says(pg)
-    assert shown(pg, "button:has-text('Put its code back')") == 1
+    assert shown(pg, "button:has-text('Put the code back')") == 1
     # a slip is said, and what was there stays
     said = type_code(pg, "function steps(chart) {\n"
                      "  return [chart, { type: 'lin' }];\n}")
@@ -620,7 +621,7 @@ def test_code_of_your_own_and_a_slip_in_it(open_deck):
     assert "The steps of this chart are out of date" in pg.inner_text(
         "#rv-lints")
     pg.click("#rv-close")
-    pg.click(BOX + "button:has-text('Put its code back')")
+    pg.click(BOX + "button:has-text('Put the code back')")
     made(pg)
     assert len(_a(pg)["states"]) == 4 and "grow" == _a(pg)["gen"]["eg"]
     assert "have changed since" not in says(pg)
@@ -631,7 +632,7 @@ def test_steps_changed_by_hand_say_so(open_deck):
     pg = open_deck(_deck(_chart()))
     _tile(pg)
     take(pg, "turn")
-    assert "changed by hand" not in says(pg)
+    assert "Changed by hand" not in says(pg)
     press(pg, "chs-1", wait=1400)
     _look(pg)
     box = "#chartpane input.cp-text >> nth=0"
@@ -641,7 +642,7 @@ def test_steps_changed_by_hand_say_so(open_deck):
     pg.click("#chartpane-tab-steps")
     pg.wait_for_function(
         "q=>[...document.querySelectorAll(q)].some(p=>!p.hidden&&"
-        "p.textContent.includes('changed by hand since the code made them'))",
+        "p.textContent.includes('Changed by hand'))",
         arg=BOX + ".scr-note")
     assert _a(pg)["states"][0]["title"] == "Mine"
 
@@ -654,7 +655,7 @@ def test_steps_made_by_hand_are_written_out(open_deck):
     src = pg.input_value(BOX + ".scr-ta")
     assert "function steps(chart)" in src and '"As a pie"' in src
     assert _a(pg)["states"] == STEPS
-    assert "changed by hand" not in says(pg)
+    assert "Changed by hand" not in says(pg)
     pg.click(BOX + ".cdm-lang button:has-text('Python')")
     pg.wait_for_timeout(300)
     src = pg.input_value(BOX + ".scr-ta")
@@ -708,7 +709,7 @@ def test_the_chart_it_arrives_as_is_what_is_seen_of_it(open_deck):
                         ".an-chartsvg text')].map(t=>t.textContent)")
     assert any("sin" in t for t in small) and "Sales" not in small, small
     # the chart's own numbers are the picture that is not shown
-    assert cards(pg)[0][0] == "Its numbers"
+    assert cards(pg)[0][0] == "Numbers"
     code(pg)
     # one chart is nothing to click for, and is still the one that is shown
     said = type_code(pg, "function steps(chart) {\n"
@@ -1080,4 +1081,4 @@ def test_remove_all_animation_leaves_the_steps_and_says_so(open_deck):
     pg.wait_for_timeout(300)
     assert len(_a(pg)["states"]) == 3 and "anim" not in _a(pg, 1)
     said = pg.evaluate("document.getElementById('deck-toast').textContent")
-    assert "2 clicks left, for the steps of its chart" in said, said
+    assert "2 clicks are left for the steps of its chart" in said, said

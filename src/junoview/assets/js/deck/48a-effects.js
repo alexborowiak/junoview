@@ -111,8 +111,8 @@
     x:['Side to side','Side to side'],y:['Up and down','Up and down'],
     c:['Clockwise','Clockwise'],a:['Anticlockwise','Anticlockwise']};
   /* ...and a page's, which is the edge it turns on */
-  var FX_EDGES={l:'On its left edge',r:'On its right edge',
-    t:'On its top edge',b:'On its bottom edge'};
+  var FX_EDGES={l:'On the left edge',r:'On the right edge',
+    t:'On the top edge',b:'On the bottom edge'};
   function fxDef(t){
     for(var i=0;i<FX.length;i++) if(FX[i].id===t) return FX[i];
     return null;

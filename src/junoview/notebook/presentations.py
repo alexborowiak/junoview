@@ -776,7 +776,6 @@ def _binder_entry(p: dict[str, Any]) -> dict[str, Any]:
     entry["members"] = members
     # the presentation last on screen; '' when none, as deck.js keeps it
     entry["at"] = p["at"] if isinstance(p.get("at"), str) else ""
-    entry["play"] = "through" if p.get("play") == "through" else "one"
     if isinstance(p.get("folder"), str) and p["folder"].strip():
         entry["folder"] = p["folder"].strip()
     # a folder's custom shows, kept as deck.js folderShowsNorm keeps them
@@ -1726,7 +1725,6 @@ def folder_bundle(path: Path, _depth: int = 0,
                             or f.name.lower().endswith(".junoview"))
                        and not f.name.lower().startswith("group.junoview"))
         rec = {"name": base, "kind": "binder", "slides": [], "at": "",
-               "play": "through",
                "members": [{"deck": base + " - " + re.sub(
                    r"\.junoview(\.html)?$", "", f, flags=re.I),
                    "own": 1, "file": f} for f in files]}

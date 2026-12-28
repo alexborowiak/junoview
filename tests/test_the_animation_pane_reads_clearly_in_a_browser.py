@@ -130,17 +130,18 @@ def test_the_pane_opens_on_order_with_named_rows(pg):
     rows = _rows(pg)
     names = [r[1] for r in rows]
     assert "item" not in " ".join(names)
-    assert names == ["Code — function test(a){",
-                     "Code — function test(a){",
-                     "Code — 6 * 7",
+    assert names == ["Code: function test(a){",
+                     "Code: function test(a){",
+                     "Code: 6 * 7",
                      "Caption one"]
     assert [r[0] for r in rows] == ["1", "2", "3", "4"]
     assert [r[2] for r in rows][1:] == ["Run the code", "Run the code",
                                         "Leaves: Fade"]
     # every row's last button is Remove
     assert all(r[3][-1] == "✕ Remove" for r in rows), rows
-    assert "shown on its object" in pg.evaluate(
-        "document.querySelector('#animpane-body .anim-key').textContent")
+    assert pg.evaluate(
+        "document.querySelector('#animpane-body .anim-key').textContent") \
+        == "Press a row to change it, or drag it to move it."
     # switch to Configure, close, reopen: back on Order
     pg.evaluate("document.getElementById('animpane-tab-cfg').click()")
     assert _tab(pg) == "cfg"
@@ -189,7 +190,7 @@ def test_configure_says_where_the_object_is_in_the_order(pg):
         "'#animpane-cfg .anim-h')].map(h=>h.textContent),"
         "chips:[...document.querySelectorAll('#animpane-cfg .cfg-chip')]"
         ".map(c=>c.textContent.trim())})")
-    assert "Code — function test(a){" in cfg["who"]
+    assert "Code: function test(a){" in cfg["who"]
     assert cfg["clicks"] == ("Click 1 arrives (Fade), "
                              "Click 2 the code runs")
     assert "point it out, on a click" in cfg["heads"]

@@ -49,7 +49,7 @@ def test_editing_covers_the_frame_and_the_show_leaves_it_live(out):
     assert "  function placeWebPage(url){" in out
     assert "    var a={k:'web',x:10,y:16,w:80,h:70,url:url};" in out
     # it has a name in the Objects pane and a signature for tidying
-    assert "    if(a.k==='web') return 'Web page \\u2014 '+webHost(a.url);" in out
+    assert "    if(a.k==='web') return 'Web page: '+webHost(a.url);" in out
     assert "    if(a.k==='web') return 'web:'+String(a.url||'');" in out
     # PowerPoint is told, not silently shorted, when the box has no kept
     # picture to go instead

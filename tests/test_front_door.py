@@ -86,8 +86,7 @@ def test_a_picture_whose_file_is_gone_is_left_exactly_as_it_was(out):
     assert "e.a.src=src;ok++;" in body
     assert body.index("if(!h) throw 0;") < body.index("e.a.src=src")
     # ...and the report NAMES them, with the slide they are on
-    assert "could not be read and '" in out
-    assert "+(r.lost.length===1?'was':'were')+' left exactly as before: '" in out
+    assert "+r.lost.length+' could not be read: '+names,9000);" in out
 
 
 def test_the_per_picture_refresh_never_shows_when_it_could_only_fail(out):

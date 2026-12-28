@@ -26,7 +26,7 @@ PIC = {"k": "image", "x": 70, "y": 60, "w": 20, "h": 35.56, "src": SQUARE}
 DECK = [{"layout": "blank", "sid": "s0", "annots": [
     PIC, {"k": "text", "x": 8, "y": 8, "w": 50, "text": "Title",
           "style": "title"},
-    # unstyled, so the footer's "Name unstyled text by size" shows too
+    # unstyled, so the footer's tick for boxes with no style shows too
     {"k": "text", "x": 8, "y": 30, "w": 50, "text": "Words"}]}]
 
 INSIDE = """(([dlg,ids])=>{
@@ -40,9 +40,17 @@ INSIDE = """(([dlg,ids])=>{
 })"""
 
 
+# one saved style, in the app build's store for this project (10-decks.js
+# SCOPE)
+SAVE_ONE = """localStorage.setItem('jv-deck-sets:proj:'
+  +(window.SemApp.root||''),JSON.stringify([{id:'a',label:'Mine',
+    styles:{}}]))"""
+
+
 @pytest.mark.parametrize("width", [1320, 1100])
 def test_export_and_import_sit_inside_both_dialogs(open_deck, width):
     pg = open_deck(DECK)
+    pg.evaluate(SAVE_ONE)
     pg.set_viewport_size({"width": width, "height": 800})
     pg.wait_for_timeout(300)
     pg.evaluate("window.SemDeckStyleSets()")
@@ -50,7 +58,7 @@ def test_export_and_import_sit_inside_both_dialogs(open_deck, width):
     pg.wait_for_timeout(300)
     foot = pg.evaluate(INSIDE + "(['#ss-dlg .aa-box,#ss-dlg>div',"
                        "['ss-autowrap','ss-export','ss-import','ss-csave',"
-                       "'ss-save','ss-cancel']])")
+                       "'ss-save']])")
     out = os.environ.get("JUNOVIEW_SHOT_DIR")
     if out:
         pg.screenshot(path=str(Path(out) / f"ss-{width}.png"))
@@ -80,16 +88,15 @@ def test_export_downloads_the_saved_looks(open_deck):
         window.__dl.push(this.download);};})()""")
     pg.evaluate("window.SemDeckStyleSets()")
     pg.wait_for_selector("#ss-dlg:not([hidden])")
-    # nothing saved yet: it says so and downloads nothing
-    pg.click("#ss-export")
-    pg.wait_for_timeout(200)
-    assert pg.evaluate("window.__dl.length") == 0
-    assert "Nothing saved yet" in pg.inner_text("#deck-toast")
-    pg.wait_for_timeout(4000)   # the toast goes; the next one is its own
-    # the app build's store for this project (10-decks.js SCOPE)
-    pg.evaluate("""localStorage.setItem('jv-deck-sets:proj:'
-      +(window.SemApp.root||''),JSON.stringify([{id:'a',label:'Mine',
-        styles:{}}]))""")
+    # nothing saved yet, so there is no Export, in either dialog
+    assert not pg.is_visible("#ss-export") and pg.is_visible("#ss-import")
+    pg.keyboard.press("Escape")
+    pg.evaluate("window.SemDeckArrange()")
+    pg.wait_for_selector("#ar-dlg:not([hidden])")
+    assert not pg.is_visible("#ar-export") and pg.is_visible("#ar-import")
+    pg.keyboard.press("Escape")
+    pg.evaluate(SAVE_ONE)
+    pg.evaluate("window.SemDeckStyleSets()")
     pg.click("#ss-export")
     pg.wait_for_timeout(200)
     assert pg.evaluate("window.__dl") == ["Junoview styles and layouts.json"]

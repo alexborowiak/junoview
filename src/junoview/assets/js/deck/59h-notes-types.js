@@ -340,7 +340,7 @@
         var h=jnEl('button','jn-type-h');h.type='button';
         h.innerHTML=bic(t.ic||'notes');
         h.appendChild(jnEl('span','',t.name));
-        h.title='The type of this note. Click to change the type';
+        h.title='Change the type of this note';
         h.disabled=x.ro;
         h.addEventListener('click',function(e){e.stopPropagation();menu(h);});
         hr.appendChild(h);
@@ -383,7 +383,7 @@
           }}));
         if(f.own&&!x.ro){
           var xb=jnEl('button','jn-chip-x jn-prop-del','×');xb.type='button';
-          xb.title='Take the field “'+p.name+'” and its value off this note';
+          xb.title='Remove “'+p.name+'” from this note';
           xb.setAttribute('aria-label',xb.title);
           xb.addEventListener('click',function(e){
             e.stopPropagation();
@@ -428,8 +428,7 @@
     function foot(){
       if(x.ro) return;
       var r=jnEl('div','jn-prop-foot');
-      r.appendChild(jnBtn(bic('plus'),'Add field','Add a field: words, number, '
-        +'date, tick, choice or link',
+      r.appendChild(jnBtn(bic('plus'),'Add field','Add a date, a number, a tick or a choice',
         function(b){addField(b);},'jn-prop-new'));
       box.appendChild(r);
     }
@@ -475,8 +474,8 @@
       acts:function(row){
       var n=x.note();
       if(x.ro||jnTypeOf(x.page(),n.type)) return;
-      row.appendChild(jnBtn(bic('types'),'Type ▾','Make this note a person, '
-        +'meeting, book or other type',
+      row.appendChild(jnBtn(bic('types'),'Type ▾','Make this a person, meeting, '
+        +'book or other type',
         function(b){menu(b);},'jn-type-b'));
     }};
   }
@@ -536,7 +535,7 @@
     var k=jnKeyOf(n,page);
     if(k){
       var e=jnEl('span','jn-ckey',k);
-      e.title='The note’s key: a search for “'+k+'” finds the note';
+      e.title='Search for “'+k+'” to find this note';
       chips.appendChild(e);
     }
   }
@@ -649,7 +648,7 @@
       overlayDrop(m);
       fn(def,!!who&&who.value==='type');
     }
-    var go=jnBtn(bic('plus'),'Add field','Add this field',add,'jn-fa-add');
+    var go=jnBtn(bic('plus'),'Add field','',add,'jn-fa-add');
     var fr=jnEl('div','jn-fa-foot');fr.appendChild(go);m.appendChild(fr);
     [nm,ks,ops].concat(who?[who]:[]).forEach(function(el){
       el.addEventListener('keydown',function(e){
@@ -702,7 +701,7 @@
         c.appendChild(b);
         if(!o.ro){
           var xb=jnEl('button','jn-chip-x','×');xb.type='button';
-          xb.title='Take the link to “'+(g?jnName(g.note):id)+'” off';
+          xb.title='Remove this link';
           xb.setAttribute('aria-label',xb.title);
           xb.addEventListener('click',function(e){
             e.stopPropagation();
@@ -715,7 +714,7 @@
       });
       if(!o.ro&&(p.many||!ids.length)){
         var add=jnBtn(bic('plus'),ids.length?'Add':'Link a note',
-          'Link '+(p.many?'notes':'a note')+' here: '+p.name,function(b){
+          'Choose '+(p.many?'notes':'a note')+' to link here',function(b){
             jnLinkPick(b,o.page,[o.self].concat(ids),function(id){
               o.set(p.many?ids.concat([id]):id);});
           },'jn-prop-add');
@@ -815,7 +814,7 @@
     }
     row(bic('notes'),'Note, of no type','',null);
     jnTypesOf(page).forEach(function(t){row(bic(t.ic||'notes'),t.name,t.id,t);});
-    menuHead(m,'');
+    menuLine(m);
     pjtMenuRow(m,bic('settings'),'Edit types',function(){
       jnTypesEdit(page,cur);});
     jnMenuAt(btn,m);
@@ -867,7 +866,7 @@
       if(!has(function(n){return n.type===t.id;})&&B.st.ntype!==t.id) return;
       chip(bic(t.ic||'notes'),t.name,B.st.ntype===t.id,function(){
         B.st.ntype=B.st.ntype===t.id?'':t.id;draw();},
-        'Only the notes that are of the type '+t.name);
+        'Show only this type');
     });
   }
   /* notes of no type, in a table: their titles, their words and when they
@@ -1036,20 +1035,19 @@
     top.appendChild(jnEl('span','jn-spring'));
     if(choices.length){
       var gb=jnBtn(bic('group'),gp?'Group: '+gp.name+' \u25be':'Group \u25be',
-        'Put the rows in groups, one for each choice of a field',
+        'Group the rows by a field',
         function(b){grpMenu(b);},'jn-tbl-grp-b');
       gb.setAttribute('aria-haspopup','true');
       top.appendChild(gb);
     }
-    var cb=jnBtn(bic('newcol'),'Columns \u25be','Show or hide columns'
-      +(t.plain?'':', or add a field'),function(b){colsMenu(b);},'jn-tbl-cols-b');
+    var cb=jnBtn(bic('newcol'),'Columns \u25be','Choose which columns to show',function(b){colsMenu(b);},'jn-tbl-cols-b');
     cb.setAttribute('aria-haspopup','true');
     top.appendChild(cb);
     if(!ro0) top.appendChild(jnBtn(bic('plus'),'New '+t.name.toLowerCase(),
-      t.plain?'A new note, of no type':'A new note of the type '+t.name,
+      '',
       function(){jnTypeNew(page,t.plain?'':t.id);},'jn-tbl-new'));
     if(!t.plain) top.appendChild(jnBtn(bic('settings'),'Edit '+t.name.toLowerCase(),
-      'Change the fields of '+t.name,function(){jnTypesEdit(page,t.id);}));
+      'Change the fields of this type',function(){jnTypesEdit(page,t.id);}));
     wrap.appendChild(top);
     var scroll=jnEl('div','jn-tbl-scroll');
     var tb=jnEl('table','jn-tbl');
@@ -1081,12 +1079,8 @@
         b.insertAdjacentHTML('beforeend',bic(st.dir2===-1?'down':'up'));
         th.classList.add('jn-by2');
       }
-      var byName=(cols.filter(function(q){return q.id===st.by;})[0]||{}).name||'';
-      b.title=st.by===c.id?'Sort by '+c.name+', reversed'
-        :st.by&&st.by2===c.id?'Within '+byName+', by '+c.name
-          +' the other way (Shift+click)'
-        :st.by?'Sort by '+c.name+'. Shift+click: by '+c.name+' within '+byName
-        :'Sort by '+c.name;
+      b.title=st.by===c.id||(st.by&&st.by2===c.id)?'Sort the other way'
+        :'Sort by '+c.name+(st.by?' (Shift+click to sort by both)':'');
       b.addEventListener('click',function(e){
         e.stopPropagation();
         if(e.shiftKey&&st.by&&st.by!==c.id){
@@ -1208,7 +1202,7 @@
         if(!(p.opts||[]).length||ro0) return;
         pjtMenuRow(m,bic('checklist'),p.name+' \u25b8',function(){
           choiceMenu(p,l,ev);},'Set '+p.name+' on '+(one?'this note'
-            :'the '+l.length+' selected notes'));
+          :'the '+l.length+' selected notes'));
       });
       if(!ro0){
         pjtMenuRow(m,bic('copy'),'Make a copy',function(){
@@ -1216,12 +1210,11 @@
         pjtMenuRow(m,bic('archive'),'Archive',function(){B.unsel();jnArch(l,true);});
       }
       if(one) pjtMenuRow(m,bic('menu'),'More \u25b8',function(){
-        jnNoteMenu(null,x.page,x.note.id,{},ev);},'Pin, colour, labels, move and '
-          +'the rest');
+        jnNoteMenu(null,x.page,x.note.id,{},ev);},'Pin, colour, label or move '+(one?'it':'them'));
       if(!ro0){
         menuHead(m,'Delete');
         pjtMenuRow(m,bic('trash'),'Delete',function(){B.unsel();jnBin(l);},
-          one?'Move this note to the bin':'Move the selected notes to the bin',
+          one?'Move the note to the bin':'Move the notes to the bin',
           'warn');
       }
       jnMenuAt(null,m,ev);
@@ -1269,7 +1262,7 @@
       menuHead(m,'Columns');
       function row(name,on,empty,fn){
         var r=pjtMenuRow(m,bic('newcol'),name,fn,
-          (on?'Hide the column':'Show the column')+(empty?' (no note has one)':''));
+          empty?'No note has this':'');
         r.setAttribute('role','menuitemcheckbox');
         r.setAttribute('aria-checked',String(on));
         r.classList.toggle('on',on);
@@ -1282,7 +1275,7 @@
       });
       row('Text',!!st.show.text,false,function(){
         st.show.text=!st.show.text;layKeep();});
-      if(Object.keys(st.w).length||!(ro0||t.plain)) menuHead(m,'');
+      if(Object.keys(st.w).length||!(ro0||t.plain)) menuLine(m);
       if(Object.keys(st.w).length)
         pjtMenuRow(m,bic('width'),'Columns as wide as their words',function(){
           st.w={};layKeep();});
@@ -1295,7 +1288,7 @@
             jnTypesKeep(page,jnTypesWith(page,c2),
               [{k:'tbl',type:t.id,lay:layOf()}]);
           });
-        },'A new field for every '+t.name.toLowerCase());
+        },'Add the field to every '+t.name.toLowerCase());
       }
       jnMenuAt(b,m,ev);
     }
@@ -1351,8 +1344,7 @@
         var ro=jnRo(x.page);
         var nt=jnEl('td','jn-tbl-num');
         var nb=jnEl('button','jn-tbl-nb',String(++num));nb.type='button';
-        nb.title='Select the row (Ctrl+click: several, Shift+click: the rows '
-          +'between)';
+        nb.title='Select this row (Ctrl+click for several)';
         nb.setAttribute('aria-label','Select the row “'+jnName(x.note)+'”');
         nb.setAttribute('aria-pressed',String(on));
         nb.addEventListener('click',function(e){e.stopPropagation();pick(x,e);});
@@ -1601,7 +1593,7 @@
       if(!ops.length){put(now,cols);return;}
       askYes({title:'Delete the choice \u201c'+was+'\u201d?',
         what:p.name+' is \u201c'+was+'\u201d on '+(ops.length===1?'one note'
-          :ops.length+' notes')+'. It will be empty there.',
+          :ops.length+' notes')+'. The field will be empty on those notes.',
         ok:'Delete choice',cancel:'Cancel',danger:true},function(y){
         if(y===true) put(now,cols,ops);});
     }
@@ -1614,8 +1606,7 @@
     opts.forEach(function(w,k){
       var r=jnEl('div','jn-type-ch');
       var gr=jnEl('span','jn-type-grip','\u283f');
-      gr.title='Drag to move \u201c'+w+'\u201d up or down (or Alt+Up and '
-        +'Alt+Down in its word)';
+      gr.title='Drag to move “'+w+'”';
       gr.setAttribute('aria-hidden','true');
       if(!ro) gr.addEventListener('pointerdown',function(e){
         e.preventDefault();
@@ -1636,7 +1627,7 @@
       r.appendChild(gr);
       var sw=jnEl('button','jn-type-chc');sw.type='button';
       jnPaint(sw,oc[w]||null);
-      sw.title='The colour of \u201c'+w+'\u201d: '+jnColor(oc[w]||'')[1].toLowerCase();
+      sw.title='Change the colour of “'+w+'”';
       sw.setAttribute('aria-label',sw.title);
       sw.disabled=ro;
       sw.addEventListener('click',function(e){
@@ -1663,13 +1654,13 @@
       inp.addEventListener('change',function(){
         setTimeout(function(){rename(k,inp);},0);});
       r.appendChild(inp);
-      if(!ro) r.appendChild(jnBtn(bic('trash'),'Delete','Delete the choice \u201c'
-        +w+'\u201d',function(){del(k);},'jn-type-chdel'));
+      if(!ro) r.appendChild(jnBtn(bic('trash'),'Delete','Delete the choice “'
+          +w+'”',function(){del(k);},'jn-type-chdel'));
       box.appendChild(r);
     });
     if(!opts.length) box.appendChild(jnEl('p','jn-none-s','No choices yet'));
     if(!ro&&opts.length<40) box.appendChild(jnBtn(bic('plus'),'Add a choice',
-      'Another choice for '+p.name,add,'jn-type-chadd'));
+      '',add,'jn-type-chadd'));
     return box;
   }
   var jnTypesDlg=null;
@@ -1725,7 +1716,7 @@
           e.stopPropagation();sel=x.id;draw();});
         left.appendChild(b);
       });
-      if(!ro) left.appendChild(jnBtn(bic('plus'),'New type','Make a type of your own',
+      if(!ro) left.appendChild(jnBtn(bic('plus'),'New type','',
         function(){
           var id='t'+Math.random().toString(36).slice(2,8);
           var nt={id:id,name:'New type',ic:'star',color:'green',
@@ -1791,8 +1782,7 @@
           c.props.splice(j,0,m);keep(c);
         }
         var gr=jnEl('span','jn-type-grip','⠿');
-        gr.title='Drag to move '+p.name+' up or down (or Alt+Up and Alt+Down '
-          +'in its name)';
+        gr.title='Drag to move '+p.name;
         gr.setAttribute('aria-hidden','true');
         if(!ro) gr.addEventListener('pointerdown',function(e){
           e.preventDefault();
@@ -1851,13 +1841,13 @@
           if(q.k!=='choice') delete q.opts;
           /* the values a note had are another kind's: taken off */
           if(p.k===q.k){keep(c,[]);return;}
-          lose('Change what \u201c'+p.name+'\u201d holds?','Change it',
+          lose('Change what \u201c'+p.name+'\u201d holds?','Change the field',
             function(){keep(c,jnTypeDropOps(jnNotesOf(page),t.id,[p.id]));},
             function(){ks.value=p.k==='link'&&p.many?'links':p.k;});
         });
         row.appendChild(ks);
-        row.appendChild(jnBtn(bic('trash'),'Delete','Delete the field “'+p.name
-          +'” and its values',function(){
+        row.appendChild(jnBtn(bic('trash'),'Delete','Delete “'+p.name
+        +'” from every note',function(){
             lose('Delete the field \u201c'+p.name+'\u201d?','Delete field',
               function(){
                 var c=deep(t);c.props.splice(i,1);
@@ -1876,7 +1866,7 @@
       right.appendChild(pl);
       var foot=jnEl('div','jn-type-foot');
       if(!ro) foot.appendChild(jnBtn(bic('plus'),'Add a field',
-        'Another field for '+t.name,function(){
+        'Add the field to every '+t.name.toLowerCase(),function(){
           var c=deep(t),id=jnPropId();
           c.props.push({id:id,name:'Field '+(c.props.length+1),k:'text'});
           keep(c);
@@ -1887,8 +1877,7 @@
       var d=jnDeckOf(page),mine=jnTypesNorm(d&&d.ntypes);
       var changed=mine.some(function(x){return x.id===t.id;});
       if(t.start&&changed&&!ro) foot.appendChild(jnBtn(bic('undo'),'Reset type',
-        'Give '+t.name+' back the name, icon, colour and fields the type '
-        +'started with',
+        'Go back to how the type began',
         function(){
           var st=jnTypesStart().filter(function(s){return s.id===t.id;})[0];
           var keepIds=st.props.map(function(q){return q.id;});
@@ -1897,7 +1886,7 @@
           keep(st,gone.length?jnTypeDropOps(jnNotesOf(page),t.id,gone):[]);
         }));
       if(!t.start&&!ro) foot.appendChild(jnBtn(bic('trash'),'Delete type',
-        'Delete the type '+t.name+'. Notes of the type stay, as plain notes',
+        'The notes stay, as plain notes',
         function(){
           var n=jnNotesOf(page).filter(function(q){return q.type===t.id;}).length;
           askYes({title:'Delete the type '+t.name+'?',
@@ -2112,11 +2101,13 @@
       /* (a Person template of the type Person says Person once) */
       if(say&&say!==x.tpl.tpl) r.appendChild(jnEl('span','jn-due-s',say));
     }
-    menuHead(m,'New from a template');
+    if(mine.length) menuHead(m,'Your templates');
     mine.forEach(row);
-    if(!mine.length) m.appendChild(jnEl('p','jn-none-s','None of your own yet'));
-    if(start.length){menuHead(m,'Starting templates');start.forEach(row);}
-    menuHead(m,'');
+    if(start.length){
+      if(mine.length) menuHead(m,'Starting templates');
+      start.forEach(row);
+    }
+    menuLine(m);
     pjtMenuRow(m,bic('template'),'Edit templates',function(){
       if(jnPageB&&pres&&pres.name===page) jnPageB.go('tpl');
       else jnOpenPage(page);
@@ -2142,8 +2133,7 @@
       if(e.key!=='Escape') e.stopPropagation();
     });
     row.appendChild(i);
-    var d=jnBtn(bic('today'),'For daily notes','Today and the calendar begin each '
-      +'day\'s note from this template',function(){
+    var d=jnBtn(bic('today'),'For daily notes','Start each day’s note from this template',function(){
         var on=!x.note().tday,pg=x.page();
         if(on&&pg) jnNotesOf(pg).forEach(function(q){
           if(q.tday&&q.id!==x.note().id)
@@ -2169,8 +2159,7 @@
     start.forEach(function(x){
       var t=x.tpl.type?jnTypeOf(page,x.tpl.type):null;
       var b=jnBtn(bic(x.tpl.tday?'today':t?(t.ic||'notes'):'template'),
-        x.tpl.tpl,'Put the template “'+x.tpl.tpl+'” on this page, to change the '
-        +'template',
+        x.tpl.tpl,'Open the template to change it',
         function(){jnTplAdd(page,x.tpl,true);},'jn-tplstart-b');
       if(t) jnPaint(b,t.color);
       row.appendChild(b);

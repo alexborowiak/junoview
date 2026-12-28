@@ -172,7 +172,7 @@ def _collection(pg, name=COL, open_it=True):
     pg.evaluate("rx=>{const b=[...document.querySelectorAll('button,"
                 "[role=menuitem]')].find(b=>new RegExp(rx).test("
                 "b.textContent.trim())&&b.offsetParent);b.click()}",
-                "^New collection")
+                "[Nn]ew collection\u2026$")
     pg.wait_for_timeout(400)
     pg.fill("#ask-in", name)
     pg.click("#ask-ok")
@@ -486,7 +486,7 @@ def test_a_deck_becomes_a_collection_linked_back(app):
     pg.click("#ask-ok")
     pg.wait_for_timeout(500)
     said = pg.evaluate("document.querySelector('#deck-toast').textContent")
-    assert "keeps its slides, unlinked" in said, said
+    assert "“talk” keeps its slides and is no longer linked" in said, said
     pg.keyboard.press("Escape")
     pg.wait_for_timeout(400)
     d2 = _deck(pg)
@@ -718,7 +718,7 @@ def test_the_collection_reaches_the_project_file(app):
             "document.querySelector('#deck-status').title]")
     said = pg.evaluate(owed)
     assert "unsaved" in said[0]
-    assert "“" + COL + "” has changes not yet in junoview_project.json" \
+    assert "“" + COL + "” is not saved in junoview_project.json yet" \
         in said[1]
     pg.wait_for_timeout(4000)
     mine = _in_file(app, COL)

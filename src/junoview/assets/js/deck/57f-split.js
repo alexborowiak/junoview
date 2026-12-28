@@ -152,7 +152,7 @@
     if(why){toast(why,6000);return;}
     var last=t.at+t.n-1,a=slideNo(i),b=slideNo(last);
     askText({title:'New section from here',
-      value:splitNames(t.name,1)[0],ok:'Make the section',
+      value:splitNames(t.name,1)[0],ok:'Create',
       what:(a===b?'Slide '+a+' becomes':'Slides '+a+'–'+b+' become')
         +' a section of '+(a===b?'its':'their')+' own, after “'
         +t.name+'”, in this presentation. Ctrl+Z puts it back.'},
@@ -162,7 +162,7 @@
       /* the new one on screen: it is what you made */
       cur=i;activePane=-1;selAnnot=null;selSet=[];
       splitApply(t,[{at:t.at,n:i-t.at},{at:i,n:last-i+1}],[v]);
-      toast('“'+v+'” is a section of its own. Ctrl+Z puts it back.',
+      toast('“'+v+'” is a section of its own. Ctrl+Z puts it back',
         5000);
     });
   }
@@ -184,7 +184,7 @@
       runs.forEach(function(r){
         var o=document.createElement('option');
         o.value=r.key;
-        o.textContent=r.name+' — '+partCount(r.n)+(r.part?' (linked)':'');
+        o.textContent=r.name+', '+partCount(r.n)+(r.part?' (linked)':'');
         o.disabled=!!r.part;
         sel.appendChild(o);
       });
@@ -260,7 +260,7 @@
     var n=splitApply(p.t,p.pieces,p.names.slice(1));
     splitClose();
     if(n) toast('Split “'+p.t.name+'” into '+n+' sections. Ctrl+Z '
-      +'puts it back.',6000);
+      +'puts it back',6000);
   }
   function splitBoot(){
     var d=splEl('spl-dlg'); if(!d) return;

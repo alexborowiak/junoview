@@ -601,7 +601,7 @@ def test_the_doors_say_what_they_accept():
     assert ".ipynb only" not in js
     # the formats are named on Open's tooltip rather than in prose under
     # the section
-    assert "Open .ipynb, .md, .tex or .csv from this computer" in page
+    assert "Open a notebook, .md, .tex or .csv file" in page
     assert "accept=\".ipynb,.md,.markdown,.qmd,.tex,.latex,.csv,.tsv," in page
 
 

@@ -510,8 +510,8 @@
 
   var CHC_CHART={one:'chart',a:'a chart',all:'charts',
     give:chcGive,next:chcChart,ways:function(){return WAY_CHART;},
-    sorts:[['num','Your numbers'],['formula','From a formula','These draw '
-      +'numbers of their own. Yours stay with the chart, to come back to.']],
+    sorts:[['num','Your numbers'],['formula','From a formula',
+      'These examples use their own numbers. Your numbers are kept.']],
     size:function(v){return v.series.reduce(function(n,se){
       return n+(se.ys||[]).length;},0);},
     hint:['function steps(chart) { return [chart, { type: \'line\' }]; }',

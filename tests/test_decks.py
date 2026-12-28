@@ -185,10 +185,12 @@ def test_no_notebook_block_leads_the_left_column(out):
     assert "Back to all notebooks" not in out
     # the builder column renders without it
     assert "    renderPresRow(true);renderControls();renderFilm();" in out
-    # the lock verbs did not go with it: same words, in the Update menu
-    for label in ("Lock all figures", "Unlock all", "Load locked versions"):
+    # the lock verbs did not go with it: they are rows of the Update menu,
+    # each naming what it locks, so no heading says it over them
+    for label in ("Lock all figures", "Unlock all figures",
+                  "Load locked versions"):
         assert label in out, label
-    assert "menuHead(hum,'every figure at once');" in out
+    assert "menuHead(hum,'every figure at once');" not in out
     # the advanced code-type filter is unrelated and stays
     assert 'id="ck-filter-btn"' in out and 'id="ck-filter-menu"' in out
 
@@ -384,7 +386,8 @@ def test_deck_editor_ships_the_embedded_snapshot_machinery(out):
     assert "return embItem(ref);" in out
     # said in Object info, never on the frame
     assert "c.classList.add('an-embedded')" in out
-    assert "The copy saved in this file" in out and "an-embchip" not in out
+    assert "row('Figure','A saved copy. Its notebook is not open');" in out
+    assert "an-embchip" not in out
     # preflight names both failure modes: no copy at all, and copy-only
     assert "no copy is saved" in out
     assert "shows its saved copy" in out

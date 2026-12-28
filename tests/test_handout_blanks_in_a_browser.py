@@ -32,6 +32,7 @@ from pathlib import Path
 import pytest
 
 import test_logbook_word_features_in_a_browser as _word
+from decks_browser_helpers import menu_row
 from junoview.notebook.pptx_read import read_pptx
 from test_captions_style_and_match_in_a_browser import browser  # noqa: F401
 from test_linked_pictures_and_the_link_pop_up_in_a_browser import (  # noqa: F401
@@ -591,8 +592,7 @@ def test_a_logbooks_words_its_word_file_and_its_contents(page):
     pg.mouse.click(*xy, button="right")
     pg.keyboard.up("Shift")
     time.sleep(0.3)
-    pg.evaluate("[...document.querySelectorAll('#lb-menu .lb-ctx-b')].find("
-                "b=>b.textContent.trim()==='Blank in handouts').click()")
+    menu_row(pg, "Blank in handouts", "#lb-menu")
     time.sleep(0.4)
     flow = pg.evaluate("SemApp.deckPres().flow.html")
     assert 'The <span data-hh="1">water</span> cycle' in flow, flow

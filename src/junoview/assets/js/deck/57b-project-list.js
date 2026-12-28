@@ -157,7 +157,7 @@
     b.appendChild(pjEl('span','rp-n',String(it.n)));
     /* one line: what it is. How to use the list is behind its "?" -- a
        hint on every row covered the rows under the pointer */
-    b.title='Folder “'+it.name+'” — '+it.n+' presentation'
+    b.title='Folder “'+it.name+'”: '+it.n+' presentation'
       +(it.n===1?'':'s');
     var acts=pjEl('span','pj-acts');
     pjAct(acts,bic('pen'),'Rename the folder “'+it.name+'”',
@@ -176,11 +176,8 @@
     var ic=pjEl('span','rp-ic');ic.innerHTML=bic('link');b.appendChild(ic);
     b.appendChild(pjEl('span','nm',it.name));
     b.appendChild(pjEl('span','pj-tag','part'));
-    b.title=it.missing
-      ?'“'+it.name+'” is linked into “'+it.of+'”, and is missing. The talk keeps its '
-        +'last copy'
-      :'Linked into “'+it.of+'”: its slides are “'+it.name
-        +'”';
+    b.title=it.missing?'“'+it.name+'” cannot be found. The talk keeps its last copy'
+      :'Linked into “'+it.of+'”';
     /* lit as its own row is, but aria-current stays that row's: one
        presentation on screen, said once */
     return b;
@@ -197,11 +194,9 @@
     b.appendChild(ic);
     b.appendChild(pjEl('span','nm',binderShort(it.of,{deck:it.name,own:it.own})));
     if(!it.own) b.appendChild(pjEl('span','pj-tag','linked'));
-    b.title=it.missing
-      ?'“'+it.name+'” is in the project “'+it.of+'”, but '
-        +'is not here any more'
-      :'“'+it.name+'” in the project “'+it.of+'”'
-        +(it.own?'':' — linked: '+deckWhere(it.name).text);
+    b.title=it.missing?'“'+it.name+'” cannot be found'
+      :'In the project “'+it.of+'”'
+        +(it.own?'':', linked from '+deckWhere(it.name).text);
     return b;
   }
   function pjPresRow(it,r){
@@ -224,14 +219,14 @@
     var n=r.binder?(r.members||[]).length:r.col?r.items:r.slides;
     if(n!=null) b.appendChild(pjEl('span','rp-n',String(n)));
     var words=deckRowWords(r);
-    b.title='“'+it.name+'”'+(words?' — '+words:'')
+    b.title='“'+it.name+'”'+(words?': '+words:'')
       +(it.parts?(it.binder?', a project of '+it.parts+' file'
         :', with '+it.parts+' linked presentation')+(it.parts===1?'':'s'):'')
       +(it.cur?', on screen':it.open?', open in a tab':'');
     if(it.cur) b.setAttribute('aria-current','true');
     var acts=pjEl('span','pj-acts'),pinned=isPinnedPresentation(it.name);
-    pjAct(acts,bic('pin'),pinned?'Pinned — click to unpin'
-      :'Pin it, so it heads Recent and never drops off',function(){
+    pjAct(acts,bic('pin'),pinned?'Unpin'
+      :'Keep this file at the top of Recent',function(){
         togglePinPresentation(it.name);pjRender();},pinned);
     pjAct(acts,bic('copy'),'Duplicate “'+it.name+'”',function(){
       duplicatePresentation(it.name);pjRender();});
@@ -411,8 +406,10 @@
     /* Escape goes back to the slide -- never down the editor's own
        ladder, which would leave the editor from a list beside it */
     else if(k==='Escape'){
-      if(typeof deckFocusTake==='function'&&!deckEl.hidden) deckFocusTake();
-      else b.blur();
+      /* (the list is in the editor too, which keeps the keyboard where it
+         is when it already has it) */
+      b.blur();
+      if(!deckEl.hidden) deckFocusTake();
     }
     else done=false;
     if(done){e.preventDefault();e.stopPropagation();}
@@ -438,7 +435,7 @@
         function(){pjToggleRow(b);});
       row('Rename',function(){pjRenameFolder(f);});
       row('Delete the folder',function(){deleteFolder(f);},
-        'Its presentations move out of it; none is deleted','warn');
+        'The files move out of the folder','warn');
     } else if(b.classList.contains('pj-part')){
       menuHead(m,'a part of “'+b.dataset.of+'”');
       row('Open “'+nm+'”',function(){pjOpen(b,null);});
@@ -448,7 +445,7 @@
       menuHead(m,'in the project “'+b.dataset.of+'”');
       row('Show in the project',function(){pjOpen(b,null);});
       row('Open in a tab of its own',function(){choosePresentation(nm);},
-        'Out of the project');
+        '');
     } else {
       var r=null;
       libraryRows().forEach(function(x){if(x.name===nm) r=x;});
@@ -473,21 +470,18 @@
       var none=row('No folder',function(){setPresFolder(nm,'');});
       if(r&&!r.folder) none.classList.add('on');
       row('A new folder',function(){
-        askText({title:'New folder',value:'',ok:'Make the folder'},
+        askText({title:'New folder',label:'Name',value:'',ok:'Create'},
           function(v){
             if(!v||!v.trim()) return;
             var made=newFolder(v.trim());
             if(made) setPresFolder(nm,made);
           });
       });
-      menuHead(m,'');
+      menuLine(m);
       row('Delete  (Del)',function(){pjDeleteDeck(nm);},
-        'You will be asked to confirm','warn');
+        'You will be asked first','warn');
     }
     overlayMount(null,m);
-    /* opened from the Files pane, which floats over the editor: on the
-       page itself, as the editor's own stacking would put it under */
-    if(b.closest&&b.closest('#filespane')) document.body.appendChild(m);
     m.style.position='fixed';m.style.zIndex='240';
     var mw=m.offsetWidth||220,mh=m.offsetHeight||0;
     m.style.left=Math.max(8,Math.min(ev.clientX,innerWidth-mw-8))+'px';
@@ -516,7 +510,9 @@
       pv.hidden=false;
       var pr=pane.getBoundingClientRect(),rr=b.getBoundingClientRect();
       var h=pv.offsetHeight;
-      pv.style.left=Math.round(pr.right+8)+'px';
+      /* over the page, whichever side the panel is on */
+      pv.style.left=Math.round(pr.left>innerWidth/2
+        ?pr.left-pv.offsetWidth-8:pr.right+8)+'px';
       pv.style.top=Math.round(Math.max(8,Math.min(rr.top-10,
         innerHeight-h-8)))+'px';
     },450);
@@ -674,29 +670,4 @@
         }
       });
     }
-    /* the editor's own door, View > Files: the pane, toggled */
-    var vw=$('#vw-files');
-    if(vw) vw.addEventListener('click',function(){
-      if(APP.filesPaneToggle) APP.filesPaneToggle();});
-    /* the editor's bars, measured: narrower than 900px the pane floats
-       over the editor and starts under them (app.css), where it had
-       covered File and the tabs (found at 900 x 700) */
-    if(window.ResizeObserver){
-      var ro=new ResizeObserver(pjChromeH);
-      ['#deck-top-bar','#rbn-tabs','#edit-tools'].forEach(function(s){
-        var el=$(s); if(el) ro.observe(el);});
-    }
-    window.addEventListener('resize',pjChromeH);
-    APP.pjRender=pjRender;
-    APP.pjPvHide=pjPvHide;
-  }
-  function pjChromeH(){
-    var h=0;
-    ['#deck-top-bar','#rbn-tabs','#edit-tools'].forEach(function(s){
-      var el=$(s);
-      if(!el||!el.offsetHeight) return;
-      var r=el.getBoundingClientRect();
-      if(r.top<240&&r.width>innerWidth/3) h=Math.max(h,r.bottom);
-    });
-    document.body.style.setProperty('--deck-chrome-h',Math.round(h)+'px');
   }

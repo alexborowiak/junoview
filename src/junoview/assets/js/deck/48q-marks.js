@@ -29,18 +29,18 @@
      mkDraw draws one and mkFollow keeps each where its object is. */
   var MARKS=[
     /* id, its name, what a list calls one, what it does, its colour */
-    ['circle','Circle','Circle','Circles it','@warm'],
-    ['under','Underline','Underline','Draws a line under it','@warm'],
-    ['hl','Highlight','Highlight','Runs a highlighter over it','#ffd43b'],
-    ['box','Box','Box','Draws a box round it','@warm'],
-    ['arrow','Arrow','Arrow','Draws an arrow to it','@warm'],
-    ['brace','Bracket','Bracket','Draws a bracket along one side','@warm'],
-    ['rays','Look here','Rays','Short lines all round it','@warm'],
-    ['tick','Tick','Tick','Puts a tick beside it','@calm'],
-    ['wrong','Wrong','Cross','Puts a small cross beside it','@warm'],
-    ['strike','Strike out','Line through','Draws a line through it','@warm'],
-    ['cross','Cross out','Crossing out','Draws a big cross over it','@warm'],
-    ['scrib','Scribble out','Scribble','Scribbles over it','@warm']];
+    ['circle','Circle','Circle','Draw a circle round the object','@warm'],
+    ['under','Underline','Underline','Draw a line under the object','@warm'],
+    ['hl','Highlight','Highlight','Run a highlighter over the object','#ffd43b'],
+    ['box','Box','Box','Draw a box round the object','@warm'],
+    ['arrow','Arrow','Arrow','Draw an arrow to the object','@warm'],
+    ['brace','Bracket','Bracket','Draw a bracket along one side','@warm'],
+    ['rays','Look here','Rays','Draw short lines all round the object','@warm'],
+    ['tick','Tick','Tick','Put a tick beside the object','@calm'],
+    ['wrong','Wrong','Cross','Put a small cross beside the object','@warm'],
+    ['strike','Strike out','Line through','Draw a line through the object','@warm'],
+    ['cross','Cross out','Crossing out','Draw a big cross over the object','@warm'],
+    ['scrib','Scribble out','Scribble','Scribble over the object','@warm']];
   function mkDef(f){
     return MARKS.filter(function(m){return m[0]===f;})[0]||null;}
   /* the sides a mark can be on, or none */

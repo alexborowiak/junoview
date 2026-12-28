@@ -445,7 +445,7 @@ def test_with_no_network_what_is_drawn_stays(open_deck):
     off.mouse.dblclick(*_mid(off))
     off.wait_for_timeout(900)
     assert "could not be loaded" in _say(off)
-    assert "diagrams already drawn keep their pictures" in _say(off)
+    assert "comes from the internet the first time" in _say(off)
     assert not off.evaluate("document.querySelector('.mmd-pv img').hidden")
     assert off.evaluate("document.querySelector('#mmd-dlg .primary').disabled")
     off.keyboard.press("Escape")

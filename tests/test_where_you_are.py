@@ -35,8 +35,9 @@ def test_it_sits_in_the_row_and_only_while_editing(out):
     assert ".deck.editing .deck-where{display:flex;}" in out
     # the column is ~185px on a 1366 laptop: the head wraps, the chooser
     # keeps its word whole and the readout drops under it
-    assert ".film-head{display:flex;flex-wrap:wrap;gap:4px;" in out
-    assert ".film-head .dc-menuwrap{flex:1 0 auto;}" in out
+    assert ".film-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px;" in out
+    chooser = out[out.index("\n.film-view-btn{"):]
+    assert "white-space:nowrap;" in chooser[:chooser.index("}")]
     assert (".film-head .deck-where .dbtn.rbn-sm{min-width:0;"
             "font-size:11px;") in out
 

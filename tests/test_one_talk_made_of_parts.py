@@ -279,7 +279,7 @@ def test_the_link_and_the_mark_survive_every_load_and_undo(out):
 
 
 def test_a_part_keeps_its_order_and_takes_no_slide_in(out):
-    drop = out.split("      var tgt=filmDropTarget(row,e.clientY);")[1] \
+    drop = out.split("      var tgt=filmDropTarget(row,e);")[1] \
         .split("      var to=tgt.to;")[0]
     assert "partGuardMove(from,tgt.sec)" in drop
     mv = out.split("  function moveSlide(i,d){")[1].split("\n  }\n")[0]
@@ -317,9 +317,10 @@ def test_a_renamed_part_is_followed(out):
 
 
 def test_the_help_says_how():
-    help_html = assets.help_html()
+    help_html = " ".join(assets.help_html().split())
     assert "One talk made of parts." in help_html
-    assert "File &rsaquo;\nContents</i>" in help_html
+    assert "<i>File &rsaquo; Contents</i>" in help_html
+    assert "<b>Link a presentation in</b>" in help_html
     assert "\\input" in help_html
 
 

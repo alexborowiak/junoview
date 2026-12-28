@@ -92,7 +92,7 @@ def test_the_put_button_names_the_place_it_moves_them_to(out):
     assert ("            ?(bic('align')+' Move the other '+others.length"
             "+' box'") in out
     assert "          ?'Pick a place above to match'" in out
-    assert "            :'They are all in this place already'));" in out
+    assert "            :'Every box is in this place already'));" in out
     assert "    function putWhat(){" in out
     # the old wording survives only where it is quoted as history
     assert "' Put '" not in out

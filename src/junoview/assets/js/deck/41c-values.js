@@ -431,7 +431,7 @@
     if(c) lbCaretPut(c);
     valDraw();
     toast('“'+name+'” is now used in '+k+(k===1?' more place':' more places')
-      +'. Ctrl+Z undoes it.');
+      +'. Ctrl+Z undoes it');
   }
   /* what a value says, changed: every place follows. One step of Ctrl+Z,
      among the column's own when a logbook's words are being written. */
@@ -515,7 +515,7 @@
     add.type='submit';
     add.innerHTML=bic('plus')+' ';
     add.appendChild(document.createTextNode('Add value'));
-    add.title='Save the value under its name';
+    add.title='Save this value';
     form.appendChild(fn);form.appendChild(fv);form.appendChild(add);
     if(over) form.appendChild(valEl('div','cmt-empty val-note',
       'The highlighted words become the first place of the value.'));
@@ -542,7 +542,7 @@
       var inp=valEl('input','val-in val-say');
       inp.type='text';inp.value=x.v;inp.maxLength=VAL_MAX;
       inp.setAttribute('aria-label','What '+x.n+' says');
-      inp.title='What the value says; editing it updates every place';
+      inp.title='A change here shows everywhere the value is used';
       inp.addEventListener('change',function(){valSet(x.n,inp.value);});
       inp.addEventListener('keydown',function(e){
         if(e.key==='Enter'){e.preventDefault();inp.blur();}
@@ -552,11 +552,11 @@
       card.appendChild(inp);
       var acts=valEl('div','val-acts');
       acts.appendChild(valBtn('dbtn cmt-act val-put','plus','Put here',
-        'Puts this value where the caret is in the text',
+        'Put the value where you are typing',
         function(){valPut(x.n,false);valDraw();}));
       acts.appendChild(valBtn('dbtn cmt-act val-rm','trash','Remove',
-        'Remove “'+x.n+'”'+(!n?'':n===1?'. Its place becomes plain text'
-          :'. Its '+n+' places become plain text'),
+        !n?'':n===1?'The value becomes plain text'
+        :'The value becomes plain text in '+n+' places',
         function(){valRemove(x.n);}));
       card.appendChild(acts);
       body.appendChild(card);

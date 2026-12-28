@@ -114,7 +114,7 @@ dependency is the Python standard library.
 7. **Make a focused view without changing the notebook.** Filter, hide,
    collapse and style sections to make a reading view for a particular
    audience while leaving the source document alone.
-8. **Check the transformation.** Raw notebook view puts every original cell,
+8. **Check the transformation.** **View › Raw** puts every original cell,
    directive and output back in authored order, so the polished view is never
    a black box.
 9. **Work across a project.** Open several notebooks as tabs, compare them
@@ -142,8 +142,7 @@ included.
    slides, and proposes individual fixes without silently changing the deck.
 5. **Make slides agree by pointing at a good one.** **Match slide** transfers
    layout and appearance while keeping each slide's own words and figures;
-   **Copy layout to slides** sends the good arrangement to several slides at
-   once.
+   **Copy layout** sends the good arrangement to several slides at once.
 6. **Lay out a poster.** Work at A4 through A0 with millimetre rulers,
    grids, guide boxes, snapping, print-margin checks and optional crop marks;
    PDF export keeps the true page size.
@@ -178,14 +177,15 @@ A project keeps the talk, the write-up, the pictures and the `.bib`
 references of one piece of work together, in folders. The project's files
 are listed beside the editor; double-click a file to open the file as a tab.
 
-- **Pictures shared by every file.** **Objects › Project image** places a
+- **Pictures shared by every file.** **Insert › Project image** places a
   picture from the project's `images` folder. **All images** lists where
   each picture is used, and **Refresh** updates every use at once.
 - **Citations and cross-references.** Open `references.bib` and click
   **Cite**: `[@key]` works in every file of the project. `\ref{fig:extent}`,
   `\eqref` and `\cref` point at numbered figures, tables, equations and
   headings in any file of the project, and renumber when slides move.
-- **Smaller files.** **Save ▾ › File size** shows what a file weighs. Each
+- **Smaller files.** **File › Make this file smaller** shows what takes up
+  space. Each
   picture is saved once however often it is used, and **Make pictures
   smaller** cuts away cropped parts and fits each picture's resolution,
   keeping the originals in this browser.
@@ -213,7 +213,7 @@ pasted from a PDF arrive as paragraphs, not as a page's lines.
 **File › LaTeX (.tex)** writes the logbook as an article that compiles as
 it is, for a journal's template or Overleaf.
 
-![A Word file opened as a logbook: a title, a footnote and a table](https://junoview.com/demos/docx/step-2.webp)
+![A Word file opened as a logbook, with its comment beside the page](https://junoview.com/demos/docx/step-3.webp)
 
 ### Starboards
 
@@ -250,23 +250,17 @@ junoview
 ```
 
 launches a small local server and opens the **Junoview app** in your
-browser. The layout is IDE-style: a quiet file line and reader controls at the
-top, ordinary **open-document tabs** when there is a choice, and one shared
-application rail down the left edge.
+browser. Open files are tabs along the top, with **Home** at the left.
 
-- **Open** (the file line) browses your file system; or just
+- **File › Open** browses your file system; or just
   **drag-and-drop `.ipynb` files** anywhere onto the window — or paste a
   **URL** into the open dialog (GitHub `blob` links are converted to raw
-  automatically). URL notebooks reload with ↻ and come back on restart.
-- Every open notebook and presentation appears in the shared **left rail**;
-  with two or more open, the same items also appear as familiar horizontal
-  tabs. Click to switch, **↻** re-reads a notebook from disk after you
-  re-run it in Jupyter, and **✕** closes an open item without deleting it.
-- The **Junoview logo** in the rail goes Home. **New** starts a presentation;
-  unsaved drafts carry an amber dot. Recents and the full presentation library
-  are separate from the short list of currently open items. **«** collapses
-  the rail to icons, and again to hide it completely — a small **»** handle
-  at the bottom-left brings it back. The rail and top tabs stay usable while
+  automatically). URL notebooks come back on restart.
+- Every open notebook and presentation has a tab. Click a tab to switch, and
+  **✕** closes the file without deleting it. **Info › Reload** re-reads a
+  notebook from disk after you re-run it in Jupyter.
+- **Home** lists your recent files. **File › New** starts a presentation, a
+  logbook, a starboard, a notes page or a project. The tabs stay usable while
   editing slides, so another notebook is always available as a card source.
 - Open tabs and recent files are remembered in `junoview_project.json` next to
   where you launched the app — restart later and your workspace comes back.
@@ -407,28 +401,23 @@ The Jupyter widget extras come with `pip install "junoview[widget]"`.
 
 ## What you get in the page
 
-- **Left rail** — section tree plus a live analysis graph. Scrolling highlights
-  the active section and its node; clicking a node jumps to that card.
+- **Outline** (down the left) — section tree plus a live analysis graph.
+  Scrolling highlights the active section and its node; clicking a node jumps
+  to that card.
 - **Figure stage** — each diagnostic as a card: title, output, serif caption,
   amber `derives from …` provenance chips (click to jump to a source), and a
   collapsible code block.
-- **Reader header** — Outline, Variables and the full filter controls are
-  visible by default; **Filters** can collapse that row when a shorter header
-  is useful. The file name and compact source path live above it, while view
-  actions stay together on the right. The controls filter figures, markdown,
-  code and output for the active notebook. A hidden card collapses to a slim
-  dashed stub that expands in place when clicked.
-- **Raw notebook** (reader header) — flips the active tab to the notebook
-  exactly as authored: every cell in order, `#|` directives visible,
-  outputs underneath. This is the transparency view — it shows precisely
-  where each card's title, caption and section came from. Click again
-  (or any nav link) to return to the formatted view.
-- **Open-document tabs** — the conventional horizontal strip and the left
-  rail mirror each other whenever two or more notebooks, traces or
-  presentations are open.
-- **Application rail** (left edge, vertical) — the logo goes Home; it lists
-  only open files and presentations, with separate doors to recents and the
-  full presentation library.
+- **Filters** — Plots, Markdown, Code and Output each step through On, Fold and
+  Off, for the whole notebook or for the sections you choose. A hidden card
+  collapses to a slim dashed stub that expands in place when clicked.
+- **View** — Outline, Variables, one section at a time, and the size of the
+  figures and the writing. **Tree** shows how the cells depend on each other.
+- **Raw** (on View) — the notebook exactly as authored: every cell in order,
+  `#|` directives visible, outputs underneath. It shows precisely where each
+  card's title, caption and section came from. Click it again to return to
+  the formatted view.
+- **Tabs** — every open notebook, trace and presentation has one, with **Home**
+  at the left.
 - Responsive to mobile, keyboard-navigable, respects reduced-motion.
 
 ---

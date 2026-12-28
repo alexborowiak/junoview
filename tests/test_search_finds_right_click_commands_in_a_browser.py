@@ -96,7 +96,7 @@ def test_pinned_to_is_found_and_pins(open_deck):
     pick(pg, "image")
     rows = search(pg, "bottom right")
     hit = [r for r in rows if r["t"] == "Bottom right" and not r["need"]]
-    assert hit and "pinned to" in hit[0]["w"], rows
+    assert hit and "Pinned to" in hit[0]["w"], rows
     for _ in range(rows.index(hit[0])):
         pg.keyboard.press("ArrowDown")
     pg.keyboard.press("Enter")

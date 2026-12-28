@@ -38,11 +38,9 @@
     var b=$('#anim-code');
     if(b){
       b.disabled=!can;
-      b.title=can?'Make it bounce, swing, roll, fall or fly apart: pick a '
-        +'move, set it with sliders, or write your own in JavaScript or '
-        +'Python'
-        :(t?'This is locked, or goes where something else goes'
-          :'Select something on the slide first');
+      b.title=can?'Make the object bounce, swing, roll or fall'
+        :t?'This is locked, or moves with something else'
+        :'Select something on the slide first';
     }
     cdmRender();
   }
@@ -70,8 +68,7 @@
     if(!t||!can){
       body.appendChild(mmdEl('p','scr-note',!t
         ?'Select something on the slide, then pick how it moves.'
-        :'This stays where it is: it is locked, or it is attached to '
-          +'something else.'));
+        :'This object cannot move: it is locked, or attached to something else.'));
       return;
     }
     if(had&&!cdmWant) cdmBuildSet(body,t,had);
@@ -90,7 +87,7 @@
     top.appendChild(mmdEl('span','fpn-name',
       had?(fresh?'Then another move':'Another move instead')
         :'Pick a move for '+cdmWho(t,n)));
-    if(had) top.appendChild(scrBtn('undo','Back','Back to the move it has',
+    if(had) top.appendChild(scrBtn('undo','Back','Keep the move as it is',
       function(){cdmWant='';cdmRender(true);}));
     body.appendChild(top);
     /* those for several come first when several are selected */
@@ -121,9 +118,8 @@
       });
       body.appendChild(g);
     });
-    body.appendChild(mmdEl('div','cdm-h','Or write it'));
-    body.appendChild(scrBtn('code','Write your own','A few lines of '
-      +'JavaScript or Python that say where it is at each moment',function(){
+    body.appendChild(scrBtn('code','Write your own','Write the move in '
+      +'JavaScript or Python',function(){
         cdmCode=true;
         cdmPicked(cdmEg('own'),fresh);}));
     u.io=new IntersectionObserver(function(es){
@@ -186,19 +182,18 @@
     var top=mmdEl('div','fpn-top');
     u.name=mmdEl('span','fpn-name');
     top.appendChild(u.name);
-    top.appendChild(scrBtn('swap','Change\u2026','Pick another move in '
-      +'place of this one',function(){cdmFlush();cdmWant='change';
+    top.appendChild(scrBtn('swap','Change\u2026','Pick another move',function(){cdmFlush();cdmWant='change';
         mopPreviewStop();cdmRender(true);}));
     body.appendChild(top);
     u.what=mmdEl('p','scr-note');
     body.appendChild(u.what);
     u.which=mmdEl('div','cdm-lang');
     u.which.setAttribute('role','group');
-    u.which.setAttribute('aria-label','Its moves');
+    u.which.setAttribute('aria-label','The object’s moves');
     body.appendChild(u.which);
     /* gone through, and stopped at a moment */
     var pl=mmdEl('div','fpn-play');
-    u.play=scrBtn('play','Play','Play it here on the slide',function(){
+    u.play=scrBtn('play','Play','Play the move on the slide',function(){
       if(cdmMoving()) mopPreviewStop(); else cdmPlay(0);
       cdmClock();});
     u.play.classList.add('fpn-go');
@@ -210,7 +205,7 @@
     [u.play,u.time,u.secs].forEach(function(e){pl.appendChild(e);});
     body.appendChild(pl);
     /* what of it can be changed */
-    u.knobsH=mmdEl('div','cdm-h','Change it');
+    u.knobsH=mmdEl('div','cdm-h','Settings');
     body.appendChild(u.knobsH);
     u.knobs=mmdEl('div','kn-rows');
     body.appendChild(u.knobs);
@@ -219,11 +214,9 @@
     body.appendChild(u.bad);
     cdmBuildHow(body,u);
     var acts=mmdEl('div','scr-acts');
-    acts.appendChild(scrBtn('plus','Then another move','One more, on a click '
-      +'after this one',function(){cdmFlush();cdmWant='new';
+    acts.appendChild(scrBtn('plus','Then another move','Add a move on the next click',function(){cdmFlush();cdmWant='new';
         mopPreviewStop();cdmRender(true);}));
-    acts.appendChild(scrBtn('trash','Take it off','The object stays on the '
-      +'slide, where it is',cdmOff));
+    acts.appendChild(scrBtn('trash','Remove the move','The object stays on the slide',cdmOff));
     body.appendChild(acts);
     /* its code */
     u.fold=mmdEl('button','fpn-fold');
@@ -253,20 +246,20 @@
   }
   /* when it plays, and how: a row each */
   function cdmBuildHow(body,u){
-    body.appendChild(mmdEl('div','cdm-h','How it plays'));
+    body.appendChild(mmdEl('div','cdm-h','Timing'));
     var how=mmdEl('div','kn-rows');
     body.appendChild(how);
     u.start=fpnPick(how,'Starts',[['click','On click'],
       ['with','With previous'],['after','After previous']],
       cdmSets(function(v){mopStartSet(v,1);}));
-    u.waitRow=knobRow(how,{name:'wait',kind:'number',label:'Seconds after it',
+    u.waitRow=knobRow(how,{name:'wait',kind:'number',label:'Seconds after',
       lo:0.1,hi:10,step:0.1,value:1},
       cdmSets(function(v){mopStartSet('after',v);}));
     u.wait=how.lastElementChild;
     u.dur=knobRow(how,{name:'dur',kind:'number',label:'Seconds',lo:0.2,
       hi:20,step:0.1,value:2},cdmSets(cdmDur));
     u.gapRow=knobRow(how,{name:'gap',kind:'number',
-      label:'Each after the one before',lo:0,hi:2,step:0.05,value:0},
+      label:'Gap between objects',lo:0,hi:2,step:0.05,value:0},
       cdmSets(cdmGap));
     u.gap=how.lastElementChild;
     u.rep=fpnPick(how,'Plays',MOP_REP,cdmSets(function(v){
@@ -288,7 +281,7 @@
     u.which.hidden=mine.length<2;
     u.which.textContent='';
     if(mine.length>1) mine.forEach(function(q){
-      cfgChip(u.which,'',mopSay(t.s,q.p),q.j===had.j,'Set this one',
+      cfgChip(u.which,'',mopSay(t.s,q.p),q.j===had.j,'Set this move',
         function(){cdmFlush();mopLookAt(q.j);});});
     cdmLang=p.lang==='python'?'python':'javascript';
     var ks=knobRows(u.knobs,p.src,cdmLang,cdmKnob);
@@ -374,8 +367,7 @@
     cdmLangs(bar,cdmLangSet);
     bar.appendChild(mmdEl('span','deck-spring'));
     var e=cdmEg(p.eg);
-    u.reset=scrBtn('reset','Put its code back','The code this move came with, '
-      +'in place of what is here',function(){
+    u.reset=scrBtn('reset','Put the code back','Go back to the original code',function(){
         cdmFlush();histSettle();
         var src=cdmEgSrc(e,cdmLang);
         cdmFind(w).forEach(function(o){o.p.src=src;});
@@ -383,14 +375,13 @@
         cdmAsk(w);});
     u.reset.hidden=!e||!!cdmIs(p.src,p.lang);
     bar.appendChild(u.reset);
-    var run=scrBtn('play','Run','Run the code and play the move '
-      +'(Shift+Enter while typing in it)',function(){
+    var run=scrBtn('play','Run','Run the code (Shift+Enter)',function(){
       if(cdmBusy(w)) cdmStop(); else{cdmFlush();cdmRun(w);}});
     run.classList.add('scr-run');
     bar.appendChild(run);
     u.codeBox.appendChild(bar);
     var ed=scrTextarea({value:p.src,lang:cdmLang,
-      label:'How it moves, '+(py?'Python':'JavaScript')+' code',
+      label:'The move, '+(py?'Python':'JavaScript')+' code',
       hint:py?'def frame(t, o):\n    return dict(x=20 * t)'
         :'function frame(t, o) {\n  return { x: 20 * t };\n}',
       keep:function(v){
@@ -431,7 +422,7 @@
     lg.setAttribute('role','group');lg.setAttribute('aria-label','Language');
     [['javascript','JavaScript'],['python','Python']].forEach(function(l){
       cfgChip(lg,'',l[1],cdmLang===l[0],l[0]==='python'
-        ?'Python is downloaded the first time it runs (about 7 MB)':'',
+          ?'Downloads Python the first time (about 7 MB)':'',
         function(){set(l[0]);});});
     body.appendChild(lg);
   }

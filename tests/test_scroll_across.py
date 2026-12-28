@@ -82,8 +82,7 @@ def test_view_has_two_tiles_words_and_icons(out):
     assert "d.setAttribute('aria-pressed',scrollAcross()?'true':'false');" \
         in sync
     # Thumbnail row is there only where the slides run across
-    assert ("if(r.hidden===scrollAcross()){r.hidden=!scrollAcross();"
-            "rbnRegroupFor(r);}") in sync
+    assert ("if(r.hidden===row){r.hidden=!row;rbnRegroupFor(r);}") in sync
     # help and search find them
     assert ("<li><b>Slides across.</b> <i>View &rsaquo; Slides across</i>"
             in assets.help_html())
@@ -94,7 +93,7 @@ def test_view_has_two_tiles_words_and_icons(out):
 def test_across_turns_scroll_view_on_and_says_where_the_parts_went():
     fn = lift_fn(VIEW, "svToggleDir")
     assert "if(ac&&!svOn){svOn=true;lsSet(SV_KEY,'1',true);" in fn
-    assert "partKeysArrows()" in fn and "Shift+← and Shift+→" in fn
+    assert "partKeysArrows()" in fn and "Hold Shift with ← or →" in fn
 
 
 def test_the_row_is_the_column_turned():
@@ -162,11 +161,10 @@ def test_the_thumbnails_wait_below_and_share_the_bottom_edge():
     # above the tabs in the layout; one edge when both hide
     assert (".deck.editing.sheets-auto.sheets-on .deck-stagewrap>.sv-rail-hot{\n"
             "  display:none;}") in css
-    assert (".deck.editing.svr-on.svr-kept .selpane{bottom:calc(var(--svr-h)"
-            " + 8px);}") in css
-    peek = lift_fn(assets.deck_js(), "shtPeek")
-    assert "railPeekSet(svRail,on);" in peek and "railHeld(svRail)" in peek
-    assert "shtPeek(on,true);" in lift_fn(RAIL, "railPeek")
+    assert ".deck.editing.svr-on.svr-kept :is(.selpane,.pane-tabs){" in css
+    fly = lift_fn(assets.deck_js(), "dockFootFly")
+    assert "railPeekSet(svRail,on);" in fly
+    assert "dockFly('bottom','openpane',false);" in lift_fn(RAIL, "railPeek")
 
 
 @needs_js

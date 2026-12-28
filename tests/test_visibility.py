@@ -90,7 +90,7 @@ def test_output_types_menu_is_per_type_tri_state_with_counts(out):
     # cannot survive it
     assert "typeMenuReset('ot','ot-reset')" in out
     assert "rs.textContent='Reset';" in out
-    assert "rs.title='Reset: match '+MENU_LABEL[map]" in out
+    assert "rs.title='Make every type follow '+MENU_LABEL[map]" in out
     assert "FDEFof(stem)[map]={};" in out
     assert "if(k.indexOf(pre)===0) secF[k][map]={};" in out
     # legacy 1 still reads as 'hidden', and map equality compares VALUES
@@ -103,7 +103,7 @@ def test_output_types_menu_is_per_type_tri_state_with_counts(out):
     # notebook) still renders a row (count 0), still enables the reset, and
     # the reset clears the whole notebook, not just the targeted sections
     assert "function overriddenTypes" in out
-    assert "if(rs) rs.disabled=!overriddenTypes(p[1]).length;" in out
+    assert "if(rs) rs.hidden=!overriddenTypes(p[1]).length;" in out
     # switching tabs closes every picker — a stale menu wrote the old
     # notebook's overrides into the new notebook's state
     assert out.count("closeFilterMenus();") >= 1
@@ -264,9 +264,9 @@ def test_section_scope_is_an_expandable_selection_tree(out):
 
     …and picking is an explicit mode, so unticking everything means "no
     sections", never a silent fallback to the whole notebook. The picker is
-    a plain selection: highlighted rows, one constant "Select all", and only
-    the little arrow expands a heading -- hence no checkbox inputs in the
-    rows themselves.
+    a plain selection: rows with a drawn tick, "Tick all" and "Untick all"
+    over them, and only the little arrow expands a heading -- hence no
+    checkbox inputs in the rows themselves.
     """
     assert 'id="sec-scope-btn"' in out and 'id="sec-scope-menu"' in out
     assert "function renderScopeMenu" in out and "var secScope=" in out
@@ -276,8 +276,9 @@ def test_section_scope_is_an_expandable_selection_tree(out):
     # reads "Mix" on their cyclers, so no cb.indeterminate remains)
     assert "scope-chev" in out
     assert "function setSub" in out
-    assert "function seedScope" in out and "'Select all'" in out
-    assert ".scope-row.on{" in out and ".scope-row.part{" in out
+    assert "function seedScope" in out and "'Tick all'" in out
+    assert ".scope-row.on .scope-box{" in out
+    assert ".scope-row.part .scope-box{" in out
     assert "'none'" in out and "scope-chev" in out
     assert "type='checkbox'" not in out.split("scope-row")[1][:900]
 
@@ -339,7 +340,7 @@ def test_trace_tab_opens_unfiltered_and_filters_can_be_pushed(out):
     # pushing is not undoable, so the toast says what it overwrote
     body = out.split("  function copyFiltersToAll(){")[1].split("\n  }\n")[0]
     assert ("    docToast('Filters copied to '+n+' notebook'+(n>1?'s':'')\n"
-            "      +' \\u2014 their section tweaks cleared');") in body
+            "      +'. Their own section choices were cleared');") in body
 
 
 def test_code_output_parts_are_independently_filterable(out):
@@ -384,7 +385,7 @@ def test_section_heading_and_whole_section_hide_are_separate(out):
     assert 'aria-label="Collapse this section"' in out
     assert 'class="navsec-eye"' in out
     assert 'class="sec-hideall"' in out and 'class="navsec-hideall"' in out
-    assert 'title="Hide just this heading (the cards below stay)"' in out
+    assert 'title="Hide just this heading"' in out
     assert ">hide section</button>" in out
     assert "function setSecHeadOff" in out and "function isHeadOff" in out
     assert ".section.sec-headoff .sectionhead-txt{display:none;}" in out
@@ -590,9 +591,9 @@ def test_the_menu_says_what_the_promise_actually_is(out):
     """
     assert "function setPrivSel(on){" in out
     assert "if(on) a.priv=1; else delete a.priv;" in out
-    assert "menuHead(m,'who sees it');" in out
-    assert "'Only on your screen and presenter view; never in the show, a " \
-        "PDF or .pptx','eye');" in out
+    assert ("cmOn(c.row('Show only to me','',function(){setPrivSel(!priv);},"
+            "\n      'You see the object while presenting and the audience "
+            "does not','eye'),priv);") in out
 
 
 # ---- What a picture says it shows ----
@@ -646,13 +647,13 @@ def test_alt_text_has_a_door_on_the_menu_and_the_ribbon(out):
     selection actually holds a picture: a row or a button that does nothing
     is worse than none."""
     assert "function setAltText(idxs,draft){" in out
-    assert "var altSel=altSelIdxs();" in out
+    assert "var alt=altSelIdxs();" in out
     assert "return !!a&&(isFigure(a)||a.k==='chart');" in out
-    assert "if(altSel.length){" in out
+    assert "c.row('Alt text','',function(){setAltText(alt);}," in out
     assert 'id="fmt-alt" hidden' in out
     assert "show('#fmt-alt',altIx.length>0);" in out
     # the label says which of the three states this picture is in
-    assert "'Alt text \\u2014 marked decorative'" in out
+    assert "?'Marked as decoration, so screen readers skip it'" in out
     # empty means decorative, and the prompt says so -- "I have not
     # written this yet" and "there is nothing to write" must not look
     # the same
@@ -669,7 +670,7 @@ def test_the_review_reports_only_the_undecided_pictures(out):
     described, one decorative, one neither -- the review named exactly
     one."""
     # charts are asked too, so the noun is the object's own
-    assert "head:'This '+what+' has no description'," in out
+    assert "head:'Slide '+slideNo(si)+': a '+what+' with no alt text'," in out
     assert "if(a.dec||(a.alt&&String(a.alt).trim())) return;" in out
 
 

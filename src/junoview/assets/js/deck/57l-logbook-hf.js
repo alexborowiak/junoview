@@ -341,9 +341,7 @@
     if(k==='head') ed.style.top=(m.t/2/pg.mm[1]*100).toFixed(3)+'%';
     else ed.style.bottom=(m.b/2/pg.mm[1]*100).toFixed(3)+'%';
     ed.innerHTML=lbHfToHtml(w.text||'',idx)||'<br>';
-    /* the drawn one steps aside while its words are being typed */
-    $$(k==='head'?'.slide-head':'.slide-foot',sl).forEach(function(n){
-      n.style.visibility='hidden';});
+    lbHfAside(k,sl);
     sl.appendChild(ed);
     /* in two, one at the page's edge and one the other side of the words
        being typed: what goes in, and how it sits */
@@ -360,7 +358,7 @@
     LB_HF_CODES.forEach(function(c){
       var b=document.createElement('button');b.type='button';
       b.className='dbtn rbn-sm';b.textContent=c[1];
-      b.title='Put “'+c[1]+'” where the caret is';
+      b.title='Add “'+c[1]+'” here';
       b.addEventListener('mousedown',function(e){e.preventDefault();});
       b.addEventListener('click',function(){lbHfPut(c[0]);});
       put.appendChild(b);
@@ -385,10 +383,8 @@
     fp.appendChild(cb);
     fp.appendChild(document.createTextNode(sk==null?' Different first page'
       :' Different first page in this section'));
-    fp.title=sk==null?'The first page has a '+(k==='head'?'header':'footer')
-      +' of its own, or none, as a title page wants'
-      :'The first page of this section has the first page’s header and '
-        +'footer, or none, as a chapter’s opening page wants';
+    fp.title='Give the first page '+(sk==null?'':'of this section ')
+      +'a '+(k==='head'?'header':'footer')+' of its own';
     cb.addEventListener('change',function(){lbFirstToggle(k,cb.checked);});
     sits.appendChild(fp);
     var ep=document.createElement('label');ep.className='lb-hf-first lb-hf-eo';
@@ -396,13 +392,13 @@
     eb.checked=lbEoOn();
     ep.appendChild(eb);
     ep.appendChild(document.createTextNode(' Different odd and even pages'));
-    ep.title='Even pages get their own header and footer';
+    ep.title='Give even pages a header and footer of their own';
     eb.addEventListener('change',function(){lbEoToggle(k,eb.checked);});
     sits.appendChild(ep);
     var close=document.createElement('button');close.type='button';
     close.className='dbtn rbn-sm lb-hf-close';
     close.innerHTML=bic('tick')+' Close';
-    close.title='Close the '+name.charAt(0).toLowerCase()+name.slice(1)+' (Escape)';
+    close.title='Close (Esc)';
     close.addEventListener('mousedown',function(e){e.preventDefault();});
     close.addEventListener('click',function(){lbHfDone();});
     put.appendChild(close);
@@ -494,6 +490,21 @@
       put.style.bottom=Math.min(4,s.bottom-e.bottom-hp-4).toFixed(1)+'px';
       sits.style.bottom=(s.bottom-e.top+4).toFixed(1)+'px';
     }
+  }
+  /* the drawn one steps aside while its words are being typed */
+  function lbHfAside(k,sl){
+    $$(k==='head'?'.slide-head':'.slide-foot',sl).forEach(function(n){
+      n.style.visibility='hidden';});
+  }
+  /* the page was fitted again with the words still being typed (a narrower
+     window, a panel opened beside it): the bars go where they now belong */
+  function lbHfFit(){
+    var o=lbHfOpen;
+    if(!o||!o.bar.isConnected) return;
+    var put=$('.lb-hf-put',o.bar),sits=$('.lb-hf-sits',o.bar);
+    lbHfAside(o.k,o.slide);
+    sits.classList.remove('lb-hf-slim');
+    lbHfBarsPlace(o.k,o.slide,o.ed,put,sits);
   }
   function lbHfOutside(e){
     if(!lbHfOpen) return;
@@ -703,7 +714,7 @@
       /* i, ii, iii and where a section's numbers start */
       var nf=document.createElement('button');nf.type='button';
       nf.className='dc-mi';nf.id='lb-pnfmt';nf.textContent='Number format';
-      nf.title='1, 2, 3 or i, ii, iii, and the starting number';
+      nf.title='Change how the page numbers look';
       /* the caret stays in the text, for the form to put back */
       nf.addEventListener('mousedown',function(e){e.preventDefault();});
       nf.addEventListener('click',function(){

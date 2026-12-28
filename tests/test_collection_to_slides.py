@@ -768,13 +768,13 @@ def test_the_format_is_written_down():
 
 def test_the_help_says_how():
     help_ = assets.load("html/help.html")
-    col = help_.split("<h3>Collections &mdash;")[1].split("<h3>")[0]
+    col = help_.split("<h3>Collections:")[1].split("<h3>")[0]
     for words in ("<b>Make slides</b>",
                   "<b>back to the\ncollection</b>",
                   "<b><i data-ic=\"newcol\"></i> Collection</b>",
                   "<b>Open slides</b>",
                   "<b>Update from the\ncollection</b>",
-                  "<b>Make a collection of its figures</b>"):
+                  "<b>Make a collection of the figures</b>"):
         assert words in col, words
 
 

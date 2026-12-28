@@ -103,10 +103,10 @@ console.log(JSON.stringify({before,after:eye.attrs['aria-label']}));
 """
     result = run_js(tmp_path, code)
     assert result["before"]["pressed"] == "true"
-    assert "show this cell permanently" in result["before"]["eye"]
+    assert "Show this cell permanently" in result["before"]["eye"]
     assert result["before"]["section"] == "Show section"
     assert "End peek" in result["before"]["peek"]
-    assert "hide this cell permanently" in result["after"]
+    assert "Hide this cell permanently" in result["after"]
 
 
 def test_the_eye_hides_shows_and_hands_a_kept_cell_back(tmp_path):
@@ -154,8 +154,8 @@ console.log(JSON.stringify({hidden:a.attrs['aria-label'],
 """
     result = run_js(tmp_path, code)
     # filtered is not hidden: its eye still offers to hide it
-    assert "hide this cell permanently" in result["hidden"]
-    assert "follow filters for this cell again" in result["shown"]
+    assert "Hide this cell permanently" in result["hidden"]
+    assert "Let the filters hide this cell again" in result["shown"]
 
 
 def test_peek_counts_what_you_hid_not_what_a_filter_did(tmp_path):

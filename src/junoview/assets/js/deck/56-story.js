@@ -196,7 +196,7 @@
     head.appendChild(cnt);
     var x=document.createElement('button');x.className='dbtn story-x';
     x.innerHTML=bic('exit')+' Close';
-    x.title='Close the story. The stage goes back to the whole slide';
+    x.title='Go back to the whole slide';
     x.addEventListener('click',function(e){e.stopPropagation();storyShow(false);});
     head.appendChild(x);
     strip.appendChild(head);
@@ -244,7 +244,7 @@
     /* the whole slide is a card, the first one: the ordinary editor,
        everything on it */
     var wc=card('whole','Whole slide','every object, to edit as usual',
-      'Edit the slide with everything on it, the ordinary way');
+      'Edit the slide with everything on it');
     wc.className='story-stop story-whole'+(storyAt==null?' on':'');
     wc.setAttribute('aria-pressed',(storyAt==null).toString());
     wc.addEventListener('click',function(e){e.stopPropagation();setStoryAt(null);});
@@ -280,10 +280,9 @@
         var title=k===0?'Start':(wait?(k+', '+animAfterSay(wait)
           +' later'):('Click '+k));
         var c=card(k,title,what,
-          k===0?'Edit the slide as it is before the first click'
-          :(wait?('Step '+k+' starts by itself, '+animAfterSay(wait)
-            +' after the step before: '+what)
-            :('Edit the slide as it is after click '+k+': '+what)));
+          k===0?'Edit the slide before the first click'
+        :wait?'Step '+k+' starts by itself: '+what
+          :'Edit the slide after click '+k+': '+what);
         c.className='story-stop'+(storyAt===k?' on':'')
           +(wait?' story-auto':'');
         c.setAttribute('aria-pressed',(storyAt===k).toString());
@@ -332,7 +331,7 @@
     if(typeof animRibbonSync==='function') animRibbonSync();
     if(typeof animPaneSync==='function') animPaneSync();
     toast(how==='with'?'Those now happen on the same click'
-      :'Moved \u2014 Ctrl+Z puts it back');
+      :'Moved');
   }
   function setStoryAt(k){
     storyPlayStop();
@@ -457,7 +456,7 @@
         :(a0.anim?storyCardOf(s,a0.anim.order||0):null);
       toast((idxs.length>1?idxs.length+' objects '
           +(kind==='out'?'leave':'arrive'):(kind==='out'?'Leaves':'Arrives'))
-        +(at!=null?' on click '+at:'')+' \u2014 Ctrl+Z puts it back');
+        +(at!=null?' on click '+at:''));
     }
     return idxs.length;
   }
@@ -521,13 +520,10 @@
       col.appendChild(b);
       return b;
     }
-    btn('story-play','play','Play from here','Play from the step you '
-      +'selected. A click or Esc stops it',storyPlay);
-    btn('story-in','appear','Arrives here','The selected objects arrive '
-      +'on the selected click',function(){
+    btn('story-play','play','Play from here','Play from the chosen step',storyPlay);
+    btn('story-in','appear','Arrives here','Bring the selected objects in on this click',function(){
         storyPlace('in',selIdxs());});
-    btn('story-out','exit','Leaves here','The selected objects leave on the '
-      +'selected click',function(){
+    btn('story-out','exit','Leaves here','Take the selected objects off on this click',function(){
         storyPlace('out',selIdxs());});
     setTimeout(storyActsSync,0);
     return col;

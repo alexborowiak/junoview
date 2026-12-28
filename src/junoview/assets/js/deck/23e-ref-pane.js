@@ -66,12 +66,12 @@
   }
 
   /* ---- The pane's bones, made once --------------------------------------- */
-  var RP_VIEWS=[['used','Used here','Sources this file cites, in order of first citation'],
-    ['unused','Not used','Sources this file can cite and does not yet'],
-    ['all','All','Every reference this file can cite, used or not']];
-  var RP_SHOWS=[['cite','Citation','Each as it is cited: Smith et al. 2020'],
-    ['title','Title','Each by its title'],
-    ['key','Key','Each by the key [@key] cites it by']];
+  var RP_VIEWS=[['used','Used here','Sources this file cites'],
+    ['unused','Not used','Sources this file does not cite yet'],
+    ['all','All','Every source this file can cite']];
+  var RP_SHOWS=[['cite','Citation','List references as cited'],
+    ['title','Title','List references by title'],
+    ['key','Key','List references by key']];
   function rpSkel(body){
     if(body.querySelector('#refp-q')) return;
     body.classList.add('refp-body');
@@ -99,7 +99,7 @@
       +'<div class="refp-list" id="refp-list" role="list" aria-label="Sources"></div>'
       +'<div class="refp-foot">'
       +'<div class="refp-acts">'
-      +'<button type="button" class="dbtn refp-act" id="refp-add" title="Add an article, book, thesis or web page, typed or from its DOI">'
+      +'<button type="button" class="dbtn refp-act" id="refp-add" title="Add a source by hand or from its DOI">'
       +bic('plus')+' Add reference</button>'
       +'<button type="button" class="dbtn refp-act" id="refp-import" title="Import sources from a BibTeX file (.bib)">'+bic('upload')+' Import .bib</button>'
       +'<button type="button" class="dbtn refp-act" id="refp-export" title="Save these sources as a BibTeX file (.bib)">'+bic('download')+' Export .bib</button>'
@@ -216,8 +216,8 @@
     var bar=$('#refp-bibbar'),bf=rpIn.indexOf('p:')===0?projFile(bn,rpIn.slice(2)):null;
     bar.hidden=!bf;
     var tabB=$('#citepane-tab');
-    if(tabB) tabB.title=bf?('Open '+projBase(bf.path)+' on a tab of its own')
-      :'Open the References page on its own tab';
+    if(tabB) tabB.title=bf?'Open '+projBase(bf.path)+' in a tab'
+      :'Open the references in a tab';
     /* with no sources the pane is that, and the two ways to add one: the
        search, the views and the style are for a list */
     body.classList.toggle('refp-bare',rpNone());
@@ -326,11 +326,11 @@
     cite.type='button';cite.className='dbtn ct-btn refp-cite';
     if(r.miss){
       cite.innerHTML=bic('plus')+' Add';
-      cite.title='Add the source [@'+k+'] stands for';
+      cite.title='Add this reference';
       cite.addEventListener('click',function(){rpAddMissing(k);});
     } else {
       cite.innerHTML=bic('quote')+' Cite';
-      cite.title='Put [@'+k+'] where you were typing';
+      cite.title='Cite this where you were typing';
       cite.addEventListener('click',function(){citeInsertAt(k,rpAt);});
     }
     row.appendChild(cite);
@@ -351,10 +351,10 @@
         x.addEventListener('click',function(ev){ev.stopPropagation();fn();});
         bs.appendChild(x);return x;
       };
-      b('pen','Edit','Change what this source says (its key stays '+k+')',
+      b('pen','Edit','',
         function(){citeEditEntry(k);});
       b('trash','Remove','Take this source out of '+r.w.name,function(){rpRemove(k,r);});
-      if(e.doi) b('link','Open DOI','Open https://doi.org/'+e.doi+' in your browser',
+      if(e.doi) b('link','Open DOI','Open doi.org/'+e.doi,
         function(){window.open('https://doi.org/'+encodeURI(String(e.doi)),'_blank','noopener');});
       more.appendChild(bs);
     }
@@ -383,14 +383,14 @@
     }
     if(!r.n){drop();return;}
     askYes({title:'Remove “'+k+'”?',
-      what:'It is taken out of '+from+'. It is cited in this '+rpKind()
-        +': the citation will read ?'+k+' until it is added back.',
+      what:'“'+k+'” is cited in this '+rpKind()+'. Without the reference in '
+        +from+', the citation reads ?'+k+'.',
       ok:'Remove reference',cancel:'Keep reference',danger:true},function(y){
       if(y===true) drop();});
   }
   /* a key cited and found nowhere: the form, its key already given */
   function rpAddMissing(k){
-    srcFormOpen({key:k,title:'Add the source [@'+k+'] cites',ok:'Add',
+    srcFormOpen({key:k,title:'Add this reference',ok:'Add',
       places:citeUiPlaces(),cite:false},function(key,ent,place){
       var where=citeUiKeep(place,[[key,ent]]);
       renderSlide();citePaneSync();
@@ -417,9 +417,8 @@
     p.classList.toggle('pane-max',on);
     if(b){
       b.innerHTML=bic(on?'collapse':'expand')+' '+(on?'Restore':'Maximise');
-      b.setAttribute('aria-pressed',String(on));
-      b.title=on?'Back to the side, with the page beside it'
-        :'Show the list full page, with full references';
+      b.title=on?'Put the list back at the side'
+        :'Make the list as big as the page';
     }
     syncPaneDock();
   }
@@ -439,7 +438,7 @@
     }
     var b=projRec(bn);
     if(!b) return;
-    askText({title:'A new .bib file in “'+bn+'”',
+    askText({title:'Add an empty .bib file to “'+bn+'”',
       label:'Name',
       value:projFreePath(b,'references.bib'),ok:'Create'},function(v){
       if(v==null) return;
@@ -449,8 +448,7 @@
       var f=rlProjMakeBib(bn,nm);
       if(!f) return;
       refPaneOpen({in:'p:'+f.id,view:'all'});
-      toast('Made '+f.path+': Add reference '
-        +'and Import .bib keep sources in it',6000);
+      toast('Made '+f.path,4000);
     });
   }
   /* Export .bib on the ribbon: there when there is something to save, as
@@ -466,7 +464,7 @@
     var nb=$('#ref-file');
     if(nb){
       if(nb.hidden!==!bn){nb.hidden=!bn;rbnRegroupFor(nb);}
-      if(bn) nb.title='A new BibTeX file (.bib) in “'+bn+'”';
+      if(bn) nb.title='Add an empty .bib file to “'+bn+'”';
     }
     rpExportSync();
     var p=$('#citepane');
@@ -520,7 +518,7 @@
       if(capHasOne(a)){
         var ci=capOfFig(s3,a),l=stage.querySelector('.annot-layer');
         if(ci>=0&&l){selectAnnot(l,ci);showFmt();}
-        toast('This '+capWord(a).toLowerCase()+' already has a caption; it is now selected',5000);
+        toast('This '+capWord(a).toLowerCase()+' already has a caption',5000);
         return;
       }
       addCaption(selAnnot);

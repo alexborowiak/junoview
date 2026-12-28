@@ -264,14 +264,13 @@ def test_a_figure_from_an_unread_source_is_never_from_its_source():
                       "as Junoview last read the file")
     for said in got[:2]:
         assert "its source" not in said and "their sources" not in said
-    assert got[2] == ("2 figures updated from their sources \u2014 "
-                      "position, size and crop unchanged")
+    assert got[2] == "2 figures updated from their sources"
     assert "function resyncMsg(read,bad,n,tried){" in deck
     review = lift_fn(deck, "reviewFigureUpdates")
     assert ("var now=stale[tb]?'As Junoview last read '+stale[tb]"
             ":'Source now';") in review
     assert "pair.appendChild(frame(now,chartSvg(r.newer),''));" in review
-    assert "' could not be re-read; showing tab '" in review
+    assert "' could not be read again, so this shows tab '" in review
     assert "its new version" not in review
     assert "reviewFigureUpdates(list,unread)" in lift_fn(
         deck, "resyncAllFigures")
@@ -505,7 +504,7 @@ def test_the_lineage_jump_leaves_the_deck_it_is_hidden_behind(out):
     # cell's, the plot trace's, and a repository file's, which opens the
     # plot trace that shows its code
     assert out.count("provJumpOut(function(){") == 3
-    assert "b.title='Open this cell in its notebook (leaves the editor)';" \
+    assert "b.title='Open this cell in its notebook';" \
         in out
 
 

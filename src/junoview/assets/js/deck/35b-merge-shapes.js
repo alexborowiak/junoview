@@ -382,7 +382,6 @@
     var s=pres.slides[cur];
     if(!s||!s.annots||!SHB_WORDS[op]) return;
     var idx=shbPicked();
-    var left=selIdxs().length-idx.length;
     if(idx.length<2){
       toast('Pick two or more shapes to merge them');
       return;
@@ -390,9 +389,9 @@
     var polys=idx.map(function(i){return shbRegions(s.annots[i],s);});
     var rings=shbMany(polys,op);
     if(!rings.length){
-      toast(op==='intersect'?'Those shapes do not all overlap, so nothing '
-        +'would be left. Nothing was changed'
-        :'Nothing would be left of the shapes. Nothing was changed',5000);
+      toast(op==='intersect'
+        ?'Those shapes do not all overlap, so nothing would be left'
+        :'Nothing would be left of the shapes',5000);
       return;
     }
     histSettle();
@@ -415,9 +414,7 @@
     markDirty();
     var l=stage.querySelector('.annot-layer'),ni=s.annots.indexOf(first);
     if(l){renderAnnots(l,s);selectAnnot(l,ni);}
-    toast(SHB_WORDS[op]+': '+idx.length+' shapes made one'
-      +(left>0?'. '+left+' other '+(left===1?'object was':'objects were')
-        +' left as '+(left===1?'it was':'they were'):''),4000);
+    toast(idx.length+' shapes made one',4000);
   }
   /* ---- The door ----
      Merge shapes, on the Object tab's Arrange group beside Same size,

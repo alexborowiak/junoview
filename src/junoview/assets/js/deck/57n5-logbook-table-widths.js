@@ -266,7 +266,7 @@
     inp.setAttribute('aria-label','Width in millimetres');
     inp.value=String(Math.round(o.mm*o.pc[o.cs[0]]/100*10)/10);
     inp.disabled=whole;
-    if(whole) row.title='All the columns together are as wide as the text';
+    if(whole) row.title='Make the table as wide as the text';
     var mm=document.createElement('span');mm.textContent='mm';
     row.appendChild(lab);row.appendChild(inp);row.appendChild(mm);
     m.appendChild(row);
@@ -296,9 +296,9 @@
       m.appendChild(b);
     }
     if(!whole) act('lb-tblw-fit','cellfit',many?'As wide as their words':'As wide as its words',
-      'The longest line of the column on one line',function(k){lbColFit(k,false);});
+      'Fit the longest line',function(k){lbColFit(k,false);});
     act('lb-tblw-all','cellfit','Every column as wide as its words',
-      'The whole table, by what is in each column',function(k){lbColFit(k,true);});
+      'Fit every column to its words',function(k){lbColFit(k,true);});
     act('lb-tblw-even','width','Every column the same','',
       function(){lbTblOp('even');});
     lbTblOpenMenu(at,m);

@@ -30,10 +30,11 @@ def test_the_text_box_window_has_the_row():
     js = assets.load("js/deck/30-format-bar.js")
     for word in ("'Grow the box'", "'Shrink the words'", "'Fixed box'"):
         assert word in js
-    # PowerPoint's own names are on the tooltips, so either finds it
-    for pp in ("Resize shape to fit text", "Shrink text on overflow",
-               "Do not Autofit"):
-        assert pp in js
+    # PowerPoint's own names find the window from the command search
+    find = " ".join(assets.load("js/deck/58-command-search.js").split())
+    for pp in ("resize shape to fit text", "shrink text on overflow",
+               "do not autofit"):
+        assert pp in find.replace("' +'", ""), pp
     assert ("var fNow=(!a.fh||a.fit==='grow')?'g'"
             ":(a.fit==='shrink'?'s':'x');") in js   # a shape grows too
 
@@ -50,9 +51,9 @@ def test_the_three_answers_are_the_models_three_states():
 
 
 def test_the_right_click_menu_says_the_same_three_things():
-    js = assets.load("js/deck/25-selecting.js")
-    assert "menuHead(m,'autofit');" in js
-    assert "row(p[1],'',function(){paraApply('f:'+p[0]);},p[2])" in js
+    js = assets.load("js/deck/25b-right-click.js")
+    assert "c.sec('autofit');" in js
+    assert "c.row(p[1],'',function(){paraApply('f:'+p[0]);},p[2])" in js
     assert "Shrink to fit: on" not in js
     assert "Forget the fit height" not in js
 

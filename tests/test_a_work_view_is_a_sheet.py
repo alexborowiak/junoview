@@ -157,7 +157,6 @@ def test_the_variables_pane_neither_covers_nor_squeezes():
 
 def test_small_rows_that_overran():
     css = assets.deck_css()
-    assert ".anim-tabs.np-tabs{padding:0 4px;gap:0;}" in css
     assert ".ovw-head .dbtn{flex:none;white-space:nowrap;}" in css
     # the status and zoom row is off the canvas, so the editor's toasts need
     # no lift

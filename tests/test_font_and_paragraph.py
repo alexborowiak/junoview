@@ -118,8 +118,8 @@ def test_the_small_things_the_screenshots_showed(out):
     assert "Smaller</button>" not in cell and "Bigger</button>" not in cell
     # the whole-deck scale rows inside the Text styles window keep their
     # words: they are menu rows, not glyph buttons in a row
-    assert ('title="Make every text style one step smaller"\n'
-            '                      >A&#8722; Smaller</button>') in html
+    assert ('title="Make all the text a little smaller"\n'
+            "                      >A&#8722; Smaller</button>") in html
     # four segments of one width, so the S is not the wide one
     assert (".rbn-cell#tx-run-style .dbtn.etm{min-width:30px;"
             "justify-content:center;") in out

@@ -315,7 +315,7 @@
        explained by the dialog's "?" */
     if(n) toast(pr.slides.length+' slide'+(pr.slides.length===1?'':'s')
       +' from '+where
-      +(ruled?', animated by \u201c'+ruleFrom+'\u201d\u2019s rule':'')+'.',
+      +(ruled?', animated by \u201c'+ruleFrom+'\u201d\u2019s rule':''),
       5000);
     return n;
   }

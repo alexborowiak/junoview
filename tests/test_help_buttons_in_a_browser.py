@@ -423,7 +423,7 @@ def _close_all(pg):
 
 def _review_btn(pg, word):
     _js_click(pg, "#vw-check")
-    pg.evaluate("""w=>{const b=[...document.querySelectorAll('.rv-cat-open')]
+    pg.evaluate("""w=>{const b=[...document.querySelectorAll('.rv-cat')]
       .find(b=>b.textContent.indexOf(w)>=0);b.click();}""", word)
     pg.wait_for_timeout(300)
 
@@ -448,7 +448,7 @@ EDITOR = (
      "#ar-dlg .aa-head .jv-q", "#ar-dlg", "#ar-dlg .aa-head .eq-t", True),
     ("Q12 Slide master", lambda pg: pg.evaluate("window.SemDeckMasters()"),
      "#mast-panel .jv-q", "#mast-panel", "#mast-panel .hd-lab", True),
-    ("Q13 Copy this layout to",
+    ("Q13 Copy this layout to other slides",
      lambda pg: pg.evaluate("window.SemDeckMatchMany()"),
      "#ms-dlg .jv-q", "#ms-dlg", "#ms-dlg .aa-head .eq-t", True),
     ("Q14 Header", lambda pg: _js_click(pg, "#dc-head"),

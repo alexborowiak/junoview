@@ -135,6 +135,29 @@ def _pick(page, words):
     time.sleep(.5)
 
 
+def _shown(page, sel):
+    return page.evaluate("q => [...document.querySelectorAll(q)].some("
+                         "e => e.getClientRects().length>0)", sel)
+
+
+#: the Quick note panel's tab, down the side of the slide
+QUICK = '.pane-tab[data-pane="jnpane"]'
+
+
+def _where(page):
+    """Where the panel's note goes: each chooser in sight, and its choice."""
+    return page.evaluate("""[...document.querySelectorAll(
+      '#jnpane .jn-where select')].filter(s=>s.getClientRects().length)
+      .map(s=>[s.closest('label').firstChild.textContent,
+        s.options[s.selectedIndex].text])""")
+
+
+def _choose(page, row, value):
+    """A choice made in the panel: Keep in, Add to, As (rows 1 to 3)."""
+    page.select_option(f"#jnpane .jn-where-row:nth-child({row}) select", value)
+    time.sleep(.5)
+
+
 def _gone_toasts(page):
     """A toast over a card takes no press: the press is the card's."""
     page.add_style_tag(content="#deck-toast,#doc-toast"
@@ -262,32 +285,42 @@ def test_templates_daily_and_typed_and_a_quick_note(browser, site, tmp_path):
     shown = pg.evaluate("[...document.querySelectorAll('#deck-notes .jn-card')]"
                         ".map(c=>c.dataset.id)")
     assert not {t["id"] for t in _notes(pg) if t.get("tpl")} & set(shown)
-    # over the talk: Alt+Shift+N, and the title row's Quick note
+    # over the talk: Alt+Shift+N brings the Quick note panel up to write in,
+    # and what it covered comes back after the note
     pg.evaluate("n => SemApp.deckChoose(n)", "talk")
     time.sleep(1.5)
     _gone_toasts(pg)
     assert pg.evaluate("SemApp.deckState().name") == "talk"
+    assert _shown(pg, "#deck-create")
     pg.keyboard.press("Alt+Shift+N")
     time.sleep(.5)
-    assert pg.evaluate("!!document.querySelector('.jn-quick .jn-ed')")
-    assert _texts(pg, ".jn-quick .jn-quick-to") == ["Kept in “Lab notes”"]
+    assert _shown(pg, "#jnpane .jn-ed-take")
+    assert not _shown(pg, "#deck-create")
+    assert _where(pg) == [["Keep in", "Lab notes"], ["Add to", "A new note"]]
     pg.keyboard.type("Ring the workshop")
     pg.keyboard.press("Escape")
     time.sleep(.6)
+    assert not _shown(pg, "#jnpane")
+    assert _shown(pg, "#deck-create")
     assert pg.evaluate("SemApp.deckState().name") == "talk"
     assert any("Ring the workshop" in n.get("text", "") for n in _notes(pg))
-    # a line about to be drawn on the slide does not shut the note over it
+    # a line about to be drawn on the slide does not shut the note
     ribbon_click(pg, "#dc-line")
     assert pg.evaluate("document.querySelector('#dc-line')"
                        ".getAttribute('aria-pressed')") == "true"
-    click(pg, "#ot-note")
+    click(pg, QUICK)
     time.sleep(.5)
     assert not errors, errors[0][:300]
+    assert _shown(pg, "#jnpane .jn-ed-take")
     pg.keyboard.type("Book the room")
-    # a press outside keeps it
-    pg.mouse.click(30, 700)
+    # a press outside keeps it, does what it was on as well, and the panel
+    # its tab opened stays: the note is now the first of the notes under
+    # the box
+    click(pg, ".pane-tab[data-pane='selpane']")
     time.sleep(.6)
-    assert not pg.evaluate("!!document.querySelector('.jn-quick')")
+    assert not _shown(pg, "#jnpane .jn-ed-take")
+    assert _shown(pg, "#selpane")
+    assert "Book the room" in _texts(pg, "#jnpane .jn-card")[0]
     assert any("Book the room" in n.get("text", "") for n in _notes(pg))
     assert pg.evaluate("SemApp.deckState().name") == "talk"
     # kept
@@ -353,88 +386,86 @@ def test_quick_note_options_add_on_to_a_note(browser, site, tmp_path):
     pg.evaluate("n => SemApp.deckChoose(n)", "talk")
     time.sleep(1.5)
     _gone_toasts(pg)
-    # the caret beside Quick note: the notes page, then the note
-    click(pg, "#ot-note-caret")
+
+    def n3():
+        return [n for n in _notes(pg) if n["id"] == "n3"][0]
+
+    def take(what):
+        return pg.evaluate("q=>{const e=document.querySelector("
+                           "'#jnpane .jn-ed-take '+q);return e&&(e.value"
+                           "!==undefined?e.value:e.textContent);}", what)
+
+    # its tab opens the panel ready to write in, and over the box are the
+    # notes page and the note the words go to
+    click(pg, QUICK)
     time.sleep(.5)
-    menu = "#jn-quick-menu"
-    assert pg.evaluate(f"!!document.querySelector('{menu}')")
-    sels = pg.evaluate(f"""[...document.querySelectorAll('{menu} select')]
-      .map(s=>[s.getAttribute('aria-label'),s.options[s.selectedIndex].text])""")
-    assert sels == [["Keep in", "Lab notes"], ["Add to", "A new note"]], sels
-    # how the words go in is offered only for a note already written
-    assert _texts(pg, f"{menu} .vw-opt:not([hidden])") == [
-        "Write the quick note"]
-    pg.select_option(f"{menu} select[aria-label='Add to']", "n3")
-    time.sleep(.3)
-    assert _texts(pg, f"{menu} .vw-opt:not([hidden])") == [
-        "As a new line", "As a dot point", "To the end of the last line",
-        "Write the quick note"]
-    pg.screenshot(path=str(tmp_path / "quick-menu.png"))
-    click(pg, f"{menu} .vw-opt", text="As a dot point")
-    time.sleep(.4)
-    assert not pg.evaluate(f"!!document.querySelector('{menu}')")
-    assert "As a dot point".lower() in pg.evaluate(
-        "document.getElementById('ot-note-caret').title")
-    # Quick note now opens that note, the caret on a new dot point
-    click(pg, "#ot-note")
-    time.sleep(.6)
-    assert pg.evaluate("""document.querySelector('.jn-quick .jn-ed-title')
-      .value""").startswith("Note 3")
-    assert "A line of words." in pg.evaluate("""document.querySelector(
-      '.jn-quick .jn-ed-body').textContent""")
+    assert _shown(pg, "#jnpane .jn-ed-take")
+    assert _where(pg) == [["Keep in", "Lab notes"], ["Add to", "A new note"]]
+    # the notes of that page are under it, newest first
+    assert len(_texts(pg, "#jnpane .jn-card")) == 42
+    # how the words go in is asked only for a note already written; that
+    # note opens, the caret on a new line of it
+    _choose(pg, 2, "n3")
+    assert _where(pg)[1:] == [
+        ["Add to", "Note 3: what the reviewers said about the September sea "
+         "ice figure and the baseline we chose"], ["As", "A new line"]]
+    assert "A line of words." in take(".jn-ed-body")
+    _choose(pg, 3, "dot")
     pg.screenshot(path=str(tmp_path / "quick-opens-the-note.png"))
     pg.keyboard.type("Ring the workshop")
     pg.keyboard.press("Enter")
     pg.keyboard.type("Book the room")
     pg.keyboard.press("Escape")
     time.sleep(.6)
-    n3 = [n for n in _notes(pg) if n["id"] == "n3"][0]
-    assert n3["text"] == "A line of words.\nRing the workshop\nBook the room"
-    assert n3["html"].count("bullet") == 2, n3["html"]
+    assert n3()["text"] == "A line of words.\nRing the workshop\nBook the room"
+    assert n3()["html"].count("bullet") == 2, n3()["html"]
     assert len(_notes(pg)) == 42
     # opened and left at once, the note is as it was: the dot point that
     # waited for words is not kept
-    was = n3
-    click(pg, "#ot-note")
+    was = n3()
+    pg.keyboard.press("Alt+Shift+N")
     time.sleep(.5)
+    assert "Book the room" in take(".jn-ed-body")
     pg.keyboard.press("Escape")
     time.sleep(.6)
-    n3 = [n for n in _notes(pg) if n["id"] == "n3"][0]
-    assert n3 == was, n3
+    assert n3() == was, n3()
     # to the end of the last line, a space from it
-    click(pg, "#ot-note-caret")
-    time.sleep(.4)
-    click(pg, f"{menu} .vw-opt", text="To the end of the last line")
-    time.sleep(.3)
-    click(pg, "#ot-note")
-    time.sleep(.5)
+    _choose(pg, 3, "end")
     pg.keyboard.type("and the projector")
-    pg.mouse.click(30, 700)
+    # (the ribbon's tools are for the note's words: no press outside)
+    click(pg, "#rbn-tab-home")
     time.sleep(.6)
-    n3 = [n for n in _notes(pg) if n["id"] == "n3"][0]
-    assert n3["text"].endswith("Book the room and the projector"), n3["text"]
+    assert _shown(pg, "#jnpane .jn-ed-take")
+    click(pg, "#deck-stage")
+    time.sleep(.6)
+    assert n3()["text"].endswith("Book the room and the projector"), n3()
     # as a new line: a line of its own, not a dot point
-    click(pg, "#ot-note-caret")
-    time.sleep(.4)
-    click(pg, f"{menu} .vw-opt", text="As a new line")
-    time.sleep(.3)
-    click(pg, "#ot-note")
-    time.sleep(.5)
+    _choose(pg, 3, "line")
     pg.keyboard.type("Projector booked")
     pg.keyboard.press("Escape")
     time.sleep(.6)
-    n3 = [n for n in _notes(pg) if n["id"] == "n3"][0]
-    assert n3["text"].endswith("the projector\nProjector booked"), n3["text"]
-    assert n3["html"].count("bullet") == 2, n3["html"]
+    assert n3()["text"].endswith("the projector\nProjector booked"), n3()
+    assert n3()["html"].count("bullet") == 2, n3()["html"]
     # back to a new note
-    click(pg, "#ot-note-caret")
+    _choose(pg, 2, "")
+    assert _where(pg) == [["Keep in", "Lab notes"], ["Add to", "A new note"]]
+    assert take(".jn-ed-body") == ""
+    pg.keyboard.press("Escape")
     time.sleep(.4)
-    pg.select_option(f"{menu} select[aria-label='Add to']", "")
+    assert len(_notes(pg)) == 42
+    # a notes page made there takes the note
+    _choose(pg, 1, "+")
+    assert _where(pg)[0] == ["Keep in", "Notes"]
+    made = pg.evaluate("document.querySelector('#jnpane .jn-where-row "
+                       "select').value")
+    assert made != "Lab notes"
+    click(pg, "#jnpane .jn-take-in") if not _shown(
+        pg, "#jnpane .jn-ed-take") else None
+    pg.keyboard.type("The first note of a new page")
     pg.keyboard.press("Escape")
-    time.sleep(.3)
-    click(pg, "#ot-note")
-    time.sleep(.5)
-    assert pg.evaluate("!!document.querySelector('.jn-quick .jn-ed')")
-    pg.keyboard.press("Escape")
+    time.sleep(.6)
+    assert [n["text"] for n in pg.evaluate("n => SemApp.notesOf(n)", made)] \
+        == ["The first note of a new page"]
+    assert len(_notes(pg)) == 42
     assert not errors, errors
     ctx.close()

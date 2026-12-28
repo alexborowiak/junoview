@@ -485,8 +485,7 @@ slides of its own:
 - `members` -- `[{deck, own}]`, in order: each file by its name; `own`
   1 for a file kept in the folder, absent for one that is only linked
   (it lives where it lives).
-- `at` -- the file shown last; `play` -- `through` to play straight on
-  from one file into the next, `one` to stop at each file's end.
+- `at` -- the file shown last.
 - `shows` -- custom shows across its files: `[{id, name, runs}]`, each
   run a stretch of one file's slides `{deck, a, b}`, from the slide named
   `a` to the slide named `b` by the slides' `sid`. Slides added, moved

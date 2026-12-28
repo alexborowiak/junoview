@@ -426,7 +426,7 @@
   }
   /* what the button that makes the change says */
   function lbProofFixWord(f){
-    if(f.k==='rep') return 'Take one out';
+    if(f.k==='rep') return 'Remove the repeat';
     if(f.k==='space') return 'Put right';
     if(f.fix===''||(f.fix.length===1&&f.w&&f.b-f.a>f.w.length)) return 'Take out';
     return 'Change to “'+lbProofClip(f.fix,28)+'”';
@@ -434,7 +434,7 @@
   function lbProofCard(f){
     var card=lbProofEl('div','proof-card');
     var go=lbProofEl('button','proof-go');
-    go.title=f.go?'Go to it on its page':'Go to these words';
+    go.title=f.go?'Go to the page':'Go to these words';
     go.appendChild(lbProofEl('span','proof-w',lbProofClip(f.w,90)));
     go.appendChild(lbProofEl('span','proof-say',f.say));
     go.addEventListener('click',function(){
@@ -447,13 +447,12 @@
     var acts=lbProofEl('div','cmt-acts');
     if(f.fix!=null){
       var fx=lbProofEl('button','dbtn cmt-act proof-fix',lbProofFixWord(f));
-      fx.title='Makes the change in the text'
-        +(lbTrackOn()?', as a tracked change':'');
+      fx.title='Make this change';
       fx.addEventListener('click',function(){lbProofFix(f);});
       acts.appendChild(fx);
     }
     var ig=lbProofEl('button','dbtn cmt-act proof-ok','Ignore');
-    ig.title='Do not list this again in this logbook';
+    ig.title='Stop showing this suggestion';
     ig.addEventListener('click',function(){lbProofIgnore(f);});
     acts.appendChild(ig);
     card.appendChild(acts);
@@ -488,7 +487,7 @@
     lbProofNumRow(nums,'Words',words.toLocaleString());
     lbProofNumRow(nums,'Sentences',(N.sents||0).toLocaleString());
     lbProofNumRow(nums,'Words a sentence',N.per||0,
-      'On average. The longest sentence has '+(N.longest||0)+' words');
+      'The longest has '+(N.longest||0)+' words');
     lbProofNumRow(nums,'To read',lbProofMins(Math.round(words/238),words),
       'At 238 words a minute');
     lbProofNumRow(nums,'To say aloud',
@@ -496,8 +495,8 @@
       'At 130 words a minute');
     if(N.ease!=null&&/^en/i.test(lbLang()))
       lbProofNumRow(nums,'Reading ease',N.ease+' of 100, '+lbProofEase(N.ease),
-        'Flesch reading ease. 60 and over reads as plain English; a journal '
-        +'paper is often between 20 and 40').classList.add('proof-wide');
+        '60 or more is plain English. '
+        +'A journal paper is often 20 to 40').classList.add('proof-wide');
     body.appendChild(nums);
     var by={},any=false;
     lbProofGot.forEach(function(f){(by[f.k]||(by[f.k]=[])).push(f);});
@@ -514,8 +513,7 @@
       var can=list.filter(function(f){return f.fix!=null;}).length;
       if(LB_PROOF_ALL[K[0]]&&can>1){
         var all=lbProofEl('button','dbtn cmt-act proof-all','Change all '+can);
-        all.title='Makes every one of these changes in the text'
-          +(lbTrackOn()?', each as a tracked change':'');
+        all.title='Make all of these changes';
         all.addEventListener('click',function(){lbProofFixAll(K[0]);});
         h.appendChild(all);
       }
@@ -544,7 +542,7 @@
       row.appendChild(lbProofEl('span','',ok+(ok===1?' finding is':' findings are')
         +' ignored in this logbook'));
       var back=lbProofEl('button','cmt-link','Stop ignoring');
-      back.title='Lists every ignored finding again';
+      back.title='Show the suggestions you ignored';
       back.addEventListener('click',lbProofUnignore);
       row.appendChild(back);
       body.appendChild(row);

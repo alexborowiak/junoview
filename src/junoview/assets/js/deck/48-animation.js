@@ -5,6 +5,8 @@
      enclosing IIFE with it if it threw. The early `return` on missing
      markup is deliberate. ---- */
   var animPaneSync=function(){},animPaneClose=function(){};
+  /* when a row of the Order list was last pressed open */
+  var animPickAt=-1e6;
   /* opened by arming Quick animate, which lives in it */
   var animPaneOpen=function(){};
   /* setType and its re-render live inside animBoot's closure, so the
@@ -357,11 +359,10 @@
          what you pointed at, `n` is how many clicks it takes. Saying only
          one reads as a miscount (three objects in two clicks reported as
          "2 things"). */
-      toast(hits+(hits===1?' thing':' things')
-        +(hits===n?'':(' in '+n+' click'+(n===1?'':'s')))
-        +' in order \u2014 Ctrl+Z undoes the whole run');
+      toast(hits+' object'+(hits===1?'':'s')+' animated'
+        +(hits===n?'':', in '+n+' click'+(n===1?'':'s')));
     } else if(!commitIt&&hits){
-      toast('Left as it was');
+      toast('Nothing changed');
     }
   }
   /* one click: the next stop, or -- with shift -- the one just used */
@@ -503,9 +504,8 @@
     b.classList.toggle('on',on);
     if(b.textContent.trim()!==say) b.innerHTML=on?bic('stop')+' Stop'
       :bic('play')+' Preview';
-    b.title=b.disabled?'Nothing on this slide has an animation yet'
-      :'Play what the selected objects do, or the whole slide when nothing '
-        +'is selected';
+    b.title=b.disabled?'Nothing on this slide is animated yet'
+      :'Play the animations on this slide';
   }
   function galSync(){
     var strip=$('#anim-strip'); if(!strip) return;
@@ -531,6 +531,11 @@
         if(!b.disabled) animSetType(f[0]);});
       if(fresh) strip.appendChild(b);
     });
+    var more=$('#anim-strip-more');
+    if(more){
+      more.disabled=!on;
+      more.title=on?'Show all':'Select something on the slide first';
+    }
     var lab=$('#anim-strip-lab');
     /* the noun says what this chooser changes; Start says when, beside
        it */
@@ -674,7 +679,7 @@
         fig:fig,grid:pg?(pg.c+'x'+pg.r):''};
     }
     /* the grids the strip offers: key, words, what it is */
-    var PANEL_GRIDS=[['1x1','Whole figure','On one click, all of it'],
+    var PANEL_GRIDS=[['1x1','Whole figure','Everything on one click'],
       ['2x1','2 across','Two panels, left then right'],
       ['3x1','3 across','Three panels, left to right'],
       ['4x1','4 across','Four panels, left to right'],
@@ -967,7 +972,8 @@
         if(typeof paneShow==='function') paneShow('animpane');
         if(typeof animTabSet==='function') animTabSet('cfg');
         if(typeof animCfgSync==='function') animCfgSync();
-        toast('Highlight on. Change it in the Animation pane, under Configure');
+        toast('Highlight added. Change it in the Animation panel, under '
+          +'Configure');
       }
     }
     var revealb=$('#anim-by-reveal');
@@ -1094,15 +1100,13 @@
        bullet's row walks among the other clicks and can land on a photo's,
        instead of trading words with the bullet beside it. The words stay
        where you typed them. */
-    /* Remove takes the animation off and nothing else, and says what
-       stayed. */
+    /* Remove takes the animation off and nothing else */
     function removeAnim(i){
       var s=pres.slides[cur],a=(s.annots||[])[i];
       if(!a||!a.anim) return;
-      var name=itemLabel(s,i);
       animGoes(a);
       renumber(s);commit(s);
-      toast('Animation removed \u2014 '+name+' is still on the slide');
+      toast('Animation removed');
     }
     /* ---- The pane is the list of clicks, and nothing else ----
        One numbered row per click, in the order the space bar takes them. A
@@ -1190,13 +1194,13 @@
       var plan=flipPlan(s),tl=timelineOf(s);
       var total=plan.count;
       var h1=document.createElement('div');h1.className='anim-h';
-      h1.textContent=total?(total+' click'+(total===1?'':'s')):'No clicks yet';
+      h1.textContent=total?(total+' click'+(total===1?'':'s'))
+        :'Nothing on this slide is animated';
       menu.appendChild(h1);
-      /* the one line that says how to read the list: the numbers are the
-         ones on the slide's amber badges */
+      /* the one line that says how the list is used */
       if(total){
         var key=document.createElement('div');key.className='anim-key';
-        key.textContent='Each number is a click, shown on its object.';
+        key.textContent='Press a row to change it, or drag it to move it.';
         menu.appendChild(key);
       }
       var list=document.createElement('div');list.className='anim-seq';
@@ -1215,19 +1219,25 @@
         n.className='anim-num'+(String(clickNo).length>2?' wide':'');
         n.textContent=clickNo;
         /* a second row on the same click says so on its number */
-        if(opts.with) n.title='The same click as the row above';
+        if(opts.with) n.title='On the same click as the row above';
         r.appendChild(n);
         var body=document.createElement('span');body.className='anim-body';
         names.forEach(function(p){
           var nm=document.createElement('button');nm.type='button';
           nm.className='anim-name';nm.textContent=p[0];nm.title=p[0];
-          nm.addEventListener('click',function(e){e.stopPropagation();
-            var l=stage.querySelector('.annot-layer');
-            if(l) selectAnnot(l,p[1]);
-            if(p[2]!=null) mopLookAt(p[2]);   /* the path it is */
-            render();});
+          nm.addEventListener('click',function(e){e.stopPropagation();pick(p);});
           body.appendChild(nm);
         });
+        function pick(p){
+          animPickAt=performance.now();
+          var l=stage.querySelector('.annot-layer');
+          if(l) selectAnnot(l,p[1]);
+          if(p[2]!=null) mopLookAt(p[2]);   /* the path it is */
+          render();
+        }
+        /* the whole row is the way in, not the name alone */
+        if(names[0]) r.addEventListener('click',function(){
+          if(!opts.cur) pick(names[0]);});
         r.appendChild(body);
         if(tag){
           var d=document.createElement('span');d.className='anim-tag';
@@ -1315,9 +1325,9 @@
       function pageActs(i,j){
         var sp=splitTl(s,i),c=sp.at+j;
         return [
-          ['↑ Earlier','One step earlier',function(){
+          ['↑ Earlier','',function(){
             rewrite(tlMoveClick(sp.tl,c,c-1,'before'));},c<=0],
-          ['↓ Later','One step later',function(){
+          ['↓ Later','',function(){
             rewrite(tlMoveClick(sp.tl,c,c+1,'after'));},c>=sp.tl.length-1]];
       }
       /* Earlier and Later stacked, the rest beside them: the same shape
@@ -1328,9 +1338,14 @@
         acts.forEach(function(m,i){
           var b=document.createElement('button');b.type='button';
           b.className='anim-mini';b.textContent=m[0];
-          b.title=m[1];b.setAttribute('aria-label',m[1]);
+          b.title=m[1];
           b.disabled=!!m[3];
-          b.addEventListener('click',function(e){e.stopPropagation();m[2]();});
+          b.addEventListener('click',function(e){
+            e.stopPropagation();
+            /* the second press of a double-click that opened the row falls
+               on whatever button came up under it */
+            if(performance.now()-animPickAt<450) return;
+            m[2]();});
           (i<2?col:ctr).appendChild(b);
         });
         ctr.insertBefore(col,ctr.firstChild);
@@ -1343,10 +1358,10 @@
       function moveActs(c,x){
         var alone=tl[c].length===1;
         return [
-          ['\u2191 Earlier','One step earlier',function(){
+          ['\u2191 Earlier','',function(){
             rewrite(alone?tlMoveClick(tl,c,c-1,'before')
               :tlMove(tl,c,x,c,'before'));},alone&&c<=0],
-          ['\u2193 Later','One step later',function(){
+          ['\u2193 Later','',function(){
             rewrite(alone?tlMoveClick(tl,c,c+1,'after')
               :tlMove(tl,c,x,c,'after'));},alone&&c>=tl.length-1]];
       }
@@ -1442,23 +1457,22 @@
              the row where the thing arrives; an exit's row says it stays
              instead, a focus's that there is none */
           /* every row's last button is Remove, and its tip says what
-             stays ("None" and "Stays" read as states, not verbs) */
+             stays */
           if(cl.k==='out') acts.push(['\u2715 Remove',
-            'Remove this click; the object stays to the end',
+            'The object stays to the end',
             function(){animStays(a);renumber(s);commit(s);},false]);
           else if(cl.k==='focus') acts.push(['\u2715 Remove',
-            'Remove this click; the object stays as it is',
+            'The object stays as it is',
             function(){focusDrop(a,cl.j);renumber(s);commit(s);},false]);
           else if(cl.k==='path') acts.push(['\u2715 Remove',
-            'Take this off \u2014 the object stays on the slide',
+            'The object stays on the slide',
             function(){a.paths.splice(cl.j,1);
               if(!a.paths.length) delete a.paths;
               renumber(s);commit(s);},false]);
-          else if(cl.k==='page') acts.push(['↺ Show all pages together again',
-            'Put the pages back as a run straight after the book arrives',
+          else if(cl.k==='page') acts.push(['↺ Pages back together',
+            'Turn the pages one after another again',
             function(){delete a.pgAt;renumber(s);commit(s);},false]);
-          else if(first) acts.push(['\u2715 Remove','Take the animation off \u2014 the object '
-             +'stays on the slide',
+          else if(first) acts.push(['\u2715 Remove','The object stays on the slide',
              function(){removeAnim(cl.i);},false]);
           /* only a box's later pieces are its sub-rows; a run, a focus or
              an exit is a click of its own, and indented it would read as
@@ -1601,25 +1615,20 @@
          are the steps of a chart, an equation or a shape. */
       /* "Remove all" removes entrances, exits and movements. The flip
          book's pages stay, and the message names what actually remains. */
-      var n=0,nx=0,nm=0,nf=0,np=0,nv=0,cs=0,what='';
+      var gone=0,cs=0,what='';
       (s.annots||[]).forEach(function(a){
         if(!a) return;
         if(chsClicks(a)||flmClicks(a)){
           var noun=flmClicks(a)?'drawing':chsNoun(a);
           what=!cs++||what===noun?noun:'object';}
-        /* an entrance that is a move is counted as that */
-        if(a.anim){if(!cdmIn(a)) n++;delete a.anim;}
-        if(animOut(a)!=null){animStays(a);nx++;}
-        if(a.motion){delete a.motion;delete a.mo;nm++;}
-        if(a.focus){nf+=animFocuses(a).length;delete a.focus;}
-        if(Array.isArray(a.paths)){
-          animPaths(a).forEach(function(o){
-            if(o.p.k==='code') nv++; else np++;});
-          delete a.paths;}
+        if(a.anim){delete a.anim;gone++;}
+        if(animOut(a)!=null){animStays(a);gone++;}
+        if(a.motion){delete a.motion;delete a.mo;gone++;}
+        if(a.focus){delete a.focus;gone++;}
+        if(Array.isArray(a.paths)){delete a.paths;gone++;}
       });
       var left=slideStops(s);   /* the clicks still in the slide */
-      var all=n+nx+nm+nf+np+nv;
-      if(!all){
+      if(!gone){
         toast(left
           ?('Nothing here is animated. The slide still takes '
             +left+' more click'+(left===1?'':'s')
@@ -1629,18 +1638,10 @@
         return;
       }
       revealCount=0;commit(s);
-      var parts=[];
-      if(n) parts.push(n+(n===1?' entrance':' entrances'));
-      if(nx) parts.push(nx+(nx===1?' exit':' exits'));
-      if(nm) parts.push(nm+(nm===1?' movement':' movements'));
-      if(nf) parts.push(nf+(nf===1?' focus':' focuses'));
-      if(nv) parts.push(nv+(nv===1?' move':' moves'));
-      if(np) parts.push(np+(np===1?' motion path':' motion paths'));
-      toast('Cleared '+parts.join(', ')
-        +(left?(' — '+left+' click'+(left===1?'':'s')
-                +(cs?' left, for the steps of its '+what+(cs===1?'':'s')
-                  :' left, stepping the flip book'))
-              :' — everything is on the slide from the start'));
+      toast('Animations cleared'
+        +(left?'. '+left+' click'+(left===1?' is':'s are')+' left'
+          +(cs?' for the steps of its '+what+(cs===1?'':'s')
+            :' for its flip book'):''),left?6000:undefined);
     });
     /* the effect buttons act on the selection, so they show the selected
        item's effect and stand down when there is nothing selected */

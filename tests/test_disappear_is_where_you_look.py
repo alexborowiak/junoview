@@ -9,6 +9,7 @@ then reads "on click 6".
 
 from __future__ import annotations
 
+from helpers_js import lift_fn
 from junoview import assets
 
 
@@ -33,13 +34,14 @@ def test_search_finds_it_by_the_words_people_use():
 
 
 def test_the_right_click_menu_has_it_in_sight(out):
+    moves = lift_fn(out, "cmMoveRows")
     # not on a page with no animation: a logbook, a starboard, a notes page
-    assert "      if(swapN.length===1&&!presKind(pres)){" in out
-    assert "          menuHead(m,'animation');" in out
-    assert ("          row(dGone?'Stay on the slide':'Disappear on a click',"
-            "'',function(){") in out
-    # ...and the menu's fold does not tuck it behind More
-    assert "    'this slide':1,'this section':1,'animation':1," in out
+    assert "if(!a||a.hide||presKind(pres)) return;" in moves
+    assert ("c.row(gone?'Stay on the slide':'Disappear on a click',"
+            "'',function(){") in moves
+    # it is one of the Animate rows, for one object and for several
+    assert out.count("{fly:'Animate',ic:'appear',of:['moves','ties',"
+                     "'swap']}") == 2
 
 
 def test_the_pane_and_the_panel_use_the_same_word(out):

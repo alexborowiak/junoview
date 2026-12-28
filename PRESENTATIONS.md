@@ -28,7 +28,7 @@ already stored in the source documents.
 
 ## Create a presentation
 
-Use **New** in the application rail to start with a blank presentation. A
+Use **File → New → Presentation** to start with a blank presentation. A
 presentation opens directly in the slide editor.
 
 There are three other useful starting points:
@@ -37,7 +37,7 @@ There are three other useful starting points:
   from the whole notebook, the current section, or pinned and labelled cells.
   Section headings become slide headings and the markdown and figures beneath
   them become slide content. The existing presentation is never overwritten.
-- **File → Import .pptx** imports a PowerPoint file as a new presentation.
+- **File → Open** opens a PowerPoint `.pptx` file as a new presentation.
   Text, shapes, pictures, tables, charts, notes, sections, links and builds are
   imported where possible. Junoview lists anything it could not translate
   before opening the deck and never changes the original file.
@@ -52,7 +52,7 @@ containers; every object remains movable and resizable.
 
 ### From a notebook
 
-Choose **From notebook** on the Images tab, place the empty frame, and then
+Choose **From notebook** on the Insert tab, place the empty frame, and then
 click the card that should fill it. A frame can contain a figure, markdown,
 code or another rendered notebook card. Use **Replace** to point it at a
 different card later.
@@ -102,13 +102,13 @@ Three matching tools handle repeated layouts:
 - **Match slide** makes the current slide follow another slide's geometry and
   appearance while keeping its own words and figures. Click the command and
   then the model slide's thumbnail.
-- **Copy layout to slides…** sends the current slide's arrangement to several
-  selected slides in one operation.
-- **Lay these out like a group I click…** transfers the pattern of a row or
+- **Copy layout** sends the current slide's arrangement to several slides in
+  one operation.
+- **Arrange these like a group you click** transfers the pattern of a row or
   column to selected objects. Their content and colour stay unchanged.
 
-Use **Copy this look to objects I click…** or **Take the look of an object I
-click…** when only appearance should travel. Find and replace can change text
+Use **Copy this look to the next object** or **Copy the next object’s look to
+this** when only appearance should travel. Find and replace can change text
 or selected formatting across one slide or the whole presentation.
 
 ### Styles and reusable design
@@ -133,7 +133,7 @@ hide or reorder individual controls within the chosen arrangement.
 
 ## Find and fix inconsistency
 
-Open **Home → Style system → Check consistency** to find things that look as
+Open **Home → Style system → Check** to find things that look as
 though they should agree but do not. The check can report:
 
 - a Heading 1, title or other named text box changed by hand after its style
@@ -160,7 +160,7 @@ Every notebook frame records the notebook and stable cell id it came from. A
 cell between notebooks; otherwise Junoview uses the notebook's built-in cell
 id.
 
-Right-click a frame and choose **Where this came from** to see:
+Right-click a frame and choose **Where the figure came from** to see:
 
 - the source notebook and cell;
 - the cells in the figure's lineage, with links back to them;
@@ -174,7 +174,7 @@ then refresh the stored output.
 
 ### Captions, numbering and references
 
-Select a figure and a text box and choose **Make this the figure's caption**.
+Select a figure and a text box and choose **Attach as caption**.
 The caption then moves with the figure and follows its width while remaining
 an ordinary editable text box.
 
@@ -242,11 +242,11 @@ It comes on a click of its own.
 
 | | |
 | --- | --- |
-| Draw on it | Circle, Underline, Highlight, Box, Arrow, Bracket, Look here, Tick, Wrong, Strike out, Cross out, Scribble out |
-| Light it up, or move in on it | Shine, Glow, Blur the rest, Zoom in, Magnify |
-| Make it move | Pulse, Grow, Wobble, Shake, Jump, Spin, Flip over, Blink, Heartbeat, Jelly, Ta-da, Swing, Toss, Dim |
+| Draw on the object | Circle, Underline, Highlight, Box, Arrow, Bracket, Look here, Tick, Wrong, Strike out, Cross out, Scribble out |
+| Light up or zoom in | Shine, Glow, Blur the rest, Zoom in, Magnify |
+| Move the object | Pulse, Grow, Wobble, Shake, Jump, Spin, Flip over, Blink, Heartbeat, Jelly, Ta-da, Swing, Toss, Dim |
 
-- **Just a part of it** takes you to the slide to pick one: press a word, a
+- **Just a part…** takes you to the slide to pick one: press a word, a
   cell, a bar, a symbol of an equation or a line of code, or drag over several.
   In anything else, drag round what you mean. With words highlighted or cells
   picked before you press Point out, it is those.
@@ -255,7 +255,7 @@ It comes on a click of its own.
   next click, or for a number of clicks. A mark has a colour and a thickness,
   and an arrow, a bracket or a tick a side to be on.
 - Press another tile to change it, or **Another** to have one more on the next
-  click. **Play it** shows it again and **Remove** takes it off.
+  click. **Play** shows it again and **Remove** takes it off.
 - A mark is a drawing that is on something. It moves, turns and grows with it,
   stays on its words while you type round them, and is copied, hidden and
   deleted with it. Drag it for another place on the same thing, or double-click
@@ -316,7 +316,7 @@ The code runs when you press Run or move a slider, in the sealed-off place
 code boxes run, and what it drew is kept. That is what plays: in the show, the
 presenter's window, the scrolling page and an exported web page, on computers
 with no Python and without running anybody's code. A PDF shows one moment of it
-(**Use this moment as its picture** picks which) or a page for each click. A
+(**Use this moment as the picture** picks which) or a page for each click. A
 `.pptx` gets a GIF, and **Save as GIF** gives you one for anywhere else.
 
 ### Moves
@@ -337,12 +337,12 @@ gallery as you look at it.
   how many times. The line on the slide shows where it will go as you drag.
   **Play** plays it on the slide, and the slider beside Play stops it at any
   moment.
-- Under **How it plays** are when it starts, its seconds, how many times, and
-  there and back. With several objects, **Each after the one before** sets
-  them off in turn.
+- Under **Timing** are when it starts, its seconds, how many times, and
+  there and back. With several objects, **Gap between objects** sets them off
+  in turn.
 - **Then another move** adds one on the click after, from where this one leaves
-  the object. **Change** puts another in its place, and **Take it off** leaves
-  the object where it is on the slide.
+  the object. **Change…** puts another in its place, and **Remove the move**
+  leaves the object where it is on the slide.
 - A move that comes in is the object's entrance: the object is not there until
   its click. One that goes away leaves it off the slide or out of sight.
 - Objects given a move together stay together: select any one of them, and what
@@ -419,7 +419,7 @@ the thing you have selected, so you see what you will get before you pick it.
 - The step that is lit can go earlier or later, be copied or taken out, start
   on a click or by itself so many seconds after the one before, and take as
   long as you say. **All steps like this** gives the others its timing.
-- **Change** puts another way in its place, and **Take the steps off** leaves
+- **Change…** puts another way in its place, and **Remove the steps** leaves
   the thing as it is by itself.
 
 You can make the steps by hand, too, or change the ones you picked:
@@ -427,7 +427,7 @@ You can make the steps by hand, too, or change the ones you picked:
 - **A chart, a shape or a text box:** **Add a step** is a step that is the same
   as the one before it. Change what is on the slide while it is lit, with
   whatever you would change it with: drag it, turn it, recolour it, write other
-  words, press **Another shape**, or press **Change its look** for a chart's
+  words, press **Another shape**, or press **Change the look** for a chart's
   type, numbers, title and axes.
 - **An equation:** its steps are lines of LaTeX, one under another. Press Enter
   to write the next: it begins as a copy of the line before, picked whole, so
@@ -449,7 +449,7 @@ so there each thing is as it arrives.
 ### Steps written as code
 
 Every way is a few lines of JavaScript or Python, under **Its code**. Change
-them, or press **Write your own** in the gallery. **Write them as code** turns
+them, or press **Write your own** in the gallery. **Write as code** turns
 steps made by hand into code to go on from.
 
 ```python
@@ -575,8 +575,8 @@ Run works the steps out once, in the same sealed-off place code boxes run, and
 keeps them with the thing. Presenting plays what was kept and runs nobody's
 code. The thing itself is never changed by it, so it can always be run again.
 When its numbers or its words have changed since the last run, the pane says so,
-and **Make them anew** runs the code on what is there now. Steps changed by hand
-stay as you left them until you do.
+and **Make the steps again** runs the code on what is there now. Steps changed
+by hand stay as you left them until you do.
 
 Slide transitions and object builds are used in Present mode. Compatible
 build timing and transitions are also written to `.pptx`; effects without a
@@ -587,7 +587,7 @@ direct PowerPoint equivalent are simplified and reported during export.
 Sections group runs of slides. A section can be moved or duplicated as one
 unit, and headers and footers can use deck-wide or section-local numbering.
 
-Right-click a slide to mark it **optional** or assign it to a named version.
+Right-click a slide to mark it **Optional** or assign it to a named version.
 Slides with no version assignment appear in every version. This allows short,
 long and audience-specific talks to remain one deck rather than several files
 that drift apart.
@@ -600,28 +600,33 @@ The overview map shows every slide grouped by section, with optional slides
 labelled and slides outside the current version dimmed. Use it for navigation;
 it is not another editing canvas.
 
-### One talk made of parts
+### One talk made of several presentations
 
 A long talk can be built from shorter presentations, the way a LaTeX document
-pulls in chapters with `\input`. On the **Combine** tab:
+pulls in chapters with `\input`. **Contents**, in the **Thumbnails ▾** menu over
+the slide list, lists the talk's sections. Drag a row by its handle to reorder
+them.
 
-- **Link one in** adds a presentation you already have, read only.
-- **New** starts a new part at the end.
-- **Contents** (beside the bottom tabs, and in Combine › Settings) lists the
-  talk as its parts, in order, to reorder, open or remove them.
-- **Make it a separate file**, on a bottom tab's right-click menu, moves one
-  of the talk's sections into a presentation file of its own, linked in.
+- **Link a presentation in** adds a presentation you already have as a section
+  at the end, read only in the talk.
+- **New section** adds a section at the end.
+- **Move to a new presentation**, on a section's right-click menu, moves the
+  section into a file of its own.
 
-Each part is a section of the talk whose slides are that presentation's. They
-are locked in the talk. **Edit** opens the part, and while it is open its corner
-says which talk it belongs to. Whenever the talk opens, it picks up whatever
-changed in its parts. If a part's slides were also changed inside the talk, it
-waits for you to press **Update** rather than overwrite them.
+A linked section's slides are that presentation's, and are locked in the talk.
+Its bottom tab's right-click menu opens the presentation by itself, or has
+**Enable edits here**, which changes both, and **Make a copy here**, which makes
+the slides the talk's own. Whenever the talk opens, it picks up whatever
+changed in the linked presentations. If the slides were also changed inside the
+talk, they stay as they are until you press **Discard edits made here**.
 
-The talk stores a copy of every part's slides. Presenting, PDF, `.pptx`, the
-standalone page and the Python API therefore see ordinary slides. A talk whose
-part cannot be found (a different computer, a deleted presentation) keeps the
-slides as last copied.
+The talk stores a copy of every linked presentation's slides. Presenting, PDF,
+`.pptx`, the standalone page and the Python API therefore see ordinary slides.
+A talk whose linked presentation cannot be found (a different computer, a
+deleted presentation) keeps the slides as last copied.
+
+In a project, a presentation stays a file of its own: **File control** lists the
+files and opens them.
 
 ## Present and rehearse
 
@@ -644,7 +649,8 @@ recorded as a rehearsal. Junoview keeps recent per-slide and per-section times
 on this computer and compares them with the target duration. Rehearsal history
 is not included when the deck is shared.
 
-For prompts that the audience must never see, mark an object **Only me**. It
+For prompts that the audience must never see, right-click an object and choose
+**More → Show only to me**. It
 appears in the editor and presenter view with an amber dashed edge but is
 excluded from audience playback, PDF and PowerPoint export. It remains inside
 the deck file, just like speaker notes.
@@ -652,8 +658,8 @@ the deck file, just like speaker notes.
 ## Make a conference poster
 
 A poster is a presentation with big pages: the same slides, versions,
-animations and tools, with poster layouts as the default. **New poster** opens
-an A0 portrait page. Each slide can have its own page size: choose **This
+animations and tools, with poster layouts as the default. **File → New →
+Poster** opens an A0 portrait page. Each slide can have its own page size: choose **This
 slide** beside the sizes in **Design → Page size**, and one slide can be an A0
 and the next an A1, one portrait and one landscape. A new slide takes the page
 of the slide before it. The View tab provides:
@@ -670,7 +676,7 @@ page or inside the print margin, unreadable contrast and empty frames. Crop
 marks add the surrounding sheet area without changing the requested finished
 page size.
 
-**File → Export PDF** uses the page's true physical dimensions. An A0 poster is
+**File → PDF / print** uses the page's true physical dimensions. An A0 poster is
 therefore exported as an actual 841 × 1189 mm page rather than a large-looking
 screen slide, and slides of different sizes become pages of those sizes. A
 .pptx file has one page size, so it takes the first slide's and fits the others
@@ -678,7 +684,7 @@ inside it, unstretched.
 
 ## Review and recover
 
-**File → Export for review…** produces markdown containing each slide's words
+**File → Words for review (.md)** produces markdown containing each slide's words
 in reading order, figure sources, captions, notes and timings. It also reports
 unreferenced figures, orphan captions, inconsistent terminology and crowded
 slides. Private objects are excluded.

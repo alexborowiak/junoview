@@ -122,6 +122,8 @@ def _ready(pg):
     """The picture selected and moved once -- so there is something to
     delete, to move and to undo -- and the listeners that must hear
     nothing in place."""
+    # (a text box still selected has its pop-up over the picture)
+    pg.keyboard.press("Escape")
     _click(pg, 0)
     pg.wait_for_timeout(200)
     pg.keyboard.press("ArrowRight")

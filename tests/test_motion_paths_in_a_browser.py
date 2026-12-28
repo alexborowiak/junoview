@@ -795,8 +795,8 @@ def test_copies_clones_and_remove_all(open_deck):
     pg.evaluate("document.getElementById('anim-clear').click()")
     pg.wait_for_timeout(400)
     assert "paths" not in _a(pg)
-    assert "1 motion path" in pg.evaluate(
-        "document.getElementById('deck-toast').textContent")
+    assert pg.evaluate("document.getElementById('deck-toast').textContent"
+                       ) == "Animations cleared"
     _undo(pg)
     assert len(_a(pg)["paths"]) == 1
     # an effect given after it: the path stays after its object arrives

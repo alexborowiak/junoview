@@ -202,8 +202,8 @@ def test_a_show_that_runs_by_itself_goes_round(open_deck):
                                                      "b": 0.6}
     assert pg.evaluate("document.getElementById('pr-loop')"
                        ".getAttribute('aria-pressed')") == "true"
-    assert "Run by itself: on" in pg.evaluate(
-        "document.getElementById('pl-auto').textContent")
+    assert pg.evaluate("document.getElementById('pl-auto')"
+                       ".getAttribute('aria-pressed')") == "true"
     _present(pg)
     pg.wait_for_timeout(7500)
     once = ["One", "First One", "First One Second", "Two", "Three"]

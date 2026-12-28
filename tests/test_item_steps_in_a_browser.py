@@ -18,6 +18,7 @@ import zipfile
 
 import pytest
 
+from decks_browser_helpers import menu_rows
 from helpers_steps_pane import (
     BOX,
     cards,
@@ -260,7 +261,7 @@ def test_an_equation_is_written_a_line_at_a_time(deck):
     _pane(pg)
     assert pg.inner_text("#anim-steps").strip() == "Turn into"
     assert "Turn into the next line" in says(pg)
-    assert "Press Enter in a line to write the next" in says(pg)
+    assert "Press Enter in a line to write another" in says(pg)
     line = "#stppane [data-ck='stl-%d']"
     _line(pg, 0)
     pg.keyboard.press("Enter")
@@ -342,8 +343,8 @@ def test_a_shape_is_changed_on_the_slide_a_step_at_a_time(deck):
     assert "Turn into another shape" in says(pg)
     press(pg, "chs-add1")
     assert _a(pg)["states"] == [{}]
-    assert ("It still looks like step 1. Change it on the slide: its shape, "
-            "its place, its size or its colour." in says(pg))
+    assert ("Still the same as step 1. On the slide, change the shape’s "
+            "outline, place, size or colour.") in says(pg)
     # another shape, from the gallery every shape comes from
     press(pg, "stp-shape")
     pg.click("#stp-shapes [data-opt-key='sp:star5']")
@@ -396,7 +397,7 @@ def test_a_text_box_turns_into_other_words(deck):
     _pane(pg)
     assert "Turn into other words" in says(pg)
     press(pg, "chs-add1")
-    assert "It still looks like step 1. Change it on the slide: its words" \
+    assert "Still the same as step 1. On the slide, change the words" \
         in says(pg)
     x, y = pg.evaluate("""()=>{const r=document.querySelector('#deck-stage '
       +'.an-item[data-idx="0"]').getBoundingClientRect();
@@ -426,7 +427,7 @@ def test_the_pane_hears_of_a_drag(deck):
     _pane(pg)
     press(pg, "chs-1")
     pg.wait_for_timeout(1100)
-    assert "It still looks like step 1" in says(pg)
+    assert "Still the same as step 1" in says(pg)
     assert not shown(pg, "[data-ck='stp-here']")
     _drag(pg, 0, 200, 0)
     assert "Step 2 of 2" in says(pg)
@@ -556,7 +557,7 @@ def test_how_a_step_comes_and_in_what_order(deck):
     press(pg, "chs-2")
     assert "Step 3 of 3" in says(pg)
     start = BOX + "[data-ck='chs-start']"
-    wait = f"{BOX}.kn-num[aria-label='Seconds after it']"
+    wait = f"{BOX}.kn-num[aria-label='Seconds to wait']"
     assert not pg.is_visible(wait)
     pg.select_option(start, "after")
     pg.wait_for_timeout(200)
@@ -589,7 +590,7 @@ def test_the_right_click_menu_opens_them(deck):
               _words("Words"))
     for i, words, had in (
             (0, "Turn into another equation on a click", 0),
-            (1, "Its steps (3)", 1),
+            (1, "Steps (3)", 1),
             (2, "Turn into other words on a click", 0)):
         x, y = pg.evaluate("""i=>{const r=document.querySelector(
           '#deck-stage .an-item[data-idx="'+i+'"]').getBoundingClientRect();
@@ -621,9 +622,10 @@ def test_a_board_has_no_clicks_and_no_steps(deck):
       return [r.x+r.width/2,r.y+r.height/2]}""")
     pg.mouse.click(x, y, button="right")
     pg.wait_for_timeout(300)
-    menu = pg.inner_text("#canvas-menu")
+    menu = menu_rows(pg)
     assert "Duplicate" in menu
-    assert "steps" not in menu and "on a click" not in menu, menu
+    assert not [r for r in menu if r.startswith("Steps") or "on a click" in r], \
+        menu
 
 
 # --------------------------------------------------------------------------
@@ -1133,7 +1135,9 @@ def test_an_answer_waits_until_it_is_let_go(deck):
 def test_the_ways_there_are_for_each(deck):
     """An equation, a shape and a text box each have their own, played on the
     object itself; a pick makes steps that are kept, and Cancel makes none."""
-    pg = deck(_eq("2x+4=10"), _box(shape="star5"), _words("42 people"))
+    # (clear of the text pop-up, which is pinned open under the equation)
+    pg = deck(_eq("2x+4=10"), _box(x=78, shape="star5"),
+              _words("42 people"))
     want = {0: {"write", "light", "solve", "own"},
             1: {"grow", "card", "gear", "own"},
             2: {"count", "letters", "say", "own"}}
@@ -1197,13 +1201,13 @@ def test_the_animation_panel_has_a_way_to_them(deck):
     says = back()
     assert "Turns into something else" in says
     assert "Turn it over. 1 click." in says, says
-    act("Play it here", 850)
+    act("Play here", 850)
     assert _seen(pg)[2] is True
     pg.wait_for_timeout(2500)
-    act("Change them")
+    act("Change the steps")
     assert pg.is_visible("#stppane") and len(cards(pg)) == 4
     back()
-    act("Take them off")
+    act("Remove the steps")
     assert "states" not in _a(pg) and "gen" not in _a(pg)
     assert "Pick a way" in pg.inner_text(panel)
     _undo(pg)
@@ -1235,7 +1239,7 @@ def test_a_slider_of_it_makes_its_steps_anew(deck):
 
 def test_every_way_runs(deck):
     """on an equation, a shape and a text box, and does something"""
-    pg = deck(_eq("2x+4=10"), _box(), _words("42 people"))
+    pg = deck(_eq("2x+4=10"), _box(x=78), _words("42 people"))
     for i in range(3):
         _pane(pg, i)
         for n, way in enumerate(ways(pg)):

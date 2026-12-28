@@ -56,14 +56,12 @@ def test_the_words_on_the_tabs_say_what_happens(out):
     # The consistency check says what it looks for, and that it does not
     # alter a slide until a specific suggested fix is chosen. It is the
     # Style system's count table and its Check consistency button.
-    assert ('title="Find things that should match but are formatted\n'
-            ' differently"') in out
+    assert ('title="Find things that should match but do not"') in out
     # said in the pane's "?"
     assert "Nothing changes until you press a card&rsquo;s button" in out
     assert "<span>Fix mismatched text</span></button>" not in out
     # masters, in one sentence, at their one entry point: Page furniture
-    assert out.count("A background, header and footer shared by many "
-                     "slides") == 1
+    assert out.count("Give many slides the same background, header and footer") == 1
     # the Source rows
     assert "Where it came from" in out
-    assert "Keep this exact figure even when the notebook is re-run" in out
+    assert "Keep this figure when the notebook changes" in out

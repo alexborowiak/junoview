@@ -135,34 +135,32 @@ def test_settings_is_a_dialog_with_a_sentence_for_each_choice():
     assert '<span class="eq-t" id="pz-dlg-t">Sections</span>' in d
     legends = [x.split("</legend>")[0] for x in d.split("<legend>")[1:]]
     # the keys are a choice of three, in a set of their own. Where they
-    # show, and the way into the next one, join them. Each set names what it
-    # is about
+    # show, and the way into the next one, join them. Each set names what
+    # is set there
     assert legends == [
         "Show the sections as",
         # where one ends and the next begins, and on every slide
         "Between sections", "On every slide",
-        "Thumbnail headings, while you move between sections",
-        "Moving to the next presentation while presenting",
-        "Keyboard shortcut for the next presentation",
-        "Linked presentations", "This group of presentations"]
-    # every choice: a box or a dot, its words in bold, and a few more words
-    # under it only where the bold ones leave a question
+        "Collapsing sections in the thumbnails",
+        "Moving to the next section while presenting",
+        "Keyboard shortcut for the next section",
+        "Linked presentations", "This project"]
+    # every choice: a box or a dot and its words, with a few more words
+    # under it only where the first ones leave a question
     for iid, kind, words, why in [
             ("pz-fold-always", "radio",
-             "Expand only the section being edited",
-             "The other sections collapse to their heading."),
-            ("pz-fold-never", "radio", "Do not collapse automatically",
-             "Each presentation stays as you expand or collapse it."),
-            ("pz-fold-big", "radio", "Collapse large presentations", None),
-            ("pz-keys-off", "radio", "None",
-             "The arrow keys move one slide."),
+             "Expand only the section being edited", None),
+            ("pz-fold-never", "radio", "Leave the sections as they are",
+             None),
+            ("pz-fold-big", "radio", "Collapse large sections", None),
+            ("pz-keys-off", "radio", "None", None),
             ("pz-show-thumbs", "checkbox", "Headings in the thumbnails",
              None),
+            ("pz-renum", "checkbox",
+             "Start the page numbers at 1 in each section",
+             "Turns page numbers on."),
             ("pz-xcard", "checkbox",
-             "Show the section&rsquo;s name in the corner",
-             "For a few seconds, as it begins."),
-            ("pz-bplay", "checkbox", "Play straight through",
-             "When presenting, each presentation runs on into the next.")]:
+             "Show the section&rsquo;s name for a few seconds", None)]:
         i = d.index(f'id="{iid}"')
         lab = d[d.rindex('<label class="pz-opt', 0, i):d.index("</label>", i)]
         lab = " ".join(lab.split())
@@ -182,7 +180,8 @@ def test_settings_is_a_dialog_with_a_sentence_for_each_choice():
     for bid, words in [("pz-parts", "Contents"),
                        ("pz-update", "Discard edits made here"),
                        ("pz-embed", "Make a copy here"),
-                       ("pz-bown", "Copy every presentation in")]:
+                       ("pz-bown",
+                        "Copy every presentation into the project")]:
         i = d.index(f'id="{bid}"')
         btn = d[i:d.index("</button>", i)]
         assert "<i data-ic=" in btn and words in btn, bid
@@ -240,7 +239,8 @@ def test_settings_stays_on_the_combine_tab_not_the_sheet_bar():
     assert "pzWas='';pzSync();" in door and "d.hidden=false;" in door
     html = assets.load("html/deck.html")
     assert '<i data-ic="settings"></i> Settings</button>' in html
-    bar = html[html.index('id="deck-sheets"'):html.index('id="sht-hot"')]
+    bar = html[html.index('id="deck-sheets"'):]
+    bar = bar[:bar.index("\n  </div>")]
     assert 'id="sht-cfg"' not in bar and 'id="sht-zoom"' in bar
 
 
@@ -271,10 +271,11 @@ pzNow=null;store[PZ_KEY]='not json';
 var c=pzCfg();
 console.log(JSON.stringify([a,b,c]));
 """)
-    # the lines between presentations, and one at a time, off
+    # the lines between presentations, and one at a time, off. Whether the
+    # open files' bar shows is the docks' (05b)
     off = {"lines": False, "apart": False}
-    assert out[0] == {"tabs": False, "thumbs": True, "bottom": True, **off}
-    assert out[1] == {"tabs": True, "thumbs": False, "bottom": True, **off}
+    assert out[0] == {"tabs": False, "thumbs": True, **off}
+    assert out[1] == {"tabs": True, "thumbs": False, **off}
     assert out[2] == out[0]
 
 
@@ -284,8 +285,7 @@ def test_along_the_bottom_off_takes_the_bar_away():
 var pres={name:'t'},deckEl={hidden:false},mode='edit',bottom=true;
 function isViewPres(){return false;}
 function isColPres(){return false;}
-function pageOf(){return {};}
-function pzBottomOn(){return bottom;}
+function dockFootOn(){return bottom;}
 var on=shtOff();bottom=false;
 console.log(JSON.stringify([on,shtOff()]));
 """)
@@ -433,7 +433,7 @@ console.log(JSON.stringify({asked:asked,did:did,after:after}));
     assert q["title"] == "Make a copy here?"
     assert q["what"] == ("The 2 slides become this presentation’s own. "
                          "“work-and-future-organisation” stays as it is.")
-    assert q["ok"] == "Make a copy" and q["cancel"] == "Keep it linked"
+    assert q["ok"] == "Make a copy" and q["cancel"] == "Keep linked"
     # no on the first, yes on the next two: the verb ran only then
     assert out["did"] == ["unlink s1", "remove s1"] and out["after"] == 1
     assert out["asked"][2]["what"].startswith("The slides join the section")
@@ -451,10 +451,11 @@ console.log(JSON.stringify({asked:asked,did:did,said:said}));
 """)
     q = out["asked"][0]
     # linking in
-    assert q["title"] == "Link “Methods” in?"
-    assert q["what"] == ("Its 4 slides go at the end, read only here. "
-                         "It updates from “Methods”.")
-    assert q["ok"] == "Link it in"
+    assert q["title"] == "Link “Methods” to this presentation?"
+    assert q["what"] == ("The 4 slides of “Methods” go at the end, "
+                         "read only here, and update when “Methods” "
+                         "changes.")
+    assert q["ok"] == "Link"
     relink = out["asked"][2]
     assert relink["title"] == ("Link “Other” in place of "
                                "“work-and-future-organisation”?")
@@ -500,9 +501,9 @@ def test_a_part_says_live_copy_and_no_arrows_say_refresh():
         tab.split("b.title=(t.part")[1]
     grp = lift_fn(out, "partContents")
     assert "bic(t.member?'folder':t.part?'newdeck':" in grp
-    # where its slides are kept is said; Other settings opens
+    # where its slides are kept is said; More opens what can be done
     assert "whereW.textContent=partWhere(t);" in grp
-    assert "chip.textContent='Other settings ';" in grp
+    assert "chip.textContent='More ';" in grp
     chip = lift_fn(out, "partChipSync")
     # two words that fit the column; the heading under it and its tip name
     # the live copy, and the count beside it is the number alone while it

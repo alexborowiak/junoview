@@ -26,7 +26,16 @@ import time
 
 import pytest
 
-from decks_browser_helpers import INIT, INIT_LIGHT, ROOT, click, deck, launch, serve
+from decks_browser_helpers import (
+    INIT,
+    INIT_LIGHT,
+    ROOT,
+    click,
+    deck,
+    files_panel,
+    launch,
+    serve,
+)
 from junoview.web import build_web
 
 pytestmark = pytest.mark.skipif(
@@ -257,9 +266,8 @@ def test_the_page_row_is_one_line_at_the_owners_widths(site, tmp_path,
         pw, browser, ctx, page, errors = _start(site, tmp_path, w, light)
         try:
             for pane in (True, False):
-                page.evaluate(f"SemApp.filesPaneSet&&SemApp.filesPaneSet("
-                              f"{'true' if pane else 'false'})")
-                time.sleep(.8)
+                files_panel(page, pane)
+                time.sleep(.3)
                 _open(page, "k3")
                 _press_link(page, ".jn-modal", "k9", "drift")
                 got = page.evaluate(ROW)

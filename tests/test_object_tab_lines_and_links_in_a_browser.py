@@ -15,6 +15,7 @@ from http.server import ThreadingHTTPServer
 
 import pytest
 
+from decks_browser_helpers import menu_rows
 from junoview.notebook.presentations import as_presentations
 from junoview.server.routes import _make_handler
 from junoview.server.state import _PROJECT_FILE, _AppState
@@ -133,6 +134,17 @@ def test_the_object_tab_leads_with_info_then_match_and_link(pg):
         assert _shown(pg, cid), cid
 
 
+def test_the_caption_group_is_called_what_is_selected(pg):
+    said = {}
+    for i, name in ((2, "picture"), (1, "words")):
+        _click(pg, i)
+        _tab(pg, "object")
+        said[name] = pg.evaluate(
+            "[...document.querySelectorAll('.rbn-picture .rbn-lab')]"
+            ".map(e=>e.textContent)")
+    assert said == {"picture": ["Picture"], "words": ["Captions"]}
+
+
 def test_compact_style_keeps_recent_colours(pg):
     _click(pg, 4)
     _tab(pg, "style")
@@ -151,14 +163,14 @@ def test_object_context_menu_has_all_four_stacking_moves(pg):
                      ".getBoundingClientRect();return [r.x+12,r.y+12]})()")
     pg.mouse.click(*xy, button="right")
     pg.wait_for_selector("#canvas-menu")
-    labels = pg.evaluate("[...document.querySelectorAll("
-                         "'#canvas-menu>.vw-opt')].map(b=>b.innerText.trim())")
-    for label in ("Bring to front", "Bring forward", "Send backward",
-                  "Send to back"):
-        assert any(row.startswith(label) for row in labels)
+    # behind Arrange, in one list that fits the window
+    rows = menu_rows(pg)
+    at = rows.index("Arrange")
+    assert {"Bring to front", "Bring forward", "Send backward",
+            "Send to back"} <= set(rows[at + 1:]), rows
     size = pg.evaluate("(()=>{const r=document.getElementById('canvas-menu')"
                        ".getBoundingClientRect();return [r.width,r.height]})()")
-    assert size[0] > 400 and size[1] < 780
+    assert size[0] < 400 and size[1] < 780
 
 
 def test_link_picks_the_other_object_after_it_is_pressed(pg):

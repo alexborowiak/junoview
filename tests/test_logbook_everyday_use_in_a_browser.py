@@ -251,7 +251,8 @@ def test_zooming_keeps_the_caret_and_a_page_is_not_deleted_alone(page):
     assert pg.evaluate("SemApp.deckState().slide") == 1, "still on that page"
     said = pg.evaluate("""() => [...document.querySelectorAll('[class*=toast]')]
       .filter(e=>e.getClientRects().length).map(e=>e.textContent).join(' ')""")
-    assert "pages follow its words" in said, said
+    assert "To delete page 2, delete the words and pictures on it" in said, \
+        said
     assert "Slide" not in said
 
 

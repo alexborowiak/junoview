@@ -255,7 +255,7 @@ def test_a_direction_makes_a_gradient_and_shows_the_stops(pg):
         assert pg.evaluate(f"!!document.querySelector('#{bid} svg')")
     assert pg.evaluate("document.getElementById('fmt-grad-del').disabled")
     assert pg.get_attribute("#fmt-grad-del", "title") \
-        == "A gradient needs at least two stops"
+        == "A gradient needs at least two colours"
     # the menu stays floated against the door, not at the page's corner
     geo = pg.evaluate("""(()=>{const m=document.getElementById(
         'fmt-fillcol-menu').getBoundingClientRect(),b=document
@@ -487,7 +487,7 @@ def test_the_transparent_swatch_clears_the_stop(pg):
     pg.mouse.click(*_handle(pg, 1))
     pg.wait_for_timeout(200)
     trans = "#fmt-fillcol-menu .sw.trans"
-    assert pg.get_attribute(trans, "title") == "Transparent stop"
+    assert pg.get_attribute(trans, "title") == "Transparent"
     pg.click(trans)
     pg.wait_for_timeout(300)
     g = _grad(pg, GRAD)
@@ -699,7 +699,7 @@ def test_no_fill_with_a_solid_shape_first_takes_the_gradient_away(pg):
     pg.click("#fmt-fillstyle")
     pg.wait_for_timeout(300)
     trans = "#fmt-fillcol-menu .sw.trans"
-    assert pg.get_attribute(trans, "title") == "No fill (transparent)"
+    assert pg.get_attribute(trans, "title") == "No fill"
     pg.click(trans)
     pg.wait_for_timeout(300)
     ann = _annots(pg)

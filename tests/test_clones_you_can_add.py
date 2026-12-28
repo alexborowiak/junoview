@@ -70,9 +70,9 @@ def test_the_add_menu_offers_here_every_slide_and_after(out):
             "    }\n"
             "    if(!n) return 0;\n"
             "    markDirty();refresh();") in out
-    # the canvas menu and the Layers pane open the same doors
-    assert "        row('Add a clone','',function(){cmpCloneNow();}," in out
-    assert "        row('Clone options\\u2026','',function(){cmpAddMenu(null);}," in out
+    # the right-click menu and the Layers panel open the same doors
+    assert "c.row('Add a clone','',function(){cmpCloneNow();}," in out
+    assert "c.row('Clone options\\u2026','',function(){cmpAddMenu(null);}," in out
     assert "      function(b){cmpAddMenu(b);});" in out
 
 

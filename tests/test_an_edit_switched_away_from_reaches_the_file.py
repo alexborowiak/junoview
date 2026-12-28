@@ -332,6 +332,6 @@ def test_the_readout_names_the_deck_owed_and_where():
     st = lift_fn(js, "statusSay")
     assert "var owed=(typeof owedElsewhere==='function')?owedElsewhere():null;" \
         in st
-    assert "el.title='“'+owed.name+'” has changes not yet in '+owed.where" \
+    assert "el.title='“'+owed.name+'” is not saved in '+owed.where" \
         in st
-    assert "+(owed.wait?' — open it and press Save'" in st
+    assert "+(owed.wait?'. Open it and press Save'" in st

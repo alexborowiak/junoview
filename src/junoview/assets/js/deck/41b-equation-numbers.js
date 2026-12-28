@@ -132,9 +132,8 @@
       if(el&&!pk){said=eqInlineShow(el);if(said==='done') pk=eqPick();}
     }
     if(!pk){
-      toast(said==='words'?'Only an equation on a line of its own can have a '
-        +'number: put it on its own line first'
-        :'Select an equation, or click in the paragraph it is in, to number it',5000);
+      toast(said==='words'?'Put the equation on a line of its own first'
+        :'Click in an equation first',5000);
       return false;
     }
     var on=!eqNumbered(pk);
@@ -218,10 +217,11 @@
     var secs=lb||(typeof sectionRuns==='function'&&sectionRuns().some(function(r){return r.id;}));
     function row(icon,words,more,on,fn,off){
       var b=document.createElement('button');
-      b.type='button';b.className='dc-mi lb-mi eqno-mi'+(on?' on':'');
-      b.innerHTML=bic(icon)+' <b></b> <span class="lb-insw"></span>';
-      b.querySelector('b').textContent=words;
-      b.querySelector('span').textContent=more||'';
+      b.type='button';b.className='dc-mi lb-mi eqno-mi';
+      b.innerHTML=bic(icon)+' <span></span>';
+      b.lastChild.textContent=words;
+      if(more) b.insertAdjacentHTML('beforeend',
+        ' <span class="lb-insw">'+esc(more)+'</span>');
       if(on!=null){
         b.setAttribute('role','menuitemradio');
         b.setAttribute('aria-checked',String(!!on));
@@ -279,14 +279,14 @@
     var dsp=$('#eq-display'),lab=dsp&&dsp.closest('label');
     if(!lab||lab.parentNode.querySelector('.eq-num')) return;
     var l2=document.createElement('label');l2.className='find-ck eq-numck';
-    l2.title='Number the equation so a cross-reference can point to it';
+    l2.title='Number this equation so that you can refer to it';
     var ck=document.createElement('input');ck.type='checkbox';ck.className='eq-num';
     l2.appendChild(ck);
     l2.appendChild(document.createTextNode(' Number this equation'));
     lab.parentNode.insertBefore(l2,lab.nextSibling);
     /* the name references find the equation by: \eqref{eq:energy} */
     var l3=document.createElement('label');l3.className='eq-lblw';l3.hidden=true;
-    l3.title='The name references use, as in \\eqref{eq:energy}';
+    l3.title='The name used to refer to the equation, such as eq:energy';
     l3.appendChild(document.createTextNode('Label '));
     var inp=document.createElement('input');inp.type='text';inp.className='eq-lbl';
     inp.spellcheck=false;inp.autocomplete='off';inp.maxLength=64;
@@ -300,7 +300,7 @@
     lab.parentNode.insertBefore(l3,l2.nextSibling);
     /* a formula of several lines, a number on each */
     var l4=document.createElement('label');l4.className='find-ck eq-linesck';l4.hidden=true;
-    l4.title='Number each line of an align or gather';
+    l4.title='Number every line of the equation';
     var ck4=document.createElement('input');ck4.type='checkbox';ck4.className='eq-lines';
     l4.appendChild(ck4);
     l4.appendChild(document.createTextNode(' A number on each line'));

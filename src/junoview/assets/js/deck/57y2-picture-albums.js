@@ -172,7 +172,7 @@
       +'most');return;}
     var names=tabs.map(function(t){return t.name.toLowerCase();});
     var guess=names.indexOf('caption')<0?'Caption':'Notes '+(tabs.length+1);
-    askText({title:'New tab of notes for '+picQuoted(bn,r),label:'Its name',
+    askText({title:'New tab of notes for '+picQuoted(bn,r),label:'Name',
       value:guess,ok:'Add the tab'},function(v){
       var nm=String(v||'').replace(/\s+/g,' ').trim().slice(0,60);
       if(!nm) return;
@@ -190,7 +190,7 @@
     var key=pnKeyOf(r),tabs=pnShown(bn,key);
     var t=tabs.filter(function(x){return x.id===id;})[0];
     if(!t) return;
-    askText({title:'Rename the tab “'+t.name+'”',label:'Its name',value:t.name,
+    askText({title:'Rename the tab “'+t.name+'”',label:'Name',value:t.name,
       ok:'Rename'},function(v){
       var nm=String(v||'').replace(/\s+/g,' ').trim().slice(0,60);
       if(!nm||nm===t.name) return;
@@ -216,7 +216,7 @@
     if(!t.text.trim()){go();return;}
     askYes({title:'Delete the tab “'+t.name+'”?',what:'Its notes on '
       +picNameIn(bn,r)+' are deleted with it. This cannot be undone.',
-      ok:'Delete the tab',cancel:'Keep it',danger:true},function(y){
+      ok:'Delete the tab',cancel:'Keep the tab',danger:true},function(y){
       if(y===true) go();});
   }
 
@@ -248,8 +248,8 @@
       b.setAttribute('role','tab');
       b.setAttribute('aria-selected',String(t.id===cid));
       b.textContent=t.name;
-      b.title=t.id===cid?('“'+t.name+'”: a double-click renames the tab')
-        :('Show the tab “'+t.name+'”');
+      b.title=t.id===cid?'Double-click to rename'
+        :'Show the tab “'+t.name+'”';
       b.addEventListener('click',function(e){
         e.stopPropagation();
         if(t.id===cid) return;
@@ -260,8 +260,7 @@
       strip.appendChild(b);
     });
     if(tabs.length<PN_TABS_MAX){
-      var nb=pfBtn(bic('plus'),'New tab','Another tab of notes on '+name
-        +', with a name of its own: a caption, a reviewer’s comments',
+      var nb=pfBtn(bic('plus'),'New tab','Add a tab of notes on this picture',
         function(){pnTabNew(bn,r,function(){
           again();
           /* the new tab's box, wherever the redraw left it, takes the
@@ -286,17 +285,15 @@
     });
     ta.addEventListener('blur',pnFlush);
     ed.appendChild(ta);
-    acts.appendChild(pfBtn(bic('pen'),'Rename tab','Rename the tab “'+tab.name
-      +'”',function(){pnTabRename(bn,r,cid,again);}));
-    var delB=pfBtn(bic('trash'),'Delete tab','Delete the tab “'+tab.name
-      +'” and its notes',function(){pnTabDelete(bn,r,cid,again);},'warn');
+    acts.appendChild(pfBtn(bic('pen'),'Rename tab','',function(){pnTabRename(bn,r,cid,again);}));
+    var delB=pfBtn(bic('trash'),'Delete tab','Delete this tab and its notes',function(){pnTabDelete(bn,r,cid,again);},'warn');
     delB.hidden=pnBlank(tabs);
     acts.appendChild(delB);
     var capB=null;
     var pp=projPutOn(bn);
     if(pp&&pp.word!=='board'){
-      capB=pfBtn(bic('caption'),'Insert with this caption','Put '+name
-        +' on '+pp.where+', its caption the words of “'+tab.name+'”',function(){
+      capB=pfBtn(bic('caption'),'Insert with this caption','Put the picture on '+pp.where
+        +' with these words under it',function(){
           if(o.close) o.close();
           pnPlace(bn,r,ta.value);});
       capB.hidden=!tab.text.trim();
@@ -341,8 +338,7 @@
     tieCaption(i,at);
     var l2=stage.querySelector('.annot-layer');
     if(l2) selectAnnot(l2,at);
-    toast('Caption added from the notes: it follows the picture and numbers '
-      +'itself');
+    toast('Caption added from the notes');
     return true;
   }
   /* the picture onto the slide of the file under the page, captioned */
@@ -395,7 +391,7 @@
             return t.name.toLowerCase()===n.toLowerCase();})[0];
           return !has||pnTabIn(bn,key,tabs)===has.id;
         });
-        var b=pfBtn('',n,'Show the tab “'+n+'” of every picture that has one',
+        var b=pfBtn('',n,'Show this tab of every picture',
           function(){
             pnFlush();
             var now=pnAll(bn);
@@ -419,7 +415,7 @@
       var im=document.createElement('img');im.alt='';
       if(r.k==='file') projBlobGet(r.f.id).then(function(d){if(d) im.src=d;});
       else im.src=r.src;
-      im.title=picName(bn,r)+': click for its details';
+      im.title='See more about this picture';
       im.addEventListener('click',function(e){
         e.stopPropagation();projImgPop(bn,r,o.alb);});
       side.appendChild(im);
@@ -487,9 +483,8 @@
     var taken=albList(bn).map(function(a){return a.name.toLowerCase();});
     askText({title:dir?('New photo album in “'+dir+'”'):'New photo album',
       label:'Name',value:'',
-      what:'A photo album holds pictures only. A picture put in it stays '
-        +'where it is in the project and in All images, and can be in any '
-        +'number of albums.',ok:'Create'},function(v){
+      what:'A picture in an album also stays where it is in the project.',
+      ok:'Create'},function(v){
       var nm=String(v||'').replace(/\s+/g,' ').trim().slice(0,80);
       if(!nm) return;
       if(taken.indexOf(nm.toLowerCase())>=0){
@@ -528,10 +523,10 @@
     }
     if(!quiet){
       var one=add.length===1?projFile(bn,add[0]):null;
-      toast(n?((one?'“'+projBase(one.path)+'” is':n+' pictures are')
-        +' in the photo album “'+a.name+'” now')
+      toast(n?((one?'“'+projBase(one.path)+'”':n+' pictures')
+        +' added to the photo album “'+a.name+'”')
         :((ids||[]).length===1?'That picture is':'Those pictures are')+' in “'
-          +a.name+'” already',5000);
+        +a.name+'” already',5000);
     }
     albPicDraw();
     return n;
@@ -549,13 +544,13 @@
     albEdit(bn,id,function(al){
       al.pics=al.pics.filter(function(x){return x!==fid;});});
     toastUndo((f?'“'+projBase(f.path)+'”':'The picture')+' is out of the album “'
-      +a.name+'”; it is still in the project','Undo',fdpUndo,5000);
+      +a.name+'”. It is still in the project','Undo',fdpUndo,5000);
     albPicDraw();
   }
   function albRename(bn,id,then){
     var a=albGet(bn,id);
     if(!a) return;
-    askText({title:'Rename the photo album “'+a.name+'”',label:'Its name',
+    askText({title:'Rename the photo album “'+a.name+'”',label:'Name',
       value:a.name,ok:'Rename'},function(v){
       var nm=String(v||'').replace(/\s+/g,' ').trim().slice(0,80);
       if(!nm||nm===a.name) return;
@@ -605,7 +600,7 @@
     askYes({title:'Delete the photo album “'+a.name+'”?',what:'Its '
       +a.pics.length+' picture'+(a.pics.length===1?' stays':'s stay')
       +' in the project, in All images and in any other album.',
-      ok:'Delete the album',cancel:'Keep it',danger:true},function(y){
+      ok:'Delete the album',cancel:'Keep the album',danger:true},function(y){
       if(y===true) go();});
   }
   /* a row of the tree dropped on an album: a picture goes in and stays
@@ -625,11 +620,10 @@
     pjtMenuRow(m,bic('open'),'Open',function(){projTabShow(bn,key);});
     pjtWinRow(m,bn,key,a.name);
     pjtMenuRow(m,bic('plus'),'Add pictures',function(){albPick(bn,a.id);},
-      'Pictures of the project to put in the album; each stays where it is');
+      'Add pictures of the project');
     pjtMenuRow(m,bic('upload'),'Upload into the album',function(){
       albUpload(bn,a.id);},
-      'Pictures from this computer, kept in the project’s images folder and '
-      +'put in the album');
+      'Add pictures from this computer');
     pjtMenuRow(m,bic('pen'),'Rename',function(){albRename(bn,a.id);});
     pjtMoveRows(m,bn,key);
     pjtMenuRow(m,bic('trash'),'Delete the album',function(){albDelete(bn,a.id);},
@@ -647,17 +641,13 @@
     var ov=$('#deck-pfile');
     if(ov) ov.setAttribute('aria-label',a.name);
     var acts=pfEl('div','pfp-acts');
-    var add=pfBtn(bic('plus'),'Add pictures','Pictures of the project to put '
-      +'in the album; each stays where it is',function(){albPick(bn,a.id);});
+    var add=pfBtn(bic('plus'),'Add pictures','Add pictures of the project',function(){albPick(bn,a.id);});
     add.id='alb-add';
     acts.appendChild(add);
-    acts.appendChild(pfBtn(bic('upload'),'Upload into the album','Pictures '
-      +'from this computer, kept in the project’s images folder and put in '
-      +'the album',function(){albUpload(bn,a.id);}));
-    acts.appendChild(pfBtn(bic('pen'),'Rename','Rename the album',function(){
+    acts.appendChild(pfBtn(bic('upload'),'Upload into the album','Add pictures from this computer',function(){albUpload(bn,a.id);}));
+    acts.appendChild(pfBtn(bic('pen'),'Rename','',function(){
       albRename(bn,a.id);}));
-    acts.appendChild(pfBtn(bic('trash'),'Delete the album','Delete the album; '
-      +'its pictures stay in the project',function(){albDelete(bn,a.id);},'warn'));
+    acts.appendChild(pfBtn(bic('trash'),'Delete the album','The pictures stay in the project',function(){albDelete(bn,a.id);},'warn'));
     col.appendChild(acts);
   }
   /* Add pictures: every picture of the project not in the album yet, a
@@ -685,8 +675,7 @@
     var picked=[];
     var foot=pfEl('div','pp-foot');
     var n=pfEl('span','pp-n','');
-    var go=pfBtn(bic('plus'),'Add to the album','Put the pictures picked in “'
-      +a.name+'”',function(){
+    var go=pfBtn(bic('plus'),'Add to the album','Add the chosen pictures',function(){
         overlayHide(d);
         picsToAlbum(bn,picked,id);
       });
@@ -756,7 +745,6 @@
     var old=$('#pic-keep');if(old) overlayDrop(old);
     var m=document.createElement('div');
     m.className='sh-menu sht-menu pj-menu pic-keep';m.id='pic-keep';
-    var name=picNameIn(bn,r);
     menuHead(m,'save '+picQuoted(bn,r)+' to');
     var albs=albList(bn).slice().sort(function(x,y){
       return x.name.toLowerCase()<y.name.toLowerCase()?-1:1;});
@@ -765,14 +753,14 @@
       var inIt=r.k==='file'&&a.pics.indexOf(r.f.id)>=0;
       var row=pjtMenuRow(m,bic('album')||bic('image'),a.name,function(){
         if(inIt) albTake(bn,a.id,r.f.id); else picsToAlbum(bn,[r],a.id);},
-        inIt?('In the album; a press takes '+name+' out of it (it stays in '
-          +'the project)'):('Put '+name+' in the album “'+a.name+'”'));
+        inIt?'Take the picture out of this album'
+        :'Put the picture in this album');
       row.classList.add('pic-keep-alb');
       if(inIt) row.classList.add('on');
     });
     pjtMenuRow(m,bic('plus'),'New photo album',function(){
       albNew(bn,'',function(id){picsToAlbum(bn,[r],id);});},
-      'A new photo album of the project, with '+name+' in it').id='pic-keep-new-alb';
+      'Start an album with this picture').id='pic-keep-new-alb';
     menuHead(m,'folders');
     var here=r.k==='file'?projParent(r.f.path):null;
     var dirs={};
@@ -783,9 +771,8 @@
     if(here==='') top.classList.add('on');
     Object.keys(dirs).sort().forEach(function(dd){
       var row=pjtMenuRow(m,bic('folder'),dd,function(){picToFolder(bn,r,dd);},
-        r.k==='file'?(here===dd?(name+' is in '+dd):('Move '+name+' to '+dd
-          +'; every use stays linked to it')):('Keep '+name+' as a file in '+dd
-          +', every use linked to the file'));
+        r.k!=='file'?'Save the picture as a file here'
+        :here===dd?'The picture is here now':'Move the picture here');
       row.classList.add('pic-keep-dir');
       if(dd===here) row.classList.add('on');
     });
@@ -798,7 +785,7 @@
           projEdit(bn,function(x){x.dirs=projDirsNorm(x.dirs.concat([p]));});
         picToFolder(bn,r,p);
       });
-    },'A new folder of the project, with '+name+' in it');
+    },'Make a folder with this picture in it');
     if(!at&&!btn) at={clientX:Math.max(8,innerWidth/2-120),
       clientY:Math.round(innerHeight/4)};
     pjtMenuAt(m,at||null,btn||null);
@@ -859,12 +846,11 @@
       projImgPop(bn,r,albId);});
     pjtMenuRow(m,bic('album')||bic('image'),'Save to folder or photo album',
       function(){picKeepAsk(bn,r,ev);},
-      'Keep '+name+' in a folder or a photo album of the project')
+      '')
       .id='pic-row-keep';
     if(r.k==='file'){
       pjtMenuRow(m,bic('copy'),'Copy',function(){projPicCopy(bn,r.f.id);},
-        'Ctrl+V puts the picture on a slide of any file of the project, tied '
-        +'to '+r.f.path);
+        'Copy the picture, to paste on a slide');
     }
     var pp=projPutOn(bn);
     if(pp) pjtMenuRow(m,bic('image'),'Put on the '+pp.word,function(){
@@ -872,7 +858,7 @@
     var a=albId?albGet(bn,albId):null;
     if(a&&r.k==='file') pjtMenuRow(m,bic('minus'),'Take out of the album',
       function(){albTake(bn,a.id,r.f.id);},
-      name+' stays in the project and in All images');
+      'Keep the picture in the project');
     pjtMenuAt(m,ev);
   }
 
@@ -891,7 +877,7 @@
     return rows.filter(function(r){return r.k==='inside'&&r.src===a.src;})[0]
       ||null;
   }
-  function picKeepRows(m,row){
+  function picKeepRows(sec,row){
     var bn=(typeof projPicProject==='function')?projPicProject():'';
     if(!bn) return;
     var ix=selIdxs();
@@ -899,22 +885,19 @@
     var i=ix[0],a=((pres.slides[cur]||{}).annots||[])[i];
     var r=picRowOf(bn,a);
     if(!r) return;
-    var name=picNameIn(bn,r);
-    menuHead(m,'picture');
+    sec('keep');
     row('Save to folder or photo album','',function(){
       var el=stage.querySelector('.annot-layer .an-item[data-idx="'+i+'"]');
       var rc=el?el.getBoundingClientRect():null;
       picKeepAsk(bn,r,rc?{clientX:rc.left+rc.width/2,
         clientY:rc.top+Math.min(rc.height/2,40)}:null);
-    },'Keep '+name+' in a folder or a photo album of the project','album');
+    },'Keep the picture with the project’s pictures','album');
     var tabs=pnTabsOf(bn,pnKeyOf(r)).filter(function(t){return t.text.trim();});
     if(!tabs.length) return;
     var has=capOfFig(pres.slides[cur],a)>=0;
     tabs.forEach(function(t){
       row('Caption from the notes: '+t.name,'',
         function(){pnCaption(i,t.text);},
-        has?('The caption takes the words of “'+t.name+'”, keeping its number')
-          :('A caption under the picture with the words of “'+t.name+'”'),
-        'caption');
+        has?'Change the caption to these words':null,'caption');
     });
   }

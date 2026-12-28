@@ -210,7 +210,7 @@ def _collection(pg, showing=True):
         pg.evaluate("SemCollect.showing(document.querySelector"
                     "('#ab-collect'))")
         pg.wait_for_timeout(300)
-        _click(pg, "^New collection")
+        _click(pg, "[Nn]ew collection\u2026$")
         pg.wait_for_timeout(300)
         pg.click("#ask-ok")
     else:
@@ -1240,7 +1240,7 @@ def test_arrange_while_a_box_is_held_lets_it_go(app):
     assert box["w"] == w0["w"] == 464 and "h" not in box
     assert _true_overlaps(pg) == 0
     # ...and the toast said what became of the box held
-    assert "the box you were moving went back first" in toast
+    assert "The box you were moving went back first" in toast
     # ---- and the zoom while a box is held: let go, and said
     _at_100(pg)
     pg.wait_for_timeout(400)
@@ -1251,7 +1251,7 @@ def test_arrange_while_a_box_is_held_lets_it_go(app):
     pg.mouse.move(p[0] + 60, p[1] + 60, steps=4)
     pg.evaluate("s=>[...document.querySelectorAll(s+' button')].find(x=>x"
                 ".textContent.trim()==='Out').click()", _COL)
-    assert "The box you were moving went back." in pg.evaluate(
+    assert "The box you were moving went back" in pg.evaluate(
         "document.getElementById('doc-toast').textContent")
     pg.mouse.up()
     pg.wait_for_timeout(500)
@@ -1807,7 +1807,7 @@ def _bar(pg, i, word):
 
 
 def test_a_box_grown_while_its_linked_cards_are_hidden_is_measured(app):
-    """verify5: with Code Hidden, Its code linked eight code cells under a
+    """With Code Hidden, a box's Code button linked eight code cells under a
     box -- the Filters hid them, so the box's last linked card was gone,
     and the box counted as off screen for good: it grew from 399 to
     1,597px, believed 399, over 3 boxes. And a note under a box, then
@@ -1832,7 +1832,7 @@ def test_a_box_grown_while_its_linked_cards_are_hidden_is_measured(app):
              ".scrollTop=Math.max(0,it.box.y*cv.z-110)", i)
         pg.wait_for_timeout(300)
         h0 = _true(pg)[i]["h"]
-        if not _bar(pg, i, "Its code"):
+        if not _bar(pg, i, "Code"):
             continue
         pg.wait_for_timeout(300)
         if "linked under" in pg.evaluate(

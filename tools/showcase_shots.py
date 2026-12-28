@@ -468,10 +468,9 @@ def shot_editor(t: Tab, url: str, only: set[str]) -> None:
                    y=(y0 + y1) / 2, button="left", clickCount=1)
         time.sleep(0.5)
         tab(t, "style")
-        for js in ("document.querySelectorAll('.qk-sw[data-c=\"@lift\"]')[1]",
-                   "document.querySelectorAll('.qk-sw[data-c=\"@calm\"]')[1]",
-                   "document.querySelectorAll('.qk-sw[data-c=\"@accent\"]')[1]"):
-            t.js(js + ".click(); 1")
+        for c in ("@lift", "@calm", "@accent"):
+            t.js(f"document.querySelector('#fmt-bgquick [data-c=\"{c}\"]')"
+                 ".click(); 1")
             time.sleep(0.5)
         tab(t, "object")
         t.click("#fmt-hist")
@@ -541,7 +540,9 @@ def shot_poster(t: Tab, url: str) -> None:
     open_page(t, url)
     open_deck(t, POSTER)
     tab(t, "view")
-    t.click("#vw-versions")
+    if t.js("document.getElementById('vw-versions')"
+            ".getAttribute('aria-pressed')!=='true'"):
+        t.click("#vw-versions")
     time.sleep(1.2)
     t.shot("poster-versions", [0, 0, W, H])
 

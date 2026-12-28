@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import pytest
 
+from decks_browser_helpers import menu_row
 from test_captions_style_and_match_in_a_browser import browser  # noqa: F401
 from test_linked_pictures_and_the_link_pop_up_in_a_browser import (  # noqa: F401
     SQUARE,
@@ -442,7 +443,7 @@ def test_the_object_tab_has_the_same_rows_under_link(open_deck):
     pg.wait_for_timeout(250)
     pg.evaluate("document.getElementById('fmt-cmp-link-caret').click()")
     pg.wait_for_timeout(300)
-    _press(pg, "Entire slide")
+    _press(pg, "Show every link line")
     assert pg.evaluate(LINES) == 3
 
 
@@ -520,9 +521,5 @@ def test_a_right_click_on_the_page_shows_all_links(open_deck):
                      "return [r.x+r.width*.3,r.y+r.height*.85]})()")
     pg.mouse.click(*xy, button="right")
     pg.wait_for_timeout(300)
-    assert pg.evaluate("[...document.querySelectorAll('.vw-opt')]"
-                       ".some(b=>b.textContent.trim()==='Show all links')")
-    pg.evaluate("[...document.querySelectorAll('.vw-opt')]"
-                ".find(b=>b.textContent.trim()==='Show all links').click()")
-    pg.wait_for_timeout(300)
+    menu_row(pg, "Every link on the slide")
     assert pg.evaluate(LINES) == 3

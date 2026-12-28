@@ -169,15 +169,12 @@ def _uncovered(pg):
       const sh=document.getElementById('deck-sheets');
       const bottom=(sh&&!sh.hidden&&sh.offsetParent)
         ?sh.getBoundingClientRect().top:innerHeight;
-      const bad=[],ft=document.getElementById('filespane-tab');
-      const left=ft&&ft.offsetWidth
-        ?Math.ceil(ft.getBoundingClientRect().right):0;
+      const bad=[];
       for(let y=Math.ceil(rb.bottom)+2;y<bottom-2;y+=9)
-        for(let x=left+2;x<innerWidth-4;x+=3){
+        for(let x=2;x<innerWidth-4;x+=3){
           const e=document.elementFromPoint(x,y);
           if(!e||ov.contains(e)) continue;
-          if(e.closest('#deck-folder-foot,#filespane,.filespane,'
-            +'#deck-sheets,.deck-toast,.doc-toast')) continue;
+          if(e.closest('#deck-sheets,.deck-toast,.doc-toast')) continue;
           bad.push([x,y,(e.id||e.className||e.tagName)+'']);
         }
       return bad.slice(0,12);}""")
@@ -238,19 +235,21 @@ def test_a_logbook_on_auto_wears_the_app_theme_and_prints_white(page):
       const s=r.querySelector('.slide');
       const v=getComputedStyle(s).backgroundColor;r.remove();return v;}""")
     assert printed == "rgb(255, 255, 255)", printed
-    # Background's door says so
-    title = pg.evaluate("document.getElementById('bg-colour-btn').title")
-    assert "Auto (the app" in title, title
     # a logbook's Apply to starts on All pages, and says pages
     click(pg, '#rbn-tabs .rbn-tab[data-tab="design"]')
     sc = pg.evaluate("""()=>[...document.querySelectorAll('#bg-scope .bg-sc')]
       .map(b=>[b.textContent.trim(),b.getAttribute('aria-pressed')])""")
     assert sc == [["This page", "false"], ["All pages", "true"],
-                  ["Pages", "false"]], sc
+                  ["Some pages", "false"]], sc
+    # the menu's Auto is on, and says what it follows
     click(pg, '#bg-colour-btn')
     _shot(pg, "logbook-design-page-colour")
+    auto = pg.evaluate("""()=>{const b=document.querySelector(
+      '#bg-colour-menu .bg-auto-row');
+      return [b.innerText.trim(),b.getAttribute('aria-pressed')];}""")
+    assert auto == ["Auto, the app\u2019s theme on screen, white when printed",
+                    "true"], auto
     pg.keyboard.press("Escape")
-    assert "Auto (the app\u2019s theme)" in title, title
 
 
 def test_page_colour_is_the_colour_menu_with_a_range(page):
@@ -281,7 +280,7 @@ def test_page_colour_is_the_colour_menu_with_a_range(page):
       picker:!!m.querySelector('#color-pop.cp-inline'),
       eye:!!m.querySelector('#cp-eye,.cp-eye,[id*="eye"]')};}""")
     _shot(pg, "page-colour-menu")
-    assert menu["head"] == "Page colour \u2014 slides 2-3", menu
+    assert menu["head"] == "Page colour, slides 2-3", menu
     assert menu["auto"] and menu["deck"] >= 3 and menu["std"] == 1, menu
     assert menu["picker"], menu
     click(pg, '#bg-colour-menu .sw[title="Red"]')

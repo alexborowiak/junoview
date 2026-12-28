@@ -142,11 +142,12 @@ def test_the_crop_menu_fits_its_panel(open_deck):
     pg.wait_for_timeout(300)
     _menu(pg, "fmt-crop-caret")
     assert pg.evaluate(OUTSIDE, "fmt-crop-menu") == []
-    # and the numbers can be read: one decimal, in a field that holds them
+    # and the numbers can be read, one decimal too
     vals = pg.evaluate("""()=>[...document.querySelectorAll(
-      '#fmt-crop-menu .ci-field input')].map(i=>[i.value,i.clientWidth])""")
-    assert [v for v, _ in vals] == ["10", "25", "40", "25"], vals
-    assert all(w >= 55 for _, w in vals), vals
+      '#fmt-crop-menu .ci-field input')].map(i=>{const was=i.value;
+        i.value='33.3';const ok=i.scrollWidth<=i.clientWidth;i.value=was;
+        return [was,ok];})""")
+    assert vals == [["10", True], ["25", True], ["40", True], ["25", True]]
 
 
 def test_the_crop_is_removed_from_the_menu(open_deck):

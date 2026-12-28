@@ -516,12 +516,9 @@ def test_the_rows_follow_opacity_in_order():
                  "return pagePt(pageOf(pres.slides[cur]))/SW_REF_H;"):
         assert line in build, line
     # the words, exactly (Appendix A)
-    for tip in ("How soft the shadow\\u2019s edge is, in points on this "
-                "page: 0 is '\n        +'a hard edge",
-                "How far the shadow falls from the object, in points on "
-                "this page",
-                "The direction the shadow falls: 0\\u00b0 to the right, "
-                "90\\u00b0 '\n        +'straight down"):
+    for tip in ("tip:'How soft the shadow’s edge is',",
+                "How far the shadow falls from the object",
+                "tip:'Which way the shadow falls',"):
         assert tip in build, tip
 
 
@@ -529,13 +526,13 @@ def test_the_door_and_the_help_say_what_is_inside():
     html = assets.load("html/deck.html")
     i = html.index('id="fmt-shd"')
     door = html[i:html.index("</button>", i)]
-    assert re.sub(r"\s+", " ", door).count(
-        "A shadow under what is selected: none, soft, hard or lifted, and "
-        "the shadow&rsquo;s colour, opacity, blur, distance and angle") == 1
+    # (the button's own word is all it needs)
+    assert "Shadow" in door and "title=" not in door
     help_ = assets.load("html/help.html")
     item = help_[help_.index("<li><b>Shadow.</b>"):]
-    item = re.sub(r"\s+", " ", item[:item.index("</li>")])
-    assert "<b>Shadow options</b> set the shadow's colour" in item
+    item = re.sub(r"\s+", " ", item[:item.index("</li>")]).replace(
+        "&rsquo;", "'")
+    assert "Under those are the shadow's colour" in item
     assert "blur and distance are in points on this page" in item
     assert "picking soft, hard or lifted keeps the shadow's colour" in item
     assert "colour and angle included" in item

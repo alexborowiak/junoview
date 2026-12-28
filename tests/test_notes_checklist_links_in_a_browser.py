@@ -161,7 +161,7 @@ def test_ctrl_z_takes_back_an_embed(pg):
     pg.keyboard.type("See ![[Mooring")
     time.sleep(.5)
     assert pg.evaluate("document.querySelector('.jn-ac-h').textContent"
-                       ).startswith("Show a note in this one")
+                       ).startswith("Show a note in this note")
     pg.keyboard.press("Enter")
     time.sleep(.5)
     assert pg.evaluate(BODY).endswith("See [embed k11]")

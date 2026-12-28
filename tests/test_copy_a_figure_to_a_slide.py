@@ -148,8 +148,8 @@ def test_the_newest_copy_wins_in_every_door():
     assert "cellClip=c;clipBuf=[];clipGrpMeta={};" in lift_fn(js,
                                                               "cellCopied")
     # the right-click menu, Home > Paste and the keydown fallback
-    assert ("        row('Paste '+cw,'Ctrl+V',function(){\n"
-            "          if(!pasteCellClip(cellClip)) cellNotHere(cellClip,false);},"
+    assert ("      row('Paste '+w,'Ctrl+V',function(){\n"
+            "        if(!pasteCellClip(cellClip)) cellNotHere(cellClip,false);},"
             ) in js
     assert ("    if(which==='paste'&&cellClip){\n"
             "      closeBox(cellClip);\n"
@@ -237,8 +237,8 @@ def test_a_paste_places_fills_or_adds_a_page():
     # every placement keeps its pixels and is one undo step
     assert got["log"].count("embed") == 5
     assert got["log"].count("dirty") == 5
-    assert "Figure pasted from nb — it follows the notebook. Ctrl+Z " \
-        "undoes it" in got["log"]
+    assert "Figure pasted from nb. The figure follows the notebook" \
+        in got["log"]
 
 
 def test_a_saved_copy_or_no_copy_says_how_to_make_it_live():

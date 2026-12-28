@@ -17,9 +17,9 @@ Instead:
 - a decision from memory is checked after the frame (ribbonFitVerify).
 
 These run the shipped functions: the climb against a model row, beside the
-ladder exactly as fitEditRibbon climbed it before, over hundreds of random
-rows: same rungs, same folds, every time, in fewer measurements. The no-wrap
-invariant in a real browser is
+same ladder climbed one step at a time, over hundreds of random rows: same
+rungs, same folds, every time, in fewer measurements. The no-wrap invariant
+in a real browser is
 tests/test_ribbon_never_wraps_in_a_browser.py (opt-in).
 """
 
@@ -104,10 +104,10 @@ function reach(gs,st){
     R+=(g.compact||st.F.indexOf(g)>=0)?Math.min(g.door,g.w[L]+40):g.w[L];});
   return R;
 }
-/* THE LADDER AS fitEditRibbon CLIMBED IT, before 2026-10-09 */
+/* the ladder climbed one step at a time, every state asked for */
 var NEVER=['rbn-fixed','rbn-sources','rbn-stylesys','rbn-paragrp',
   'rbn-nofold','rbn-check','rbn-cancel'];
-function oldClimb(gs,W){
+function plainClimb(gs,W){
   var st={nohint:0,erc:0,nostatus:0,tight:0,F:[]},n=0;
   function over(){n++;return reach(gs,st)>W+1;}
   if(over()) st.nohint=1;
@@ -125,7 +125,7 @@ function oldClimb(gs,W){
     st.F.push(g);
   }
   if(over()){
-    /* (2026-11-27: and Paragraph after them, the very last) */
+    /* and Paragraph after them, the very last */
     var last=gs.filter(function(g){return (g.classList.contains('rbn-nofold')
       ||g.classList.contains('rbn-paragrp'))&&!g.compact&&st.F.indexOf(g)<0;});
     var rank=function(x){return x.classList.contains('rbn-paragrp')?2
@@ -139,6 +139,12 @@ function oldClimb(gs,W){
     var keep=st.F;st.F=st.F.filter(function(x){return x!==g;});
     if(over()) st.F=keep;
   });
+  /* what a fold freed goes back to the spacing, the last rung first */
+  if(st.F.length&&st.tight){
+    st.tight=0;
+    if(over()) st.tight=1;
+    else while(st.erc>0){st.erc--;if(over()){st.erc++;break;}}
+  }
   return {st:st,n:n};
 }
 function sigOf(st){
@@ -158,17 +164,17 @@ def _climb_src():
     ])
 
 
-def test_the_climb_is_the_ladder_it_always_was():
+def test_the_climb_lands_where_the_plain_ladder_does():
     """Over 600 random rows and widths -- monotone rungs, doors, groups that
     never fold, Build order last, flex order on screen -- the climb asked of
-    states lands on exactly the rungs and the folds the old climb did, and
-    asks no more questions than it did (the halving of the spacing rungs)."""
+    states lands on exactly the rungs and the folds the plain ladder does,
+    and asks fewer questions (the halving of the spacing rungs)."""
     code = _MODEL + _climb_src() + r"""
 var out={same:0,diff:[],fewer:0,more:0,asked:0,old:0};
 var r=rnd(7);
 for(var t=0;t<600;t++){
   var gs=makeRow(r),W=300+Math.floor(r()*1600);
-  var ref=oldClimb(gs,W);
+  var ref=plainClimb(gs,W);
   var known={},asked=0,idx=new Map(),order=new Map();
   gs.forEach(function(g){idx.set(g,g.i);order.set(g.i,g.pos);});
   var ctx={stale:false,shown:gs,idx:idx,fam:{order:order},
@@ -187,7 +193,7 @@ console.log(JSON.stringify(out));
     got = _run(code)
     assert got["diff"] == [], got["diff"][:5]
     assert got["same"] == 600
-    # distinct states measured, against the old climb's over() calls
+    # distinct states measured, against the plain ladder's over() calls
     assert got["asked"] < got["old"] * 0.75, got
 
 
@@ -215,7 +221,7 @@ for(var t=0;t<200;t++){
   var b=ctxAt(W);var st=ribbonFitClimb(b);
   var W2=W-1-Math.floor(r()*120);
   var c=ctxAt(W2);var st2=ribbonFitClimb(c);
-  res.push([b.n,sigOf(st2)===sigOf(oldClimb(gs,W2).st),sigOf(st)===sigOf(oldClimb(gs,W).st)]);
+  res.push([b.n,sigOf(st2)===sigOf(plainClimb(gs,W2).st),sigOf(st)===sigOf(plainClimb(gs,W).st)]);
 }
 console.log(JSON.stringify(res));
 """
@@ -319,7 +325,7 @@ console.log(JSON.stringify([
     # name shown for the keyboard) moves nothing
     assert ("  var RBN_FIT_OUT={'rbn-folded':1,'rbn-shelved':1,'rbn-fit':1,"
             "'rbn-odd':1,\n    'has-val':1,'shelf-open':1,'fmt-open':1,"
-            "'rbn-kbd':1,'rbn-grow':1,\n    'rbn-lone':1};") in DECK
+            "'rbn-kbd':1,'rbn-grow':1,\n    'rbn-lone':1,'rbn-one':1};") in DECK
 
 
 def test_a_reader_resize_step_that_changes_nothing_writes_nothing():

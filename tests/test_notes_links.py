@@ -111,7 +111,7 @@ def test_the_doors():
     # nor does a press on the ribbon, whose Font is the note's text's
     board = lift_fn(deck, "jnBoard")
     assert ".jn-keep,'" in board
-    assert "+'#edit-tools,#rbn-tabs,.dc-menu,#color-pop," in board
+    assert "#edit-tools,#rbn-tabs,.dc-menu,#color-pop," in board
     # the note's own: [[ in its words, its Link button, Ctrl+K, More's
     # Copy link
     ed = lift_fn(deck, "jnEditor")
@@ -121,7 +121,8 @@ def test_the_doors():
     links = assets.load("js/deck/59e-notes-links.js")
     assert "var m=/\\[\\[([^\\[\\]\\n]{0,120})$/.exec(t);" in links
     assert "(e.key==='k'||e.key==='K')" in links
-    assert ("if(typeof jnLinkRows==='function') jnLinkRows(m,g,!!o.pgDoor);"
+    assert (("if(typeof jnLinkRows==='function')\n"
+             "      jnLinkRows(m,g,!!o.pgDoor||!o.inEditor);")
             in lift_fn(deck, "jnNoteMenu"))
     assert "'Copy link'" in links
     assert "'jn-link':'link to note" in deck

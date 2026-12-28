@@ -448,7 +448,7 @@ def test_a_group_is_made_from_a_tabs_own_menu():
                  "tabsChange(tabsPlace(now.lay,now.u.keys,k,0,g.id,now.lit));",
                  "tabsChange(tabsLeave(now.lay,now.u.keys,k,now.lit));",
                  "tmEl.setAttribute('role','menu');",
-                 "b.setAttribute('role','menuitem');"):
+                 "b.setAttribute('role',on==null?'menuitem':'menuitemcheckbox');"):
         assert need in menu, need
     # the new group's panel opens on its new label, its name selected
     nw = lift_fn(src, "tgNewWith")
@@ -527,9 +527,9 @@ def test_the_colours_are_one_token_in_both_themes():
 def test_it_can_be_found_by_name():
     js = assets.deck_js()
     assert "'ot-group'" not in js
-    assert "'ot-plus':'open new tab recent notebook presentation" in js
-    # one row for Open, whichever of the two buttons is up
-    assert "add(op&&cmdLive(op)?op:$('#pr-plus'),'Open files',null,null);" in js
+    # opening is File's rows, found by their own words
+    assert "ot-plus" not in js and "pr-plus" not in js
+    assert "'mi-open-nb':'open notebook ipynb" in js
 
 
 def test_along_the_top_a_group_is_drawn_the_way_chrome_draws_one():

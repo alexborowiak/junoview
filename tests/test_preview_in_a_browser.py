@@ -175,7 +175,7 @@ def test_with_nothing_animated_it_is_greyed_and_says_why(open_deck):
     assert pg.evaluate(SAY)[3] is True
     tip = ("(b=>b.title||b.getAttribute('data-tip')||'')"
            "(document.getElementById('anim-preview'))")
-    assert pg.evaluate(tip) == "Nothing on this slide has an animation yet"
+    assert pg.evaluate(tip) == "Nothing on this slide is animated yet"
     # an effect, and it can be pressed
     _go(pg, 0)
     pg.evaluate("document.querySelector('#anim-strip [data-effect=rise]')"

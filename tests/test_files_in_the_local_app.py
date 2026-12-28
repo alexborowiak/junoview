@@ -79,7 +79,7 @@ console.log(JSON.stringify(r));
     assert len(out["once"]) == 1 and "not running" in out["once"][0]
     assert out["waits"] == [15000] and out["again"] == 1
     assert out["asked"] == \
-        "Not saved. x.json cannot be written: No space."
+        "Not saved. x.json cannot be written: No space"
     assert out["why"] == ""
     # nothing this page sends will be taken: it does not go on asking
     assert "started again" in out["restarted"][0]
@@ -243,8 +243,7 @@ def test_a_projects_change_and_its_undo_are_owed_to_the_file():
         "function savedByName(n){return savedDeck(projectPres,n);}",
         "function loadDraft(n){return JSON.parse(draftGet(n));}",
         "function closedDeckEdit(n,fn){return fn(savedByName(n));}",
-        "function binderNorm(d){return {members:d.members.slice(),at:'',"
-        "play:'one'};}",
+        "function binderNorm(d){return {members:d.members.slice(),at:''};}",
         "function deckMeta(n){return {home:n==='B'?'file':'project'};}",
         "function fileOwe(n){owed.push('file '+n);}",
         "function cpsColKept(n){owed.push(n+' '+DRAFTS[n]);}",
@@ -257,7 +256,7 @@ folderOweDeck('Proj');folderOweDeck('B');folderOweDeck('Talk');
 console.log(JSON.stringify(owed));
 """]))
     rec = ('Proj {"name":"Proj","kind":"binder","members":[{"deck":"x"}],'
-           '"at":"","play":"one"}')
+           '"at":""}')
     assert out == [rec, rec, "file B"]
 
 

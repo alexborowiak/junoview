@@ -408,9 +408,10 @@
           setTimeout(function(){URL.revokeObjectURL(bb.href);},2000);},400);
       }
     }
-    toast('Saved the .tex file'+(bibOut?' and references.bib beside it':'')
-      +(figs?'. It names '+figs+(figs===1
-      ?' picture':' pictures')+' to save beside it':'')
-      +(bib&&!bibOut?'. Its sources: References, Export .bib, as references.bib':''),
+    toast('Saved the .tex file'+(bibOut?' and references.bib':'')
+      +(figs?'. Save the '+(figs===1?'picture':figs+' pictures')
+        +' beside the file':'')
+      +(bib&&!bibOut?'. For the sources, use References › Export .bib and '
+        +'call the file references.bib':''),
       (figs||bib)?9000:undefined);
   }

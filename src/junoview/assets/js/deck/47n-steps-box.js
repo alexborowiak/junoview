@@ -12,20 +12,15 @@
   /* what a kind is told: what this is and what it does, with no steps yet,
      and what to do at a step that is no different from the one before it */
   var CHS_TELL={
-    chart:['Turn into another chart','On a click: other numbers, another '
-      +'type, other colours. Bars grow, change places and turn into lines '
-      +'and slices.','Change its look: its type, its numbers or its '
-      +'colours.'],
-    equation:['Turn into the next line','On a click: what both lines have '
-      +'goes from its old place to its new one. Press Enter in a line to '
-      +'write the next.','Change its line above.'],
-    shape:['Turn into another shape','On a click: another outline, another '
-      +'place, size or colour.','Change it on the slide: its shape, its '
-      +'place, its size or its colour.'],
-    'text box':['Turn into other words','On a click. Words that are in both '
-      +'go from their old place to their new one. It can go somewhere else '
-      +'too.','Change it on the slide: its words, its place, its size or '
-      +'its colour.']};
+    chart:['Turn into another chart','On a click, the chart changes its '
+      +'numbers, type or colours.','Change the chart’s type, numbers or colours.'],
+    equation:['Turn into the next line','On a click, this line turns into '
+      +'the next. Press Enter in a line to write another.','Change the line above.'],
+    shape:['Turn into another shape','On a click, the shape changes its '
+      +'outline, place, size or colour.','On the slide, change the shape’s '
+        +'outline, place, size or colour.'],
+    'text box':['Turn into other words','On a click, the words change. The '
+      +'box can move too.','On the slide, change the words, place, size or colour.']};
   function chsBox(host,a){
     var u=host._u,key=a.oid+'|'+chsNoun(a);
     if(!u||u.key!==key){
@@ -50,16 +45,15 @@
     /* what it is called, and another in its place */
     var top=put('div','fpn-top');
     u.name=top.appendChild(mmdEl('span','fpn-name'));
-    u.change=top.appendChild(chsKey(scrBtn('swap','Change\u2026','Pick '
-      +'another way for it to change',function(){chsPick(u);}),'chs-pick2'));
+    u.change=top.appendChild(chsKey(scrBtn('swap','Change\u2026',
+      'Pick another way to change',function(){chsPick(u);}),'chs-pick2'));
     u.what=put('p','scr-note');
     /* nothing yet: two ways to begin */
     u.begin=put('div','scr-acts');
-    u.begin.appendChild(chsKey(scrBtn('play','Pick a way\u2026','See what '
-      +'it could turn into, each playing on this '+chsNoun(a),
+    u.begin.appendChild(chsKey(scrBtn('play','Pick a way\u2026','See the ways to change',
       function(){chsPick(u);}),'chs-pick'));
-    if(!u.eq) u.begin.appendChild(chsKey(scrBtn('plus','Add a step','What '
-      +'it turns into on the next click, made by hand',function(){
+    if(!u.eq) u.begin.appendChild(chsKey(scrBtn('plus','Add a step',
+      'Add a change on the next click',function(){
         chsAdd(u.a,chsOf(u.a).length);}),'chs-add1'));
     var pl=u.playRow=put('div','fpn-play');
     u.play=pl.appendChild(chsKey(scrBtn('play','Play','',function(){
@@ -69,27 +63,25 @@
     u.long=pl.appendChild(mmdEl('span','chs-long'));
     u.stale=put('div','chs-stale');
     u.staleSays=u.stale.appendChild(mmdEl('p','scr-note'));
-    u.stale.appendChild(chsKey(scrBtn('redo','Make them anew','Run the '
-      +'code again on what is there now',function(){chsRunNow(u);}),
+    u.stale.appendChild(chsKey(scrBtn('redo','Make the steps again','Run the code again',function(){chsRunNow(u);}),
       'chs-anew'));
     u.bad=put('p','fpn-bad');
     u.bad.setAttribute('role','status');
-    u.knobsH=put('div','cdm-h','Change it');
+    u.knobsH=put('div','cdm-h','Settings');
     u.knobs=put('div','kn-rows');
     u.knobSet=function(name,v,done){chsKnob(u,name,v,done);};
-    u.byHand=put('p','scr-note','They have been changed by hand since the '
-      +'code made them. A slider, or Run, makes them all anew.');
+    u.byHand=put('p','scr-note','Changed by hand. A slider or Run makes the steps again.');
     u.listH=put('div','cdm-h','Steps');
     u.list=put('div',u.eq?'stp-lines':'chs-cards');
     u.list.setAttribute('role','group');
     u.list.setAttribute('aria-label','Steps');
     chsOneMake(put('div','chs-one'),u,a);
     u.acts=put('div','scr-acts');
-    u.toCode=u.acts.appendChild(chsKey(scrBtn('code','Write them as code',
-      'These steps as JavaScript or Python, to change and to add to',
+    u.toCode=u.acts.appendChild(chsKey(scrBtn('code','Write as code',
+      'See these steps as JavaScript or Python',
       function(){chcSpellOut(u);}),'chs-code'));
-    u.off=u.acts.appendChild(chsKey(scrBtn('trash','Take the steps off',
-      'The '+chsNoun(a)+' stays, as it is by itself',function(){
+    u.off=u.acts.appendChild(chsKey(scrBtn('trash','Remove the steps',
+      'The '+chsNoun(a)+' stays',function(){
         chsAllOff(u.a);}),'chs-off'));
     u.fold=chsKey(put('button','fpn-fold'),'chs-fold');
     u.fold.innerHTML='<span class="fpn-chev" aria-hidden="true"></span>'
@@ -121,8 +113,8 @@
     var had=u.eq&&gen&&(chsOf(a)[0]||{}).first&&chsOf(a)[0].size;
     u.what.textContent=!n&&!gen?CHS_TELL[chsNoun(a)][1]
       :(g&&g[2]?g[4]+'.':'')+(had&&had<(stpBare(a).size||2.6)
-        ?' It is smaller, for its longest line to fit the box. A wider box '
-          +'has it larger.':'');
+        ?' The text is smaller, so that the longest line fits. A wider box '
+          +'makes it larger.':'');
     u.what.hidden=!u.what.textContent;
     u.begin.hidden=n>0||!!gen;
     u.change.hidden=!n&&!gen;
@@ -132,8 +124,7 @@
     if(u.playing!==on){
       u.playing=on;
       u.play.innerHTML=bic(on?'stop':'play')+' '+(on?'Stop':'Play');
-      u.play.title=on?'Stop here':'Play the steps one after another, here on '
-        +'the slide';
+      u.play.title=on?'Stop':'Play the steps';
     }
     var secs=chsGroups(a).reduce(function(t,q){return t+chsLong(a,q);},0);
     u.long.textContent=clicks?chsCount(a)+', '+(+secs.toFixed(1))+' second'
@@ -204,7 +195,7 @@
       u.addCard=chsKey(mmdEl('button','chs-card chs-more'),'chs-add');
       u.addCard.innerHTML='<span class="pic">'+bic('plus')+'</span>'
         +'<span class="chs-cap">Add a step</span>';
-      u.addCard.title='Another step, after the last one';
+      u.addCard.title='Add a step at the end';
       u.addCard.addEventListener('click',function(){
         chsAdd(u.a,chsOf(u.a).length);});
     }
@@ -274,48 +265,46 @@
     u.run=box.appendChild(mmdEl('div','kn-rows'));
     var acts=u.oneActs=box.appendChild(mmdEl('div','scr-acts chs-acts'));
     function act(b,key){return acts.appendChild(chsKey(b,key));}
-    u.up=act(scrBtn('prev','Earlier','Change places with the step before',
+    u.up=act(scrBtn('prev','Earlier','',
       function(){chsSwap(u.a,chsCur(u.a),chsCur(u.a)-1);}),'chs-up');
-    u.dn=act(scrBtn('next','Later','Change places with the step after',
+    u.dn=act(scrBtn('next','Later','',
       function(){chsSwap(u.a,chsCur(u.a),chsCur(u.a)+1);}),'chs-dn');
-    act(scrBtn('copy','Duplicate','Another like it, after it',
+    act(scrBtn('copy','Duplicate','',
       function(){chsAgain(u.a);}),'chs-dup');
-    u.del=act(scrBtn('trash','Delete','Take this step out',
+    u.del=act(scrBtn('trash','Delete','',
       function(){chsTakeOut(u.a,chsCur(u.a));}),'chs-del');
     var how=u.how=box.appendChild(mmdEl('div','kn-rows'));
     u.start=fpnPick(how,'Starts',[['click','On click'],
       ['after','After previous']],function(v){
         chsCome(u.a,v==='after'?chsCur(u.a)>chsFirst(u.a)+1?0:1:null);});
     chsKey(how.lastElementChild.querySelector('select'),'chs-start');
-    u.wait=knobRow(how,{name:'wait',kind:'number',label:'Seconds after it',
+    u.wait=knobRow(how,{name:'wait',kind:'number',label:'Seconds to wait',
       lo:0,hi:10,step:0.1,value:0},function(v,done){
         if(done!==false) chsCome(u.a,v);});
     u.waitRow=how.lastElementChild;
     u.dur=knobRow(how,{name:'dur',kind:'number',label:'Seconds',lo:0.1,
       hi:10,step:0.1,value:1},function(v,done){
         if(done!==false) chsTakes(u.a,v);});
-    u.like=chsKey(scrBtn('copy','All steps like this','Every step starts '
-      +'this way and takes this many seconds',function(){chsAlike(u.a);}),
+    u.like=chsKey(scrBtn('copy','All steps like this','Give every step this start and duration',function(){chsAlike(u.a);}),
       'chs-all');
     var more=u.more=box.appendChild(mmdEl('div','scr-acts'));
     more.appendChild(u.like);
-    if(a.k==='chart') more.appendChild(chsKey(scrBtn('style','Change its '
-      +'look','The type, numbers, title, axes and colours it has in this '
-      +'step',function(){showChartPane(true,'look');}),'chs-look'));
+    if(a.k==='chart') more.appendChild(chsKey(scrBtn('style',
+      'Change the look','Change the chart’s type, numbers and colours',function(){showChartPane(true,'look');}),'chs-look'));
     if(isMaths(a)) more.appendChild(chsKey(scrBtn('maths','Equation editor',
-      'Its symbols, fractions and brackets, for this step',function(){
+      'Change the equation in this step',function(){
         chsBoxFlush(u.host);
         window.SemDeckEquation(chsIdx(u.a));}),'stp-eq'));
     if(isShp(a)){
       var b=more.appendChild(chsKey(scrBtn('shapes','Another shape\u2026',
-        'Every shape there is, for this step',function(){
+        'Choose the shape in this step',function(){
           var m=mmdEl('div','sh-menu shape-menu');m.id='stp-shapes';
           shpGalleryFill(m,b);
           overlayMount(b,m);}),'stp-shape'));
       b.setAttribute('aria-haspopup','menu');
     }
     u.here=more.appendChild(chsKey(scrBtn('locate','Same place in every step',
-      'Give every step the place and size of the one on the slide',
+      'Give every step this place and size',
       function(){stpGather(u.a);}),'stp-here'));
     u.hint=box.appendChild(mmdEl('p','scr-note'));
   }
@@ -351,8 +340,8 @@
     var eq=u.more.querySelector('[data-ck="stp-eq"]'),
       sh=u.more.querySelector('[data-ck="stp-shape"]'),
       look=u.more.querySelector('[data-ck="chs-look"]');
-    if(look) look.innerHTML=bic('style')+(k<f?' Change them'
-      :' Change its look');
+    if(look) look.innerHTML=bic('style')+(k<f?' Change the numbers'
+      :' Change the look');
     if(eq) eq.hidden=k<f;
     if(sh) sh.hidden=k<f;
     u.here.hidden=a.k==='chart'||!stpPlaces(a);
@@ -360,16 +349,16 @@
     var same=k>f&&!Object.keys(chsDiff(chsAt(a,k-1),chsAt(a,k))).length,
       by2='step '+chsNo(a,k)+(k<n?' and those after it':'');
     u.hint.textContent=k<f?chsBaseSays(a)
-      :same?'It still looks like step '+chsNo(a,k-1)+'. '
+      :same?'Still the same as step '+chsNo(a,k-1)+'. '
         +CHS_TELL[chsNoun(a)][2]
       :a.k==='chart'?'':'What you change on the slide is '+by2+'.';
     u.hint.hidden=!u.hint.textContent;
   }
   /* of the object by itself, where it arrives as something else */
   function chsBaseSays(a){
-    return a.k==='chart'?'What its code starts from, and the show does not '
-        +'have. Change them, and make the steps anew.'
-      :'What its code starts from. The show begins at step 1.';}
+    return a.k==='chart'?'The numbers the code starts from. Change the numbers, then '
+      +'make the steps again.'
+      :'Where the code starts from. The show begins at step 1.';}
   /* In the Look tab of a chart with steps: which of them it is that is
      changed there, and a way to the others */
   function chsBar(host,a){
@@ -432,11 +421,10 @@
       b.addEventListener('click',function(e){e.stopPropagation();fn();});
     }
     if(n){
-      act('Play it here','Plays its steps on the slide',function(){
+      act('Play here','Play the steps on the slide',function(){
         chsPlayAll(a);});
-      act('Change them','A picture of each step, their sliders and their '
-        +'code',function(){chsPane(a,true);});
-      act('Take them off','The '+chsNoun(a)+' stays, as it is by itself',
+      act('Change the steps','',function(){chsPane(a,true);});
+      act('Remove the steps','The '+chsNoun(a)+' stays',
         function(){chsAllOff(a);animCfgSync();});
     } else act('Pick a way\u2026',CHS_TELL[chsNoun(a)][1],function(){
       chsPane(a,true);wpkOpen(pres.slides[cur],a);});
@@ -446,7 +434,7 @@
   function chsAllOff(a){
     chcStop();
     chsEdit(a,0,function(){delete a.states;delete a.gen;});
-    toast('Its steps are off. Undo brings them back.');
+    toast('Steps removed');
   }
 
   /* ---- A slider of its code ----
@@ -485,20 +473,18 @@
     var bar=mmdEl('div','scr-acts');
     cdmLangs(bar,function(l){flush();chcLang(u.a,l);});
     bar.appendChild(mmdEl('span','deck-spring'));
-    u.reset=scrBtn('reset','Put its code back','The code it came with, in '
-      +'place of what is here',function(){
+    u.reset=scrBtn('reset','Put the code back','Go back to the original code',function(){
         flush();
         var now=chcFind(w),g=wayOf(now);
         chcTake(w,wayCode(g,lang,K.give(deep(stpBare(now)))),lang,g[0]);});
     bar.appendChild(u.reset);
-    var run=scrBtn('play','Run','Run the code and play what the '+K.one
-      +' turns into (Shift+Enter while typing in it)',function(){
+    var run=scrBtn('play','Run','Run the code (Shift+Enter)',function(){
       if(chcBusy(w)) chcStop(); else chsRunNow(u);});
     run.classList.add('scr-run');
     bar.appendChild(run);
     u.codeBox.appendChild(bar);
     var ed=scrTextarea({value:a.gen.src,lang:lang,
-      label:'What it turns into, '+(py?'Python':'JavaScript')+' code',
+      label:'The steps, '+(py?'Python':'JavaScript')+' code',
       hint:K.hint[py?1:0],
       keep:function(v){
         var now=chcFind(w);

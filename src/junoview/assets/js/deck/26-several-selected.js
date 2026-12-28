@@ -9,9 +9,10 @@
      has one, as one undo step. Every press goes through the ribbon's own
      functions, so the two never differ.
 
-     A control row is a name in a column of one width, then controls that
-     fill the rest of the row. A press on one leaves the menu open for the
-     next; the plain rows, Merge and Order close it, as in any menu. */
+     A control row is a name in a column of one width, then its controls,
+     each as wide as what is in it. A press on one leaves the menu open for
+     the next, and so do the rows that line things up and size them; every
+     other row closes it, as in any menu. */
   var SEV_NAMES={text:['text box','text boxes'],equation:['equation',
     'equations'],shape:['shape','shapes'],icon:['icon','icons'],
     line:['line','lines'],arrow:['arrow','arrows'],
@@ -86,30 +87,69 @@
     if(sevSig()!==m._sel){sevMenu=null;m.remove();return;}
     m._sync.forEach(function(f){f();});
   }
-  /* the rows, into the menu `m`. `r` holds the menu's own row makers; the
-     search's copy of the menu (`dry`) has the plain rows alone, since every
-     control here is on the ribbon under the same name. */
-  function sevTop(m,r,dry){
-    var list=sevOf(function(){return true;});
+  /* what several things share: the controls into the menu itself, the rows
+     into its sections (25b). The search's copy of the menu (`dry`) has the
+     rows alone, since every control is on the ribbon under the same name. */
+  function sevTop(c){
+    var m=c.m,list=sevOf(function(){return true;});
     var inl=isLogbook()&&list.some(function(a){return a.wrap==='inline';});
     menuHead(m,sevSay(list)).setAttribute('data-sel','');
     m._sel=sevSig();m._sync=[];
+    if(!c.dry) sevControls(m);
     /* (a picture in line with a logbook's words is placed by them) */
-    if(!inl) r.group();
-    var units=arrangeRectCount();
-    if(!inl&&units>1){
-      [['o:row','Arrange in a row',arrangeRow,
-        'Side by side, evenly spaced'],
-       ['o:grid','Arrange in a grid',arrangeGrid,
-        'Rows and columns, evenly spaced']].forEach(function(p){
-        r.row(p[1],'',p[2],p[3])
-          .insertAdjacentHTML('afterbegin',arIc(p[0])+' ');});
+    if(!inl) sevPlaceRows(c);
+    if(shbPicked().length>1){
+      c.sec('merge');
+      Object.keys(SHB_WORDS).forEach(function(op){
+        c.row(SHB_WORDS[op],'',function(){mergeShapes(op);},SHB_TIPS[op],
+          shbIcon(op).outerHTML);});
     }
-    if(dry) return;
+  }
+  /* a row that leaves the menu open */
+  function sevStay(b){b._stay=true;return b;}
+  function sevPlaceRows(c){
+    var units=arrangeRectCount();
+    if(units>1){
+      c.sec('lineup');
+      [['left','Left edges'],['hcenter','Centres'],['right','Right edges'],
+       ['top','Top edges'],['vmiddle','Middles'],['bottom','Bottom edges']]
+        .forEach(function(p){
+          sevStay(c.row(p[1],'',function(){alignDo(p[0]);},null,arIc(p[0])));
+        });
+      if(units>2){
+        c.sec('gaps');
+        [['d:h','Equal gaps left to right'],['d:v','Equal gaps top to bottom']]
+          .forEach(function(p){
+            sevStay(c.row(p[1],'',function(){alignDo(p[0]);},null,
+              arIc(p[0])));});
+      }
+      c.sec('tidy');
+      [['o:row','In a row',arrangeRow],['o:grid','In a grid',arrangeGrid]]
+        .forEach(function(p){
+          sevStay(c.row(p[1],'',function(){p[2]();},null,arIc(p[0])));});
+    } else if(units>0){
+      /* one group, all of it selected, is one thing to line up: with the
+         page */
+      c.sec('place');
+      [['left','Left'],['hcenter','Centre'],['right','Right'],['top','Top'],
+       ['vmiddle','Middle'],['bottom','Bottom']].forEach(function(p){
+        sevStay(c.row(p[1],'',function(){alignDo(p[0]);},
+          ALIGN_ONE[p[0]]+alignTo(),arIc(p[0])));});
+    }
+    if(selRectCount(true)>1){
+      c.sec('same');
+      [['w','Width','As wide as the widest','width'],
+       ['h','Height','As tall as the tallest','rowheight'],
+       ['both','Width and height','As big as the biggest','expand']]
+        .forEach(function(p){
+          sevStay(c.row(p[1],'',function(){sameSize(p[0]);},p[2],p[3]));});
+    }
+  }
+  function sevControls(m){
     var k=sevKit(m),run=k.run,btn=k.btn,tog=k.tog,num=k.num,steps=k.steps,
       colours=k.colours;
     if(sevOf(SEV_FITS.step).length){
-      var t=run('Text',true);
+      var t=run('Text');
       if(sevOf(SEV_FITS.size).length)
         num(t,'Text size, in points',selPts,function(pt){
           sevSet(SEV_FITS.size,function(a){a.size=sizeClamp(ptSize(pt));});});
@@ -122,17 +162,18 @@
         .forEach(function(p){
           var b=btn(t,p[1],p[2],function(){
             var v=on()?0:1;
-            sevSet(SEV_FITS.face,function(a){a[p[0]]=v;});},'cm-'+p[0]);
+            sevSet(SEV_FITS.face,function(a){a[p[0]]=v;});},p[0]==='b'?'cm-bold':'cm-'+p[0]);
           var on=tog(b,SEV_FITS.face,function(a){return !!a[p[0]];});
         });
-      if(sevOf(SEV_FITS.align).length)
-        [['left','Left','alignleft'],['center','Centre','aligncentre'],
-         ['right','Right','alignright']].forEach(function(p){
-          tog(btn(t,bic(p[2])+' '+p[1],'Align the words '
-            +(p[0]==='center'?'in the centre':p[0]),
-            function(){paraApply('a:'+p[0]);}),
-            SEV_FITS.align,function(a){return (a.align||'left')===p[0];});
-        });
+    }
+    if(sevOf(SEV_FITS.align).length){
+      var al=run('Align words');
+      [['left','Left','alignleft'],['center','Centre','aligncentre'],
+       ['right','Right','alignright']].forEach(function(p){
+        tog(btn(al,bic(p[2])+' '+p[1],null,
+          function(){paraApply('a:'+p[0]);}),
+          SEV_FITS.align,function(a){return (a.align||'left')===p[0];});
+      });
     }
     colours('Text colour',SEV_FITS.text,function(c){return textMut(c,'words');},
       function(a){return a.k==='cell'?a.txcol:a.color;},'text');
@@ -158,57 +199,25 @@
     if(sevOf(SEV_FITS.dash).length){
       var d=run('Line style');
       LINE_STYLES.slice(0,3).forEach(function(st){
-        tog(btn(d,st.label,st.label+' line',function(){
+        tog(btn(d,st.label,null,function(){
           sevSet(SEV_FITS.dash,function(a){shpLineSet(a,'style',st.id);});}),
           SEV_FITS.dash,function(a){return lineStyle(a)===st.id;});
       });
     }
-    if(units>0){
-      /* one group, all of it selected, is one thing to line up: with the
-         page */
-      var al=run(units>1?'Line up':'To the '+alignTo(),true);
-      [['left','Left'],['hcenter','Centre'],['right','Right'],['top','Top'],
-       ['vmiddle','Middle'],['bottom','Bottom']].forEach(function(p){
-        if(inl&&!/^(left|hcenter|right)$/.test(p[0])) return;
-        btn(al,arIc(p[0])+' '+p[1],units>1?'Line up the '+ALIGN_SAY[p[0]]
-          :ALIGN_ONE[p[0]]+alignTo(),function(){alignDo(p[0]);});});
-    }
-    if(!inl&&units>2){
-      var gp=run('Equal gaps',true);
-      [['d:h','Left to right'],['d:v','Top to bottom']].forEach(function(p){
-        btn(gp,arIc(p[0])+' '+p[1],'The same gap between each, '
-          +p[1].toLowerCase(),function(){alignDo(p[0]);});});
-    }
-    if(selRectCount(true)>1){
-      var sz=run('Same size',true);
-      [['w','Width','Match widths to the widest'],
-       ['h','Height','Match heights to the tallest'],
-       ['both','Width and height','Match width and height to the biggest']]
-      .forEach(function(p){
-        btn(sz,p[1],p[2],function(){sameSize(p[0]);});});
-    }
-    if(shbPicked().length>1){
-      var mg=run('Merge',true);
-      Object.keys(SHB_WORDS).forEach(function(op){
-        var b=btn(mg,SHB_WORDS[op],SHB_TIPS[op],function(){
-          m.remove();mergeShapes(op);});
-        b.insertBefore(shbIcon(op),b.firstChild);});
-    }
-    if(!inl) r.order(run('Order',true));
     k.done();
   }
   /* Several cells picked in one table: what the keys do to them, and what a
      cell has of its own. The table's own rows come after. */
-  function sevCells(m,row,b){
-    var a=b.a,cs=tblCells(a,b.p);
+  function sevCells(c){
+    var m=c.m,a=c.cells.a,cs=tblCells(a,c.cells.p);
     function it(x){return x===a;}
     function same(at){
       var v=at(a,cs[0][0],cs[0][1]);
       return cs.every(function(q){return at(a,q[0],q[1])===v;})?v:'';
     }
-    function put(key){return function(c){return function(t){
+    function put(key){return function(ref){return function(t){
       cs.forEach(function(q){
-        tableCellSet(t,key,q[0],q[1],c==='none'?'':c);});};};}
+        tableCellSet(t,key,q[0],q[1],ref==='none'?'':ref);});};};}
     menuHead(m,cs.length+' cells').setAttribute('data-sel','');
     m._sel=sevSig();m._sync=[];
     var k=sevKit(m);
@@ -217,39 +226,30 @@
     k.colours('Fill',it,put('fills'),
       function(){return same(tableFillAt);},'cells','none');
     k.done();
-    row('Cut','Ctrl+X',function(){clipBtn('cut');},
-      'The words of these cells','cut');
-    row('Copy','Ctrl+C',function(){clipBtn('copy');},
-      'The words of these cells, for a table or a spreadsheet','copy');
-    row('Clear the words','Del',tblBlockClear,'The cells stay','exit');
-    row('Merge cells','',function(){$('#fmt-tbl-merge').click();},
-      'One cell with the words of all of them','table');
-    var bo=row('Bold','Ctrl+B',tblBlockBold);
-    bo.insertAdjacentHTML('afterbegin','<b class="cm-ic">B</b> ');
-    bo.classList.toggle('on',tblBoldAll(a,cs));
+    c.sec('cells');
+    c.row('Cut','Ctrl+X',function(){clipBtn('cut');},null,'cut');
+    c.row('Copy','Ctrl+C',function(){clipBtn('copy');},
+      'For this table, another table or a spreadsheet','copy');
+    c.row('Clear the words','Del',function(){tblBlockClear();},null,'eraser');
+    c.row('Merge cells','',function(){$('#fmt-tbl-merge').click();},
+      null,'cellmerge');
+    cmOn(c.row('Bold','Ctrl+B',function(){tblBlockBold();},null,
+      '<b class="cm-ic">B</b>'),tblBoldAll(a,cs));
   }
-  /* The makers of the menu's controls, one row of the menu and a named run
-     of controls in it: a run on its own has the whole row, two share it. */
+  /* The makers of the menu's control rows: a name, then what changes it. */
   function sevKit(m){
-    var last=null,left=0;
-    function run(name,whole){
-      if(whole||left<1){
-        last=document.createElement('div');last.className='cm-set';
-        last.style.gridColumn='1/-1';m.appendChild(last);
-        left=whole?0:2;
-      }
-      if(left) left--;
-      var h=document.createElement('span');h.className='cm-run';
+    function run(name){
+      var h=document.createElement('div');h.className='cm-run';
       h.setAttribute('role','group');h.setAttribute('aria-label',name);
       var l=document.createElement('span');l.className='cm-name';
       l.textContent=name;h.appendChild(l);
-      last.appendChild(h);
+      m.appendChild(h);
       return h;
     }
     function btn(h,html,title,fn,cls){
       var b=document.createElement('button');
       b.type='button';b.className='dbtn cm-b'+(cls?' '+cls:'');
-      b.innerHTML=html;b.title=title;
+      b.innerHTML=html;if(title) b.title=title;
       b.addEventListener('click',function(e){e.stopPropagation();fn();});
       h.appendChild(b);
       return b;
@@ -291,8 +291,8 @@
         var b=document.createElement('button'),no=ref==='none';
         b.type='button';b.className='qk-sw'+(no?' trans':'');
         if(!no) b.style.background=tokVal(ref);
-        b.title=name+': '+(no?none:colorLabel(ref));
-        b.setAttribute('aria-label',b.title);
+        b.title=no?none.charAt(0).toUpperCase()+none.slice(1):colorLabel(ref);
+        b.setAttribute('aria-label',name+': '+(no?none:colorLabel(ref)));
         b.addEventListener('mouseenter',function(){pvShow(mut(ref),fits);});
         b.addEventListener('mouseleave',function(){pvEnd(false);});
         b.addEventListener('click',function(e){
@@ -303,13 +303,11 @@
           b.classList.toggle('on',pvSnap==null&&sevOf(fits).every(
             function(a){return (now(a)||'')===ref;}));});
       });
-      btn(h,'More \u25be','Every colour, the picker and the eye dropper',
+      btn(h,'More \u25be','See every colour',
         function(){sevDoor(m,h,fits,mode);},'cm-door');
     }
     return {run:run,btn:btn,tog:tog,num:num,steps:steps,colours:colours,
-      done:function(){
-        if(last) last.classList.add('cm-last');
-        sevMenu=m;}};
+      done:function(){sevMenu=m;}};
   }
   /* The ribbon's colour menu, where the pressed More is. It works on the
      whole selection and reads the primary, so the primary becomes an object

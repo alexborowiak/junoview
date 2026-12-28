@@ -155,7 +155,19 @@
       /* a first visit's worker taking the page is no new build; the one
          after it is, in a tab left open since */
       if(!hadWorker){hadWorker=true;return;}
-      window.__jvNewBuild=true;window.__jvUpdateBar();
+      /* unless the page came ahead of its worker and is that build already.
+         A worker in charge has its own build's files and no other's, but
+         this event comes while it is still clearing the last one's away */
+      var worker=navigator.serviceWorker.controller;
+      function tell(){
+        if(!worker||worker.state!=='activated') return;
+        caches.has('junoview-'+window.__jvBuild).then(function(mine){
+          if(mine) return;
+          window.__jvNewBuild=true;window.__jvUpdateBar();
+        });
+      }
+      if(worker) worker.addEventListener('statechange',tell);
+      tell();
     });
     /* The offline copy, in two halves. The service worker is registered
        once the page has loaded and installs only the app: the page and its

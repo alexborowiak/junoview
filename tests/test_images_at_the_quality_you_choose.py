@@ -160,7 +160,8 @@ def test_the_menu_is_a_keyboard_menu():
     src = _app()
     menu = lift_fn(src, "jvqMenu")
     assert "m.setAttribute('role','menu');" in menu
-    assert "b.setAttribute('role','menuitemradio');" in menu
+    # a choice is a radio; a row that opens a window is not one
+    assert "b.setAttribute('role',r.door?'menuitem':'menuitemradio');" in menu
     assert "b.setAttribute('aria-checked',r.on?'true':'false');" in menu
     assert "btn.setAttribute('aria-expanded','true');" in menu
     assert "if(e.key==='Escape'){" in src

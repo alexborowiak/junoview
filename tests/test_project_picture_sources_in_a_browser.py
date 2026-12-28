@@ -278,10 +278,11 @@ def test_refresh_from_source_reaches_every_use(page):
     pg.wait_for_function("""()=>(document.getElementById('pfp-from')||{})
       .textContent.includes('changed since taken')""", timeout=5000)
     # the tree marks it
+    peek_files(pg)
     assert pg.evaluate("""(id)=>!!document.querySelector(
       '#pjt-list .pjt-row[data-key="f:'+id+'"] .pjt-stale')""", fid)
     click(pg, "#pfp-from .dbtn", 0, "Refresh from source")
-    said = _wait_toast(pg, "2 uses refreshed")
+    said = _wait_toast(pg, "Read ice.png again: 2 uses refreshed")
     assert "now 64×32, was 64×64" in said, said
     _show(pg, "d:Climate - Intro")
     assert _uses_src(pg, fid) == [_data(WIDE)]
@@ -338,7 +339,7 @@ def test_replace_refresh_all_and_untie(page):
         window.__asked=1;return 'denied';};}""")
     pg.evaluate("([b])=>__jvPut('src/b.png',b)", [B64["small"]])
     pg.evaluate("SemApp.projSrcRefreshAll()")
-    said = _wait_toast(pg, "Files that need permission to be read")
+    said = _wait_toast(pg, "Press Refresh from source to allow reading")
     assert "a.png" in said
     assert not pg.evaluate("!!window.__asked")     # never asked by itself
     assert pg.evaluate("id=>SemApp.projBlob(id)", fid) == _data(WIDE)
@@ -559,7 +560,7 @@ def test_figures_from_a_notebook_are_kept_and_refreshed(page):
     pg.wait_for_function("!!document.querySelector('#pjt-nbpick .pjt-nbtile')")
     assert pg.evaluate("""(s)=>document.querySelector(s).textContent""",
                        tile.format(refs[2])).endswith(
-        "In the project as " + img_f["path"] + " — Refresh from notebook")
+        "In the project as " + img_f["path"])
 
 
 def test_what_a_project_refuses(page):
@@ -567,7 +568,7 @@ def test_what_a_project_refuses(page):
     pg.evaluate("""()=>SemApp.projUploadMany('',[
       {file:new File(['%PDF-1.4'],'fig.pdf')},{file:new File(['x'],'run.nc')}])""")
     said = _wait_toast(pg, "Not added: fig.pdf, run.nc")
-    assert "a project keeps pictures, .bib and text" in said
+    assert "A project keeps pictures, .bib and text files" in said
     assert not any(f["path"] in ("fig.pdf", "run.nc")
                    for f in pg.evaluate("SemApp.projFiles()"))
     # text of a name the project does not list is text all the same (a
@@ -618,8 +619,8 @@ def test_what_a_project_refuses(page):
                       ("map.png", "a picture")):
         click(pg, "#pjt-list .pjt-row", 0, row, button="right")
         click(pg, "#pjt-replace")
-        said = _wait_toast(pg, "Not replaced: paper.pdf")
-        assert kind in said, said
+        said = _wait_toast(pg, "can only be replaced by")
+        assert said.startswith(f"“{row}”") and kind in said, said
         pg.evaluate("document.getElementById('deck-toast').hidden=true")
     f = [x for x in pg.evaluate("SemApp.projFiles()") if x["id"] == fid][0]
     assert f["text"] == "@misc{two,title={Two}}" and f["from"]["name"] == "refs.bib"
@@ -657,7 +658,7 @@ def test_a_project_on_disk_never_writes_over_a_change_made_there(page):
       for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
       return SemApp.projUploadMany('images',
         [{file:new File([u],'other.png',{type:'image/png'})}]);}""", [B64["small"]])
-    said = _wait_toast(pg, "images/map.png changed on disk; the disk copy was kept",
+    said = _wait_toast(pg, "images/map.png changed on disk. The copy on disk was kept",
                        timeout=12000)
     assert said
     pg.wait_for_function("""async()=>{try{
@@ -941,8 +942,7 @@ def test_every_use_catches_up_and_update_says_what_it_did_not_compare(page):
     # Refresh from source, the source unchanged, still brings the use along
     replace_not_now("src/c.png")
     pg.evaluate("id=>SemApp.projSrcRefresh(id)", fid)
-    _said(pg, "has not changed since Junoview last read the file: 1 use of "
-              "a.png refreshed")
+    _said(pg, "1 use of a.png refreshed")
     assert _uses_src(pg, fid) == [_data(SMALL)]
     # Update with the file's permission lapsed: not compared, and said so
     pg.evaluate("""()=>{const P=FileSystemHandle.prototype;
@@ -1124,11 +1124,11 @@ def test_a_tied_bibs_own_buttons_change_that_file_and_untie_it(page, tmp_path):
     click(pg, "#src-ok")
     pg.wait_for_function("""(id)=>{const f=SemApp.projFiles().find(x=>x.id===id);
       return f&&f.text.includes('byhand1')&&!f.from;}""", arg=hand, timeout=8000)
-    _said(pg, "cite it as [@byhand1] (in the project’s references file)")
+    _said(pg, "Added [@byhand1] to ")
     # the button's own message says the file was untied, as typing does
     # (the untie message alone was replaced at once by "Added — …")
     got = _said(pg, "“hand.bib” no longer updates from hand.bib")
-    assert "cite it as [@byhand1]" in got
+    assert got.startswith("Added [@byhand1] to "), got
     assert got.count("no longer") == 1
     assert not [f["path"] for f in pg.evaluate("SemApp.projFiles()")
                 if f["id"] != hand and "byhand1" in (f.get("text") or "")]
@@ -1204,7 +1204,7 @@ def test_a_look_at_the_folder_never_stamps_over_an_edit_still_owed(page):
     # the next write keeps the disk copy, and reads it in
     pg.evaluate("""()=>SemApp.projUploadMany('',
       [{file:new File(['x'],'later.txt',{type:'text/plain'})}])""")
-    _said(pg, "held.txt changed on disk; the disk copy was kept")
+    _said(pg, "held.txt changed on disk. The copy on disk was kept")
     pg.wait_for_function(f"async()=>(await ({TEXT_AT})('held.junoview/later.txt'))"
                          "==='x'", timeout=10000)
     assert pg.evaluate(TEXT_AT, "held.junoview/held.txt") == "changed outside"

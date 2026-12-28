@@ -52,7 +52,7 @@ def test_a_browser_save_names_the_version_discard_goes_back_to():
             in body)
     # through the history's own restore, so Ctrl+Z brings it back
     assert "histRestoreDeck(then,sp);" in body
-    assert "Ctrl+Z brings the changes back" in body
+    assert "Ctrl+Z brings them back" in body
 
 
 def test_delete_still_asks():

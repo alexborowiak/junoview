@@ -22,7 +22,7 @@ def test_a_slide_row_is_a_slide_not_a_toolbar(out):
     assert "      row.appendChild(ctr);\n      list.appendChild(row);" not in out
     # the menu is where they went
     assert "row('Move it up'" not in out
-    assert "row('Move it down'" not in out
+    assert "row('Move this item down'" not in out
     assert "    row('Duplicate',function(){dupSlide(i);}," in out
     assert ("    row('Clone slide',"
             "function(){cloneSlide(i);},") in out
@@ -97,7 +97,7 @@ def test_the_two_old_clone_doors_are_retired_for_one_side_pane(out):
     assert "      if(a2&&a2.cmp) cmpInstMenu(a2.cmp,fd);" in out
     # the count is on the button, so you know there are any
     assert ("      cf.innerHTML=bic('locate')+' '+(cdf&&cdf.loose\n"
-            "        ?('Linked to ('+(cn-1)+')'):('Its clones ('+cn+')'));"
+            "        ?('Linked to ('+(cn-1)+')'):('Clones ('+cn+')'));"
             ) in out
     assert "    show('#fmt-cmp-addwrap',isNum&&selCount>=1);" in out
     assert "    show('#fmt-cmp-find',false);" in out

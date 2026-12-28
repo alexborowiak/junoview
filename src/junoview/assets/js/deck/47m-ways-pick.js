@@ -190,12 +190,12 @@
     u.kinds.setAttribute('aria-label','Which ways');
     u.list=mmdEl('div','fpk-list');
     var foot=mmdEl('div','aa-foot');
-    u.hand=scrBtn('plus','','Make what it turns into yourself',function(){
+    u.hand=scrBtn('plus','','Change the object by hand',function(){
       var a=chcFind(u.w);
       wpkClose();
       if(a) chsAdd(a,chsOf(a).length);});
-    u.own=scrBtn('code','Write your own','A few lines of JavaScript or '
-      +'Python that say what it turns into',function(){wpkTake('own');});
+    u.own=scrBtn('code','Write your own','Write the steps in JavaScript or '
+      +'Python',function(){wpkTake('own');});
     u.say=mmdEl('span','fpk-foot');
     u.say.setAttribute('role','status');
     var no=mmdEl('button','dbtn','Cancel');
@@ -208,6 +208,7 @@
     [head,u.kinds,u.list,foot].forEach(function(n){box.appendChild(n);});
     d.appendChild(box);
     ($('#dgm-dlg')||deckEl).parentNode.appendChild(d);
+    dlgStill(d);
     d.addEventListener('mousedown',function(e){if(e.target===d) wpkClose();});
     d.addEventListener('keydown',function(e){fpkArrows(e,u);});
     u.io=new IntersectionObserver(function(es){
@@ -230,14 +231,13 @@
     u.hand.hidden=chsOf(a).length>0;
     u.hand.innerHTML=bic('plus')+(K===ICD_EQ?' Write the next line'
       :' Make a step by hand');
-    u.say.textContent=has&&!(g&&g[2])?'The one you pick takes the place of '
-      +'the step'+(has>1?'s':'')+' it has now.'
-      :'Each comes with sliders to change it, and its code.';
+    u.say.textContent=has&&!(g&&g[2])?'Your pick replaces the step'+(has>1?'s':'')+' already there.'
+      :'Each comes with sliders and code.';
     u.box.classList.remove('few');
     u.list.textContent='';u.kinds.textContent='';u.tiles=[];
     u.kinds.hidden=u.find.hidden=true;
     u.list.style.setProperty('--fpk-page',pageBgOf(s)||'');
-    var wait=mmdEl('p','scr-note','Trying them on this '+K.one+'\u2026');
+    var wait=mmdEl('p','scr-note','Drawing the examples on this '+K.one+'\u2026');
     u.list.appendChild(wait);
     u.d.hidden=false;
     u.own.focus({preventScroll:true});

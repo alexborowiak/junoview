@@ -28,9 +28,9 @@ def test_in_the_rail_the_picker_is_a_line_of_its_own_and_wraps():
     assert "flex:1 0 100%;" in slot and "width:100%;" in slot
     pills = _rule(css, ".deck.rbn-side #fmt-parts .cellparts")
     assert "flex-wrap:wrap;" in pills and "width:100%;" in pills
-    # a pill grows to pair up; it never shrinks, which would cut its word
+    # a pill is as wide as its word; it never shrinks, which would cut it
     pill = _rule(css, ".deck.rbn-side #fmt-parts .cellpartbtn")
-    assert "flex:1 0 auto;" in pill
+    assert "flex:0 0 auto;" in pill
 
 
 def test_only_the_rail_is_changed():
@@ -39,7 +39,7 @@ def test_only_the_rail_is_changed():
     i = css.index("The same for a cell frame's part picker (#fmt-parts)")
     block = css[i:css.index("full-screen EDITING", i)]
     sels = re.findall(r"\n(\.[^{]+)\{", block)
-    assert sels and all(s.startswith(".deck.rbn-side ") for s in sels)
+    assert sels and all(s.startswith(".deck.rbn-side") for s in sels)
     # the ribbon's own picker is still one row
     assert "#fmt-parts .cellparts{position:static;display:inline-flex;" \
         in css

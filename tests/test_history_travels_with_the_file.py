@@ -255,7 +255,7 @@ done(out);
     assert "each save writes the versions into the file" in got[0]
     assert "Anyone you send the file to can see the versions" in got[0]
     assert "kept in this browser only. Saved to a file" in got[1]
-    assert "the project file does not carry the versions" in got[2]
+    assert "in this browser only, not in the project’s file" in got[2]
     for t in got:
         # and every branch
         assert t.startswith("The last 20 versions, every checkpoint and the "
@@ -274,12 +274,7 @@ var out=[];
 done(out);
 """)
     assert lines == [
-        "Versions are kept in this browser and written into the file with "
-        "each save.",
-        "Versions are kept in this browser only: File size writes none into "
-        "the file.",
-        "Versions are kept in this browser only. Saved to a file, the "
-        "versions go inside the file.",
-        "Versions are kept in this browser only: the project file does not "
-        "carry the versions."]
-    assert all(len(t.split()) <= 20 for t in lines)
+        "Versions are kept in this browser and in the file.",
+        "Versions are kept in this browser only, not in the file.",
+        "Versions are kept in this browser only.",
+        "Versions are kept in this browser only, not in the project’s file."]

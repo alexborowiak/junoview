@@ -58,7 +58,7 @@ def test_the_rail_is_built_from_the_open_list_not_the_library(out):
     assert "explicitFolders()" not in body
     assert "draggable" not in body
     # the x closes the row; it does not delete the presentation
-    assert "del.title='Close \"'+lbl.textContent+'\" (it stays saved)';" \
+    assert "del.title='Close “'+lbl.textContent+'”';" \
         in body
     assert "closeOpenPresentation(nm);" in body
     assert "deletePresByName" not in body
@@ -90,7 +90,7 @@ def test_the_presenting_drawer_lists_the_other_open_presentations(out):
     assert ("      if(pres&&pres.name&&names.indexOf(pres.name)<0) "
             "names.unshift(pres.name);") in body
     assert "      names.forEach(function(nm){" in body
-    assert "mine?'The presentation you are in':('Switch to “'+nm+'”')," in body
+    assert "mine?'You are in this file':'Switch to “'+nm+'”'," in body
 
 
 def test_the_css_for_doors_and_library_folders(out):

@@ -196,7 +196,7 @@ def test_an_embed_shows_another_note_kept_up_to_date(pg):
     pg.keyboard.type("![[argo")
     time.sleep(.4)
     assert pg.evaluate("document.querySelector('.jn-ac .jn-ac-h')"
-                       ".textContent").startswith("Show a note in this one")
+                       ".textContent").startswith("Show a note in this note")
     pg.keyboard.press("Enter")
     time.sleep(.5)
     box = f"{BODY} .jn-emb[data-jn=k9]"
@@ -235,7 +235,7 @@ def test_open_as_page_from_more_and_an_open_note(pg):
     ribbon_click(pg, "#jn-embed")
     time.sleep(.4)
     assert pg.evaluate("document.querySelector('.jn-ac .jn-ac-h')"
-                       ".textContent").startswith("Show a note in this one")
+                       ".textContent").startswith("Show a note in this note")
     pg.keyboard.press("Escape")
     pg.keyboard.press("Escape")
     time.sleep(.6)

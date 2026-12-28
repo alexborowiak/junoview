@@ -554,9 +554,6 @@ def test_the_question_names_the_open_notebook_and_the_file_chosen():
     # the title names what is open, where -- not the file chosen, which
     # is not open (the review)
     assert q["title"] == "sea_ice.ipynb is open in the tab sea_ice"
-    assert q["what"].startswith("You chose sea_ice (1).ipynb. Replace the "
-                                "open notebook puts sea_ice (1).ipynb in "
-                                "the tab sea_ice")
     # a tab from this computer: Replace first
     assert (q["ok"], q["okIs"], q["alt"], q["altIs"], q["cancel"]) == (
         "Replace the open notebook", "replace", "Open in a new tab", "new",
@@ -567,13 +564,9 @@ def test_the_question_names_the_open_notebook_and_the_file_chosen():
     assert _ask("sea_ice.ipynb", "drop", "sea_ice", "sea_ice.ipynb",
                 "a file on this computer", "file")["what"].startswith(
         "You dropped sea_ice.ipynb.")
-    # the whole sentence, with no "it" standing for the tab
-    assert q["what"] == (
-        "You chose sea_ice (1).ipynb. Replace the open notebook puts "
-        "sea_ice (1).ipynb in the tab sea_ice: the tab keeps its place, "
-        "filters and scroll, and Home › Update in the slide editor "
-        "compares the slides with the new version. Open in a new tab "
-        "leaves the tab sea_ice unchanged.")
+    # the whole of it, with no "it" standing for the tab
+    assert q["what"] == ("You chose sea_ice (1).ipynb. Replacing keeps the "
+                         "tab’s place and filters.")
 
 
 def test_a_link_tab_is_not_replaced_unless_asked_and_says_so():
@@ -583,9 +576,8 @@ def test_a_link_tab_is_not_replaced_unless_asked_and_says_so():
         "Open in a new tab", "new", "Replace the open notebook", "replace")
     assert q["what"] == (
         "You chose sea_ice.ipynb. The tab sea_ice reads sea_ice.ipynb from "
-        "o/r › sea_ice.ipynb. Replace the open notebook puts sea_ice.ipynb "
-        "in the tab sea_ice, and the tab stops reading from the link. Open "
-        "in a new tab leaves the tab sea_ice unchanged.")
+        "o/r › sea_ice.ipynb. Replacing the notebook stops reading from the "
+        "link.")
 
 
 def test_a_sentence_about_the_file_read_names_that_file():
@@ -620,8 +612,8 @@ def test_another_file_of_the_same_name_opens_in_a_new_tab_first():
     q = _ask("sea_ice.ipynb", "pick", "sea_ice", "sea_ice.ipynb",
              "a file on this computer", "another")
     assert (q["ok"], q["okIs"]) == ("Open in a new tab", "new")
-    assert ("from another folder: the tab sea_ice holds a different file "
-            "of the same name") in q["what"]
+    assert ("from another folder. The tab sea_ice holds a different file "
+            "of the same name.") in q["what"]
 
 
 def test_reload_asks_before_a_file_of_another_name_goes_in():
@@ -1366,18 +1358,15 @@ def test_the_review_says_what_its_right_column_is_from_one_map():
                   [["sea_ice", "sea_ice"], {"sea_ice": "sea_ice.ipynb"}],
                   [["a", "b"], {"b": "b.ipynb"}],
                   [["a", "b"], {"a": "a.ipynb", "b": "b.ipynb"}]])
-    assert got[0] == ("Saved in the file is on the left; the source now is "
-                      "on the right. Position, size and crop stay unchanged.")
-    assert got[1] == ("Saved in the file is on the left; on the right, the "
-                      "notebook as Junoview last read sea_ice.ipynb. "
-                      "Position, size and crop stay unchanged.")
-    assert got[2] == ("Saved in the file is on the left; on the right, the "
-                      "source now, or for b.ipynb, the notebook as Junoview "
-                      "last read the file. Position, size and crop stay "
-                      "unchanged.")
-    assert got[3].startswith("Saved in the file is on the left; on the "
-                             "right, the notebook as Junoview last read "
-                             "a.ipynb and b.ipynb.")
+    kept = "Position, size and crop stay unchanged."
+    left = "Left: saved in this file. Right: the "
+    assert got[0] == left + "source now. " + kept
+    assert got[1] == (left + "notebook as Junoview last read sea_ice.ipynb. "
+                      + kept)
+    assert got[2] == (left + "source now, or for b.ipynb, the notebook as "
+                      "Junoview last read the file. " + kept)
+    assert got[3] == (left + "notebook as Junoview last read a.ipynb and "
+                      "b.ipynb. " + kept)
     review = lift_fn(deck, "reviewFigureUpdates")
     # built from the same map as the captions, after it is filled
     assert review.index("if(t&&unread[t]) stale[t]=unread[t];") \
@@ -1458,8 +1447,7 @@ def test_source_freshness_says_not_read_after_a_failed_read():
     # the pane, when open, is drawn again after either door's run
     assert "updFromClear();\n      updPaneAgain();\n      return r;" in resync
     pane = lift_fn(deck, "renderReviewPane")
-    assert ("unread.length?'not read':asleep.length?'not compared':'');"
-            in pane)
+    assert "unread.length?'not read':asleep.length?'not compared':''," in pane
     assert "ct.textContent=count?String(count):(none||'clear');" in pane
     assert "total+=count||(none?1:0);" in pane
     # a tab read again (Info › Reload, a re-run put in it) clears it
@@ -1618,11 +1606,9 @@ def test_a_figures_own_doors_say_an_update_as_update_says_it():
                {"n": 0, "same": True, "unread": x, "tab": "sea_ice",
                 "used": [{**used[0], "to": "sea_ice"}]})
     assert got[0] == ("Updated from sea_ice.ipynb as Junoview last read the "
-                      "file — position, size and crop unchanged. Press Info "
-                      "› Reload in the tab sea_ice to read sea_ice.ipynb "
-                      "again, then Update")
-    assert got[1] == ("Updated from the notebook — position, size and crop "
-                      "unchanged")
+                      "file. Press Info › Reload in the tab sea_ice to read "
+                      "sea_ice.ipynb again, then Update")
+    assert got[1] == "Updated from the notebook"
     assert got[2] == ("This figure matches sea_ice.ipynb as Junoview last "
                       "read the file. Press Info › Reload in the tab sea_ice "
                       "to read sea_ice.ipynb again, then Update")
@@ -1633,14 +1619,13 @@ def test_a_figures_own_doors_say_an_update_as_update_says_it():
                       "has, so that figure keeps its saved copy")
     assert got[5] == ("The notebook gone.ipynb is not open: open gone.ipynb, "
                       "then Update")
-    assert got[6] == ("Updated from the notebook — position, size and crop "
-                      "unchanged. Compared with the tab sea_ice-2, the newest "
-                      "of the 2 tabs of sea_ice.ipynb")
+    assert got[6] == ("Updated from the notebook. Compared with the tab "
+                      "sea_ice-2, the newest of the 2 tabs of sea_ice.ipynb")
     assert got[7] == "Re-read the chart data from the notebook"
     assert got[8] == "Kept the current figure"
     # the desktop app: the file named, no Reload sentence
     assert got[9] == ("Updated from sea_ice.ipynb as Junoview last read the "
-                      "file — position, size and crop unchanged")
+                      "file")
     # the tab Update chose and could not read: never "the newest" of it
     assert got[10] == got[2]
     for s in got:
@@ -1685,9 +1670,8 @@ def test_an_unloaded_tab_is_said_unloaded_at_every_door():
     assert got == ["asleep", "nolive", [{"stem": "b", "n": 2}]]
     pane = lift_fn(deck, "renderReviewPane")
     assert "var asleep=(typeof updAsleep==='function')?updAsleep():[];" in pane
-    assert ("unread.length?'not read':asleep.length?'not compared':'');"
-            in pane)
-    assert "+(asleep.length===1?' is':' are')+' unloaded';" in pane
+    assert "unread.length?'not read':asleep.length?'not compared':''," in pane
+    assert "+(asleep.length===1?' is':' are')+' unloaded');" in pane
     prov = lift_fn(deck, "renderProvPane")
     assert "figAsleepSays(p.asleep)+'. This is the copy saved in this " \
         "file.']," in prov

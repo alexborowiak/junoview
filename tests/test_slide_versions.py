@@ -280,8 +280,10 @@ def test_every_version_has_a_delete_door(out):
     """Words and an icon on each version in the open group, and a row in
     the strip's right-click menu, for a version and for its master."""
     assert "vdl.textContent='\u2715 Delete';" in out
-    assert out.count("      row('Delete this version',"
-                     "function(){delSlide(i);},") == 2
+    assert "    row('Delete',function(){delSlide(i);},isAlt?" in out
+    # ...and a logbook's sections have a menu of their own
+    assert ("cmRow(l.m,'Delete this version','',"
+            "function(){lbVerDelete(gid,g.on);},") in out
 
 
 def test_a_typed_number_is_the_one_on_the_thumbnail():

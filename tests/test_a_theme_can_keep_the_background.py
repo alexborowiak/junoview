@@ -131,7 +131,9 @@ def test_the_box_sits_with_the_themes(out):
 
 
 def test_the_toast_says_the_background_stayed(out):
-    """A kept page is said, and a kept page the text will not read on is
-    said with the one click that fixes it."""
-    assert "' The slide background stayed as it was'" in out
-    assert "(themeReadsOnPage()?'.':" in out
+    """A kept page the text will not read on is said, with the one tick
+    that fixes it."""
+    assert "toast('“'+t.label+'” colours applied'" in out
+    assert ("(kept&&!themeReadsOnPage()?'. Some text is hard to read on "
+            "this '") in out
+    assert "Tick “Change the background too”" in out

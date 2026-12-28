@@ -491,7 +491,7 @@
       '        r"\\frac{d}{dx}x^2 = \\lim_{h \\to 0}(2x + h)",',
       '        r"\\frac{d}{dx}x^2 = 2x",',
       '    ]']],
-    ['euler','Euler\'s identity','example','',
+    ['euler','Euler’s identity','example','',
      'From his formula to the most famous line there is',
      ['function steps(eq) {',
       '  const tex = String.raw;',

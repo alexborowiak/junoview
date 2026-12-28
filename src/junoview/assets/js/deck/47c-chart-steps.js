@@ -224,11 +224,10 @@
   /* what a step does, in a few words: for its number, and for the lists of
      what happens on a click */
   function chsSay(a,k){
-    if(k===chsFirst(a)) return 'As it arrives';
+    if(k===chsFirst(a)) return 'At the start';
     if(a.k!=='chart') return k?stpSay(a,k)
-      :'What its steps are made from. The show does not have it';
-    if(!k) return 'The numbers its steps are made from. The show does not '
-      +'have it';
+      :'What the steps are made from. Not shown when presenting';
+    if(!k) return 'The numbers the steps are made from. Not shown when presenting';
     var x=chsAt(a,k-1),y=chsAt(a,k),d=chsDiff(x,y);
     if(chartKindKey(x)!==chartKindKey(y))
       return 'Turns into: '+chartKindName(y).toLowerCase();
@@ -404,13 +403,6 @@
   function chsNoun(a){           /* what it is called in the panes */
     return a.k==='chart'?'chart':isMaths(a)?'equation':isShp(a)?'shape'
       :'text box';}
-  /* what one turns into, for tips */
-  var CHS_TURNS={chart:'another: another type, other numbers or colours',
-    equation:'its next line: what both have goes from its old place to its '
-      +'new one',
-    shape:'another shape, or goes somewhere else, or takes another size or '
-      +'colour',
-    'text box':'other words, or goes somewhere else'};
   /* the one object they would be of */
   function chsSel(t){
     return t&&t.idxs.length===1&&chsOk()&&(t.a.k==='chart'||stpHas(t.a))
@@ -421,12 +413,10 @@
   function chsSync(t){
     var b=$('#anim-steps'),a=chsSel(t); if(!b) return;
     b.disabled=!a;
-    b.title=a?'On a click, this '+chsNoun(a)+' turns into '
-        +CHS_TURNS[chsNoun(a)]
+    b.title=a?'Make this '+chsNoun(a)+' turn into something else on a click'
       :!chsOk()?'There are no clicks here'
-      :(t&&t.idxs.length>1?'Select one thing on its own: a chart'
-        :'Select a chart')+', an equation, a shape or a text box. On a click '
-        +'it turns into another';
+      :t&&t.idxs.length>1?'Select one object first'
+      :'Select a chart, equation, shape or text box first';
   }
   function chsBoot(){
     var b=$('#anim-steps'),c=$('#stppane-close');
@@ -580,12 +570,12 @@
   function chsRow(a,row){
     if(!chsOk()) return;
     var n=chsOf(a).length,is=chsNoun(a);
-    row(n?'Its steps ('+chsNo(a,n)+')'
+    row(n?'Steps ('+chsNo(a,n)+')'
       :is==='text box'?'Turn into other words on a click\u2026'
         :'Turn into another '+is+' on a click\u2026','',function(){
         chsPane(a,true);
         if(!n) wpkOpen(pres.slides[cur],a);},
-      'On a click, this '+is+' turns into '+CHS_TURNS[is],'steps');
+      'Change this '+is+' on a click','steps');
   }
   /* step k out, or in its neighbour's place */
   function chsTakeOut(a,k){
@@ -605,5 +595,5 @@
   }
   /* what step i is called: counted from the one the chart arrives as */
   function chsNo(a,i){
-    return i<chsFirst(a)?a.k==='chart'?'Its numbers':'As it was'
+    return i<chsFirst(a)?a.k==='chart'?'Numbers':'Original'
       :String(i+1-chsFirst(a));}

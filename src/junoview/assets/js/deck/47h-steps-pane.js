@@ -36,7 +36,7 @@
     if(a){showChartPane(true,'steps');return;}
     if(!chsOk()){paneHide('stppane');return;}
     body.appendChild(mmdEl('p','scr-note','Select one chart, equation, shape '
-      +'or text box on the slide, to make what it turns into.'));
+      +'or text box on the slide, to choose what comes next.'));
   }
 
   /* ---- The lines of an equation ----
@@ -49,8 +49,7 @@
     if(!u.addCard){
       u.addCard=chsKey(mmdEl('button','stp-add'),'chs-add');
       u.addCard.innerHTML=bic('plus')+' Add a line';
-      u.addCard.title='What it turns into on the next click. Enter in a line '
-        +'does the same';
+      u.addCard.title='Add the next step';
       u.addCard.addEventListener('click',function(){
         chsBoxFlush(u.host);
         chsAdd(u.a,chsOf(u.a).length);});
@@ -107,8 +106,8 @@
       if(!window.MathJax||!MathJax.typesetPromise) return;
       var bad=c.tx.querySelector('mjx-merror');
       stpWrong(c,bad?(bad.getAttribute('data-mjx-error')
-          ||'Something in it is not LaTeX')
-        :c.tx.querySelector('mjx-container')?'':'Something in it is not LaTeX');
+          ||'Something in this line is not LaTeX')
+        :c.tx.querySelector('mjx-container')?'':'Something in this line is not LaTeX');
     });
   }
   function stpWrong(c,why){

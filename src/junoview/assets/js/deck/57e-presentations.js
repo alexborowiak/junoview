@@ -30,14 +30,12 @@
     try{o=JSON.parse(lsGet(PZ_KEY)||'null');}catch(e){o=null;}
     o=(o&&typeof o==='object')?o:{};
     pzNow={tabs:o.tabs===true,thumbs:o.thumbs!==false,
-      bottom:o.bottom!==false,
       /* a line where the next presentation begins, and one presentation
          at a time */
       lines:o.lines===true,apart:o.apart===true};
     return pzNow;
   }
   function pzThumbsOn(){return pzCfg().thumbs;}
-  function pzBottomOn(){return pzCfg().bottom;}
   function pzCfgSet(patch){
     var was=pzCfg(),c={};
     Object.keys(was).forEach(function(k){
@@ -52,7 +50,6 @@
     }
     if(!deckEl.hidden){
       renderFilm();                       /* the strip, the bar, this tab */
-      if(c.bottom!==was.bottom) applyZoom();   /* the slide has the room */
       /* Scroll view's pages and its lines between them */
       if((c.lines!==was.lines||c.apart!==was.apart)&&mode==='edit')
         renderSlide();
@@ -241,8 +238,7 @@
     if(fc){
       /* at the top of the slides while the bar under the slide, whose
          first door is Contents too, is put away: never both on screen */
-      var on=!!n&&pzCfg().thumbs&&!binderOn()
-        &&!deckEl.classList.contains('sheets-on');
+      var on=!!n&&pzCfg().thumbs&&!binderOn()&&!dockUp('openpane');
       if(fc.hidden!==!on) fc.hidden=!on;
       var fn=pzEl('film-contents-n'),w=n?String(n):'';
       if(fn&&fn.textContent!==w) fn.textContent=w;
@@ -256,8 +252,9 @@
       sc.dataset.lab=lab;
       sc.innerHTML=bic(bn?'folder':'outline')+' ';
       sc.appendChild(document.createTextNode(bn?'File control':'Contents'));
-      sc.title=bn?'Open project “'+bn+'”':'The contents of this presentation: '
-        +'every heading and every linked presentation';
+      /* (File control's list comes up over the button: no tip on top) */
+      sc.title=bn?'':'List this presentation’s sections';
+      sc.removeAttribute('data-tip');
     }
     var ft=fc&&fc.querySelector('.fc-t');
     if(ft&&fc.dataset.lab!==lab){
@@ -298,9 +295,8 @@
     shtList().forEach(function(t){
       var r=tab('pz-rtab'+(t.on?' current':''),
         t.member?'folder':t.part?'newdeck':t.id?'layouts':'film',t.name,
-        (t.part?'Linked from “'+t.deck+'”':'“'+t.name+'”')+', '
-          +(t.member?'a file in this project'
-            :t.n+' slide'+(t.n===1?'':'s'))+' — right-click for more');
+        (t.part?'Linked from “'+t.deck+'”':'“'+t.name+'”')
+        +(t.member?'':', '+t.n+' slide'+(t.n===1?'':'s')));
       r.dataset.presAfter=lead;r.dataset.run=t.key;
       if(t.color) r.style.setProperty('--rt-c',t.color);
       r.firstChild.setAttribute('aria-selected',String(!!t.on));
@@ -317,7 +313,7 @@
          the lit one only (deck.css) */
       if(x){
         var cx=x.cloneNode(true);
-        cx.title='Close “'+lead+'” (it stays saved)';
+        cx.title='Close “'+lead+'”';
         cx.addEventListener('click',function(e){
           e.stopPropagation();e.preventDefault();x.click();});
         r.appendChild(cx);
@@ -424,13 +420,14 @@
        they follow the slide and the runs, not the settings */
     pzDoorsSync();
     if(typeof partsLive==='function') partsLive();
-    var c=pzCfg(),fc=partFoldCfg(),bn=binderOn(),br=bn?binderRec(bn):null;
+    var c=pzCfg(),fc=partFoldCfg(),bn=binderOn();
     /* a custom view and a collection are no deck */
     var off=isViewPres(pres)||isColPres(pres);
     var pid=off?'':partOfSlide((pres.slides||[])[cur]);
     var n=off?0:partIds().length;
-    var sig=JSON.stringify([c,fc,partKeysMode(),shtCfg().auto,off,bn,
-      br&&br.play,pid,pid?partLink(pid).deck:'',n,pzXfer(),
+    var foot=dockUp('openpane')||dockFootOn();
+    var sig=JSON.stringify([c,fc,partKeysMode(),foot,off,bn,
+      pid,pid?partLink(pid).deck:'',n,pzXfer(),
       !!$('#deck-parts'),pzMark(),!!pres.showNums]);
     if(sig===pzWas) return;
     pzWas=sig;
@@ -440,16 +437,15 @@
     [['pz-slides','slides'],['pz-mb','mb']].forEach(function(p){
       var i=pzEl(p[0]); if(!i) return;
       if(document.activeElement!==i) i.value=String(fc[p[1]]);
-      i.disabled=fc.rule!=='big';
     });
+    var lims=pzEl('pz-lims'); if(lims) lims.hidden=fc.rule!=='big';
     /* the keys between presentations, one of three */
     ['off','shift','arrows'].forEach(function(m){
       pzTick('pz-keys-'+m,partKeysMode()===m);});
-    pzTick('pz-autohide',shtCfg().auto);
     /* where they show, here too (the ribbon is greyed under Contents,
        where these are), and the way into the next one */
     pzTick('pz-show-tabs',c.tabs);pzTick('pz-show-thumbs',c.thumbs);
-    pzTick('pz-show-bottom',c.bottom);
+    pzTick('pz-show-bottom',foot);
     var xf=pzXfer(),xs=pzEl('pz-xtr'),xb=transBase(xf.tr);
     if(xs&&xs.value!==xb) xs.value=xb;
     transDirFill(pzEl('pz-xdir'),xf.tr);
@@ -460,25 +456,21 @@
     pzTick('pz-label',!!mk.at);
     if(ls){
       if(mk.at&&ls.value!==mk.at) ls.value=mk.at;
-      ls.disabled=!mk.at;
+      ls.closest('.pz-opt').hidden=!mk.at;
     }
     pzTick('pz-renum',mk.renum);
     var pp=pzEl('pz-parts'); if(pp) pp.hidden=!!$('#deck-parts');
-    var ah=pzEl('pz-autohide'); if(ah) ah.disabled=!c.bottom;
-    var none=pzEl('pz-none'),acts=pzEl('pz-live-acts'),lv=pzEl('pz-set-live');
-    if(none) none.hidden=n>0;
-    if(acts) acts.hidden=!n;
-    /* in a binder Add a presentation... adds to the binder: live copies
-       are only for the one on screen that has some */
-    if(lv) lv.hidden=!!bn&&!n;
+    /* only for a file that has some */
+    var lv=pzEl('pz-set-live');
+    if(lv) lv.hidden=!n;
     var em=pzEl('pz-embed');
     if(em){
       em.disabled=!pid;
-      em.title=pid?'The slides from “'+partLink(pid).deck+'” become this '
-        +'one’s own':'Go to a linked slide first';
+      em.title=pid?'Keep these slides here and stop following “'
+          +partLink(pid).deck+'”'
+        :'Go to a linked slide first';
     }
     var bs=pzEl('pz-set-binder'); if(bs) bs.hidden=!bn;
-    pzTick('pz-bplay',!!(br&&br.play==='through'));
     var dl=pzEl('mi-bdl'); if(dl) dl.hidden=!bn;
     /* the folder's own controls (Present > Folder, Combine > Join,
        File > Save the folder) */
@@ -580,10 +572,9 @@
     });
     ['off','shift','arrows'].forEach(function(m){
       tick('pz-keys-'+m,function(v){if(v) partKeysSet(m);});});
-    tick('pz-autohide',function(v){shtCfgSet({auto:v});pzSync();});
     tick('pz-show-tabs',pzTabsOn);
     tick('pz-show-thumbs',function(v){pzCfgSet({thumbs:v});});
-    tick('pz-show-bottom',function(v){pzCfgSet({bottom:v});});
+    tick('pz-show-bottom',function(v){dockToggle('openpane',v);pzSync();});
     var xs=pzEl('pz-xtr');
     if(xs) xs.addEventListener('change',function(){
       if(pres) pzXferSet({tr:xs.value});});
@@ -611,11 +602,6 @@
       var pid=partOfSlide((pres.slides||[])[cur]);
       if(pid) partEmbedAsk(pid,function(){
         toast('Copied in',4000);});
-    });
-    tick('pz-bplay',function(v){
-      var bn=binderOn(); if(!bn) return;
-      binderEdit(bn,function(b){b.play=v?'through':'one';});
-      pzSync();
     });
     on('pz-bown',function(){var bn=binderOn(),b=bn&&binderRec(bn);
       if(b) folderCopyIn(bn,b.members.map(function(m){return m.deck;}));});

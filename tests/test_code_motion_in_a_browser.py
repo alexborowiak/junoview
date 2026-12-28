@@ -248,7 +248,7 @@ def test_several_objects_move_together(open_deck):
     pg.wait_for_timeout(700)
     assert [_a(pg, i)["paths"][0]["dur"] for i in range(3)] == [4] * 3
     # taken off, all of it goes: they are there from the start again
-    _button(pg, "Take it off")
+    _button(pg, "Remove the move")
     assert all("paths" not in _a(pg, i) and "anim" not in _a(pg, i)
                for i in range(3))
     _undo(pg)
@@ -305,7 +305,7 @@ def test_its_code_is_changed_run_and_put_back(open_deck):
     pg.wait_for_timeout(200)
     assert "nope is not defined" in pg.inner_text("#cdmpane .fpn-bad")
     _code(pg)
-    _button(pg, "Put its code back")
+    _button(pg, "Put the code back")
     _done(pg)
     p = _a(pg)["paths"][0]
     assert "const hops = 4;" in p["src"] and len(p["pts"]) == 79
@@ -581,7 +581,7 @@ def test_the_doors(open_deck):
     assert _hidden(pg)
     _open(pg)
     _pick(pg, "shake")
-    _button(pg, "Take it off")
+    _button(pg, "Remove the move")
     assert "paths" not in _a(pg)
     assert pg.query_selector("#cdmpane .mv-tile")
     # a show has no editor's pane
@@ -634,7 +634,8 @@ def test_what_the_animation_panel_says_of_it(open_deck):
     assert "Move: Deal them out" in says and "Move: Come loose" in says, says
     pg.evaluate("document.getElementById('animpane-tab-cfg').click()")
     pg.wait_for_timeout(400)
-    assert "Its move, Deal them out, brings it in" in pg.inner_text("#animpane")
+    assert "The move “Deal them out” brings the object in." \
+        in pg.inner_text("#animpane")
     # and the Story, of the click each is on
     pg.evaluate("document.getElementById('anim-story').click()")
     pg.wait_for_timeout(1000)

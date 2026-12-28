@@ -186,9 +186,8 @@
       at={to:kitProj()?'proj':'mine'},n=(pres.slides||[]).length,w=TPL_WORDS[kind];
     for(var i=0;i<n;i++) on[i]=!slideIsAlt(i);
     askText({title:'Save as template',
-      what:w[0]+' then offers the template'+(board?', with everything on the board.'
-        :': the page, colours, styles, layouts and the slides you pick.'),
-      label:'What the template is called',value:kitShort(pres.name),ok:'Save',
+      what:'Start new '+w[1]+'s from this template.',
+      label:'Name',value:kitShort(pres.name),ok:'Save',
       more:function(h){
         if(!board&&n>1) tplPickGrid(h,on);
         tplWhere(h,at);
@@ -221,7 +220,7 @@
     (pres.slides||[]).forEach(function(s,i){
       var b=document.createElement('button');
       b.type='button';b.className='tpl-pick';b.dataset.i=String(i);
-      try{b.appendChild(miniOf(s));}catch(e){}
+      try{b.appendChild(miniOf(s,72));}catch(e){}
       var t=document.createElement('span');
       t.textContent=slideNo(i)+'  '+(slideTitle(s)||'');
       b.appendChild(t);
@@ -258,7 +257,7 @@
       box.appendChild(b);
       return b;
     }
-    btn('pen','Rename','Another name for this template',function(){
+    btn('pen','Rename','',function(){
       /* in place: the question that names the file is open over this */
       var f=document.createElement('input');
       f.className='aa-sel tpl-ren';f.value=t.label;f.setAttribute('aria-label',
@@ -285,10 +284,9 @@
       });
       f.addEventListener('blur',function(){end(true);});
     });
-    btn('minus','Remove',t.proj?'Take this template out of the project'
-      :'Remove this template',function(b){
+    btn('minus','Remove',t.proj?'Take the template out of the project':'',function(b){
       if(b.dataset.sure!=='1'){
-        b.dataset.sure='1';b.textContent='Remove it?';
+        b.dataset.sure='1';b.textContent='Remove?';
         setTimeout(function(){
           if(b.isConnected){b.dataset.sure='';b.innerHTML=bic('minus')+' Remove';}
         },4000);

@@ -203,9 +203,11 @@ def test_a_deck_keeps_its_strip_and_a_poster_does_not(out):
     assert ".deck.editing.poster-page .deck-create{display:none" not in out
     assert ".deck.editing.strip-off .dc-film{display:none!important;}" in out
     assert ".deck.editing .dc-controls{display:none;}" in out
-    # the button toggles the docked strip, on a poster too
+    # the button opens and closes the column, on a poster too, and the
+    # class is written in one place
     assert "showVerpane" not in out
-    assert "deckEl.classList.toggle('strip-off');" in out
+    assert out.count("toggle('strip-off'") == 1
+    assert "cl.toggle('strip-off',!has||" in out
     assert "function syncStripBtn(){" in out
     # File and Save ride the top bar for both kinds while editing
     assert "if(!pageOf().poster) return;" not in out
@@ -277,7 +279,7 @@ def test_controls_that_cannot_act_say_so(out):
     # so alignSel asks for something, not for two
     assert "var bb=alignFrame(items);" in out
     assert "if(needTwo(items,'push together')) return;" in out
-    assert "Select at least three items to space them out evenly" in out
+    assert "Select at least three objects to space them out evenly" in out
 
 
 def test_the_hint_names_the_slide(out):
@@ -373,7 +375,7 @@ def test_the_animation_pane_does_not_need_a_selection(out):
     deselecting leaves the pane open and the list intact while the ribbon
     returns to its resting groups.
     """
-    assert 'class="selpane side-pane animpane" id="animpane"' in out
+    assert 'class="selpane animpane" id="animpane"' in out
     assert 'id="animpane-body"' in out
     assert 'id="vw-anim"' in out
     # the dropdown is gone, wrapper and all
@@ -402,14 +404,14 @@ def test_the_animation_pane_does_not_need_a_selection(out):
 
 def test_no_pane_covers_the_toolbar(out):
     """The panes live inside the stage wrap, which also holds the ribbon, so
-    `top:8px` measured from above the toolbar and the panes sat on top of
-    View and Output. In side mode the toolbar is a column on the right and
-    the pane already steps aside horizontally, so the top is left alone.
+    the ribbon is outside the stage wrap, so a pane in its dock can start
+    at the wrap's own top. In side mode the toolbar is a column on the right
+    and a pane docked there steps aside for it; one docked on the left has
+    nothing to clear.
     """
-    # the ribbon is outside the stage wrap, so the panes' own 8px is already
-    # clear of it
-    assert ".deck.editing:not(.rbn-side) .selpane{top:8px;}" in out
-    assert ".deck.rbn-side .selpane{right:var(--rbn-side-w);}" in out
+    assert (".deck .selpane:not(.pane-loose,.fp-pop){top:0;right:0;") in out
+    assert (".deck.rbn-side .selpane:not(.pane-loose,.dock-left)"
+            "{right:var(--rbn-side-w);}") in out
 
 
 def test_an_unknown_tool_name_can_never_arm_the_editor(out):
@@ -762,7 +764,8 @@ def test_the_side_rail_packs_two_up_rather_than_one_per_line(out):
     View 2, Output 1).
     """
     assert ".deck.rbn-side .rbn-row{display:flex;flex-flow:row wrap;" in out
-    assert ".deck.rbn-side .rbn-row>*{flex:1 0 auto;}" in out
+    # ...and no wider than its words: a line of the rail is not filled
+    assert ".deck.rbn-side .rbn-row>*{flex:0 0 auto;}" in out
     # a cell stays whole wherever it lands -- but must not claim a whole
     # line, which is what pushed undo/redo onto one of their own
     assert ".deck.rbn-side .rbn-cell{height:auto;}" in out
@@ -882,8 +885,8 @@ def test_an_image_resizes_the_picture_not_the_letterbox(out):
     assert "if(axisY&&hBox){" in out
     assert "nw=nh*(lr.height*ratio/lr.width);" in out
     # and the handle says what the switch currently means
-    assert "?'Drag to resize; Shift stretches the picture'" in out
-    assert ":'Drag to resize freely. Hold Shift to keep its shape'" in out
+    assert "?'Drag to resize (Shift to stretch)'" in out
+    assert ":'Drag to resize (Shift to keep the shape)'" in out
 
 
 def test_arrows_are_drawn_in_a_second_pass(out):
@@ -1142,7 +1145,7 @@ def test_locking_says_why_it_cannot(out):
     assert "var isCellRef=(kind==='cell')&&!!a.ref;" in out
     assert "show('#fmt-lockver',isCellRef);" in out
     assert "lvb.disabled=!canLock;" in out
-    assert "Needs the Junoview app and git" in out
+    assert "'This needs the notebook to be in a git repository'" in out
     # ...and the same for Lock all / Unlock all, which live in the Home
     # Update menu
     assert "          b.disabled=!appMode;" in out
@@ -1165,8 +1168,8 @@ def test_light_themes_re_ink_the_surfaces(out):
     assert "#fffffff7" not in out
     # panels that hold controls are fully opaque; translucency is for
     # overlays, not for things you click
-    assert "background:var(--chrome-3,#101c28);border:1px solid #ffffff22;" \
-        in out
+    assert ("z-index:60;background:var(--chrome-1);"
+            "border:1px solid var(--chrome-line);") in out
 
 
 def test_page_background_left_the_file_menu(out):
@@ -1300,13 +1303,13 @@ def test_typing_a_dash_makes_a_bullet(out):
 
 
 def test_requested_right_click_workflows_are_not_hidden_behind_more(out):
-    """Repeat and default are right-click workflows that must be easy to
-    find. On a text box alone they wait behind More (CM_TX_FOLD), so its
-    menu leads with cut, copy, paste and stacking."""
-    assert "'repeat on slides':1" in out
-    # the heading is "Default style" (not "Make default / style for Title"),
-    # and it is still kept out of More
-    assert "&&t!=='default style'" in out
+    """Putting an object on other slides, and using a text box's look for
+    new boxes, each stand behind a row of their own name, not behind More."""
+    one = out[out.index("var CM_ONE=["):out.index("var CM_SEVERAL=[")]
+    more = one[one.index("{fly:'More'"):]
+    assert "{fly:'Copy to other slides',ic:'copy',of:['repeat']}" in one
+    assert "{fly:'Text box',ic:'text',of:['autofit','pages','style']}" in one
+    assert "repeat" not in more and "'style'" not in more
 
 
 def test_the_scratchpad(out):
@@ -1439,7 +1442,9 @@ def test_the_view_group_folds_rather_than_letting_the_row_clip(out):
     # the rows drive the real buttons, so each keeps its implementation
     assert "closeViewMenu();real.click();" in out
     # a row stands in for a toggle, so it has to show the toggle's state
-    assert ".vw-more-menu .vw-opt.on{" in out
+    # (the tick every row that is on has)
+    assert ("      if(real.getAttribute('aria-pressed')==='true'){\n"
+            "        o.setAttribute('aria-pressed','true');") in out
     # unfolding must not reveal a control this page never had
     assert "viewWasHidden[p[0]]=b.hidden;b.hidden=true;" in out
 
@@ -1605,7 +1610,7 @@ def test_it_says_where_each_figure_came_from(out):
     assert "bits.push('pasted in, not from a notebook');" in out
     # a table is "Table N" there, as its caption says
     assert "bits[0]=capWord(a)+' '+num+' \\u2014 '+bits[0];" in out \
-        or "bits[0]=capWord(a)+' '+num+' — '+bits[0];" in out
+        or "bits[0]=capWord(a)+' '+num+', '+bits[0];" in out
 
 
 def test_a_private_item_does_not_travel_in_the_export(out):

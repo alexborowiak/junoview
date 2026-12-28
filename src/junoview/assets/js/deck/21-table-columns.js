@@ -358,8 +358,8 @@
       rr2.appendChild(w);
     }
     if(rule.kind==='scale2'){
-      well('color2',rule.color2||'#f0a848','The colour of the lowest value');
-      well('color',rule.color,'The colour of the highest value');
+      well('color2',rule.color2||'#f0a848','Colour of the lowest value');
+      well('color',rule.color,'Colour of the highest value');
     } else well('color',rule.color,'Colour');
     lab('It changes');
     var rr3=row();
@@ -757,7 +757,7 @@
     ['accent','Accent','The header in the accent colour'],
     ['ink','Strong','The header in the ink colour, words in the page colour'],
     ['warm','Warm','The header in the warm colour'],
-    ['lines','Lines','No fills; a heavier rule under the header']];
+    ['lines','Lines','No fills, and a heavier rule under the header']];
   function tblHex(c){
     var rgb=Array.isArray(c)?c:rgbOf(c); if(!rgb) return '';
     return '#'+rgb.map(function(v){
@@ -1118,7 +1118,7 @@
     if(l) selectAnnot(l,s.annots.indexOf(a));
     toast(rows.length>TBL_PASTE_ROWS||rows[0].length>TBL_PASTE_COLS
       ?'Pasted the first '+TBL_PASTE_ROWS+' rows and '+TBL_PASTE_COLS
-        +' columns':'Cells pasted \u2014 Ctrl+Z undoes it');
+        +' columns':'Cells pasted');
     return true;
   }
 
@@ -1228,7 +1228,7 @@
         btn(tr2,o[1],(set.t||'')===o[0],function(){
           tablePaneWrite(function(){
             tableSetCol(a,tablePaneCol,'t',o[0]);});},
-          o[0]?'':'Read from the cells: a column of numbers is numeric');
+          o[0]?'':'Work out the type from the cells');
       });
     if(m.t==='num'){
       lab('The same number of decimals in every cell','tp-hint');
@@ -1239,7 +1239,7 @@
       btn(nr,'Thousands',!!m.thou,function(){
         tablePaneWrite(function(){
           tableSetCol(a,tablePaneCol,'thou',m.thou?'':1);});},
-        'Group the digits in threes');
+        'Write 1,000 instead of 1000');
       /* which mark, and how the number reads */
       if(m.thou){
         lab('Thousands mark');
@@ -1249,14 +1249,13 @@
           btn(sr,o[1],(m.sep||'')===o[0],function(){
             tablePaneWrite(function(){
               tableSetCol(a,tablePaneCol,'sep',o[0]);});},
-            o[0]==='.'?'A point between the thousands and a comma before '
-              +'the decimals':'');
+            '');
         });
       }
       lab('Show as');
       var fr0=row();
       [['','Number','The number as it is'],
-       ['pct','Percent','0.25 reads 25%; a cell typed 25% stays 25%'],
+       ['pct','Percent','0.25 reads 25%'],
        ['sci','Scientific','12345 reads 1.23 \u00d7 10\u2074']]
         .forEach(function(o){
         btn(fr0,o[1],(m.fmt||'')===o[0],function(){
@@ -1279,8 +1278,7 @@
             a2.calc[tablePaneCol]=c[0];
             if(!a2.calc.some(function(x){return x;})) delete a2.calc;
           });},
-          c[0]?('A row under the table with this column’s '
-            +c[1].toLowerCase()):'');
+          c[0]?'Add a row under the table':'');
       });
     } else {
       lab('Numbers can be aligned and totalled.','tp-hint');
@@ -1316,7 +1314,7 @@
       tablePaneWrite(function(a2){
         if(made.length) a2.groups=made; else delete a2.groups;});
       });
-    },'A row above the header spanning groups of columns');
+    },'Put one heading over several columns');
     gr.appendChild(gAt);
     body.scrollTop=down;
   }

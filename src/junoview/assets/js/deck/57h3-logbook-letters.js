@@ -73,9 +73,9 @@
     var el=lbEditor(),keep=el?keepTypingAt(el):null,now=lbLang(),
       ops=LB_LANGS.slice();
     if(!ops.some(function(x){return x[0]===now;})) ops.unshift([now,now]);
-    askText({title:'Language',what:'The language the words are broken in',
+    askText({title:'Language',what:'Sets how long words are hyphenated at the end of a line.',
       rows:[{k:'l',label:'Language',type:'select',value:now,options:ops}],
-      ok:'Set the language'},function(v){
+      ok:'Set language'},function(v){
       if(v&&lbLangOk(v.l)&&v.l!==pres.lblang){
         flushTextEdits();
         pres.lblang=v.l;
@@ -98,14 +98,12 @@
       m.appendChild(it);
       return it;
     }
-    var off=item('Off','Words are never broken at the end of a line',
+    var off=item('Off','Never break a word at the end of a line',
       'menuitemradio',function(){lbHyphSet(false);});
-    var auto=item('Automatic','Hyphenate at line ends, except headings, tables and '
-      +'code',
+    var auto=item('Automatic','Break long words at the end of a line',
       'menuitemradio',function(){lbHyphSet(true);});
-    var lang=item('Language…','The language the words are broken in','',lbLangForm);
-    item('Optional hyphen here','Let the word break here, with a hyphen only if it '
-      +'does','',function(){
+    var lang=item('Language…','Choose the language the words are broken in','',lbLangForm);
+    item('Optional hyphen here','Let the word break here','',function(){
       lbInsText('­');});
     b.addEventListener('mousedown',function(e){e.preventDefault();lbInsKeep();});
     b.addEventListener('click',function(e){

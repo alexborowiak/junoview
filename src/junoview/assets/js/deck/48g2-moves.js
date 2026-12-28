@@ -105,7 +105,7 @@
       '    # o.aspect keeps a circle round on a wide slide',
       '    return dict(x=wide * sin(a) / o.aspect, y=high * (1 - cos(a)))']],
     ['eight','Figure of eight','About the slide',7,0,{},
-     'Loops through its place; other numbers tie other knots',
+     'Traces a knot round its place. Other numbers tie other knots',
      ['const across = 1;    // 1 to 7, times across',
       'const up = 2;        // 1 to 7, times up and down',
       'const wide = 28;     // 2 to 45, how wide',

@@ -431,7 +431,7 @@
     });
     try{t.tx.focus({preventScroll:true});}catch(e){}
     lbTblCaretIn(p);
-    if(has){toast('This table already has a caption; the caret is now in it',5000);return;}
+    if(has){toast('This table already has a caption',5000);return;}
     lbTblDone(t.tx);
     refRelabel(t.tx);
   }

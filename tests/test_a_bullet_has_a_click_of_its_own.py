@@ -160,8 +160,7 @@ def test_every_order_writer_that_is_not_the_list_clears_it(out):
     assert ("    if(a.anim){a.anim.order=ord;fxChange(a.anim,seqType);"
             "delete a.anim.parts;}") in out
     # the swap gives the incoming object a fresh order
-    assert "                delete comes.anim.parts;" \
-        in out
+    assert "          delete comes.anim.parts;" in out
     # With previous / On click go through the list
     assert "      timelineWrite(s,tlMove(tl,e.c,e.x,e.c-1,'with'));commit(s);" in out
     assert "      timelineWrite(s,tlMove(tl,e.c,e.x,e.c,'after'));commit(s);" in out

@@ -346,7 +346,7 @@ def test_restart_forgets_and_sharing_off_runs_each_on_its_own(two_slides):
     pg.wait_for_timeout(300)
     pg.wait_for_function(
         "(document.getElementById('deck-toast')||{}).textContent"
-        ".indexOf('stopped at an error on slide 1')>=0", timeout=20000)
+        ".indexOf('Stopped at an error on slide 1')>=0", timeout=20000)
 
 
 def test_clear_all_output_clears_every_slide_as_one_step(two_slides):
@@ -422,8 +422,8 @@ def test_fold_shows_the_first_line_and_unfolds_from_the_box(app):
     got = pg.evaluate(FOLD)
     assert got["face"].strip() == "console.log('hi', [1, 2]);", got
     # a short ⋯ on the line, with what it hides in its tooltip
-    assert got["bar"].startswith("1 line collapsed"), got
-    assert got["btn"] == "Expand: show 1 line more", got
+    assert got["bar"] == "Show 1 more line", got
+    assert got["btn"] == "Show 1 more line", got
     assert got["open"] == "false" and got["out"] == "hi [1, 2]\n42", got
     assert pg.evaluate("document.getElementById('cb-fold')"
                        ".getAttribute('aria-pressed')") == "true"
@@ -439,7 +439,7 @@ def test_fold_shows_the_first_line_and_unfolds_from_the_box(app):
     assert pg.evaluate(FOLD)["bar"] is None
     pg.keyboard.press("Escape")
     pg.wait_for_timeout(400)
-    assert pg.evaluate(FOLD)["bar"].startswith("1 line collapsed")
+    assert pg.evaluate(FOLD)["bar"] == "Show 1 more line"
     # saved with the deck
     pg.keyboard.press("Escape")
     pg.keyboard.press("Control+s")
@@ -465,7 +465,7 @@ def test_fold_shows_the_first_line_and_unfolds_from_the_box(app):
     assert got["bar"] is None and "6 * 7" in got["face"], got
     pg.keyboard.press("Control+z")
     pg.wait_for_timeout(400)
-    assert pg.evaluate(FOLD)["bar"].startswith("1 line collapsed")
+    assert pg.evaluate(FOLD)["bar"] == "Show 1 more line"
 
 
 # -- Run the code on a click, and Edit in Present ----------------------

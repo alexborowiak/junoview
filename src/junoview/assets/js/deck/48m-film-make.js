@@ -176,5 +176,5 @@
     });
   }
   function flmTooBig(){
-    toast('This drawing is more than a presentation should carry. Draw fewer '
-      +'points, or make it shorter',8000);}
+    toast('This drawing is too big to keep. Draw fewer points, or make it '
+      +'shorter',8000);}

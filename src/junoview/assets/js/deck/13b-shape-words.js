@@ -567,7 +567,7 @@
     menu._filled=1;
     var f=document.createElement('input');
     f.type='search';f.className='strip-find shp-find';
-    f.placeholder='Find a shape — circle, arrow, callout';
+    f.placeholder='Find a shape';
     f.setAttribute('aria-label','Find a shape by name');
     menu.appendChild(f);
     var none=document.createElement('div');

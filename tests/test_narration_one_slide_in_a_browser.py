@@ -39,8 +39,9 @@ def test_record_this_slide_and_keep_it(open_deck):
     pg.evaluate(TONE_MIC)
     pg.evaluate("document.getElementById('hm-notes').click()")
     pg.wait_for_selector("#np-narr button")
-    assert "No narration" in pg.evaluate(
-        "document.getElementById('np-narr').textContent")
+    # with none, the one button that records it
+    assert pg.evaluate("document.getElementById('np-narr').textContent"
+                       ".trim()") == "Record this slide"
     narr_button(pg, "Record this slide")
     # it says Recording only once the recorder has begun
     pg.wait_for_function("document.getElementById('np-narr').textContent"

@@ -156,7 +156,7 @@
        rather than "html") */
     web:'web page',code:'code box',html:'HTML box'};
   function chRole(a){
-    if(!a) return 'item';
+    if(!a) return 'object';
     if(isShapeText(a)) return 'shape';
     if(a.k==='text'&&a.style){
       var d=styleDef(a.style);
@@ -511,13 +511,9 @@
         +((kids[e.id]||0)>1?(', '+kids[e.id]+' branches'):'');
       b.appendChild(l1);b.appendChild(l2);
       b.title=new Date(e.at).toLocaleString()
-        +'\nBranch: '+(e.br||'main')
-        +(e.mk?'\nA checkpoint: kept even when older versions are '
-          +'dropped':'')
-        +(e.id===histHead
-          ?'\nThis is where the file you are editing came from'
-            +(histLiveAtHead===false?', and it has been edited since':'')
-          :'');
+        +(lanes>1?'\nBranch: '+(e.br||'main'):'')
+        +(e.mk?'\nA checkpoint, which is always kept':'')
+        +(e.id===histHead?'\nThe version you are working from':'');
       b.addEventListener('click',function(){
         histSel=e.id;histRows(ov,ix);
         histAutoAgainst(ix,e).then(function(ag){
@@ -532,7 +528,7 @@
       ren.addEventListener('click',function(ev){
         ev.stopPropagation();
         askText({title:'Name this version',value:e.nm||histClock(e.at),
-          placeholder:histClock(e.at),ok:'Name it'},
+          placeholder:histClock(e.at),ok:'Save name'},
         function(v){
         if(v===null) return;
         v=v.trim();
@@ -564,7 +560,7 @@
         var cell=document.createElement('div');
         cell.className='dh-fullcell';
         var cap=document.createElement('span');cap.className='dh-cap';
-        cap.textContent=side[0]+(side[1]?', full slide':' \u2014 not there');
+        cap.textContent=side[0]+(side[1]?', full slide':', not there');
         cell.appendChild(cap);
         if(side[1]&&side[3]>=0){
           var frame=document.createElement('div');
@@ -669,11 +665,11 @@
         cap.className='dh-cap';
         cap.textContent=side[1]
           ?(side[0]+', '+slideNoOf(side[2],side[0]==='then'?r.ai:r.bi))
-          :(side[0]+' \u2014 not there');
+          :(side[0]+', not there');
         cell.appendChild(cap);
         if(side[1])
           cell.appendChild(withDeck(side[2],function(){
-            return miniDiagram(side[1]);}));
+            return miniOf(side[1],104);}));
         row.appendChild(cell);
       });
       var acts=document.createElement('div');
@@ -692,7 +688,7 @@
         var rb=document.createElement('button');
         rb.className='dbtn dh-one';
         rb.innerHTML=bic('reload')
-          +(r.st==='removed'?' Put it back':' Use the old one');
+          +(r.st==='removed'?' Put back':' Use the old version');
         rb.addEventListener('click',function(){
           snapTake('before putting a slide back').then(function(){
             histRestoreSlide(r,then);
@@ -706,7 +702,7 @@
         var mb=document.createElement('button');
         mb.className='dbtn dh-merge';
         mb.innerHTML=bic('merge')+' Merge this '+mgWord();
-        mb.title='See the two side by side and choose what to take';
+        mb.title='See both, and choose what to take';
         var msid=(r.b||r.a).sid;
         mb.addEventListener('click',function(){
           var vid=histSel;
@@ -795,7 +791,7 @@
           what:(lbk||isStarboard()?'The '+(lbk?'logbook':'board')
             +' goes back to how it was at '+histLabel(ent)
             :(nNow===1?'This slide is':'These '+nNow+' slides are')
-              +' replaced with '+(nThen===1?'the one':'the '+nThen)
+              +' replaced with '+(nThen===1?'the slide':'the '+nThen)
               +' from '+histLabel(ent))+'. This can be undone.',
           ok:'Go back',cancel:'Stay here'},function(y){
           if(y!==true) return;
@@ -809,10 +805,10 @@
       var branch=document.createElement('button');
       branch.className='dbtn dh-all dh-branch';
       branch.innerHTML=bic('route')+' Branch from here';
-      branch.title='Go back to this version as a new branch';
+      branch.title='Go back to this version on a branch of its own';
       branch.addEventListener('click',function(){
         var suggest=ent.br?(ent.br+' 2'):'alternative';
-        askText({title:'Branch from '+histLabel(ent),label:'Call this branch',
+        askText({title:'Branch from '+histLabel(ent),label:'Name',
           value:suggest,ok:'Branch',blank:true,note:'Your next save builds on this '
             +'version'},function(nm){
         if(nm===null) return;
@@ -835,8 +831,8 @@
         mrg.className='dbtn dh-all dh-mergefrom';
         mrg.innerHTML=bic('merge')+' Merge '
           +(isStarboard()?'the board':'slides')+' from here';
-        mrg.title='Stay on '+mgBranchName(histBranch)+' and take slides or objects '
-          +'from this version';
+        mrg.title='Bring slides or objects from this version into '
+          +mgBranchName(histBranch);
         mrg.addEventListener('click',function(){
           histPanelClose();
           mgOpen({vid:ent.id});
@@ -852,7 +848,7 @@
         var wb=document.createElement('button');
         wb.className='dbtn dh-tab'+(wordsOn?' on':'');
         wb.textContent='Words';
-        wb.title='The words put in and taken out, paragraph by paragraph';
+        wb.title='See what changed in the writing';
         wb.setAttribute('aria-pressed',String(wordsOn));
         wb.addEventListener('click',function(){
           histWords=true;histCompare(ov,ent);});
@@ -869,13 +865,12 @@
           /* a logbook has pages */
           if(lbk&&p[0]==='slide'){
             b.textContent='By page';
-            b.title='Every page that is different, and what is different '
-              +'about it';
+            b.title='See which pages changed';
           }
           /* a board is one */
           if(isStarboard()&&p[0]==='slide'){
             b.textContent='What changed';
-            b.title='What is different on the board';
+            b.title='See what changed on the board';
           }
           b.setAttribute('aria-pressed',lit.toString());
           b.addEventListener('click',function(){
@@ -891,7 +886,7 @@
           histAllSlides=cb.checked;histCompare(ov,ent);});
         lab.appendChild(cb);
         lab.appendChild(document.createTextNode(' every slide'));
-        lab.title='Off: only the slides that differ';
+        lab.title='Show the slides that did not change as well';
         tabs.appendChild(lab);
       }
       body.appendChild(tabs);
@@ -978,7 +973,7 @@
     var wrap=document.createElement('label');
     wrap.className='dh-vs';
     var cap=document.createElement('span');
-    cap.className='dh-vslab';cap.textContent='compare with';
+    cap.className='dh-vslab';cap.textContent='Compare with';
     wrap.appendChild(cap);
     var sel=document.createElement('select');
     sel.className='etm dh-vssel';
@@ -1057,13 +1052,14 @@
     refresh();renderFilm();renderPresTabs();renderPresRow();
     /* a version that names pictures of the project gets them */
     if(typeof projHydrateHere==='function') projHydrateHere();
-    toast('Back to the older version \u2014 Ctrl+Z undoes');
+    toast('Back to the older version. Ctrl+Z undoes it');
   }
   /* An ordinary snapshot with a name and a mark, so going back to it and
      branching from it use the buttons that already exist. */
   function histCheckpoint(ov){
-    askText({title:'Checkpoint',label:'Call this checkpoint',
-      value:'',ok:'Save',note:'Kept for good',blank:true},
+    askText({title:'Save a checkpoint',label:'Name',
+      value:'',ok:'Save',note:'History never clears a checkpoint',
+      blank:true},
       function(nm){
     if(nm===null) return;
     nm=nm.trim()||'checkpoint';

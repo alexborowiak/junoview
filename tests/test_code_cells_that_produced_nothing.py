@@ -122,6 +122,6 @@ def test_the_tooltips_stopped_shouting():
     itself by its own difficulty; the tooltip says what the button does."""
     page = assets.load("html/page.html")
     assert "Advanced: hide specific" not in page
-    assert "Choose which code cells you see" in page
+    assert "Choose which code you see" in page
     assert "Choose which plots you see" in page
-    assert "Choose which printed output you see" in page
+    assert "Choose which output you see" in page

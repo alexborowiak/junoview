@@ -15,7 +15,7 @@ def test_the_browser_is_offered_as_a_temporary_answer(out):
     Amber and not red, because choosing it is reasonable and nothing is
     broken."""
     assert "    l.push(['browser','This browser, for now'," in out
-    assert "      'Not a file \\u2014 clearing site data loses it']);" in out
+    assert "      'Lost if you clear your browsing data']);" in out
     assert "l.className='nf-opt'+(o[0]==='browser'?' sa-warn':'');" in out
     assert ".nf-opt.sa-warn .sa-t{color:var(--warning);}" in out
     # the two that do keep a file are not marked ("In the notebooks'

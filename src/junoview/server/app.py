@@ -67,7 +67,7 @@ def run_app(root: Path, notebooks: list, port: int = 8765,
     print("Junoview")
     print(f"  url:     {url}")
     print(f"  project: {state.project_path}")
-    print("  Open notebooks with '+ Open' or drop .ipynb files onto the "
+    print("  Open notebooks with File > Open or drop .ipynb files onto the "
           "page. Ctrl+C stops the app.")
     # The socket is already listening (the constructor binds and listens), so
     # a request the browser makes before serve_forever runs waits in the

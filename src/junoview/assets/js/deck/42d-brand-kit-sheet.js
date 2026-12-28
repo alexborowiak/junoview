@@ -37,7 +37,7 @@
   function kitLeave(go){
     if(!kitNow||!kitChanged()){go();return;}
     askYes({title:'Save the changes to “'+kitNow.work.name+'”?',
-      ok:'Save',alt:'Do not save',cancel:'Go on changing it'},function(y){
+      ok:'Save',alt:'Do not save',cancel:'Keep editing'},function(y){
       if(y===true) kitSave(go); else if(y==='alt') go();
     });
   }
@@ -135,21 +135,18 @@
   function kitRail(){
     var st=kitNow,rail=$('#kit-rail');
     rail.textContent='';
-    rail.appendChild(kitBtn('plus','New brand kit','A plain kit to start from',function(){
-        kitLeave(function(){kitMake(kitBlank('Brand kit'));});}));
-    rail.appendChild(kitBtn('styles','From this '+kitHere(),'Its colours, '
-      +'fonts and text styles as they are now',function(){
-        kitLeave(function(){kitMake(kitFrom(pres,pres.name));});}));
-    rail.appendChild(kitBtn('upload','Import a kit','A .junoview-kit file from '
-      +'another computer',function(){
+    rail.appendChild(kitBtn('plus','New brand kit','Start with a plain kit',function(){
+        kitLeave(function(){kitMake(kitBlank('Brand kit'));});},'kit-do'));
+    rail.appendChild(kitBtn('styles','From this '+kitHere(),'Make a kit with '
+      +'the same colours, fonts and text styles',function(){
+        kitLeave(function(){kitMake(kitFrom(pres,pres.name));});},'kit-do'));
+    rail.appendChild(kitBtn('upload','Import a kit','Open a .junoview-kit file',function(){
         kitLeave(function(){kitImport(function(k){
           if(!kitNow||!k) return;
-          kitPick(k.id);kitAskUpdate(k,function(){kitDraw();});});});}));
+          kitPick(k.id);kitAskUpdate(k,function(){kitDraw();});});});},'kit-do'));
     var list=kitList();
     if(st.fresh) list=[{kit:st.work,fresh:1}].concat(list.filter(function(e){
       return e.kit.id!==st.work.id;}));
-    if(!list.length) rail.appendChild(kitEl('div','selpane-empty',
-      'No brand kits yet.'));
     list.forEach(function(e){
       /* (the one open as it is being changed) */
       var k=e.kit.id===st.id&&st.work?st.work:e.kit,
@@ -201,10 +198,11 @@
     var st=kitNow,host=$('#kit-body'),k=st.work;
     var y=host.scrollTop;
     host.textContent='';
-    /* with no kit open the window is only as big as its few words */
+    /* with no kit open the window is only as big as its few words: what a
+       kit is, over the ways to make one */
     st.ov.classList.toggle('kit-none',!k);
     if(!k){
-      host.appendChild(kitEl('div','selpane-empty','Colours, fonts, text styles, logos and pictures, shared by presentations. A change to the kit can reach all of them.'));
+      host.appendChild(kitEl('div','selpane-empty','Colours, fonts, text styles, logos and pictures for several presentations to share.'));
       return;
     }
     var cols=kitEl('div','kit-cols'),left=kitEl('div','kit-left'),
@@ -239,9 +237,9 @@
     }
     var to=st.to||{mine:!!e.mine,proj:!!e.proj};
     tick('Keep in this browser','mine',!!to.mine,
-      'Offered in every presentation opened in this browser');
+      'Offer the kit in every presentation here');
     if(bn) tick('Keep in the project “'+bn+'”','proj',!!to.proj,
-      'A file of the project, in its brand kits folder');
+      'Save the kit as a file in the project');
     s.appendChild(w);
     if(bn&&!st.fresh){
       var b=projRec(bn),l2=kitEl('label','dh-every kit-tick'),
@@ -291,13 +289,13 @@
             ['color','bg','bdc'].forEach(function(p){
               if(k.styles[id][p]==='@'+was) k.styles[id][p]='@'+c.k;});});
           kitTouch(true);}));
-      r.appendChild(kitBtn('minus','Remove','Take this colour out of the kit',
+      r.appendChild(kitBtn('minus','Remove','',
         function(){k.colours=k.colours.filter(function(x){return x!==c;});
           kitTouch(true);},'kit-x'));
       g.appendChild(r);
     });
     s.appendChild(g);
-    s.appendChild(kitBtn('plus','Add a colour','A colour of the brand, by name',
+    s.appendChild(kitBtn('plus','Add a colour','',
       function(){
         k.colours.push({k:kitColourKey(k,'Colour'),name:'Colour',c:'#808080'});
         kitTouch(true);
@@ -328,19 +326,20 @@
       nm.setAttribute('list','kit-fonts');
       r.appendChild(nm);
       r.appendChild(kitEl('span','kit-lab2','or'));
-      r.appendChild(kitInput((f.fb||[]).join(', '),'Fonts that stand in for it',
+      r.appendChild(kitInput((f.fb||[]).join(', '),'Fonts to use where this '
+        +'font is missing',
         function(v){
           f.fb=String(v).split(',').map(function(x){return x.trim();})
             .filter(kitFontOk);
           show();kitTouch();},'kit-fb')).placeholder='Calibri, Arial';
       show();
       r.appendChild(spec);
-      if(!f.r) r.appendChild(kitBtn('minus','Remove','Take this font out of the '
-        +'kit',function(){k.fonts=k.fonts.filter(function(x){return x!==f;});
+      if(!f.r) r.appendChild(kitBtn('minus','Remove','',function(){k.fonts=k.fonts.filter(function(x){return x!==f;});
           kitTouch(true);},'kit-x'));
       s.appendChild(r);
     });
-    s.appendChild(kitBtn('plus','Add a font','Listed first in the font menu',function(){
+    s.appendChild(kitBtn('plus','Add a font','Add a font to the top of the '
+      +'font menu',function(){
         k.fonts.push({r:'',name:'Georgia'});kitTouch(true);}));
   }
   function kitColourOpts(k,v){
@@ -426,8 +425,8 @@
       l.appendChild(cb);l.appendChild(document.createTextNode(' A logo'));
       c.appendChild(l);
       var row=kitEl('div','kit-row');
-      row.appendChild(kitBtn('swap','Replace','Another picture in its place: the '
-        +'slides it is on follow',function(){
+      row.appendChild(kitBtn('swap','Replace','Change the picture on every '
+        +'slide that shows it',function(){
           kitPickFiles(false,function(list){
             if(!list.length) return;
             var t={pics:[]};
@@ -435,7 +434,7 @@
               if(!t.pics.length) return;
               p.src=t.pics[0].src;p.w=t.pics[0].w;p.h=t.pics[0].h;
               kitTouch(true);});});}));
-      row.appendChild(kitBtn('minus','Remove','Take this picture out of the kit',
+      row.appendChild(kitBtn('minus','Remove','',
         function(){k.pics=k.pics.filter(function(x){return x!==p;});
           kitTouch(true);}));
       c.appendChild(row);
@@ -443,13 +442,12 @@
     });
     s.appendChild(g);
     var r=kitEl('div','kit-row');
-    r.appendChild(kitBtn('image','Add pictures','Picture files from this '
-      +'computer',function(){kitPickFiles(true,function(list){
+    r.appendChild(kitBtn('image','Add pictures','Add pictures from this computer',function(){kitPickFiles(true,function(list){
         kitAddPics(list,k).then(function(){kitTouch(true);});});}));
     var here=picAddedRows().filter(function(x){return x.k==='inside'
       &&/^data:image\//.test(x.src||'');});
     if(here.length) r.appendChild(kitBtn('film','From this '+kitHere(),
-      'The pictures in it, to pick from',function(){
+      'Pick from pictures already in use',function(){
         kitPicsFrom(here,k);}));
     s.appendChild(r);
   }
@@ -553,11 +551,10 @@
     var e=kitListed(k.id)||{},ch=kitChanged(),
       mine=pres.kit&&pres.kit.id===k.id;
     if(!st.fresh){
-      f.appendChild(kitBtn('download','Export','The kit as one file, to import on '
-        +'another computer',function(){kitExport(kitNorm(k));}));
-      if(e.mine||e.proj) f.appendChild(kitBtn('trash','Delete','Delete the kit here; presentations keep their look',
+      f.appendChild(kitBtn('download','Export','Save the kit as a file',function(){kitExport(kitNorm(k));}));
+      if(e.mine||e.proj) f.appendChild(kitBtn('trash','Delete','Presentations keep their look',
         kitAskDelete));
-      if(mine) f.appendChild(kitBtn('unlink','Stop using the kit','Keep the look but stop taking kit changes',
+      if(mine) f.appendChild(kitBtn('unlink','Stop using the kit','Keep the look, without later changes to the kit',
         kitStop));
     }
     f.appendChild(kitEl('span','deck-spring'));
@@ -579,15 +576,15 @@
         f.appendChild(l2);
       }
     }
-    var sv=kitBtn('tick','Save','Keep the changes as the kit’s next version',
+    var sv=kitBtn('tick','Save','Save the changes to the kit',
       function(){kitSave(function(){});});
     sv.id='kit-save';sv.disabled=!ch;
     f.appendChild(sv);
     var older=mine&&!kitSame(pres.kit,k);
     if(!mine||older){
       var g=kitBtn('styles',(mine?'Update this ':'Give to this ')+kitHere(),
-        mine?'Update from the kit':'Its colours, fonts and text styles '
-        +'become this '+kitHere()+'’s',kitGo,
+        mine?'Take the latest changes to the kit'
+        :'Use the kit’s colours, fonts and text styles',kitGo,
         'primary');
       g.id='kit-give';
       f.appendChild(g);
@@ -618,12 +615,9 @@
       if(!k) return;
       if(typeof winRefuse==='function'&&winRefuse()) return;
       var nb=$('#kit-name-boxes');
-      var r=kitGive(k,{keepPage:!themeTakesPage(),name:!!(nb&&nb.checked)});
+      kitGive(k,{keepPage:!themeTakesPage(),name:!!(nb&&nb.checked)});
       kitDraw();
-      toast('“'+k.name+'” given to this '+kitHere()
-        +(r.n?': '+r.n+' text box'+(r.n===1?'':'es')+' in its styles':'')
-        +(r.named?', '+r.named+' styled for the first time':'')
-        +'. Ctrl+Z takes the kit off again',7000);
+      toast('“'+k.name+'” given to this '+kitHere(),5000);
     }
     if(kitChanged()) kitSave(give); else give();
   }
@@ -639,7 +633,7 @@
   function kitAskDelete(){
     var st=kitNow,k=st.work;
     askYes({title:'Delete “'+k.name+'”?',
-      what:'It goes from this browser'+(kitProj()?' and this project':'')
+      what:'The kit goes from this browser'+(kitProj()?' and this project':'')
         +'. Presentations using it keep their look.',
       ok:'Delete the kit',cancel:'Keep the kit',danger:true},function(y){
       if(y!==true) return;

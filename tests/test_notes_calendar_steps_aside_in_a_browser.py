@@ -32,6 +32,7 @@ from decks_browser_helpers import (
     INIT_LIGHT,
     ROOT,
     click,
+    files_panel,
     launch,
     ribbon_click,
     serve,
@@ -131,8 +132,8 @@ def _state(pg):
 
 
 def _files(pg, on):
-    pg.evaluate("on => SemApp.filesPaneSet(on)", on)
-    time.sleep(.8)
+    files_panel(pg, on)
+    time.sleep(.3)
 
 
 def _ask(pg):

@@ -23,6 +23,7 @@ import zipfile
 import pytest
 
 import test_logbook_word_features_in_a_browser as _word
+from decks_browser_helpers import menu_row, menu_rows
 from test_logbook_word_features_in_a_browser import _new_logbook
 
 site = _word.site
@@ -571,13 +572,11 @@ def test_the_right_click_menu_and_the_row_fits(page):
     # a plain right-click: in a table the menu is for its rows and columns
     pg.mouse.click(xy[0], xy[1], button="right")
     time.sleep(0.4)
-    words = pg.evaluate("[...document.querySelectorAll('#lb-menu .lb-ctx-b')]"
-                        ".map(b=>b.textContent.trim())")
-    for w in ("Row above", "Column right", "Delete row", "Merge cells", "Split cells",
-              "Shading", "Borders", "Table style", "Sort A to Z"):
+    words = menu_rows(pg, "#lb-menu")
+    for w in ("Add row above", "Add column right", "Delete row",
+              "Split cells", "Shading", "Borders", "Table style", "Sort A to Z"):
         assert w in words, words
-    pg.evaluate("[...document.querySelectorAll('#lb-menu .lb-ctx-b')]"
-                ".find(b=>b.textContent.trim()==='Shading').click()")
+    menu_row(pg, "Shading", "#lb-menu")
     time.sleep(0.4)
     assert pg.evaluate("!!document.querySelector('.tbl-fill-menu')")
     pg.evaluate("document.querySelector('.tbl-fill-menu "

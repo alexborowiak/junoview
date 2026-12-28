@@ -32,10 +32,10 @@ def test_a_file_autosave_that_stands_down_says_why(out):
     # only for the deck still on screen when the answer came
     assert ("            if(here()){fileWaits='perm';status();}") in out
     assert "            fileWaits='';" in out
-    assert "        ?'unsaved \\u2014 click Save to choose the file'" in out
+    assert "        ?'unsaved. Click Save to choose the file'" in out
     # a deck with no file yet is going into the folder, by name
-    assert ("        :'unsaved \\u2014 click Save to keep writing '"
-            "+(fileName||fileInto());") in out
+    assert ("        :'unsaved. Click Save to keep writing "
+            "'+(fileName||fileInto());") in out
     assert "      ?('into your '+deckDirName+' folder'):'the file';" in out
     # ...and a folder that will not take it is that wait, not "saving…"
     save = out.split("  function saveToFile(silent){")[1].split("\n  }\n")[0]

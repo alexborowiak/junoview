@@ -28,7 +28,7 @@
     if(!mgHasBranches()) return;
     row('Merge from another branch',function(){
       mgOpen({sid:((pres.slides||[])[i]||{}).sid,at:i});},
-      'Copy this '+mgWord()+', or parts of it, from another branch','merge');
+      'Copy this '+mgWord()+' from another branch','merge');
   }
   function mgClose(){
     var st=mgNow;
@@ -383,12 +383,13 @@
       b.dataset.sid=r.sid;
       b.setAttribute('aria-pressed',String(r.sid===st.sid));
       var d=r.c.mi>=0?r.c.mine:r.c.theirs,s=r.c.ms||r.c.ts,pic=null;
-      try{pic=withDeck(d,function(){return miniOf(s);});}catch(e){pic=null;}
+      /* in its page's own shape, no taller than it is easy to look past */
+      var pg=mgPage(d,s),k=Math.min(168/pg.w,104/pg.h),ph=Math.round(pg.h*k);
+      try{pic=withDeck(d,function(){return miniOf(s,ph);});}
+      catch(e){pic=null;}
       if(pic){
-        /* in its page's own shape, no taller than it is easy to look past */
-        var pg=mgPage(d,s),k=Math.min(168/pg.w,104/pg.h);
         pic.style.width=Math.round(pg.w*k)+'px';
-        pic.style.height=Math.round(pg.h*k)+'px';
+        pic.style.height=ph+'px';
         b.appendChild(pic);
       }
       var n=document.createElement('span');

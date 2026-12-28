@@ -271,6 +271,37 @@ def test_the_slide_you_left_is_the_one_shown_and_the_wheel_reads_on(project):
     assert pg.evaluate("SemApp.deckPres().name") == P + "Notes"
 
 
+def test_the_files_and_the_notes_beside_it_stay(project):
+    """A look covers what belongs to the open file. The project's own lists
+    at the side, its files and Quick note, stay beside it; the thumbnails
+    are the open file's, and nothing of them stands out round it."""
+    pg = project
+    said = """()=>{const k=document.getElementById('tab-look')
+      .getBoundingClientRect(),p=[...document.querySelectorAll(
+        '#filespane,#jnpane,#deck-create')].filter(e=>
+        e.getClientRects().length).map(e=>e.getBoundingClientRect());
+      const add=document.getElementById('film-adds');
+      return {look:Math.round(k.left),panel:p.map(b=>Math.round(b.right)),
+        add:!!add&&add.getClientRects().length>0
+          &&getComputedStyle(add).visibility!=='hidden'};}"""
+    for pane, beside in (("film", False), ("filespane", True),
+                         ("jnpane", True)):
+        on = pg.evaluate("p=>{const b=document.querySelector("
+                         "'.pane-tab[data-pane=\"'+p+'\"]');"
+                         "return b.getAttribute('aria-pressed')==='true';}",
+                         pane)
+        if not on:
+            _click(pg, f'.pane-tab[data-pane="{pane}"]')
+        _rest(pg, TOP, "Logbook")
+        got = pg.evaluate(said)
+        if beside:
+            assert got["look"] >= max(got["panel"]) - 1, (pane, got)
+        else:
+            assert got["look"] <= 1 and not got["add"], (pane, got)
+        _away(pg)
+        assert _look(pg) is None
+
+
 def test_passing_over_a_press_and_a_key(project):
     pg = project
     _away(pg)

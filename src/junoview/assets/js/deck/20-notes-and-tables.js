@@ -25,7 +25,8 @@
       var head=document.createElement('div');head.className='np-nhead';
       var ttl=document.createElement('input');
       ttl.className='np-ntitle';ttl.type='text';
-      ttl.value=n.title||'';ttl.placeholder='untitled note';
+      ttl.value=n.title||'';ttl.placeholder='Title';
+      ttl.setAttribute('aria-label','Title');
       ttl.addEventListener('keydown',keysHeld);
       ttl.addEventListener('input',function(){
         n.title=ttl.value;markDirty();});
@@ -34,13 +35,13 @@
         var sel=document.createElement('select');
         sel.className='np-nfold';
         var o0=document.createElement('option');
-        o0.value='';o0.textContent='(loose)';sel.appendChild(o0);
+        o0.value='';o0.textContent='No folder';sel.appendChild(o0);
         folders.forEach(function(f){
           var o=document.createElement('option');
           o.value=f.id;o.textContent=f.title||'folder';
           sel.appendChild(o);});
         sel.value=n.folder||'';
-        sel.title='Which folder this note is filed under';
+        sel.title='The folder this note is in';
         sel.addEventListener('change',function(){
           if(sel.value) n.folder=sel.value; else delete n.folder;
           markDirty();renderPad();});
@@ -57,7 +58,7 @@
       row.appendChild(head);
       var body=document.createElement('textarea');
       body.className='np-nbody';body.value=n.body||'';
-      body.placeholder='…';
+      body.setAttribute('aria-label','Note');
       body.addEventListener('keydown',keysHeld);
       body.addEventListener('input',function(){
         n.body=body.value;markDirty();});
@@ -69,14 +70,15 @@
       var fh=document.createElement('div');fh.className='np-fhead';
       var ft=document.createElement('input');
       ft.className='np-ftitle';ft.type='text';
-      ft.value=f.title||'';ft.placeholder='folder name';
+      ft.value=f.title||'';ft.placeholder='Folder name';
+      ft.setAttribute('aria-label','Folder name');
       ft.addEventListener('keydown',keysHeld);
       ft.addEventListener('input',function(){
         f.title=ft.value;markDirty();});
       fh.appendChild(ft);
       var fx=document.createElement('button');
       fx.className='dbtn dc-icon np-nx';fx.innerHTML=bic('exit');
-      fx.title='Delete the folder — its notes become loose';
+      fx.title='Delete the folder and keep its notes';
       fx.addEventListener('click',function(){
         padList().forEach(function(n){
           if(n.folder===f.id) delete n.folder;});
@@ -85,32 +87,26 @@
         markDirty();renderPad();});
       fh.appendChild(fx);
       box.appendChild(fh);
-      var any=false;
       items.forEach(function(n,i){
         if(n.t==='f'||n.folder!==f.id) return;
-        any=true;box.appendChild(noteRow(n,i));});
-      if(!any){
-        var e2=document.createElement('div');
-        e2.className='selpane-empty';e2.textContent='empty';
-        box.appendChild(e2);
-      }
+        box.appendChild(noteRow(n,i));});
       host.appendChild(box);
     });
     items.forEach(function(n,i){
       if(n.t==='f'||n.folder) return;
       host.appendChild(noteRow(n,i));});
   }
-  /* The Rehearsals tab. Per slide and per section, because a section is the
+  /* The rehearsals, under Timing. Per slide and per section, because a section is the
      unit you actually cut, and sectionRuns() already knows the grouping, so
      this reads the same clusters the strip and the overview map draw. */
   function renderReh(){
     var host=$('#np-rehlist'); if(!host) return;
     host.innerHTML='';
     var st=rehStats();
-    if(!st.runs.length){
-      host.innerHTML='<div class="selpane-empty">No rehearsals yet.</div>';
-      return;
-    }
+    if(!st.runs.length) return;
+    var lab=document.createElement('div');
+    lab.className='np-lab';lab.textContent='Rehearsals';
+    host.appendChild(lab);
     /* (`cls` must not be one of the page's own, as .slide is) */
     function line(cls,label,secs,extra){
       var r=document.createElement('div');
@@ -137,7 +133,7 @@
     head.textContent=st.runs.length+' rehearsal'
       +(st.runs.length===1?'':'s')
       +(shown?(' of \u201c'+(shown.name||'this custom show')+'\u201d')
-        :(st.other?' of the whole talk':''))+' — '
+        :(st.other?' of the whole talk':''))+', '
       +fmtMins(tot/st.runs.length/60)+' on average'
       +(st.runs.length>=REH_KEEP
         ?(' (the last '+REH_KEEP+' are kept)'):'');
@@ -183,7 +179,7 @@
       askYes({title:'Forget '+st.runs.length+' rehearsal'
           +(st.runs.length===1?'':'s')+'?',
         what:'Deletes the timings of every run. Slides and notes stay.',
-        ok:'Forget them',cancel:'Keep them',danger:true},function(y){
+        ok:'Forget rehearsals',cancel:'Keep rehearsals',danger:true},function(y){
         if(y!==true) return;
         try{lsSet(rehKey(),'[]');}catch(e){}
         renderReh();renderNotesPane();
@@ -207,6 +203,7 @@
       gi.value=g0?Math.floor(g0):'';
     if(gs&&document.activeElement!==gs)
       gs.value=g0?Math.round((g0-Math.floor(g0))*60):'';
+    var gc=$('#np-goalclear'); if(gc) gc.hidden=!g0;
     if(ti&&document.activeElement!==ti)
       ti.value=pres.talkMins||'';
     var dn=$('#np-decknotes');
@@ -221,8 +218,8 @@
         rh.textContent='You average '+fmtMins(st.mean/60)+' here over '
           +st.n+' rehearsal'+(st.n===1?'':'s')
           +(g?(st.mean>g*60
-              ?(' \u2014 '+fmtMins(st.mean/60-g)+' over target')
-              :(' \u2014 inside your target')):'');
+              ?(', '+fmtMins(st.mean/60-g)+' over target')
+              :(', inside your target')):'');
         rh.classList.toggle('over',!!g&&st.mean>g*60);
       }
     }
@@ -233,7 +230,7 @@
       else {
         var n=(pres.slides||[]).filter(function(x){
           return slideGoal(x);}).length;
-        var txt=n+' slide'+(n===1?'':'s')+' timed \u2014 '
+        var txt=n+' slide'+(n===1?'':'s')+' timed, '
           +fmtMins(g)+' total';
         if(want){
           var d=g-want;
@@ -265,8 +262,6 @@
       e.stopPropagation();set(pane.hidden);});
     var big=$('#np-big');
     if(big) big.addEventListener('click',function(){openNotesEditor(cur);});
-    var cl=$('#notespane-close');
-    if(cl) cl.addEventListener('click',function(){set(false);});
     var ta=$('#np-notes');
     if(ta){
       ta.addEventListener('keydown',keysHeld);
@@ -368,12 +363,10 @@
         if(b1) b1.hidden=(which!=='slide');
         if(b2) b2.hidden=(which!=='deck');
         if(b3) b3.hidden=(which!=='pad');
-        var b4=$('#notespane-reh');
-        if(b4) b4.hidden=(which!=='reh');
         var b5=$('#notespane-time');
         if(b5) b5.hidden=(which!=='time');
         if(which==='pad') renderPad();
-        if(which==='reh') renderReh();
+        if(which==='time') renderReh();
       });
     });
     var dn=$('#np-decknotes');
@@ -485,8 +478,8 @@
     });
     styleSettle();
     var n=r.n;
-    toast('Every text style '+(k>1?'bigger':'smaller')
-      +' \u2014 '+n+' box'+(n===1?'':'es')+' followed');
+    toast(n?'Text is '+(k>1?'bigger':'smaller')+' in '+n+' box'
+      +(n===1?'':'es'):'Text styles are '+(k>1?'bigger':'smaller'));
   }
   /* the open window redraws its list when something outside build() changes
      the styles: the whole-deck scale and Re-apply sit inside it, so a click
@@ -554,13 +547,13 @@
         return b;
       }
       var row=document.createElement('div');row.className='stm-erow';
-      row.appendChild(toggle('B','b','Bold — everywhere in this file'));
-      row.appendChild(toggle('I','i','Italic — everywhere in this file'));
+      row.appendChild(toggle('B','b','Bold in the whole file'));
+      row.appendChild(toggle('I','i','Italic in the whole file'));
       /* "counts as a heading" stopped being a fixed list of four the
          moment types could be invented: only you know whether your
          "Section label" is one */
       row.appendChild(toggle('¶ Heading','head',
-        'Counts as a heading in the outline and heading checks'));
+        'List these in the outline'));
       box.appendChild(row);
       /* ---- The rest of what a style is ----
          The typeface, the colour of the words, the colour behind them and
@@ -569,7 +562,7 @@
       var crow=document.createElement('div');crow.className='stm-erow';
       var fsel=document.createElement('select');
       fsel.className='stm-font';
-      fsel.title='The typeface every box of this style takes';
+      fsel.title='The font of every box with this style';
       [['','Default face'],['sans','Sans'],['serif','Serif'],
        ['mono','Mono'],['system','System'],['hand','Handwritten']]
         .forEach(function(pr){
@@ -601,9 +594,7 @@
         /* a deck colour shows as what it resolves to, not the fallback */
         var rv=tokVal(v);
         ci.value=(v&&v!=='none'&&/^#[0-9a-f]{6}$/i.test(rv))?rv:fallback;
-        ci.title=label+' \u2014 everywhere in this file'
-          +(tokRef(v)?(' (a theme colour: '+tokRef(v)+'; a change here '
-            +'unhooks it)'):'');
+        ci.title=label;
         ci.addEventListener('click',function(e){e.stopPropagation();});
         ci.addEventListener('change',function(){
           styleEdit([id],function(){over()[key]=ci.value;});
@@ -636,7 +627,7 @@
       var ren=document.createElement('input');
       ren.className='stm-ren';ren.type='text';ren.value=d.label;
       ren.placeholder='name for this style';
-      ren.title='What this style is called';
+      ren.title='The name of this style';
       ren.addEventListener('keydown',function(e){
         e.stopPropagation();
         if(e.key==='Enter') ren.blur();
@@ -656,18 +647,18 @@
       act.className='dbtn vw-opt stm-del';
       if(custom){
         act.innerHTML=bic('exit')+' Delete this style';
-        act.title='Its boxes keep their look but lose the style';
+        act.title='The boxes keep their look';
         act.addEventListener('click',function(e){
           e.stopPropagation();
           var n=deleteCustomType(id);
           openEdit='';markDirty();build();
-          toast('"'+d.label+'" removed — '+n+' box'+(n===1?'':'es')
-            +' kept the look they had');
+          toast('“'+d.label+'” removed'
+            +(n?'. '+n+' box'+(n===1?' keeps':'es keep')+' the look':''));
         });
       } else {
         act.innerHTML=bic('reset')+' Back to the built-in "'
           +esc(STYLE_DEFAULTS[id].label)+'"';
-        act.title='Undo the changes made to this one style';
+        act.title='Undo your changes to this style';
         act.disabled=!(pres.styles&&pres.styles[id]);
         act.addEventListener('click',function(e){
           e.stopPropagation();
@@ -688,8 +679,8 @@
          once at the start, and tuning one style afterwards. */
       var sets=document.createElement('button');
       sets.className='dbtn vw-opt';
-      sets.textContent='\u25f1 Style sets';
-      sets.title='Ready-made looks and the ones you saved';
+      sets.innerHTML=bic('styles')+'<span>Style sets</span>';
+      sets.title='Ready-made looks, and looks you saved';
       sets.addEventListener('click',function(e){
         e.stopPropagation();overlayHide(menu);
         if(typeof window.SemDeckStyleSets==='function')
@@ -707,14 +698,11 @@
       /* a list of what is in use: no heading over nothing */
       if(ids.length) menuHead(list,'in this file');
       /* Smaller, Bigger and Re-apply act on boxes wearing a style, so they
-         are disabled until there is something to move */
+         are there once a box does */
       ['#dsg-scale-down','#dsg-scale-up','#dsg-restyle'].forEach(function(s){
-        var b=$(s); if(!b) return;
-        b.disabled=!ids.length;
-        if(!ids.length) b.title='No box uses a text style yet';
-        else if(b.dataset.tt) b.title=b.dataset.tt;
-        if(!b.dataset.tt) b.dataset.tt=b.title;
-      });
+        var b=$(s); if(b) b.disabled=!ids.length;});
+      var all=$('#dsg-all-text');
+      if(all) all.hidden=!ids.length;
       ids.forEach(function(id){
         var d=styleDef(id);
         var row=document.createElement('div');row.className='stm-row';
@@ -733,8 +721,7 @@
         [['\u2212',1/1.12],['+',1.12]].forEach(function(pr){
           var b=document.createElement('button');
           b.className='dbtn stm-b';b.textContent=pr[0];
-          b.title=(pr[1]>1?'Bigger':'Smaller')+' \u2014 '+d.label
-            +' everywhere in this presentation';
+          b.title='Make '+d.label+(pr[1]>1?' bigger':' smaller')+' everywhere';
           b.addEventListener('click',function(e){
             e.stopPropagation();
             var held=styleHold([id]);
@@ -761,7 +748,7 @@
         var arw=document.createElement('button');
         arw.className='dbtn stm-b stm-arrow';
         arw.innerHTML=(openEdit===id)?'&#9662;':'&#9656;';
-        arw.title='Change what "'+d.label+'" is';
+        arw.title='Change how “'+d.label+'” looks';
         arw.addEventListener('click',function(e){
           e.stopPropagation();
           openEdit=(openEdit===id)?'':id;
@@ -776,8 +763,8 @@
          nowhere to put one */
       var add=document.createElement('button');
       add.className='dbtn vw-opt';
-      add.textContent='\uff0b New style';
-      add.title='Add your own style, such as Quote or Source note';
+      add.innerHTML=bic('plus')+'<span>New style</span>';
+      add.title='Make a style of your own';
       add.addEventListener('click',function(e){
         e.stopPropagation();
         var t=addCustomType('My style','body');
@@ -785,19 +772,20 @@
         markDirty();build();
       });
       list.appendChild(add);
+      /* (only with a changed style to reset) */
+      if(!Object.keys(pres.styles||{}).length) return;
       var rst=document.createElement('button');
       rst.className='dbtn vw-opt';
-      rst.innerHTML=bic('reset')+' Reset sizes';
-      rst.disabled=!ids.length&&!pres.styles;   /* nothing to reset */
+      rst.innerHTML=bic('reset')+'<span>Reset sizes</span>';
       /* it clears the overrides, and it must never touch pres.types:
          "back to the built-in sizes" is not "throw away the types I
          invented" */
-      rst.title='Clear size and weight changes. Your own styles stay.';
+      rst.title='Put every style back to its first size';
       rst.addEventListener('click',function(e){
         e.stopPropagation();
-        var n=styleEdit(null,function(){delete pres.styles;}).n;
+        styleEdit(null,function(){delete pres.styles;});
         build();
-        toast('Styles reset \u2014 '+n+' box'+(n===1?'':'es')+' followed');
+        toast('Styles reset');
       });
       list.appendChild(rst);
     }
@@ -3374,7 +3362,7 @@
         at.className='an-figno mathjax_ignore';
         at.setAttribute('contenteditable','false');
         at.setAttribute('data-show',show);
-        at.title='The figure number: it follows the figure';
+        at.title='This number changes when the figure’s does';
         var rw=document.createElement('span');rw.className='lb-ref-raw';
         rw.textContent=FIG_TOK;at.appendChild(rw);
         frag.appendChild(at);
@@ -3427,7 +3415,7 @@
     a.className='an-eqat mathjax_ignore'+(d?' is-d':'');
     a.setAttribute('contenteditable','false');
     a.setAttribute('aria-label',raw);
-    a.title='Click to change the equation';
+    a.title='Change this equation';
     var rw=document.createElement('span');rw.className='lb-ref-raw';
     rw.textContent=raw;a.appendChild(rw);
     var v=document.createElement('span');v.className='an-eqat-v';
@@ -3831,7 +3819,7 @@
       b.id=compact?'':('fmt-hl-'+m[1].toLowerCase());
       if(!b.id) b.removeAttribute('id');
       b.style.background=m[0];
-      b.title=m[1]+' highlight behind the highlighted words';
+      b.title=m[1]+' highlight';
       b.setAttribute('aria-label',m[1]+' highlight');
       row.appendChild(b);
     });
@@ -3840,7 +3828,7 @@
     if(!compact) no.id='fmt-hl-none';
     /* words with the icon, on the mini toolbar too */
     no.innerHTML=bic('none')+(compact?' None':' No highlight');
-    no.title='Take the highlight off the highlighted words';
+    no.title='Take the highlight off';
     no.setAttribute('aria-label','No highlight');
     row.appendChild(no);
     row.addEventListener('mousedown',function(e){e.preventDefault();});
@@ -4568,12 +4556,12 @@
   function mkRotate(){
     var f=document.createDocumentFragment();
     var r=document.createElement('span');r.className='an-rotate';
-    r.title='Drag to rotate freely (Shift snaps to 15°)';
+    r.title='Drag to turn (Shift for 15° steps)';
     f.appendChild(r);
     ['nw','ne','se','sw'].forEach(function(c){
       var z=document.createElement('span');
       z.className='an-rotz an-rotz-'+c;z.dataset.corner=c;
-      z.title='Drag to rotate (Shift snaps to 15°)';
+      z.title='Drag to turn (Shift for 15° steps)';
       f.appendChild(z);
     });
     return f;
@@ -5341,7 +5329,7 @@
           markDirty();
           var lF=stage.querySelector('.annot-layer');
           if(lF){renderAnnots(lF,sF);selectAnnot(lF,idx);codeEditOpen(lF,idx);}
-          toast(cbLangName(lgF)+' code box — Esc when you are done');
+          toast(cbLangName(lgF)+' code box');
           return;
         }
       }
@@ -5739,8 +5727,7 @@
       markDirty();
       var l5=stage.querySelector('.annot-layer');
       if(l5){renderAnnots(l5,s5);selectAnnot(l5,idx);}
-      toast('Pasted as '+cbLangName(a5.lang)
-        +' code — Ctrl+Z undoes; change the language on the Code tab');
+      toast('Pasted as '+cbLangName(a5.lang)+' code');
     });
     /* Words dropped on the box go in where they fall, as pasted ones do. In
        a box of paragraphs a line is a paragraph and the words take the
@@ -5971,7 +5958,7 @@
         h.style.left=m[0]+'%';h.style.top=m[1]+'%';
         h.setAttribute('data-idx',i);
         h.setAttribute('data-mid',mi);
-        h.title='Drag to shape the line. Alt+click or right-click removes the corner';
+        h.title='Drag to bend the line. Alt+click to remove this corner';
         layer.appendChild(h);
       });
       if(selAnnot===i&&bending){
@@ -6004,7 +5991,7 @@
         ep.title=tied
           ?(tied.end?'Joined to another line. Drag away to separate'
             :'Attached to an object. Drag to detach')
-          :'Drag to move this end (Ctrl: 45° steps). Drop on another line’s end to join';
+          :'Drag to move this end. Drop the end on an object to attach it';
         layer.appendChild(ep);
       });
     }
@@ -6741,7 +6728,7 @@
       return;
     }
     var t=(a&&a.alt)||annotLabel(a)||'';
-    if(extra&&t&&String(extra).trim()) t+=' \u2014 '+extra;
+    if(extra&&t&&String(extra).trim()) t+='. '+extra;
     else if(extra&&!t) t=String(extra);
     img.alt=t;
   }
@@ -7000,8 +6987,8 @@
     var bd=document.createElement('span');
     bd.className='an-buildno';
     bd.textContent=cs.map(function(c){return c.mark+c.n;}).join(' ');
-    bd.title=cs.map(function(c){return 'Click '+c.n+' \u2014 '+c.say;})
-      .join('\n')+'\n(objects on the same click happen together)';
+    bd.title=cs.map(function(c){return 'Click '+c.n+': '+c.say;})
+      .join('\n');
     badgeHost(el).appendChild(bd);
     partBadges(el,a,steps,plan);
   }
@@ -7341,17 +7328,17 @@
         } else if(locked&&lkCard===undefined){
           var w8=document.createElement('div');w8.className='an-verwait';
           w8.innerHTML=bic('lock')+' '+esc(String(a.lockver.commit).slice(0,10))
-            +' — loading';
+            +', loading';
           c.appendChild(w8);
         } else if(locked&&!it){
           var w9=document.createElement('div');w9.className='an-verwait';
           w9.innerHTML=bic('lock')+' '+esc(String(a.lockver.commit).slice(0,10))
-            +' — not available';
+            +', not available';
           c.appendChild(w9);
           lockChip(c,a,false);
         } else if(it){
           if(locked) lockChip(c,a,false);  /* lock set, live fallback */
-          c.title=it.nb+' — '+it.title;
+          c.title=it.nb+': '+it.title;
           var pt0=partOf(a),facs0=facetList(it.ns);
           /* a figure frame carries no title header, even selected — a
              placed plot is just the plot (its name lives in the tooltip
@@ -7678,7 +7665,7 @@
              words of its own to edit; otherwise the editor would open blank
              on a double-click and the list would vanish */
           if(a.bib){
-            tx2.title='This file’s references. Cite with [@key] in any text box';
+            tx2.title='Every reference this file can cite';
             /* where it stops, and the slide the rest runs on to */
             if(!_bibHint) bibFitSoon(d2,tx2,a);
           } else
@@ -7877,10 +7864,9 @@
         if(editing){if(cropMode&&selAnnot===i&&!(a.crop&&a.crop.path))
             mkCropHandles(im,layer,s,i);
           else {im.appendChild(mkResize({
-              c:'Drag to resize; Shift stretches the picture',
-              s:a.lockar
-                ?'Drag to resize; Shift stretches the picture'
-                :'Drag to resize freely. Hold Shift to keep its shape'}));
+      c:'Drag to resize (Shift to stretch)',
+      s:a.lockar?'Drag to resize (Shift to stretch)'
+        :'Drag to resize (Shift to keep the shape)'}));
             im.appendChild(mkRotate());}}
         placeAnnot(im);
       } else if(a.k==='video'){
@@ -7910,7 +7896,7 @@
         mv.appendChild(mediaElement(a,i,editing,inlineSrc));
         /* its name is in Object info, never over the clip */
         if(editing){
-          mv.appendChild(mkResize('Drag to resize the clip'));
+          mv.appendChild(mkResize('Drag to resize'));
           mv.appendChild(mkRotate());
         }
         placeAnnot(mv);
@@ -7965,7 +7951,7 @@
           lab.textContent=webHost(a.url)||'web page';
           cov.appendChild(lab);
           wb.appendChild(cov);
-          wb.appendChild(mkResize('Drag to resize the page'));
+          wb.appendChild(mkResize('Drag to resize'));
           wb.appendChild(mkRotate());
         }
         placeAnnot(wb);
@@ -8157,7 +8143,7 @@
           fpb.type='button';
           fpb.className='an-flippages'+(ap6.x+(a.w||40)>95?' on-left':'');
           fpb.innerHTML=bic('pages')+'<span>Configure pages</span>';
-          fpb.title='Order, name and add pages, and pick how they turn';
+          fpb.title='Change the order and names of the pages';
           fpb.addEventListener('mousedown',function(ev){ev.stopPropagation();});
           fpb.addEventListener('click',function(ev){
             ev.stopPropagation();ev.preventDefault();showFlipPane(true,i);});

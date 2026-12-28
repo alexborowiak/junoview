@@ -125,7 +125,7 @@ def test_a_figure_placed_from_an_older_copy_says_so():
       say([r,said]);""")
     assert got[0] == [True, False, False, False, False]
     assert got[1] == [["This figure is the copy kept before its notebook "
-                       "was run again.", "Use the new version"]]
+                       "was run again", "Use the new version"]]
     # every way to put one on a slide asks: the pick, the strip's click and
     # a paste
     deck = assets.deck_js()

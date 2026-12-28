@@ -191,7 +191,7 @@
         setTimeout(function(){
           if(typeof toast==='function')
             toast('That ribbon layout no longer exists. Using '
-              +'Default.');},600);
+              +'Default');},600);
         s='';
       }
       rbnLayoutId=s||'default';
@@ -209,7 +209,7 @@
     var b=$('#rbn-layouts'); if(!b) return;
     var lay=rbnLayoutById(rbnCurrentId());
     var name=(lay&&lay.name)||'Default';
-    b.title='Rearrange the ribbon. Current: '+name;
+    b.title='Choose how the ribbon is arranged';
     b.setAttribute('aria-label','Ribbon layouts. Current: '+name);
   }
   /* the below-the-floor toast is shown once a session. The row clips on

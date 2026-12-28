@@ -985,10 +985,10 @@
     Object.keys(I.byName).forEach(function(n){taken[n]=1;});
     var cur=refNames(f.lbl)[0]||'';
     if(cur) delete taken[cur];
-    askText({title:'A label for '+projBase(f.path),
-      label:'What a reference names it by, as \\ref{fig:map} does',
+    askText({title:'Label for '+projBase(f.path),
+      label:'Label, for references such as \\ref{fig:map}',
       value:cur||refUnique(refSlug('fig:',[projBase(f.path).replace(/\.[^.]+$/,'')]),taken),
-      ok:'Label it'},function(v){
+      ok:'Add label'},function(v){
       if(v==null) return;
       var nm=String(v).trim();
       if(!nm){
@@ -1981,11 +1981,11 @@
      door was pressed (noted on its mousedown): in a box's words, in a
      logbook's text, else the selected box, else a new small box. */
   var refCaret=null,refDlgO={};
-  var REF_AS=[['num','3','\\ref: the number alone'],
-    ['word','Figure 3','\\autoref: the number and the kind of thing numbered (“Figure 3”, “Equation (2)”); after “Figure” or “Table” in your words, the number alone'],
-    ['paren','(3)','\\eqref: the number in brackets, as an equation is referred to'],
-    ['name','words','\\nameref: the caption, heading or slide title'],
-    ['page','page 3','\\cpageref: the page it is on (in a presentation, its slide)']];
+  var REF_AS=[['num','3','The number alone (\\ref)'],
+    ['word','Figure 3','The kind and number (\\autoref)'],
+    ['paren','(3)','The number in brackets (\\eqref)'],
+    ['name','words','The caption or heading (\\nameref)'],
+    ['page','page 3','The page number (\\cpageref)']];
   var REF_AS_CMD={num:'ref',word:'autoref',paren:'eqref',name:'nameref',
     page:'cpageref'};
   /* the caret as the door is pressed, before the press takes the focus */
@@ -2125,22 +2125,26 @@
     q.value=o.q||'';
     q.setAttribute('aria-label','Find');
     q.addEventListener('input',function(){o.q=q.value;o.sel=0;refDlgRows();});
-    btn(head,'exit','Close','Close without inserting (Esc)',refDlgClose,'ref-dlg-x');
-    var chips=el('div','ref-dlg-chips');
+    btn(head,'exit','Close','Close (Esc)',refDlgClose,'ref-dlg-x');
+    var chips=el('div','ref-dlg-chips'),any=false,kinds=0;
     /* the kinds there are, and no others (a logbook has no slides) */
     var have={};
-    refCandidates('','','').forEach(function(t){have[t.kind]=1;});
+    refCandidates('','','').forEach(function(t){
+      any=true;if(!have[t.kind]) kinds++;have[t.kind]=1;});
     [['all','All'],['figure','Figures'],['table','Tables'],['equation','Equations'],
      ['listing','Listings'],['section','Sections'],['slide','Slides']].filter(function(c){
       return c[0]==='all'||have[c[0]]||o.only===c[0];
     }).forEach(function(c){
       var on=o.only===c[0]||(o.only==='figtab'
         &&(c[0]==='figure'||c[0]==='table'||c[0]==='listing'));
-      var b=btn(chips,'',c[1],'Show '+(c[0]==='all'?'everything numbered':c[1].toLowerCase()),
+      var b=btn(chips,'',c[1],'',
         function(){o.only=c[0];o.sel=0;refDlgDraw();},'ref-chip');
       b.setAttribute('aria-pressed',on?'true':'false');
     });
+    /* one kind needs no choosing, and nothing needs no way to put it in */
+    chips.hidden=kinds<2&&o.only==='all';
     var as=el('div','ref-dlg-as');
+    as.hidden=!any;
     el('span','ref-dlg-lab','Insert as',as);
     var cur0=refAsGet();
     REF_AS.forEach(function(x){
@@ -2163,8 +2167,10 @@
       });
     }
     el('div','ref-dlg-body');
-    el('div','ref-dlg-foot','Not listed? Give the picture or table a numbered '
-      +'caption (References › Insert caption).');
+    el('div','ref-dlg-foot',any?'Not listed? Give the picture or table a '
+      +'numbered caption (References › Insert caption).'
+      :'Give a picture or table a numbered caption first (References › '
+      +'Insert caption).');
     refDlgRows();
   }
   function refDlgRows(){
@@ -2178,7 +2184,7 @@
     if(!ts.length){
       var e=document.createElement('p');e.className='ref-dlg-none';
       e.textContent=o.q?'Nothing numbered matches “'+o.q+'”'
-        :'Nothing of this kind is numbered in this '
+        :'Nothing '+(only?'of this kind ':'')+'is numbered in this '
           +(I.bn?'project':'file')+' yet.';
       body.appendChild(e);
       return;
@@ -2211,19 +2217,18 @@
           .replace(/\$\$?\s*$/,''));
       w.textContent=ww;r.appendChild(w);
       var l=document.createElement('span');l.className='ref-dlg-lbl';
-      l.textContent=t.lbls[0]||(t.kind==='figure'||t.kind==='table'?'':'');
+      l.textContent=t.lbls[0]||'';
       r.appendChild(l);
       if(!t.ro){
         var rn=document.createElement('button');rn.type='button';
         rn.className='dbtn ref-dlg-rn';
         rn.innerHTML=bic('pen')+'<span>Rename</span>';
-        rn.title=t.lbls.length?'Give '+refThing(t)+' another label; references '
-          +'that use the old label still work':'Give '+refThing(t)+' a label';
+        rn.title='Give '+refThing(t)+(t.lbls.length?' another label':' a label');
         rn.addEventListener('click',function(e){
           e.preventDefault();e.stopPropagation();refRename(t);});
         r.appendChild(rn);
       }
-      r.title='Put a reference to '+refThing(t)+' where you were typing';
+      r.title='Refer to '+refThing(t)+' where you were typing';
       r.addEventListener('click',function(e){
         e.preventDefault();e.stopPropagation();refDlgPick(t);});
       body.appendChild(r);
@@ -2264,7 +2269,7 @@
       if(sq) try{sq.focus({preventScroll:true});}catch(e){}
     }
     var what=refThing(t);
-    askText({title:(t.lbls.length?'Another label for ':'A label for ')+what,
+    askText({title:(t.lbls.length?'New label for ':'Label for ')+what,
       what:t.lbls.length?'References that use the old label still find '+what+'.':'',
       rows:[{k:'name',label:'Label',value:t.lbls[0]||refSlug(REF_PFX[t.kind]||'ref:',[t.words])}],
       ok:'Rename'},function(v){
@@ -2347,7 +2352,7 @@
     setTool('select');
     var l2=stage.querySelector('.annot-layer');
     if(l2){renderAnnots(l2,s);selectAnnot(l2,s.annots.length-1);}
-    toast(said+'in a new text box: drag the text box into place',5000);
+    toast(said+'in a new text box',5000);
   }
   /* ...in a logbook's text, where the caret was (57p lbCiteOpen), as an atom:
      one step of its undo */

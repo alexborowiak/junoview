@@ -813,10 +813,11 @@
     return (fo&&fo.at===n)?'whole':'';
   }
   function cbPl(n){return n+' line'+(n===1?'':'s');}
+  function cbShowPl(n){return 'Show '+n+' more line'+(n===1?'':'s');}
   function cbChevHtml(v,n,k){
     var shut=v.shut[n]!=null;
     var more=shut?v.shut[n]:k==='block'?v.bl[n]-n:v.ls.length-1;
-    var lab=shut?'Expand: show '+cbPl(more)+' more'
+    var lab=shut?cbShowPl(more)
       :k==='block'?'Collapse the '+cbPl(more)+' under this one'
       :'Collapse the code to this line';
     return '<span class="an-code-chev'+(shut?' shut':'')+'" role="button"'
@@ -824,8 +825,8 @@
       +' title="'+lab+'" aria-label="'+lab+'">'+bic('chev')+'</span>';
   }
   function cbMoreHtml(more,n,live){
-    return '<span class="an-code-more" data-ln="'+n+'" title="'+cbPl(more)
-      +' collapsed'+(live?' — click to show them':'')+'"></span>';
+    return '<span class="an-code-more" data-ln="'+n+'" title="'
+      +(live?cbShowPl(more):cbPl(more)+' collapsed')+'"></span>';
   }
   /* one line's arrow or ⋯ clicked */
   function cbFoldLine(a,n,k){
@@ -1052,7 +1053,7 @@
     var src=String(a.text||'');
     if(!src)
       return editing?'<span class="an-code-ph">'+cbEsc(cbLangName(a.lang)
-        +' code \u2014 double-click to type')+'</span>':' ';
+        +' code. Double-click to type')+'</span>':' ';
     /* folded, the lines cbVis keeps, each coloured as it is in the whole
        source (a line inside a string stays a string); `gut` draws the
        arrows in front of them where the box can be worked on */
@@ -1097,7 +1098,7 @@
   function cbOutMore(a,words,live){
     var b=document.createElement(live?'button':'span');
     b.className='an-code-more an-code-more-out';
-    b.title=words+(live?' — click to expand':'');
+    b.title=words+(live?'. Click to expand':'');
     b.setAttribute('aria-label',b.title);
     if(!live) return b;
     b.type='button';
@@ -1439,7 +1440,7 @@
     if(!n){toast('Every code box '+what+' has this style already');return;}
     markDirty();refresh();
     toast(n+' code box'+(n===1?'':'es')+' '+what+' now '
-      +(n===1?'has':'have')+' this style'+(n>1?'. Ctrl+Z undoes the lot.':''));
+      +(n===1?'has':'have')+' this style'+(n>1?'. Ctrl+Z undoes it':''));
   }
   function cbThemeScope(btn){
     var old=$('#cb-theme-menu'); if(old){overlayDrop(old);return;}
@@ -1471,16 +1472,14 @@
       row('film',r.name,'Every code box in this section',function(){
         cbStyleGive(idxs,st,'in “'+r.name+'”');});
     });
-    row('together','Code on every slide','Every code box in this presentation',
+    row('together','Code on every slide','Every code box in the presentation',
       function(){cbStyleGive((pres.slides||[]).map(function(s,i){return i;}),
         st,'in this presentation');});
-    row('scope','Choose slides','Tick the slides whose code boxes get it',
+    row('scope','Choose slides','',
       function(){
         transScopeDlg(null,{
-          what:'Every code box on them gets this style: '+name+', '
-            +ptShow(sizePt(cbSize(st)))+' pt, its background and border.',
-          count:function(n){return n+' slide'+(n===1?'':'s')
-            +'’ code boxes will get this style';},
+          what:'Gives the code on the slides you tick this style: '+name
+            +', '+ptShow(sizePt(cbSize(st)))+' pt.',
           give:function(list){cbStyleGive(list,st,list.length===1
             ?'on that slide':('on '+list.length+' slides'));}});
       });
@@ -1531,8 +1530,7 @@
       dt.addEventListener('change',function(){
         var v=dt.value;
         if(!cbStyleDo(function(x){cbThemeSet(x,v);}))
-          toast('The next code box you add is drawn in '+cbTheme(v).name
-            +'. Apply to gives this style to the ones there are');
+          toast('New code boxes will be '+cbTheme(v).name);
         else cbKeep(CB_THEME_KEY,v);
       });
     }
@@ -1590,7 +1588,7 @@
       fmtApply(cbCodeOnly(function(x){
         if(on&&cbExe(x)) x.foldOut=1; else delete x.foldOut;}));
       if(on&&a&&!(a.out&&typeof a.out==='object'))
-        toast('Output collapsed: the next run’s output shows as one line');
+        toast('New output will show as one line');
     });
     /* every box, the variables, and whether they are shared */
     var all=$('#cb-runall');
@@ -1598,10 +1596,9 @@
     var rs=$('#cb-restart');
     if(rs) rs.addEventListener('click',function(){
       cbRestart();
-      toast((typeof scrList==='function'&&scrList().some(function(sc){
-        return sc&&sc.init;}))
-        ?'Variables cleared. Run at start scripts run again first'
-        :'Variables cleared');
+      toast('Variables cleared'+(scrList().some(function(sc){
+        return sc&&sc.init;})
+        ?'. Scripts marked Run at start will run again':''));
     });
     /* Escape in a code box being typed in while presenting leaves the box,
        not the show. The editor's Escape ladder reads keys at capture and
@@ -1629,8 +1626,8 @@
           focusAdd(x,{at:nextAnimOrder(s),fx:'run'});
       }));
       if(typeof animPaneSync==='function') animPaneSync();
-      toast(on?'Run as animation: in the show this code runs on its own click'
-        :'This code is no longer a step of the animation');
+      toast(on?'This code runs on a click of its own when presenting'
+        :'This code no longer has a click of its own');
     });
     /* Runnable code may be made display-only, but ordinary code text cannot
        be made executable here. Execution starts only from Insert >
@@ -1645,7 +1642,7 @@
         cbRunOff(x);
       }));
       if(typeof animPaneSync==='function') animPaneSync();
-      toast('Display-only code — it no longer runs');
+      toast('This code no longer runs');
     });
     /* the Run button down the side, for the whole presentation */
     var bb=$('#cb-btn');
@@ -1655,8 +1652,7 @@
       bb.setAttribute('aria-pressed',String(!pres.cbBtnOff));
       toast(pres.cbBtnOff
         ?'Run buttons hidden. Use the Code tab or Shift+Enter'
-        :pres.cbBtnOut?'Runnable code has its Run button on its output again'
-        :'Runnable code has its Run button down its side again');
+        :'Run buttons shown');
       cbDeckSync();
     });
     /* Run on the output's top left, or down the side again. Turning it on
@@ -1669,8 +1665,8 @@
       else delete pres.cbBtnOut;
       markDirty();refresh();
       cbDeckSync();
-      toast(on?'Run is on the top left of each runnable box’s output'
-        :'Run is down the side of each runnable box again');
+      toast(on?'Run is now above the output, on the left'
+        :'Run is now down the side');
     });
     /* Edit during presentation (`cbLive`) and Run during presentation
        (`cbShowRun`). Editing includes running, so turning Edit on turns Run
@@ -1685,9 +1681,8 @@
       refresh();   /* the side Run button follows it in the show */
       cbDeckSync();
       toast(pres.cbLive
-        ?'Code boxes can be typed in while presenting'
-        :'Code boxes are no longer typed in while presenting'
-          +(pres.cbShowRun?'; Run still runs them':''));
+        ?'Code can be changed while presenting'
+        :'Code cannot be changed while presenting');
     });
     var sr=$('#cb-showrun');
     if(sr) sr.addEventListener('click',function(){
@@ -1698,8 +1693,8 @@
       refresh();
       cbDeckSync();
       toast(on
-        ?'While presenting, runnable code has its Run button'
-        :'Code is no longer run or typed in while presenting');
+        ?'Code can be run while presenting'
+        :'Code cannot be run while presenting');
     });
     /* the folder Python reads its files from */
     var dd=$('#cb-data');
@@ -1710,8 +1705,8 @@
       markDirty();
       sh.setAttribute('aria-pressed',String(!pres.cbIso));
       toast(pres.cbIso
-        ?'Each code box now runs separately; its variables are not shared'
-        :'Code boxes now share their variables, as a notebook’s cells do');
+        ?'Each code box now has its own variables'
+        :'Code boxes now share their variables');
     });
   }
   /* the character a point on the face is over, for the caret */

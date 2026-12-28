@@ -306,8 +306,8 @@ def test_the_notes_view_and_the_doors_to_save_a_picture():
     assert "pnEditor(bn,r,{rows:6,close:close})" in pop
     assert "id='pfp-pop-keep'" in pop
     # the slide's right-click asks 57y2 for its rows
-    assert ("if(typeof picKeepRows==='function') picKeepRows(m,row);"
-            in lift_fn(deck, "openCanvasMenu"))
+    assert ("if(typeof picKeepRows==='function') picKeepRows(c.sec,c.row);"
+            in lift_fn(deck, "cmPictureRows"))
     rows = lift_fn(deck, "picKeepRows")
     assert "'Save to folder or photo album'" in rows
     assert "'Caption from the notes: '+t.name" in rows

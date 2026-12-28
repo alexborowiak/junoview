@@ -502,6 +502,6 @@ def test_a_save_that_failed_is_said_and_tried_again(out):
     assert "if(silent) scheduleAutosave();" in save
     # its reason is the tooltip, set after the one every readout gets
     say = lift_fn(out, "statusSay")
-    tail = say[say.index("'unsaved \\u2014 click Save to try again'"):]
+    tail = say[say.index("'unsaved. Click Save to try again'"):]
     assert tail.index("markSaveClickable(el);") < tail.index("el.title=")
     assert "' could not be written'" in tail

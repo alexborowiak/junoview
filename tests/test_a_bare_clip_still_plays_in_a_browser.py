@@ -1,7 +1,7 @@
 # ruff: noqa: F811
 """A clip with its controls hidden can always be played in the show.
 
-With "Show playback controls" off and "Play when it arrives" off, nothing
+With "Show playback controls" off and "Play automatically" off, nothing
 could start a sound in the show: a hidden-controls <audio> draws nothing, so
 there is nothing to click. A video already plays on a click (pinned below).
 A bare sound plays when it arrives, and the Clip options show that box

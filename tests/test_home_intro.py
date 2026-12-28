@@ -216,7 +216,7 @@ def test_skip_and_stop_split_out_of_the_full_stop():
     # two buttons, a mark and a word each (never icon-only), in a group
     # that is read out -- the scene itself is not
     built = lift_fn(sec, "ctlBuild")
-    assert "[SKIP_IC,'Skip','Skip the introduction" in built
+    assert "[SKIP_IC,'Skip','End the introduction" in built
     assert "var CTL_STOP=[STOP_IC,'Pause'," in sec
     assert "var CTL_PLAY=[PLAY_IC,'Play'," in sec
     assert "e.appendChild(document.createTextNode(v[1]));" in lift_fn(

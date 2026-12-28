@@ -26,7 +26,7 @@ def test_the_present_tab_says_custom_show(out):
 
 
 def test_every_word_about_a_subset_says_custom_show(out):
-    for now in ("menuHead(m,'in these custom shows');",
+    for now in ("{fly:'Custom shows',ic:'present',of:['shows'],keep:1}",
                 "hd.textContent='Custom shows';",
                 "nb.innerHTML=bic('plus')+' <span>New custom show</span>';",
                 "askText({title:'New custom show',label:'Name',",

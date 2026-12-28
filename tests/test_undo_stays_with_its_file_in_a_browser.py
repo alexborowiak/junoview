@@ -17,7 +17,7 @@ import time
 
 import pytest
 
-from decks_browser_helpers import answer_name, center, click
+from decks_browser_helpers import answer_name, center, click, peek_files
 from test_folders_in_a_browser import (  # noqa: F401
     _on_page,
     _open_from_page,
@@ -61,12 +61,7 @@ def _intro(pg):
 
 
 def _double(pg, name):
-    # over the slide editor the Files pane is tucked away until its edge
-    # tab is hovered
-    t = center(pg, "#filespane-tab")
-    if t and t[2] > 0:
-        pg.mouse.move(t[0], t[1], steps=2)
-        time.sleep(0.3)
+    peek_files(pg)
     at = center(pg, "#pjt-list .pjt-row", 0, name)
     assert at and at[2] > 0, name
     pg.mouse.move(at[0], at[1], steps=3)

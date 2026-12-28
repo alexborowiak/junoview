@@ -411,7 +411,7 @@ def test_one_alt_text_for_several_asks_first(pg):
     _do(pg, "#fmt-alt")
     ask = pg.evaluate("[document.querySelector('.ask-dlg').innerText,"
                       "document.querySelector('#ask-area').value]")
-    assert "What these 2 pictures show" in ask[0] and ask[1] == "", ask
+    assert "Alt text for 2 pictures" in ask[0] and ask[1] == "", ask
     # set as it opened: each keeps its own words
     pg.mouse.click(*_mid(pg, "#ask-ok"))
     pg.wait_for_timeout(300)

@@ -84,7 +84,7 @@ def test_saving_one_puts_it_in_the_gallery(out):
     assert "      hit.label=label;hit.items=items;" in out
     assert "      flowed=layoutFlow(hit,oldItems,oldMast);" in out
     assert "          lbEdit=l.id;lbName=l.label;lbItems=deep(l.items||[]);" in out
-    assert "rm.title='Slides already laid out this way keep their boxes';" in out
+    assert "rm.title='Slides that use this layout do not change';" in out
 
 
 def test_a_layout_of_your_own_survives_a_save(out):

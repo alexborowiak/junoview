@@ -468,24 +468,19 @@ def test_the_words_are_the_owners():
     for w in ("'Gradient stops'", "'Select a single shape to edit gradient "
               "stops'", "'Add stop'", "'Remove stop'",
               "'A gradient holds at most ten stops'",
-              "'A gradient needs at least two stops'",
-              "'Remove the selected stop'",
-              "'Add a stop halfway between the selected stop and '"
-              "\n        +'the next stop (the stop before, when the selected "
-              "stop is the last)'",
+              "'A gradient needs at least two colours'",
+              "'Remove the selected colour'",
+              "add.title=full?ten:'Add a colour after the selected one';",
               "'Stop '+(ord.indexOf(i)+1)+' of '+n"):
         assert w in block, w
     assert "'Colour of gradient stop '" in src
     assert "'Any other colour for gradient stop '" in src
-    assert "'Transparent stop'" in src
-    deg = "\N{DEGREE SIGN}"
-    assert (f"tip:'The direction the gradient runs: 0{deg} is left to "
-            f"right, '\n          +'90{deg} top to bottom',") \
-        in lift_fn(src, "gradRows")
+    assert "'Transparent'" in src
+    assert "tip:'Which way the gradient runs'," in lift_fn(src, "gradRows")
     html = assets.deck_html()
-    assert ('title="Fill: every colour, or none, a tint or a gradient, and '
-            "a gradient's stops and angle\"") in html
-    helptext = " ".join(assets.load("html/help.html").split())
+    assert ('title="Fill with a colour, gradient or picture"') in html
+    helptext = " ".join(assets.load("html/help.html").split()).replace(
+        "&rsquo;", "'")
     for w in ("<i>Style &rsaquo; Fill &#9662;</i> offers none",
               "A gradient's stops sit on a bar at the top of the menu: click "
               "the bar to add a stop, drag a stop to move the stop, and the "

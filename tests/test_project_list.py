@@ -120,7 +120,7 @@ def test_a_filter_is_one_flat_list_that_says_each_folder():
 
 
 def test_the_presentations_are_the_panes_alone():
-    page = assets.load("html/page.html")
+    page = assets.load("html/deck.html")
     pane = page[page.index('id="filespane"'):]
     pane = pane[:pane.index("</aside>")]
     for el in ("pj-pres", "pj-pres-h", "pj-pres-n", "pj-new", "pj-folder",
@@ -128,7 +128,7 @@ def test_the_presentations_are_the_panes_alone():
         assert f'id="{el}"' in pane, el
     # a repository is a tab of its own, so the pane is this list's alone:
     # its title carries the count, and no repository is in it
-    head = pane[pane.index('class="fs-head"'):]
+    head = pane[pane.index('class="selpane-h"'):]
     head = head[:head.index("</div>")]
     assert "Files" in head and 'id="pj-pres-n"' in head
     for gone in ("fs-tab", "fs-repo", "rp-tree", "rp-head", "pj-pres-fold",
@@ -145,10 +145,8 @@ def test_the_list_is_a_part_and_boots_with_the_others():
     assert boot.index("partsBoot();") < boot.index("projectListBoot();")
     pb = lift_fn(_deck(), "projectListBoot")
     for door in ("#pj-pres-list", "#pj-new", "#pj-folder", "#pj-library",
-                 "#pj-find", "#vw-files"):
+                 "#pj-find"):
         assert door in pb, door
-    assert "APP.pjRender=pjRender" in pb
-    assert "APP.filesPaneToggle()" in pb
 
 
 def test_a_click_opens_and_ctrl_click_adds_to_the_tabs():
@@ -240,7 +238,7 @@ def test_every_change_the_library_sees_redraws_the_list():
     assert "parts:p.parts||[]" in lift_fn(deck, "presentationSummary")
 
 
-def test_the_editor_has_its_door_and_steps_aside_for_the_pane():
+def test_the_editor_has_its_door():
     deck_html = assets.load("html/deck.html")
     # a panel, first of View's Panels, so it stays on the row at a laptop's
     # ~1300px where Window is a button
@@ -250,39 +248,23 @@ def test_the_editor_has_its_door_and_steps_aside_for_the_pane():
     assert win.index('id="vw-files"') < win.index('id="objects-btn"')
     # words plus an icon, never icon-only, and the word says what the pane
     # holds
-    assert "> Files</button>" in win
+    assert "> File control</button>" in win
     app_css = assets.load("css/app.css")
     assert "body{--deck-left:var(--presrail-w);}" in app_css
-    wide = re.search(r"@media \(min-width:1000px\)\{\s*body\.files-open"
-                     r"\{--deck-left:calc\(var\(--presrail-w\) \+ "
-                     r"var\(--files-w\)\);\}", app_css)
-    assert wide, "the editor steps aside only where the page does"
-    # the editor's full height: there is no app header over it
-    rule = re.search(r"\.filespane\{([^}]*)\}", app_css).group(1)
-    assert "top:0;" in rule
     deck_css = assets.load("css/deck.css")
     assert ".deck.editing{left:var(--deck-left,var(--presrail-w));" \
         in deck_css
     assert ".deck.editing .dc-resize{" in deck_css
-    film = deck_css[deck_css.index(".film-resize{"):]
+    film = deck_css[deck_css.index("\n.film-resize{"):]
     assert "var(--deck-left,var(--presrail-w))" in film[:300]
 
 
-def test_one_pane_one_pressed_state_and_the_editor_opens_it_on_the_list():
-    app = assets.load("js/app.js")
-    fp = lift_fn(app, "fpSet")
-    # only the editor's button is pressed by it (fpLit: lit while the
-    # list can be seen); the notebook's ribbon button opens a
-    # repository's tab
-    lit = lift_fn(app, "fpLit")
-    assert "fpLit();" in fp and "#files-btn" not in fp
-    assert "var b=$('#vw-files')" in lit and "#files-btn" not in lit
-    # the list is the editor's: a pane opened before it loads asks for it
-    assert ("if(open) jvDeck.then(function(){if(APP.pjRender) "
-            "APP.pjRender();});") in fp
-    assert "APP.filesPaneToggle=fpToggle;" in app
-    tog = lift_fn(app, "fpToggle")
-    assert "var open=!fpShown();" in tog and "fpSet(open);" in tog
+def test_the_panel_is_one_of_the_docks():
+    """The docks (05b) show the list, hide it and light its button on View,
+    as they do for every panel."""
+    docks = assets.load("js/deck/05b-docks.js")
+    assert "PANE_IDS.concat(['filespane','openpane'])" in docks
+    assert "[['#vw-files','filespane']" in docks
     css = assets.load("css/app.css")
     assert ".fs-view{display:flex;flex-direction:column;flex:1 1 auto;" \
         "min-height:0;}" in css

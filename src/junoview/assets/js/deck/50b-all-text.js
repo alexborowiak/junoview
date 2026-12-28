@@ -92,7 +92,7 @@
     }
     if(lockedAll(a)){
       if(a.md||a.maths) el.readOnly=true; else el.contentEditable='false';
-      el.title='Fully locked. Unlock from the right-click menu or Layers pane';
+      el.title='This object is locked. Right-click to unlock';
     }
     el.setAttribute('aria-label','The words of this box, slide '+slideNo(r.si));
     el.style.color=tokVal(col||'@ink');
@@ -174,7 +174,7 @@
     ov.className='deck-design deck-alltext';ov.id='deck-alltext';
     ov.setAttribute('role','dialog');ov.setAttribute('aria-label','All text');
     ov.innerHTML='<div class="dh-head">'
-      +'<span class="dh-t">All text — “'+esc(pres.name||'this presentation')
+      +'<span class="dh-t">All text in “'+esc(pres.name||'this presentation')
       +'”</span><span class="atx-n" id="atx-n"></span>'
       +'<span class="deck-spring"></span>'
       +'<label class="atx-tl" for="atx-type">Type</label>'

@@ -473,14 +473,14 @@
         k.lang,function(v){o.set({lang:v});});
       sel('The code\u2019s colours',CB_THEMES.map(function(T){return [T.id,T.name];}),
         k.T.id,function(v){o.set({th:v});});
-      var nb=btn('numlist','Line numbers','Number the lines of this code',
+      var nb=btn('numlist','Line numbers','Number the lines',
         function(){o.set({ln:!k.o.ln});},'jn-cbb-ln');
       nb.setAttribute('aria-pressed',String(!!k.o.ln));
     } else {
       var L=typeof cbLangOr==='function'?cbLangOr(k.lang):null;
       h.appendChild(jnEl('span','jn-cbh-l',L?L.name:k.lang));
     }
-    btn('copy','Copy','Copy this code',function(){jnCbCopy(k.src);});
+    btn('copy','Copy','',function(){jnCbCopy(k.src);});
     return h;
   }
   /* A card's code, coloured: its words drawn afresh in the run's colours,
@@ -705,8 +705,7 @@
     /* Back to notes is the one way back; All notes and Close under the
        note would do the same thing under two names. What was written is
        kept either way. */
-    var back=jnBtn(bic('return'),'Back to notes','Back to the notes (Esc). '
-      +'What you wrote is kept',function(){V.close();},'jn-pgv-home');
+    var back=jnBtn(bic('return'),'Back to notes','Back to notes (Esc)',function(){V.close();},'jn-pgv-home');
     top.appendChild(back);
     /* opened from a link in another note: Back to that note, as it was
        open (over the board or as a page) */
@@ -715,7 +714,7 @@
       pf=prev?jnFind(prev.id,prev.page):null;
     if(pf&&!pf.note.bin)
       top.appendChild(jnBtn(bic('return'),'Back to “'+jnName(pf.note)+'”',
-        'Open the note this one was opened from',function(){
+        '',function(){
           V.close();jnBackTo(trail);},'jn-pgv-back'));
     /* the notes page's name reads as where the note is ("In Notes"), and
        Back to notes as a boxed button: two grey words side by side would
@@ -728,8 +727,7 @@
     whereSay();
     top.appendChild(where);
     /* the Outline, folded into a menu button on a narrow page */
-    var olDoor=jnBtn(bic('outline'),'Outline ▾','The note’s headings: click '
-      +'one to go to it',function(b){olMenu(b);},'jn-pgv-oldoor');
+    var olDoor=jnBtn(bic('outline'),'Outline ▾','Go to a heading',function(b){olMenu(b);},'jn-pgv-oldoor');
     olDoor.hidden=true;
     top.appendChild(jnEl('span','jn-spring'));top.appendChild(olDoor);
     el.appendChild(top);

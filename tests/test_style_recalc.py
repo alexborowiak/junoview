@@ -203,8 +203,7 @@ def test_the_child_combinators_match_the_markup():
     page_html = assets.load("html/page.html")
     # #animpane sits directly in the stage wrapper (6-space indent level)
     wrap = deck_html.index('<div class="deck-stagewrap" id="deck-stagewrap">')
-    pane = deck_html.index('<aside class="selpane side-pane animpane" '
-                           'id="animpane"')
+    pane = deck_html.index('<aside class="selpane animpane" id="animpane"')
     assert deck_html[wrap:pane].count("<div") - deck_html[wrap:pane].count(
         "</div>") == 1, "animpane must be a child of .deck-stagewrap"
     # #pres-name is a child of .dc-name
@@ -548,8 +547,8 @@ console.log(JSON.stringify(out));
     for m in re.finditer(r"([^{}]*)\{[^}]*var\(--pane-w", css):
         for sel in m.group(1).split(","):
             last = re.split(r"[ >+~]", sel.strip())[-1]
-            assert re.search(r"\.(deck-stage|selpane|pane-tabs|story-strip)\b",
-                             last), sel
+            assert re.search(r"\.(deck-stage|selpane|pane-tabs|story-strip"
+                             r"|deck-notes|deck-sheets|sv-rail)\b", last), sel
 
 
 def _readers(var: str) -> list[str]:
@@ -574,14 +573,18 @@ def test_the_strip_drag_writes_the_two_things_it_moves():
     up = drag[drag.index("function up(){"):]
     assert "--film-w" not in mv
     assert "if(col) col.style.width=w+'px';" in mv
-    assert "h.style.left='calc(var(--presrail-w) + '+w+'px - 3px)';" in mv
+    # the handle follows on whichever side the column stands
+    assert "h.style.left='calc(var(--deck-left) + '+w+'px - 3px)';" in mv
+    assert "h.style.right=w+'px';" in mv
     # handed back to the stylesheet in one write on the way out
     assert up.index("if(col) col.style.width='';") < up.index(
-        "if(w) deckEl.style.setProperty('--film-w',w+'px');")
-    assert "h.style.left='';" in up
+        "if(w) dockWSet(dockSide('film'),w);")
+    assert "h.style.left='';h.style.right='';" in up
     assert "document.addEventListener('pointercancel',up);" in drag
-    # nothing else reads --film-w, so those two are the whole picture
-    assert sorted(set(_readers("--film-w"))) == [".deck-create", ".film-resize"]
+    # nothing else reads the width, so those two are the whole picture
+    assert set(_readers("--film-w")) == {".deck.editing"}
+    assert sorted(set(_readers("--film-cw"))) == [
+        ".deck-create", ".film-resize"]
 
 
 def test_the_builder_edge_drag_writes_what_it_moves():
@@ -595,12 +598,9 @@ def test_the_builder_edge_drag_writes_what_it_moves():
     assert "if(live) dcwLive(w);" in drag
     assert drag.index("dcwLive(0);") < drag.index(
         "if(w) document.documentElement.style.setProperty('--dc-w',w+'px');")
-    # the readers dcwLive stands in for -- plus the strip's own fallback
-    # width (.deck-create and .film-resize while EDITING, which the live
-    # path is never used for: it is only for the docked builder)
+    # the readers dcwLive stands in for
     assert sorted(set(_readers("--dc-w"))) == [
-        ".apptop", ".dc-resize", ".deck-create", ".deck.creating", ".docs",
-        ".film-resize"]
+        ".apptop", ".dc-resize", ".deck-create", ".deck.creating", ".docs"]
     assert "&&!dk.classList.contains('editing'));" in drag
 
 

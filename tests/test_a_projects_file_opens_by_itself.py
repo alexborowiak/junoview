@@ -92,8 +92,7 @@ say('P - a');IN={};out.out=say('P - a');
 console.log(JSON.stringify(out));
 """)
     assert out["alone"] == [False, "P", "P", "P"]
-    assert out["title"] == ("In the project “P”. Open “P” with this file on "
-                            "screen")
+    assert out["title"] == "Open the project “P”"
     assert out["label"] == out["title"]
     # in the project its tabs say so, and a file of no project says nothing
     assert out["inside"] == [True, "", "P", ""]

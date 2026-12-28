@@ -123,7 +123,7 @@
       else no.push(String(it.file.name||'a file'));
     });
     var refused=no.length?'Not added: '+projNamesSay(no)
-      +' — a project keeps pictures, .bib and text files':'';
+      +'. A project keeps pictures, .bib and text files':'';
     if(refused) toast(refused,8000);
     if(!ok.length) return Promise.resolve([]);
     /* said again with what was added, so neither hides the other */
@@ -179,8 +179,9 @@
       /* a picture the project already had, used again, is reported as such */
       var reused=taken.reused||0,added=keys.length-reused;
       if(reused) toast((added?added+' file'+(added===1?'':'s')+' added to “'
-          +(dir||bn)+'”; ':'')+reused+' picture'+(reused===1?'':'s')
-          +' the project had already, kept once'+also,also?9000:5000);
+          +(dir||bn)+'”. ':'')+reused+' picture'
+        +(reused===1?' was':'s were')+' already in the project'+also,
+        also?9000:5000);
       else if(keys.length>1) toast(keys.length+' files added to “'+(dir||bn)+'”'+also,
         also?9000:5000);
       else if(keys[0].indexOf('f:')===0){
@@ -256,8 +257,8 @@
         rec.size=t.length;rec.text=t;
         if(kind==='bib'){
           var n=Object.keys(bibParse(t).entries).length;
-          toast('“'+projBase(at.path)+'”: '+n+' reference'+(n===1?'':'s')
-            +' — cite each reference as [@key]',6000);
+          toast('“'+projBase(at.path)+'” added, with '+n+' reference'
+            +(n===1?'':'s'),5000);
         }
         return keep();
       });
@@ -437,7 +438,7 @@
     var img=projKindOf(f)==='image',nm=projBase(f.path);
     return projUploadKindOf(file).then(function(k){
       if(img?k!=='image':(k!=='bib'&&k!=='text')){
-        toast('Not replaced: '+file.name+' — “'+nm+'” takes '
+        toast('“'+nm+'” can only be replaced by '
           +(img?'a picture':'a .bib or text file'),8000);
         return;
       }
@@ -623,9 +624,8 @@
         :Promise.resolve(0);
       return uses.then(function(n){
         n=n||0;
-        if(!quiet) toast(src+' has not changed since Junoview last read the file'
-          +(n?': '+n+' use'+(n===1?'':'s')+' of '+projBase(f.path)+' refreshed'
-            :': nothing to refresh'),5000);
+        if(!quiet) toast(n?n+' use'+(n===1?'':'s')+' of '+projBase(f.path)+' refreshed'
+          :src+' has not changed',5000);
         return {same:1,n:n};
       });
     }
@@ -689,8 +689,8 @@
       var bits=[];
       if(r.files) bits.push('Read '+r.files+' file'+(r.files===1?'':'s')
         +' again: '+r.n+' use'+(r.n===1?'':'s')+' refreshed');
-      if(r.ask.length) bits.push('Files that need permission to be read — '
-        +'press Refresh from source on each: '+projNamesSay(r.ask));
+      if(r.ask.length) bits.push('Press Refresh from source to allow reading '
+        +projNamesSay(r.ask));
       if(r.closed.length) bits.push('Pictures whose notebooks are not open: '
         +projNamesSay(r.closed));
       if(r.lost.length) bits.push('Could not read: '+projNamesSay(r.lost.map(function(l){
@@ -947,8 +947,8 @@
       var it=ITEMS[nsKey(at.stem,at.anchor)],now=it&&it.title;
       if(now&&now!==fr.title){
         projSrcSet(id,'missing');
-        if(!quiet) toast('The figure at that place in '+what+' is now “'+now
-          +'”, not “'+fr.title+'”: '+nm+' was left unchanged',9000);
+        if(!quiet) toast('The figure there is now “'+now+'”, not “'+fr.title
+          +'”, so '+nm+' was left as it was',9000);
         return Promise.resolve({moved:1});
       }
     }
@@ -964,9 +964,8 @@
           /* a use that fell behind the file still takes it */
           return projRefreshUses(bn,id,true).then(function(n){
             n=n||0;
-            if(!quiet) toast(nm+' is the same as the figure in '+what
-              +(n?': '+n+' use'+(n===1?'':'s')+' of '+nm+' refreshed'
-                :': nothing to refresh'),5000);
+            if(!quiet) toast(n?n+' use'+(n===1?'':'s')+' of '+nm+' refreshed'
+              :nm+' has not changed',5000);
             return {same:1,n:n};
           });
         }
@@ -1166,23 +1165,17 @@
       words.appendChild(st);
     }
     var acts=pfEl('span','pfp-from-acts');
-    var nm=projBase(f.path);
     if(fr.k==='nb'){
-      acts.appendChild(pfBtn(bic('reload'),'Refresh from notebook','Read the '
-        +'figure from the notebook again; every use of '+nm+' takes the new '
-        +'picture',function(){projSrcRefresh(bn,f.id);}));
-      acts.appendChild(pfBtn(bic('nb'),'Open the notebook','The notebook the '
-        +'figure was taken from',function(){projNbShow(fr);}));
+      acts.appendChild(pfBtn(bic('reload'),'Refresh from notebook','Read the figure from the notebook again',function(){projSrcRefresh(bn,f.id);}));
+      acts.appendChild(pfBtn(bic('nb'),'Open the notebook','Open the notebook '
+        +'the figure came from',function(){projNbShow(fr);}));
     } else {
       acts.appendChild(pfBtn(bic('reload'),'Refresh from source','Read '
-        +(fr.name||'the file')+' from your computer again; every use of '+nm
-        +' takes the new picture',function(){projSrcRefresh(bn,f.id);}));
-      acts.appendChild(pfBtn(bic('upload'),'Replace','Choose another file '
-        +'on your computer in place of '+nm+'; the new file becomes the '
-        +'source',function(){projReplaceAsk(bn,f.id);}));
+        +(fr.name||'the file')+' again',function(){projSrcRefresh(bn,f.id);}));
+      acts.appendChild(pfBtn(bic('upload'),'Replace','Use another file from '
+        +'this computer instead',function(){projReplaceAsk(bn,f.id);}));
     }
-    acts.appendChild(pfBtn(bic('unlink'),'Unlink','Keep '+nm+' unchanged, no '
-      +'longer linked to '+projSrcWhat(f),function(){projSrcUntie(bn,f.id);}));
+    acts.appendChild(pfBtn(bic('unlink'),'Unlink','Stop reading the file from '+projSrcWhat(f),function(){projSrcUntie(bn,f.id);}));
     line.appendChild(acts);
     col.appendChild(line);
     projSrcCheck(bn,f.id,false,f);
@@ -1203,9 +1196,9 @@
       line.appendChild(document.createTextNode(' '));}
     var acts=pfEl('span','pfp-from-acts');
     acts.appendChild(pfBtn(bic('reload'),'Refresh from source','Read '
-      +(f.from.name||'the file')+' again',function(){projSrcRefresh(bn,f.id);}));
-    acts.appendChild(pfBtn(bic('unlink'),'Unlink','Keep the words unchanged, '
-      +'no longer read again from '+(f.from.name||'the file'),
+        +(f.from.name||'the file')+' again',function(){projSrcRefresh(bn,f.id);}));
+    acts.appendChild(pfBtn(bic('unlink'),'Unlink','Stop reading the file from '
+        +(f.from.name||'the file'),
       function(){projSrcUntie(bn,f.id);}));
     line.appendChild(acts);
     col.appendChild(line);
@@ -1333,8 +1326,7 @@
           ||stem));
         sec.appendChild(hd);
         if(sh.asleep){
-          hd.appendChild(pfBtn(bic('reload'),'Wake','Wake the notebook, unloaded '
-            +'to save memory',
+          hd.appendChild(pfBtn(bic('reload'),'Wake','Load the notebook again',
             function(){
               Promise.resolve(APP.napWake&&APP.napWake(stem,true)).then(draw);}));
           body.appendChild(sec);any=true;
@@ -1367,8 +1359,8 @@
         hd.appendChild(pfEl('span','pjt-nbname',x.title));
         hd.appendChild(pfEl('span','pjt-tile-in','not open'));
         var op=projNbOpenAct(x.path);
-        if(op) hd.appendChild(pfBtn(bic('open'),'Open','Open '+x.path
-          +' to pick figures from the notebook',function(){op();setTimeout(draw,1500);}));
+        if(op) hd.appendChild(pfBtn(bic('open'),'Open','Open the notebook to '
+          +'pick figures from',function(){op();setTimeout(draw,1500);}));
         sec.appendChild(hd);
         body.appendChild(sec);any=true;
       });
@@ -1380,7 +1372,7 @@
           +'to take its figures into the project.'));
         var tb=$('#tab-open');
         if(tb) none.appendChild(pfBtn(bic('nb'),'Open a notebook',
-          'Open a notebook, then pick the notebook’s figures here',function(){
+          'Open a notebook to pick figures from',function(){
             ov.hidden=true;tb.click();}));
         body.appendChild(none);
       }
@@ -1405,7 +1397,7 @@
     t.setAttribute('role','option');
     t.dataset.ref=fg.ref;
     if(fg.page!=null) t.dataset.page=String(fg.page);
-    var name=fg.title+(fg.n>1?' — figure '+(fg.page+1)+' of '+fg.n:'');
+    var name=fg.title+(fg.n>1?', figure '+(fg.page+1)+' of '+fg.n:'');
     t.dataset.find=(name+' '+fg.sec+' '+fg.stem).toLowerCase();
     var box=pfEl('span','pjt-thumb');
     if(fg.fig.kind==='plotly'){
@@ -1430,12 +1422,11 @@
     t.appendChild(st);
     var have=projNbHave(bn,fg);
     if(have){
-      st.textContent='In the project as '+have.path+' — Refresh from notebook';
-      t.title='“'+name+'” is in the project as '+have.path+'. Click to read '
-        +'the figure from the notebook again';
+      st.textContent='In the project as '+have.path;
+      t.title='Get “'+name+'” from the notebook again';
     } else {
       st.textContent='Add to the project';
-      t.title='Add “'+name+'” to the project, linked to the notebook';
+      t.title='Add “'+name+'” to the project';
     }
     t.addEventListener('click',function(e){
       e.stopPropagation();
@@ -1443,7 +1434,7 @@
       if(h2){
         st.textContent='Reading the figure again…';
         projSrcRefresh(bn,h2.id).then(function(){
-          st.textContent='In the project as '+h2.path+' — Refresh from notebook';
+          st.textContent='In the project as '+h2.path;
           if(place){ov.hidden=true;projPlaceImage(bn,h2.id);}
         });
         return;

@@ -113,13 +113,13 @@ def test_a_sliding_row_has_no_bar_and_the_wheel_moves_it(barred, site):  # noqa:
 
 
 @pytest.mark.parametrize("width", [1300, 390])
-def test_a_logbooks_left_column_holds_its_cross(barred, site, width):  # noqa: F811
+def test_a_logbooks_left_column_holds_its_head(barred, site, width):  # noqa: F811
     ctx, page, errors = _open(barred, site, width=1300, height=760)
     _new(page, "log")
     _size(page, width, 760)
     column = page.evaluate(
         "()=>{const n=document.getElementById('lb-nav'),"
-        "x=n.querySelector('.lb-nav-x').getBoundingClientRect(),"
+        "x=n.querySelector('.dock-shut').getBoundingClientRect(),"
         "r=n.getBoundingClientRect();return {over:n.scrollWidth-"
         "n.clientWidth,past:x.right-(r.left+n.clientLeft+n.clientWidth)};}")
     assert column["over"] <= 0, column     # no bar along the column's foot
@@ -212,7 +212,7 @@ def test_a_phones_menu_keeps_its_keys_in_their_buttons(chromium, site):  # noqa:
                      button="right")
     page.wait_for_timeout(400)
     menu = page.evaluate(
-        "()=>{const m=[...document.querySelectorAll('.canvas-menu')].filter("
+        "()=>{const m=[...document.querySelectorAll('#canvas-menu')].filter("
         "e=>e.getClientRects().length).pop();return {sideways:m.scrollWidth"
         "-m.clientWidth,keys:m.querySelectorAll('kbd').length,past:["
         "...m.querySelectorAll('button')].filter(b=>{const k=b"

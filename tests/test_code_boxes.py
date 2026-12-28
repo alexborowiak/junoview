@@ -90,8 +90,7 @@ def test_the_doors_on_the_ribbon_on_the_box_and_on_the_keyboard(out):
     assert "table:1,flip:1,guide:1,code:1,html:1,runcode:1};" in out
     assert "      :(kind==='code')" in out
     assert '<i data-ic="code"></i><span>Code text</span></button>' in write
-    assert "display-only coloured code" in write
-    assert "Runnable code" in write
+    assert "Add code to show, not to run" in write
     # every ribbon layout places it (test_ribbon_layouts checks the sets)
     lay = assets.load("js/deck/07-ribbon-layouts.js")
     assert lay.count("'dc-md','dc-code'") == 8
@@ -405,7 +404,7 @@ def test_it_is_drawn_everywhere_the_slide_is(out):
     # the strip's thumbnail
     assert "      if(a.k==='code'){miniCode(d,a);return;}" in out
     # named in the Objects pane, found by Find, fenced in the review
-    assert "      return cbLangName(a.lang)+' code \\u2014 '" in out
+    assert "      return cbLangName(a.lang)+' code: '" in out
     assert "      if(a.k==='text'||a.k==='code') bits.push(a.text||'');" in out
     assert "words.push(mdFenced(cbLangOr(a.lang).id,a.text));" in out
     # a Markdown box's ```python fence is coloured too

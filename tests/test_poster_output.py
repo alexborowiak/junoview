@@ -74,7 +74,7 @@ def test_crop_menu_gained_the_rectangular_trim_ui(out):
     four steppers in the crop menu, live on the selection, plus Reset.
     """
     assert "row.className='crop-inset';" in out
-    assert "head('Trim the edges (%)');" in out
+    assert "menuHead(menu,'Trim the edges (%)');" in out
     assert "if(v) a.crop[p[0]]=v; else delete a.crop[p[0]];" in out
     assert ".crop-inset input{" in out
 

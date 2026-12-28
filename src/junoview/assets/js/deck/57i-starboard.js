@@ -668,28 +668,23 @@
     if(v.page) d.tokens={c:{page:v.page}};
     return d;
   }
+  /* there only while a new board would start with another look than this */
   function sbLookFoot(m){
     var here=sbLookHere(),was=sbLookSaved(),plain={sbl:null,page:''};
-    var on=sbLookSame(here,was||plain);
+    if(sbLookSame(here,was||plain)) return;
     var b=document.createElement('button');
     b.type='button';b.className='dbtn sb-foot';
-    /* one name either way; a tick says it is in use already */
-    b.innerHTML=bic(on?'tick':'star')+' ';
+    b.innerHTML=bic('star')+' ';
     b.appendChild(document.createTextNode('Use for new starboards'));
-    b.disabled=on;
-    b.setAttribute('aria-pressed',on?'true':'false');
-    b.title=on?'A new starboard starts with this background, grid and star'
-      :'A new starboard will start with this background, grid and star';
+    b.title='Start new starboards like this one';
     b.addEventListener('click',function(e){
       e.stopPropagation();
       if(sbLookSame(here,plain)) try{localStorage.removeItem(SB_LOOK_KEY);}catch(x){}
       else lsSet(SB_LOOK_KEY,JSON.stringify(here));
       toast('New starboards start with this background, grid and star');
-      var f=m.querySelector('.sb-foot');
-      if(f) f.replaceWith(sbLookFoot(m));
+      b.remove();
     });
     m.appendChild(b);
-    return b;
   }
   function sbHead(m,t,more){
     var h=document.createElement('div');
@@ -734,7 +729,9 @@
     var ws=document.createElement('div');
     ws.className='bg-ws sb-ws';ws.setAttribute('role','group');
     ws.setAttribute('aria-label',label);
-    ws.style.gridTemplateColumns='repeat('+opts.length+',minmax(0,1fr))';
+    if(opts[0]&&opts[0][2])
+      ws.style.gridTemplateColumns='repeat('+opts.length+',minmax(0,1fr))';
+    else ws.classList.add('sb-ws-t');
     opts.forEach(function(o){
       var b=document.createElement('button');
       b.type='button';b.className='dbtn bg-w';
@@ -763,7 +760,7 @@
     au.type='button';au.className='dbtn bg-auto-row sb-auto';
     au.setAttribute('aria-pressed',String(!now));
     au.innerHTML='<span class="bg-auto-sw"></span><span class="bg-auto-t">'
-      +'<b>Auto</b> </span>';
+      +'<b>Auto</b>, </span>';
     au.firstChild.style.background=auto;
     au.lastChild.appendChild(document.createTextNode(autoSay));
     au.addEventListener('click',function(e){
@@ -822,7 +819,7 @@
       row.appendChild(r);row.appendChild(o);m.appendChild(row);
       sbHead(m,'Grid colour',true);
       sbColours(m,'gc',light?'#000000':'#ffffff',
-        light?'dark, on a light background':'light, on a dark background');
+        light?'dark on a light background':'light on a dark background');
       sbTick(m,'Show the grid while presenting',!l.ge,
         function(v){put('ge',v?'':1);});
     }
@@ -842,8 +839,8 @@
       sbPick(m,'Size',[['s','Small'],['','Medium'],['l','Large']],l.sz,
         function(v){put('sz',v);});
       sbHead(m,'Position',true);
-      sbPick(m,'Position',[['','Middle of the starting view'],
-        ['tl','Top left of the starting view']],l.sp,function(v){put('sp',v);});
+      sbPick(m,'Position',[['','In the middle'],['tl','At the top left']],
+        l.sp,function(v){put('sp',v);});
       sbHead(m,'Star colour',true);
       sbColours(m,'sc',sbStarAuto(),'the app\u2019s colour');
     }
@@ -1155,13 +1152,13 @@
       bar.appendChild(b);return b;
     }
     button('<path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z"></path>',
-      'Starting point','Back to where the board starts (Home)',function(){goStart();});
+      'Starting point','Go to where the board starts (Home)',function(){goStart();});
     button('<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"></path>',
       'See everything','Fit the whole board in the window (0)',function(){fit();});
     button('<circle cx="7" cy="7" r="4.5"></circle><path d="M10.4 10.4L14 14"></path>',
       '100%','Show the board at its own size (1)',function(){actual();});
     var pct=d.createElement('span');pct.className='jv-bpct';
-    pct.title='Zoom: the wheel or a pinch, + and -';
+    pct.title='Zoom';
     bar.appendChild(pct);
     d.body.appendChild(bar);
     var pb=d.createElement('button');
@@ -1169,7 +1166,7 @@
     pb.innerHTML='<svg viewBox="0 0 16 16" width="14" height="14" '
       +'aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor">'
       +'</path></svg> Present';
-    pb.title='Show the board full screen, from its starting point (F5)';
+    pb.title='Show the board full screen (F5)';
     pb.addEventListener('click',function(e){e.stopPropagation();present();});
     d.body.appendChild(pb);
     function put(){

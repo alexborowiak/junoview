@@ -18,8 +18,7 @@ def test_the_deck_doors_take_many(out):
     assert "  function openDeckHandles(hs){" in out
     assert "        multiple:true\n      }).then(function(hs){" in out
     assert "        return openDeckHandles(hs);" in out
-    assert ("        toast('Opened '+opened+' files \\u2014 each presentation "
-            "saves '") in out
+    assert "        toast('Opened '+opened+' files',5000);" in out
     assert ('<input type="file" id="deckfile" accept=".junoview,.json,.html" '
             'multiple hidden>') in out
     assert "        return chain.then(function(){return openDeckInputFile(f);});" \
@@ -38,4 +37,4 @@ def test_the_folder_listing_keeps_up_on_a_modifier_click(out):
 def test_a_modifier_click_on_a_library_row_adds_to_the_open_list(out):
     assert "      if(e&&(e.ctrlKey||e.metaKey||e.shiftKey)){" in out
     assert "        noteSessionOpen(p.name);\n        renderPresTabs();" in out
-    assert "' \\u2014 Ctrl+click to add it to the open list and stay here';" in out
+    assert "b.title='Open “'+p.name+'” (Ctrl+click to stay here)';" in out

@@ -66,7 +66,7 @@ def test_one_door_three_ways_in(out):
         in out
     assert "if(window.SemDeckLinkable&&window.SemDeckLinkable()) return;" in \
         assets.load("js/app.js")
-    assert "['#tx-link','Link','Link the highlighted words (Ctrl+K)','mini-link']" \
+    assert "['#tx-link','Link','Link the highlighted words (Ctrl+K)','mini-link'," \
         in out
     lays = assets.load("js/deck/07-ribbon-layouts.js")
     assert lays.count("'tx-autocorrect','tx-link'") == 8

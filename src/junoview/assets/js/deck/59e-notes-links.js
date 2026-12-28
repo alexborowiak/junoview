@@ -544,13 +544,12 @@
     if(f){
       var bar=jnEl('span','jn-ed-back');
       bar.appendChild(jnBtn(bic('return'),'Back to “'+jnName(f.note)+'”',
-        'Open the note this one was opened from',function(){
+        '',function(){
           jnBackTo(trail);}));
       top.appendChild(bar);
     }
     if(g&&!g.note.items&&me.ed&&me.ed.addAct)
-      me.ed.addAct(jnBtn(bic('expand'),'Open as page','Open this note on its own '
-        +'page',function(){
+      me.ed.addAct(jnBtn(bic('expand'),'Open as page','Open this note on its own page',function(){
           jnPageOpen(page,id);},'jn-ed-pgbtn'));
     if(top.firstChild) ed.insertBefore(top,ed.firstChild);
     return me;
@@ -630,8 +629,8 @@
       }
       on=Math.max(0,Math.min(on,rows.length-1));
       box.innerHTML='';
-      box.appendChild(jnEl('div','jn-ac-h',(at.kind==='embed'?'Show a note in '
-        +'this one':'Link to a note')+(q?'':': type its name')));
+      box.appendChild(jnEl('div','jn-ac-h',(at.kind==='embed'?
+        'Show a note in this note':'Link to a note')+(q?'':': type its name')));
       if(!rows.length) box.appendChild(jnEl('div','jn-ac-none',
         q?'No note has that name':'No other notes yet'));
       rows.forEach(function(r,i){
@@ -1032,11 +1031,13 @@
      and Open as page, unless the open note has it along its foot
      (`noPage`) */
   function jnLinkRows(m,g,noPage){
-    pjtMenuRow(m,bic('link'),'Copy link',function(){jnCopyLink(g);},
-      'Copy a link to this note');
-    if(!g.note.items&&!noPage) pjtMenuRow(m,bic('expand'),'Open as page',function(){
-      jnPageOpen(g.page,g.note.id);},
-      'Open this note on its own page');
+    pjtMenuRow(m,bic('link'),'Copy link',function(){jnCopyLink(g);});
+    if(!noPage) jnPageRow(m,g);
+  }
+  /* a checklist has no page of its own */
+  function jnPageRow(m,g){
+    if(!g.note.items) pjtMenuRow(m,bic('expand'),'Open as page',function(){
+      jnPageOpen(g.page,g.note.id);});
   }
   /* what Copy link puts on the clipboard: the link as a paragraph, which
      a slide's and a logbook's paste read as words (an anchor alone is left
@@ -1407,8 +1408,7 @@
       });
       if(ment.length) group('named','Mentioned in',ment.length,function(ul){
         ment.forEach(function(b){
-          var ln=jnBtn(bic('link'),'Link','Make “'+jnName(n)+'” a link in “'
-            +jnName(b.note)+'”',function(){
+          var ln=jnBtn(bic('link'),'Link','Make the name a link',function(){
               if(jnMentionLink(b.page,b.note.id,n.id)){R.sig='';R.draw();}
             },'jn-ref-link');
           ln.disabled=jnRo(b.page);
@@ -1421,7 +1421,7 @@
             ?'starboard':'present'),u.name,u.kind==='logbook'?'In the text'
             :u.kind==='starboard'?'On the board':'Slide '+u.no,
             u.words?[esc((u.how==='link'?'A link in: ':'')+u.words)]:[],
-            'Open “'+u.name+'” where this note is',function(){jnUseGo(u,n.id);});
+            'Go to the note in “'+u.name+'”',function(){jnUseGo(u,n.id);});
         });
       });
       jnRefsSide(R,n,page);

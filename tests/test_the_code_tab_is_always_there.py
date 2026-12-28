@@ -159,10 +159,7 @@ def test_a_selection_that_carried_you_to_code_takes_you_back():
 def test_appearance_is_on_style():
     html = assets.load("html/deck.html")
     assert '<span class="rbn-grp rbn-appearance" data-tab="style"' in html
-    assert "opacity and shadow" in _tag(html, "rbn-tab-style")
 
-
-# -- folding ----------------------------------------------------------------
 
 @NO_JS
 def test_folded_code_shows_its_first_line_with_anything_on_it():

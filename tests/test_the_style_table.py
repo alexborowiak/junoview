@@ -59,8 +59,8 @@ def test_the_table_is_the_real_annots(out):
 
 
 def test_select_all_unselect_all_and_the_count(out):
-    assert "    btn('Select all','Tick every box of this kind, on every slide'," in out
-    assert "    if(picked) btn('Clear selection','Clear every tick',function(){" in out
+    assert "    btn('Select all','Tick all of this kind'," in out
+    assert "    if(picked) btn('Clear selection','',function(){" in out
     assert "    count.textContent=marked.length+' of '+rows.length+' ticked';" in out
 
 
@@ -80,11 +80,11 @@ def test_match_style_of_and_what_travels(out):
     assert "        if(src[f]===undefined) delete r.a[f];" in out
     assert "        if(src.anch) r.a.anch=src.anch; else delete r.a.anch;}" in out
     # the chooser
-    assert "    [['all','everything'],['pos','only where it sits']," in out
-    assert "     ['size','only how big it is'],['colour','only its colours']," in out
-    assert "     ['font','only its type']].forEach(function(pr){" in out
+    assert "    [['all','everything'],['pos','only the position']," in out
+    assert "     ['size','only the size'],['colour','only the colours']," in out
+    assert "     ['font','only the type']].forEach(function(pr){" in out
     # armed state says what to do next
-    assert "        ?'Now click the one to match'" in out
+    assert "        ?'Now click the row to match'" in out
     assert "            var n=dgMatchTo(r.a,dgMarkedRows(dgRows()));" in out
 
 
@@ -96,7 +96,7 @@ def test_the_slide_strip_selects_instead_of_walking_you_out(out):
     assert ("        if(dgSheetPick[i]) delete dgSheetPick[i]; "
             "else dgSheetPick[i]=1;") in out
     assert "      if(dgPickedAny()&&!dgSheetPick[si]) return;" in out
-    assert "      only.textContent=np+' slide'+(np===1?'':'s')+' picked " in out
+    assert "      only.textContent=np+' slide'+(np===1?'':'s')+' picked. " in out
     assert "      cell.classList.toggle('dg-pick',!!dgSheetPick[i]);" in out
     # the object proxy
     assert "          if(!dgAnnotMatches(a)){" in out

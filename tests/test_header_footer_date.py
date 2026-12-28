@@ -24,7 +24,7 @@ def test_both_doors_list_the_fields():
     html = assets.load("html/deck.html")
     for bid in ("dc-head", "dc-foot"):
         btn = html.split(f'id="{bid}"')[1].split("</button>")[0]
-        assert "{name}, {date}, {n}/{N}" in btn, bid
+        assert "{name}, {date}, {n}, {N}" in btn, bid
     js = assets.load("js/deck/55-sections-and-strip.js")
     # both prompts show the codes, and share one "?" that says what each
     # means

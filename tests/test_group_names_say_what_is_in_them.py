@@ -39,4 +39,4 @@ def test_a_dead_door_says_why(out):
     assert ":(g.classList.contains('rbn-start')" in fn
     assert "||g.classList.contains('rbn-timing'))?'no entrance'" in fn
     assert ":'not for this';" in fn
-    assert "'give it an entrance effect first'" in fn
+    assert "'Give the object an entrance effect first'" in fn

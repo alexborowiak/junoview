@@ -63,7 +63,7 @@ def test_large_icons_list_every_file_folder_by_folder():
     tile = lift_fn(js, "fdpIconTile")
     # a picture of the first slide or page, the shape of its page
     assert "th.appendChild(fdpMini(d,0,110));" in tile
-    assert "m=miniOf(d.slides[i]);" in lift_fn(js, "fdpMini")
+    assert "m=miniOf(d.slides[i],h);" in lift_fn(js, "fdpMini")
     # opened with a double-click or Enter; the list's menu on a right-click
     assert "t.addEventListener('dblclick',openIt);" in tile
     assert "pjtMenu(t,e);" in tile
@@ -87,16 +87,19 @@ def test_the_settings_tab_changes_the_setting_it_names():
     the other way from how it is lit; the three collapse rules are one
     choice."""
     out = _run(("fcSetOn", "fcSetPress"), """
-var CFG={bottom:true,thumbs:true,lines:false,apart:false},FOLD={rule:'big'},
-  AUTO=false,TOP=true,LOOK=true,did=[];
+var CFG={thumbs:true,lines:false,apart:false},FOLD={rule:'big'},
+  AUTO=false,FOOT=true,TOP=true,LOOK=true,did=[];
 var APP={tabLookOn:function(){return LOOK;},
   tabLookSet:function(v){LOOK=v;did.push('look '+v);}};
 function pzCfg(){return CFG;}
 function pzCfgSet(p){Object.assign(CFG,p);did.push(JSON.stringify(p));}
 function partFoldCfg(){return FOLD;}
 function partFoldCfgSet(p){Object.assign(FOLD,p);did.push(JSON.stringify(p));}
-function shtCfg(){return {auto:AUTO};}
-function shtCfgSet(p){AUTO=p.auto;did.push('auto '+AUTO);}
+function dockS(){return {auto:{bottom:AUTO}};}
+function dockAutoSet(side,v){AUTO=v;did.push('auto '+side+' '+v);}
+function dockUp(id){return id==='openpane'&&FOOT;}
+function dockFootOn(){return FOOT;}
+function dockToggle(id,v){FOOT=v;did.push(id+' '+v);}
 function pzSync(){} function fcSetSync(){}
 function projTopTabsOn(){return TOP;}
 function projTopTabsSet(v){TOP=v;did.push('top '+v);}
@@ -111,7 +114,7 @@ console.log(JSON.stringify({first:first,did:did,last:fcSetOn()}));
         "always": False, "big": True, "never": False}
     # a rule pressed twice is still the rule
     assert out["did"] == [
-        "top false", '{"bottom":false}', "look false", "auto true",
+        "top false", "openpane false", "look false", "auto bottom true",
         '{"thumbs":false}', '{"lines":true}', '{"apart":true}',
         '{"rule":"never"}', '{"rule":"never"}']
     assert out["last"] == {

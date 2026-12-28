@@ -896,7 +896,7 @@ def test_every_button_the_page_names_is_on_that_tab():
     assert "var CODE_LABEL={visible:'On',collapsed:'Fold',hidden:'Off'," in js
     # and the buttons inside panels and dialogs, as each one is written
     hist = assets.load("js/deck/46-history.js")
-    for words in ("' Branch from here'", "' Put it back'",
+    for words in ("' Branch from here'", "' Put back'",
                   "['pic','Pictures'", "['slide','By slide'"):
         assert words in hist, words
     imgs = assets.load("js/deck/45-images.js")

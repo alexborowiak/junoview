@@ -167,6 +167,8 @@
     if(l){
       selSet=idx.slice();selAnnot=idx[idx.length-1];
       paintSel(l);
+      /* the ribbon stays on its tab, as after any insert */
+      justDrew=true;
       if(typeof showFmt==='function') showFmt();
     }
     return list.length;
@@ -540,22 +542,20 @@
     if(bn&&jnProjPages(bn).indexOf(page)>=0){projTabShow(bn,'d:'+page);return;}
     choosePresentation(page);
   }
-  /* the object menu's rows (25-selecting.js), for one linked object */
-  function jnObjRows(m,row){
+  /* the object menu's rows (25b), for one linked object */
+  function jnObjRows(sec,row){
     var sel=selIdxs(),a=sel.length===1?jnLinkedAt(sel[0]):null;
     if(!a) return;
     var g=jnFind(a.note.id,a.note.p);
-    menuHead(m,'linked note');
+    sec('note');
     if(g) row('Edit the note','',function(){jnEditLinked(a);},
-      'Open the note “'+jnName(g.note)+'”. The linked copy changes with '
-      +'the note','text');
+      '“'+jnName(g.note)+'”','text');
     if(g) row('Open the notes page','',function(){jnOpenPage(g.page);},
       'Go to “'+jnPageName(g.page)+'”','notes');
-    row('Unlink','',function(){
+    row('Unlink the note','',function(){
       delete a.note;markDirty();renderSlide();
-      toast('Unlinked: the words are this '+(kindWord(presKind(pres))
-        ||'presentation')+'’s own now');
-    },'Keep the words here as they are; they stop following the note','unlink');
+      toast('Unlinked from the note');
+    },'Keep the words, and stop following the note','unlink');
   }
   /* a logbook's linked paragraphs, dressed as they are drawn (57h lbDress):
      not typed in, and the pointer says what they are */
@@ -602,8 +602,8 @@
         delete q.nt;
         if(q.obj){var o=lbObjFind(q.obj,key);if(o) delete o.a.note;}
       });
-      toast('Unlinked: the words are this logbook’s own now');
-    },'Keep the words here as they are; they stop following the note');
+      toast('Unlinked from the note');
+    },'Keep the words, and stop following the note');
     pjtMenuRow(m,bic('trash'),'Remove from this logbook',function(){
       edit(function(q){
         if(q.obj){
@@ -612,26 +612,27 @@
         }
         return false;
       });
-    },'Take the note out of this logbook. The note itself is not changed','warn');
+    },'The note itself stays','warn');
     jnMenuAt(null,m,ev);
   }
 
   /* ---- A new presentation or logbook of notes ----------------------------- */
   function jnUseRows(m,items,o){
     if(isNotesPage()||deckEl.hidden||$('#deck-folder')){
-      menuHead(m,'Use in');
-      pjtMenuRow(m,bic('present'),'New presentation',function(){
+      menuLine(m);
+      pjtMenuRow(m,bic('present'),'Make a presentation',function(){
         if(o.close) o.close();jnMakeFrom('deck',items);},
-        items.length===1?'A slide of this note':'A slide for each note');
-      pjtMenuRow(m,bic('logbook'),'New logbook',function(){
-        if(o.close) o.close();jnMakeFrom('logbook',items);},
-        'A logbook of '+(items.length===1?'this note':'these notes'));
+        items.length===1?'Make a slide of this note'
+        :'Make a slide for each note');
+      pjtMenuRow(m,bic('logbook'),'Make a logbook',function(){
+        if(o.close) o.close();jnMakeFrom('logbook',items);});
     } else if(pres&&!$('#deck-folder')&&!$('#deck-pfile')){
-      menuHead(m,'Use in this '+(kindWord(presKind(pres))||'presentation'));
-      pjtMenuRow(m,bic('paste'),'Paste in',function(){jnPutIn(items,false);},
-        JN_PASTE_TIP);
-      pjtMenuRow(m,bic('link'),'Link in',function(){jnPutIn(items,true);},
-        JN_LINK_TIP);
+      var into=kindWord(presKind(pres))||'presentation';
+      menuLine(m);
+      pjtMenuRow(m,bic('paste'),'Paste into this '+into,function(){
+        jnPutIn(items,false);},JN_PASTE_TIP);
+      pjtMenuRow(m,bic('link'),'Link into this '+into,function(){
+        jnPutIn(items,true);},JN_LINK_TIP);
     }
   }
   var JN_PASTE_TIP='Adds an independent copy: changing the note later does '
@@ -791,11 +792,10 @@
     return s;
   }
 
-  /* ---- The notes pane ----
-     Down the side as Layers is (Insert > From notes): the notes
-     of every notes page, the project's first, each with Paste in and Link
-     in. A note can be taken, opened and changed there, and dragged onto a
-     slide. */
+  /* ---- The Quick note panel ----
+     Down a side as Layers is: where a note goes, the box it is written in,
+     and the notes of that page, each with Paste in and Link in. A note can
+     be opened and changed there, and dragged onto a slide. */
   var jnPaneB=null;
   function jnPaneOpen(on){
     var p=$('#jnpane');
@@ -808,11 +808,10 @@
     var p=$('#jnpane'),body=$('#jnpane-body');
     if(!p||p.hidden||!body) return;
     if(!jnPaneB||jnPaneB.host!==body||!body.firstChild){
-      jnPaneB=jnBoard(body,{kind:'pane',pages:jnPages,
-        none:'No notes pages yet. A notes page holds your notes and checklists.',
-        make:function(){jnPaneMake();},
-        /* with no notes page there is nothing to search or paste */
-        drawn:function(){p.classList.toggle('jn-nopages',!jnPages().length);},
+      var doors=$('#jnpane-foot'),full=null;
+      jnPaneB=jnBoard(body,{kind:'pane',pages:jnPages,doors:doors,
+        taken:jnQuickTaken,
+        drawn:function(){if(full) full.hidden=!jnQuickPage();},
         foot:function(card,page,n){
           var f=document.createElement('div');f.className='jn-use';
           f.appendChild(jnBtn(bic('paste'),'Paste in',JN_PASTE_TIP,function(){
@@ -833,24 +832,17 @@
             {x:(ev.clientX-r.left)/r.width*100,y:(ev.clientY-r.top)/r.height*100});
           return over;
         }});
+      full=jnBtn(bic('notes'),'Full page','Open this notes page',function(){
+        jnOpenPage(jnQuickPage());});
+      full.hidden=!jnQuickPage();
+      doors.insertBefore(full,doors.firstChild);
       return;
     }
     jnPaneB.draw();
   }
-  /* the pane's own New notes page: in the project, or on its own, without
-     leaving the document */
-  function jnPaneMake(){
-    var bn=jnProjHere();
-    if(bn&&projRec(bn)){if(!jnProjNewPage(bn)) return;}
-    else {
-      var name=kindFreeName('notes');
-      var d={name:name,kind:'notes',cards:[],slides:[emptySlide()]};
-      if(!draftSet(name,JSON.stringify(d),true)) return;
-      projectKeepNew(d);
-    }
-    jnBoardsDraw();
-    if(jnPaneB) setTimeout(function(){jnPaneB.takeOpen('text');},60);
-  }
+  /* its tab pressed: the box open, ready to write in */
+  function jnPaneWrite(){
+    if(jnPaneB&&!$('#jnpane').hidden) jnPaneB.takeOpen('text');}
   function jnInBoot(){
     var p=$('#jnpane');
     ['#et-notes'].forEach(function(id){
@@ -858,8 +850,6 @@
       if(b) b.addEventListener('click',function(e){
         e.stopPropagation();jnPaneOpen(p.hidden);});
     });
-    var cl=$('#jnpane-close');
-    if(cl) cl.addEventListener('click',function(){paneHide('jnpane');});
     if(p) p.addEventListener('keydown',keysHeld);
     stage.addEventListener('dblclick',function(e){
       var q=jnLbAt(e.target);

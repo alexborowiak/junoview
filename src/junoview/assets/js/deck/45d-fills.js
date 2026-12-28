@@ -466,7 +466,7 @@
       var hd=document.createElement('div');hd.className='hd-lab sw-sec';
       hd.textContent='Picture or pattern';bb.appendChild(hd);
     }
-    var row=document.createElement('div');row.className='bx-row fp-row';
+    var row=document.createElement('div');row.className='bx-row';
     bb.appendChild(row);
     function btn(ic,words,on,title,fn){
       var b=document.createElement('button');
@@ -482,8 +482,8 @@
       return b;
     }
     btn(bic('image'),'Picture',fp&&fp.k==='pic',
-      fp&&fp.k==='pic'?'Pick another picture from this computer'
-        :'Fill with a picture, cropped or tiled',function(){
+      fp&&fp.k==='pic'?'Pick another picture'
+        :'Fill with a picture',function(){
         fpAskPicture(bb,function(v){
           var was=o.get();
           if(was&&was.k==='pic'){
@@ -492,11 +492,11 @@
           }
           o.put(fpNorm(v),true);o.again();
         });});
-    btn(bic('pattern'),'Pattern',fp&&fp.k==='pat','Fill with a pattern of two colours',
+    btn(bic('pattern'),'Pattern',fp&&fp.k==='pat','Fill with a pattern',
       function(){
         o.put(fpNorm({k:'pat',p:'wdUpDiag',f:o.ink||'@accent',b:o.ground||'@page'}),true);
         o.again();});
-    if(fp) btn(bic('trash'),'Remove',false,'Remove the picture or pattern; the colour fill returns',function(){o.put(null,true);o.again();});
+    if(fp) btn(bic('trash'),'Remove',false,'Go back to the plain colour',function(){o.put(null,true);o.again();});
     host.appendChild(bb);
     if(fp&&fp.k==='pic') fpPicRows(bb,o);
     if(fp&&fp.k==='pat') fpPatRows(bb,o);
@@ -504,9 +504,9 @@
   }
   function fpPicRows(bb,o){
     var fp=o.get();
-    var seg=document.createElement('div');seg.className='bx-row fp-row';
-    [['','Crop to fit','The picture fills the area; the rest is cut off'],
-     ['1','Tile','The picture repeated, at the size you give']].forEach(function(p){
+    var seg=document.createElement('div');seg.className='bx-row';
+    [['','Crop to fit','Fill the area and cut off the rest'],
+     ['1','Tile','Repeat the picture']].forEach(function(p){
       var b=document.createElement('button');
       b.type='button';b.className='dbtn etm fp-btn'+(!!fp.t===!!p[0]?' on':'');
       b.textContent=p[1];b.title=p[2];
@@ -532,13 +532,11 @@
           o.put(fpNorm(v),commit);}});
     }
     if(fp.t) num('-s','Size','Tile size',5,800,'s',100,'%',
-      'How large each tile is: 100% is the picture’s own size');
+      'How large each tile is');
     num('-x',fp.t?'Move across':'Across',fp.t?'Move the tiles across':'Which part shows, across',
-      -100,100,'x',0,'%',fp.t?'How far the tiles are moved across, in tiles'
-        :'Which part shows when the picture is wider than the area');
+      -100,100,'x',0,'%',fp.t?'Move the tiles across':'Choose which part shows');
     num('-y',fp.t?'Move down':'Down',fp.t?'Move the tiles down':'Which part shows, down',
-      -100,100,'y',0,'%',fp.t?'How far the tiles are moved down, in tiles'
-        :'Which part shows when the picture is taller than the area');
+      -100,100,'y',0,'%',fp.t?'Move the tiles down':'Choose which part shows');
   }
   function fpPatRows(bb,o){
     var fp=o.get(),g=document.createElement('div');g.className='fp-pats';
@@ -572,7 +570,7 @@
         var b=document.createElement('button');
         b.type='button';b.className='fp-sw'+(fp[key]==='@'+k?' on':'');
         b.style.background=tokVal('@'+k);
-        b.title=(TOKEN_LABELS[k]||k)+', a theme colour';
+        b.title=TOKEN_LABELS[k]||k;
         b.setAttribute('aria-label',b.title);
         b.addEventListener('click',function(e){
           e.stopPropagation();set('@'+k);});
@@ -581,7 +579,7 @@
       var w=document.createElement('input');
       w.type='color';w.className='fp-well';
       w.value=toHex(parseColor(tokVal(fp[key]))||{r:0,g:0,b:0});
-      w.title=label+': any other colour';
+      w.title='Any other colour';
       w.setAttribute('aria-label',w.title);
       w.addEventListener('click',function(e){e.stopPropagation();});
       w.addEventListener('input',function(){put(w.value,false);});
@@ -680,7 +678,7 @@
     menuHead(m,'how the object mixes with what is under it');
     BLENDS.forEach(function(p){
       var b=document.createElement('button');
-      b.type='button';b.className='dc-mi blend-mi'+(now===p[0]?' on':'');
+      b.type='button';b.className='dc-mi blend-mi';
       b.setAttribute('role','menuitemradio');
       b.setAttribute('aria-checked',String(now===p[0]));
       b.textContent=p[1];
@@ -704,7 +702,7 @@
     var l=document.createElement('label');l.className='bx-blend';
     l.appendChild(document.createTextNode('Blend'));
     var w=document.createElement('select');w.className='etm';
-    w.title='How the object mixes with what is under it';
+    w.title='How the colours mix with what is behind';
     w.setAttribute('aria-label','Blend: how the object mixes with what is under it');
     BLENDS.forEach(function(p){
       var o=document.createElement('option');

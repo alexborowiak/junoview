@@ -152,19 +152,11 @@
   function fxpDirMenu(btn){
     var old=$('#fx-dir-menu'); if(old){overlayDrop(old);return;}
     var l=fxpLead(false); if(!l||!l.f.d) return;
-    var m=document.createElement('div');
-    m.className='sh-menu film-menu';m.id='fx-dir-menu';
-    menuHead(m,'direction');
+    var list=cmList('fx-dir-menu');
     fxpDirs(l.x,false).forEach(function(d){
-      var b=document.createElement('button');
-      b.type='button';b.className='dbtn vw-opt'+(d[0]===l.x.d?' on':'');
-      b.dataset.dir=d[0];
-      b.innerHTML=fxDirIcon(l.x.t,d[0],false)+' '+esc(d[1]);
-      b.addEventListener('click',function(e){
-        e.stopPropagation();overlayDrop(m);fxpKey(false,'dir',d[0]);});
-      m.appendChild(b);
-    });
-    overlayMount(btn,m);
+      cmOn(list.row(d[1],function(){fxpKey(false,'dir',d[0]);},null,
+        fxDirIcon(l.x.t,d[0],false)),d[0]===l.x.d).dataset.dir=d[0];});
+    overlayMount(btn,list.m);
   }
   /* ---- Playing it ---- */
   /* what the selected objects have, on the objects. How long it takes, or 0
@@ -194,10 +186,10 @@
     var m=el('div','sh-menu fxp'),u={el:m,btn:btn,out:!!out,quick:quick,
       tiles:[],t:null};
     m.id='fx-pop';m.setAttribute('role','dialog');
-    m.setAttribute('aria-label',out?'How it leaves':'How it arrives');
+    m.setAttribute('aria-label',out?'How the object leaves':'How the object arrives');
     var h=el('div','fxp-h',m);
-    el('b','',h,out?'How it leaves':quick?'What the next click gives'
-      :'How it arrives');
+    el('b','',h,out?'How the object leaves':quick?'What the next click gives'
+      :'How the object arrives');
     u.who=el('span','fxp-who',h);
     var x=el('button','dbtn fxp-close',h);
     x.type='button';x.id='fxp-close';x.innerHTML=bic('exit')+' Close';
@@ -208,7 +200,7 @@
       el('span','fxp-num',u.when,'When');
       u.whenSel=el('select','fp-tiesel',u.when);
       u.whenSel.id='fxp-when';
-      u.whenSel.setAttribute('aria-label','When it leaves');
+      u.whenSel.setAttribute('aria-label','When the object leaves');
       u.whenSel.addEventListener('change',function(){
         var w=fxpWhen()[+u.whenSel.value];
         if(!w){                              /* it stayed until now */
@@ -217,7 +209,7 @@
       u.wait=el('label','fxp-num',u.when,'Wait');
       u.waitIn=el('input','fmt-num',u.wait);
       u.waitIn.id='fxp-wait';
-      fxpNum(u.waitIn,0.1,60,'Seconds after what comes before it',function(v){
+      fxpNum(u.waitIn,0.1,60,'Seconds to wait first',function(v){
         fxpWhen()[1].set(v);fxpDone();});
       u.wait.appendChild(document.createTextNode('s'));
     }
@@ -267,13 +259,13 @@
       u.dur=el('label','fxp-num',ft,'Duration');
       u.durIn=el('input','fmt-num',u.dur);
       u.durIn.id='fxp-dur';
-      fxpNum(u.durIn,0.1,10,'How long it takes, in seconds',function(v){
+      fxpNum(u.durIn,0.1,10,'How long the effect takes, in seconds',function(v){
         fxpKey(u.out,'dur',v);});
       u.dur.appendChild(document.createTextNode('s'));
       u.play=el('button','dbtn',ft);
       u.play.type='button';u.play.id='fxp-play';
-      u.play.innerHTML=bic('play')+' Play it';
-      u.play.title='See it on the slide again';
+      u.play.innerHTML=bic('play')+' Play';
+      u.play.title='Play the effect again';
       u.play.addEventListener('click',function(e){
         e.stopPropagation();fxpPlay(u.out);});
     }
@@ -375,12 +367,12 @@
       :f?(fxp.out?f.bye:f.say)
       :t==='none'?(fxp.out?'On the slide to the end'
         :'On the slide from the start')
-      :'They have different effects. Pick one for all of them.';
+      :'The selected objects have different effects. Pick one effect for all.';
   }
   /* what to do with the tiles; a finger has nothing to point at one with */
   function fxpHint(){
-    return matchMedia('(hover:none)').matches?'Press one to use it.'
-      :'Point at one to see it on the slide. Press it to use it.';
+    return matchMedia('(hover:none)').matches?'Press an effect to use it.'
+      :'Point at an effect to see it on the slide. Press to use it.';
   }
   /* Tab comes to one of the tiles, the one that is on or was come to last,
      and goes on to what is under them */
@@ -414,7 +406,7 @@
     var d=$('#fx-dir'),n=$('#fx-dur');
     if(d) d.addEventListener('click',function(e){
       e.stopPropagation();fxpDirMenu(d);});
-    if(n) fxpNum(n,0.1,10,'How long it takes, in seconds',function(v){
+    if(n) fxpNum(n,0.1,10,'How long the effect takes, in seconds',function(v){
       fxpKey(false,'dur',v);});
   }
   /* the ribbon's two and the pop-up, brought up to what is selected */
@@ -472,6 +464,7 @@
       u.dur.hidden=!(l&&l.x.s>0);
       if(!u.dur.hidden) put(u.durIn,l.x.s);
       u.play.hidden=!l||l.x.t==='appear';
-      u.hint.hidden=!u.dir.hidden||!u.dur.hidden||!u.play.hidden;
+      u.hint.hidden=!fxpSel().length||!u.dir.hidden||!u.dur.hidden
+        ||!u.play.hidden;
     }
   }

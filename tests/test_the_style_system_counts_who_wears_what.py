@@ -25,7 +25,7 @@ def test_the_rail_opens_with_the_counts(out):
     fn = out.split("  function dgCounts(rail,ov){")[1].split("\n  }")[0]
     assert "    var r=standardise();" in fn
     assert "h.textContent='no style yet';" in fn
-    assert "      b.textContent='Make them '+sug;" in fn
+    assert "      b.textContent='Change to '+sug;" in fn
     assert "changed by hand" not in fn
     note = out.split("  function dgOddNote(id,d,ov,r){")[1].split("\n  }")[0]
     assert "    var odd=dgOdd(id,r);" in note

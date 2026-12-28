@@ -267,8 +267,7 @@
     var rp=jnKbRowBy(jnPref('board-rows',''),by);
     var wrap=jnEl('div','jn-kb');
     var top=jnEl('div','jn-kb-top'),used=jnTypesUsed(page);
-    top.appendChild(jnKbSelect('jn-kb-by','Columns','What the columns are: a '
-      +'field with choices, the colours, or the types',
+    top.appendChild(jnKbSelect('jn-kb-by','Columns','Choose what the columns are',
       /* (what the notes here have, and what is on now) */
       jnKbChoices(page).filter(function(c){
         return c.key===by.key||(shownType?c.type.id===shownType
@@ -277,8 +276,7 @@
           used.length||by.key==='type'?[['type','Type']]:[]),
       by.key,function(v){jnPrefSet('board',v);jnBoardsDraw();}));
     var rf=jnKbRowFields(by);
-    if(rf.length) top.appendChild(jnKbSelect('jn-kb-rows','Rows','Split the board '
-      +'into rows by another field',[['','None']].concat(rf.map(function(p){
+    if(rf.length) top.appendChild(jnKbSelect('jn-kb-rows','Rows','Split the board into rows',[['','None']].concat(rf.map(function(p){
         return [p.id,p.name];})),rp?rp.id:'',function(v){
         jnPrefSet('board-rows',v);jnBoardsDraw();}));
     if(by.type){
@@ -286,8 +284,7 @@
         +by.type.name));
       top.appendChild(jnEl('span','jn-spring'));
       if(!ro) top.appendChild(jnBtn(bic('settings'),'Edit '+by.type.name.toLowerCase(),
-        'The fields of '+by.type.name+', and the choices of '+by.prop.name
-          +' (its columns)',function(){jnTypesEdit(page,by.type.id);}));
+        'Change the fields and choices of this type',function(){jnTypesEdit(page,by.type.id);}));
     }
     wrap.appendChild(top);
     /* what a board is, while it holds no notes */
@@ -319,8 +316,7 @@
       if(!o.fold&&!ro) hb.appendChild(jnEl('span','jn-kb-car','▾'));
       var say=c.words+': '+n+(n===1?' note':' notes')
         +(o.max?(over?', over its limit of ':', its limit ')+o.max:'');
-      hb.title=o.fold?say+'. Press to expand the column'
-        :ro?say:say+'. The column\u2019s limit, order, and Collapse the column';
+      hb.title=o.fold?say+'. Click to open the column':say;
       hb.setAttribute('aria-label',hb.title);
       if(!ro) hb.setAttribute('aria-haspopup',o.fold?'false':'true');
       hb.addEventListener('click',function(e){
@@ -334,8 +330,8 @@
       });
       h.appendChild(hb);
       h.appendChild(jnEl('span','jn-spring'));
-      if(!ro&&!o.fold) h.appendChild(jnBtn(bic('plus'),'New','A new note in “'
-        +c.words+'”',function(){B.takeOpen('text',jnKbSeed(by,c.v));},'jn-kb-new'));
+      if(!ro&&!o.fold) h.appendChild(jnBtn(bic('plus'),'New','Add a note to “'
+          +c.words+'”',function(){B.takeOpen('text',jnKbSeed(by,c.v));},'jn-kb-new'));
       heads.appendChild(h);
     });
     inn.appendChild(heads);
@@ -376,9 +372,7 @@
           var a=away.length;
           k.appendChild(jnBtn(bic(a?'eye':'collapse'),a?a+' not changed for two '
             +'weeks':'Hide old notes',
-            a?'Show the notes of “'+c.words
-            +'” not changed for two weeks':'Hide again the notes not changed '
-            +'for two weeks',function(){
+            a?'Show the old notes':'Hide notes not changed for two weeks',function(){
               B.kbShow[sk]=!B.kbShow[sk];B.drawSoon();},'jn-kb-old'));
         }
         row.appendChild(k);
@@ -395,31 +389,28 @@
     var m=jnMenu('jn-kbmenu');
     menuHead(m,c.words);
     pjtMenuRow(m,bic('plus'),'New note here',function(){
-      B.takeOpen('text',jnKbSeed(by,c.v));},'A new note in “'+c.words+'”');
+      B.takeOpen('text',jnKbSeed(by,c.v));},'');
     pjtMenuRow(m,bic('hash'),o.max?'Limit: '+o.max:'Set a limit',function(){
-      askText({title:'The limit of “'+c.words+'”',label:'Most notes in the column '
-        +'(empty for none)',
-        value:o.max?String(o.max):'',ok:'Set the limit'},function(t){
+      askText({title:'Limit for “'+c.words+'”',
+        label:'Most notes in the column',note:'Leave empty for no limit',
+        value:o.max?String(o.max):'',ok:'Set limit'},function(t){
         if(t==null) return;
         var x=parseInt(String(t).trim(),10);
         set(c,{max:x>=1?Math.min(999,x):null});
       });
-    },'Mark the column when it holds more than this');
+    },'Mark the column when it holds too many');
     if(o.max) pjtMenuRow(m,bic('exit'),'No limit',function(){set(c,{max:null});});
     pjtMenuRow(m,bic('collapse'),'Collapse the column',function(){set(c,{fold:1});},
-      'Narrow the column to its name');
+      'Show only the column’s name');
     menuHead(m,'Order');
     jnKbOrders(by).forEach(function(r){
       var b=pjtMenuRow(m,'',r[1],function(){set(c,{by:r[0]||null});},
-        r[0]?'The notes of “'+c.words+'” in this order; a note dropped in the '
-          +'column goes to its place in this order':'The notes in the order you '
-          +'drag them to');
+        r[0]?'':'Keep the order you drag notes into');
       if((o.by||'')===r[0]){b.classList.add('on');b.setAttribute('aria-current','true');}
     });
-    menuHead(m,'');
+    menuLine(m);
     var old=pjtMenuRow(m,bic('clock'),'Put away notes not changed for two weeks',
-      function(){set(c,{old:o.old?null:1});},o.old?'Show every note of the column again'
-        :'Hide notes not changed for two weeks; a button at the foot of the column shows them');
+      function(){set(c,{old:o.old?null:1});},o.old?'Show every note again':'');
     if(o.old){old.classList.add('on');old.setAttribute('aria-checked','true');}
     old.setAttribute('role','menuitemcheckbox');
     if(!o.old) old.setAttribute('aria-checked','false');

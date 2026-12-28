@@ -226,7 +226,7 @@ def test_the_animation_panel_has_a_way_to_it(open_deck):
     pg.wait_for_timeout(400)
     says = pg.inner_text("#animpane-cfg")
     assert "Animated drawing" in says and "again and again" in says, says
-    pg.click("#animpane-cfg button:has-text('Play and change it')")
+    pg.click("#animpane-cfg button:has-text('Play and change')")
     pg.wait_for_timeout(400)
     assert pg.is_visible(PANE) and not pg.is_visible("#animpane")
     assert pg.locator(f"{PANE} .kn-row").count() > 1

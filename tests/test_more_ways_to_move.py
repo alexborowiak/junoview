@@ -139,8 +139,7 @@ def test_a_focus_is_a_click_of_its_own(out):
     assert "    out=[{say:'On a click of its own',on:now>=0&&!shared" in out
     assert "        return focusName(f)+(fw?', after '" in out
     assert "function(){focusDrop(a,cl.j);renumber(s);commit(s);}" in out
-    assert ("        if(a.focus){nf+=animFocuses(a).length;"
-            "delete a.focus;}") in out
+    assert "        if(a.focus){delete a.focus;gone++;}" in out
     # the show's CSS: the rest softens, a copy floats over the slide
     assert (".annot-layer.an-spotlit :is(.an-item,.an-arrow-line)"
             "[data-idx]:not(.an-spot),") in out
@@ -171,7 +170,7 @@ def test_a_figure_arrives_panel_by_panel(out):
     # the strip of grids beside the text strip, the panel's chips and sliders
     assert 'id="anim-panels-strip"' in out
     assert ("    var PANEL_GRIDS=[['1x1','Whole figure',"
-            "'On one click, all of it'],") in out
+            "'Everything on one click'],") in out
     assert "      if(pf) pf.hidden=armed||!st.fig;" in out
     assert ("      if(lab) lab.textContent=st.fig?"
             "'Panel sequence':'Text sequence';") in out
@@ -227,7 +226,7 @@ def test_the_editor_asks_its_own_questions(out):
     assert "prompt(" not in body
     # the layout's word is the ribbon's, not "arrangement"
     assert "Call this arrangement" not in out
-    assert "label:'Call this layout'" in out
+    assert "title:'Save this slide\\u2019s layout',label:'Name'," in out
 
 
 def test_presenter_view_from_inside_the_show_and_late_from_the_presenter(out):
@@ -263,7 +262,7 @@ def test_a_master_is_chosen_from_swatches_and_pressed_runs(out):
     assert "        bgChips(chips,m.bg||'',function(v){" in out
     assert "        opt(run,'None',!m.cmp,'Nothing behind the slides'," in out
     assert "          none.textContent='Clone an object to use it here';" in out
-    assert "          lab3.textContent='where it sits';" in out
+    assert "          lab3.textContent='position on the slide';" in out
     assert "Click to cycle through the deck" not in out
 
 
@@ -281,8 +280,6 @@ def test_background_is_on_the_row_with_the_colour_menu(out):
     assert "    cpMountInline(m,'for');" in out
     # a range is typed as an export's is
     assert "var inp=$('#bg-range'),rg=exportRangeParse(inp?inp.value:'');" in out
-    # the border's colours say their names
-    assert "  var BG_BORDER_COLS=[['#39a9c0','Teal'],['#ff6b57','Coral']," in out
     assert "Use on all slides</button>" not in out
     assert 'id="bg-run-this"' not in out and 'id="bg-push"' not in out
 
@@ -384,7 +381,7 @@ def test_saving_and_export_after_the_second_pass(out):
     assert "  function targetPhrase(){" in out
     assert "    if(typeof renderAutosaveItem==='function') renderAutosaveItem();" in out
     # Discard reverts or asks; Delete asks; reopen always reopens
-    assert "has no saved copy to go back " in out
+    assert "There is no saved copy to go back to" in out
     assert "  function fileRestore(txt,forName,force){" in out
     assert "          if(!fileRestore(txt,nm,true)){" in out
     # the .pptx says the page's words and the numbers; the tallies count sources
@@ -436,7 +433,7 @@ def test_the_small_ends_of_the_second_pass(out):
     #      the lock comes off; Duplicate says why not
     assert "    show('#fmt-lock',isNum,isNum&&lockMode(a)==='pos');" in out
     assert "      lkB.disabled=full;" in out
-    assert "      if(held) toast(held===1?'That item is fully locked" in out
+    assert "      if(held) toast(held===1?'That object is locked" in out
     # [14] the thin bar: one height, the cheap rung first, no geometry
     #      transition under the fitter, the bar's children watched
     assert (".deck-qat .dbtn,.deck-qat .qat-name,.deck-qat .qat-nameedit{\n"
@@ -460,7 +457,7 @@ def test_the_small_ends_of_the_second_pass(out):
     assert ("      pageCssText(document.head).then(inlineFontUrls)"
             ".then(asNow(function(fo){") in out
     assert "        if(f.status==='loaded'||f.status==='loading'){" in out
-    assert "?'HTML saved \\u2014 equations need a network the first time'" in out
+    assert "?'. Its equations need the internet the first time':'')" in out
 
 
 def test_a_deck_named_after_itself_loads_beside_its_notebook(tmp_path):
@@ -524,7 +521,7 @@ def test_the_page_furniture_has_an_editor(out):
     assert "      rows.push({k:'align',label:'Aligned',type:'select'," in out
     assert ("    if(!isW) rows.push({k:'skipFirst',"
             "label:'Not on the first slide',") in out
-    assert "      ok:on?'Change it':'Add it',alt:on?'Turn it off':''}," in out
+    assert "      ok:on?'Change':'Add',alt:on?'Turn off':''}," in out
     assert "        if(v.skipFirst) o2.skipFirst=1; else delete o2.skipFirst;" in out
     # the painter still reads what the editor writes
     assert "      if(v.skipFirst&&idx===0) return;" in out
@@ -623,14 +620,14 @@ def test_the_highlight_has_a_colour_and_a_size_and_a_door(out):
     # the pane: a sample, the deck colours, any colour, a size
     assert "  function cfgHlColour(host,a){" in out
     assert "  function cfgHlPreview(host,a){" in out
-    assert "        cfgHead(host,'the lit bullet — a sample');" in out
+    assert "        cfgHead(host,'a sample of the lit bullet');" in out
     assert "          cfgRange(host,'Bigger by',sz,100,150,1," in out
     assert ("  var HL_TOKENS=[['@accent','Accent'],['@warm','Warm'],"
             "['@lift','Lift'],") in out
     # the door opens itself when Highlight goes on
     assert "        if(typeof paneShow==='function') paneShow('animpane');" in out
     assert "        if(typeof animTabSet==='function') animTabSet('cfg');" in out
-    assert "Highlight on. Change it in the Animation pane, under Configure');" in out
+    assert "toast('Highlight added. Change it in the Animation panel" in out
 
 
 def test_undo_after_the_third_pass(out):
@@ -756,8 +753,9 @@ def test_the_ribbon_fit_after_the_third_pass(out):
     assert "      if(dead) res.fin=why;" in out      # rbnReadoutCalc
     assert "    if(val.hidden!==!c.fin) val.hidden=!c.fin;" in out
     assert "      var why=own?own:!picked?'no selection'" in out
-    assert "          :!picked?'select something on the slide first'" in out
-    assert "    btn.setAttribute('data-title',btn.title);" in out
+    # ...and the greyed door's tooltip says what to do about it
+    assert "        :!picked?'Select something first'" in out
+    assert "data-title" not in out
     # [11] a group's name is its caption's own words, less any readout
     assert "  function rbnGroupName(g){" in out
     assert "    $$('.rbn-foldval',src).forEach(function(v){v.remove();});" in out

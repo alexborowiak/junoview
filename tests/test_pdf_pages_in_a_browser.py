@@ -587,7 +587,7 @@ def test_a_password_and_a_file_that_is_not_one(reached, open_deck):
                        ) == "password"
     pg.keyboard.type("wrong")
     pg.keyboard.press("Enter")
-    pg.wait_for_function("/That was not the password/.test(document"
+    pg.wait_for_function("/Wrong password. Try again/.test(document"
                          ".getElementById('ask-rows').textContent)",
                          timeout=20000)
     pg.evaluate("document.querySelector('#ask-rows input').focus()")

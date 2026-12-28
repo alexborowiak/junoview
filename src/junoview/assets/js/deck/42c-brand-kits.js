@@ -62,7 +62,8 @@
     var txt=kitText(kit),had=kitProjList(bn).filter(function(x){
       return x.kit.id===kit.id;})[0],id=had?had.fid:projNewId();
     if(txt.length>PROJ_TEXT_MAX){
-      toast('The kit’s pictures are over 4 MB, too big for a project; it stays in this browser',8000);
+      toast('The kit’s pictures are over 4 MB, so it stays in this '
+        +'browser',8000);
       return false;
     }
     projEdit(bn,function(r){
@@ -230,8 +231,8 @@
     var b=$('#dsg-kit');
     if(!b) return;
     var k=pres&&pres.kit;
-    b.title=(k?'This presentation uses the brand kit “'+k.name+'”. ':'')
-      +'Colours, fonts, styles and logos to share across presentations';
+    b.title=k?'This presentation uses “'+k.name+'”'
+      :'Reuse your colours, fonts and logos in other presentations';
     b.setAttribute('aria-pressed',String(!!k));
   }
 
@@ -296,7 +297,7 @@
   function kitPicsOpen(btn){
     var old=$('#kit-pics'); if(old) old.remove();
     var m=document.createElement('div');
-    m.id='kit-pics';m.className='sh-menu canvas-menu kit-pics';
+    m.id='kit-pics';m.className='sh-menu kit-pics';
     menuHead(m,pres.kit?pres.kit.name:'brand kit');
     var g=document.createElement('div');g.className='kit-picgrid';
     kitPics().forEach(function(p){

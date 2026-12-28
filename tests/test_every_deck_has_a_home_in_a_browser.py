@@ -197,7 +197,7 @@ def test_a_deck_kept_here_stays_kept_here_and_one_waiting_gets_home(
     page.evaluate(_LAPSE)
     fourth = page.evaluate(_NEW, None)
     page.wait_for_function(
-        "/click Save to keep writing into your Talks folder/.test("
+        "/Click Save to keep writing into your Talks folder/.test("
         "document.getElementById('deck-status').textContent)",
         timeout=15000)
     fifth = page.evaluate(_NEW, None)   # the fourth, left while refused

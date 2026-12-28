@@ -47,7 +47,7 @@ def test_a_name_you_gave_wins_for_text_and_figure_frames():
         {"k": "text", "text": "Unnamed words"},
         {"k": "cell", "ref": "c1"},
         {"k": "rect", "name": "Callout"}])
-    assert got == ["Headline", "Main map", "Text — Unnamed words",
+    assert got == ["Headline", "Main map", "Text: Unnamed words",
                    "Figure: SST map", "Callout"]
 
 
@@ -57,5 +57,5 @@ def test_powerpoint_s_own_names_do_not_hide_the_words():
         {"k": "text", "text": "Methods", "name": "Title 1"},
         {"k": "text", "text": "Notes", "name": "Content Placeholder 2"},
         {"k": "text", "text": "Words", "name": "Google Shape 14"}])
-    assert got == ["Text — Results", "Text — Methods", "Text — Notes",
-                   "Text — Words"]
+    assert got == ["Text: Results", "Text: Methods", "Text: Notes",
+                   "Text: Words"]

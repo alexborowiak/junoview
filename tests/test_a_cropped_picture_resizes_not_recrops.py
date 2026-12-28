@@ -30,7 +30,7 @@ def test_its_handles_say_so(out):
 def test_selected_handles_win_and_shape_colours_are_complete(out):
     assert ".deck.editing .an-item.sel{z-index:30!important;}" in out
     assert 'id="fmt-noborder" data-c="none"' in out
-    assert 'title="No fill (transparent)"' in out
+    assert 'title="No fill"' in out
     assert 'data-c="#46a892" hidden' in out
     assert 'data-c="#16202b" hidden' in out
     assert "if(c==='none') return 'transparent';" in out

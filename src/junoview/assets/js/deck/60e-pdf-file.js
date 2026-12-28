@@ -222,9 +222,8 @@
     var board=isStarboard(),w=spWord(),c=pdfCfg();
     var W=w.charAt(0).toUpperCase()+w.slice(1);
     askText({title:'PDF file',
-      what:'A .pdf file, made now, with no print window. Each '
-        +(board?'board':w)+' is a picture in it, so its words cannot be '
-        +'selected; PDF / print keeps them as words.',
+      what:(board?'The board':'Each '+w)+' is a picture, so its words cannot '
+        +'be selected. PDF / print keeps them as words.',
       rows:(board?[]:[{k:'range',label:W+'s (all, or e.g. 2-6, 9)',
         value:'all'}]).concat([{k:'dpi',label:'Sharpness',type:'select',
         value:String(c.dpi),options:[['200','Sharp (200 dpi)'],

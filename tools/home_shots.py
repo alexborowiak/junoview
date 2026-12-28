@@ -1158,9 +1158,8 @@ def player(fn):
 
 
 def files_pane(t: Tab) -> None:
-    """Point at the Files tab on the window's left edge: the project's
-    files show while the pointer is on them."""
-    t.move(10, 170)
+    """The project's files beside the page, brought up by their tab."""
+    t.click('.pane-tab[data-pane="filespane"]')
     time.sleep(1.5)
 
 
@@ -1612,7 +1611,7 @@ def p_layers(run: Run, pl: Player) -> None:
     time.sleep(1.2)
     # the tab moves over as its pane opens
     pl.still(t, 1, [0, 0, W], t.rect(t.find(".pane-tab", "Layers")), park)
-    eye = layer_button(t, "Shape \u2014 To do", 0)
+    eye = layer_button(t, "Shape: To do", 0)
     click_middle(t, eye)
     time.sleep(0.8)
     pl.still(t, 2, [0, 0, W], eye, park)
@@ -1620,7 +1619,7 @@ def p_layers(run: Run, pl: Player) -> None:
     click_middle(t, lock)
     time.sleep(0.8)
     pl.still(t, 3, [0, 0, W], lock, park)
-    click_middle(t, t.rect(layer_row(t, "Shape \u2014 4.35")))
+    click_middle(t, t.rect(layer_row(t, "Shape: 4.35")))
     time.sleep(0.8)
     t.click("#rbn-tab-object")
     time.sleep(0.6)
@@ -1642,17 +1641,17 @@ SLIDE = "#deck-stage .slide"
 def p_match(run: Run, pl: Player) -> None:
     t = run.fresh([two_layouts({k: uri(v) for k, v in run.raw.items()})])
     choose(t, "Arctic talk")
-    second = thumb(t, 2)
-    click_middle(t, second)
+    click_middle(t, thumb(t, 2))
     time.sleep(1)
-    pl.still(t, 1, [0, 0, W], second)
+    # (the picked slide's thumbnail is the larger one)
+    pl.still(t, 1, [0, 0, W], thumb(t, 2))
     t.click("#rbn-tab-design")
     time.sleep(0.5)
     t.click("#hm-match")
     time.sleep(1)
     pl.still(t, 2, [0, 0, W],
-             t.rect(t.find("button", "Take the layout of")))
-    t.click("button", "Take the layout of")
+             t.rect(t.find("button", "Take the layout of another slide")))
+    t.click("button", "Take the layout of another slide")
     time.sleep(1)
     first = thumb(t, 1)
     pl.still(t, 3, [0, 0, W], first)
@@ -1928,7 +1927,7 @@ def p_history(run: Run, pl: Player) -> None:
     time.sleep(1)
     t.click("button", "Pictures")
     time.sleep(2)
-    pl.still(t, 4, near, t.rect(t.find("button", "Put it back")))
+    pl.still(t, 4, near, t.rect(t.find("button", "Put back")))
 
 
 #: The same two lines in each language the code player picks.
@@ -1972,7 +1971,7 @@ def p_code(run: Run, pl: Player) -> None:
     t.click("#dc-code")
     time.sleep(0.4)
     r = t.rect(SLIDE)
-    t.drag(r[0] + 60, r[1] + 70, r[0] + 600, r[1] + 190)
+    t.drag(r[0] + 60, r[1] + 70, r[0] + 560, r[1] + 190)
     time.sleep(0.8)
     t.type("name = 'Junoview'\nprint(f'{name} is the best')")
     time.sleep(0.5)
@@ -1988,8 +1987,8 @@ def p_code(run: Run, pl: Player) -> None:
     # how large the words are on a phone from that width
     clip = [0, 34, 908]
     x, y, w, h = t.rect("#dc-code")
-    pl.still(t, 1, clip, [x + 4, y, w - 8, h], pad=0, view=[240, 34, 440])
-    view = [200, 34, 440]
+    pl.still(t, 1, clip, [x + 4, y, w - 8, h], pad=0, view=[270, 34, 488])
+    view = [200, 34, 488]
     for n, (lang, words) in enumerate(IN_CODE, 2):
         t.click("#rbn-tab-code")
         time.sleep(0.6)
@@ -2003,7 +2002,7 @@ def p_code(run: Run, pl: Player) -> None:
     t.key("Escape")
     t.click_at(r[0] + r[2] - 40, r[1] + r[3] - 40)
     time.sleep(0.8)
-    pl.still(t, 7, clip, t.rect(CODE_BOX), pad=0, view=[230, 34, 615])
+    pl.still(t, 7, clip, t.rect(CODE_BOX), pad=0, view=[285, 34, 615])
 
 
 RUN_PRINT = "name = 'Junoview'\nprint(f'{name} is the best')"
@@ -2223,9 +2222,9 @@ def p_update(run: Run, pl: Player) -> None:
     time.sleep(0.5)
     t.click("#hm-update")
     time.sleep(0.8)
-    every = t.find("button", "Every figure and picture")
+    every = t.find("button", "Update every figure and picture")
     pl.still(t, 4, clip, t.rect(every), park)
-    t.click("button", "Every figure and picture")
+    t.click("button", "Update every figure and picture")
     t.wait(t.find("button", "Use new version"), 60)
     time.sleep(2)
     pl.still(t, 5, clip, t.rect(t.find("button", "Use new version")), park)

@@ -97,7 +97,8 @@ def test_the_count_says_what_it_is_made_of_and_leaves_a_heading_out(page):
                          "Abstract": [True, "26"],
                          "Introduction": [True, "51"],
                          "References": [True, "51"]}
-    assert m["say"] == "No limit set" and m["note"] == ""
+    # (with no limit the row says what its box counts)
+    assert m["say"] == "words" and m["note"] == ""
     # the menu is on screen, above the bar it was opened from
     box = pg.evaluate("""() => {const r=document.getElementById('lb-count-menu')
       .getBoundingClientRect();return [r.left,r.top,r.right,r.bottom];}""")
@@ -246,8 +247,7 @@ def test_the_words_written_today_and_an_aim_for_the_day(page):
     time.sleep(0.8)
     pg.evaluate("document.getElementById('sht-words').click()")
     time.sleep(0.5)
-    assert pg.evaluate(DAY) == ["+3 words", "No aim set", "3 words",
-                                "3 words"]
+    assert pg.evaluate(DAY) == ["+3 words", "words", "3 words", "3 words"]
     # an aim: the foot of the window says how the day goes, the ribbon's
     # count stays as it was
     pg.evaluate(AIM, "5")

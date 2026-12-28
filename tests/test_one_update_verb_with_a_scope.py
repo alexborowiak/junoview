@@ -30,7 +30,8 @@ def test_the_two_tiles_are_one_door():
 
 
 def test_the_menu_offers_a_scope(out):
-    assert "      menuHead(hum,'update from sources');" in out
+    # a file of one page has the one row, and no heading over it
+    assert "      if(more) menuHead(hum,'update from sources');" in out
     assert "[['Just this slide',true," in out
     assert "       ['The whole presentation',false," in out
     # the inventory that answers which of these even has a source is the
@@ -52,7 +53,7 @@ def test_both_halves_run_quiet_and_one_sentence_is_written(out):
             "+' updated on '+where;") in out
     assert "      :'Kept the current figure copies';" in out
     # the trouble from both halves lands in the same sentence
-    assert "    if(trouble.length) msg+=' \\u2014 '+trouble.join('; ');" in out
+    assert "    if(trouble.length) msg+='. '+trouble.join('. ');" in out
 
 
 def test_the_scope_reaches_every_walker(out):

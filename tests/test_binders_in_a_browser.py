@@ -46,6 +46,7 @@ from decks_browser_helpers import (
     open_from_file_control,
     open_link_picker,
     peek_files,
+    project_files,
     serve,
     stage_click,
 )
@@ -156,12 +157,6 @@ def _names(page):
     return page.evaluate("SemApp.deckNames().map(d=>d.name)")
 
 
-def _tree(page):
-    """the project's files, as its list beside the editor has them"""
-    return page.evaluate("""() => [...document.querySelectorAll(
-      '#pjt-list .pjt-deck .nm')].map(e=>e.textContent)""")
-
-
 def _dbl(page, name):
     peek_files(page)        # the Files pane is tucked away until hovered
     c = center(page, "#pjt-list .pjt-row", 0, name)
@@ -194,7 +189,7 @@ def test_a_projects_tabs_are_its_open_files(page):
     def mine():
         return [t for t in _tabs(page) if not t.startswith("Scratch")]
     assert mine() == ["Week 1 lecture *"]
-    assert _tree(page) == ["Week 1 lecture", "Week 2 lecture",
+    assert project_files(page) == ["Week 1 lecture", "Week 2 lecture",
                            "Week 3 lecture"]
     assert _sheet(page) == ["Week 1 lecture *"]
     page.evaluate("window.__puts=[]")
@@ -270,7 +265,7 @@ def test_the_picker_with_a_real_mouse_and_the_keys(page):
     time.sleep(1.0)
     assert not page.evaluate("!!document.getElementById('bnd-pick')")
     # in the project's list of files
-    assert sorted(_tree(page)) == [
+    assert sorted(project_files(page)) == [
         "Lab meeting 2", "Lab meeting 5", "Week 1 lecture",
         "Week 2 lecture", "Week 3 lecture"]
     # brought in is a copy (the default): the presentation itself is as it
@@ -285,7 +280,7 @@ def test_the_picker_with_a_real_mouse_and_the_keys(page):
     click(page, "#bp-list .bp-row", 0, "Lab meeting 3")
     click(page, "#bp-move")
     time.sleep(1.0)
-    assert "Lab meeting 3" in _tree(page)
+    assert "Lab meeting 3" in project_files(page)
     _picker(page)
     assert "Lab meeting 3" not in page.evaluate(offered)
     page.keyboard.press("Escape")
@@ -327,7 +322,7 @@ def test_copies_kept_in_it_live_under_it(page):
     page.keyboard.press("Escape")
     time.sleep(0.3)
     # in the project's list, none marked as kept outside it
-    assert _tree(page) == ["Week 1 lecture", "Week 2 lecture",
+    assert project_files(page) == ["Week 1 lecture", "Week 2 lecture",
                            "Week 3 lecture"]
     assert not page.evaluate("!!document.querySelector('#pjt-list .pjt-out')")
     # not loose in the library; the binder's row counts its presentations
@@ -437,7 +432,7 @@ def test_an_empty_project_opens_as_itself(page):
     click(page, "#bp-list .bp-row", 0, "Scratch")
     click(page, "#bp-copy")
     time.sleep(1.2)
-    assert _tree(page) == ["Scratch"]
+    assert project_files(page) == ["Scratch"]
     assert [t for t in _tabs(page) if t.endswith("Scratch *")]
     assert page.evaluate("SemApp.projOn()") == "Empty one"
 
@@ -453,8 +448,7 @@ def test_presenting_it_the_talk_panel_goes_between_them(page):
     assert page.evaluate("""() => [document.getElementById('tk-lab-parts')
       .textContent,[...document.querySelectorAll('#talk-part option')].map(
         o=>o.textContent+(o.selected?'*':''))]""") == [
-        "Presentation", ["Week 1 lecture*", "Week 2 lecture",
-                         "Week 3 lecture"]]
+        "File", ["Week 1 lecture*", "Week 2 lecture", "Week 3 lecture"]]
 
     def go_to(name):
         val = page.evaluate("""(n) => [...document.querySelectorAll(
@@ -523,7 +517,7 @@ def test_the_desktop_app_keeps_a_copy_kept_in_a_binder(tmp_path):
         click(page, "#bp-copy")
         time.sleep(0.8)
         # in the project's list, and on screen as its tab
-        assert "Week 4 lecture" in _tree(page)
+        assert "Week 4 lecture" in project_files(page)
         # the copy, and the binder naming it, in junoview_project.json
         end = time.time() + 40
         while time.time() < end:
@@ -543,7 +537,7 @@ def test_the_desktop_app_keeps_a_copy_kept_in_a_binder(tmp_path):
         # another window, nothing of this one's: the binder as the file has it
         ctx, page, errors = _context(browser, url)
         _choose(page, "Term 1")
-        assert _tree(page) == ["Week 1 lecture", "Week 2 lecture",
+        assert project_files(page) == ["Week 1 lecture", "Week 2 lecture",
                                "Week 4 lecture"]
         assert not errors, errors
     finally:

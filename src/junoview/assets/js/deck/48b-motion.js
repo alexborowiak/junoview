@@ -140,18 +140,18 @@
      each kind of object a suitable movement or arrival. Each is a single
      undo step. */
   var LIFE=[
-    ['calm','Gentle movement',
+    ['calm','Gentle moves',
      'Slow, small movement on every object: pictures float, words fade '
      +'softly, shapes sway'],
     ['drift','Calm drift','Every object drifts very slowly'],
-    ['attention','Attention','The biggest words pulse; nothing else moves'],
+    ['attention','Attention','The biggest words pulse'],
     ['cascade','Cascade in',
      'Every object arrives on its own click, floating up'],
-    ['fadein','Fade, one per click',
+    ['fadein','Fade in turn',
      'Every object arrives on its own click, fading'],
     ['auto','Play by itself',
      'Each object arrives a second after the last, without clicks'],
-    ['still','Stop all movement','Takes every movement off this slide']];
+    ['still','Stop moving','Takes every movement off this slide']];
   function lifeIcon(id){
     if(id==='calm') return bic('bob');
     if(id==='drift') return bic('drift');
@@ -228,7 +228,7 @@
     markDirty();repaintAnimation();
     if(typeof animPaneSync==='function') animPaneSync();
     animCfgSync();
-    toast(said+' \u2014 Ctrl+Z undoes it');
+    toast(said);
   }
   /* ---- The animation panel ----
      Everything about the selected object's animation, and the slide's, in
@@ -244,7 +244,7 @@
     var cur_=a.anim.hlcol||'@accent';
     HL_TOKENS.forEach(function(t){
       var c=cfgChip(row,'<i class="cfg-dot"></i>',t[1],cur_===t[0],
-        'Theme colour '+t[1]+' \u2014 follows the theme colours',
+        'Theme colour '+t[1],
         function(){animSetHl('hlcol',t[0]==='@accent'?'':t[0]);animCfgSync();});
       var dot=c.querySelector('.cfg-dot');
       if(dot) dot.style.background=tokVal(t[0]);
@@ -275,8 +275,8 @@
     pv.style.setProperty('--hl-col',tokVal(a.anim.hlcol||'@accent'));
     pv.style.setProperty('--hl-scale',
       String((a.anim.hlsize>0?a.anim.hlsize:104)/100));
-    [['an-hl-rest','The bullet before it'],['an-hl','The one this click is about'],
-     ['an-hl-wait an-hl-rest','The one still to come']].forEach(function(p){
+    [['an-hl-rest','The bullet before'],['an-hl','The bullet of this click'],
+     ['an-hl-wait an-hl-rest','The next bullet']].forEach(function(p){
       var sp=document.createElement('span');
       sp.className='an-part '+p[0];sp.textContent=p[1];
       pv.appendChild(sp);
@@ -362,27 +362,24 @@
   function cfgSeq(host){
     /* Quick animate's controls live here rather than on the ribbon, so
        they do not compete for ribbon space. */
-    cfgHead(host,'quick animate \u2014 click things in order');
+    cfgHead(host,'quick animate');
     var st=document.createElement('div');st.className='cfg-seqwhat';
     var done=seqArm.hits.length;
-    st.innerHTML='<b>next: '+(seqArm.n+1)+'</b>, click the next '
-      +'thing to appear'+(done?(', '+done+' placed'):'');
+    st.innerHTML='Press what appears on click <b>'+(seqArm.n+1)+'</b>';
     host.appendChild(st);
-    cfgNote(host,'Shift-click puts one on the same click as the last; '
-      +'hold 1\u20139 while clicking for a pause instead of a click.');
+    cfgNote(host,'Shift-click puts one on the same click as the last. '
+      +'Hold 1\u20139 while clicking for a pause instead of a click.');
     var row=cfgRow(host);
     /* the ones with a letter, and one without that was picked from all of
        them */
     SEQ_FX.forEach(function(f){
       if(!f[2]&&seqType!==f[0]) return;
       cfgChip(row,fxIcon(f[0]),f[1]+(f[2]?' ('+f[2]+')':''),seqType===f[0],
-        f[3]+(f[2]?' \u2014 press '+f[2]:'')
-        +(f[0]==='none'?'. Clicking then TAKES an animation away.'
-          :'. Every click from now gives this.'),
+        f[3],
         function(){seqType=f[0];seqSync();});
     });
     var all=cfgChip(row,bic('grid'),'All effects\u2026',false,
-      'Choose from every effect',function(){
+      '',function(){
         fxpOpen(all,false,{now:function(){return seqType;},
           pick:function(t){seqType=t;seqSync();}});});
     all.id='cfg-fx-quick';
@@ -392,14 +389,13 @@
     SEQ_BY.forEach(function(f){
       cfgChip(rowb,bic(f[3]==='text'?'text':(f[3]==='indent'?'indent'
         :(f[3]==='spacing'?'spacing':'star'))),f[1]+' ('+f[2]+')',
-        seqBy===f[0],f[1]+' \u2014 press '+f[2]+'. Every text box '
-        +'clicked from now arrives this way.',
+        seqBy===f[0],'',
         function(){seqBy=f[0];seqSync();});
     });
     var acts=cfgRow(host,'cfg-acts');
     var u=document.createElement('button');
     u.type='button';u.className='anim-mini';
-    u.textContent=done?('Undo last ('+done+')'):'Undo last';
+    u.textContent='Undo last';
     u.disabled=!done;
     u.addEventListener('click',function(){seqUndoOne();});
     acts.appendChild(u);
@@ -415,16 +411,16 @@
     acts.appendChild(c);
   }
   function cfgArrival(host,a){
-    cfgHead(host,'how it arrives');
+    cfgHead(host,'how the object arrives');
     cfgEffects(host,false);
     if(!a.anim){
-      cfgNote(host,'It is on the slide from the start.');
+      cfgNote(host,'The object is on the slide from the start.');
       cfgLeaves(host);
       return;
     }
     var by=cdmIn(a);
-    if(by) cfgNote(host,'Its move, '+mopName(by)+', brings it in.');
-    cfgHead(host,'when it starts');
+    if(by) cfgNote(host,'The move “'+mopName(by)+'” brings the object in.');
+    cfgHead(host,'when the animation starts');
     var r2=cfgRow(host);
     [['#anim-onclick','On click','locate'],
      ['#anim-withprev','With previous','together'],
@@ -446,7 +442,7 @@
       var fine=sec<=10;
       cfgRange(host,'Wait',sec,fine?0.1:1,fine?10:60,fine?0.1:1,
         function(v){return animAfterSay(v);},
-        'Seconds after the animation before this one',function(v){
+        'Seconds to wait first',function(v){
         var di=$('#anim-delay');
         if(di){di.value=v;di.dispatchEvent(new Event('change'));}
         animCfgSync();
@@ -476,8 +472,7 @@
       if(cc){
         cfgRange(host,'Gap',cascGap(a),0.02,cc==='letter'?0.3:1,0.01,
           function(v){return (+v).toFixed(2)+' s';},
-          'Seconds between one '+(cc==='word'?'word':'letter')
-          +' and the next',function(v){
+          'Seconds between '+(cc==='word'?'words':'letters'),function(v){
           var gi=$('#anim-gap');
           if(gi){gi.value=v;gi.dispatchEvent(new Event('change'));}
           animCfgSync();
@@ -495,7 +490,7 @@
       /* The highlight's two choices once it is on, plus its colour and
          size, with a sample showing all four. */
       if(a.anim&&a.anim.hl){
-        cfgHead(host,'the lit bullet — a sample');
+        cfgHead(host,'a sample of the lit bullet');
         cfgHlPreview(host,a);
         cfgHead(host,'the lit bullet');
         var r5=cfgRow(host);
@@ -504,7 +499,7 @@
             function(){animSetHl('hlfx',p[0]);animCfgSync();});
         });
         if((a.anim.hlfx||'')!=='grow'){
-          cfgHead(host,'its colour');
+          cfgHead(host,'highlight colour');
           cfgHlColour(host,a);
         }
         if((a.anim.hlfx||'')!=='colour'){
@@ -561,7 +556,7 @@
     /* one that stays has the one word that sends it away */
     if(out&&now==='none'){
       cfgChip(row,bic('exit'),'Disappear',false,
-        'Leaves on a click of its own',function(){give('fade');});
+        'Leave on a separate click',function(){give('fade');});
       return;
     }
     list.forEach(function(t){
@@ -569,8 +564,7 @@
       if(f&&(t===now||fxpCan(sel,t))) cfgChip(row,fxIcon(t),fxName(t,out),
         t===now,out?f.bye:f.say,function(){give(t);});
     });
-    var all=cfgChip(row,bic('grid'),'All effects\u2026',false,
-      'Every effect, played on the object as you point at it',
+    var all=cfgChip(row,bic('grid'),'All effects\u2026',false,'',
       function(){fxpOpen(all,out);});
     all.id=out?'cfg-fx-out':'cfg-fx-in';
     fxpHang(all,fxp);
@@ -580,30 +574,30 @@
       function(v){fxpKey(out,'dir',v);});
     cfgRange(host,'Duration',l.x.s,0.1,Math.max(5,Math.ceil(l.x.s)),0.05,
       function(v){return (+v).toFixed(2).replace(/0$/,'')+' s';},
-      'How long it takes',function(v){fxpKey(out,'dur',v);});
+      'How long the effect takes',function(v){fxpKey(out,'dur',v);});
   }
   /* How it leaves, and when, for any selected object. The ribbon's
      Disappear has the same two, and so has the Layers pane. */
   function cfgLeaves(host){
-    cfgHead(host,'how it leaves');
+    cfgHead(host,'how the object leaves');
     cfgEffects(host,true);
     var w=fxpWhen(); if(!w.length) return;
-    cfgHead(host,'when it leaves');
+    cfgHead(host,'when the object leaves');
     var row=cfgRow(host);
     w.forEach(function(q){
       cfgChip(row,bic(q.ic),q.say,q.on,
-        q.ic==='together'?'One click swaps them':q.ic==='reload'
-          ?'By itself, after what comes before it':'Adds a click at the end',
+        q.ic==='together'?'Swap the two on one click':q.ic==='reload'
+          ?'Leave by itself':'Add a click at the end',
         function(){if(!q.on){q.set();fxpDone();}});});
     if(w[1].on) cfgRange(host,'Wait',w[1].after,0.1,Math.max(10,w[1].after),
-      0.1,animAfterSay,'Seconds after what comes before it',
+      0.1,animAfterSay,'Seconds to wait first',
       function(v){fxpWhen()[1].set(v);fxpDone();});
   }
   function cfgMotion(host,a){
-    cfgHead(host,'movement, while it is on the slide');
+    cfgHead(host,'how the object moves while on the slide');
     var row=cfgRow(host,'cfg-mo');
     cfgChip(row,bic('none'),'Still',!a.motion,
-      'Still, once it has arrived',function(){motionApply('');});
+      'No movement after the entrance',function(){motionApply('');});
     MOTIONS.forEach(function(m){
       cfgChip(row,moIcon(m[0]),m[1],a.motion===m[0],m[4],function(){
         motionApply(m[0]);
@@ -611,7 +605,6 @@
       });
     });
     if(!a.motion){
-      cfgNote(host,'Pick one and its speed, size and timing appear here.');
       return;
     }
     var o=moOpt(a),b=moBase(a.motion);
@@ -619,37 +612,37 @@
     cfgRange(host,'Speed',o.sp,0.2,5,0.05,function(v){
       return String(+v.toFixed(2))+'\u00d7, '
         +(b[2]/v).toFixed(1)+'s a cycle';},
-      'How fast one cycle runs. 1 is the movement\u2019s own pace',
+      'Speed of the movement. 1 is normal',
       function(v){motionOpt('sp',v);});
     cfgRange(host,'How far',o.amp,0.1,5,0.05,function(v){
       return String(+v.toFixed(2))+'\u00d7';},
-      'How far it moves each cycle. 1 is the movement\u2019s own size',
+      'Size of the movement. 1 is normal',
       function(v){motionOpt('amp',v);});
     cfgSelect(host,'Easing',MO_EASE,o.ease,function(v){
       motionOpt('ease',v);});
     cfgRange(host,'Delay',o.dl,0,20,0.25,function(v){
       return v?(v+'s'):'none';},
-      'Seconds after it arrives before it moves',function(v){motionOpt('dl',v);});
+      'Seconds to wait before the movement',function(v){motionOpt('dl',v);});
     cfgRange(host,'Repeat',o.n,0,50,1,function(v){
       return v?(v+(v===1?' time':' times')):'for ever';},
-      'Cycles before it stops; 0 keeps going',
+      'How many times. 0 keeps going',
       function(v){motionOpt('n',v);});
     var dr=cfgRow(host);
     cfgChip(dr,bic('rotr'),'This way',o.dir>0,'',
       function(){motionOpt('dir',1);});
     cfgChip(dr,bic('rotl'),'The other way',o.dir<0,
-      'Run the cycle the other way',function(){motionOpt('dir',-1);});
+      '',function(){motionOpt('dir',-1);});
     var acts=cfgRow(host,'cfg-acts');
     var pv=document.createElement('button');
     pv.type='button';pv.className='anim-mini';
-    pv.textContent='Play it here';
+    pv.textContent='Play here';
     pv.title='Play the movement on the slide';
     pv.addEventListener('click',function(){
       if(typeof motionPreview==='function') motionPreview(a.motion);});
     acts.appendChild(pv);
     var off=document.createElement('button');
     off.type='button';off.className='anim-mini';
-    off.textContent='Take it off';
+    off.textContent='Remove the movement';
     off.addEventListener('click',function(){motionApply('');});
     acts.appendChild(off);
   }

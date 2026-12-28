@@ -168,5 +168,5 @@ def test_the_doors(out):
             "&&Object.keys(pres.sections).length){") in out
     assert "    dot.className='film-sec-dot';dot.type='button';" in out
     assert "  function setSectionColor(id,hex){" in out
-    assert "        row('Back to the automatic colour',function(){" in out
+    assert "if(run.color) row('Back to the automatic colour',function(){" in out
     assert "section:'Section colour'" in out

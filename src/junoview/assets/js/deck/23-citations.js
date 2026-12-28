@@ -652,9 +652,9 @@
          own, the project's .bib or the global references */
       var into=citeLibStep(function(){
         return key?citePutBack(key,ent):citeKeep(k,ent);});
-      toast((key?'Reference saved':('Added — cite it as [@'+k+']'))
-        +(into==='bib'||into==='project'?' (in the project’s references file)'
-          :into==='global'?' (in the global references)':''));
+      toast(key?'Reference saved':'Added [@'+k+']'
+        +(into==='bib'||into==='project'?' to the project’s references'
+          :into==='global'?' to the global references':''));
     });
   }
   /* The sources changed by `fn`: the citations and a logbook's list of
@@ -792,7 +792,7 @@
       if(t.put.length) markDirty();
       renderSlide();citePaneSync();
       toast(added.length
-        ?('Added '+added.join(', ')+'. Cite it as [@'+added[0]+']')
+        ?'Added '+added.map(function(k){return '[@'+k+']';}).join(', ')
         :t.put.length?'Already in your references. Its details were updated'
         :t.said.replace(/^Read [^.]*\. /,''),6000);
     });
@@ -802,7 +802,7 @@
   function citeDoiAsk(cb,say){
     say=say||toast;
     askText({title:'Add a reference by DOI',label:'The DOI, or a doi.org link',
-      value:'',placeholder:'10.1038/s41586-020-2649-2',ok:'Look it up'},
+      value:'',placeholder:'10.1038/s41586-020-2649-2',ok:'Look up'},
     function(raw){
     if(raw==null) return;
     var doi=String(raw).trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i,'')
@@ -858,8 +858,6 @@
     return keys.length;
   }
   function citeBoot(){
-    var cl=$('#citepane-close');
-    if(cl) cl.addEventListener('click',function(){showCitePane(false);});
     var fi=$('#bibfile');
     if(fi) fi.addEventListener('change',function(){
       var f=this.files&&this.files[0];

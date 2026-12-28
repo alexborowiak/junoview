@@ -700,6 +700,6 @@ def test_history_says_what_the_file_carries():
             in got["none"]["file"])
     for h in ("all", "lean", "none"):
         assert got[h]["project"].endswith(
-            "the project file does not carry the versions.")
+            "in this browser only, not in the project’s file.")
         assert "Saved to a file, the versions go inside the file" in got[
             h]["browser"]

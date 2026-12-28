@@ -1,7 +1,7 @@
 /* 57j5-logbook-markdown.js: a logbook's words as Markdown. Part of the deck
    editor's single IIFE (see 00-page.js); it does not parse on its own. */
   /* ---- A logbook as Markdown ----
-     File › For review (.md) writes a presentation out slide by slide. A
+     File › Words for review (.md) writes a presentation out slide by slide. A
      logbook is its running text, so it is written as the document it is:
      its title and headings as Markdown headings, lists as lists (a ticked
      or unticked box as a task), tables as tables, a quote as a quote, code

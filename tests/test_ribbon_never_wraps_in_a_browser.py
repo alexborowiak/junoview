@@ -230,3 +230,60 @@ def test_a_remembered_fit_is_the_measured_fit(browser_page, layout):
     assert not errors, errors
     assert not differ, "\n".join(differ[:30])
     assert stats["refit"] == 0, stats
+
+
+_COLUMN = r"""(()=>{
+  const bar=document.getElementById('edit-tools'),out=[];
+  const seen=e=>e.getClientRects().length>0;
+  for(const g of bar.querySelectorAll('.rbn-grp')){
+    if(!seen(g)) continue;
+    const lab=g.querySelector(':scope>.rbn-lab');
+    const all=[...g.querySelectorAll('.dbtn,.fx-tile')].filter(b=>seen(b)
+      &&!b.closest('.sh-menu,.dc-menu')&&!b.matches('.tx-caret'));
+    const more=[...g.querySelectorAll('select,input,.qk-cell')].some(seen);
+    if(all.length===1&&!more&&lab&&seen(lab))
+      out.push('a heading over one button: '+lab.textContent.trim());
+    for(const b of all){
+      if(b.closest('.strip-frame,.rbn-lbstyles')) continue;
+      const name=b.textContent.trim().slice(0,24)||b.id;
+      const c=getComputedStyle(b),r=document.createRange();
+      r.selectNodeContents(b);
+      const own=r.getBoundingClientRect().width+parseFloat(c.paddingLeft)
+        +parseFloat(c.paddingRight)+2,box=b.getBoundingClientRect();
+      if(box.height>30) out.push('tall: '+name+' '+Math.round(box.height));
+      if(box.width>30&&box.width>own+14) out.push('stretched: '+name+' '
+        +Math.round(box.width)+' for '+Math.round(own));
+    }
+  }
+  return out;})()"""
+
+
+def test_down_the_side_a_button_is_one_line_and_as_wide_as_its_words(
+        browser_page):
+    """At the side nothing is a tile and nothing is stretched to fill its
+    line; a gallery keeps its pictures. One button has no heading over it.
+    Back along the top, the pairs and the tiles are as they were."""
+    ctx, pg, errors = browser_page("default")
+    marks = ("[...document.querySelectorAll('#edit-tools .rbn-odd,"
+             "#edit-tools .rbn-lone,#edit-tools .rbn-fit')].length")
+    before = pg.evaluate(marks)
+    assert before
+    pg.evaluate("document.getElementById('vw-side').click()")
+    pg.wait_for_timeout(300)
+    assert pg.evaluate(marks) == 0
+    bad = []
+    for which in (None, "text", "rect"):
+        _select(pg, which)
+        for tab in _tabs(pg):
+            pg.click("#" + tab)
+            pg.wait_for_timeout(120)
+            bad += [f"{which or 'nothing'} {tab}: {b}"
+                    for b in pg.evaluate(_COLUMN)]
+    _select(pg, None)
+    pg.evaluate("document.getElementById('vw-side').click()")
+    pg.wait_for_timeout(300)
+    after = pg.evaluate(marks)
+    ctx.close()
+    assert not errors, errors
+    assert not bad, "\n".join(bad[:40])
+    assert after == before

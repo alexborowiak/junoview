@@ -577,12 +577,13 @@
       l.setAttribute('aria-label','Between slides: '+name);
       if(t&&t.textContent!==word) t.textContent=word;
     }
-    /* Across says which way both scrolls run; Thumbnails means something
-       only across */
+    /* Across says which way both scrolls run; Thumbnail row means something
+       only across, and nothing while the Thumbnails panel is that row */
     var d=$('#vw-scroll-dir'),r=$('#vw-scroll-rail');
     if(d) d.setAttribute('aria-pressed',scrollAcross()?'true':'false');
     if(r){
-      if(r.hidden===scrollAcross()){r.hidden=!scrollAcross();rbnRegroupFor(r);}
+      var row=scrollAcross()&&!svFilmFoot();
+      if(r.hidden===row){r.hidden=!row;rbnRegroupFor(r);}
       r.setAttribute('aria-pressed',scrollRailOn()?'true':'false');
     }
   }
@@ -607,9 +608,8 @@
     svSyncBtns();
     /* a talk whose parts are on Left and Right: say where they went */
     if(ac&&svActive()&&typeof partKeysArrows==='function'&&partKeysArrows())
-      toast('Across, ← and → step the slides: Shift+← and Shift+→ go '
-        +'between '+((typeof binderOn==='function'&&binderOn())
-          ?'presentations':'parts'),6000);
+      toast('Hold Shift with ← or → to go between linked '
+        +'presentations',6000);
   }
   function svToggleRail(){
     lsSet(SCROLL_RAIL_KEY,scrollRailOn()?'off':'',true);

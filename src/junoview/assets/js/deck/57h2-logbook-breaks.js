@@ -369,7 +369,8 @@
       var k=b.dataset.keep,def=LB_KEEPS.filter(function(x){return x[0]===k;})[0];
       b.setAttribute('aria-checked',String(st[k]));
       b.disabled=st.head&&k!=='w';
-      b.title=b.disabled?'A heading is always kept with what it heads':def[2];
+      b.title=b.disabled?'A heading always stays with the words after it'
+        :def[2];
     });
   }
   function lbKeepBoot(){

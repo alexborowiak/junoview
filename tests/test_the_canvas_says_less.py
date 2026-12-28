@@ -104,20 +104,19 @@ def test_the_canvas_tooltips_and_toasts_are_short():
     # what each still says
     assert "Ctrl+wheel" in tips["Out"] and "Ctrl+wheel" in tips["In"]
     assert "100%" in tips["100%"]
-    assert "Ctrl+Z" in tips["Arrange"]
     # Play and Play options are among the head's canvas tools
-    assert "reading order" in tips["Play"]
+    assert "one by one" in tips["Play"]
     assert "Play options" in tips
     for w in ("Earlier", "Later"):
-        assert "order" in tips[w] and "stays put" in tips[w], tips[w]
+        assert "the reading order" in tips[w], tips[w]
     # every new button is a word with its icon, and says what it does
     words = [b[0] for b in out["btn"]]
     for w in ("Add text", "Add a shape", "Animate", "Colour", "Shape", "Edit"):
         assert w in words, w
-    assert "plays" in tips["Animate"]
-    assert out["toast"] == ["The box you were moving went back.",
+    assert "comes in" in tips["Animate"]
+    assert out["toast"] == ["The box you were moving went back",
                             "Some boxes are too far apart to show. "
-                            "Try Arrange."]
+                            "Try Arrange"]
 
 
 def test_arranges_toast_is_short_too():
@@ -126,9 +125,9 @@ def test_arranges_toast_is_short_too():
     way"""
     arr = lift_fn(assets.deck_js(), "colArrange")
     assert ("colToast('Arranged '+nAll+' box'+(nAll===1?'':'es')"
-            "\n      +(held?'; the box you were '+held+' went back first'"
-            "\n        :' in columns, in their order')+'.'") in arr
-    for said in ("Arranged 30 boxes in columns, in their order.",
-                 "Arranged 30 boxes; the box you were moving went back "
-                 "first."):
+            "\n      +(held?'. The box you were '+held+' went back first'"
+            "\n        :' in columns, in their order')") in arr
+    for said in ("Arranged 30 boxes in columns, in their order",
+                 "Arranged 30 boxes. The box you were moving went back "
+                 "first"):
         assert _words(said) <= 11, said

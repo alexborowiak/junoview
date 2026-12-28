@@ -223,7 +223,7 @@ def test_pdf_export_says_it_prints_at_true_page_size(out):
     """The PDF path already handled posters correctly; what it lacked was
     anyone knowing. The menu now says so.
     """
-    assert "TRUE size" in out
+    assert "<b>true size</b>" in out
     assert "841&#215;1189mm" in out or "841×1189mm" in out
 
 

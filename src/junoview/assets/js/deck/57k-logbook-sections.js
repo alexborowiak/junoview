@@ -111,7 +111,8 @@
     var nid=lbSecSplit(key,k,pg,'');
     if(!nid) return;
     lbAfterSecChange(nid,0);
-    toast('Section break: “'+secName(nid)+'” starts on a new page. Rename it in the thumbnails',6000);
+    toast('“'+secName(nid)+'” starts on a new page. Rename it in '
+      +'the thumbnails',6000);
   }
   /* after any change of sections: one undo step, every section's pages
      fitted to its words, and the caret in `goKey` at paragraph `goPara`
@@ -265,9 +266,8 @@
        is brought back into view */
     var live=stage.querySelector('.slide.sv-live');
     if(live) svReveal(live);
-    toast(lbApartOn()
-      ?'One section at a time. Click another in the thumbnails to go to it'
-      :'Every section’s pages, one after another',6000);
+    toast(lbApartOn()?'Showing one section at a time'
+      :'Showing every section',4000);
   }
   /* (one section has no others to put away) */
   function lbSecDoorsSync(){
@@ -278,59 +278,46 @@
   }
   /* ---- The thumbnails' right-click menu, in a logbook's words --------- */
   function lbFilmMenu(i,ev,run){
-    var old=$('#film-menu'); if(old) old.remove();
-    var m=document.createElement('div');
-    m.className='sh-menu film-menu';m.id='film-menu';
-    function row(label,fn,title,icon){
-      var b=document.createElement('button');
-      b.className='dbtn vw-opt';
-      if(icon) b.innerHTML=bic(icon)+' ';
-      b.appendChild(document.createTextNode(label));
-      if(title) b.title=title;
-      b.addEventListener('click',function(e){
-        e.stopPropagation();m.remove();fn();});
-      m.appendChild(b);
-      return b;
-    }
-    var key=run?run.id:lbKey(pres.slides[i]);
-    var r=null;
-    lbSecList().forEach(function(x){if(x.id===key) r=x;});
-    var nm=key?secName(key):(pres.name||'The first section');
+    var b=filmMenuNew(),sec=b.sec,row=b.row,all=lbSecList(),many=all.length>1,
+      key=run?run.id:lbKey(pres.slides[i]),
+      r=all.filter(function(x){return x.id===key;})[0]||null;
     if(!run){
-      menuHead(m,'page '+(i+1));
-      row('Go to this page',function(){go(i);},null,'film');
-      spMenuRows(row,i);
-      if(typeof lbVerMenuRows==='function') lbVerMenuRows(m,row,i);
+      sec('page');
+      row('Go to this page',function(){go(i);},null,'doc');
+      if(typeof lbVerMenuRows==='function') lbVerMenuRows(row,i);
+      sec('picture');spMenuRows(row,i);
     }
-    menuHead(m,'this section — “'+nm+'”');
-    if(key) row('Rename this section',function(){renameSection(key);},null,'pen');
-    if(r&&key) row(r&&secFolded(key)?'▾ Expand':'▸ Collapse',
-      function(){foldSection(key,!secFolded(key));});
+    /* (the first section, before any break, has no name to change and
+       nothing before it) */
     if(key){
-      row('↑ Move this section up',function(){
-        moveSection(key,-1);},
-        'Its pages and its words, before the section above it');
-      row('↓ Move this section down',function(){
-        moveSection(key,1);},
-        'Its pages and its words, after the section below it');
+      sec('name');
+      row('Rename',function(){renameSection(key);},null,'pen');
+      if(r) row(secFolded(key)?'Expand':'Collapse',function(){
+        foldSection(key,!secFolded(key));},null,
+        secFolded(key)?'expand':'collapse');
+      row('Move up',function(){moveSection(key,-1);},null,'up');
+      row('Move down',function(){moveSection(key,1);},null,'down');
+      sec('make');
       row('Join to the section before',function(){lbSectionJoin(key);},
-        'Take the section break away: its words follow the section above',
-        'together');
+        'Take the section break out','together');
+      if(many&&typeof folderMakeFrom==='function')
+        row('Move to a new logbook',function(){folderMakeSection(key);},
+          null,'export');
     }
-    row('A section per Heading 1',lbSplitAtHeadings,
-      'Cut the logbook where each chapter starts','cut');
-    if(lbApartOn()||lbSecList().length>1)
-      row(lbApartOn()?'Show every section':'One section at a time',
-      lbApartToggle,'Only the section you are in shows in the pages','film');
-    /* a logbook of its own in the project */
-    if(key&&lbSecList().length>1&&typeof folderMakeFrom==='function')
-      row('Move to a new logbook'+(binderOn()?' in the project':''),function(){
-        folderMakeSection(key);},
-        'Move its pages to a new logbook','export');
-    if(lbSecList().length>1)
-      row('Delete this section and its '+(r?r.n:1)+' page'
-        +((r?r.n:1)===1?'':'s'),function(){lbSectionDelete(key);},null,'minus');
-    floatAt(m,ev);
+    sec('gone');
+    if(many) row('Delete this section and its '+(r?r.n:1)+' page'
+      +((r?r.n:1)===1?'':'s'),function(){lbSectionDelete(key);},null,'trash');
+    sec('every');
+    row('A section for each Heading 1',lbSplitAtHeadings,null,'cut');
+    if(lbApartOn()||many)
+      cmOn(row('One section at a time',lbApartToggle,
+        'Show only the section you are in','film'),lbApartOn());
+    var name='Section \u201c'+(key?secName(key):pres.name||'The first')
+      +'\u201d';
+    cmLay(b.m,b.all,run?[['name'],['make'],['gone'],['every']]
+      :[['page'],['picture'],
+        [{fly:name,ic:'folder',of:['name','make','gone']},'every']]);
+    floatAt(b.m,ev);
   }
   function lbSecBoot(){
     var b=$('#lb-secbreak');

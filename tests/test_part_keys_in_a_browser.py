@@ -165,7 +165,7 @@ def test_the_talk_panel_lists_the_parts_and_holds_the_switch(page):
     assert rows == {"part": True, "keys": True,
                     "opts": ["Thesis defence*", "Methods", "Results",
                              "Discussion"],
-                    "state": "← → parts", "pressed": "true"}
+                    "state": "← → sections", "pressed": "true"}
 
     def go_to(name):
         val = page.evaluate("""(n) => [...document.querySelectorAll(
@@ -190,7 +190,7 @@ def test_the_talk_panel_lists_the_parts_and_holds_the_switch(page):
       .getAttribute('aria-pressed'),document.querySelector(
       '#talk-pkeys .tk-state').textContent,
       localStorage.getItem('junoview:parts-keys')]""") == [
-        "true", "Shift+← → parts", "shift"]
+        "true", "Shift+← → sections", "shift"]
     page.evaluate("document.getElementById('deck-stage').focus()")
     s = _slide(page)
     assert _press(page, "ArrowRight") == s + 1
@@ -246,7 +246,7 @@ def test_shift_and_the_slides_across_in_the_editor(page):
     time.sleep(0.6)
     page.evaluate("document.getElementById('vw-scroll-dir').click()")
     time.sleep(0.8)
-    assert "Shift+←" in page.evaluate(
+    assert "Hold Shift with ← or →" in page.evaluate(
         "document.getElementById('deck-toast').textContent")
     # down the column again, Left and Right are the parts' as before
     page.evaluate("document.getElementById('vw-scroll-dir').click()")

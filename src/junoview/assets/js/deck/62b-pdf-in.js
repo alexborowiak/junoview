@@ -501,8 +501,7 @@
       if(first<0) return;
       cur=first;activePane=-1;selAnnot=null;selSet=[];
       normSections();markDirty();refresh();
-      toast(word+(n===1?' is a slide':' are slides')+' after the slide you '
-        +'were on. Ctrl+Z takes the slide'+(n===1?'':'s')+' out again',7000);
+      toast(word+' added after the slide you were on',5000);
       return;
     }
     if(o.to==='text'){pdfToText(pages,o.file);toast(word+' put in the text',5000);return;}
@@ -653,6 +652,7 @@
       box.appendChild(e);});
     d.appendChild(box);
     ($('#dgm-dlg')||deckEl).parentNode.appendChild(d);
+    dlgStill(d);
     d.addEventListener('mousedown',function(e){
       if(e.target===d&&!(pdfNow&&pdfNow.run)) pdfLeave();});
     pdfUI=u;
@@ -773,7 +773,7 @@
   function pdfAsk(wrong){
     return new Promise(function(res){
       askText({title:'This PDF has a password',
-        rows:[{k:'p',label:wrong?'That was not the password. Password':'Password',
+        rows:[{k:'p',label:wrong?'Wrong password. Try again':'Password',
           type:'password',value:''}],ok:'Open'},function(v){
         res(v&&v.p?String(v.p):'');});
     });
@@ -795,7 +795,7 @@
     for(var i=1;i<=s.total;i++){
       var b=pdfEl('button','pdf-page');
       b.setAttribute('data-n',i);
-      b.title='Page '+i+'. Shift and a click takes every page between';
+      b.title='Page '+i+' (Shift+click for several)';
       var im=pdfEl('span','pdf-th');
       im.style.paddingTop=(ar*100).toFixed(2)+'%';
       b.appendChild(im);b.appendChild(pdfEl('span','pdf-n',String(i)));

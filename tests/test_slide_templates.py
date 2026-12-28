@@ -28,9 +28,11 @@ def test_slide_templates_live_in_a_ribbon_layouts_dropdown(out):
     """
     assert 'id="lay-btn"' in out and 'id="layout-menu-grid"' in out
     assert ".deck.editing #layout-row{display:none;}" in out
-    # 200px: while editing the panel holds only slide thumbnails (the File
-    # controls are in the ribbon)
-    assert "min(var(--dc-w),200px)" in out
+    # 240px at rest: while editing the panel holds only slide thumbnails
+    # (the File controls are in the ribbon)
+    assert ("--film-cw:clamp(150px,var(--film-w,240px),var(--film-max,46vw));"
+            in out)
+    assert ".deck.editing .deck-create{width:var(--film-cw);" in out
 
 
 def test_poster_templates_and_catalog_grouping(out):

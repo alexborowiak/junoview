@@ -239,13 +239,7 @@ def _row_state(pg):
           .filter(g=>g.getClientRects().length).length}})()""")
 
 
-def _chip(pg, label):
-    """Greyscale or Reset picture, as a selector"""
-    n = pg.evaluate(
-        "(l=>[...document.querySelectorAll('#fmt-pic-g .opt-chip')]"
-        ".findIndex(b=>b.textContent===l)+1)", label)
-    assert n, label
-    return f"#fmt-pic-g .opt-chip:nth-child({n})"
+GREY, RESET = "#fmt-pic-grey", "#fmt-pic-reset"
 
 
 # -- 1 ----------------------------------------------------------------------
@@ -494,8 +488,8 @@ def test_greyscale_turns_saturation_off(pg):
     _pic_menu(pg)
     tip = pg.evaluate("document.getElementById('fmt-pic-sat')"
                       ".closest('.fx-row').title")
-    assert tip.startswith("Saturation: 0% is grey")
-    pg.click(_chip(pg, "Greyscale"))
+    assert tip.startswith("0% is grey")
+    pg.click(GREY)
     pg.wait_for_timeout(300)
     assert _pfx(pg) == {"g": 1}
     st = pg.evaluate("""(()=>{const r=document.getElementById('fmt-pic-sat');
@@ -503,13 +497,13 @@ def test_greyscale_turns_saturation_off(pg):
         r.closest('.fx-row').title,parseFloat(getComputedStyle(r).opacity),
         document.getElementById('fmt-pic-bri').disabled]})()""")
     assert st[:3] == [True, True,
-                      "Colour saturation does nothing while Greyscale is on"]
+                      "Turn Greyscale off to change the saturation"]
     assert st[3] < 0.6                     # and looks it
     assert st[4] is False
-    assert pg.get_attribute(_chip(pg, "Greyscale"), "aria-pressed") == "true"
-    # the chip pressed keeps the focus on the row it was rebuilt in
-    assert pg.evaluate("document.activeElement.textContent") == "Greyscale"
-    pg.click(_chip(pg, "Greyscale"))
+    assert pg.evaluate("e=>document.querySelector(e).checked", GREY)
+    # the box ticked keeps the focus
+    assert pg.evaluate("document.activeElement.id") == "fmt-pic-grey"
+    pg.click(GREY)
     pg.wait_for_timeout(300)
     assert _pfx(pg) is None
     assert pg.evaluate("[document.getElementById('fmt-pic-sat').disabled,"
@@ -520,19 +514,17 @@ def test_greyscale_turns_saturation_off(pg):
 # -- 8 ----------------------------------------------------------------------
 
 def test_reset_picture_puts_the_picture_back(pg):
+    # the row is there only while there is something to put back
     _pic_menu(pg)
-    assert pg.evaluate(f"document.querySelector('{_chip(pg, 'Reset picture')}')"
-                       ".disabled") is True
+    assert not _shown(pg, RESET)
     pg.keyboard.press("Escape")
     pg.wait_for_timeout(200)
     _pic_menu(pg, IMG2)
-    reset = _chip(pg, "Reset picture")
-    assert pg.evaluate(f"document.querySelector('{reset}').disabled") is False
-    pg.click(reset)
+    assert _shown(pg, RESET)
+    pg.click(RESET)
     pg.wait_for_timeout(300)
     assert _pfx(pg, IMG2) is None
-    assert pg.evaluate(f"document.querySelector('{_chip(pg, 'Reset picture')}')"
-                       ".disabled") is True
+    assert not _shown(pg, RESET)
     assert "Picture reset" in pg.inner_text("#deck-toast")
     assert pg.input_value("#fmt-pic-con") == "0"
     _undo(pg)
@@ -661,7 +653,7 @@ def test_delete_on_reset_picture_deletes_nothing(pg):
     _pic_menu(pg, IMG2)
     n0 = len(pg.evaluate("SemApp.deckAnnots()"))
     x0 = _ann(pg, IMG2)["x"]
-    pg.focus(_chip(pg, "Reset picture"))
+    pg.focus(RESET)
     pg.keyboard.press("Delete")
     pg.keyboard.press("ArrowRight")
     pg.keyboard.press("Backspace")

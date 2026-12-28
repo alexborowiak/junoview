@@ -167,7 +167,7 @@ def test_the_wiring():
     assert "['#jn-nq',jnRibbonNq]" in lift_fn(deck, "jnLinksBoot")
     assert "if(jnNqSlash(body,{page:o.page(),self:o.self()},e)) return;" in \
         lift_fn(deck, "jnEdPage")
-    assert "jnBtn(bic('settings'),'Change','What this list shows, and how'," in \
+    assert "jnBtn(bic('settings'),'Change','Choose what this list shows'," in \
         lift_fn(deck, "jnNqFill")
     # inserted by the browser's own insert (Ctrl+Z takes it back)
     assert ("document.execCommand('insertHTML',false,jnBoxHtml(body,"

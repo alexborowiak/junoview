@@ -51,9 +51,9 @@ def _paste(pg, plain, html=""):
 
 
 def _rows(pg):
-    return pg.evaluate("[...document.querySelectorAll('.canvas-menu .vw-opt,"
-                       ".ctx-menu .vw-opt,.deck-ctx .vw-opt')].map(b=>"
-                       "[b.textContent.trim(),b.disabled])")
+    return pg.evaluate("[...document.querySelectorAll('#canvas-menu .cm-w')]"
+                       ".map(w=>[w.textContent.trim(),"
+                       "w.closest('button').disabled])")
 
 
 def _right_click_page(pg):
@@ -224,10 +224,7 @@ def test_a_right_click_offers_paste_with_links_and_it_keeps_them(open_deck):
     _copy_box(pg, 2)
     _blank(pg)
     _right_click_page(pg)
-    rows = dict(_rows(pg)) or {}
-    assert "Paste with links" in " ".join(rows) or pg.evaluate(
-        "[...document.querySelectorAll('.vw-opt')]"
-        ".some(b=>b.textContent.trim()==='Paste with links'&&!b.disabled)")
+    assert dict(_rows(pg))["Paste with links"] is False     # not greyed
     _press_row(pg, "Paste with links")
     assert _boxes(pg).count("Follower") == 2
     _bigger(pg)
@@ -255,14 +252,13 @@ def test_paste_with_links_works_for_the_object_the_others_match(open_deck):
     assert follower != alone
 
 
-def test_paste_with_links_is_greyed_when_nothing_copied_has_links(open_deck):
+def test_paste_with_links_is_offered_only_for_a_copy_with_links(open_deck):
     pg = open_deck(LINKED)
     _copy_box(pg, 3)
     _blank(pg)
     _right_click_page(pg)
-    assert pg.evaluate(
-        "[...document.querySelectorAll('.vw-opt')]"
-        ".find(b=>b.textContent.trim()==='Paste with links').disabled")
+    rows = dict(_rows(pg))
+    assert rows["Paste"] is False and "Paste with links" not in rows, rows
 
 
 def test_a_cut_object_pasted_with_links_is_the_same_object(open_deck):
@@ -305,6 +301,4 @@ def test_paste_with_links_is_there_on_a_right_click_on_an_object(open_deck):
                      ".getBoundingClientRect())")
     pg.mouse.click(*xy, button="right")
     pg.wait_for_timeout(300)
-    assert pg.evaluate(
-        "[...document.querySelectorAll('.vw-opt')]"
-        ".some(b=>b.textContent.trim()==='Paste with links'&&!b.disabled)")
+    assert dict(_rows(pg))["Paste with links"] is False

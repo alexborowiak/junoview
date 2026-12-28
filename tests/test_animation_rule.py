@@ -750,7 +750,7 @@ def test_the_dialog_and_the_toast_say_what_replace_takes_off():
     assert "arSlide(c,rule,how,memo,{tally:tally})" in apply_
     assert "if(gone) said.push(gone+(gone===1?' entrance':' entrances')" \
         in apply_
-    assert "toast(said.length?(said.join(', ')+' \\u2014 Ctrl+Z undoes it')" \
+    assert "toast(said.length?said.join(', ')+'. Ctrl+Z undoes it'" \
         in apply_
     # a slide the rule leaves as it was is not landed (and no undo step
     # is made when nothing at all changes)
@@ -843,7 +843,7 @@ def test_create_slides_names_the_rule_it_borrows(out):
     app = (root / "js" / "app.js").read_text(encoding="utf-8")
     assert "var names=APP.deckAnimRules?APP.deckAnimRules():[],was=sel.value;" \
         in app
-    assert "w.hidden=!names.length;" in app
+    assert "w.hidden=!names.length||!(box&&box.checked);" in app
     assert "if(animations&&ruleFrom) plan.animRuleFrom=String(ruleFrom);" \
         in app
     # asked of the editor's boot, not of its first entry, so a reader that
@@ -871,7 +871,7 @@ def test_the_help_button_wears_words_and_an_icon():
     html = assets.deck_html()
     tag = html[html.index('id="anr-q"'):]
     tag = tag[:tag.index("</button>")]
-    assert 'data-ic="info"' in tag and re.search(r"How it\s+works", tag)
+    assert 'data-ic="info"' in tag and tag.split()[-1] == "Help"
     assert ">?</button>" not in html[html.index('id="anr-dlg"'):]
 
 

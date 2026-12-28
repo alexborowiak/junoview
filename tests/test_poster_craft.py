@@ -398,7 +398,7 @@ def test_a_guide_box_snaps_and_puts_the_tool_back(out):
     assert "function armGuideBox(){" in out
     assert "if(mode==='edit') setTool('guide');" in out
     assert "if(rc) rc.addEventListener('click',armGuideBox);" in out
-    assert "row('Draw a guide box','B',armGuideBox," in out
+    assert "row('Draw a guide box','B',function(){armGuideBox();}," in out
     assert "function clearGuides(boxesOnly){" in out
 
 
@@ -474,8 +474,8 @@ def test_guides_can_be_locked_against_a_stray_drag(out):
     # a key and a canvas-menu row, driving the one handler
     assert "(e.key==='l'||e.key==='L')){\n        e.preventDefault();\n" \
         "        if(kindDoor('#vw-guides')) toggleGuideLock();" in out
-    assert "var glb=row(gLocked?'\\u2713 Lock your guides':'Lock your "\
-        "guides','L'," in out
+    assert ("cmOn(row('Lock your guides','L',function(){toggleGuideLock();},"
+            in out)
 
 
 def test_a_guide_line_can_be_laid_where_you_right_click(out):

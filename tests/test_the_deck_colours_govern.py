@@ -59,5 +59,6 @@ def test_a_base_colour_is_never_reported_as_unused(out):
             "(base?'':'not used yet');") in out
     assert "      var u=tokUses(k),base=!!TOK_BASE[k];" in out
     assert "      use.textContent=tokUsesLabel(u,base);" in out
-    assert ("        ?('Used by everything without a colour of "
-            "its own')") in out
+    assert ("      use.title=base?'Used by everything without a colour of "
+            "its own'\n"
+            "        :'Nothing uses this colour yet';") in out

@@ -141,9 +141,12 @@ def _save_as_folder(pg):
 
 
 def _open_from_tree(pg, word):
+    """The file's row in File control: on its own page while nothing is
+    open, and in the list beside the file on screen after that."""
     peek_files(pg)
     xy = pg.evaluate("""(w)=>{const e=[...document.querySelectorAll(
-      '#pjt-list .pjt-row.pjt-deck')].find(r=>r.textContent.trim()===w);
+      '#deck-folder .fdp-row .ct-nm,#pjt-list .pjt-row.pjt-deck')].find(
+      r=>r.getClientRects().length&&r.textContent.trim()===w);
       if(!e) return null;const b=e.getBoundingClientRect();
       return [b.x+b.width/2,b.y+b.height/2];}""", word)
     assert xy, word

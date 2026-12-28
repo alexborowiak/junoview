@@ -137,7 +137,7 @@
     var mr;
     try{mr=R.mime?new MediaRecorder(R.stream,{mimeType:R.mime})
       :new MediaRecorder(R.stream);}
-    catch(e){toast('The recording could not start — '+(e&&e.name||e));
+    catch(e){toast('The recording could not start: '+(e&&e.name||e));
       return;}
     var t={slide:slide,mr:mr,chunks:[],t0:performance.now(),off:0,
       pauseAt:0,seq:++R.seq,clk:[],n0:revealCount|0};
@@ -421,7 +421,6 @@
       var end=document.createElement('button');
       end.type='button';end.className='dbtn rec-end';
       end.innerHTML=bic('stop')+' End show';
-      end.title='End the show and choose whether to keep the narration';
       end.addEventListener('click',function(e){
         e.stopPropagation();
         var x=$('#deck-exit'); if(x) x.click();
@@ -453,8 +452,7 @@
     var pz=b.querySelector('.rec-pause');
     if(pz){
       pz.innerHTML=R.paused?bic('play')+' Resume':bic('pause')+' Pause';
-      pz.title=R.paused?'Go on recording this slide':'Stop recording for '
-        +'a moment; the slide is not changed';
+      pz.title=R.paused?'Go on recording':'Pause the recording';
     }
   }
   /* ---- The editor's side ------------------------------------------------
@@ -522,7 +520,7 @@
       narrPaneSync(true);
       if(!keep) return;
       if(dur<NARR_MIN||!R.chunks.length){
-        toast('Too short to keep \u2014 record for a little longer');return;}
+        toast('Too short to keep. Record for longer');return;}
       return readAsDataURL(new Blob(R.chunks,{type:R.base})).then(function(src){
         var s=narrSlideOf(R.deck,R.s,R.at);
         if(!s){toast('Narration not kept: its slide is deleted');return;}
@@ -592,13 +590,11 @@
     rec.type='button';rec.className='dbtn np-narr-rec';
     var unit=typeof isStarboard==='function'&&isStarboard()?'board':'slide';
     rec.innerHTML=bic('mic')+(n?' Record again':' Record this '+unit);
-    rec.title='Record this '+unit+'\u2019s narration now, without running '
-      +'the show; Stop keeps it';
+    rec.title='Record this '+unit+'\u2019s narration';
     /* (the pane is not drawn again for a slide that reads the same, nor
        for an undo: its buttons ask which slide is on screen) */
     rec.addEventListener('click',narrOneStart);
     if(!n){
-      lab.textContent='No narration';
       box.appendChild(rec);
       return;
     }
@@ -612,14 +608,14 @@
     var del=document.createElement('button');
     del.type='button';del.className='dbtn np-narr-del';
     del.innerHTML=bic('exit')+' Delete';
-    del.title='Take this slide’s narration off (Ctrl+Z puts it back)';
+    del.title='Delete this slide’s narration';
     del.addEventListener('click',function(){
       if(narrPrev){try{narrPrev.pause();}catch(e){}}
       if(pres.slides[cur]) delete pres.slides[cur].narr;
       markDirty();
       if(typeof renderFilm==='function') renderFilm();
       narrPaneSync();
-      toast('Narration deleted — Ctrl+Z undoes');
+      toast('Narration deleted. Ctrl+Z brings it back');
     });
     box.appendChild(play);box.appendChild(rec);box.appendChild(del);
   }
@@ -631,8 +627,8 @@
     if(narrPrevKey===n.vkey&&!narrPrev.paused){
       narrPrev.pause();btn.innerHTML=bic('play')+' Play';return;}
     mediaGet(n.vkey).then(function(rec){
-      if(!rec){toast('Not in this browser — open the saved file to hear '
-        +'it');return;}
+      if(!rec){toast('The recording is not in this browser. Open the saved file to '
+        +'hear it');return;}
       if(narrPrevKey!==n.vkey){narrPrev.src=mediaBlobUrl(n.vkey);
         narrPrevKey=n.vkey;}
       var p=narrPrev.play(); if(p&&p.catch) p.catch(function(){});
@@ -648,11 +644,9 @@
       +'itself';
   }
   function narrClkTitle(n){
-    if(!narrRuns(n)) return 'Recorded without clicks: you click through the '
-      +'slide yourself';
-    return (n.clk.length?'Recorded with its clicks; the show moves on by itself'
-      :'The show moves on when this recording ends')
-      +'. Talk › Recorded clicks turns this off';
+    if(!narrRuns(n)) return 'Recorded without clicks, so you click yourself';
+    return n.clk.length?'Recorded with its clicks, so the show moves on by itself'
+      :'The show moves on when this recording ends';
   }
   /* the Talk panel's switch: this run, and the ones after it, play no
      narration (a live talk given over a recorded one) */
@@ -665,8 +659,7 @@
     b.setAttribute('aria-pressed',narrMute?'true':'false');
     var st=b.querySelector('.tk-state');
     if(st) st.textContent=narrMute?'Off':'Playing';
-    b.title=narrMute?'Narration is off. Press to play it'
-      :'Narration plays. Press to give the talk yourself';
+    b.title=narrMute?'Play the narration':'Turn the narration off';
     /* the recorded clicks' switch, shown where a recording has them. With
        the voice off there is nothing for them to follow. */
     var row=$('#tk-nclk'),c=$('#talk-nclk');
@@ -677,9 +670,8 @@
       c.disabled=narrMute;
       var cs=c.querySelector('.tk-state');
       if(cs) cs.textContent=off?'Off':'Playing';
-      c.title=narrMute?'Narration is off, so nothing moves by itself'
-        :narrClkOff?'Your own clicks are used. Click to use the recorded clicks'
-        :'Recorded clicks are used. Click to do the clicks yourself';
+      c.title=narrMute?'Turn the narration on first'
+        :narrClkOff?'Use the recorded clicks':'Do the clicks yourself';
     }
   }
   function narrationBoot(){

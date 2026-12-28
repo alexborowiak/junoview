@@ -105,7 +105,7 @@
     fit:'AutoFit',colours:'code colours',place:'moved',size:'resized',
     turn:'turned or flipped',out:'how the object leaves',
     'in':'how the object arrives',motion:'movement',focus:'focus',
-    path:'motion paths',step:'what it turns into',
+    path:'motion paths',step:'what the object turns into',
     lnk:'links to other objects',click:'click action',clone:'clone set',
     cap:'caption',note:'linked note',name:'name',alt:'alt text',
     dec:'decorative',lock:'lock',hide:'hidden',priv:'private',lbl:'label',
@@ -358,7 +358,7 @@
   }
   function mgSlideSay(ks){
     var w={bg:'background',border:'border',lay:'layout',layout:'layout',
-      mast:'master',page:'page size',trans:'transition',tdur:'its length',
+      mast:'master',page:'page size',trans:'transition',tdur:'transition length',
       adv:'timing',advb:'timing',advc:'timing',goal:'target time',
       narr:'recorded narration',label:'name',opt:'optional',hide:'hidden',
       cuts:'custom shows',hidden:'code trail',lbl:'label',

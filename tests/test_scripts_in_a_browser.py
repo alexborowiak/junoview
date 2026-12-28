@@ -125,7 +125,8 @@ def test_run_at_start_runs_before_the_first_code_and_after_restart(app):
     assert got["out"] == "helpers loaded", got
     # Restart forgets the variables -- and the script runs first again
     pg.click("#cb-restart")
-    assert "Run at start scripts run again" in pg.evaluate(TOAST)
+    assert pg.evaluate(TOAST) == ("Variables cleared. Scripts marked Run at "
+                                  "start will run again")
     pg.click("#cb-run")
     pg.wait_for_function(IDLE, timeout=20000)
     pg.wait_for_timeout(300)
@@ -216,7 +217,7 @@ def test_files_dropped_on_the_pane_become_scripts(app):
     rows = [r[0] for r in pg.evaluate(PANE)["rows"]]
     # a name already there is kept apart; a file that is not code is not
     assert rows == ["helpers.js", "more.py", "helpers (2).js"], rows
-    assert "not added: data.csv" in pg.evaluate(TOAST)
+    assert "Not added: data.csv" in pg.evaluate(TOAST)
     # one undo takes the drop back
     pg.click("#scrpane .scr-name")
     pg.evaluate("document.activeElement.blur()")

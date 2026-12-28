@@ -204,9 +204,7 @@ def test_the_group_page_is_a_place_of_its_own():
             "\n      &&!document.body.classList") in th
     # one short sentence: what it is, then a click, its arrow and a
     # right-click
-    assert ("'. Click to open its page; the arrow '\n"
-            "      +(g.folded?'expands':'collapses')+' it; right-click to "
-            "rename, '\n      +'recolour or ungroup.';") in th
+    assert ("var t='Open the page of the tab group “'+(g.name||'unnamed')+'”';") in th
     assert "ct=g.folded?'Expand the group':'Collapse the group';" in th
     # the arrow is inside the chip, so it reads as the chip's
     assert ("'<span class=\"tg-n\"></span>'\n"
@@ -274,15 +272,11 @@ def test_its_table_names_each_file_where_it_is_from_and_refreshes_it():
     assert ".gp-table td.gp-where{grid-column:1;grid-row:2;}" in css
 
 
-def test_open_is_where_group_was_a_faint_outline_with_every_kind():
+def test_the_open_pop_up_has_every_kind_and_file_is_its_door():
     page = assets.page_template()
-    btn = page.split('id="ot-plus"', 1)[1].split("</button>", 1)[0]
-    assert '<i data-ic="plus"></i><span class="btxt">Open</span>' in btn
-    assert 'aria-controls="open-pop"' in btn
-    assert page.index('id="top-tabstrip"') < page.index('id="ot-plus"')
-    side = page.split('id="pr-plus"', 1)[1].split("</button>", 1)[0]
-    assert '<span class="pr-t">Open</span>' in side
-    assert page.index('id="tabstrip"') < page.index('id="pr-plus"')
+    # opening is File's: the tabs have no Open of their own, along the top
+    # or down the side
+    assert "ot-plus" not in page and "pr-plus" not in page
     pop = page.split('id="open-pop"', 1)[1].split(
         "<!-- A single presentation library", 1)[0]
     # a tab per kind, each with its ways to open and its lists
@@ -293,8 +287,7 @@ def test_open_is_where_group_was_a_faint_outline_with_every_kind():
     # File keeps its own Open rows
     assert 'id="ot-open"' in page and 'id="file-repo"' in page
     css = assets.app_css()
-    assert ".open-tabs-row .ot-plus,\n.ot-files-at.jv-files-to{" in css
-    assert ".pr-door.pr-plus{" in css
+    assert ".open-tabs-row .ot-all,\n.ot-files-at.jv-files-to{" in css
     src = _app()
     fill = lift_fn(src, "opFill")
     assert "APP.deckRecentNames()" in fill and "repoRecent()" in fill

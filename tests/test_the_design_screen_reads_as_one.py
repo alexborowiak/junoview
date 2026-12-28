@@ -12,6 +12,9 @@ Checked at 1700px.
 
 from __future__ import annotations
 
+from helpers_js import lift_fn, run_json
+from junoview import assets
+
 
 def test_the_optional_slides_go_down_the_side(out):
     assert "'<div class=\"dg-sheetcol\" id=\"dg-sheetcol\"></div></div>';" in out
@@ -50,7 +53,7 @@ def test_the_style_editor_is_three_clear_views(out):
     assert "    body.className='dg-body dg-view-'+dgView;" in out
     assert "    left.hidden=dgView!=='look';right.hidden=dgView!=='place';" in out
     assert "    if(dgView==='boxes') dgTable(body,ov);" in out
-    assert "    if((dgView==='place'||dgView==='boxes')&&dgSheetOpen){" in out
+    assert "    if((dgView==='place'||dgView==='boxes')&&dgSheetOn()){" in out
     assert "    var top=document.createElement('div');top.className='dg-top';" in out
     assert ".dg-top{display:block;width:100%;max-width:980px;" in out
 
@@ -118,7 +121,7 @@ def test_picking_slides_is_cumulative_and_feeds_the_table(out):
     # the table and the board both narrow to them
     assert "      if(dgPickedAny()&&!dgSheetPick[si]) return;" in out
     assert "      if(dgPickedAny()&&!dgSheetPick[si]) return;" in out
-    assert "      only.textContent=np+' slide'+(np===1?'':'s')+' picked " in out
+    assert "      only.textContent=np+' slide'+(np===1?'':'s')+' picked. " in out
 
 
 def test_the_table_edits_the_words_and_its_boxes_are_smaller(out):
@@ -129,18 +132,30 @@ def test_the_table_edits_the_words_and_its_boxes_are_smaller(out):
     # box that has them stay, line for line)
     assert "          parasReplaceText(r.a,v);" in out
     # a list keeps its label: a one-line input cannot say what one is
-    assert "      if(r.a.k==='text'&&!boxHasList(r.a)){" in out
-    assert "          ?'A list: edit its words on the slide'" in out
+    assert "      if(dgOneLine(r.a)){" in out
+    assert "lb2.title=isList?'A list: change its words on the slide'" in out
     assert ".dgt-n{max-width:74px;}" in out
     # the two colour columns hold a picker and its Default / None
     assert "    'Colour':'88px','Fill':'74px'};" in out
+
+
+def test_words_on_several_lines_are_not_joined_by_the_table():
+    """The table's field is one line, and a browser drops the line breaks of
+    what is put in one, so typing in it would run the paragraphs together."""
+    got = run_json(
+        "function boxHasList(a){return !!a.list;}\n"
+        + lift_fn(assets.deck_js(), "dgOneLine")
+        + "\nconsole.log(JSON.stringify([{k:'text',text:'One line'},"
+          "{k:'text',text:'One\\nTwo'},{k:'text',text:'a',list:1},"
+          "{k:'text'},{k:'shape',text:'x'}].map(dgOneLine)));")
+    assert got == [True, False, False, True, False]
 
 
 def test_the_slide_column_has_select_all_and_unselect_all(out):
     """It picks slides, so it needs the two buttons the table has."""
     assert "picks.className='dg-picks';" in out
     assert "    pickBtn('All slides','Pick every slide shown here',function(){" in out
-    assert "    pickBtn('Clear','Clear every picked slide',function(){" in out
+    assert "    pickBtn('Clear','Pick none',function(){" in out
     # Select all takes what the column is showing, which its scope decides
     assert "        if(dgInScope(dgSheetScope,i)) dgSheetPick[i]=1;});" in out
     # "none picked - everything counts" is worded as "all slides"

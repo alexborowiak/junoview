@@ -128,7 +128,7 @@ def test_the_doors():
     assert "if(jnGraphOnFor(B)) jnGraphSet(B,false);" in view
     # beside Grid and List, in the cards' place, in all three boards
     board = lift_fn(deck, "jnBoard")
-    assert "if(typeof jnGraphSeg==='function') jnGraphSeg(B,seg,bar);" in board
+    assert "if(typeof jnGraphSeg==='function') jnGraphSeg(B,seg,doors);" in board
     assert ("if(typeof jnGraphBoard==='function'&&jnGraphBoard(B,list)){"
             in board)
     # it does not move by itself: no frame loop, no timer in the view

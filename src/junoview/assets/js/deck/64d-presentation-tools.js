@@ -195,7 +195,7 @@
       if(face){colFurnPaint(face,it);if(it.k==='text') typeset(face);}
       var g=card.closest('.col-box');
       if(g&&sh._cv){
-        g.setAttribute('aria-label',colTitleOf(it,true)+' — arrow keys '
+        g.setAttribute('aria-label',colTitleOf(it,true)+'. Arrow keys '
           +'move this box, Ctrl+arrow keys resize it');
         g.classList.toggle('col-own-anim',!!(it.anim||it.motion||it.out));
       }
@@ -255,30 +255,28 @@
   /* ---- the bar's doors: Edit, Colour, Shape (and Animate, on the canvas,
      for every box: colAnimDoor) ---- */
   function colFurnDoorsOn(bar,model,it){
-    if(it.k==='text') bar.appendChild(colBtn(bic('pen'),'Edit','Write its '
-      +'words (or double-click it)',function(){
+    if(it.k==='text') bar.appendChild(colBtn(bic('pen'),'Edit','Write the words',function(){
         var A=window.SemApp||{},sh=A.shells[colKey(model.name)];
         var card=sh&&sh.el.querySelector('#card-col-'+it.id);
         if(card) colTextEdit(card,it,model);}));
     /* a picture has no colours: its title is what can change */
     if(it.k==='pic'){
-      bar.appendChild(colBtn(bic('pen'),'Title','The words under the '
-        +'picture',function(){colPicTitle(model.name,it.id);},'col-pictitle'));
+      bar.appendChild(colBtn(bic('pen'),'Title','Write the words under the picture',function(){colPicTitle(model.name,it.id);},'col-pictitle'));
       return;
     }
-    bar.appendChild(colBtn(bic('palette'),'Colour',it.k==='text'
-      ?'Its fill and its words':'Its line and its fill',
+    bar.appendChild(colBtn(bic('palette'),'Colour',it.k==='text'?'Colour the box and its words'
+        :'Colour the line and the fill',
       function(b){colPaintMenu(b,model.name,it.id);},'col-paint'));
     if(it.k==='shape') bar.appendChild(colBtn(bic('shapes'),'Shape',
-      'Make it another of the editor’s shapes',function(b){
-        colShapeMenu(b,'Make it',it.shape,function(shp){
+      'Change to another shape',function(b){
+        colShapeMenu(b,'Change to',it.shape,function(shp){
           var m2=colModel(model.name)||model;
           colItemSet(m2,it.id,function(x){x.shape=shp;},true);
         });},'col-shape'));
   }
   function colAnimDoor(bar,model,it){
-    var b=colBtn(bic('appear'),'Animate','How it comes in, moves and leaves '
-      +'when the canvas plays',function(x){
+    var b=colBtn(bic('appear'),'Animate','Choose how the box comes in, moves '
+      +'and leaves',function(x){
         colAnimMenu(x,model.name,it.id);},'col-anim');
     b.setAttribute('aria-haspopup','menu');
     bar.appendChild(b);
@@ -398,7 +396,7 @@
   /* ---- SHAPE: the editor's whole gallery, drawn as it draws them ---- */
   function colShapeMenu(anchor,head,cur,pick){
     var m=colToolMenu(anchor,head+' a shape','col-shapemenu'); if(!m) return;
-    colToolHead(m,head==='Make it'?'Make it a':'A shape');
+    colToolHead(m,head==='Change to'?head:'A shape');
     var g=document.createElement('div');g.className='col-shgrid';
     m.appendChild(g);
     SHAPE_LIST.forEach(function(p){
@@ -419,7 +417,7 @@
       var x=colItemNow(name,id); if(!x) return;
       colItemSet(x.m,id,function(it){if(v) it[k]=v; else delete it[k];});
     }
-    colToolHead(m,'It comes in');
+    colToolHead(m,'How the box arrives');
     var fx=document.createElement('div');fx.className='col-pm-fx';
     m.appendChild(fx);
     var own=colPlayFxs().concat(words?['type']:[]);
@@ -430,7 +428,7 @@
       colToolRow(m,fx,fxIcon(f),fxName(f),function(){return cur().anim===f;},
         function(){set('anim',f);colAnimPreview(name,id,'in');});
     });
-    colToolHead(m,'While it is on');
+    colToolHead(m,'While the box is showing');
     var mv=document.createElement('div');mv.className='col-pm-fx';
     m.appendChild(mv);
     colToolRow(m,mv,bic('none'),'Still',function(){return !cur().motion;},
@@ -551,15 +549,11 @@
   }
   /* the head's three doors, beside Add a note */
   function colFurnDoors(tools,model){
-    var t=colBtn(bic('text'),'Add text',colIsCanvas(model)
-      ?'A coloured text box, on the picked box or where you look'
-      :'A coloured text box, at the end',function(){
+    var t=colBtn(bic('text'),'Add text','Add a coloured text box',function(){
         colFurnAdd(colModel(model.name)||model,'text');},'col-addtext');
     t.setAttribute('data-short','Text');
     tools.appendChild(t);
-    var s=colBtn(bic('shapes'),'Add a shape',colIsCanvas(model)
-      ?'An editor’s shape, on the picked box or where you look'
-      :'One of the editor’s shapes, at the end',
+    var s=colBtn(bic('shapes'),'Add a shape','Add an arrow, a box or another shape',
       function(b){
         var pid=colPickedOf(model.name);
         colShapeMenu(b,'Add','',function(shp){
@@ -568,9 +562,7 @@
     s.setAttribute('aria-haspopup','menu');
     s.setAttribute('data-short','Shape');
     tools.appendChild(s);
-    var p=colBtn(bic('image'),'Add a picture',colIsCanvas(model)
-      ?'A picture from this computer, where you look'
-      :'A picture from this computer, at the end',
+    var p=colBtn(bic('image'),'Add a picture','Add a picture from this computer',
       function(b){colPicAsk(b,model.name);},'col-addpic');
     p.setAttribute('data-short','Picture');
     tools.appendChild(p);
@@ -718,7 +710,7 @@
       }
     }
     return {sid:(it.src||'?')+'§'+(sec||''),
-      title:(t||(sec?sec:'All of it'))+', '+(it.src||'a notebook')};
+      title:(t||(sec?sec:'Everything'))+', '+(it.src||'a notebook')};
   }
   /* the sections a collection shows, in its reading order (the shell's
      secList: app.js's allSids and the Apply to menu ask it) */

@@ -262,23 +262,22 @@ def test_add_a_clone_clones_on_the_first_click(app):
     # the bundles are quick picks above the full link grid, left of the
     # places a copy can go
     assert rows.index("what stays linked") < rows.index("add a clone") \
-        < rows.index("On every slide — 1 to go")
+        < rows.index("On every slide")
     assert pg.evaluate("[...document.querySelectorAll('#cmp-add-menu "
                        ".cmp-quick-b')].map(e=>e.innerText.trim())[0]"
                        ) == "Same look"
     assert pg.evaluate("document.querySelectorAll('#cmp-add-menu "
                        ".cmp-add-grid .cmp-chk').length") > 5
-    assert pg.evaluate("document.querySelector('#cmp-add-menu .vw-opt.last')"
-                       ".innerText").startswith("On this slide, beside it")
+    assert rows[rows.index("add a clone") + 1] == "On this slide, beside it"
     pg.evaluate("[...document.querySelectorAll('#cmp-add-menu .vw-opt')]"
-                ".find(b=>b.innerText.startsWith('On every slide —'))"
+                ".find(b=>b.innerText.trim()==='On every slide')"
                 ".click()")
     pg.wait_for_timeout(500)
     assert "Clone added to 1 slide" in _toast(pg)
     # ...and the button now does that
     pg.click("#fmt-cmp-add")
     pg.wait_for_timeout(400)
-    assert _toast(pg) == "Every slide has one already"
+    assert _toast(pg) == "Every slide has a clone already"
     # the Clones pane's Copies tab says where each one is; the label
     # under the selected copy opens the pane
     assert not _shown(pg, "fmt-cmp-find")
@@ -326,12 +325,13 @@ def test_two_different_objects_linked_by_size(app):
         == ["Left edges", "Centres", "Right edges", "Top edges", "Centres",
             "Bottom edges"], names
     assert [r[0] for r in rows if r[1]][:3] == [
-        "Width", "Height", "Last selected\nText — Caption one"], rows
+        "Width", "Height", "Last selected\nText: Caption one"], rows
     heads = pg.evaluate("[...document.querySelectorAll('#cmp-link-menu "
                         ".hd-lab')].map(e=>e.textContent)")
-    assert heads[0] == "Match the objects" and heads[-1] == "Match to", heads
-    assert heads[1] == "Content and animation", heads
-    assert heads.index("Size and rotation") < heads.index("Position"), heads
+    # (no heading over the two rows that open the list, nor over the
+    # position's two columns, which have their own)
+    assert heads == ["Match the objects", "Background and border",
+                     "Size and rotation", "Match to"], heads
     pg.click("#cmp-link-menu .cmp-go")
     pg.wait_for_timeout(500)
     assert "1 object now matches “Caption one”: Width, Height" in _toast(pg)
@@ -465,26 +465,28 @@ def _box(pg, sel):
 
 @pytest.mark.parametrize("idx", [0, 1])
 def test_size_and_position_line_up_with_rotate_beside_the_angle(app, idx):
-    """W over X, H over Y, then Lock position with Flip to its right and the
-    Angle group under both; or, with Lock aspect ratio under Lock position,
-    the angle under Flip. The same for a text box (no aspect lock) and a
-    shape (with one)."""
+    """Four columns of the ribbon's two rows, each at its natural width:
+    Lock position over Lock aspect ratio (or alone, a tile), Flip, the
+    angle over its two buttons, then W and H over X and Y. A text box has
+    no aspect lock and no Flip, which changes nothing of it."""
     pg = app["pg"]
     _item(pg, idx)
     _tab(pg, "object")
     w, x = _box(pg, "#rb-w"), _box(pg, "#rb-x")
     h, y = _box(pg, "#rb-h"), _box(pg, "#rb-y")
-    ang, rot = _box(pg, "#fmt-geom-ang"), _box(pg, "#fmt-rot")
+    ang = _box(pg, "#fmt-geom-ang")
     lock = _box(pg, "#fmt-lock")
     assert abs(w[0] - x[0]) < 1 and abs(h[0] - y[0]) < 1, (w, x, h, y)
     assert w[2] < x[2] and h[2] < y[2]
-    assert lock[2] == rot[2] and lock[1] <= rot[0] + 1, (lock, rot)
-    assert rot[2] < ang[2], (rot, ang)            # the angle is underneath
-    if pg.evaluate("!document.getElementById('fmt-lockar').hidden"):
-        assert abs(ang[0] - rot[0]) < 1, (ang, rot)     # under Flip
-    else:
-        assert abs(ang[0] - lock[0]) < 1, (ang, lock)   # under both
-    assert pg.evaluate("document.getElementById('fmt-rot')"
+    assert lock[1] <= ang[0] + 1, (lock, ang)     # the angle after the lock
+    assert ang[1] <= w[0] + 1, (ang, w)           # then the sizes
+    shape = idx == 1
+    assert _shown(pg, "fmt-lockar") == _shown(pg, "fmt-rot") == shape
+    if shape:
+        under, rot = _box(pg, "#fmt-lockar"), _box(pg, "#fmt-rot")
+        assert abs(under[0] - lock[0]) < 1 and lock[2] < under[2]
+        assert under[1] <= rot[0] + 1 and rot[1] <= ang[0] + 1, (rot, ang)
+    assert pg.evaluate("document.getElementById('fmt-lock')"
                        ".closest('.rbn-grp').querySelector('.rbn-lab')"
                        ".textContent") == "Size & position"
 

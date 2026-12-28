@@ -42,6 +42,7 @@ from decks_browser_helpers import (
     click,
     deck,
     launch,
+    menu_row,
     open_from_file_control,
     serve,
 )
@@ -750,7 +751,7 @@ def test_duplicate_this_presentation_takes_no_label(page):
     for i, nm in ((2, "Rest"), (1, "Equations part")):
         _go(pg, i)
         click(pg, f"#film-list .film-row[data-idx='{i}']", button="right")
-        click(pg, "#film-menu .vw-opt", text="New section from here")
+        menu_row(pg, "New section from here", "#film-menu")
         pg.wait_for_function("!document.getElementById('ask-dlg').hidden",
                              timeout=5000)
         pg.keyboard.press("Control+a")
@@ -761,7 +762,7 @@ def test_duplicate_this_presentation_takes_no_label(page):
     assert _box(pg, 2) == "See (1) on Slide 2."
     click(pg, "#film-list .film-sec .film-sec-t", text="Equations part",
           button="right")
-    click(pg, "#film-menu .vw-opt", text="Duplicate this section")
+    menu_row(pg, "Duplicate", "#film-menu")
     time.sleep(0.8)
     sl = _slide_lbls(pg, INTRO)
     assert len(sl) == 4, sl
@@ -773,7 +774,7 @@ def test_duplicate_this_presentation_takes_no_label(page):
     # whose number is the second of the two now
     click(pg, "#film-list .film-sec .film-sec-t", text="Equations part copy",
           button="right")
-    click(pg, "#film-menu .vw-opt", text="Move this section up")
+    menu_row(pg, "Move up", "#film-menu")
     time.sleep(0.8)
     sl = _slide_lbls(pg, INTRO)
     assert sl[1] == ["", [""]] and sl[2] == ["slide:eq", ["eq:ab"]], sl
@@ -818,7 +819,7 @@ def test_rename_asks_over_the_insert_reference_dialog(page):
         ?'under the dialog':String(e&&e.className));}"""
     assert pg.evaluate(on_top) is True
     assert pg.evaluate("document.getElementById('ask-t').textContent") \
-        == "A label for Figure 1"
+        == "Label for Figure 1"
     # the field has the keys: a name typed and Enter labels the figure
     pg.keyboard.press("Control+a")
     pg.keyboard.type("fig:ice", delay=0)
@@ -848,7 +849,7 @@ def test_rename_asks_over_the_insert_reference_dialog(page):
     time.sleep(0.4)
     assert pg.evaluate(on_top) is True
     assert pg.evaluate("document.getElementById('ask-t').textContent") \
-        == "Another label for Figure 1"
+        == "New label for Figure 1"
     pg.keyboard.press("Escape")
     time.sleep(0.4)
     assert pg.evaluate("document.getElementById('ask-dlg').hidden")

@@ -2420,11 +2420,9 @@
      their section's name when there are several), a click going to one.
      Built from the running text each time it is shown or the text
      changes, never stored. */
-  var lbNavOn=true,lbNavTab='pages';
-  var LB_NAV_KEY='junoview:deck:lbnav',LB_NAVTAB_KEY='junoview:deck:lbnavtab';
+  var lbNavTab='pages';
+  var LB_NAVTAB_KEY='junoview:deck:lbnavtab';
   function lbNavBoot(){
-    var v=lsGet(LB_NAV_KEY);
-    lbNavOn=v!=='off';
     lbNavTab=lsGet(LB_NAVTAB_KEY)==='heads'?'heads':'pages';
   }
   function lbNavEl(){
@@ -2435,27 +2433,30 @@
     el.setAttribute('aria-label','Navigation');
     var h=document.createElement('div');h.className='lb-nav-h';
     h.setAttribute('role','tablist');
-    [['pages','film','Pages','Every page, under its section'],
-     ['heads','outline','Headings','Every heading; click one to go to it']]
+    [['pages','Pages','See every page'],
+     ['heads','Headings','See every heading']]
       .forEach(function(t){
         var b=document.createElement('button');b.type='button';
         b.className='lb-nav-tab';b.dataset.navtab=t[0];
-        b.setAttribute('role','tab');b.title=t[3];
-        b.innerHTML=bic(t[1])+' <span>'+t[2]+'</span>';
+        b.setAttribute('role','tab');b.title=t[2];
+        b.textContent=t[1];
         b.addEventListener('click',function(){lbNavTabSet(t[0]);});
         h.appendChild(b);
       });
-    var x=document.createElement('button');x.type='button';
-    x.className='lb-nav-x';x.title='Hide this pane';
-    x.setAttribute('aria-label','Hide this pane');
-    x.innerHTML=bic('exit');
-    x.addEventListener('click',function(){lbNavToggle(false);});
-    h.appendChild(x);
+    /* the dock's two buttons, as every panel's title row has them */
+    var acts=document.createElement('span');
+    acts.className='pane-head-actions';
+    acts.innerHTML='<button class="dbtn dock-auto" type="button"'
+      +' data-dock-auto="film" title="Hide this side until you point at its'
+      +' tabs">Auto-hide</button><button class="dbtn dc-icon dock-shut"'
+      +' type="button" data-dock-shut="film" aria-label="Collapse"'
+      +' title="Collapse to its tab">'+bic('chevs')+'</button>';
+    h.appendChild(acts);
     var list=document.createElement('div');list.className='lb-nav-list';
     lbNavFootWire(el);   /* the pane: the blank space under the rows too */
     /* the Headings tab's own tick: each paragraph's first sentence */
     var opt=document.createElement('label');opt.className='lb-nav-opt';
-    opt.title='List the first sentence of each paragraph under its heading';
+    opt.title='List the first sentence of every paragraph';
     var ck=document.createElement('input');ck.type='checkbox';
     ck.className='lb-nav-first';ck.checked=lbFirstOn();
     ck.addEventListener('change',function(){
@@ -2483,11 +2484,8 @@
     if(lbNavTab==='pages'&&typeof renderFilm==='function') renderFilm();
   }
   function lbNavToggle(on){
-    lbNavOn=(on==null)?!lbNavOn:!!on;
-    lsSet(LB_NAV_KEY,lbNavOn?'':'off',true);
-    lbNavSync();
-    /* the column came or went: the pages are fitted to the room again */
-    applyZoom();
+    /* (the column coming or going fits the pages to the room again) */
+    dockToggle('film',on);
     var d2=lbLive();
     if(d2){lbPitch=lbMeasurePitch()||lbPitch;d2._lb.pitch=lbPitch/d2._lb.k;lbFloat(d2);}
   }
@@ -2564,14 +2562,15 @@
   }
   var lbNavSig='';
   function lbNavSync(){
-    var show=isLogbook()&&mode==='edit'&&!deckEl.hidden&&lbNavOn;
+    var show=isLogbook()&&mode==='edit'&&!deckEl.hidden
+      &&!deckEl.classList.contains('strip-off');
     deckEl.classList.toggle('lb-nav-on',show);
     deckEl.classList.toggle('lb-nav-heads',show&&lbNavTab==='heads');
     var b=$('#lb-headings');
     if(b) b.setAttribute('aria-pressed',String(show));
     var el=$('#lb-nav');
     if(!show){if(el) el.hidden=true;return;}
-    el=lbNavEl();el.hidden=false;
+    el=lbNavEl();el.hidden=false;dockAutoPaint();
     $$('.lb-nav-tab',el).forEach(function(t){
       t.setAttribute('aria-selected',String(t.dataset.navtab===lbNavTab));});
     var list=el.querySelector('.lb-nav-list');
@@ -2779,8 +2778,7 @@
       e.preventDefault();e.stopPropagation();
       lbMovePartBy(hd.key||'',hd.i,e.key==='ArrowDown'?1:-1);
     });
-    b.title=b.title+'. Drag onto another heading to move this part there '
-      +'(Alt+Up, Alt+Down)';
+    b.title=b.title+'. Drag to move this part';
   }
   /* The heading the caret is under, lit in the list, as Word's
      Navigation pane shows where you are. Kept as it was while the caret
@@ -3167,40 +3165,20 @@
   }
   /* ---- A logbook's own right-click menu ----
      A writer's menu for the caret or the highlighted words, as Word's is:
-     the clipboard, the paragraph's style, its list, indent and alignment,
-     the words' style and link, and what goes in at the caret. Every button
-     presses the ribbon's own control. A right-click on the words is the
-     browser's, for its spelling; this menu comes from a right-click beside
-     them (the margin), Shift+right-click on them, or the menu key. In a
-     table it is the other way round: a right-click there is for its rows
-     and columns, and Shift has the spelling. */
+     the clipboard, the words, the paragraph, and what goes in at the
+     caret, the choices of each behind its name. Most rows press the
+     ribbon's own control. A right-click on the words is the browser's, for
+     its spelling; this menu comes from a right-click beside them (the
+     margin), Shift+right-click on them, or the menu key. In a table it is
+     the other way round: a right-click there is for its rows and columns,
+     and Shift has the spelling. */
   function lbMenu(ev,inTbl){
     var old=$('#lb-menu'); if(old) old.remove();
-    var m=document.createElement('div');
-    m.className='sh-menu lb-ctx';m.id='lb-menu';
-    m.setAttribute('role','menu');
+    var m=cmMenu('lb-menu'),b=cmSecs(m),sec=b.sec,row=b.row;
     /* a press here keeps the caret and the highlighted words */
     m.addEventListener('mousedown',function(e){e.preventDefault();});
     var sel=window.getSelection();
     var words=!!(sel&&sel.rangeCount&&!sel.isCollapsed&&String(sel).trim());
-    function sect(title){
-      var h=document.createElement('div');h.className='lb-ctx-h';
-      h.textContent=title;m.appendChild(h);
-      var r=document.createElement('div');r.className='lb-ctx-row';
-      m.appendChild(r);return r;
-    }
-    function btn(host,icon,label,title,fn,on){
-      var b=document.createElement('button');
-      b.type='button';b.className='dbtn lb-ctx-b';
-      b.innerHTML=(icon?bic(icon)+' ':'');
-      b.appendChild(document.createTextNode(label));
-      b.title=title||label;
-      if(on!=null) b.setAttribute('aria-pressed',String(!!on));
-      b.addEventListener('click',function(e){
-        e.stopPropagation();m.remove();fn();});
-      host.appendChild(b);
-      return b;
-    }
     function press(id){
       return function(){
         var b=$(id);
@@ -3208,13 +3186,33 @@
         b.click();
       };
     }
-    var clip=sect('Clipboard');
-    btn(clip,'cut','Cut','Cut the highlighted words (Ctrl+X)',press('#hm-cut'))
-      .disabled=!words;
-    btn(clip,'copy','Copy','Copy the highlighted words (Ctrl+C)',
-      press('#hm-copy')).disabled=!words;
-    btn(clip,'paste','Paste','Paste at the caret (Ctrl+V)',press('#hm-paste'));
-    /* the paragraph's style, the one it has pressed */
+    sec('clip');
+    if(words){
+      row('Cut','Ctrl+X',press('#hm-cut'),null,'cut');
+      row('Copy','Ctrl+C',press('#hm-copy'),null,'copy');
+    }
+    row('Paste','Ctrl+V',press('#hm-paste'),null,'paste');
+    lbTblCtx(sec,row,ev);
+    if(words){
+      sec('face');
+      row('Bold','Ctrl+B',press('#fmt-bold'),null,'<b class="cm-ic">B</b>');
+      row('Italic','Ctrl+I',press('#fmt-ital'),null,'<i class="cm-ic">I</i>');
+      row('Underline','Ctrl+U',press('#fmt-under'),null,
+        '<u class="cm-ic">U</u>');
+      var cs=typeof selRunWordStyle==='function'?selRunWordStyle():'';
+      sec('wstyle');
+      Object.keys(TSTYLE_WORD).forEach(function(id){
+        cmOn(row(TSTYLE_WORD[id].label,'',function(){wordStyleSelection(id);}),
+          cs===id);
+      });
+      var hr=hohRun(),hon=!!hr&&hohMarked(hr.el,hr.o.s,hr.o.e);
+      sec('blank');
+      cmOn(row('Blank in handouts','',function(){hohWordsSet(!hon);},
+        'Leave a line to write on in a printed handout','blanks'),hon);
+      sec('link');
+      row('Link','Ctrl+K',press('#tx-link'),null,'link');
+    }
+    /* the paragraph's style, the one it has ticked */
     var tx=lbEditor(),st=null;
     if(tx){
       var ps=paraTouched(tx,true);
@@ -3224,90 +3222,78 @@
           st=null;
       }
     }
-    lbTblCtx(sect,btn,ev);
-    var sty=sect('Paragraph style');
+    var stNow='';
+    sec('style');
     LB_STYLES.forEach(function(p){
-      btn(sty,'',p[1],p[0]?'Make the paragraph '+p[1]:'An ordinary paragraph',
-        function(){lbStyle(p[0]);},st!==null&&st===p[0]);
+      var on=st!==null&&st===p[0];
+      if(on) stNow=p[1];
+      cmOn(row(p[1],'',function(){lbStyle(p[0]);}),on);
     });
-    var para=sect('Paragraph');
-    btn(para,'bullets','List','Bullets on or off',press('#fmt-bullets'));
-    btn(para,'numlist','Numbered','Numbering on or off',press('#fmt-numbers'));
+    sec('list');
+    row('Bullets','',press('#fmt-bullets'),null,'bullets');
+    row('Numbers','',press('#fmt-numbers'),null,'numlist');
+    row('Outdent','Ctrl+Alt+[',function(){lbEnsureEditor();listIndent(true);},
+      null,'outdent');
+    row('Indent','Ctrl+Alt+]',function(){lbEnsureEditor();listIndent(false);},
+      null,'indent');
     /* in a numbered list, its three */
     var atN=tx?listNumAt(tx):-1;
-    if(atN>=0&&listRunOf(paraEls(tx).map(paraAttrs),atN))
+    if(atN>=0&&listRunOf(paraEls(tx).map(paraAttrs),atN)){
+      sec('listnum');
       LIST_NUMS.forEach(function(k){
-        btn(para,'numlist',k[1],k[2],function(){listNumDo(k[0]);});});
-    btn(para,'outdent','Outdent','Move the paragraph left '
-      +'(Ctrl+Alt+[)',function(){lbEnsureEditor();listIndent(true);});
-    btn(para,'indent','Indent','Move the paragraph right '
-      +'(Ctrl+Alt+])',function(){lbEnsureEditor();listIndent(false);});
-    var al=sect('Align');
+        row(k[1],'',function(){listNumDo(k[0]);});});
+    }
+    sec('align');
     [['left','alignleft','Left'],['center','aligncentre','Centre'],
      ['right','alignright','Right'],['justify','alignjustify','Justify']]
       .forEach(function(p){
-        btn(al,p[1],p[2],'Align the paragraph '+p[2].toLowerCase(),
-          function(){lbEnsureEditor();if(lbAlign(p[0])) lbSettleSoon(0);});
+        row(p[2],'',function(){
+          lbEnsureEditor();if(lbAlign(p[0])) lbSettleSoon(0);},null,p[1]);
       });
+    /* where a page may end in it (a heading is always kept with what it
+       heads) */
+    var ks=lbKeepState();
+    sec('keep');
+    if(!ks.head) LB_KEEPS.forEach(function(k){
+      cmOn(row(k[1],'',function(){lbKeepToggle(k[0]);},k[2]),ks[k[0]]);});
+    sec('para');
     /* the paragraph left out of the line numbers */
-    if(lbLnOn()) btn(para,'numbers','Leave out of line numbers',
-      'Its lines have no number and are not counted',lbLnSkip,lbLnSkipped().on);
-    /* where a page may end in it */
-    var kp=sect('At the end of a page'),ks=lbKeepState();
-    LB_KEEPS.forEach(function(k){
-      var kb=btn(kp,'',k[1],k[2],function(){lbKeepToggle(k[0]);},ks[k[0]]);
-      if(ks.head&&k[0]!=='w'){
-        kb.disabled=true;kb.title='A heading is always kept with what it heads';}
-    });
-    if(words){
-      var w=sect('Highlighted words');
-      btn(w,'','Bold','Bold (Ctrl+B)',press('#fmt-bold'));
-      btn(w,'','Italic','Italic (Ctrl+I)',press('#fmt-ital'));
-      btn(w,'','Underline','Underline (Ctrl+U)',press('#fmt-under'));
-      var cs=typeof selRunWordStyle==='function'?selRunWordStyle():'';
-      Object.keys(TSTYLE_WORD).forEach(function(id){
-        var lab=TSTYLE_WORD[id].label;
-        btn(w,'',lab,lab+' word style. Click again to remove '
-          +'it',function(){wordStyleSelection(id);},cs===id);
-      });
-      btn(w,'link','Link','Link the highlighted words (Ctrl+K)',
-        press('#tx-link'));
-      var hr=hohRun(),hon=!!hr&&hohMarked(hr.el,hr.o.s,hr.o.e);
-      btn(w,'blanks','Blank in handouts','In a printed handout, a line of the '
-        +'same width to write on',function(){hohWordsSet(!hon);},hon);
-    }
+    if(lbLnOn()) cmOn(row('Leave out of line numbers','',lbLnSkip,null,
+      'numbers'),lbLnSkipped().on);
     /* a paragraph with an equation in it */
     var eqp=tx?{el:tx,ps:paraTouched(tx,true).filter(eqIsPara)}:null;
-    if(eqp&&eqp.ps.length) btn(para,'numbers','Number the equation','A number '
-      +'beside the equation that a cross-reference can refer to',eqNumberDo,
-      eqNumbered(eqp));
+    if(eqp&&eqp.ps.length) cmOn(row('Number the equation','',eqNumberDo,
+      'Let other text refer to the equation by number','numbers'),eqNumbered(eqp));
     /* a code block of Mermaid text */
     var mb=lbCodeBlock();
-    if(mb&&mmdLooks(mb.text))
-      btn(para,'diagram','Draw as a diagram','Replace this Mermaid code with its '
-        +'diagram',mmdFromBlock);
-    var ins=sect('Insert');
-    btn(ins,'footer','Footnote','A footnote at the caret (Ctrl+Alt+F)',press('#lb-fn'));
-    btn(ins,'numlist','Endnote','An endnote at the caret (Ctrl+Alt+D)',press('#lb-en'));
-    btn(ins,'comment','Comment','A comment on the highlighted words, or '
-      +'the paragraph',press('#lb-cmnew'));
-    btn(ins,'quote','Citation','Cite a source: a journal article, a book, '
-      +'a web page',press('#lb-cite'));
+    if(mb&&mmdLooks(mb.text)) row('Draw as a diagram','',mmdFromBlock,
+      'Show the diagram in place of its code','diagram');
+    sec('insert');
+    row('Footnote','Ctrl+Alt+F',press('#lb-fn'),null,'footer');
+    row('Endnote','Ctrl+Alt+D',press('#lb-en'),null,'numlist');
+    row('Citation','',press('#lb-cite'),null,'quote');
     /* a Cross-reference, never "Reference", which reads as a source */
-    btn(ins,'tag','Cross-reference','Refer to a figure, table, equation, heading '
-      +'or slide',
-      function(){
-        if(typeof refDlgNote==='function') refDlgNote();
-        var b=$('#lb-ref');
-        if(typeof refDlgOpen==='function') refDlgOpen(b,{});
-      });
-    btn(ins,'values','Value','Name the highlighted words, or insert a named value',
-      function(){valShow(true);});
-    btn(ins,'pagep','Page break','Start a new page here',
-      press('#lb-pagebreak'));
-    var ft=document.createElement('div');ft.className='lb-ctx-foot';
-    ft.textContent=inTbl?'Shift+right-click for spelling'
-      :'Right-click the words for spelling, Shift+right-click for this menu';
+    row('Cross-reference','',function(){
+      if(typeof refDlgNote==='function') refDlgNote();
+      if(typeof refDlgOpen==='function') refDlgOpen($('#lb-ref'),{});},
+      'Refer to a figure, table, equation or heading','tag');
+    row('Named value','',function(){valShow(true);},
+      'Keep a number or word in one place','values');
+    row('Page break','',press('#lb-pagebreak'),null,'pagep');
+    sec('comment');
+    row('New comment','Ctrl+Alt+M',press('#lb-cmnew'),null,'comment');
+    cmLay(m,b.all,[['clip'],
+      ['rowcol',{fly:'Cells',ic:'cellmerge',of:['cells','cellsize']},
+       {fly:'Table',ic:'table',of:['table']}],
+      [{fly:'Word style',ic:'textfx',of:['face','wstyle','blank']},'link'],
+      [{fly:'Paragraph style',ic:'styles',of:['style'],say:stNow},
+       {fly:'List',ic:'bullets',of:['list','listnum']},
+       {fly:'Align',ic:'alignleft',of:['align']},
+       {fly:'At the end of a page',ic:'pagep',of:['keep']},'para'],
+      [{fly:'Insert',ic:'plus',of:['insert']},'comment']]);
+    var ft=document.createElement('div');ft.className='cm-foot';
+    ft.textContent=inTbl?'For spelling, Shift+right-click'
+      :'For spelling, right-click the words';
     m.appendChild(ft);
     floatAt(m,ev);
     return m;
@@ -3679,12 +3665,12 @@
   }
   function lbDateMenu(m){
     m.innerHTML='';
-    menuHead(m,'date and time \u2014 now');
+    menuHead(m,'date and time');
     lbDateForms().forEach(function(f){
       var b=document.createElement('button');
       b.type='button';b.className='dc-mi';
-      b.innerHTML='<b>'+esc(f[0])+'</b> <span class="lb-insw">'+esc(f[1])
-        +'</span>';
+      b.innerHTML='<span>'+esc(f[0])+'</span> <span class="lb-insw">'
+        +esc(f[1])+'</span>';
       b.addEventListener('mousedown',function(e){e.preventDefault();});
       b.addEventListener('click',function(e){
         e.stopPropagation();overlayHide(m);lbInsText(f[0]);});
@@ -3693,7 +3679,7 @@
     /* a lab notebook's entry: the date and time as a heading of its own */
     var st=document.createElement('button');
     st.type='button';st.className='dc-mi';
-    st.innerHTML=bic('clock')+' <b>Entry heading</b> <span class="lb-insw">'
+    st.innerHTML='<span>Entry heading</span> <span class="lb-insw">'
       +'day, date and time</span>';
     st.addEventListener('mousedown',function(e){e.preventDefault();});
     st.addEventListener('click',function(e){
@@ -3924,7 +3910,6 @@
         var b=document.createElement('button');b.type='button';
         b.className='dc-mi lb-mi lb-csm';b.dataset.cs=id;
         b.textContent=TSTYLE_WORD[id].label;
-        b.title=TSTYLE_WORD[id].label+' on the highlighted words';
         b.addEventListener('mousedown',function(e){e.preventDefault();});
         b.addEventListener('click',function(){
           overlayHide(smm);smb.setAttribute('aria-expanded','false');
@@ -3953,7 +3938,7 @@
         var b=document.createElement('button');b.type='button';
         b.className='dc-mi lb-mi lb-tickmi';b.dataset.paper=e[0];
         b.setAttribute('role','menuitemradio');
-        b.textContent=e[1]+' \u2014 '+e[2];
+        b.textContent=e[1]+', '+e[2];
         b.addEventListener('click',function(){
           overlayHide(zm);zb.setAttribute('aria-expanded','false');
           lbPaper(e[0],pageOf().aw>pageOf().ah);});
@@ -3978,7 +3963,7 @@
         b.setAttribute('role','menuitemradio');
         var v=e[1];b._lbm=v;
         var cm=function(x){return (x/10).toFixed(2).replace(/\.?0+$/,'');};
-        b.textContent=e[0]+' — '+(v.t===v.l?cm(v.t)+' cm all round'
+        b.textContent=e[0]+', '+(v.t===v.l?cm(v.t)+' cm all round'
           :cm(v.t)+' cm top and bottom, '+cm(v.l)+' cm sides');
         b.addEventListener('click',function(){
           overlayHide(mm);mb.setAttribute('aria-expanded','false');

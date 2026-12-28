@@ -403,8 +403,8 @@ def deck_slides() -> tuple[list[dict], int]:
         mo.append(shape(ic, x + 2, y, 8, color=hues[col], sw=3, motion=m))
         mo.append(text(x - 2, y + 16.5, 16, lab, "small", align="center"))
     add(slide("anim", "Motion that keeps going",
-              "Animation panel › Configure › Motion, with its speed, "
-              "size and timing", *mo))
+              "Animation panel › Configure, with its speed, size and "
+              "timing", *mo))
     frames = [{"ref": ref("block_freq"), "label": "Blocking"},
               {"ref": ref("nino34"), "label": "ENSO index"},
               {"ref": ref("enso_comp"), "label": "Teleconnection"},
@@ -636,10 +636,10 @@ def deck_slides() -> tuple[list[dict], int]:
     cmt = oid()
     add(slide("obj", "Notes to yourself",
               "View › Comments (Ctrl+Alt+M); right-click "
-              "anything › Only me",
+              "anything › More › Show only to me",
               cell("enso_comp", 5, 23, 46, 64, oid=cmt),
-              text(55, 25, 40, "Only me: you see this box, and the presenter "
-                   "view does. The audience, a PDF and a .pptx never do.",
+              text(55, 25, 40, "Only you see this box, here and in the "
+                   "presenter view. The audience, a PDF and a .pptx never do.",
                    "body", priv=1),
               bullets(55, 52, 40, [
                   "A comment pins to an object and follows it",
@@ -657,8 +657,8 @@ def deck_slides() -> tuple[list[dict], int]:
         chips.append(tile(5 + i * 18.4, 30, 17, 13, nm, size=2.1,
                           bgc="@surface", bdc=col, color=col))
     add(slide("struct", "Sections",
-              "Right-click a slide in the list › New section from here; "
-              "§ Add section under the list",
+              "Right-click a slide › Section › New section from here; "
+              "§ Add section under the thumbnails",
               *chips,
               text(5, 52, 90, "This presentation is in sections. The name at "
                    "the foot of every slide wears its section’s colour "
@@ -667,7 +667,7 @@ def deck_slides() -> tuple[list[dict], int]:
                    "transition, fold away in the list, and move or "
                    "duplicate as one.", "body")))
     add(slide("struct", "Versions of a slide",
-              "Home › New version; right-click a version › "
+              "Home › New version; right-click a version › Versions › "
               "Make this the main version",
               cell("enso_comp", 5, 23, 46, 64),
               bullets(55, 25, 40, [
@@ -677,16 +677,16 @@ def deck_slides() -> tuple[list[dict], int]:
                   "The next one in the list is this slide’s other "
                   "version"]), alt="vers"))
     add(slide("struct", "Versions of a slide: the other take",
-              "Home › New version; right-click a version › "
+              "Home › New version; right-click a version › Versions › "
               "Make this the main version",
               cell("enso_comp", 5, 23, 90, 64),
-              text(5, 89, 90, "Just the figure, full width. Right-click this "
-                   "one in the list › Make this the main version, to "
+              text(5, 89, 90, "Just the figure, full width. Right-click its "
+                   "thumbnail › Versions › Make this the main version, to "
                    "present it instead.",
                    "caption", align="center"), alt="vers"))
     add(slide("struct", "One presentation, several lengths",
               "Present › Custom shows › New; "
-              "right-click a slide › put it in a show, or Optional",
+              "right-click a slide › Custom shows, or Optional",
               bullets(5, 25, 52, [
                   "A slide that names no show is in every show",
                   "This presentation has a Quick tour of {QUICK} slides: "
@@ -697,7 +697,7 @@ def deck_slides() -> tuple[list[dict], int]:
               shape("ic-clock", 70, 28, 16, color="@accent", sw=2.5,
                     motion="breathe")))
     add(slide("struct", "A talk made of parts",
-              "Thumbnails ▾ over the slide list › Parts › Link a "
+              "Thumbnails ▾ over the slide list › Contents › Link a "
               "presentation in",
               bullets(5, 25, 52, [
                   "A section can show another presentation’s slides",
@@ -738,10 +738,10 @@ def deck_slides() -> tuple[list[dict], int]:
                   "Put back any earlier state of it",
                   "Nothing else on the slide moves"])))
     add(slide("struct", "Posters, with versions",
-              "File › New › Poster; View › Versions opens "
-              "the Versions pane",
+              "File › New › Poster; Home › New version adds another "
+              "version",
               screenshot("poster-versions", 36, 22, 59,
-                         "A poster in the editor with its Versions pane open"),
+                         "A poster in the editor, its versions down the side"),
               bullets(5, 25, 28, [
                   "Poster layouts up to A0, ruled in millimetres",
                   "A warning before anything prints fuzzy",
@@ -765,7 +765,7 @@ def deck_slides() -> tuple[list[dict], int]:
                          "next one, the speaker notes and the clock"),
               bullets(5, 25, 28, [
                   "A window of its own: drag it to your screen",
-                  "This slide and the next, with your Only me boxes",
+                  "This slide and the next, with the boxes only you see",
                   "Notes, a clock that starts with the talk, and the pace"])))
     keys = [("P", "Laser pointer"), ("M", "Magnifier"), ("B", "Black screen"),
             ("I", "Pen"), ("H", "Highlighter"), ("Z", "Spotlight what is under "

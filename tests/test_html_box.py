@@ -251,7 +251,7 @@ def test_the_pptx_gets_a_picture_or_the_source_never_nothing():
     assert pic["alt"] == "Results Up 4%" and pic["rot"] == 5
     assert (pic["x"], pic["y"], pic["w"], pic["h"]) == (10, 10, 40, 30)
     assert src["t"] == "text" and src["name"] == "HTML box (HTML source)"
-    assert src["text"].startswith("HTML box — Junoview draws this HTML")
+    assert src["text"].startswith("HTML box: Junoview draws this HTML")
     assert src["text"].endswith("<h2>Results</h2>\n<p>Up 4%</p>")
     # both through the real writer: a picture part, or a text box that
     # carries the source as words
@@ -358,14 +358,12 @@ def test_it_opens_on_a_double_click_enter_and_closes_on_esc(out):
     # the tab's toggle, named for what it does
     assert "+(editing?'Show rendered HTML':'Edit HTML')+'</span>';" in out
     assert "hbCheck('an-html-js','Run scripts'," in out
-    # the tooltip says what Run scripts cannot seal
+    # the tooltip says whose HTML to run
     part = assets.load(PART)
     tip = part[part.index("hbCheck('an-html-js','Run scripts',"):]
     tip = tip[:tip.index("!!run.js")]
     tip = "".join(re.findall(r"'([^']*)'", tip))
-    assert "The scripts run sealed off from the presentation" in tip
-    assert ("A script can still send this HTML box to a web address, even "
-            "with Load from the internet off") in tip, tip
+    assert "Only do so for HTML you trust" in tip, tip
     assert "hbCheck('an-html-net','Load from the internet'," in out
     # a fully locked box is not typed into, and a code box neither
     for fn in ("function hbEditOpen(", "function codeEditOpen("):
@@ -387,7 +385,7 @@ def test_it_resizes_both_ways_and_is_drawn_everywhere(out):
     assert "      if(a.k==='html'){miniHtml(d,a,s);return;}" in out
     # named in the Layers pane, found by Find, fenced in the review,
     # an animation kind and a Move transition's signature
-    assert "      return 'HTML box — '+(labelCut(hbWords(a.html),24)" in out
+    assert "      return 'HTML box: '+(labelCut(hbWords(a.html),24)" in out
     assert "      else if(a.k==='html') bits.push(hbWords(a.html));" in out
     assert "words.push(mdFenced('html',a.html));" in out
     assert "k==='web'||k==='html') return 'image';" in out

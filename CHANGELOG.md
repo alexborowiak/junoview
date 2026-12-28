@@ -2,6 +2,75 @@
 
 ## Unreleased
 
+### Side panels with tabs
+
+- Each side of a slide has one panel at a time, with its tabs down the edge
+  beside the slide: Thumbnails, File control and Quick note on the left;
+  Layers, Speaker notes, Animation and Links on the right. Press a tab for its
+  panel, and again to put it away.
+- The thumbnails run down to the window's foot, with **Add slide** and **Add
+  section** side by side under them. The bar of open files starts beside them.
+- **«** collapses a side to its tabs. **Auto-hide** keeps a side away until you
+  point at its tabs.
+- Drag a tab across, or use View > Arrange panels, to move a panel to the other
+  side. The thumbnails can go along the bottom.
+- The open files along the bottom are a panel too: they can go to a side, be
+  put away, or hide until pointed at.
+- With the tools and the thumbnails both on the right, Layers stands beside the
+  tools. It lay over them.
+- Point at **File control** at the bottom and the project's files come up right
+  above the button. The Files button at the window's edge is gone.
+- **Quick note** is a panel at the side: choose the notes file a note goes to,
+  and read that file's notes beside the slide. Quick note is in the File menu
+  too, and Alt+Shift+N opens it anywhere.
+- The tab bar has no + Open and no Quick note.
+- **All files** is on File control's page only, and the arrow keys stop at the
+  last slide of a file. They went on into the next one.
+
+### Simpler menus and plainer words
+
+- A right-click opens one short list, each row an icon, a name and its keys.
+  What is wanted less often opens beside its row. A right-click on a guide can
+  delete it.
+- The pop-up for text, the menus, the panels and the side toolbar keep every
+  button as wide as its words, with no heading over a single button.
+- **+ Add** beside the open files opens one short list: a new file of each kind,
+  Open a file, and the project's files that have no tab yet.
+- A window stays where it opened when its rows come and go, and is as big as
+  what is in it.
+- **Review** is a list of checks with what each found beside it. A check that
+  found nothing says so once.
+- Check consistency, Tidy page and Words for review say which slide each thing
+  is on.
+- Every tooltip is one plain sentence, and there is none where the button says
+  it all. Messages are shorter.
+- Small print in lists, panels and windows is larger and in the normal font.
+- A section's heading in Thumbnails is one line, with its number of slides at
+  the end.
+- Export of saved styles and layouts is there once something is saved.
+- In a notebook, **Raw** and **Tree** keep their names and light up while on.
+- A custom view's bar is one slim row. In its panels a colour that is not set
+  shows as empty, and Clear is there once there is something to clear.
+- Style system keeps a text box's paragraphs when you change its words. It ran
+  them together.
+- Some names changed: Timing (was Rehearsals), Tab previews (was Look at tabs),
+  Clones (was Its clones), Words for review (was For review) and Where the
+  figure came from (was Where it came from).
+
+### Small slides and updates
+
+- Words on a small slide keep their proportions in the overview, History,
+  Contents, templates, saved layouts, custom shows and File control. They were
+  sized for the thumbnails, so an upright page's words were far too large.
+- **History of this object** draws an object in its own shape. A star was a
+  square.
+- A notebook's figure has no dark box behind it in Presenter view.
+- A narrated talk saved as a video keeps each voice with its slide, and the
+  file says its right length. The slides could come seconds late.
+- One Reload is enough after an update. A page opened shortly before one could
+  come back without the slide editor.
+- "A newer Junoview is available" shows only on a page that is older.
+
 ### Animated drawings
 
 - Insert > Animated drawing: a gallery of thirty-three things that move, for
@@ -225,7 +294,6 @@
 - Search keeps the words, caret or cells that were picked for the command it
   runs, finds commands by everyday words, and knows a logbook's table commands.
 - A press on a button counts when it is also what ends typing in a box.
-- The rows behind More in the right-click menu end level.
 - Scroll bars match every colour scheme. In a narrow window the wheel moves the
   ribbon's row, and an open menu stays with its button.
 
@@ -331,8 +399,8 @@
   window closes with the show, and says when the next press leaves it.
   Objects marked private stay off the show's map of slides.
 - Pop-ups, menus and the slide sorter stay inside small windows and
-  phones. Rows of the ribbon and the side toolbar end level, and Justify
-  fits. Holding a finger on something opens its right-click menu.
+  phones. Rows of the ribbon end level, and Justify fits in the side
+  toolbar. Holding a finger on something opens its right-click menu.
 - Words and icons have more contrast in the light theme.
 - The keyboard stays with the pop-up in front. A letter typed with a text
   tool in hand starts the text box.
@@ -364,8 +432,8 @@
 - Undo leaves the ribbon on the tab you are on. A second clone on a slide
   goes beside the first. Escape in a talk shuts the Talk panel first.
 - Some names changed: Find & replace (was Advanced), Add section, Animate
-  slides, Edit numbers, Contents, Copy this layout to and Take the layout
-  of.
+  slides, Edit numbers, Contents, Copy this layout to other slides and Take
+  the layout of another slide.
 
 ### Equations, tracked changes, PDF files, videos, Home
 
@@ -607,7 +675,7 @@
 
 - A broken notebook, PowerPoint or Junoview file says so in a sentence,
   not a page of Python or a JSON error.
-- For review (.md) leaves out the hint words of empty boxes.
+- Words for review (.md) leaves out the hint words of empty boxes.
 - PowerPoint export no longer counts empty frames as left out, and says
   "figures" where it said "placed cells".
 - Print check gives its trimming advice on posters only, and says what an
@@ -747,8 +815,6 @@
   over the question.
 - Home's New and Open menus are readable in the dark theme and work in
   the local app too. The Thumbnails menu is no longer cut off.
-- The Files pane stays tucked away over the slide editor until its tab is
-  pointed at, and editor menus open over it.
 
 ### Project pictures always load
 
@@ -803,9 +869,8 @@
   pictures.
 - Ticked pictures in File control can be copied together and pasted onto
   a slide as a grid.
-- A tab on the window's edge opens the files side pane in the slide
-  editor. A picture dragged from it onto the slide lands where it is let
-  go; dropped on a flip book, it is the next page.
+- A picture dragged from File control's panel onto the slide lands where it
+  is let go; dropped on a flip book, it is the next page.
 - The Source row of a project picture shows its path in the project.
 
 ### Match, crop and moving text
@@ -822,10 +887,9 @@
 
 ### Quick note opens the note
 
-- With a note chosen under the caret beside Quick note, Quick note opens
-  that note with the cursor on a new line, on a new dot point or at the
-  end of the last line, as chosen. A new line or dot point left empty is
-  not kept.
+- With a note chosen for quick notes, Quick note opens that note with the
+  cursor on a new line, on a new dot point or at the end of the last line,
+  as chosen. A new line or dot point left empty is not kept.
 
 ### Text boxes, pictures, All images and All text
 
@@ -861,9 +925,9 @@
   More lists only the tabs that are hidden.
 - A note opened as a page is a tab under the page, in a project and out
   of one; its × closes it.
-- The caret beside Quick note chooses the notes page, a new note or one
-  already written, and how the words go in: as a new line, as a dot point
-  or on to the end of the last line.
+- A quick note can go to a notes page, as a new note or into one already
+  written, and the words go in as a new line, as a dot point or on to the
+  end of the last line.
 
 ### Projects: new files, File control and pictures
 
@@ -912,7 +976,7 @@
 - Text style is first on the Style tab; Apply style's menu reads On this
   slide, On some slides, In the whole presentation.
 - View > Window > Tab size: Small, Medium or Large tabs, top and bottom.
-- Quick note comes before Open; the project's tab has a folder icon.
+- The project's tab has a folder icon.
 - An empty slide has no words on it.
 - A poster-size page offers the slide layouts too: a wide page has them
   first (and starts new slides on one), a portrait poster its own first.
@@ -1005,7 +1069,7 @@
 - A heading with nothing under it before the next heading of its level,
   and a heading that skips a level (a Heading 3 straight under a Heading
   1), are listed under Headings.
-- Export for review lists the same.
+- Words for review lists the same.
 
 ### Junoview Desktop draws its pages
 
@@ -1262,7 +1326,7 @@
 
 ### A logbook as Markdown
 
-- File > For review (.md) writes a logbook as the document it is: its
+- File > Words for review (.md) writes a logbook as the document it is: its
   title and headings, lists and ticked boxes, tables, quotes and code,
   bold, italic and links, each footnote at the foot of the file. A
   citation stays `[@key]` and maths stays between dollar signs, as Pandoc
@@ -1503,8 +1567,8 @@
 - Templates down the side holds your own. The one For daily notes is where
   Today and the calendar begin each day's note, and a type's template is where
   each new note of that type begins.
-- Alt+Shift+N anywhere, or Quick note in the title row, writes a note into
-  the project's notes page without leaving what is open.
+- Alt+Shift+N anywhere writes a note into the project's notes page without
+  leaving what is open.
 
 ### Types and properties for notes
 

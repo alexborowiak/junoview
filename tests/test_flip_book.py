@@ -225,8 +225,9 @@ def test_the_frames_pane_is_the_slide_strips_shape(out):
     assert "function frameLabel(f,i){" in out
     # it joins the panes that share the corner and the remembered
     # geometry: every pane is wired from PANE_IDS, the one list
-    assert ("  PANE_IDS.forEach(function(id){"
-            "wirePane(document.getElementById(id));});") in out
+    assert "'flippane'" in out.split("  var PANE_IDS=[")[1].split("]")[0]
+    assert ("    PANE_IDS.concat(['filespane','openpane'])"
+            ".forEach(function(id){") in out
 
 
 def test_tying_acts_on_the_whole_selection(out):
@@ -375,11 +376,10 @@ def test_a_page_can_be_added_and_taken_away(out):
     assert "a.pg.push({t:'',h:''});" in out
     assert "function textDropPage(idx,n){" in out
     assert "if(!a.pg.length) delete a.pg;" in out
-    # offered for one text box at a time; a text box's menu leads with
-    # cut, copy, paste and stacking, so the pages wait behind More
-    assert "if(pgA&&pgA.k==='text'&&typeof textAddPage==='function'){" in out
-    assert "menuHead(m,'flip book');" in out
-    assert "var CM_TX_FOLD={'flip book':1,'repeat on slides':1," in out
+    # offered for one text box at a time, behind its menu's Text box row
+    assert "if(typeof textAddPage==='function') cmPagesOf(c,a,i);" in out
+    assert "c.row('Add a page','',function(){" in out
+    assert "{fly:'Text box',ic:'text',of:['autofit','pages','style']}" in out
 
 
 def test_text_pages_and_figures_walk_in_pairs(out):
@@ -474,6 +474,6 @@ def test_a_page_names_its_figure_only_where_it_changes(out):
     assert "if(!n) return (a&&a.fbf!=null)?(a.fbf|0):null;" in out
     # the two sentences worth saying about a page
     assert "' starts on this page'" in out
-    assert "'Keep this page with the one '" in out
+    assert "'Keep this page with the page before'" in out
     # and the carry-forward is what makes that enough
     assert "if(p.f!=null) at=p.f;" in out

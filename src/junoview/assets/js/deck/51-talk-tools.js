@@ -168,7 +168,7 @@
     ['T','Talk settings'],
     ['+  \u2212  0','Text bigger, smaller, as it was'],
     ['\u2193  \u2191','The code under the slide, and back'],
-    ['Esc','Stop using the tool; press again to end the show'],
+    ['Esc','Stop using the tool. Press again to end the show'],
     ['?','This list']];
   /* a board's: it has no slides, and the arrows move it (57i sbKey) */
   var SB_TALK_KEYS=[
@@ -183,7 +183,7 @@
     ['B','Black screen'],
     ['N','Presenter window'],
     ['T','Talk settings'],
-    ['Esc','Stop using the tool; press again to end the show'],
+    ['Esc','Stop using the tool. Press again to end the show'],
     ['?','This list']];
   var talkKeysEl=null;
   function talkKeys(on){
@@ -220,7 +220,7 @@
     } else if(!talkBlackEl){
       talkBlackEl=document.createElement('div');
       talkBlackEl.className='jv-black';
-      talkBlackEl.title='Black screen — press B, Esc or click to '
+      talkBlackEl.title='Black screen. Press B, Esc or click to '
         +'bring the slide back';
       talkBlackEl.addEventListener('click',function(e){
         e.stopPropagation();talkBlack(false);});
@@ -571,9 +571,9 @@
       inkBar.appendChild(x);return x;
     }
     b('pen',bic('pen'),'Pen','Draw on the slide (I)',function(){setInkTool('pen');});
-    b('hl',bic('highlighter'),'Highlighter','Mark it in a see-through colour (H)',
+    b('hl',bic('highlighter'),'Highlighter','Highlight on the slide (H)',
       function(){setInkTool('hl');});
-    b('erase',bic('eraser'),'Eraser','Rub out the strokes you touch (X)',
+    b('erase',bic('eraser'),'Eraser','Rub ink out (X)',
       function(){setInkTool('erase');});
     var sw=document.createElement('span');sw.className='jv-ink-cols';
     INK_COLS.forEach(function(c){
@@ -590,12 +590,9 @@
       sw.appendChild(x);
     });
     inkBar.appendChild(sw);
-    b('undo',bic('undo'),'Undo','Undo the last stroke or erase '
-      +'(Ctrl+Z; Ctrl+Y again)',function(){inkUndo();});
-    b('clear',bic('exit'),'Erase all','Erase all ink on this '
-      +'slide (E)',inkClearHere);
-    b('done',bic('tick'),'Done','Put the ink down (Esc); what you drew stays '
-      +'until the show ends',function(){setInkTool('');});
+    b('undo',bic('undo'),'Undo','Undo the last stroke (Ctrl+Z)',function(){inkUndo();});
+    b('clear',bic('exit'),'Erase all','Rub out all ink on this slide (E)',inkClearHere);
+    b('done',bic('tick'),'Done','Stop drawing (Esc)',function(){setInkTool('');});
     return inkBar;
   }
   function inkSync(){
@@ -680,8 +677,7 @@
       help:'Keep ink adds your drawing to '+(isStarboard(deck)&&files<2
         ?'the board (Ctrl+Z undoes). Keep for a PDF leaves the board'
         :'the slides (Ctrl+Z undoes). Keep for a PDF leaves the slides')
-        +' alone; print it from Present › Lecture '
-        +'ink.',
+        +' alone, and you can print it from Present › Lecture ink.',
       alt:'Keep for a PDF',
       ok:'Keep ink',cancel:'Discard'},function(yes){
       if(!yes) return;

@@ -73,7 +73,7 @@ def test_the_side_toolbar_is_yours_to_turn_on(out):
     # the stage, its arrows and the Objects pane make room -- off one
     # width, so the four of them cannot drift apart
     assert ".deck.rbn-side{--rbn-side-w:226px;}" in out
-    assert (".deck.rbn-side .deck-stage{padding-right:"
+    assert (".deck.editing.rbn-side .deck-stage{\n  padding-right:"
             "calc(var(--rbn-side-w) + 12px);}" in out)
     assert ".deck.rbn-side .deck-arrow.next{" in out
 

@@ -153,7 +153,7 @@
     m.appendChild(row);
     rule.id='lb-tblh-rule';rule.className='lb-tblh-rule';
     rule.setAttribute('aria-label','At least or exactly');
-    [['a','At least: taller for its words'],['x','Exactly: its words cut off below']]
+    [['a','At least this tall'],['x','Exactly this tall']]
       .forEach(function(o){
         var op=document.createElement('option');op.value=o[0];op.textContent=o[1];
         rule.appendChild(op);});
@@ -187,11 +187,11 @@
       m.appendChild(b);
     }
     act('lb-tblh-auto','cellfit',many?'As tall as their words':'As tall as its words',
-      'No height of its own: the row is as tall as its words',function(k){
+      'Take the set height off',function(k){
         lbRowSet(k.tx,k.rows.slice(k.r0,k.r1+1),'');});
     act('lb-tblh-even','rowheight','Every row the same',
-      many?'The highlighted rows as tall as the tallest highlighted row'
-        :'Every row of the table as tall as the tallest row',function(k){
+      many?'Match the tallest highlighted row'
+      :'Match the tallest row',function(k){
         var rs=k.r1>k.r0?k.rows.slice(k.r0,k.r1+1):k.rows,top=0;
         rs.forEach(function(p){top=Math.max(top,lbRowMm(k,p));});
         lbRowSet(k.tx,rs,'a'+Math.round(top/25.4*72*10)/10);
