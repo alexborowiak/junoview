@@ -21,13 +21,13 @@
   "caption": "Scroll to the foot of the page to read footnote 1",
   "alt": "The foot of page 1 of Field notes: a short rule, then footnote 1, NSIDC Sea Ice Index, version 4: the September monthly mean extent.",
   "ring": [
-   112,
+   182,
    626,
    756,
    62
   ],
   "zoom": [
-   60,
+   130,
    115,
    860,
    645
@@ -38,7 +38,7 @@
   "caption": "On the Insert tab, pick 5 by 3 in Table",
   "alt": "The Insert tab's Table menu open on a grid of cells, 5 rows by 3 columns lit, over the Field notes page.",
   "ring": [
-   25,
+   26,
    182,
    284,
    177

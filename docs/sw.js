@@ -16,11 +16,11 @@
    over the old one's runtime files instead of fetching them again
    (activate), and fetches its own new files at install.
 
-   352f1d39554e is replaced by build_web() with a hash of junoview.zip:
+   07ea85e60ca1 is replaced by build_web() with a hash of junoview.zip:
    a new build retires the old cache on activate, and an unchanged package
    produces an unchanged worker, so the committed docs/ build stays
    diff-free (same rule as the zip itself). */
-var VERSION = '352f1d39554e';
+var VERSION = '07ea85e60ca1';
 var CACHE = 'junoview-' + VERSION;
 
 /* the app itself — if any of these fail to cache, the install fails,
@@ -30,7 +30,7 @@ var CACHE = 'junoview-' + VERSION;
    marker. The page is './' and only './': index.html is the same page,
    and an offline navigation to it is answered with './' below. */
 var CORE = ['./', 'web-worker.js', 'LICENSE', 'NOTICE',
-  'THIRD_PARTY_NOTICES.html', 'manifest.webmanifest', 'icon.svg', 'core.dc40c62c29a14430.css', 'app.e57bf18e14379fcc.css', 'deck.7b521062469e8842.css', 'icons.c44946abf60e5863.js', 'app.3ba21c9f9b71efb7.js', 'pptx.6c8411c220933435.js', 'deck.43a55642198e6c86.js'];
+  'THIRD_PARTY_NOTICES.html', 'manifest.webmanifest', 'icon.svg', 'core.7b06503b6895b92c.css', 'app.694636a32895353c.css', 'deck.0275c19a49682dfd.css', 'icons.2d3d365daa94d553.js', 'app.069d33bafb82b9cb.js', 'pptx.6c8411c220933435.js', 'deck.c6a6c8da234147c2.js'];
 /* ...and a content-hashed name can never hold anything else, so a cached
    copy of one is final, like a CDN file: no refresh behind it */
 var HASHED_RE = /\.[0-9a-f]{16}\.(css|js|html)$/;
@@ -61,7 +61,7 @@ var WARM = CRITICAL.concat([
      picks the next free one) -- served live whenever there is a
      network, see DATA_RE: build_web writes their names in at the
      marker. A build made without the example has none. */
-  , 'example_climate_analysis.shell.7add8a20508cfff5.html', 'example_climate_analysis.ipynb'
+  , 'example_climate_analysis.shell.f92eb32c2efb1e48.html', 'example_climate_analysis.ipynb'
 ]);
 /* MathJax's CHTML fonts load lazily per glyph through @font-face.
    Precaching the known set is what keeps equations rendering offline
@@ -109,9 +109,27 @@ function ownWarm(){
   return WARM.filter(function(u){ return !pinned(u); });
 }
 
+/* A file with no hash in its name is asked of the site again at install
+   (one that has not changed answers 304). The browser's own copy can be ten
+   minutes old, and a page from before a release names scripts that went with
+   the build before it. */
+function fresh(u){
+  return HASHED_RE.test(u) ? u : new Request(u, {cache: 'no-cache'});
+}
+
 self.addEventListener('install', function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){
-    return c.addAll(CORE).then(function(){
+    return c.addAll(CORE.map(fresh)).then(function(){
+      return c.match('./');
+    }).then(function(page){ return page.text(); }).then(function(html){
+      /* A release reaches the site's servers one by one. Where the page is
+         still the last build's, this worker does not install: the one
+         before it carries on with a whole set of files, and the browser
+         tries again at the next visit. */
+      if(html.indexOf(VERSION) < 0)
+        return caches.delete(CACHE).then(function(){
+          throw new Error('The page is not this build yet');
+        });
       /* A new build over an old one: this visitor has the runtime already
          (activate carries it over), so this build's own share of the
          offline copy (the renderer, the example) is fetched now, while
@@ -124,7 +142,7 @@ self.addEventListener('install', function(e){
         });
         if(!update) return;
         return Promise.all(ownWarm().map(function(u){
-          return c.add(u).catch(function(){});
+          return c.add(fresh(u)).catch(function(){});
         }));
       });
     });

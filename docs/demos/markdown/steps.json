@@ -5,15 +5,15 @@
   "alt": "The Markdown editor over a slide: a heading and a sentence in Markdown, with a preview beside the Markdown.",
   "ring": [
    196,
-   264,
+   263,
    643,
    450
   ],
   "zoom": [
-   70,
-   234,
-   896,
-   509
+   69,
+   233,
+   897,
+   510
   ]
  },
  {
@@ -22,14 +22,14 @@
   "alt": "The preview pane showing the heading, the sentence with bold words, and a three-item list.",
   "ring": [
    843,
-   296,
+   294,
    561,
    498
   ],
   "zoom": [
-   619,
-   266,
-   981,
+   618,
+   264,
+   982,
    558
   ]
  },
@@ -38,13 +38,13 @@
   "caption": "Click Insert to put the text on the slide",
   "alt": "The heading, the sentence and the list on the slide, above a bar chart.",
   "ring": [
-   400,
-   93,
-   778,
-   190
+   460,
+   113,
+   736,
+   181
   ],
   "zoom": [
-   334,
+   373,
    0,
    910,
    517

@@ -5,9 +5,9 @@
   "alt": "A slide with a sea ice chart and labels, and the Layers panel listing the slide's seven objects; a red label is cut off under the chart.",
   "ring": [
    1224,
-   195,
+   149,
    51,
-   107
+   85
   ],
   "zoom": [
    700,
@@ -21,8 +21,8 @@
   "caption": "Click the eye on the to-do note's row to hide the note",
   "alt": "The to-do note is gone from the slide and shown struck through in the Layers list, the note's eye lit.",
   "ring": [
-   1478,
-   265,
+   1479,
+   248,
    32,
    27
   ],
@@ -38,14 +38,14 @@
   "caption": "Click the lock on the chart's row to lock the chart",
   "alt": "The chart's row in the Layers list with the chart's lock switched on.",
   "ring": [
-   1508,
-   411,
+   1509,
+   394,
    32,
    27
   ],
   "zoom": [
    1040,
-   214,
+   198,
    560,
    420
   ]
@@ -55,13 +55,13 @@
   "caption": "Click the red label's row, then Object › Bring to front",
   "alt": "The red label now sits at the top of the Layers list and in front of the chart.",
   "ring": [
-   1062,
+   1055,
    105,
    131,
    39
   ],
   "zoom": [
-   678,
+   670,
    0,
    900,
    675

@@ -4,26 +4,26 @@
   "caption": "Go to slide 2, the slide whose layout should change",
   "alt": "Slide 2 of the Arctic talk picked in the thumbnails: the title at the bottom and the chart on the right, where slide 1 has the title top left.",
   "ring": [
-   41,
-   357,
-   188,
-   102
+   12,
+   328,
+   265,
+   217
   ],
   "zoom": null
  },
  {
   "img": "step-2.webp",
-  "caption": "Design tab: click Match slide, then Take the layout of",
-  "alt": "The Design tab's Match slide menu open on slide 2, with Take the layout of picked.",
+  "caption": "Click Match slide, then Take the layout of another slide",
+  "alt": "The Design tab's Match slide menu open on slide 2, with Take the layout of another slide picked.",
   "ring": [
-   844,
-   149,
+   861,
+   145,
    281,
-   46
+   42
   ],
   "zoom": [
-   704,
-   10,
+   722,
+   4,
    560,
    325
   ]
@@ -33,14 +33,14 @@
   "caption": "Click the slide whose layout slide 2 should take",
   "alt": "A bar across the top asks which thumbnail's layout slide 2 should take; slide 1's thumbnail is outlined.",
   "ring": [
-   41,
-   190,
-   188,
-   102
+   12,
+   196,
+   265,
+   138
   ],
   "zoom": [
    0,
-   78,
+   102,
    560,
    325
   ]
@@ -50,10 +50,10 @@
   "caption": "After the click, slide 2 is laid out like slide 1",
   "alt": "Slide 2 rearranged: title top left, chart large at left, note at right, as on slide 1.",
   "ring": [
-   279,
-   186,
-   1265,
-   716
+   347,
+   205,
+   1198,
+   678
   ],
   "zoom": null
  }

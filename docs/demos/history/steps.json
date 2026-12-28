@@ -4,7 +4,7 @@
   "caption": "Click Home › History to see recent saves and checkpoints",
   "alt": "The History panel of a talk called Sea ice talk: a timeline of saves and checkpoints, the newest marked you are here.",
   "ring": [
-   1358,
+   1372,
    73,
    87,
    70
@@ -39,7 +39,7 @@
   "alt": "The box that Branch from here opens over the History panel, with Short version typed as the name of the branch.",
   "ring": [
    354,
-   493,
+   491,
    891,
    85
   ],
@@ -52,17 +52,17 @@
  },
  {
   "img": "step-4.webp",
-  "caption": "Click Pictures, then Put it back beside the deleted slide",
-  "alt": "History in the Pictures view, showing slide 3 removed in the newer version, with a Put it back button beside the removed slide.",
+  "caption": "Click Pictures, then Put back beside the deleted slide",
+  "alt": "History in the Pictures view, showing slide 3 removed in the newer version, with a Put back button beside the removed slide.",
   "ring": [
    1342,
-   492,
+   513,
    207,
    50
   ],
   "zoom": [
    1040,
-   307,
+   328,
    560,
    420
   ]
