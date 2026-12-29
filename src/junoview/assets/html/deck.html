@@ -537,6 +537,10 @@
           >Crop marks: off</button>
         </div>
         <div class="dc-mhead">share</div>
+        <!-- a link that opens a copy the person has put online
+             (60h-share-a-link.js) -->
+        <button class="dc-mi dc-mfile" id="mi-weblink"
+          title="Make a link that opens this presentation">Share a link</button>
         <!-- Live share, a prototype, labelled so on the row -->
         <button class="dc-mi dc-mfile" id="mi-live"
           title="Edit with other people, live">Live share <span class="live-proto">prototype</span></button>
@@ -782,6 +786,11 @@
           <button class="dc-mi" id="pl-presenter"
             title="See your notes, the next slide and a clock"
             ><i data-ic="dockright"></i> <span>Presenter view</span></button>
+          <!-- the show in this window, the rest of the screen left alone:
+               a call beside it, or this window shared in one -->
+          <button class="dc-mi" id="pl-window"
+            title="Play from this slide without filling the screen"
+            ><i data-ic="window"></i> <span>In a window</span></button>
           <div class="dc-mhead" id="pl-opts">During the talk</div>
           <button class="dc-mi" id="pl-notes"
             ><i data-ic="style"></i> <span>Speaker notes</span></button>
@@ -2370,6 +2379,9 @@
                 <button class="fx-tile big-tile" id="pr-scroll"
                   title="Scroll through the slides on one page"
                   ><i data-ic="expand"></i><span>Scrolling page</span></button>
+                <button class="fx-tile big-tile" id="pr-window"
+                  title="Play from this slide without filling the screen"
+                  ><i data-ic="window"></i><span>In a window</span></button>
               </span>
             </span>
             <span class="rbn-lab">Play</span>
@@ -3875,7 +3887,11 @@
                    Animation when the code does not run. -->
               <button class="fx-tile big-tile rbn-tall" id="cb-walk" hidden aria-pressed="false"
                 title="Explain this code a few lines at a time"
-                ><i data-ic="stagger"></i><span>Walkthrough</span></button>
+                ><i data-ic="stagger"></i><span>Walk<wbr>through</span></button>
+              <!-- which values of the code can be changed on the slide -->
+              <button class="fx-tile big-tile rbn-tall" id="cb-sliders" hidden aria-pressed="false"
+                title="Change values in the code from the slide"
+                ><i data-ic="slider"></i><span>Sliders</span></button>
             </span>
             <span class="rbn-lab">Run</span>
           </span>
@@ -6092,6 +6108,12 @@ With the keyboard: the arrows go along the list, Enter opens, F2 renames and Del
             title="Open your notes, the next slide and a clock (N)"
             ><i data-ic="dockright"></i>
             Presenter</button>
+          <!-- out of full screen and back without ending the show
+               (showFull) -->
+          <button class="dbtn tk-b" id="talk-full" type="button"
+            aria-pressed="false" title="Fill the screen with the slide (F)"
+            ><i data-ic="expand"></i>
+            Full screen</button>
           </span>
         </div>
         <!-- every key the show answers, on ? as well -->
@@ -6578,6 +6600,7 @@ With the keyboard: the arrows go along the list, Enter opens, F2 renames and Del
       <div class="aa-foot">
         <span class="aa-count" id="ask-note"></span>
         <span class="deck-spring"></span>
+        <button class="dbtn" id="ask-alt2" type="button" hidden></button>
         <button class="dbtn" id="ask-alt" type="button" hidden></button>
         <button class="dbtn" id="ask-cancel" type="button">Cancel</button>
         <button class="dbtn primary" id="ask-ok" type="button">OK</button>

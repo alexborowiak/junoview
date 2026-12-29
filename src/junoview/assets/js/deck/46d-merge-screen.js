@@ -52,7 +52,8 @@
     /* nothing typed here reaches the slide behind */
     if(e.key!=='Tab'&&e.key!=='Enter'&&e.key!==' ') e.stopImmediatePropagation();
   }
-  /* o: {sid} or {at} the slide to look at, {vid} the version to take from */
+  /* o: {sid} or {at} the slide to look at, {vid} the version to take from,
+     {file} when that version is the copy of a file being merged (60g) */
   function mgOpen(o){
     o=o||{};
     if(!mgCan()){toast('Slides of a presentation can be merged',4000);return;}
@@ -64,7 +65,8 @@
     var ov=document.createElement('div');
     ov.className='deck-history deck-merge';ov.id='deck-merge';
     ov.setAttribute('role','dialog');
-    ov.setAttribute('aria-label','Merge from another branch');
+    ov.setAttribute('aria-label',o.file?'Merge the file'
+      :'Merge from another branch');
     ov.innerHTML='<div class="dh-head"><span class="dh-t" id="mg-t"></span>'
       +'<span class="deck-spring"></span>'
       +'<label class="dh-vs"><span class="dh-vslab">Take from</span>'
@@ -77,13 +79,16 @@
       +'<div class="mg-foot"><span class="mg-say" id="mg-say" role="status">'
       +'</span><span class="deck-spring"></span>'
       +'<button class="dbtn" id="mg-undo">'+bic('undo')+' Undo</button>'
+      +'<button class="dbtn" id="mg-all" hidden></button>'
       +'<button class="dbtn primary" id="mg-go"></button></div>';
     document.body.appendChild(ov);
     mgNow={ov:ov,sid:sid,pick:{},bases:{},baseOf:{},every:false,only:false,
-      done:0,depth:undoStack.length,vid:o.vid||'',ix:[]};
+      done:0,depth:undoStack.length,vid:o.vid||'',ix:[],free:[],
+      file:o.file?o.vid||'':''};
     ov.querySelector('#mg-close').addEventListener('click',mgClose);
     ov.querySelector('#mg-undo').addEventListener('click',function(){mgUndo();});
     ov.querySelector('#mg-go').addEventListener('click',mgGo);
+    ov.querySelector('#mg-all').addEventListener('click',mgGoAll);
     ov.querySelector('#mg-from').addEventListener('change',function(e){
       mgNow.vid=e.target.value;mgRead();});
     window.addEventListener('keydown',mgKeys,true);
@@ -111,13 +116,22 @@
   function mgEnt(id){
     return (mgNow.ix||[]).filter(function(e){return e.id===id;})[0]||null;}
   /* what the other side is called: its branch, or, of this same branch, the
-     version by its name */
+     version by its name. A file being merged is "the file", and what is on
+     screen "your copy": its branch is only where it is kept. */
+  function mgOfFile(){return !!(mgNow.file&&mgNow.vid===mgNow.file);}
   function mgThere(){
     var e=mgEnt(mgNow.vid);
+    if(mgOfFile()) return 'the file';
     if(!e) return 'the other branch';
     return (e.br||'')===(histBranch||'')?histLabel(e):mgBranchName(e.br);
   }
-  function mgHere(){return mgBranchName(histBranch);}
+  function mgHere(){return mgOfFile()?'your copy':mgBranchName(histBranch);}
+  /* "on" a branch, "in" a file */
+  function mgOn(w){return (mgOfFile()?'in ':'on ')+w;}
+  /* one of the two at the start of a line (a branch's name stays as it is
+     written) */
+  function mgFirst(w){
+    return mgOfFile()?w.charAt(0).toUpperCase()+w.slice(1):w;}
   function mgFromFill(){
     var sel=$('#mg-from'),st=mgNow,on=histBranch||'';
     sel.textContent='';
@@ -168,6 +182,13 @@
     }).then(function(ok){
       if(mgNow!==st||st.vid!==vid||!ok) return;
       var rows=mgRows();
+      /* a file with nothing the presentation here has not */
+      if(mgOfFile()&&!rows.some(mgTakes)){
+        mgClose();
+        toast('Nothing to merge: “'+deckShownName(pres.name)
+          +'” already has every '+mgWord()+' change in the file',7000);
+        return;
+      }
       /* the slide asked for, or, the same on both, the first that is not */
       if(!rows.some(function(r){return r.sid===st.sid;})){
         var f=rows.filter(function(r){return mgTakes(r);})[0]||rows[0];
@@ -223,26 +244,32 @@
   function mgGoneAll(){
     var st=mgNow;
     if(!st||!st.theirs) return;
-    var list=[st.theirs],lens={},any=false,got={};
+    var list=[st.theirs];
     Object.keys(st.bases).forEach(function(id){
       if(list.indexOf(st.bases[id])<0) list.push(st.bases[id]);});
-    st.gone=[];
+    st.gone=mgGoneFill(list,[pres],function(d){return {slides:d.slides};});
+  }
+  /* each placeholder in the decks of `list` made the picture it names,
+     where one of them or of `from` has it (`part(d)`: as much of a deck as
+     is looked at). Returns those with a placeholder left. */
+  function mgGoneFill(list,from,part){
+    var lens={},got={},out=[];
     list.forEach(function(d){
       var has=false;
-      mgStrings(d.slides,function(o,k,v){
+      mgStrings(part(d),function(o,k,v){
         var n=mgGoneName(v);
-        if(n){lens[vsNameLen(n)]=1;any=has=true;}
+        if(n){lens[vsNameLen(n)]=1;has=true;}
       });
-      if(has) st.gone.push(d);
+      if(has) out.push(d);
     });
-    if(!any) return;
-    [pres].concat(list).forEach(function(d){
-      var has=hfHas({slides:d.slides},lens);
+    if(!out.length) return out;
+    from.concat(list).forEach(function(d){
+      var has=hfHas(part(d),lens);
       Object.keys(has).forEach(function(n){got[n]=has[n];});
     });
-    st.gone=st.gone.filter(function(d){
+    return out.filter(function(d){
       var left=false;
-      mgStrings(d.slides,function(o,k,v){
+      mgStrings(part(d),function(o,k,v){
         var n=mgGoneName(v),s=n&&(got[n]||vsKnownStr(n));
         if(s) o[k]=s; else if(n) left=true;
       });
@@ -326,16 +353,27 @@
       ||(r.st==='back'&&r.clash)||r.st==='del';
   }
   function mgRowSay(r){
-    var T=mgThere();
-    return r.st==='same'?'The same on both'
-      :r.st==='theirs'?'Changed on '+T
+    var T=mgOn(mgThere()),both=mgOn('both');
+    return r.st==='same'?'The same '+both
+      :r.st==='theirs'?'Changed '+T
       :r.st==='mine'?'Changed here only'
-      :r.st==='both'?'Changed on both'
+      :r.st==='both'?'Changed '+both
       :r.st==='diff'?'Not the same'
-      :r.st==='add'?'Only on '+T
-      :r.st==='back'?'Deleted here'+(r.clash?', changed on '+T:'')
-      :r.st==='del'?'Deleted on '+T+(r.clash?', changed here':'')
+      :r.st==='add'?'Only '+T
+      :r.st==='back'?'Deleted here'+(r.clash?', changed '+T:'')
+      :r.st==='del'?'Deleted '+T+(r.clash?', changed here':'')
       :'Only here';
+  }
+  /* what can be taken of a slide with nothing to decide: every change that
+     only the other side made. null: nothing, or only what both changed */
+  function mgFree(r){
+    if(r.st==='add'||(r.st==='del'&&!r.clash)) return {rows:[],open:0};
+    if(r.st!=='theirs'&&r.st!=='both') return null;
+    var cmp=mgCompare(r.c),all=[].concat.apply([],cmp.objs.map(function(o){
+      return o.rows;})).concat(cmp.slide);
+    var take=all.filter(function(w){return w.st==='theirs';});
+    return take.length?{rows:take,cmp:cmp,open:all.filter(function(w){
+      return w.st==='both';}).length}:null;
   }
   function mgDraw(){
     mgHead();
@@ -345,8 +383,9 @@
   function mgHead(){
     var st=mgNow,t=$('#mg-t');
     if(!t) return;
-    t.textContent='Merge into “'+(pres.name||'this presentation')
-      +'”, on '+mgHere();
+    t.textContent=mgOfFile()
+      ?'Merge the file into “'+deckShownName(pres.name)+'”'
+      :'Merge into “'+(pres.name||'this presentation')+'”, on '+mgHere();
   }
   function mgName(r){
     var d=r.c.mi>=0?r.c.mine:r.c.theirs,s=r.c.ms||r.c.ts;
@@ -361,6 +400,7 @@
     rail.textContent='';
     /* one page in all, a board's or a poster's: nothing to pick */
     st.ov.classList.toggle('mg-one',rows.length<2);
+    st.free=rows.length<2?[]:rows.filter(mgFree);
     var lab=document.createElement('label');
     lab.className='dh-every mg-every';
     var cb=document.createElement('input');
@@ -374,7 +414,7 @@
     if(!shown.length){
       var no=document.createElement('div');
       no.className='selpane-empty';
-      no.textContent='Every '+mgWord()+' is the same on both.';
+      no.textContent='Every '+mgWord()+' is the same '+mgOn('both')+'.';
       rail.appendChild(no);
     }
     shown.forEach(function(r){
@@ -493,13 +533,16 @@
       b.classList.add('mg-none');b.style.height=Math.round(max*0.6)+'px';
       b.textContent=t;
     }
-    var m=mgFrame(host,'This branch, '+mgHere(),'mg-mine');
-    var t=mgFrame(host,mgThere(),'mg-theirs');
+    var T=mgOn(mgThere());
+    var m=mgFrame(host,mgOfFile()?mgFirst(mgHere())
+      :'This branch, '+mgHere(),'mg-mine');
+    var t=mgFrame(host,mgFirst(mgThere()),'mg-theirs');
     var a=mgFrame(host,'After merging','mg-after');
     if(c.ms) st.fr.m=mgPut(m,c.mine,c.mi,max);
-    else none(m,c.bs?'Deleted here':'Not on this branch');
+    else none(m,c.bs?'Deleted here':mgOfFile()?'Not in your copy'
+      :'Not on this branch');
     if(c.ts) st.fr.t=mgPut(t,c.theirs,c.ti,max);
-    else none(t,c.bs?'Deleted on '+mgThere():'Not on '+mgThere());
+    else none(t,(c.bs?'Deleted ':'Not ')+T);
     /* where each line's ends are drawn, for one whose object is not taken */
     c.ends={mi:mgEnds(st.fr.m,c.mine,c.ms),ti:mgEnds(st.fr.t,c.theirs,c.ts)};
     st.afterBox=a;st.max=max;
@@ -537,9 +580,12 @@
   }
   /* what the choices make: null where no slide is left */
   function mgMadeNow(){
-    var st=mgNow,c=st.c;
+    var st=mgNow;
+    return mgMadeOf(st.c,st.cmp,st.pick);
+  }
+  function mgMadeOf(c,cmp,pick){
     if(!c.ms){
-      if(!st.pick.whole) return null;
+      if(!pick.whole) return null;
       var ts=deep(c.ts);
       ['sec','alt','lk','ci','cs','cp'].forEach(function(k){delete ts[k];});
       return {slide:ts,took:1,whole:1,
@@ -547,8 +593,8 @@
           return {r:{bi:-1,mi:-1,ti:i,t:c.ts.annots[i]},o:o,src:'t',got:1,
             links:'t'};})};
     }
-    if(!c.ts) return st.pick.del?null:{slide:deep(c.ms),took:0,list:[]};
-    return mgMake(c,st.cmp,st.pick);
+    if(!c.ts) return pick.del?null:{slide:deep(c.ms),took:0,list:[]};
+    return mgMake(c,cmp,pick);
   }
   /* a press on an object in a frame goes to its block */
   function mgHit(w,e){

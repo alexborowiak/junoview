@@ -28,7 +28,8 @@ DOORS = {"new", "paragraph", "text box", "arrange", "info", "insert",
 
 
 def _norm(s: str) -> str:
-    s = H.unescape(re.sub(r"<[^>]+>", " ", s))
+    # (<wbr> is where a word may break: it is no space)
+    s = H.unescape(re.sub(r"<[^>]+>", " ", s.replace("<wbr>", "")))
     s = s.replace("▾", " ").replace("…", " ").replace("...", " ")
     return re.sub(r"\s+", " ", s).strip().lower()
 

@@ -500,7 +500,14 @@ HOOKS: dict[str, list[tuple[str, str]]] = {k: v if isinstance(v, list)
     "deckImportDocx": ("waits", ""),   # a Word file opens as a logbook
     "deckImportPdf": ("waits", ""),    # the pages of a PDF
     "deckOpenHandles": ("waits", ""),
-    "SemDeckImport": ("waits", ""),
+    "SemDeckImportAsk": ("waits", ""),
+    "deckOpenZip": ("waits", ""),
+    # a link to a file online (#/open/)
+    "deckOpenLink": ("waits", ""),
+    # Home's Save everything, there once the editor has said what is owed
+    "deckOnlyHere": ("absent", "Home's rows, as deckPreview"),
+    "deckSaveAll": ("absent", "its button shows only once deckOnlyHere is "
+                              "there"),
     "SemAsk": ("waits", ""),
     # the References page, drawn by the editor once it is here
     "SemDeckRefs": ("waits", ""),

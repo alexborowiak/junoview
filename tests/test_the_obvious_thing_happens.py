@@ -8,7 +8,7 @@ from __future__ import annotations
 def test_the_browser_is_offered_as_a_temporary_answer(out):
     """The question a new file asks offers the browser as a temporary
     answer, since it is the only destination that can lose your work, yet it
-    is still the right default for somebody who just wants to start.
+    is still a fair answer from somebody who just wants to start.
 
     The label carries the provisional, the note carries the warning, and
     the row is marked so it does not look like the two that keep a file.

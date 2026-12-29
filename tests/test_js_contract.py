@@ -75,7 +75,8 @@ RUNTIME_IDS = {
     "cfg-point",
     # the sheet a slide is merged on, made when it opens (46d mgOpen)
     "mg-t", "mg-from", "mg-close", "mg-rail", "mg-frames", "mg-tools",
-    "mg-list", "mg-say", "mg-undo", "mg-go",
+    "mg-list", "mg-say", "mg-undo", "mg-all", "mg-go",
+    "help-report",       # render/page.py _report_link, in Help's heading
     # the Web page menu, made the first time it opens (53-web-page)
     "web-menu",
     # MathJax's own style sheet, which it makes as it first draws, and the

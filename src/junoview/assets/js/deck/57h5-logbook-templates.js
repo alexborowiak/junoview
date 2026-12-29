@@ -221,6 +221,7 @@
     },function(){lbTplGot=true;fn();});
   }
   function lbTplKeep(fn){
+    if(typeof xtraOwe==='function') xtraOwe();
     var txt=JSON.stringify(lbTplMine.map(function(t){
       return {id:t.id,label:t.label,when:t.when,deck:t.deck};}));
     idbPut(LB_TPL_KEY,txt).then(function(){if(fn) fn();},function(e){

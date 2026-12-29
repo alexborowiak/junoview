@@ -19,8 +19,8 @@ def test_the_deck_doors_take_many(out):
     assert "        multiple:true\n      }).then(function(hs){" in out
     assert "        return openDeckHandles(hs);" in out
     assert "        toast('Opened '+opened+' files',5000);" in out
-    assert ('<input type="file" id="deckfile" accept=".junoview,.json,.html" '
-            'multiple hidden>') in out
+    assert ('<input type="file" id="deckfile" '
+            'accept=".junoview,.json,.html,.zip" multiple hidden>') in out
     assert "        return chain.then(function(){return openDeckInputFile(f);});" \
         in out
 

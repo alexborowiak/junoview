@@ -215,6 +215,16 @@
       go(d.defaultView);
       return cv;
     }
+    /* wherever film `of` plays, `m` in its place and at the same moment */
+    function swap(of,m){
+      on.forEach(function(cv){
+        var f=cv._film;
+        if(f.of!==of) return;
+        if(f.m.h!==m.h) f.px=0;
+        f.m=m;f.k=-1;
+        go(cv.ownerDocument.defaultView);
+      });
+    }
     /* the picture again; `root` may be a copy, which has the canvas and
        nothing on it */
     function off(root){
@@ -230,15 +240,23 @@
       within=el;
       on.forEach(function(cv){go(cv.ownerDocument.defaultView);});
     }
-    return {where:where,lasts:lasts,runs:runs,mount:mount,off:off,only:only};
+    return {where:where,lasts:lasts,runs:runs,mount:mount,swap:swap,off:off,
+      only:only};
   }
   var FLMS=null;
   function flmShow(){return FLMS||(FLMS=filmShow(flmKit()));}
-  /* what filmShow plays of a film on slide s; null when it cannot be read */
+  /* what filmShow plays of a film on slide s, or what a slider on the slide
+     has made of it (48t); null when it cannot be read */
   function flmPlays(f,s){
-    var e=flmKept(f),o=flmOpt(f);
-    return e.F.length?{F:e.F,s:f.s,h:o.h,dur:o.dur,rep:o.rep,back:o.back,
-      stops:o.stops,still:o.still,pal:flmKit().inks(f.s,flmPal(s))}:null;
+    var F=sldFilm(f)?null:flmKept(f).F;
+    return F?F.length?flmModel(f,s,{f:F,s:f.s,h:flmOpt(f).h}):null
+      :sldFilm(f);
+  }
+  /* ...and of moments that have just been drawn with its code */
+  function flmModel(f,s,raw){
+    var o=flmOpt(f);
+    return {F:raw.f,s:raw.s,h:raw.h,dur:o.dur,rep:o.rep,back:o.back,
+      stops:o.stops,still:o.still,pal:flmKit().inks(raw.s,flmPal(s))};
   }
 
   /* ---- In the show ----
@@ -356,7 +374,8 @@
     flmShow().off(to);
     [].forEach.call(to.querySelectorAll('img.an-imgel'),function(img,i){
       var cv=a[i]&&a[i]._film;
-      if(cv&&cv._film) flmShow().mount(img,cv._film.m,cv._film.run);
+      if(cv&&cv._film)
+        flmShow().mount(img,cv._film.m,cv._film.run)._film.of=cv._film.of;
     });
   }
 

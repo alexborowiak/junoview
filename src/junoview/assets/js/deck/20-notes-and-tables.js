@@ -7903,7 +7903,8 @@
       } else if(a.k==='code'){
         /* a box of code, its face coloured from its source on every draw
            (53b-code-box.js) */
-        placeAnnot(codeBoxEl(layer,s,a,i,editing));
+        placeAnnot(sldAs(a,function(){
+          return codeBoxEl(layer,s,a,i,editing);}));
       } else if(a.k==='html'){
         /* a box of HTML, drawn as it renders in a sealed frame
            (53d-html-box.js) */
@@ -8513,6 +8514,8 @@
     layer._paintSlide=s;layer._paintMode=mode;layer._paintItems=nextItems;
     if(typeof stpPlay==='function') stpPlay(layer,s,kept);
     if(typeof flmPaint==='function') flmPaint(layer,s,keyPlan);
+    /* the sliders of a drawing and of code (48t) */
+    if(typeof sldPaint==='function') sldPaint(layer,s);
     if(layer._mopc&&typeof mopFollow==='function') mopFollow(layer,s);
     /* last, as it measures what is on the slide: each mark where its
        object is (48q) */

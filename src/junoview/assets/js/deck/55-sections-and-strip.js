@@ -3035,6 +3035,8 @@
     if(m!=='view'&&typeof closeDeckPresentationDrawer==='function')
       closeDeckPresentationDrawer();
     if(m!=='view'&&typeof talkToolsReset==='function') talkToolsReset();
+    /* what the sliders on the slides made of things was the talk's */
+    if(endingTalk&&typeof sldOver==='function') sldOver();
 
     var creating=(m==='create'), editing=(m==='edit');
     deckEl.classList.toggle('creating',creating);
@@ -3131,21 +3133,21 @@
        complete list and now sees the cleared selection above. */
     showFmt();
     if(editing) setTool('select');
-    /* real full screen while presenting (browser chrome gone) */
+    /* real full screen while presenting (browser chrome gone), unless the
+       show was asked for in a window (showInWindow) */
+    if(m!=='view') showWin=false;
+    if(startingTalk){
+      showHadFull=editFull&&!showWin&&!!document.fullscreenElement;
+      if(showHadFull){
+        editFull=false;deckEl.classList.remove('editfull');showHoldEsc();}
+    } else if(showHadFull&&m!=='view'){
+      showHadFull=false;
+      if(editing&&document.fullscreenElement){
+        editFull=true;deckEl.classList.add('editfull');}
+    }
     try{
-      if(m==='view'&&!deckEl.hidden&&fullTarget().requestFullscreen
-         &&!document.fullscreenElement)
-        fullTarget().requestFullscreen().then(function(){
-          /* Escape is the show's, not the browser's. In full screen the
-             browser takes Escape to leave full screen and the show ends
-             with it, so Escape could never put the pen, the laser or the
-             magnifier down. Keyboard Lock (Chromium) hands Escape to the
-             page: the tool goes down first, the next Escape ends the show
-             as before (the ladder), and holding Escape still leaves full
-             screen. Elsewhere the lock is refused and nothing changes. */
-          if(navigator.keyboard&&navigator.keyboard.lock)
-            navigator.keyboard.lock(['Escape']).catch(function(){});
-        },function(){});
+      if(m==='view'&&!deckEl.hidden&&!showWin&&fullTarget().requestFullscreen
+         &&!document.fullscreenElement) showFillScreen();
       /* ...but full-screen EDITING is deliberate, not a leftover from
          presenting: leaving it alone here is what lets a deck be edited
          full screen at all (every mode re-apply would otherwise drop it) */
@@ -3613,7 +3615,8 @@
        not in the hidden deck (otherwise the ink bar would stay over the
        notebook and the question wait for the next deck) */
     var wasTalk=(mode==='view');
-    if(wasTalk){rehStop();presTimerStop();talkToolsReset();presenterClose();}
+    if(wasTalk){
+      rehStop();presTimerStop();talkToolsReset();sldOver();presenterClose();}
     /* the saves the talk held back (60-saving autoSaveNow), at idle */
     if(wasTalk) releaseSaves();
     try{
@@ -3994,6 +3997,7 @@
     mi('#pl-here',function(){$('#dc-play').click();});
     mi('#pl-start',function(){cur=0;refresh();$('#dc-play').click();});
     mi('#pl-presenter',openPresenter);
+    mi('#pl-window',showInWindow);
     mi('#pl-notes',function(){
       if(window.SemDeckNotes) window.SemDeckNotes();});
     /* the talk's settings, set before it starts: the show's own Talk pane
@@ -4285,6 +4289,7 @@
   function presentTabBoot(){
     [['pr-here','pl-here'],['pr-start','pl-start'],
      ['pr-presenter','pl-presenter'],['pr-scroll','pl-scroll'],
+     ['pr-window','pl-window'],
      ['pr-talk','pl-talk'],
      ['pr-notes','pl-notes'],['pr-timing','pl-notes'],
      ['pr-tap','pl-tap'],['pr-trace','pl-trace']]
@@ -4849,12 +4854,14 @@
     function(){var m=voMenuOpen();if(m) m.hidden=true;});
   /* ---- "Notebooks" popover in the deck header ---- */
   document.addEventListener('fullscreenchange',function(){
+    showFullSync();
     /* Esc always exits browser fullscreen (the page cannot prevent
        it), so Esc while presenting leaves the presentation entirely —
        never a windowed half-presentation state. Inner layers (the code
-       overlay, the trace) close via their own ✕ / scroll instead. */
+       overlay, the trace) close via their own ✕ / scroll instead. A show
+       that is in a window because it was asked to be goes on. */
     if(document.fullscreenElement) return;
-    if(mode!=='view'||deckEl.hidden) return;
+    if(mode!=='view'||deckEl.hidden||showWin) return;
     closeVFull();
     /* back where you were: presenting from the editor returns to the
        editor, not the builder */

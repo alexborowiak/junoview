@@ -96,6 +96,9 @@ def test_walkthrough_is_on_the_code_tab_at_the_owners_size(browser, tmp_path,
         pg.wait_for_timeout(800)
         assert pg.evaluate("!!document.getElementById('cb-walk')"
                            ".offsetParent")
+        # and Sliders beside it
+        assert pg.evaluate("!!document.getElementById('cb-sliders')"
+                           ".offsetParent")
         assert not pg.evaluate(FOLDED, ".rbn-cb-run")
         assert pg.evaluate("document.querySelector('.rbn-cb-run>.rbn-lab')"
                            ".textContent") == "Run"

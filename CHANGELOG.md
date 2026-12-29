@@ -2,6 +2,81 @@
 
 ## Unreleased
 
+### A permanent live server
+
+- The live server is published as a ready-made image, so **Servers > Get a
+  permanent server** can be followed.
+- Its steps say to press Deploy at the end, and Cancel Plan to stop paying.
+
+### Sliders on a slide
+
+- Tick a setting of an animated drawing under **Sliders on the slide**, and the
+  slide has a slider for it. Drag it while presenting and the drawing changes
+  in front of everyone.
+- **Code > Sliders** does the same for code: a number is a slider, words are a
+  menu and True is a tick. The code runs again with the value you give it, and
+  so does the code further down the slide that uses it. JavaScript, Python and
+  R.
+- People who follow along through a live share see it too. Code boxes, and
+  drawings made in Python, run on the presenter's computer only.
+- The file does not change while presenting, and the slide is as you made it
+  when the show ends.
+
+### Files save to your computer
+
+- **File > New** has the folder on this computer marked. This browser is the
+  other choice.
+- While any file is kept only in the browser, Home has **Save everything to a
+  folder**. Every such file goes there, and goes on saving there. Firefox and
+  Safari have **Download everything**, one `.zip` that Junoview opens again.
+- References, templates and styles are saved in the same folder, and Junoview
+  on another computer reads them when you choose that folder there.
+
+### Merge a file into yours
+
+- Open a file of something you already have, and **Merge** brings what changed
+  in the file into your copy: a presentation slide by slide, a logbook
+  paragraph by paragraph, a notes page note by note. You choose where both
+  changed the same thing.
+- **Merge every slide** takes everything that only one side changed.
+- Merge is also on the message that a file was changed elsewhere too.
+- A file dropped onto the window, opened by its path or from an address asks
+  as Open does. It opened as a second copy.
+- **Replace your copy** leaves your copy in History.
+
+### Present in a window
+
+- **In a window**, on the Present tab and in the menu beside Present, plays the
+  talk in the Junoview window, so a video call stays in view.
+- F, or **Full screen** on the Talk panel, goes to full screen and back during
+  the show.
+
+### Share a link
+
+- Put a file online, in a public GitHub repository for example. **File > Share
+  a link** makes a link that presents the file or opens a copy of it. Junoview
+  does not store the file.
+
+### Report a problem
+
+- **Report a problem**, at the top of Help, opens a form on GitHub with
+  Junoview's version and your browser's name in it. Nothing from your files
+  goes with it.
+
+### Put right
+
+- A file opens when something in the logbook on screen is selected. Nothing
+  happened.
+- The message that a file was changed elsewhere too stays until it is answered.
+  Ctrl+S took it away.
+- Present works while the editor fills the screen. The show ended at once.
+- A drawing shows in the magnifier, and when two are enlarged side by side.
+  They were empty.
+- Code run in the show keeps the show's look for its output.
+- A question with four buttons fits a phone.
+- A file made outside Junoview opens without a question when it is the same as
+  the one here.
+
 ### Side panels with tabs
 
 - Each side of a slide has one panel at a time, with its tabs down the edge

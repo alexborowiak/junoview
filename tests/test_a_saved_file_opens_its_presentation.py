@@ -305,7 +305,7 @@ def test_the_app_takes_a_deck_only_from_its_opener_once_after_asking(out):
     opener = out.split("function handoffOpen(d,reply){")[1].split("\n  }\n")[0]
     assert "askYes({title:'Open \\u201c'" in opener
     assert "if(y!==true){reply('declined');return;}" in opener
-    assert "Promise.resolve(importDeckTextAsk(d.text))" in opener
+    assert "Promise.resolve(importDeckTextAsk(d.text,file))" in opener
     # it runs before the route, whose hash it clears
     boot_seq = out[out.index("  handoffBoot();"):]
     assert "window.SemApp.applyInitialRoute();" in boot_seq

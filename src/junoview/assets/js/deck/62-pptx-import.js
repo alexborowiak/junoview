@@ -561,6 +561,8 @@
       a.out={ok:d.out.ok!==false,t:d.out.t.slice(0,10000)};
     if(d.walk&&typeof d.walk==='object'&&Array.isArray(d.walk.s))
       a.walk=JSON.parse(JSON.stringify(d.walk));
+    if(Array.isArray(d.sliders)&&d.sliders.length)
+      a.sliders=JSON.parse(JSON.stringify(d.sliders));
     return a;
   }
   /* A line that something drawn later covers keeps its place in the

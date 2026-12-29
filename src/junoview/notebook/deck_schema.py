@@ -897,6 +897,16 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                    "shown at once, the code moving to the lit ones (absent "
                    "is all). A .pptx has a text box a step, each arriving on "
                    "its click as the one over it fades."),
+    "sliders": (list, "An animated drawing or a code box that runs: the "
+                       "values in its code that have a slider on the slide, "
+                       "`[{n, lo, hi, step, opts, label}]`: `n` the value's "
+                       "name in the code, `lo`, `hi` and `step` what a number "
+                       "may be, `opts` the words to pick from and `label` its "
+                       "name on the slide, each absent where the comment "
+                       "beside the value says it. In the editor a slider "
+                       "changes the code; in the show the object is redrawn "
+                       "and the file stays as it is. A reader that does not "
+                       "know it shows the object as it was made."),
     "film": (dict, "Pictures: an animated drawing, `{lang, src, eg, dur, "
                    "rep, back, hold, still, stops, n, h, s, d, pal, of}`: "
                    "its code (`lang` `javascript` or `python`, `src`; `eg` "
@@ -1824,6 +1834,32 @@ def _check_effects(a: dict, path: str, out: list[Problem]) -> None:
         if a.get("k") != "image":
             out.append(Problem(f"{path}.film", "warn",
                                "only a picture is an animated drawing"))
+    # the sliders on the slide of a drawing or of code
+    rows = a.get("sliders")
+    if isinstance(rows, list):
+        for i, x in enumerate(rows):
+            at = f"{path}.sliders[{i}]"
+            if not isinstance(x, dict):
+                out.append(Problem(at, "error", "a slider is an object"))
+                continue
+            if not isinstance(x.get("n"), str) or not x["n"]:
+                out.append(Problem(f"{at}.n", "error",
+                                   "should be a value's name in the code"))
+            for k in ("lo", "hi", "step"):
+                if k in x and not _num(x[k]):
+                    out.append(Problem(f"{at}.{k}", "error",
+                                       "should be a number"))
+            opts = x.get("opts")
+            if opts is not None and not (isinstance(opts, list) and all(
+                    isinstance(v, str) for v in opts)):
+                out.append(Problem(f"{at}.opts", "error",
+                                   "should be a list of words"))
+            if "label" in x and not isinstance(x["label"], str):
+                out.append(Problem(f"{at}.label", "error", "should be text"))
+        if a.get("k") != "code" and not isinstance(film, dict):
+            out.append(Problem(f"{path}.sliders", "warn",
+                               "only an animated drawing or a code box has "
+                               "sliders"))
     # what a shape's handles were dragged to
     adj = a.get("adj")
     if isinstance(adj, dict):

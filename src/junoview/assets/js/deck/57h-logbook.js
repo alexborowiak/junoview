@@ -2383,7 +2383,8 @@
   function lbWrapSync(){
     var g=$('#lb-wrapgrp');
     if(!g) return;
-    var s=pres.slides[cur],o=s&&typeof selAnnot==='number'?s.annots[selAnnot]:null;
+    var s=pres.slides[cur],o=s&&s.annots&&typeof selAnnot==='number'
+      ?s.annots[selAnnot]:null;
     var on=!!(isLogbook()&&o&&!o.flow);
     /* the styles are the words': with an object selected they would change
        a paragraph that is out of sight */

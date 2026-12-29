@@ -238,8 +238,8 @@ def test_opening_a_file_adopts_under_the_name_it_opens_as():
     imp = lift_fn(assets.deck_js(), "importDeckText")
     assert "hfAdopt(to,hist[base])" in imp
     # every way a deck of the file is kept: already here, the same deck,
-    # replaced, and a new name
-    assert imp.count("adopt(nm)") == 4
+    # skipped among several files, replaced, and a new name
+    assert imp.count("adopt(nm)") == 5
 
 
 def test_history_says_where_the_versions_are_kept():

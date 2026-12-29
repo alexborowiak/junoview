@@ -1701,6 +1701,7 @@
     return wrap;
   }
   function cbFigSrc(f){
+    if(f.src) return f.src;   /* a show's own, never kept (48t) */
     var rec=mediaStore()[f.k];
     return (rec&&rec.src)?rec.src:'';
   }
@@ -1726,7 +1727,7 @@
     /* a run in progress shows in the editor and in the show (Run the code
        on a click, Edit in Present), never in a print */
     var run=(editing||(mode==='view'&&!printAll))?cbRunOf(a):null;
-    var busy=!!run&&run.state!=='done';
+    var busy=!!run&&run.state!=='done'&&!run.calm;
     var o=a.out,t=cbOutText(a),figs=busy?[]:cbFigs(a);
     var tabs=busy?[]:cbTabs(a);
     if(!busy&&!(o&&typeof o==='object')) return none();
@@ -1839,19 +1840,21 @@
       o.style.pointerEvents='auto';
     });
   }
+  /* `now` as the output of a box on the page, or none */
+  function cbOutPut(box,now){
+    var old=box.querySelector('.an-code-out');
+    if(old&&now) box.replaceChild(now,old);
+    else if(old) old.remove();
+    else if(now) box.insertBefore(now,box.querySelector('.an-code-tab'));
+    if(now) cbOutFit(box,box.closest('.annot-layer'));
+  }
   /* redraw the output and the Run buttons in place: a whole renderAnnots
-     would close the textarea being typed in */
-  function cbOutPaint(a){
+     would close the textarea being typed in. calm: the buttons alone. */
+  function cbOutPaint(a,calm){
     var box=cbBoxOf(a);
     if(box){
-      var old=box.querySelector('.an-code-out'),now=cbOutEl(a,true);
-      if(old&&now) box.replaceChild(now,old);
-      else if(old) old.remove();
-      else if(now){
-        var tab=box.querySelector('.an-code-tab');
-        box.insertBefore(now,tab||null);
-      }
-      if(now) cbOutFit(box,box.closest('.annot-layer'));
+      if(!calm) cbOutPut(box,sldAs(a,function(){
+        return cbOutEl(a,mode==='edit');}));
       var b=box.querySelector('.an-code-run');
       if(b) cbRunLook(b,a);
     }
@@ -1918,25 +1921,29 @@
   }
   /* run one box and keep what it printed: a promise of the result,
      never rejected. quiet: the caller writes the undo step ('all' is
-     Run all's, which makes one for every box it ran). */
-  function cbExec(a,quiet){
+     Run all's, which makes one for every box it ran). calm: the output it
+     has stays up, and the caller puts the new one in its place. */
+  function cbExec(a,quiet,calm){
+    /* moved in this show by its slider, it runs with that, and what it
+       prints is the show's (48t) */
+    if(sldMoved(a)) return sldAgain(a);
     var lang=cbLangOr(a.lang).id;
     cbKeep(CB_RUN_LANG_KEY,lang);
     /* the scripts marked Run at start go first */
     if(typeof scrInitFor==='function') scrInitFor(lang);
     var R2=cbRunners[lang];
     var run={state:(cbBig(lang)&&!(R2&&R2.warm))?'loading':'running',
-      lang:lang};
+      lang:lang,calm:!!calm};
     var g={a:a,run:run,file:pres.name,quiet:quiet,r:null},dir=pres.cbDir;
     var job=cbRunCode(lang,String(a.text||''),function(){
       var R3=cbRunners[lang]; if(R3) R3.warm=true;
       /* a word left from before the start (the data folder being read)
          goes too, so a long run says Running */
       if(cbOuts.get(g.a)===run&&(run.state!=='running'||run.status)){
-        run.state='running';run.status='';cbOutPaint(g.a);}
+        run.state='running';run.status='';cbOutPaint(g.a,calm);}
     },cbNs(),function(text){
       /* show "Loading numpy, matplotlib..." in the box while it waits */
-      if(cbOuts.get(g.a)===run){run.status=text;cbOutPaint(g.a);}
+      if(cbOuts.get(g.a)===run){run.status=text;cbOutPaint(g.a,calm);}
     },lang==='python'?cbDataPrep:null);
     run.id=job.id;
     var Rj=cbRunners[lang];
@@ -1944,7 +1951,7 @@
     cbOuts.set(a,run);
     cbGoing=cbGoing.filter(function(x){return x.a!==a;}).slice(-40);
     cbGoing.push(g);
-    cbOutPaint(a);
+    cbOutPaint(a,calm);
     return job.done.then(function(r){
       if(cbTimedOut[job.id]){delete cbTimedOut[job.id];cbLong.add(g.a);}
       return r;
@@ -1963,6 +1970,25 @@
       return r;
     });
   }
+  /* what a run printed, as a box has it (`out`). `pic` is given each plot's
+     data: URL and hands back what says where it is. */
+  function cbResult(r,pic){
+    var t=String(r.out||''),o,img,tab;
+    if(t.length>CB_OUT_KEEP)
+      t=t.slice(0,CB_OUT_KEEP)+'\n… '+(t.length-CB_OUT_KEEP)
+        +' more characters not kept';
+    o={ok:!!r.ok,t:t};
+    img=(r.figs||[]).filter(function(f){
+      return f&&typeof f.png==='string'&&f.png;}).map(function(f){
+      var p=pic('data:image/png;base64,'+f.png);
+      p.w=+f.w||0;p.h=+f.h||0;
+      return p;
+    });
+    if(img.length) o.img=img;
+    tab=cbTabsKeep(r.tabs);
+    if(tab.length) o.tab=tab;
+    return o;
+  }
   /* what a run printed put on its box, as one undo step (quiet: the caller
      makes it), when the box is in the open file; until then it waits */
   function cbKeepRun(g){
@@ -1979,29 +2005,20 @@
     cbGoing.splice(cbGoing.indexOf(g),1);
     g.run.state='done';
     cbOuts.delete(a);
-    var t=String(r.out||'');
-    if(t.length>CB_OUT_KEEP)
-      t=t.slice(0,CB_OUT_KEEP)+'\n… '+(t.length-CB_OUT_KEEP)
-        +' more characters not kept';
-    a.out={ok:!!r.ok,t:t};
-    a.run=1;
     /* its plots go into the media store; the box keeps the keys */
-    var img=(r.figs||[]).filter(function(f){
-      return f&&typeof f.png==='string'&&f.png;}).map(function(f){
+    a.out=cbResult(r,function(src){
       var k=mediaKeyNew();
-      mediaPut(k,{src:'data:image/png;base64,'+f.png,mime:'image/png',
-        name:'plot.png'});
-      return {k:k,w:+f.w||0,h:+f.h||0};
+      mediaPut(k,{src:src,mime:'image/png',name:'plot.png'});
+      return {k:k};
     });
-    if(img.length) a.out.img=img;
-    var tab=cbTabsKeep(r.tabs);
-    if(tab.length) a.out.tab=tab;
+    a.run=1;
+    if(!g.run.calm) sldKept(a);
     markDirty(quiet);
     var at=-1;
     pres.slides.forEach(function(x,n){
       if((x.annots||[]).indexOf(a)>=0) at=n;});
     if(at>=0&&at!==cur) refreshThumb(at);
-    cbOutPaint(a);
+    cbOutPaint(a,g.run.calm);
   }
 
   /* ---- Run all ----

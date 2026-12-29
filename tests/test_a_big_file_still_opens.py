@@ -16,8 +16,8 @@ from __future__ import annotations
 
 def test_no_room_in_the_browser_is_not_cannot_open(out):
     assert "      var kept=draftSet(nm,JSON.stringify(np),true);" in out
-    assert ("      if(!silent&&!loose){loose={name:nm,pres:np,kept:false};"
-            "imported++;}") in out
+    assert ("      if(!silent&&!quiet&&!loose){\n"
+            "        loose={name:nm,pres:np,kept:false};imported++;}") in out
     assert "    } else loadPresentationObj(first.pres);" in out
     assert "  function loadPresentationObj(np){" in out
     assert "    pres=np;source='draft';" in out

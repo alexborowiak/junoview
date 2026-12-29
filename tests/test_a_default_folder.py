@@ -77,7 +77,7 @@ def test_a_new_folder_drops_the_old_file(out):
 def test_choosing_the_folder_has_one_implementation(out):
     """The first-run prompt shares chooseSaveFolder with the menu row's
     click handler instead of holding a second copy."""
-    assert "  function chooseSaveFolder(){" in out
+    assert "  function chooseSaveFolder(none){" in out
     # Save's entry point to it
     assert ("if(fd) fd.addEventListener('click',function(){close();"
             "chooseSaveFolder();});") in out
@@ -86,7 +86,7 @@ def test_choosing_the_folder_has_one_implementation(out):
     # question asked on its own, and the one a new file asks
     assert ("if(canPickDir) l.push(['folder','A folder on this computer',"
             in out)
-    assert "    else if(k==='folder') chooseSaveFolder();" in out
+    assert "    else if(k==='folder') chooseSaveFolder(function(){" in out
 
 
 def test_the_menu_names_the_folder_and_can_undo_it():

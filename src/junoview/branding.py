@@ -15,6 +15,8 @@ import urllib.parse
 # ko-fi.com/plotline is the page under the old name; it still answers,
 # still titled "Support Plotline"
 KOFI_URL = "https://ko-fi.com/junoview"
+# where a problem is reported: a new issue on the project's GitHub
+REPORT_URL = "https://github.com/alexborowiak/junoview/issues/new"
 
 
 # The Junoview mark: a peacock-feather "ocellus" (eye), with concentric
@@ -499,6 +501,10 @@ _ICON_PATHS = {
                 'M2.6 11.6h2.6M8 11.6h5.4"/><circle cx="5.4" cy="4.4" '
                 'r="1.4"/><circle cx="10.4" cy="8" r="1.4"/><circle '
                 'cx="6.6" cy="11.6" r="1.4"/>',
+    # a curve and the slider that changes it: Sliders
+    "slider": '<path d="M2.2 5.4c1.5-3.6 3.3-3.6 5.8 0s4.3 3.6 5.8 0"/>'
+              '<path d="M2.2 12h5.4M11.4 12h2.4"/>'
+              '<circle cx="9.5" cy="12" r="1.9"/>',
     # a card with the edges of the stack behind it: poster versions
     "versions": '<rect x="2.2" y="8.2" width="11.6" height="5.2" '
                 'rx="1"/><path d="M3.6 5.8h8.8"/><path d="M5 3.4h6"/>',

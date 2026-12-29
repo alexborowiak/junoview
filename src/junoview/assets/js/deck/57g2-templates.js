@@ -49,6 +49,7 @@
   function tplPlain(t){
     return {id:t.id,label:t.label,when:t.when,kind:t.kind,deck:t.deck};}
   function tplKeep(fn){
+    if(typeof xtraOwe==='function') xtraOwe();
     idbPut(TPL_KEY,JSON.stringify(tplMine.map(tplPlain))).then(function(){
       if(fn) fn(true);
     },function(e){

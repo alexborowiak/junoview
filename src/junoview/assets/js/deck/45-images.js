@@ -3995,6 +3995,9 @@
           mopCopy(im,sl,parseFloat(im.style.width),540);
         if(pr[0]==='jvp-now'&&inShow&&typeof flmCopy==='function')
           flmCopy(im,sl);
+        /* a slider moved here moves in the room */
+        if(pr[0]==='jvp-now'&&inShow&&typeof sldCopy==='function')
+          sldCopy(im,sl);
         /* the ink on the slide the room is looking at */
         if(pr[0]==='jvp-now'&&inkL.length&&typeof inkStrokeEl==='function'){
           var sv=doc.createElementNS(SVGNS,'svg');
@@ -4511,6 +4514,11 @@
        clicker pointed at whichever window has focus */
     var pvNum='',pvNumT=0;
     d.addEventListener('keydown',function(e){
+      /* a slider that was reached with Tab has the keys until Escape */
+      if(e.target.closest&&e.target.closest('.an-kn')){
+        if(e.key==='Escape') e.target.blur();
+        return;
+      }
       /* a number then Enter, and B, as in the show */
       if(/^[0-9]$/.test(e.key)){
         pvNum=(pvNum+e.key).slice(-4);
@@ -5610,29 +5618,60 @@
      was (its file, changed elsewhere, is written again; a newer file takes
      its place), kept among its versions: on a branch of its own, `br`, or
      where the presentation is in its history, unless the last version is
-     that very copy. Not through the queue (histRun): a save waits for
-     this, and the queue may be waiting for that save. */
-  function histKeepCopy(name,deck,br){
+     that very copy. `alone`: it comes from no version here (histComesFrom
+     says what it does come from). `why`: what History says of it. Resolves
+     to its id, '' when it is there already. Not through the queue
+     (histRun): a save waits for this, and the queue may be waiting for that
+     save. */
+  function histKeepCopy(name,deck,br,alone,why){
     var K=vsKey(name),d=normPres(deep(deck));
     d.name=name;
-    var txt=JSON.stringify(d);
+    var txt=JSON.stringify(d),kept='';
     return vsTake(K).then(function(){return vsPack(txt,true);})
       .then(function(pk){
         return vsIndex(K).then(function(rec){
           var at=rec.ptr&&rec.ptr.h,last=rec.ix[rec.ix.length-1];
           var e={id:'v'+(Date.now().toString(36))
             +Math.random().toString(36).slice(2,5),at:Date.now(),
-            why:'saved',n:d.slides.length,len:txt.length};
-          if(rec.ix.some(function(x){return x.id===at;})){
+            why:why||'saved',n:d.slides.length,len:txt.length};
+          if(alone){
+            if(br) e.br=br;
+          } else if(rec.ix.some(function(x){return x.id===at;})){
             e.p=at;
             if(br||rec.ptr.br) e.br=br||rec.ptr.br;
           }
           return (br||!last?Promise.resolve(false):vsIs(K,last.id,pk,txt))
             .then(function(same){
-              return same?null:vsAdd(K,[{e:e,pk:pk}],{sort:true});});
+              if(same) return null;
+              kept=e.id;
+              return vsAdd(K,[{e:e,pk:pk}],{sort:true});});
         });
       }).then(function(){
-        if(pres&&pres.name===name) hfLoad(name);});
+        if(pres&&pres.name===name) hfLoad(name);
+        return kept;});
+  }
+  /* The version `id` is a file's own copy, kept by histKeepCopy; `h` is
+     the versions the file carries, taken in since (hfAdopt). It comes from
+     the version the file was at, or the nearest before that which is kept
+     here, so what the file and the presentation here share is known
+     (mgBaseId). */
+  function histComesFrom(name,id,h){
+    var by={},at=h&&h.head;
+    ((h&&Array.isArray(h.versions)&&h.versions)||[]).forEach(function(v){
+      if(v&&v.e&&typeof v.e.id==='string') by[v.e.id]=v.e;});
+    if(!id||typeof at!=='string') return Promise.resolve(false);
+    return histRun(function(){
+      return vsEdit(vsKey(name),function(cur){
+        var e=null,have={},seen={};
+        cur.ix.forEach(function(x){
+          if(x.id===id) e=x; else have[x.id]=1;});
+        while(at&&have[at]!==1&&!seen[at]){
+          seen[at]=1;at=by[at]&&typeof by[at].p==='string'?by[at].p:'';}
+        if(!e||have[at]!==1||e.p===at) return false;
+        e.p=at;
+        return true;
+      });
+    }).then(function(did){if(did) hfLoad(name);return did;});
   }
   /* A deleted presentation's history goes with it. Kept under its name,
      it would become the history of the next presentation given that name
@@ -6039,7 +6078,7 @@
         var mg=(Array.isArray(e.mg)?e.mg:[]).filter(function(m){
           return m&&/^v[0-9a-z]{1,24}$/.test(String(m.v||''))
             &&/^[A-Za-z0-9_-]{1,40}$/.test(String(m.s||''));
-        }).slice(0,20).map(function(m){
+        }).slice(0,1000).map(function(m){
           return {v:String(m.v),s:String(m.s)};});
         if(mg.length) ent.mg=mg;
         ent.len=txt.length;ent.n=o.slides.length;

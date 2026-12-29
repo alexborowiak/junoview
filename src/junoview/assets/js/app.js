@@ -4563,7 +4563,7 @@
      keys, so File > Live share shows it too); its setup link, for your
      other computer or a co-host; a warning when it is older than this
      Junoview, with what to press; and how full its disk is. */
-  var SV_LIVE_API=2;   /* live.py LIVE_API that this editor expects */
+  var SV_LIVE_API=3;   /* live.py LIVE_API that this editor expects */
   function svNames(){
     var n=svGet('names');
     return (n&&typeof n==='object'&&!Array.isArray(n))?n:{};
@@ -4606,9 +4606,11 @@
     if((R.api||0)<SV_LIVE_API)
       box.appendChild(svEl('p','sv-err','This server is out of date, so '
         +((R.api||0)<1?'Follow along, private questions, quick saving and '
-          +'Present links do':'Present links (presenting to the followers from '
-            +'another computer) do')+' not work on '
-        +'it. On Railway, press Update in the service’s settings, or '
+          +'Present links do not work on it'
+          :R.api<2?'Present links (presenting to the followers from '
+            +'another computer) do not work on it'
+          :'followers do not see the sliders on a slide move')
+        +'. On Railway, press Update in the service’s settings, or '
         +'Redeploy.'));
     else if(R.api>SV_LIVE_API)
       box.appendChild(svEl('p','sv-note','This server is newer than Junoview. '
@@ -4826,10 +4828,6 @@
      the server prints, pasted into Connect an online server. */
   var SV_IMAGE='ghcr.io/alexborowiak/junoview-live:latest';
   var SV_RAILWAY='';
-  /* The image is not public until it has been built, so the steps cannot
-     be followed yet. The parts that do not work yet are marked with this
-     text. Set '' once the image pulls signed out. */
-  var SV_SOON='Coming soon';
   var svGuide=false,svFromGuide=false,svKeyMade='';
   /* a host key made here (crypto.getRandomValues works on plain http,
      unlike crypto.subtle), kept for the page's life so the steps and the
@@ -4848,7 +4846,6 @@
   function svGuideDraw(B){
     var g=svEl('div','sv-guide');
     g.appendChild(svEl('h4','sv-h','Get a permanent server'));
-    if(SV_SOON) g.appendChild(svEl('p','sv-line',SV_SOON));
     g.appendChild(svEl('p','sv-note','Your own server on Railway, about $5 a '
       +'month. Links work anywhere, '
       +'and the presentations stay on your server.'));
@@ -4892,9 +4889,10 @@
       li.appendChild(svEl('pre','sv-vars',vars));
       li.appendChild(svEl('span','sv-hint','The host key is a password '
         +'made for you, for this server only.'));
-      step('When the deploy has finished, ',svBtn('Connect an online '
-        +'server',svAddFromGuide,'sv-mini','plus'),' and paste the '
-        +'domain from step 3. The host key is filled in.');
+      /* (Railway holds what is changed in a service until Deploy) */
+      step('Press Deploy. When the deploy has finished, ',
+        svBtn('Connect an online server',svAddFromGuide,'sv-mini','plus'),
+        ' and paste the domain from step 3. The host key is filled in.');
     }
     g.appendChild(ol);
     var more=svEl('details','sv-more');
@@ -4902,7 +4900,8 @@
     [['Updates: ','when a new version is out, Railway shows Update in '
       +'the service’s settings.'],
      ['Cost: ','the Hobby plan is $5 a month, including $5 of use, which a '
-      +'small server usually stays within. Delete the project to stop paying.'],
+      +'small server usually stays within. To stop paying, press Cancel Plan '
+      +'on Railway’s Billing page.'],
      ['Your own address: ','on Railway, Settings → Networking → '
       +'Custom Domain. Then change JUNOVIEW_PUBLIC_URL to it, and connect '
       +'the server here again with the new address.'],
@@ -4964,7 +4963,6 @@
       row.appendChild(svBtn(svGuide?'Hide the steps'
         :'Get a permanent server',function(){
         svGuide=!svGuide;svRender();},'','server'));
-      if(SV_SOON&&!svGuide) row.appendChild(svEl('span','sv-dim',SV_SOON));
       B.appendChild(row);
       if(svGuide) svGuideDraw(B);
       return;
@@ -5734,6 +5732,8 @@
   /* ================= URL routing: a unique hash per view ================
      #/doc/<stem>  a document tab   #/pres/<name>[/s<n>]  a presentation slide.
      #/guide/<id>  starts an interactive guide (GUIDE_MENU's ids).
+     #/open/<address>  opens a file somebody has put online, after asking
+     (the editor's 60h-share-a-link.js).
      Bookmarkable + survives reload + back/forward, in every mode (hash only,
      so no server routing needed). The deck registers deckState/deckOpen. */
   var initialHash=location.hash, routeReady=false, pendingRoute=null,
@@ -5829,6 +5829,15 @@
         docToast('No guide is called \u201c'+String(gid).slice(0,40)
           +'\u201d. Interactive guides on Home lists them all');
       });
+      return;
+    }
+    /* A link to a file online: the editor reads the file, asks, and opens
+       it. Used once, as a guide's address is. The address is taken as it
+       was written: split at its slashes it could not be put together. */
+    if(parts[0]==='open'&&parts[1]){
+      var to=String(hash).replace(/^#\/?open\//,'');
+      lastView=null;
+      jvDeck.then(function(){if(APP.deckOpenLink) APP.deckOpenLink(to);});
       return;
     }
     /* The editor shows decks and Home's presentation list. A route to one
@@ -6052,7 +6061,7 @@
       routeReady=true;
       var parts=routeParse(initialHash);
       if(parts.length&&(parts[0]==='doc'||parts[0]==='pres'||parts[0]==='home'
-         ||parts[0]==='guide'))
+         ||parts[0]==='guide'||parts[0]==='open'))
         pendingRoute=initialHash;
       if(parts[0]==='servers') pendingRoute=initialHash;
       if(parts[0]==='references') pendingRoute=initialHash;
@@ -11143,6 +11152,7 @@
     if(!helpDlg) return;
     helpDlg.hidden=false;
     helpNavBoot();
+    helpReportSync();
     var h=typeof id==='string'&&id?document.getElementById(id):null;
     /* opened from the slide editor, at its part: the page starts with
        notebooks, and the editor's part is ten screens down */
@@ -11155,6 +11165,21 @@
     if(toc&&at>=0) toc.value=String(at);
   }
   APP.showHelp=showHelp;
+  /* ---- Help's Report a problem ----
+     The form it opens on GitHub has the version and the browser written in,
+     the two things every report needs. Nothing about a file goes with
+     them. */
+  function helpReportBody(ver,mode,browser){
+    return 'What happened?\n\n\nWhat were you doing just before?\n\n\n'
+      +'A picture helps: paste it here.\n\n\n'
+      +'Junoview '+(ver||'(version not known)')+', '
+      +(mode==='app'?'the app on my computer':'the website')+'\n'+browser;
+  }
+  function helpReportSync(){
+    var a=$('#help-report'),v=$('.welcome-ver');
+    if(a) a.href=a.href.split('?')[0]+'?body='+encodeURIComponent(
+      helpReportBody(v?v.textContent.trim():'',APP.mode,navigator.userAgent));
+  }
   /* ---- Help's Go to and Find ----
      Help is one long page. Go to lists its parts (its headings); Find
      marks every paragraph and row with all the words typed, goes to the
@@ -18606,6 +18631,16 @@
     return /\.junoview(\.html)?$/i
       .test(String(p||'').split('?')[0].split('#')[0]);
   }
+  /* a .zip of Junoview files, as Home's Download everything makes one */
+  function isZipPath(p){
+    return /\.zip$/i.test(String(p||'').split('?')[0].split('#')[0]);
+  }
+  function openZipSafe(f){
+    jvDeck.then(function(){
+      if(APP.deckOpenZip) APP.deckOpenZip(f);
+      else jvTell('The editor is still loading. Try again.');
+    });
+  }
   /* a .pptx presentation, which imports (as a copy) rather than opens */
   function isPptxPath(p){
     return /\.(pptx|potx|ppsx|pptm)$/i
@@ -18653,7 +18688,9 @@
   function importDeckTextSafe(txt,label){
     jvDeck.then(function(){   /* the importer is the editor (jvDeck) */
       try{
-        if(window.SemDeckImport) window.SemDeckImport(txt,false);
+        if(window.SemDeckImportAsk)
+          Promise.resolve(window.SemDeckImportAsk(txt,label))
+            .catch(function(e){jvTell(APP.openFailSays(label||'',e));});
         else jvTell('The editor is still loading. Try again.');
       }catch(e){
         jvTell(APP.openFailSays(label||'',e));
@@ -19480,6 +19517,7 @@
       +m[1]+'/'+m[2]+'/'+m[3];
     return u;
   }
+  APP.rawUrl=normNbUrl;   /* the editor's links to a file online */
   function webReady(){return !!window.semPy;}
   /* Python starts late in the web build (web-runtime.js): at the first
      sign a notebook is coming -- the Open dialog, a file dragged over
@@ -19546,6 +19584,8 @@
         hideDlg();
       } else if(isPdfPath(f.name)){
         pdfs.push(f);hideDlg();
+      } else if(isZipPath(f.name)){
+        openZipSafe(f);hideDlg();
       } else if(SRC_RE.test(f.name)){
         webOpenLocal(f,hs&&hs[i],'pick');
       } else if(SAVE_RE.test(f.name)){
@@ -22836,6 +22876,9 @@
     /* Windows' Copy as path puts quotes round it */
     v=String(v||'').trim().replace(/^"(.*)"$/,'$1').trim();
     if(!v) return null;
+    /* a link of Share a link, pasted instead of followed */
+    if(/^https?:\/\/[^#]*#\/open\/./i.test(v)){
+      applyHash(v.slice(v.indexOf('#')));return null;}
     if(repoParse(v)){hideDlg();openRepo(v);return null;}
     if(APP.mode==='web'){
       if(isUrl(v)&&isPdfPath(v)) return openPath(v);
@@ -23723,6 +23766,7 @@
   function renderWelcomeAll(){
     var host=$('#welcome-all'),more=$('#welcome-all-more');
     if(!host) return;
+    homeSaveAllSync();
     var kept=null;
     if(homeListsWait('#wj-none-all','No files yet',
       !APP.deckRecentNames||!APP.deckFolders,renderWelcomeAll)){
@@ -23803,6 +23847,24 @@
       more.textContent=homeAllMore?'Show the newest '+N
         :'Show all '+items.length+' files';
     }
+  }
+  /* ---- Save everything ----
+     Beside New and Open while files are kept only in this browser. What
+     the button says, and whether it is here, is the editor's to know
+     (60f-save-everything.js); until the editor has loaded and read the
+     files, it is not here. */
+  function homeSaveAllSync(){
+    var b=$('#welcome-saveall'),t=$('#welcome-saveall-t'),s=null;
+    if(!b||!t) return;
+    try{s=APP.deckOnlyHere?APP.deckOnlyHere():null;}catch(e){}
+    b.hidden=!s;
+    if(!s) return;
+    if(t.textContent!==s.words) t.textContent=s.words;
+    b.title=s.tip;b.disabled=!!s.busy;
+    if(b.__jvW) return;
+    b.__jvW=1;
+    b.addEventListener('click',function(){
+      if(APP.deckSaveAll) APP.deckSaveAll();});
   }
   var HOME_SORT_KEY='junoview:home-sort';
   function homeAllToolsWire(){
@@ -24943,7 +25005,9 @@
           &&!localStorage.getItem('junoview:home-side');
       }catch(e){return false;}
     }
-    if(!firstVisit()) return;
+    /* (somebody who follows a link to a file came for the file: the
+       introduction waits for a visit to Home) */
+    if(!firstVisit()||/^#\/?open\//.test(initialHash)) return;
     /* the first visit's own play: once the page has settled, with the tab
        in front (a tab opened behind would play to nobody), from the top */
     function due(){
@@ -25327,6 +25391,9 @@
       /* and a PDF's pages are chosen from */
       var pdfs=files.filter(function(f){return isPdfPath(f.name);});
       if(pdfs.length) importPdfSafe(pdfs);
+      /* and a .zip of files opens all of them */
+      files.filter(function(f){return isZipPath(f.name);})
+        .forEach(openZipSafe);
       /* a dropped saved presentation imports, in either mode */
       /* A dropped deck stays its file's. Where the browser hands a drop
          over as a file handle (Chromium), the deck is opened through File >
@@ -25413,7 +25480,7 @@
          says it cannot be opened, rather than nothing at all */
       var odd=files.filter(function(f){
         return !isPptxPath(f.name)&&!isDeckPath(f.name)
-          &&!isDocxPath(f.name)&&!isPdfPath(f.name)
+          &&!isDocxPath(f.name)&&!isPdfPath(f.name)&&!isZipPath(f.name)
           &&!SRC_RE.test(f.name);});
       odd.filter(function(f){return SAVE_RE.test(f.name);})
         .forEach(function(f){

@@ -159,9 +159,11 @@ CLEAR = """(id) => {const t=document.getElementById(id),
 def test_a_message_stands_over_the_bar_under_the_slide(browser, site):
     ctx, pg, errors = _editor(browser, site)
     _new_talk(pg)
-    # the editor's own message (where the file is kept, said as it is made)
+    # the editor's own message (where the file is kept, said as it is made:
+    # the answer offered is a folder, and here none can be chosen)
     got = pg.evaluate(CLEAR, "deck-toast")
-    assert got and got["says"] == "Kept in this browser, not in a file", got
+    assert got and got["says"] == (
+        "No folder chosen, so this file is kept in this browser"), got
     assert got["gap"] >= 4, got
     # + Add puts a file in a project, so a file of none has no such button
     assert pg.evaluate("document.getElementById('sht-add').hidden")

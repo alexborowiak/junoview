@@ -319,6 +319,31 @@ with no Python and without running anybody's code. A PDF shows one moment of it
 (**Use this moment as the picture** picks which) or a page for each click. A
 `.pptx` gets a GIF, and **Save as GIF** gives you one for anywhere else.
 
+### Sliders on the slide
+
+Tick a setting under **Sliders on the slide**, in a drawing's pane, and the
+slide has a slider for it under the drawing. Drag it while presenting and the
+drawing changes in front of everyone. It does in the presenter's window too,
+on a drawing that has been enlarged, and for people who follow along through a
+live share.
+
+A code box that runs can have them as well. Select it, press **Code > Sliders**
+and tick the values: a number is a slider from one value to another, words are
+a menu of the choices you type, and `True` or `False` is a tick. Move one and
+the code runs again with that value, then the code further down the slide that
+uses it.
+
+- While presenting, the file stays as it is: when the show ends, the drawing
+  and the code are as you made them. In the editor a slider changes the value
+  in the code, and Undo takes it back.
+- A line whose comment says what the value may be, `# 0.5 to 6 step 0.5,
+  frequency`, has its range and its name from there.
+- JavaScript follows the slider as it moves. Python and R do when the code is
+  quick, and otherwise run when you let go. Their first run takes a few
+  seconds, so a show starts them before the slide with the sliders comes up.
+- In a print, a PDF, a `.pptx` and an exported web page the drawing and the
+  code are as you made them, with no sliders.
+
 ### Moves
 
 **Animation > Moves** makes what you select bounce, swing, roll, fall or fly
@@ -635,6 +660,11 @@ through builds and slides. On a slide containing notebook material, the down
 arrow opens the vertical code trail: one producing cell per screen in execution
 order. Up returns toward the slide, and left or right continues the talk.
 
+**In a window**, on the Present tab and in the menu beside Present, plays the
+talk in the Junoview window and leaves the rest of the screen alone. A video
+call stays in view, and the Junoview window is the one to share in it. `F`
+during the show goes to full screen and back.
+
 Speaker notes support markdown, links and figure references. A link such as
 `[method](#7)` jumps to slide 7 in presenter view, while `{fig:id}` prints the
 current number of the referenced figure. The larger notes editor shows the
@@ -708,6 +738,21 @@ The Save menu shows where the current presentation lives:
   chosen file for later saves where browser file access permits it.
 - **This project** in the desktop app stores the deck in
   `junoview_project.json` beside the open-tab session.
+
+A new file goes to a folder on your computer, which you pick once. This
+browser is the other choice, and the only one in Firefox and Safari, which
+cannot write to a folder. While anything is kept only in the browser, Home has
+**Save everything to a folder** (**Download everything** in Firefox and Safari,
+one `.zip` that Junoview opens again).
+
+Opening a file of something you already have asks when the two differ. **Merge**
+brings what changed in the file into your copy, slide by slide, and asks where
+both changed the same thing. **Replace your copy** and **Keep both** are there
+too, and the copy you had stays in History.
+
+**File > Share a link** makes a link that opens a presentation you have put
+online, in a public GitHub repository for example. Whoever follows the link
+presents the talk or opens a copy, and Junoview stores nothing.
 
 **Download a copy** always produces a portable `.junoview` file. The format is
 plain JSON and stores embedded copies of placed notebook content. A sidecar

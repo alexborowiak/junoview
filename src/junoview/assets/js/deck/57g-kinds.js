@@ -105,7 +105,7 @@
     /* ...and From, which Object info's pop-up says as well; and Bring to
        front and Send to back on the row, which are in Arrange's menu */
     '.rbn-sources[data-tab="object"]','#fmt-front','#fmt-back',
-    '#cb-walk','.rbn-cwfx',
+    '#cb-walk','.rbn-cwfx','#cb-sliders',
     '.rbn-cb-cells','.rbn-cb-style','.rbn-cb-vars','.rbn-cb-files','.rbn-cb-opts',
     /* the Font group is Word's: no box styles, no box fill, no shadow */
     '#fmt-stylesave','#fmt-styleallwrap','#fmt-fillcolwrap','#fmt-bgquick',
@@ -254,6 +254,7 @@
       ['#tx-link',{tip:'Link to a web page (Ctrl+K)'}],
       ['#mi-tocol',{tip:'Put this board\u2019s figures on one page'}],
       ['#pr-start',{tip:'Show the board full screen (F5)'}],
+      ['#pr-window',{tip:'Show the board without filling the screen'}],
       ['#pr-presenter',{tip:'See your notes and a clock'}]]};
   /* ---- A board's and a logbook's words, for the tips not listed above ----
      A board is one plane: whatever a shared control says of this slide,
@@ -380,6 +381,7 @@
     say('mi-review',presKind(pres)==='logbook'
       ?'Copy or save the logbook as Markdown, with what Proofread finds'
       :'Save the file’s words as Markdown','title');
+    say('mi-weblink','Make a link that opens this '+w,'title');
     say('mi-live','Share this '+w+' through a live server: everyone with the link '
       +'sees each edit. '
       +'A prototype','title');
@@ -509,9 +511,10 @@
     return k||(typeof tplKindOf==='function'?tplKindOf(pres):'deck');
   }
   /* Where the file is kept, as choices under the question. The one marked
-     to begin with asks nothing more of someone who only wants to start:
-     beside the notebooks where there are notebooks, else this browser,
-     which says it is for now. Returns what reads the choice made. */
+     to begin with is on the computer wherever that can be done: beside the
+     notebooks where there are notebooks, else a folder, which Create then
+     asks for. This browser, which says it is for now, is marked only where
+     no folder can be picked. Returns what reads the choice made. */
   function nfWhere(host){
     var opts=saveWhereOpts(),lab=document.createElement('div');
     lab.className='ask-lab nf-where-lab';lab.textContent='Keep in';
@@ -519,7 +522,7 @@
     var g=document.createElement('div');g.className='nf-where';
     g.setAttribute('role','radiogroup');
     g.setAttribute('aria-label','Where this file is kept');
-    var first=opts[0][0]==='project'?'project':'browser';
+    var first=opts[0][0];
     opts.forEach(function(o){
       var l=document.createElement('label');
       l.className='nf-opt'+(o[0]==='browser'?' sa-warn':'');

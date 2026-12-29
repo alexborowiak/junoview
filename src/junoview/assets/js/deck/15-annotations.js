@@ -84,13 +84,14 @@
       inner.className='jv-spot-inner';
       inner.style.left=r.left+'px';inner.style.top=r.top+'px';
       inner.style.width=r.width+'px';inner.style.height=r.height+'px';
-      inner.appendChild(spotClone(it));
+      var clone=spotClone(it);
+      inner.appendChild(clone);
       wrap.appendChild(inner);
       var tw=r.width*k;
       var cx=(x0+tw/2)-(r.left+r.width/2);
       var cy=innerHeight/2-(r.top+r.height/2);
       x0+=tw+gap;
-      inners.push({el:inner,cx:cx,cy:cy});
+      inners.push({el:inner,cx:cx,cy:cy,of:it,clone:clone});
     });
     var x=document.createElement('button');
     x.className='dbtn jv-spot-x';
@@ -99,6 +100,9 @@
     wrap.appendChild(x);
     wrap.addEventListener('click',function(e){e.stopPropagation();closeSpot();});
     document.body.appendChild(wrap);
+    /* a drawing goes on moving, and its sliders work */
+    inners.forEach(function(q){
+      flmTwin(q.of,q.clone);sldTwin(q.of,q.clone);});
     document.body.classList.add('jv-spot');
     spotEl=wrap;
     requestAnimationFrame(function(){
@@ -154,6 +158,7 @@
       e.stopPropagation();closeSpot();});
     document.body.appendChild(wrap);
     if(typeof flmTwin==='function') flmTwin(item,clone);
+    if(typeof sldTwin==='function') sldTwin(item,clone);
     document.body.classList.add('jv-spot');
     spotEl=wrap;
     /* now FLIP it to the middle, as big as it can be without distorting */
@@ -4191,6 +4196,7 @@
   }
   function saveMyColourThemes(list){
     lsSet(THEMEKEY+SCOPE,JSON.stringify(list));
+    if(typeof xtraOwe==='function') xtraOwe();
   }
   function allColourThemes(){
     return COLOUR_THEMES.concat(myColourThemes());
@@ -4315,6 +4321,7 @@
   }
   function saveMyStyleSets(list){
     lsSet(SETKEY+SCOPE,JSON.stringify(list));
+    if(typeof xtraOwe==='function') xtraOwe();
   }
   function allStyleSets(){
     return STYLE_SETS.concat(myStyleSets());

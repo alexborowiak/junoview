@@ -327,7 +327,9 @@ Things that are load-bearing and easy to break by accident:
     that is what is kept and played. So is an animated drawing (48h to 48p):
     its code answers with what it drew, as numbers and words (`flmSound`),
     and those are all the show, the presenter's window and an exported page
-    are given.
+    are given. In the show a drawing or a code box runs again when someone
+    moves a slider it has on the slide (48t), in the same frame, and what
+    comes back is held for that show and never kept.
   - TeX: MathJax with `ui/safe` (html/mathjax.html), which sets no
     `javascript:` link and no class, id or style of the page's own.
 - **The local server is not a web server.** It binds to localhost and guards

@@ -13,25 +13,45 @@
        label = "Passed"       # words, under the number      a box to type in
 
      The control writes the value into the line and nothing else, so the
-     code is still all there is, and says what it says to whoever reads it.
-
-     PURE. [{name, kind, value, label, lo, hi, step, opts, at, end}], where
+     code is still all there is, and says what it says to whoever reads it. */
+  var KNOB_NUM='-?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?';
+  /* how each language gives a name a value, and begins a comment */
+  var KNOB_LANG={python:['^([A-Za-z_]\\w*)(\\s*=\\s*)','#'],
+    r:['^([A-Za-z.][\\w.]*)(\\s*(?:<-|=)\\s*)','#'],
+    javascript:['^(?:(?:const|let|var)\\s+)?([A-Za-z_$][\\w$]*)(\\s*=\\s*)',
+      '//']};
+  /* PURE. The lines that give a name one plain value: [{name, raw, says,
+     at, end, cut, to}]. `raw` is the value as it is written, from `at` to
+     `end`, `says` the comment after it, which begins at `cut`, and `to` the
+     line's end. */
+  function knobLines(src,lang){
+    var L=KNOB_LANG[lang]||KNOB_LANG.javascript,out=[],from=0,
+      line=new RegExp(L[0]+'("(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'|'
+        +'[Tt]rue|[Ff]alse|TRUE|FALSE|'+KNOB_NUM+')(\\s*;?\\s*)(?:'+L[1]
+        +'\\s*(.*))?$');
+    String(src||'').split('\n').forEach(function(l){
+      var m=line.exec(l),k;
+      if(m){
+        k={name:m[1],raw:m[3],says:(m[5]||'').replace(/\s+$/,''),
+          at:from+l.indexOf(m[3],l.indexOf(m[2],m[1].length)+m[2].length),
+          to:from+l.length};
+        k.end=k.at+m[3].length;
+        k.cut=m[5]==null?k.end+m[4].replace(/\s+$/,'').length
+          :k.end+m[4].length;
+        out.push(k);
+      }
+      from+=l.length+1;
+    });
+    return out;
+  }
+  /* PURE. [{name, kind, value, label, lo, hi, step, opts, at, end}], where
      `at` and `end` are the value's place in the text. */
   function knobsOf(src,lang){
-    var py=lang==='python',out=[],at=0;
-    var NUM='-?(?:\\d+\\.?\\d*|\\.\\d+)(?:[eE][-+]?\\d+)?';
-    var line=new RegExp((py?'^([A-Za-z_]\\w*)(\\s*=\\s*)'
-        :'^(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)(\\s*=\\s*)')
-      +'("(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\'|'
-      +'[Tt]rue|[Ff]alse|'+NUM+')'
-      +(py?'\\s*#\\s*(.*)$':'\\s*;?\\s*\\/\\/\\s*(.*)$'));
-    String(src||'').split('\n').forEach(function(l){
-      var from=at,m=line.exec(l);
-      at+=l.length+1;
-      if(!m) return;
-      var says=m[4].replace(/\s+$/,''),c=says.indexOf(','),
+    var out=[];
+    knobLines(src,lang).forEach(function(l){
+      var says=l.says,c=says.indexOf(','),
         may=(c<0?says:says.slice(0,c)).trim(),
-        what=c<0?'':says.slice(c+1).trim(),v=m[3],k={name:m[1]},r;
+        what=c<0?'':says.slice(c+1).trim(),v=l.raw,k={name:l.name},r;
       if(/^["']/.test(v)){
         v=knobText(v);
         if(/^colou?r$/i.test(may)) k.kind='color';
@@ -46,20 +66,61 @@
         if(!/^on or off$/i.test(may)) return;
         k.kind='tick';v=/^t/i.test(v);
       } else {
-        r=new RegExp('^('+NUM+')\\s+to\\s+('+NUM+')(?:\\s+step\\s+('+NUM
-          +'))?$').exec(may);
+        r=new RegExp('^('+KNOB_NUM+')\\s+to\\s+('+KNOB_NUM+')(?:\\s+step\\s+('
+          +KNOB_NUM+'))?$').exec(may);
         if(!r||!(+r[2]>+r[1])) return;
         v=+v;
         k.kind='number';k.lo=Math.min(+r[1],v);k.hi=Math.max(+r[2],v);
-        k.step=+r[3]>0?+r[3]:knobStep(+r[1],+r[2],[r[1],r[2],m[3]]);
+        k.step=+r[3]>0?+r[3]:knobStep(+r[1],+r[2],[r[1],r[2],l.raw]);
       }
       k.value=v;
-      k.label=(what||m[1]).replace(/^./,function(x){return x.toUpperCase();});
-      k.at=from+l.indexOf(m[3],m[0].indexOf(m[2])+m[2].length);
-      k.end=k.at+m[3].length;
+      k.label=knobUp(what||knobWord(l.name));
+      k.at=l.at;k.end=l.end;
       out.push(k);
     });
     return out;
+  }
+  /* PURE. Every plain value in some code that a slider, a tick or a few
+     words to pick from could change: what knobsOf says of one whose comment
+     says what it may be, and a guess (`guess`) for any other, whose comment,
+     if it has one, is what it is called. `raw` is the value as written. */
+  function knobsMay(src,lang){
+    var said={},seen={},out=[];
+    knobsOf(src,lang).forEach(function(k){said[k.name]=said[k.name]||k;});
+    knobLines(src,lang).forEach(function(l){
+      if(seen[l.name]) return;
+      seen[l.name]=1;
+      var k=said[l.name],whole;
+      /* (no words yet: what the code itself fills in) */
+      if(!k&&/^(""|'')$/.test(l.raw)) return;
+      if(!k){
+        k={name:l.name,guess:true,label:knobUp(l.says||knobWord(l.name)),
+          at:l.at,end:l.end};
+        if(/^["']/.test(l.raw)){
+          k.kind='choice';k.value=knobText(l.raw);k.opts=[k.value];
+        } else if(/^[TtFf]/.test(l.raw)){
+          k.kind='tick';k.value=/^t/i.test(l.raw);
+        } else {
+          whole=/^-?\d+$/.test(l.raw);
+          k.kind='number';k.value=+l.raw;
+          k.lo=knobGuess(k.value,whole)[0];k.hi=knobGuess(k.value,whole)[1];
+          k.step=knobStep(k.lo,k.hi,[String(k.lo),String(k.hi),l.raw]);
+        }
+      }
+      k.raw=l.raw;
+      if(k.kind!=='words'&&k.kind!=='color') out.push(k);
+    });
+    return out;
+  }
+  /* PURE. From where to where a number might go, when nothing says: about
+     twice as far as it is, to something round. A whole one is 1 at least,
+     so that a count is never none. */
+  function knobGuess(v,whole){
+    var m=Math.abs(v)*2||(whole?10:1),p=Math.pow(10,
+      Math.floor(Math.log10(m)+1e-9)),f=m/p,
+      hi=+(p*(f<=1?1:f<=2?2:f<=5?5:10)).toPrecision(1);
+    if(whole) hi=Math.max(hi,10);
+    return v<0?[-hi,hi]:[whole&&v>0?1:0,hi];
   }
   /* PURE. How far a drag of one goes at a time: 1 between whole numbers,
      else something round that makes about a hundred of it */
@@ -69,6 +130,19 @@
       f=(hi-lo)/60/p;
     return +(p*(f<1.5?1:f<3.5?2:5)).toPrecision(2);
   }
+  /* PURE. A number as it is shown beside its slider: to as many places as
+     the slider goes by, so that nothing beside it moves as it changes */
+  function knobShown(v,step){
+    function dp(x){
+      var m=/^-?\d*\.?(\d*)(?:e([-+]\d+))?$/.exec(String(x));
+      return m?Math.max(0,m[1].length-(+m[2]||0)):0;}
+    return (+v).toFixed(Math.min(12,Math.max(dp(+step),dp(+v))))
+      .replace('-','\u2212');
+  }
+  /* a name in the code as words, where nothing says what to call it */
+  function knobWord(n){return n.replace(/[_.]+/g,' ').trim()||n;}
+  function knobUp(t){
+    return t.replace(/^./,function(c){return c.toUpperCase();});}
   /* what is between a string's quotes, and a string of it */
   function knobText(q){
     return q.slice(1,-1).replace(/\\(.)/g,function(_,c){
@@ -76,18 +150,23 @@
   function knobQuote(t,q){
     return q+String(t).replace(/\\/g,'\\\\').replace(/\n/g,'\\n')
       .split(q).join('\\'+q)+q;}
-  /* PURE. The code with one of them given another value. The comment keeps
-     its column while there is room. */
+  /* PURE. The code with one of them given another value */
   function knobSet(src,lang,name,v){
     var k=knobsOf(src,lang).filter(function(x){return x.name===name;})[0];
-    if(!k) return src;
+    return k?knobWrite(src,lang,k,v):src;
+  }
+  /* PURE. The code with the value of `k`, one of its own, now `v`. The
+     comment keeps its column while there is room, and in Python a number
+     written with a point keeps one: it is another kind of number. */
+  function knobWrite(src,lang,k,v){
     var was=src.slice(k.at,k.end),now;
-    if(k.kind==='tick')
-      now=lang==='python'?(v?'True':'False'):(v?'true':'false');
+    if(k.kind==='tick') now=lang==='python'?(v?'True':'False')
+      :lang==='r'?(v?'TRUE':'FALSE'):(v?'true':'false');
     else if(k.kind==='number'){
       v=Math.max(k.lo,Math.min(k.hi,+v));
       if(!isFinite(v)) return src;
       now=String(+v.toFixed(Math.max(0,Math.ceil(-Math.log10(k.step)-1e-9)+1)));
+      if(lang==='python'&&/\./.test(was)&&/^-?\d+$/.test(now)) now+='.0';
     } else now=knobQuote(v,was.charAt(0));
     var rest=src.slice(k.end),gap=/^(;?)( +)(?=\/\/|#)/.exec(rest),
       more=now.length-was.length;
@@ -172,7 +251,7 @@
     } else {
       el=put('select',{id:id,className:'kn-sel'});
       (k.kind==='color'?KNOB_INKS:k.opts.map(function(o){
-        return [o,o.replace(/^./,function(x){return x.toUpperCase();})];}))
+        return [o,knobUp(o)];}))
         .forEach(function(o){
           var x=document.createElement('option');
           x.value=o[0];x.textContent=o[1];el.appendChild(x);});

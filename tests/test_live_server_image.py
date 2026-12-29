@@ -92,8 +92,13 @@ def test_the_servers_page_offers_a_permanent_server():
     assert "svGuideKey()" in guide and "Raw Editor" in guide
     assert "JUNOVIEW_LIVE_HOST_KEY='+key" in guide
     assert "Generate Domain" in guide and "Volume" in guide
+    # Railway holds the variables until Deploy is pressed: without it the
+    # server has a key of its own, and the one filled in is refused
+    assert guide.index("Raw Editor") < guide.index("'Press Deploy. ")
+    # the plan is what costs, whatever is running on it
+    assert "To stop paying, press Cancel Plan" in guide
     # and it ends at the door that already connects one, the key filled
-    assert "'server',svAddFromGuide" in guide
+    assert "server',svAddFromGuide" in guide
     fill = lift_fn(APP_JS, "svAddFromGuide")
     assert "svGuideKey()" in fill and "!SV_RAILWAY" in fill
     # no pointer to a file in a repository nobody else can read
@@ -144,6 +149,9 @@ def test_get_a_permanent_server_in_a_browser(tmp_path):
         assert "Raw Editor" in text and "JUNOVIEW_LIVE_HOST_KEY=" in text
         key = text.split("JUNOVIEW_LIVE_HOST_KEY=")[1][:24]
         assert re.fullmatch(r"[A-Za-z0-9]{24}", key)
+        assert "Press Deploy" in text
+        # the steps can be followed, and nothing says otherwise
+        assert "Coming soon" not in pg.text_content("#sv-online")
         folder = os.environ.get("JUNOVIEW_LIVE_SHOTS")
         if folder:
             pg.evaluate("document.querySelector('.sv-guide').scrollIntoView()")

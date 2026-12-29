@@ -1165,6 +1165,7 @@ def test_copies_off_is_one_guard_every_copy_asks():
         "var LIVE=null,pres={name:'talk'},STORE={},toasts=[];\n"
         "function liveStore(k){return STORE[k]||null;}\n"
         "function toast(m){toasts.push(m);}\n"
+        + lift_fn(LIVE_JS, "liveCopiesOff") + "\n"
         + lift_fn(LIVE_JS, "liveNoCopy") + "\nvar out=[];\n"
         "LIVE={name:'talk',copies:false,role:'edit'};out.push(liveNoCopy());\n"
         "LIVE.role='admin';out.push(liveNoCopy());\n"

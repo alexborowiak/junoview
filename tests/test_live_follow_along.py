@@ -121,6 +121,63 @@ def test_where_the_presenter_is_goes_to_the_followers_alone(srv):
     store.unlisten(room, qe)
 
 
+def test_followers_are_sent_the_sliders_and_what_code_printed(srv):
+    url, store = srv
+    room, owner, invs = _room(url, store)
+    f = _follower(url, room, invs[0]["id"])
+    q = store.listen(room, f, "")
+    out = {"ok": True, "t": "42\n"}
+
+    def lead(tok=owner, **k):
+        st, j, _ = call(f"{url}/rooms/{room}/lead", "POST", {
+            "s": "a", "n": 0, "mode": "show", "name": "Alex", **k}, tok=tok)
+        assert st == 200, j
+        return [(k, d) for k, d in _events(q) if k != "reveal"]
+
+    got = lead(kn={"1": {"freq": 3, "loud": False, "kind": "x" * 900},
+                   "2": "no"}, ran={"1": out, "2": "no"})
+    # what was printed goes first, so the slide has it with its values
+    assert [k for k, _ in got] == ["ran", "lead"]
+    assert got[0][1] == {"ran": {"1": out}}
+    assert got[1][1]["kn"] == {
+        "1": {"freq": 3, "loud": False, "kind": "x" * 300}}
+    assert "ran" not in got[1][1]
+    # it goes once, and somebody who opens the link later gets it too
+    assert [k for k, _ in lead(kn={"1": {}})] == ["lead"]
+    late = call(f"{url}/rooms/{room}/lead", tok=f)[1]
+    assert late["ran"] == {"1": out} and late["kn"] == {"1": {}}
+    # nothing is sent while paused, and all of it when sharing is back on
+    call(f"{url}/rooms/{room}/pause", "POST", {"paused": True}, tok=owner)
+    _events(q)
+    assert lead(kn={"1": {"freq": 4}}, ran={"1": {"ok": True, "t": "9"}}) == []
+    call(f"{url}/rooms/{room}/pause", "POST", {"paused": False}, tok=owner)
+    back = dict(_events(q))
+    assert back["ran"] == {"ran": {"1": {"ok": True, "t": "9"}}}
+    assert back["lead"]["kn"] == {"1": {"freq": 4}}
+    # the end of the show is the end of it
+    assert lead(mode="edit", ran={"1": out})[0][1]["kn"] == {}
+    assert "ran" not in call(f"{url}/rooms/{room}/lead", tok=f)[1]
+    store.unlisten(room, q)
+
+
+def test_what_code_printed_is_kept_up_to_a_size(srv, monkeypatch):
+    url, store = srv
+    monkeypatch.setattr(live, "RAN_KEPT", 400)
+    room, owner, invs = _room(url, store)
+    for i in range(4):
+        call(f"{url}/rooms/{room}/lead", "POST", {
+            "s": "a", "mode": "show",
+            "ran": {str(i): {"ok": True, "t": "x" * 100}}}, tok=owner)
+    assert list(store.ran[room]) == ["1", "2", "3"]       # the oldest goes
+    # one that is too big alone is neither kept nor sent
+    f = _follower(url, room, invs[0]["id"])
+    q = store.listen(room, f, "")
+    call(f"{url}/rooms/{room}/lead", "POST", {
+        "s": "a", "mode": "show", "ran": {"9": {"t": "x" * 900}}}, tok=owner)
+    assert "ran" not in dict(_events(q)) and "9" not in store.ran[room]
+    store.unlisten(room, q)
+
+
 def test_followers_are_counted_apart_and_never_on_the_list(srv, monkeypatch):
     url, store = srv
     monkeypatch.setattr(live, "MAX_PEOPLE", 2)

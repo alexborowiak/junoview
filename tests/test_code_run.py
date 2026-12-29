@@ -351,8 +351,9 @@ def test_missing_imports_are_named_only_where_pyodide_can_say():
 
 def test_plots_ride_in_the_media_store_and_every_save():
     src = _part()
-    assert "mediaPut(k,{src:'data:image/png;base64,'+f.png,mime:'image/png'," in src
-    assert "if(img.length) a.out.img=img;" in src
+    assert "var p=pic('data:image/png;base64,'+f.png);" in src
+    assert "mediaPut(k,{src:src,mime:'image/png',name:'plot.png'});" in src
+    assert "if(img.length) o.img=img;" in src
     media = assets.load("js/deck/49-media.js")
     assert "if(a.k==='code'&&a.out&&Array.isArray(a.out.img))" in media
     # the embed, the warm-up and the missing count all go through it
@@ -420,8 +421,9 @@ def test_edit_in_present_is_one_switch_kept_with_the_deck():
     assert "      cbLive:pres.cbLive||0," in deck
     assert ("    var may=mode==='edit'||(mode==='view'&&!printAll&&"
             "!!(pres&&pres.cbLive));") in deck
-    # Escape in the box while presenting is the box's, where it can be
-    assert ("      if(!t||!t.classList||!t.classList.contains('an-code-ta'))"
+    # Escape in the box while presenting is the box's, where it can be, and
+    # a slider's on the slide
+    assert ("      if(!t||!t.closest||!t.closest('.an-code-ta,.an-kn'))"
             " return;") in deck
     css = assets.load("css/deck.css")
     assert ".an-code.an-code-live{pointer-events:auto;cursor:text;}" in css

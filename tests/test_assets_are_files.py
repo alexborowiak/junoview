@@ -108,6 +108,7 @@ def test_the_page_is_what_one_icons_pass_over_the_whole_page_gave(doc):
     from junoview.render.page import (
         SITE_INK,
         _first_layout,
+        _report_link,
         app_data_json,
         home_doors,
         home_trail,
@@ -132,6 +133,7 @@ def test_the_page_is_what_one_icons_pass_over_the_whole_page_gave(doc):
             kofi=KOFI_URL, help_html=assets.help_html(), logo=LOGO_SVG,
             favicon=FAVICON, scheme_boot=scheme_boot_js(),
             build=build_badge() if mode in ("app", "web") else "",
+            report=_report_link() if mode in ("app", "web") else "",
             welcome_more=home_trail() if mode == "web" else "",
             **home_doors(False)))
         assert page == old, mode

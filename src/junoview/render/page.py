@@ -16,7 +16,7 @@ import re
 import string
 
 from .. import assets
-from ..branding import FAVICON, KOFI_URL, LOGO_SVG, icons
+from ..branding import FAVICON, KOFI_URL, LOGO_SVG, REPORT_URL, icons
 from ..build_info import build_badge
 from ..notebook.deck_pack import escape_surrogates, script_safe
 from ..notebook.model import Document
@@ -215,6 +215,17 @@ def join_shells(shells: list[str] | list[bytes]) -> Piece:
     return "".join([text[0]] + ["<div hidden " + t[5:] for t in text[1:]])
 
 
+def _report_link() -> str:
+    """Help's link to a new issue on the project's GitHub. It works as it
+    is; app.js adds the version and the browser (helpReportSync)."""
+    return _with_icons(
+        '<a class="dbtn" id="help-report" target="_blank" rel="noopener"\n'
+        f'        href="{REPORT_URL}"\n'
+        '        title="Opens a form on GitHub, which needs an account'
+        ' there"\n'
+        '        ><i data-ic="flag"></i> Report a problem</a>')
+
+
 def page_pieces(*, mode: str, title: str, shells: Piece, app_data: Piece,
                 asset_base: str | None = None,
                 math: bool | None = None,
@@ -262,6 +273,9 @@ def page_pieces(*, mode: str, title: str, shells: Piece, app_data: Piece,
         # which build this is, on Home; in the app and the web build only,
         # so a rendered notebook's bytes never depend on git
         "build": build_badge() if mode in ("app", "web") else "",
+        # Help's Report a problem, in the same two: a rendered notebook is
+        # its author's page and names nobody else's GitHub
+        "report": _report_link() if mode in ("app", "web") else "",
         # junoview.com's feature trail, on the web build's Home only
         "welcome_more": home_trail() if mode == "web" else "",
         # Home's buttons are icons; the drawings are the social card's

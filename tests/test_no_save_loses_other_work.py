@@ -90,7 +90,12 @@ function loadDraft(n){return DR[n]?JSON.parse(DR[n]):null;}
 function savedByName(){return null;}
 function draftSet(n,j){DR[n]=j;}
 function histKeepCopy(n,d,br){kept.push([n,words(d),br]);
-  return Promise.resolve();}
+  return Promise.resolve('v'+kept.length);}
+function histComesFrom(n,id,h){comes.push([n,id,h]);}
+function mfCan(){return true;}
+function mfGo(n,id){merged.push([n,id]);}
+function toastUndo(m,label,fn){toasts.push(m);said.push(label);go=fn;}
+var comes=[],merged=[],said=[],go=null;
 function hfAdopt(n,h,stay){adopted.push([n,h,!!stay]);}
 function onDisk(w,h){return JSON.stringify({deck:deck('Plan',w),
   hist:h||null});}
@@ -117,6 +122,8 @@ FILE_SCRIPT = """
   f.put(onDisk('theirs','their versions'));
   r.both=[await fileElsewhere('Plan',f,true),kept.slice(),adopted.slice(),
     toasts.slice(),words(loadDraft('Plan'))];
+  /* its message offers the merge, of the version that was kept */
+  go();r.merge=[said.slice(),comes.slice(),merged.slice()];
   /* ...and what this page then writes is not somebody else's */
   f.put(onDisk('mine 2'));await fileNoted('Plan',f,f.text);
   kept=[];toasts=[];
@@ -174,12 +181,22 @@ def test_a_file_as_it_was_left_is_simply_written(one):
 
 def test_work_done_on_both_sides_is_kept_on_both(one):
     assert one["both"] == [
-        True, [["Plan", "theirs", "Changed elsewhere"]],
+        "kept", [["Plan", "theirs", "Changed elsewhere"]],
         [["Plan", "their versions", True]],
         ["\u201cPlan\u201d was changed elsewhere too. "
          "That copy is in History"], "mine 2"]
+    assert one["merge"] == [["Merge"], [["Plan", "v1", "their versions"]],
+                            [["Plan", "v1"]]]
     # a Save of the file on screen writes it, whatever else is true
-    assert one["save"] == [True, [["Plan", "theirs", "Changed elsewhere"]]]
+    assert one["save"] == ["kept", [["Plan", "theirs", "Changed elsewhere"]]]
+
+
+def test_saving_leaves_that_message_up():
+    """Save says "Saved to ..." when it is done, and would take the place of
+    the message that has the Merge button"""
+    js = assets.deck_js()
+    assert "said=x==='kept';" in js
+    assert "if(!silent&&!said) toast('Saved to '" in js
 
 
 def test_an_older_copy_gives_way_to_the_newer_file(one):
@@ -194,7 +211,8 @@ def test_an_older_copy_gives_way_to_the_newer_file(one):
 def test_a_change_to_a_closed_presentation_is_not_given_away(one):
     assert one["before"] is True
     assert one["stale"] is False
-    assert one["closed"] == [True, [["Plan", "theirs", "Changed elsewhere"]]]
+    assert one["closed"] == ["kept",
+                             [["Plan", "theirs", "Changed elsewhere"]]]
 
 
 def test_a_copy_kept_as_a_version_leaves_the_presentation_where_it_is():

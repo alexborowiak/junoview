@@ -7,7 +7,7 @@
     var st=mgNow;
     if(!st||!st.theirs) return;
     if(!st.sid){
-      mgSayIn('Every '+mgWord()+' is the same on '+mgHere()+' and '
+      mgSayIn('Every '+mgWord()+' is the same '+mgOn(mgHere())+' and '
         +mgThere()+'.');
       st.c=null;
       mgFoot();
@@ -62,10 +62,10 @@
     if(!c.ms||!c.ts){
       var one=c.ms
         ?mgBtn('exit','Delete this '+w+' here too',
-          mgThere()+' has deleted it',function(){
+          'This '+w+' is deleted '+mgOn(mgThere()),function(){
             st.pick.del=st.pick.del?0:1;mgChosen();})
         :mgBtn('plus','Put this '+w+' in',
-          'In the same place as on '+mgThere(),function(){
+          'In the same place as '+mgOn(mgThere()),function(){
             st.pick.whole=st.pick.whole?0:1;mgChosen();});
       tog(one,c.ms?st.pick.del:st.pick.whole);
       host.appendChild(one);
@@ -74,7 +74,7 @@
     if(!n.can&&!n.conflicts&&!mgAllRows().length) return;
     if(n.can) host.appendChild(mgBtn('download',
       'Take every change from '+mgThere(),
-      n.can+' change'+(n.can===1?'':'s')+' that only '+mgThere()+' made',
+      n.can+' change'+(n.can===1?'':'s')+' made only '+mgOn(mgThere()),
       function(){mgEvery();mgChosen(true);}));
     var wh=mgBtn('copy','Take the whole '+w,
       'With the notes, animations, comments and links',
@@ -92,7 +92,7 @@
       cb.type='checkbox';cb.checked=st.only;cb.id='mg-only';
       cb.addEventListener('change',function(){st.only=cb.checked;mgList();});
       lab.appendChild(cb);
-      lab.appendChild(document.createTextNode(' Only what both branches changed ('
+      lab.appendChild(document.createTextNode(' Only what both changed ('
         +n.conflicts+')'));
       host.appendChild(lab);
     }
@@ -135,14 +135,15 @@
     });
   }
   function mgStSay(w,o){
-    var T=mgThere();
-    if(w.whole==='add') return 'Only on '+T;
-    if(w.whole==='back') return o.clash?'Deleted here, changed on '+T
+    var T=mgOn(mgThere());
+    if(w.whole==='add') return 'Only '+T;
+    if(w.whole==='back') return o.clash?'Deleted here, changed '+T
       :'Deleted here';
     if(w.whole==='del') return !mgNow.c.bs?'Only here'
-      :o.clash?'Deleted on '+T+', changed here':'Deleted on '+T;
-    return w.st==='both'?'Changed on both branches'
-      :w.st==='theirs'?'Changed on '+T
+      :o.clash?'Deleted '+T+', changed here':'Deleted '+T;
+    return w.st==='both'?(mgOfFile()?'Changed in both'
+        :'Changed on both branches')
+      :w.st==='theirs'?'Changed '+T
       :w.st==='mine'?'Changed here only':'Not the same';
   }
   function mgList(){
@@ -152,17 +153,18 @@
       var p=document.createElement('div');
       p.className='selpane-empty';p.textContent=t;host.appendChild(p);}
     if(!c.ms){
-      say(c.bs?'This '+mgWord()+' was deleted here and is still on '+mgThere()
-        +'.':'This '+mgWord()+' is only on '+mgThere()+'.');
+      say(c.bs?'This '+mgWord()+' was deleted here and is still '
+        +mgOn(mgThere())+'.':'This '+mgWord()+' is only '+mgOn(mgThere())+'.');
       return;
     }
     if(!c.ts){
-      say(c.bs?'This '+mgWord()+' was deleted on '+mgThere()+' and is still here.'
-        :'This '+mgWord()+' is only on this branch.');
+      say(c.bs?'This '+mgWord()+' was deleted '+mgOn(mgThere())
+        +' and is still here.':'This '+mgWord()+' is only '
+        +(mgOfFile()?'in your copy.':'on this branch.'));
       return;
     }
     if(!mgAllRows().length){
-      say('This '+mgWord()+' is the same on both.');return;}
+      say('This '+mgWord()+' is the same '+mgOn('both')+'.');return;}
     if(st.pick.whole){
       say('The whole '+mgWord()+' is taken from '+mgThere()+'. Press Take the '
         +'whole '+mgWord()+' again to choose one by one.');
@@ -184,7 +186,7 @@
       any=true;
       host.appendChild(mgBlock(b.o,rows));
     });
-    if(!any) say('Nothing both branches changed.');
+    if(!any) say('Nothing both changed.');
     mgListSync();
   }
   function mgBlock(o,rows){
@@ -202,7 +204,7 @@
     /* a whole object at once, when it is more than one thing */
     if(o&&!o.st&&rows.length>1){
       var b=mgBtn('download','Take all of this object',
-        'Take every change to this object on '+mgThere(),function(){
+        'Take every change to this object '+mgOn(mgThere()),function(){
           rows.forEach(function(w){st.pick[w.id]='take';});mgChosen();});
       h.appendChild(b);
     }
@@ -242,7 +244,7 @@
         var d=document.createElement('div');
         d.className='mg-words';
         d.innerHTML=mgDiffHtml(w.a,w.t);
-        d.title=mgHere()+'’s words, and '+T+'’s';
+        d.title=mgFirst(mgHere())+'’s words, and '+T+'’s';
         el.appendChild(d);
       }
     }
@@ -255,8 +257,9 @@
     var words=w.whole==='add'?['Leave out','Add']
       :w.whole==='back'?['Leave out','Put back']
       :w.whole==='del'?['Keep','Delete here']:['Keep','Take'];
-    [['keep',words[0],'The version on this branch'],
-     ['take',words[1],'The version on '+T]].forEach(function(p){
+    [['keep',words[0],'The version '
+        +(mgOfFile()?'in your copy':'on this branch')],
+     ['take',words[1],'The version '+mgOn(T)]].forEach(function(p){
       var b=document.createElement('button');
       b.type='button';b.className='dbtn';b.dataset.v=p[0];
       b.innerHTML=bic(p[0]==='keep'?'tick':p[1]==='Delete here'?'exit'
@@ -317,7 +320,7 @@
     });
     if(words&&w.chunk!=null){
       var both=mgBtn('objects','Keep both, one under the other',
-        mgHere()+'’s words, then '+mgThere()+'’s words',
+        mgFirst(mgHere())+'’s words, then '+mgThere()+'’s words',
         function(){st.pick[w.id]='both';mgChosen();});
       both.classList.add('mg-both');both.dataset.v='both';
       host.appendChild(both);
@@ -415,12 +418,18 @@
       else {
         t=n.take?n.take+' change'+(n.take===1?'':'s')+' taken':'';
         if(n.open) t+=(t?'. ':'')+n.open+' conflict'+(n.open===1?'':'s')
-          +' left. '+mgHere()+'’s version is kept';
+          +' left. '+mgFirst(mgHere())+'’s version is kept';
       }
     }
     go.disabled=!ok||!!st.busy;
     say.textContent=st.busy?'Merging…':(st.said||t);
     un.hidden=!(undoStack.length>st.depth);
+    var all=$('#mg-all');
+    all.hidden=!st.free.length||!st.theirs;
+    all.disabled=!!st.busy;
+    all.innerHTML=bic('merge')+' ';
+    all.appendChild(document.createTextNode('Merge every '+w));
+    all.title='Take every change made only '+mgOn(mgThere())+', on every '+w;
   }
   function mgGo(){
     var st=mgNow;
@@ -429,7 +438,9 @@
     if(st.c.mi>=0&&typeof partGuardMove==='function'&&partGuardMove(st.c.mi))
       return;
     var e=mgEnt(st.vid),there=mgThere(),sid=st.sid,w=mgWord(),
-      no=w==='board'?w:w+' '+mgNo({c:st.c}),n=mgCount();
+      no=w==='board'?w:w+' '+mgNo({c:st.c}),the=w==='board'?'the board':no,
+      n=mgCount(),
+      br=mgOfFile()&&e?mgBranchName(e.br):there;
     st.busy=1;st.said='';
     mgFoot();
     snapTake('before merging '+no).then(function(){
@@ -441,50 +452,126 @@
       var c=st.c,made=mgMadeNow(),del=!!(c.ms&&!c.ts&&st.pick.del);
       if(!made&&!del) return false;
       var from={h:histHead,br:histBranch},step=histSnap,
-        at=mgAt(pres,sid),s=made&&made.slide;
-      if(del){
-        if(pres.slides.length<2){
-          toast('A presentation keeps one '+w,5000);return false;}
-        pres.slides.splice(at,1);
-        at=Math.max(0,at-1);
-      } else if(at<0){
-        at=mgPlaceOf(c,pres,sid);
-        if(typeof partSafeAt==='function') at=partSafeAt(at);
-        var by=pres.slides[at-1]||pres.slides[at];
-        if(by&&by.sec&&!(typeof partLink==='function'&&partLink(by.sec)))
-          s.sec=by.sec;
-        pres.slides.splice(at,0,s);
-      } else pres.slides[at]=s;
-      if(s){
-        mgCarry(c,pres,s);
-        syncCustomTypes();
-        mgLinks(c,pres,at,made.list);
-      }
-      cur=at;activePane=-1;selAnnot=null;selSet=[];
-      normSections();
-      markDirty();
-      if(typeof projHydrateHere==='function') projHydrateHere();
-      if(histSnap!==step)
-        histMarkHead(from,{h:histHead,br:histBranch});
-      refresh();
-      st.said=del?'Deleted '+no
+        at=mgPutIn(c,sid,made);
+      if(at<0) return false;
+      cur=at;
+      mgPutDone(from,step);
+      st.said=del?'Deleted '+the
         :!c.ms?'Put '+w+' '+(slideNo(at))+' in from '+there
-        :made.whole?'Took the whole of '+no+' from '+there
-        :n.take?'Took '+n.take+' change'+(n.take===1?'':'s')+' into '+no+' from '
+        :made.whole?'Took the whole of '+the+' from '+there
+        :n.take?'Took '+n.take+' change'+(n.take===1?'':'s')+' into '+the+' from '
           +there:'Kept '+mgHere()+'’s '+no;
       /* the version this makes says which version it took from */
       var cap=histCapture();
       if(cap&&e) cap.mg=[{v:e.id,s:sid}];
       return snapTake((del?'deleted ':made.took?'merged ':'settled ')+no+' from '
-        +there,cap).then(function(){histMarkHeadNow();return true;});
+        +br,cap).then(function(){histMarkHeadNow();return true;});
     }).then(function(did){
       if(mgNow!==st) return;
       st.busy=0;
       mgAgain(did);
     });
   }
-  /* the history, the versions in common and the screen, read again */
-  function mgAgain(fresh){
+  /* The slide `sid` as it was made (null: it goes), in the presentation.
+     Returns where it is, or was; -1 where nothing was changed. */
+  function mgPutIn(c,sid,made){
+    var at=mgAt(pres,sid),s=made&&made.slide;
+    if(!s){
+      if(pres.slides.length<2){
+        toast('A presentation keeps one '+mgWord(),5000);return -1;}
+      pres.slides.splice(at,1);
+      return Math.max(0,at-1);
+    }
+    if(at<0){
+      at=mgPlaceOf(c,pres,sid);
+      if(typeof partSafeAt==='function') at=partSafeAt(at);
+      var by=pres.slides[at-1]||pres.slides[at];
+      if(by&&by.sec&&!(typeof partLink==='function'&&partLink(by.sec)))
+        s.sec=by.sec;
+      pres.slides.splice(at,0,s);
+    } else pres.slides[at]=s;
+    mgCarry(c,pres,s);
+    syncCustomTypes();
+    mgLinks(c,pres,at,made.list);
+    return at;
+  }
+  /* what was put in, as one step of Ctrl+Z. `from`, `step`: where the
+     presentation was in its history, and in its steps */
+  function mgPutDone(from,step){
+    activePane=-1;selAnnot=null;selSet=[];
+    normSections();
+    markDirty();
+    if(typeof projHydrateHere==='function') projHydrateHere();
+    if(histSnap!==step)
+      histMarkHead(from,{h:histHead,br:histBranch});
+    refresh();
+  }
+  /* Merge every slide: on each, what only the other side changed (mgFree).
+     What both changed, and two slides nobody can say which came first, are
+     left as they are here, for the list on the left. */
+  function mgGoAll(){
+    var st=mgNow;
+    if(!st||st.busy||!st.theirs||!st.free.length) return;
+    if(typeof winRefuse==='function'&&winRefuse()) return;
+    var e=mgEnt(st.vid),there=mgThere(),w=mgWord(),
+      br=mgOfFile()&&e?mgBranchName(e.br):there;
+    st.busy=1;st.said='';
+    mgFoot();
+    snapTake('before merging every '+w).then(function(){
+      if(mgNow!==st) return false;
+      var from={h:histHead,br:histBranch},step=histSnap,took=0,put=0,open=0,
+        done=[],here=(pres.slides[cur]||{}).sid;
+      st.mine=null;
+      mgRows().forEach(function(r){
+        var f=mgFree(r),pick={},c,cmp,made;
+        /* (a slide that is read only here: linked from another file) */
+        if(!f||(r.c.mi>=0&&typeof partOfSlide==='function'
+          &&partOfSlide(r.c.ms)&&!partEditable(partOfSlide(r.c.ms)))) return;
+        /* read again: the slides before may have moved this one, or brought
+           what a slide needs */
+        st.mine=null;
+        c=mgCtx(r.sid);
+        cmp=c.ms&&c.ts?mgCompare(c):null;
+        if(!c.ms) pick.whole=1;
+        else if(!c.ts) pick.del=1;
+        else f.rows.forEach(function(x){pick[x.id]='take';});
+        made=mgMadeOf(c,cmp,pick);
+        if(mgPutIn(c,r.sid,made)<0) return;
+        put++;took+=f.rows.length||1;
+        /* with conflicts left on it, a slide is not settled */
+        if(f.open) open++; else done.push(r.sid);
+      });
+      st.mine=null;
+      if(!put) return false;
+      cur=Math.max(0,mgAt(pres,here));
+      mgPutDone(from,step);
+      st.said='Took '+took+' change'+(took===1?'':'s')+' on '+put+' '+w
+        +(put===1?'':'s')+' from '+there
+        +(open?'. '+open+' '+w+(open===1?' has':'s have')
+          +' conflicts to settle':'');
+      var cap=histCapture();
+      if(cap&&e) cap.mg=done.map(function(s){return {v:e.id,s:s};});
+      if(cap&&!done.length) delete cap.mg;
+      return snapTake('merged '+put+' '+w+(put===1?'':'s')+' from '+br,cap)
+        .then(function(){histMarkHeadNow();return true;});
+    }).then(function(did){
+      if(mgNow!==st) return;
+      st.busy=0;
+      mgAgain(did,did);
+    });
+  }
+  /* on to a slide with something left to take, when the one being looked at
+     has nothing */
+  function mgOnto(){
+    var st=mgNow,rows=mgRows(),on=rows.filter(function(r){
+      return r.sid===st.sid;})[0];
+    if(on&&mgTakes(on)) return;
+    on=rows.filter(mgTakes)[0]||on||rows[0];
+    st.sid=on?on.sid:'';
+  }
+  /* the history, the versions in common and the screen, read again.
+     `on`: go on to a slide that has something to take */
+  function mgAgain(fresh,on){
     var st=mgNow;
     if(!st) return;
     var said=st.said;
@@ -495,6 +582,7 @@
     }).then(function(ok){
       if(mgNow!==st||!ok) return;
       if(fresh){st.pick={};st.only=false;}
+      if(on) mgOnto();
       mgFromFill();
       mgDraw();
       st.said=said;

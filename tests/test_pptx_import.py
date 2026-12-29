@@ -863,7 +863,7 @@ def test_the_doors(out):
     assert 'data-for="presentation-hub-pptx"' in page
     assert 'Import .pptx</button>' in page
     assert '<input type="file" id="pptxfile" accept=".pptx,.potx,' in page
-    assert ".junoview,.html,.pptx,.pdf\"" in page
+    assert ".junoview,.html,.pptx,.pdf,.zip\"" in page
     app = assets.app_js()
     assert "function isPptxPath(p){" in app
     assert "n.kind==='.pptx'" in app

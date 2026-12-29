@@ -1168,6 +1168,9 @@
     if(mode==='view'&&!printAll&&pres&&pres.cbLive) return false;
     return !(typeof cbOuts!=='undefined'&&cbRunOf(a));
   }
+  /* the arrows' column, where the box can be worked on */
+  function cbGut(editing){
+    return !!(editing||(mode==='view'&&!printAll&&pres&&pres.cbLive));}
   function codeBoxEl(layer,s,a,i,editing){
     var T=cbTheme(a.cth),L=cbLangOr(a.lang);
     var d=document.createElement('div');
@@ -1195,8 +1198,7 @@
     var pre=document.createElement('pre');
     pre.className='an-code-pre';
     var code=document.createElement('code');
-    /* the arrows' column where the box can be worked on */
-    var gut=!!(editing||(mode==='view'&&!printAll&&pres&&pres.cbLive));
+    var gut=cbGut(editing);
     code.innerHTML=cbFace(a,editing,gut);
     if(gut) cbFoldWire(code,a);
     pre.appendChild(code);
@@ -1214,6 +1216,9 @@
       else if(cbRunnable(a)&&!fxStill()&&!!stage&&stage.contains(layer)
         &&cbRunNow(s,a)&&cbShowRan.get(a)!==cur+':'+revealCount) hold=true;
     }
+    /* its sliders (48t), here from the start: what is under the box or tied
+       to it goes by how tall it is */
+    if(sldOnStage(layer)) sldInto(d,a,s,layer);
     var out=cbOutEl(a,editing,hold);
     if(out){
       d.appendChild(out);
@@ -1307,8 +1312,9 @@
     var rb=$('#cb-run'),o=cbRunOf(a),busy=!!o&&o.state!=='done';
     if(rb&&cbRunnable(a)&&rb.classList.contains('busy')!==busy)
       cbRunLook(rb,a);
-    var rc=$('#cb-runclick');
+    var rc=$('#cb-runclick'),sl=$('#cb-sliders');
     if(rc) rc.setAttribute('aria-pressed',String(!!cbRunClick(a)));
+    if(sl) sl.setAttribute('aria-pressed',String(!!sldOf(a).length));
     /* Ordinary Text > Code text never exposes this switch. For a runnable
        object it remains a pressed state, and for code that runs only
        runnable languages remain in the menu. */
@@ -1601,14 +1607,15 @@
         ?'. Scripts marked Run at start will run again':''));
     });
     /* Escape in a code box being typed in while presenting leaves the box,
-       not the show. The editor's Escape ladder reads keys at capture and
-       would take it as "stop presenting", so, as the talk tools do
-       (51-talk-tools.js), this answers first, at capture, and only when a
-       code box has the keys in the show. */
+       not the show, and on a slider on the slide (48t) it leaves the slider.
+       The editor's Escape ladder reads keys at capture and would take it as
+       "stop presenting", so, as the talk tools do (51-talk-tools.js), this
+       answers first, at capture, and only when one of them has the keys in
+       the show. */
     document.addEventListener('keydown',function(e){
       if(e.key!=='Escape'||mode!=='view') return;
       var t=document.activeElement;
-      if(!t||!t.classList||!t.classList.contains('an-code-ta')) return;
+      if(!t||!t.closest||!t.closest('.an-code-ta,.an-kn')) return;
       e.preventDefault();e.stopPropagation();
       t.blur();
     },true);
@@ -1629,6 +1636,11 @@
       toast(on?'This code runs on a click of its own when presenting'
         :'This code no longer has a click of its own');
     });
+    /* which of its values have a slider on the slide (48t2) */
+    var sl=$('#cb-sliders');
+    if(sl) sl.addEventListener('click',function(){
+      var s=pres.slides[cur];
+      sldAsk(s&&annotByIdx(s,selAnnot));});
     /* Runnable code may be made display-only, but ordinary code text cannot
        be made executable here. Execution starts only from Insert >
        Runnable code. Turning it off is one undo step. */
@@ -1757,10 +1769,11 @@
     if(ta){ta.focus();return true;}
     /* a folded box's face is some of its lines, so a point on it is an
        offset into those; typing shows every line */
-    var v0=(at!=null)?cbVis(a):null;
+    var v0=(at!=null)?sldAs(a,function(){return cbVis(a);}):null;
     if(v0&&v0.cut) at=cbVisToSrc(v0,at);
     var code=box.querySelector('.an-code-pre code');
-    var L=cbLangOr(a.lang),opened=String(a.text||''),last=opened,typeT=null;
+    /* (as it is on the slide, with the values its sliders are at: 48t) */
+    var L=cbLangOr(a.lang),opened=sldText(a),last=opened,typeT=null;
     ta=document.createElement('textarea');
     ta.className='an-code-ta';
     ta.spellcheck=false;
@@ -1787,6 +1800,7 @@
       cwFollow(a,last,v);   /* a step's lines go with the code */
       last=v;a.text=v;
       delete a.folds;   /* not the lines that were folded */
+      sldTyped(a,v);
       markDirty(quiet);
       /* the Walkthrough pane shows these lines. Not at once: a press on one
          of its buttons may be what ended the typing, and drawing the pane
@@ -1827,9 +1841,10 @@
       cwNote(a,ta);   /* the lines highlighted, for Add step */
       ta.remove();
       box.classList.remove('an-editing');
-      if(code) code.innerHTML=cbFace(a,true,true);
-      if(cwOf(a).length) cwPaintEl(box,s,a);
-      if(String(a.text||'')!==opened) markDirty();
+      sldAs(a,function(){
+        if(code) code.innerHTML=cbFace(a,true,true);
+        if(cwOf(a).length) cwPaintEl(box,s,a);});
+      if(last!==opened) markDirty();
     });
     ta.focus();
     var p=(at==null)?ta.value.length:Math.max(0,Math.min(at,ta.value.length));
@@ -2068,6 +2083,7 @@
     if(a.out&&typeof a.out==='object'&&typeof a.out.t==='string')
       d.out={ok:a.out.ok!==false,t:a.out.t};
     if(a.walk&&typeof a.walk==='object') d.walk=deep(a.walk);
+    if(Array.isArray(a.sliders)&&a.sliders.length) d.sliders=deep(a.sliders);
     return d;
   }
   /* Its plots, as real pictures under the text box: the box's width, their

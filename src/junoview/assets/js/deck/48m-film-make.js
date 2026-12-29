@@ -27,9 +27,13 @@
         return v>=0&&v<=1;})}:null;
   }
   var flmRuns=0;
+  /* how many moments are enough for a look at one of `dur` seconds, so that
+     it comes at once */
+  function flmLook(dur){
+    return Math.min(flmCount(dur),Math.max(31,Math.round(dur*10)));}
   /* job {lang, src, dur, aspect, count (how many moments, or all of them)};
-     `say` hears how it is getting on. {done, stop}: done has {raw, said},
-     raw null when nothing was drawn and `said` says why. */
+     `say` hears how it is getting on. {done, stop}: done has {raw, said,
+     ms}, raw null when nothing was drawn and `said` says why. */
   function flmRun(job,say){
     var lang=job.lang==='python'?'python':'javascript',
       ns='film:'+(++flmRuns),lines=String(job.src).split('\n').length,
@@ -51,7 +55,7 @@
           got.said+=(got.said?'\n':'')+'It ran, and drew nothing. Call circle, '
             +'line, path or text inside draw.';
         }
-        return {raw:raw,stopped:!!r[1].stopped,
+        return {raw:raw,stopped:!!r[1].stopped,ms:r[1].ms||0,
           said:got.said||(raw?'':'The code drew nothing.')};
       })};
   }
@@ -141,6 +145,7 @@
         k=Math.min(k,100/z.w,100/z.h);
         if(!flmPut(a,r.raw,set,s)){flmTooBig();return null;}
         delete a.win;delete a.crop;delete a.stretch;
+        delete a.sliders;   /* another drawing's */
         if(!a.anch){
           a.x=box.x+((a.w||30)-z.w*k)/2;a.y=box.y+((a.h||24)-z.h*k)/2;}
         a.w=z.w*k;a.h=z.h*k;

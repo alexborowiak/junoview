@@ -219,8 +219,8 @@ def test_every_real_rehearsal_exit_records_and_repaints(out):
     # the same test, held so the show's tools and ink are ended on this
     # door too
     assert "var wasTalk=(mode==='view');" in close
-    assert ("if(wasTalk){rehStop();presTimerStop();talkToolsReset();"
-            "presenterClose();}") in close
+    assert ("if(wasTalk){\n      rehStop();presTimerStop();talkToolsReset();"
+            "sldOver();presenterClose();}") in close
 
 
 def test_speaker_notes_and_time_goals(out):

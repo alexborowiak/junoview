@@ -56,7 +56,7 @@
        Restart, Share variables, the Data folder and the Run button are the
        presentation's, never hidden with the selection, and governed by
        nothing here. */
-    +'#cb-run #cb-clear #cb-runclick #cb-exe '
+    +'#cb-run #cb-clear #cb-runclick #cb-sliders #cb-exe '
     /* Collapse output, for code that runs */
     +'#cb-foldout '
     /* the angle beside them, and a line's length */
@@ -649,6 +649,7 @@
        stay on Code, selection or none. */
     show('#cb-exe',isNum&&kind==='code'&&cbExe(a));
     show('#cb-runclick',isNum&&kind==='code'&&cbRunnable(a));
+    show('#cb-sliders',isNum&&kind==='code'&&cbRunnable(a));
     /* beside Run, Walkthrough; alone (code that does not run), its group is
        called what it is */
     var cbRl=$('.rbn-cb-run>.rbn-lab'),

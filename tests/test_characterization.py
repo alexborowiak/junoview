@@ -36,8 +36,8 @@ EXAMPLE = Path(__file__).resolve().parent.parent / "examples" \
 # If this is the only test that fails, the page's bytes changed without a
 # behaviour test noticing. When the change is deliberate, update both
 # values and say in the commit message what moved them.
-EXPECTED_MD5 = "1cf5eecdbc89f55a7e1dfa54a4d90502"
-EXPECTED_BYTES = 17_612_581
+EXPECTED_MD5 = "d1932cd267752ab939a75ba8c57c4489"
+EXPECTED_BYTES = 17_727_468
 
 
 def _render_example() -> str:
@@ -128,6 +128,8 @@ def test_page_template_placeholders_match_what_render_page_supplies():
         "scheme_boot",
         # junoview.com's feature trail (web build only, home_trail)
         "welcome_more",
+        # Help's Report a problem (app and web only, _report_link)
+        "report",
     }
     required = {name for _, name, _, _
                 in string.Formatter().parse(assets.page_template())

@@ -2020,6 +2020,7 @@
   }
   function arrSave(list){
     lsSet(ARRKEY+SCOPE,JSON.stringify(list));
+    if(typeof xtraOwe==='function') xtraOwe();
     syncSavedTiles();
   }
   /* ---- Saved layouts in the strip ----

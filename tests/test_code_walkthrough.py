@@ -54,8 +54,12 @@ def test_the_doors():
     # a tile beside Run as animation, on the row at 1300 px (not under More)
     run = html.split('rbn-cb-run" data-tab="code"', 1)[1]
     run = run.split('<span class="rbn-lab">', 1)[0]
-    assert 'id="cb-walk"' in run and "<span>Walkthrough</span></button>" in run
+    # (its one word may break in the middle, so the tile is no wider than
+    # the others and the row keeps them all)
+    assert 'id="cb-walk"' in run
+    assert "<span>Walk<wbr>through</span></button>" in run
     assert run.index('id="cb-runclick"') < run.index('id="cb-walk"')
+    assert run.index('id="cb-walk"') < run.index('id="cb-sliders"')
     anim = html.split('rbn-cwfx" data-tab="animation"', 1)[1]
     anim = anim.split('<span class="rbn-lab">', 1)[0]
     assert 'id="anim-walk"' in anim

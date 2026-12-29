@@ -179,13 +179,20 @@ def test_a_merge_is_written_down_and_drawn():
     # ...even where every choice was to keep what is here
     assert "if(cap.mg) return write();" in lift_fn(js, "snapTake")
     assert "stroke-dasharray=\"3 3\"" in lift_fn(js, "histGraphSvg")
-    go = lift_fn(js, "mgGo")
+    go, every = lift_fn(js, "mgGo"), lift_fn(js, "mgGoAll")
+    done = lift_fn(js, "mgPutDone")
     # a version before, one step of undo, a version after that says where from
     assert go.index("snapTake('before merging '+no)") \
-        < go.index("markDirty();") < go.index("cap.mg=[{v:e.id,s:sid}];")
-    assert "histMarkHead(from,{h:histHead,br:histBranch});" in go
+        < go.index("mgPutDone(from,step);") \
+        < go.index("cap.mg=[{v:e.id,s:sid}];")
+    assert every.index("snapTake('before merging every '+w)") \
+        < every.index("mgPutDone(from,step);") \
+        < every.index("cap.mg=done.map(")
+    assert done.index("markDirty();") \
+        < done.index("histMarkHead(from,{h:histHead,br:histBranch});")
     # not into what is read only
     assert "winRefuse()" in go and "partGuardMove(st.c.mi)" in go
+    assert "winRefuse()" in every and "partEditable(" in every
 
 
 def test_the_doors():

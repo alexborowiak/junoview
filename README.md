@@ -330,8 +330,9 @@ without source changes produces no diff. To publish on GitHub Pages:
 
 (Any static host works — Netlify, Cloudflare Pages, a plain web server.)
 The web version supports drag-and-drop, a file picker, and opening
-notebooks by URL; presentations autosave as browser drafts and can be
-downloaded as JSON or saved into a notebook via the file picker. Run
+notebooks by URL; presentations save themselves into a folder on the
+visitor's computer (Chrome and Edge), or are kept in the browser and
+downloaded as files. Run
 the build from the folder holding the example notebook and it bundles
 it, so first-time visitors get a **Try the example notebook** button;
 every mode has a **Help** overlay covering the directives and

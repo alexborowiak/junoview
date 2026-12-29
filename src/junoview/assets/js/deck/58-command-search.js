@@ -79,13 +79,16 @@
     'cb-walk':'code walkthrough walk through line by line highlight lines '
       +'steps step through code dim lines spotlight lines',
     'anim-walk':'code walkthrough line by line highlight lines steps',
+    'cb-sliders':'slider sliders on the slide drag a value interactive '
+      +'parameter widget live figure change a number while presenting',
     'fmt-mmd':'edit mermaid text diagram source flowchart',
     'et-film':'animated drawing animation simulation physics maths wave '
       +'pendulum fourier orbit globe planet 3d surface particles fireworks '
       +'moving picture gif manim p5 processing sketch',
     'anim-film':'animated drawing animation simulation physics maths wave '
       +'moving picture gif manim',
-    'fmt-film':'edit animated drawing sliders code play speed loop',
+    'fmt-film':'edit animated drawing sliders on the slide interactive '
+      +'code play speed loop',
     'dc-html':'html box embed iframe custom html web code widget snippet '
       +'css render html markup',
     /* Motion is in the animation panel, so its words find it */
@@ -176,6 +179,10 @@
       +'scroll through every slide long page',
     'pr-scroll':'infinite scroll continuous scroll view scrolling page '
       +'scroll through every slide long page',
+    'pl-window':'windowed not full screen zoom teams meet call share window '
+      +'browsed by an individual',
+    'pr-window':'windowed not full screen zoom teams meet call share window '
+      +'browsed by an individual',
     'vw-scroll':'infinite scroll continuous scroll view scroll through '
       +'slides one under another long page vertical stack',
     'vw-scroll-lines':'lines between slides separator divider faint strong '
@@ -313,8 +320,10 @@
     'sv-size':'file size how big megabytes mb kb weight large smaller '
       +'shrink pictures written once',
     'mi-live':'live share collaborate together server link passcode',
+    'mi-weblink':'share a link url web address online github website send '
+      +'view only publish',
     'deck-howto':'how to use help docs documentation keyboard shortcuts '
-      +'keys hotkeys',
+      +'keys hotkeys report a problem bug issue feedback contact',
     'deck-scheme':'dark mode light mode dark theme light theme change theme '
       +'colour scheme color scheme appearance night',
     'rbn-guides':'tour tutorial learn lesson getting started',

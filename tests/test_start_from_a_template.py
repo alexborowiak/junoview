@@ -196,6 +196,6 @@ def test_the_cards_are_one_row_of_the_question():
     # the strip that draws the cards says so; the question forgets it
     js = assets.deck_js()
     assert "if(askDlg) askDlg.classList.add('ask-cards');" in js
-    assert "dlg.classList.remove('ask-cards');" in js
+    assert "dlg.classList.remove('ask-cards','ask-fit');" in js
     assert (".tpl-grid{grid-template-columns:repeat(auto-fill,"
             "minmax(150px,1fr));}") in css

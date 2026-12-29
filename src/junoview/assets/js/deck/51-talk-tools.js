@@ -60,6 +60,8 @@
     clone.style.transformOrigin='0 0';
     lensIn.innerHTML='';
     lensIn.appendChild(clone);
+    /* a canvas is copied empty: the drawings play in the copy too */
+    if(typeof flmTwin==='function') flmTwin(src,clone);
     lensIn._w=r.width;lensIn._h=r.height;
     lensPlace();
   }
@@ -165,6 +167,7 @@
     ['Ctrl+Z  Ctrl+Y','Undo, redo the ink'],
     ['B','Black screen'],
     ['N','Presenter window'],
+    ['F','Full screen, or in a window'],
     ['T','Talk settings'],
     ['+  \u2212  0','Text bigger, smaller, as it was'],
     ['\u2193  \u2191','The code under the slide, and back'],
@@ -182,6 +185,7 @@
     ['Ctrl+Z  Ctrl+Y','Undo, redo the ink'],
     ['B','Black screen'],
     ['N','Presenter window'],
+    ['F','Full screen, or in a window'],
     ['T','Talk settings'],
     ['Esc','Stop using the tool. Press again to end the show'],
     ['?','This list']];
@@ -229,6 +233,61 @@
     talkToolsSync();
     talkBlackSync();
     advHold();          /* no time runs while the screen is black */
+  }
+  /* ---- The show in a window, or over the whole screen ----
+     A show fills the screen unless it was started In a window: then it has
+     this window and nothing more, so a call, a chat or notes stay in view
+     beside it, and this window is what is shared in a call. F, or Full
+     screen on the Talk panel, goes from one to the other without ending
+     the show. `showWin`: this show is in the window because it was asked
+     to be, so leaving full screen is not its end (the fullscreenchange
+     handler in 55). It is for one show: the next fills the screen. */
+  var showWin=false;
+  /* this show began while the editor was full screen: the show has the
+     screen as it is, and the editor has it again afterwards */
+  var showHadFull=false;
+  function showInWindow(){
+    showWin=true;
+    $('#dc-play').click();
+    /* (nothing began: a page with no slides, say) */
+    if(!presenting()) showWin=false;
+  }
+  /* Escape is the show's, not the browser's. In full screen the browser
+     takes Escape to leave full screen and the show ends with it, so Escape
+     could never put the pen, the laser or the magnifier down. Keyboard
+     Lock (Chromium) hands Escape to the page: the tool goes down first,
+     the next Escape ends the show as before (the ladder), and holding
+     Escape still leaves full screen. Elsewhere the lock is refused and
+     nothing changes. */
+  function showHoldEsc(){
+    if(navigator.keyboard&&navigator.keyboard.lock)
+      navigator.keyboard.lock(['Escape']).catch(function(){});
+  }
+  /* Resolves to whether the browser gave the screen */
+  function showFillScreen(){
+    return fullTarget().requestFullscreen().then(function(){
+      showHoldEsc();return true;},function(){return false;});
+  }
+  function showFull(){
+    if(!presenting()) return;
+    if(document.fullscreenElement){
+      showWin=true;
+      document.exitFullscreen().catch(function(){});
+      return;
+    }
+    if(!fullTarget().requestFullscreen) return;
+    showFillScreen().then(function(ok){
+      if(ok) showWin=false;
+      else toast('The browser did not allow full screen');
+    });
+  }
+  function showFullSync(){
+    var b=$('#talk-full'); if(!b) return;
+    var on=!!document.fullscreenElement;
+    b.hidden=!fullTarget().requestFullscreen;
+    b.setAttribute('aria-pressed',String(on));
+    b.title=on?'Go on with the show in a window (F)'
+      :'Fill the screen with the slide (F)';
   }
   /* whichever window blacked it, the presenter view's button follows */
   function talkBlackSync(){
@@ -297,6 +356,7 @@
     if(k==='b'||k==='B'){talkBlack();return true;}
     /* PowerPoint's S, for a show with times */
     if((k==='s'||k==='S')&&advStopToggle()) return true;
+    if(k==='f'||k==='F'){showFull();return true;}
     /* the presenter window, from the lectern */
     if(k==='n'||k==='N'){
       if(typeof openPresenter==='function') openPresenter();
@@ -325,6 +385,10 @@
     var kb=$('#talk-keys');
     if(kb) kb.addEventListener('click',function(e){
       e.stopPropagation();talkKeys(true);});
+    var fl=$('#talk-full');
+    if(fl) fl.addEventListener('click',function(e){
+      e.stopPropagation();showFull();});
+    showFullSync();
     var pv=$('#talk-presenter');
     if(pv) pv.addEventListener('click',function(e){
       e.stopPropagation();

@@ -11,11 +11,12 @@ from __future__ import annotations
 import re
 
 from helpers import _web_page
+from helpers_js import run_fn
 from junoview import assets
 from junoview.render.page import render_page
 
-# the repository URL, pinned here because the assertion below is about the
-# link not leaking into the UI, whether or not a constant for it exists
+# the repository URL, pinned here because the assertions below are about
+# where it may be read, whatever the constants are called
 _REPO_URL = "https://github.com/alexborowiak/junoview"
 
 
@@ -139,12 +140,28 @@ def test_rebrand_plotline_to_junoview(out):
             and "PlotLine" not in web_loader)
 
 
-def test_repo_url_stays_out_of_the_ui_but_directives_are_documented():
-    """The GitHub repo link is intentionally not surfaced in the UI
-    (privacy); the cell directives are documented in the help dialog."""
+def test_a_problem_is_reported_from_help(out):
+    """The one place the site names the GitHub repository is Help's Report
+    a problem, and it goes to a new issue. A rendered notebook is its
+    author's page, and names nobody else's GitHub."""
     web_page = _web_page()
-    assert _REPO_URL not in web_page
-    assert "#| title:" in web_page          # directives documented in help
+    assert web_page.count(_REPO_URL) == 1
+    link = re.search(r'<a class="dbtn" id="help-report"[^>]*>', web_page)
+    assert link and f'href="{_REPO_URL}/issues/new"' in link.group(0)
+    assert 'target="_blank" rel="noopener"' in link.group(0)
+    head = web_page[web_page.index('<div class="help-head">'):]
+    assert head.index('id="help-report"') < head.index('class="help-nav"')
+    assert _REPO_URL not in out and 'id="help-report"' not in out
+    # the version and the browser are written in, and nothing about a file
+    body = run_fn(assets.app_js(), "helpReportBody",
+                  [["v0.2.0 build 7", "web", "Chrome 9"], ["", "app", "X"]])
+    if body is not None:
+        assert "Junoview v0.2.0 build 7, the website\nChrome 9" in body[0]
+        assert "(version not known), the app on my computer\nX" in body[1]
+
+
+def test_the_cell_directives_are_documented_in_help():
+    assert "#| title:" in _web_page()
 
 
 def test_exported_page_names_the_generator(out):

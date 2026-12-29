@@ -209,6 +209,8 @@
   shtBoot();                  /* the sheet tabs along the editor's foot */
   binderBoot();               /* binders: the strip's rows */
   folderBoot();               /* folders: Home's hooks */
+  saveEverythingBoot();       /* Save everything, and its .zip opened */
+  shareLinkBoot();            /* a link to a file online, made and followed */
   projectsBoot();             /* projects: the file tree and its tabs */
   winBoot();                  /* one project in two windows */
   tabLookBoot();              /* a look at another tab, on hover */

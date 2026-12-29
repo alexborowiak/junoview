@@ -45,7 +45,7 @@ def test_the_dialog_has_a_yes_no_and_a_notice_shape(out):
             "cnb.hidden=!!o.tell;") in ask
     assert "var field=yes?okb:" in ask
     assert "  function askYes(o,cb){" in out
-    assert "function(v,why){cb(why==='alt'?'alt':v!==null);});" in out
+    assert "cb(why==='alt'||why==='alt2'?why:v!==null);" in out
     assert "  function askTell(o,cb){" in out
 
 
@@ -61,10 +61,11 @@ def test_the_question_goes_where_you_are_looking(out):
 
 
 def test_an_import_asks_before_it_lands_and_never_asks_itself(out):
-    assert "  function importDeckTextAsk(txt){" in out
-    assert "ok:'Replace it',alt:'Keep both',cancel:'Cancel',danger:true}" \
-        in out
-    assert "res(importDeckText(txt,false,y===true?'replace':'keep'));" in out
+    assert "  function importDeckTextAsk(txt,file){" in out
+    assert "alt:'Keep both',cancel:'Cancel'}," in out
+    assert "ok:'Replace your copy',danger:true})," in out
+    assert "res(importDeckText(txt,false,'replace'));" in out
+    assert "res(importDeckText(txt,false,'keep'));" in out
     assert "        if(choice==='replace'){" in out
     # a deck made from the notebook is always new: never a question
     assert "importDeckText(JSON.stringify({presentations:[pr]}),false,'keep');" \

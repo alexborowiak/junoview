@@ -476,7 +476,7 @@ def test_opening_a_file_draws_the_editor_once():
     a second time -- 170-610 ms at 4x on Create slides and File > Open. An
     editor that was already open is still drawn."""
     save = _part("60-saving-and-export")
-    imp = save[save.index("  function importDeckText(txt,silent,choice){"):]
+    imp = save[save.index("  function importDeckText(txt,silent,choice,quiet){"):]
     imp = imp[:imp.index("    if(first.kept)\n      toast(")]
     assert ("    var wasHidden=deckEl.hidden;\n"
             "    if(wasHidden) openDeck('edit');\n"

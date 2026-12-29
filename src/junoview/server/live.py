@@ -87,7 +87,11 @@ MAX_FOLLOWERS = 300
 # page then says to update it (on Railway, the Update button).
 # 2 = Present links: presenting to the followers from another computer, one
 # computer holding control at a time.
-LIVE_API = 2
+# 3 = the followers see the presenter's sliders move, and what code printed.
+LIVE_API = 3
+# what the code of one presenter's show may have printed, as JSON: more than
+# this and the oldest goes (its pictures are in it)
+RAN_KEPT = 8 * 1024 * 1024
 # seconds between a stream's keep-alives -- also how soon a page that
 # vanished without a goodbye is noticed (its next write fails)
 HEARTBEAT = 15
@@ -180,6 +184,9 @@ class LiveStore:
         # where each room's presenter is (slide, step, pointer), for a
         # follower who opens the link mid-lecture; never on disk
         self.leads: dict[str, dict] = {}
+        # what code on its slides printed in this show, by object, for the
+        # same follower; never on disk
+        self.ran: dict[str, dict] = {}
         # which sign-in the followers follow now, one at a time: {fp, name,
         # t}; never on disk, never sent with its fp
         self.control: dict[str, dict] = {}
@@ -423,6 +430,7 @@ class LiveStore:
             self.people.pop(room, None)
             self.listeners.pop(room, None)
             self.leads.pop(room, None)
+            self.ran.pop(room, None)
             self.control.pop(room, None)
         return {"removed": room}
 
@@ -693,10 +701,12 @@ class LiveStore:
 
     def lead(self, room: str, tok: str, body: dict) -> dict:
         """Where the presenter is: the slide (by sid, and its place), the
-        step of its builds, presenting or editing, and the pointer over the
-        slide as fractions of its width and height (none: off it). Kept in
-        memory for whoever opens the link next, and sent to the followers
-        alone. Nothing else of the presenter's screen is.
+        step of its builds, presenting or editing, the pointer over the
+        slide as fractions of its width and height (none: off it), and the
+        sliders on the slide that were moved (`kn`), with what code printed
+        or drew for them (`ran`). Kept in memory for whoever opens the link
+        next, and sent to the followers alone. Nothing else of the
+        presenter's screen is.
 
         One computer presents at a time. Whoever sends this first holds
         control; another sign-in that may lead (the owner at home, a Present
@@ -718,6 +728,8 @@ class LiveStore:
                                     room, me["fp"])})
             name = str(body.get("name", ""))[:60] or "Someone"
             took = not c or c["fp"] != me["fp"] or c["name"] != name
+            if not c or c["fp"] != me["fp"]:
+                self.ran.pop(room, None)   # another computer's show
             self.control[room] = {"fp": me["fp"], "name": name, "t": now}
 
             def num(v: Any, lo: float, hi: float) -> float | None:
@@ -735,8 +747,10 @@ class LiveStore:
                   "tool": body.get("tool") if body.get("tool") in (
                       "laser", "lens") else "",
                   "black": bool(body.get("black")),
+                  "kn": _knob_values(body.get("kn")),
                   "t": int(time.time() * 1000)}
             self.leads[room] = st
+            ran = self._keep_ran(room, st, body.get("ran"))
             followers = sum(1 for q in self.listeners.get(room, [])
                             if getattr(q, "role", "") == "follow")
             paused = bool(meta.get("paused"))
@@ -752,10 +766,31 @@ class LiveStore:
         # kept while paused, for when sharing is back on, and sent to no
         # follower meanwhile
         if not paused:
+            if ran:
+                self.broadcast(room, "ran", {"ran": ran}, to="follow")
             self.broadcast(room, "lead", st, to="follow")
         if took:
             self._control_say(room)
         return {"followers": followers, "shown": shown}
+
+    def _keep_ran(self, room: str, st: dict, ran: Any) -> dict:
+        """What code printed or drew, by object, kept until the show ends.
+        Returns what is new. Under the lock."""
+        if st["mode"] != "show":
+            self.ran.pop(room, None)
+            return {}
+        new = {str(k)[:80]: v for k, v in ran.items()
+               if isinstance(v, dict)} if isinstance(ran, dict) else {}
+        if new:
+            kept = self.ran.setdefault(room, {})
+            for k, v in new.items():
+                kept.pop(k, None)      # the newest is last
+                kept[k] = v
+            while kept and len(json.dumps(kept)) > RAN_KEPT:
+                k = next(iter(kept))
+                del kept[k]
+                new.pop(k, None)
+        return new
 
     def _mark_shown(self, room: str, meta: dict, st: dict,
                     hold: Any) -> list | None:
@@ -806,7 +841,10 @@ class LiveStore:
             # paused, a follower is told only that
             if me["role"] == "follow" and self.room(room).get("paused"):
                 return {"paused": True}
-            return dict(self.leads.get(room) or {})
+            st = dict(self.leads.get(room) or {})
+            if self.ran.get(room):
+                st["ran"] = dict(self.ran[room])
+            return st
 
     def _recent(self, book: dict, room: str, ip: str) -> list[float]:
         """This visitor's entries in `book` from the last ten minutes."""
@@ -939,6 +977,7 @@ class LiveStore:
             if not (self._leads(meta, me) or me["role"] == "admin"):
                 raise LiveError(403, "only the presenter can do this")
             meta["shown"] = {}
+            self.ran.pop(room, None)
             self._save_meta(room, meta)
             rev, ahead = meta["rev"], _ahead_ids(meta)
         self.broadcast(room, "deck", {"rev": rev, "by": "", "from": "",
@@ -981,6 +1020,7 @@ class LiveStore:
             meta["paused"] = on
             self._save_meta(room, meta)
             st = dict(self.leads.get(room) or {})
+            ran = dict(self.ran.get(room) or {})
             rev = meta["rev"]
         if on != was:
             self.broadcast(room, "pause", {"paused": on})
@@ -990,6 +1030,8 @@ class LiveStore:
                 self.broadcast(room, "deck", {"rev": rev, "by": "",
                                               "from": "", "again": True},
                                to="follow")
+                if ran:
+                    self.broadcast(room, "ran", {"ran": ran}, to="follow")
                 if st:
                     self.broadcast(room, "lead", st, to="follow")
         return {"paused": on}
@@ -1342,6 +1384,19 @@ class LiveStore:
                     q.put_nowait(None)
                 except queue.Full:
                     pass
+
+
+def _knob_values(v: Any) -> dict[str, dict]:
+    """The values of the sliders that were moved on a slide, {object: {name:
+    value}}: numbers, yes or no, and words to pick from, no more and no longer
+    than a slide has."""
+    out: dict[str, dict] = {}
+    for oid, vals in list(v.items())[:60] if isinstance(v, dict) else []:
+        if isinstance(vals, dict):
+            out[str(oid)[:80]] = {
+                str(n)[:80]: x if isinstance(x, (bool, int, float))
+                else str(x)[:300] for n, x in list(vals.items())[:60]}
+    return out
 
 
 def _chat_sees(line: dict, role: str, fp: str) -> bool:

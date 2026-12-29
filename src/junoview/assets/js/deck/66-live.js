@@ -851,7 +851,10 @@
       /* sharing to the followers paused (the server's) */
       paused:false,
       /* how many slides the followers have been shown */
-      shown:0};
+      shown:0,
+      /* what code printed or drew for the presenter in this show, by
+         object */
+      ran:new Map()};
     liveStore('deck:'+pres.name,{srv:o.srv,room:o.room,token:o.token,
       owner:!!o.owner,link:LIVE.link,mode:LIVE.mode,emails:LIVE.emails,
       where:LIVE.where,invite:LIVE.invite,role:LIVE.role,at:LIVE.at,
@@ -917,6 +920,13 @@
     es.addEventListener('lead',function(e){
       if(!LIVE||LIVE.es!==es) return;
       try{LIVE.lead=JSON.parse(e.data);}catch(err){return;}
+      liveFollowApply();
+    });
+    /* what code printed with the presenter's sliders (48t) */
+    es.addEventListener('ran',function(e){
+      if(!LIVE||LIVE.es!==es) return;
+      var d={};try{d=JSON.parse(e.data);}catch(err){}
+      liveRanTake(LIVE,d.ran);
       liveFollowApply();
     });
     /* control of the followers moved, or its holder's pages closed or
@@ -1104,10 +1114,14 @@
      (the one on screen when none is named) and this browser is not an
      admin there, read from the live connection, or the stored sign-in
      when another deck is live. */
+  /* (asked without saying anything) */
+  function liveCopiesOff(nm){
+    var L=(LIVE&&LIVE.name===nm)?LIVE:(nm?liveStore('deck:'+nm):null);
+    return !!L&&L.copies===false&&!L.owner&&L.role!=='admin';
+  }
   function liveNoCopy(nm){
     nm=nm||(pres&&pres.name);
-    var L=(LIVE&&LIVE.name===nm)?LIVE:(nm?liveStore('deck:'+nm):null);
-    if(!L||L.copies!==false||L.owner||L.role==='admin') return false;
+    if(!liveCopiesOff(nm)) return false;
     toast(pres&&pres.name===nm?'Copies are off for this presentation'
       :'Copies are off for “'+nm+'”',6000);
     return true;
@@ -2373,9 +2387,10 @@
      whether presenting or editing. Comments and chat are on, but can be
      muted or turned off.
      The presenter (whoever made the follow link; live.py _leads) sends
-     where they are: the slide, its build step, presenting or editing, and
-     the pointer over the slide as fractions of it. This is sent at most
-     eight times a second, and only when it changed (liveLeadSoon). The
+     where they are: the slide, its build step, presenting or editing, the
+     pointer over the slide as fractions of it, and the sliders they moved
+     on it (sldValues, sldPrinted). This is sent at most eight times a
+     second, and only when it changed (liveLeadSoon). The
      server keeps the last for anyone opening the link late and sends it
      to the followers alone.
      A follower watches in present mode: the presenter's slide, built as
@@ -2394,10 +2409,16 @@
         .then(function(st){
           if(LIVE!==L) return;
           if(st&&typeof st.n==='number'&&!L.lead) L.lead=st;
+          liveRanTake(L,st&&st.ran);
           liveFollowApply();
         }).catch(function(){});
       liveFollowApply();
     } else if(!on) liveFollowStop();
+  }
+  function liveRanTake(L,ran){
+    if(ran&&typeof ran==='object') Object.keys(ran).forEach(function(oid){
+      var o=sldSafe(ran[oid]);
+      if(o) L.ran.set(oid,o);});
   }
   function liveFollowStop(){
     var was=!!(LIVE&&LIVE.follow);
@@ -2437,6 +2458,9 @@
         if(mode!=='view') setUIMode('view');
         if(cur!==t.i) go(t.i);
         if(revealCount!==t.step){revealCount=t.step;renderSlide(true);}
+        /* its sliders where the presenter's are, until the show ends */
+        sldFollow(pres.slides[t.i],L.lead.kn,L.ran);
+        if(L.lead.mode!=='show'){sldNow.clear();L.ran.clear();}
       }finally{L.followSetting=false;}
     } else if(mode!=='view'&&pres&&pres.name===L.name){
       L.followSetting=true;
@@ -2467,8 +2491,14 @@
     if(mode!=='view'&&pres&&pres.name===L.name) return liveFollowApply();
     if(!L.following) return;
     var t=liveFollowTarget(L);
-    if(t&&(cur!==t.i||revealCount!==t.step)){
-      L.following=false;liveFollowBar();liveLeadDot();}
+    if(t&&(cur!==t.i||revealCount!==t.step)) liveFollowOwn();
+  }
+  /* ...or has moved a slider: what is on this screen is this follower's
+     own until Rejoin live */
+  function liveFollowOwn(){
+    var L=LIVE;
+    if(!L||!L.follow||!L.following||!liveFollowTarget(L)) return;
+    L.following=false;liveFollowBar();liveLeadDot();
   }
   function liveIcBtn(ic,text,fn,cls){
     var b=liveBtn(text,fn,cls);
@@ -2633,16 +2663,19 @@
         tool:on&&mode==='view'&&typeof talkTool==='string'?talkTool:'',
         /* the objects whose click has not come */
         hold:on?liveHeld():[],
+        /* the sliders moved on the slide (48t) */
+        kn:on&&mode==='view'?sldValues(s):{},
         black:!!(on&&mode==='view'&&typeof talkBlackEl!=='undefined'
           &&talkBlackEl)};
       var show=on&&st.mode==='show';
       var take=!!L2.takeNow||(show&&!liveLeadShow);
       liveLeadShow=show;L2.takeNow=false;
       if(!take&&!liveControlMine(L2)) return;
-      var js=JSON.stringify(st);
-      if(js===liveLeadLast&&!take) return;
+      var js=JSON.stringify(st),ran=show?liveRan(s):null;
+      if(js===liveLeadLast&&!take&&!ran) return;
       liveLeadLast=js;liveLeadAt=Date.now();
       if(take) st.take=true;
+      if(ran){st.ran=ran;sldSent(ran,true);}
       liveApi(L2.srv,'POST','/rooms/'+L2.room+'/lead',st,L2.token)
         .then(function(j){
           if(LIVE!==L2) return;
@@ -2654,6 +2687,7 @@
             liveControlSet(L2,{name:st.name,you:true,gone:false});
         }).catch(function(e){
           if(LIVE!==L2) return;
+          if(ran) sldSent(ran,false);
           if(e.status===403) L2.canLead=false;
           if(e.status===409){
             liveLeadLast='';
@@ -2661,6 +2695,15 @@
           }
         });
     },Math.max(0,125-(Date.now()-liveLeadAt)));
+  }
+  /* What code printed or drew is much larger than the rest, a picture
+     often, so it goes twice a second at most, and always the latest of it. */
+  var liveRanAt=0;
+  function liveRan(s){
+    var ran=sldPrinted(s),wait=liveRanAt+500-Date.now();
+    if(ran&&wait>0){setTimeout(liveLeadSoon,wait);return null;}
+    if(ran) liveRanAt=Date.now();
+    return ran;
   }
   /* Followers get only what has been shown. The server keeps a follower's
      copy to the slides the presenter has been on, and on each, none of

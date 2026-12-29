@@ -1015,6 +1015,17 @@
     var f=presFacts(it.deck)||{},n=it.kind==='notes'?f.notes:f.slides;
     return (n||0)+' '+fdpUnit(it.kind,n||0);
   }
+  /* what tells one project from another of the same name: the files it
+     holds and where they are, its folders, its pictures and references, and
+     its custom shows. Not what a copy of it changes (which file was open
+     last, whether a file is its own). */
+  function binderSig(p){
+    var b=binderNorm(p);
+    return JSON.stringify([b.members.map(function(m){
+      return m.deck+'\n'+(m.loc||'');}).sort(),(b.dirs||[]).slice().sort(),
+      (b.files||[]).map(function(f){return f.path+'\n'+(f.size||0);}).sort(),
+      b.shows||[]]);
+  }
   /* ---- one file with all of it --------------------------------------- */
   function binderDownload(nm){
     var b=binderRec(nm);
@@ -1023,6 +1034,20 @@
        with copies off (66-live.js liveNoCopy) */
     if(typeof liveNoCopy==='function'&&b.members.some(function(m){
       return liveNoCopy(m.deck);})) return;
+    var fname=spSafe(b.name)+'.junoview.html';
+    binderFileText(nm).then(function(txt){
+      var a=document.createElement('a');
+      a.href=URL.createObjectURL(new Blob([txt],{type:'text/html'}));
+      a.download=fname;
+      a.click();
+      setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
+    });
+    toast('Downloaded '+fname,5000);
+  }
+  /* resolves to that file's text; '' when there is no such project */
+  function binderFileText(nm){
+    var b=binderRec(nm);
+    if(!b) return Promise.resolve('');
     var decks=[];
     b.members.forEach(function(m){
       var d=(pres&&pres.name===m.deck)?pres
@@ -1056,20 +1081,12 @@
       ?projFilesCarry(b):Promise.resolve(null);
     /* each member's versions ride along, loaded first with the
        presentation the versions' pictures are judged against */
-    var fname=spSafe(b.name)+'.junoview.html';
-    Promise.all(decks.map(function(d){return hfLoad(d.name,d);}))
+    return Promise.all(decks.map(function(d){return hfLoad(d.name,d);}))
       .catch(function(){}).then(function(){return carry;})
       .then(function(fs){
         if(fs&&fs.length) rec.files=fs;
-        var blob=new Blob([junoviewFileHtml(decks.concat([rec]))],
-          {type:'text/html'});
-        var a=document.createElement('a');
-        a.href=URL.createObjectURL(blob);
-        a.download=fname;
-        a.click();
-        setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
+        return junoviewFileHtml(decks.concat([rec]));
       });
-    toast('Downloaded '+fname,5000);
   }
   /* an imported file's binder names its decks as the file did; the ones
      the import had to rename are followed (importDeckText) */

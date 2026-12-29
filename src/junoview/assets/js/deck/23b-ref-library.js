@@ -55,6 +55,7 @@
         +((e&&e.message)||e),8000);
     });
     if(typeof winPost==='function') winPost({t:'refs',text:rlText});
+    if(typeof xtraOwe==='function') xtraOwe();
     rlChanged();
   }
   /* another window of this browser changed them */

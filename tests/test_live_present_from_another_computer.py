@@ -164,5 +164,5 @@ def test_the_editor_presents_from_another_computer():
     assert "liveControlSet(L2,e.body&&e.body.control)" in lead
     # the out-of-date server notice knows the new number
     m = re.search(r"var SV_LIVE_API=(\d+);", APP_JS)
-    assert m and int(m.group(1)) == live.LIVE_API == 2
+    assert m and int(m.group(1)) == live.LIVE_API == 3
     assert "Present links (presenting to the followers" in APP_JS

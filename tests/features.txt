@@ -2761,3 +2761,13 @@ id pin-menu
 id vw-arrange
 door layouts: Saved layouts
 id src-place
+id ask-alt2
+id cb-sliders
+id mg-all
+id mi-weblink
+id pl-window
+id pr-window
+id sht-open
+id talk-full
+id welcome-saveall
+id welcome-saveall-t

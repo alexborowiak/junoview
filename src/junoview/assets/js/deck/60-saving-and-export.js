@@ -433,8 +433,9 @@
     okb.classList.toggle('dbtn-warn',!!o.danger);
     var cnb=$('#ask-cancel');
     askLabel(cnb,o.cancel||'Cancel',o.cancelIc);cnb.hidden=!!o.tell;
-    var alt=$('#ask-alt');
+    var alt=$('#ask-alt'),alt2=$('#ask-alt2');
     if(alt){askLabel(alt,o.alt||'',o.altIc);alt.hidden=!o.alt;}
+    if(alt2){askLabel(alt2,o.alt2||'');alt2.hidden=!o.alt2;}
     inp.hidden=multi||rows||yes;area.hidden=!multi||rows||yes;
     if(rowsEl){rowsEl.hidden=!rows;if(rows) askRowsBuild(rowsEl,o.rows);
       else askRows=null;}
@@ -453,8 +454,9 @@
     if(moreEl){
       moreEl.textContent='';moreEl.hidden=!o.more;
       dlg.classList.toggle('ask-wide',!!o.more);
-      /* (wider still for a row of cards: what draws them says so) */
-      dlg.classList.remove('ask-cards');
+      /* (wider still for a row of cards, or as wide as what is in it: what
+         draws them says so) */
+      dlg.classList.remove('ask-cards','ask-fit');
       if(o.more) o.more(moreEl);
     }
     /* A question asked over another answers that one: it is replaced, as a
@@ -514,7 +516,9 @@
       /* an answer that is not one is reported, and the question stays */
       var one=area.hidden?inp:area;
       if(askRows&&!rowsEl.hidden&&askRowsBad(askChk)) return;
-      var say=!askRows&&!one.hidden&&askChk?askChk(one.value):'';
+      /* (a question of its own, `more`, looks at its own fields) */
+      var say=!askRows&&askChk&&(!one.hidden||!$('#ask-more').hidden)
+        ?askChk(one.value):'';
       if(say){
         note.textContent=say;note.classList.add('ask-row-bad');
         try{one.focus();}catch(e){}
@@ -522,7 +526,7 @@
       }
       done(askRows?askRowsRead():one.value);
     }
-    [inp,area].forEach(function(f){
+    [inp,area,$('#ask-more')].forEach(function(f){
       f.addEventListener('input',function(){
         if(!note.classList.contains('ask-row-bad')) return;
         note.classList.remove('ask-row-bad');note.textContent=askSay;
@@ -530,6 +534,8 @@
     });
     if(alt) alt.addEventListener('click',function(e){
       e.stopPropagation();done(null,'alt');});
+    if(alt2) alt2.addEventListener('click',function(e){
+      e.stopPropagation();done(null,'alt2');});
     $('#ask-ok').addEventListener('click',function(e){
       e.stopPropagation();ok();});
     $('#ask-cancel').addEventListener('click',function(e){
@@ -557,6 +563,7 @@
       e.stopImmediatePropagation();
       if(e.key==='Escape'){e.preventDefault();if(!dlgOwnEsc(e.target)) done(null);}
       else if(e.key==='Enter'&&(e.target===inp||(e.target===area&&e.ctrlKey)
+        ||e.target.hasAttribute('data-ok')
         ||(askRows&&rowsEl&&rowsEl.contains(e.target)
           &&e.target.tagName!=='BUTTON'))){
         e.preventDefault();ok();}
@@ -566,11 +573,12 @@
      buttons ("Delete" / "Keep it"), never OK / Cancel with the meaning
      spelled out in a paragraph above them. cb(true) for the verb,
      cb(false) for cancel, Escape or the shade, cb('alt') for a third
-     button when o.alt names one. */
+     button when o.alt names one, and cb('alt2') for a fourth. */
   function askYes(o,cb){
     askText({yes:true,title:o.title,what:o.what,note:o.note,help:o.help,
-      ok:o.ok||'OK',cancel:o.cancel,alt:o.alt,danger:o.danger},
-      function(v,why){cb(why==='alt'?'alt':v!==null);});
+      ok:o.ok||'OK',okIc:o.okIc,cancel:o.cancel,alt:o.alt,alt2:o.alt2,
+      danger:o.danger},
+      function(v,why){cb(why==='alt'||why==='alt2'?why:v!==null);});
   }
   /* ...and its alert(): one button, and whatever you do closes it */
   function askTell(o,cb){
@@ -1541,6 +1549,7 @@
       lsSet(DNKEY,deckDirName);
       idbPut(DKEY,d).catch(function(){});
       if(typeof winPost==='function') winPost({t:'file',dir:d});
+      if(typeof xtraOwe==='function') xtraOwe();
       return d;
     });
   }
@@ -1717,8 +1726,9 @@
       return fileNoted(nm,h,t).then(function(){return true;});
     }).catch(function(){return false;});
   }
-  /* Before `nm`'s file is written. Resolves to true when it may be: what
-     somebody else has put in it is in History by then. With `yields`, a
+  /* Before `nm`'s file is written. Resolves to true when it may be, and to
+     'kept' when what somebody else has put in it went into History first
+     (a message says so, and is not to be written over). With `yields`, a
      presentation nothing was changed in here gives way: it becomes the
      file's (left alone while it is on screen), and the answer is false. */
   function fileElsewhere(nm,h,yields){
@@ -1732,10 +1742,15 @@
           return false;
         });
       }
-      return histKeepCopy(nm,x.d,'Changed elsewhere').then(function(){
+      var mine=(pres&&pres.name===nm)?pres:(loadDraft(nm)||savedByName(nm));
+      return histKeepCopy(nm,x.d,'Changed elsewhere').then(function(id){
         hfAdopt(nm,x.hist,true);
-        toast(says+' too. That copy is in History',12000);
-        return true;
+        histComesFrom(nm,id,x.hist);
+        if(id&&mfCan(mine,x.d))
+          toastUndo(says+' too. That copy is in History','Merge',
+            function(){mfGo(nm,id);},12000);
+        else toast(says+' too. That copy is in History',12000);
+        return 'kept';
       });
     });
   }
@@ -2397,6 +2412,7 @@
         /* the deck on screen may change before each step answers; its
            readout and file state belong to the deck itself */
         var here=function(){return savedSig.deck===pres;};
+        var said=false;   /* changed elsewhere too: that message stays */
         return (silent?permOK(h):permAsk(h)).then(function(ok){
           if(!ok){
             if(!silent) toast('Junoview needs permission to write '
@@ -2406,7 +2422,8 @@
             fileDropFresh(savedName,h);
             return false;
           }
-          return fileElsewhere(savedName,h).then(function(){
+          return fileElsewhere(savedName,h).then(function(x){
+            said=x==='kept';
             return h.createWritable();
           }).then(function(w){
             return Promise.resolve(w.write(fileText))
@@ -2436,7 +2453,7 @@
               source='saved';projCopyOf(pres);
             } else if(here()){source='draft';scheduleDraftWrite();}
             status();renderTargetBtn();renderPresRow();
-            if(!silent) toast('Saved to '+(fileName||'your file'));
+            if(!silent&&!said) toast('Saved to '+(fileName||'your file'));
             /* the click that allowed this file to be written may also
                allow the folder, so the decks waiting for it are written
                too */
@@ -2692,8 +2709,9 @@
   }
   /* Picks a folder once, for everything saved afterwards. Shared by the
      menu row's handler and the first-run prompt so both run the same
-     code. */
-  function chooseSaveFolder(){
+     code. `none` runs when the computer's window is shut with no folder
+     picked. */
+  function chooseSaveFolder(none){
     if(!canPickDir){
       toast('This browser cannot pick a folder. Use File › Download a '
         +'copy');
@@ -2724,6 +2742,7 @@
     }).catch(function(e){
       if(!e||e.name!=='AbortError')
         toast('Could not use that folder: '+((e&&e.message)||e));
+      else if(none) none();
       return false;
     });
   }
@@ -2771,7 +2790,10 @@
   }
   function saveWhereTake(k){
     if(k==='project') setTarget('project');
-    else if(k==='folder') chooseSaveFolder();
+    /* no folder after all: the file is made and stays in this browser,
+       and the next new file asks again */
+    else if(k==='folder') chooseSaveFolder(function(){
+      toast('No folder chosen, so this file is kept in this browser',7000);});
     else {
       setTarget('browser');
       toast('Kept in this browser, not in a file',7000);
@@ -3715,6 +3737,7 @@
       renderTargetBtn();renderSaveBtn();
       /* the decks waiting for this folder, now it is here */
       deckHomesOwe();
+      if(typeof xtraBack==='function') xtraBack();
     }).catch(function(){});
     /* a file chosen on an earlier visit is still remembered */
     idbGet(HKEY).then(function(h){
@@ -8819,28 +8842,37 @@
   function sameDeck(have,np){
     try{
       var h=typeof have==='string'?JSON.parse(have):have;
+      if(np.kind==='binder')
+        return h.kind==='binder'&&binderSig(h)===binderSig(np);
       return deckSaveSig(deckNoOids(normPres(h)))
         ===deckSaveSig(deckNoOids(np));
     }catch(e){return false;}
   }
   /* An object's id (oid) is bookkeeping the editor mints the first time it
-     shows the object, not content. Without this, a file whose objects had
-     none would count as a different deck the second time it was opened. */
+     shows the object, not content, and so are the empty lists of styles and
+     references it makes ready. Without this, a file that had none would
+     count as a different deck the second time it was opened. */
   function deckNoOids(p){
     var c=deep(p);
     (c.slides||[]).forEach(function(s){
       (s&&s.annots||[]).forEach(function(a){if(a) delete a.oid;});});
+    Object.keys(c).forEach(function(k){
+      var v=c[k];
+      if(v&&typeof v==='object'&&k!=='slides'&&!Object.keys(v).length)
+        delete c[k];});
     return c;
   }
   /* A file of a deck that is already here asks, in the editor's dialog,
      before the import; the import itself never asks. The answer goes back
-     in as `choice`; Cancel, Esc or the window's x opens nothing. No
-     answer (a caller that did not ask) keeps both, which never destroys
-     anything. */
-  function importDeckTextAsk(txt){
+     in as `choice`; Cancel, Esc or the window's x opens nothing. A copy
+     that is replaced stays in the deck's History. No answer (a caller that
+     did not ask) keeps both. `file`: the name of the file `txt` was read
+     from. Another copy of the deck here can be merged into it (60g).
+     Resolves to how many decks were opened. */
+  function importDeckTextAsk(txt,file){
     /* (a deck of the same name is only seen once the store has answered) */
     if(!draftsLoaded) return draftsReady().then(function(){
-      return importDeckTextAsk(txt);});
+      return importDeckTextAsk(txt,file);});
     var obj=parseDeckText(txt);
     var list=(obj&&Array.isArray(obj.presentations))?obj.presentations
       :Array.isArray(obj)?obj:(obj&&Array.isArray(obj.slides))?[obj]:null;
@@ -8848,16 +8880,34 @@
     if(pr&&Array.isArray(pr.slides)){
       var np=normPres(pr),nm=np.name||'imported';
       var clash=(savedByName(nm)||draftGet(nm));
-      if(clash&&!sameDeck((pres&&pres.name===nm)?pres:clash,np))
+      var here=(pres&&pres.name===nm)?pres:clash;
+      if(typeof here==='string'){
+        /* (null: a copy that cannot be read, which is not the same) */
+        try{here=JSON.parse(here);}catch(e){here=null;}
+      }
+      if(clash&&!sameDeck(here,np)){
+        var both=!!file&&mfCan(here,np);
         return new Promise(function(res){
-          askYes({title:'\u201c'+nm+'\u201d is already here',
-            what:'Replace the copy in this browser with the file, or open '
-              +'the file as a copy under a new name.',
-            ok:'Replace it',alt:'Keep both',cancel:'Cancel',danger:true},
+          askYes(Object.assign({title:'\u201c'+nm+'\u201d is already here',
+            alt:'Keep both',cancel:'Cancel'},both?{
+              what:'Merge brings what changed in the file into your copy. '
+                +'Keep both opens the file under a new name.',
+              ok:'Merge',okIc:'merge',alt2:'Replace your copy'}:{
+              what:'Replace your copy with the file, or keep both and open '
+                +'the file under a new name.',
+              ok:'Replace your copy',danger:true}),
             function(y){
-            if(y!==true&&y!=='alt'){res(0);return;}
-            res(importDeckText(txt,false,y===true?'replace':'keep'));});
+            if(both&&y===true){
+              res(mfOpen(nm,np,folderVersionsOf(obj,pr),file));return;}
+            if(y===true||y==='alt2'){
+              flushTextEdits();
+              evrKeepOld([nm],file).then(function(){
+                res(importDeckText(txt,false,'replace'));});
+            } else if(y==='alt') res(importDeckText(txt,false,'keep'));
+            else res(0);
+          });
         });
+      }
     }
     return Promise.resolve(importDeckText(txt,false));
   }
@@ -8865,7 +8915,10 @@
      already here keeps the file, so the copy is not bound to it (two decks
      saving to one file would each write over the other) */
   var deckImportCopy=false;
-  function importDeckText(txt,silent,choice){
+  /* `quiet`: one of many files opened together (60f evrOpen). Nothing is
+     said and nothing is shown, and `choice` answers for every presentation
+     in the file: 'replace', 'keep' (both), or '' for the one here. */
+  function importDeckText(txt,silent,choice,quiet){
     deckImportCopy=false;
     var obj=parseDeckText(txt);
     /* a .junoview folder, read by the desktop app's server */
@@ -8903,14 +8956,18 @@
       /* The same deck is not a new deck. A file of a deck that is already
          here and unchanged opens that deck, with no question and no
          "talk-2". */
-      if(clash&&sameDeck((pres&&pres.name===nm)?pres:clash,np)){
+      if(clash&&sameDeck((pres&&pres.name===nm)?pres:clash,np)
+         /* (a project whose files had to take other names is not it) */
+         &&!(np.kind==='binder'&&(np.members||[]).some(function(m){
+           return renamed[m.deck]&&renamed[m.deck]!==m.deck;}))){
         adopt(nm);
         imported++;renamed[base]=nm;
         if(np.kind==='binder') binders.push(nm);
         if(!first) first={name:nm,pres:np,kept:true};
         return;
       }
-      if(clash&&!silent&&list.length===1){
+      if(clash&&quiet&&!choice){adopt(nm);renamed[base]=nm;return;}
+      if(clash&&!silent&&(list.length===1||quiet)){
         if(choice==='replace'){
           np.name=nm;
           draftSet(nm,JSON.stringify(np),true);
@@ -8946,7 +9003,8 @@
          that is only in this object would be lost with the next click. A
          file written by Download a copy holds every deck, the current one
          last, which is how the big one comes to be dropped. */
-      if(!silent&&!loose){loose={name:nm,pres:np,kept:false};imported++;}
+      if(!silent&&!quiet&&!loose){
+        loose={name:nm,pres:np,kept:false};imported++;}
       else dropped++;
     });
     if(loose) first=loose;
@@ -8956,13 +9014,13 @@
       /* a project's pictures into this browser's store */
       if(typeof projAbsorb==='function') projAbsorb(b);});
     if(!imported){
-      if(!silent)
+      if(!silent&&!quiet)
         toast(dropped
           ?'This browser is full. Delete a presentation you no longer need'
           :'No presentations found in that file');
       return 0;
     }
-    if(silent){renderPresTabs();return imported;}
+    if(silent||quiet){renderPresTabs();return imported;}
     if(binders.length){
       binderOpen(binders[binders.length-1]);
       /* a folder opens on its front page */
@@ -8976,7 +9034,8 @@
       lsSet(PFX+'last',first.name,true);
       loadPresentation(first.name);
     } else loadPresentationObj(first.pres);
-    cur=0;activePane=-1;
+    /* (what was selected was in the file on screen before this one) */
+    cur=0;activePane=-1;selAnnot=null;selSet=[];
     /* openDeck is what puts a deck on the open list (its tab) and in
        Recent. A file opened with the editor already up skips it, so its
        tab showed only while it was the deck on screen and went the moment
@@ -9082,7 +9141,7 @@
         +(k===1?'':'s')+'. If you did not just press Open in Junoview, choose Cancel.',
       ok:'Open it',cancel:'Cancel'},function(y){
       if(y!==true){reply('declined');return;}
-      Promise.resolve(importDeckTextAsk(d.text)).then(function(got){
+      Promise.resolve(importDeckTextAsk(d.text,file)).then(function(got){
         if(!got){reply('declined');return;}
         handoffBind(file,String(d.path||''),one);
         reply('opened');
@@ -9200,12 +9259,13 @@
     return hs.reduce(function(chain,h){
       return chain.then(function(){
         return h.getFile().then(function(f){
+          if(evrIsZip(f.name)) return evrOpen(f);
           return f.text().then(function(txt){
             var n=fileDeckCount(txt);
             /* a folder's group file holds the folder, not a presentation,
                so nothing is renamed after it or bound to it */
             var fold=typeof folderTextIs==='function'&&folderTextIs(txt);
-            return importDeckTextAsk(txt).then(function(got){
+            return importDeckTextAsk(txt,f.name).then(function(got){
               if(got&&!fold) landed(n,f,h,txt);});
           });
         });
@@ -9247,7 +9307,7 @@
       window.showOpenFilePicker({
         types:[{description:'Junoview presentation',
           accept:{'text/html':['.html','.junoview'],
-            'application/json':['.json']}}],
+            'application/json':['.json'],'application/zip':['.zip']}}],
         multiple:true
       }).then(function(hs){
         if(!hs||!hs.length) return;
@@ -9276,10 +9336,11 @@
     });
     function openDeckInputFile(f){
       var nm=f.name||'';
+      if(evrIsZip(nm)) return evrOpen(f);
       return f.text().then(function(txt){
         var n=fileDeckCount(txt);
         var fold=typeof folderTextIs==='function'&&folderTextIs(txt);
-        return importDeckTextAsk(txt).then(function(got){
+        return importDeckTextAsk(txt,nm).then(function(got){
           if(got&&!fold) landedInput(n,nm);});
       }).catch(function(e){
         toast('Import failed: '+((e&&e.message)||e));

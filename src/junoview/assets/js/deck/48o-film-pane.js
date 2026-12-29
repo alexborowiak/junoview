@@ -8,8 +8,11 @@
 
      A slider runs the code as it moves, in JavaScript, and what is on the
      slide follows; let go, it is run in full and kept, as one step of undo.
-     Python is slower, and runs when the slider is let go. */
+     Python is slower, and runs when the slider is let go. One that is on
+     the slide itself (48t) comes here too, whether or not the pane is
+     open. */
   var fpnUI=null,         /* what the pane is showing: {oid, ...its parts} */
+    fpnDraft=null,        /* the code while a slider is moved: {oid, src} */
     fpnCode=false,        /* its code is open */
     fpnJob=null,          /* the run going on, {oid, a, s, set, keep} */
     fpnNext=null,         /* and the one after it: the latest asked for */
@@ -106,6 +109,14 @@
     body.appendChild(u.knobs);
     u.bad=mmdEl('p','fpn-bad');
     body.appendChild(u.bad);
+    /* ...and which of it from the slide itself (48t) */
+    u.sl=mmdEl('div','fpn-sl');
+    fpnHead(u.sl,'Sliders on the slide');
+    u.slRows=mmdEl('div','kn-rows');
+    u.sl.appendChild(u.slRows);
+    u.sl.appendChild(mmdEl('p','scr-note','Settings ticked here can be '
+      +'changed while presenting'));
+    body.appendChild(u.sl);
     u.shape=mmdEl('div','fpn-shape');
     u.shape.appendChild(mmdEl('p','scr-note','The box has another shape now, '
       +'and the drawing is stretched to it.'));
@@ -258,6 +269,8 @@
     var e=flmEgOf(t.f),
       src=e&&knobsCarry(t.f.src,t.f.lang,flmEgSrc(e,lang),lang);
     histSettle();
+    if(e&&Array.isArray(t.a.sliders))
+      t.a.sliders=sldRename(t.a.sliders,t.f.src,t.f.lang,src,lang);
     t.f.lang=cdmLang=lang;
     if(e) t.f.src=src;
     markDirty();
@@ -281,7 +294,7 @@
   /* ---- Shown as it is ---- */
   function fpnFill(t){
     var u=fpnUI,f=t.f,o=flmOpt(f),e=flmEg(f.eg),
-      D=u.draft,src=D==null?f.src:D;
+      D=fpnDraft&&fpnDraft.oid===t.a.oid?fpnDraft.src:null,src=D==null?f.src:D;
     u.name.textContent=flmCalled(t.a);
     /* what plays is what is kept, unless a slider is being moved */
     if(flmTry&&flmTry.oid===t.a.oid&&D==null&&flmTry.d!==f.d+'|'+f.pal){
@@ -292,6 +305,7 @@
     }
     var ks=knobRows(u.knobs,src,f.lang,fpnKnob);
     u.knobsH.hidden=u.knobs.hidden=!ks.length;
+    u.sl.hidden=isLogbook()||!sldTicks(u.slRows,t.a);
     if(!u.durAt) u.dur(o.dur);
     u.rep(o.rep);u.back(!!o.back);u.hold(f.hold?1:0);
     var own=(Array.isArray(f.stops)?f.stops:[]).filter(function(v){
@@ -457,12 +471,14 @@
   }
   /* a slider of its own */
   function fpnKnob(name,v,done){
-    var t=fpnSel(),u=fpnUI;
-    if(!t||!u||u.oid!==t.a.oid) return;
-    if(u.draft==null){histSettle();u.draft=t.f.src;}
-    u.draft=knobSet(u.draft,t.f.lang,name,v);
-    if(done&&u.draft===t.f.src&&!fpnJob){u.draft=null;return;}
-    if(done||t.f.lang!=='python') fpnRun(t,{src:u.draft},done);
+    var t=fpnSel();
+    if(!t) return;
+    if(!fpnDraft||fpnDraft.oid!==t.a.oid){
+      histSettle();fpnDraft={oid:t.a.oid,src:t.f.src};}
+    fpnDraft.src=knobSet(fpnDraft.src,t.f.lang,name,v);
+    sldShow(t.a);
+    if(done&&fpnDraft.src===t.f.src&&!fpnJob){fpnDraft=null;return;}
+    if(done||t.f.lang!=='python') fpnRun(t,{src:fpnDraft.src},done);
   }
   function fpnFull(){
     var t=fpnSel();
@@ -514,9 +530,8 @@
     var f=t.f,dur=J.set.dur||flmOpt(f).dur,src=J.set.src;
     if(src==null) src=f.src;
     J.src=src;
-    /* a look is fewer moments, so that it comes at once */
     J.run=flmRun({lang:f.lang,src:src,dur:dur,aspect:flmAspect(t.a,t.s),
-      count:J.keep?0:Math.min(flmCount(dur),Math.max(31,Math.round(dur*10)))},
+      count:J.keep?0:flmLook(dur)},
       function(words){
         if(fpnJob!==J) return;
         fpnSaid={oid:J.oid,busy:true,quick:!J.keep,t:words};
@@ -530,8 +545,9 @@
   }
   function fpnGot(J,r){
     fpnJob=null;
-    var t=fpnOf(J),here=fpnSel(),on=!!here&&!!fpnUI&&here.a.oid===J.oid
-      &&fpnUI.oid===J.oid;
+    var t=fpnOf(J),here=fpnSel(),sel=!!here&&here.a.oid===J.oid,
+      on=sel&&!!fpnUI&&fpnUI.oid===J.oid,
+      draft=!!fpnDraft&&fpnDraft.oid===J.oid;
     if(t&&J.keep){
       var big=false,was=t.f.src;
       if(r.raw){
@@ -539,13 +555,13 @@
         big=!flmPut(t.a,r.raw,J.set,t.s);
         if(big) flmTooBig();
       } else if(J.set.src!=null) t.f.src=J.set.src;
-      if(on&&!fpnNext) fpnUI.draft=null;
+      if(draft&&!fpnNext) fpnDraft=null;
       if(r.raw&&!big||t.f.src!==was){
         markDirty();
         if(t.s===pres.slides[cur]) renderSlide();
         if(typeof renderFilm==='function') renderFilm();
       }
-    } else if(t&&on&&r.raw&&fpnUI.draft!=null){
+    } else if(t&&sel&&r.raw&&draft){
       /* a slider on its way: what it would be */
       if(fpnTake(t)&&flmTry.m){
         var m=flmTry.m;
@@ -563,6 +579,8 @@
     if(!J.keep&&r.raw) fpnSaid.t='';
     if(on&&fpnSel()) fpnFill(fpnSel());
     if(on&&J.keep&&r.raw&&!J.set.src&&!J.set.dur) fpnPlay(0);
+    /* with no pane open what is on the slide is the picture again */
+    if(!on&&J.keep&&!fpnNext&&!fpnShown()) flmTryStop();
     fpnStep();
   }
 

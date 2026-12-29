@@ -24,6 +24,7 @@
     },function(){kitGot=true;fn();});
   }
   function kitKeep(fn){
+    if(typeof xtraOwe==='function') xtraOwe();
     idbPut(KIT_KEY,JSON.stringify(kitMine)).then(function(){if(fn) fn(true);},
       function(e){
         toast('Could not save the brand kit: '

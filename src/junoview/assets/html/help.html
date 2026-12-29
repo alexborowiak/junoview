@@ -452,8 +452,8 @@ side list, the <b><i data-ic="autohide"></i></b> buttons at its foot
 collapse or auto-hide it.</li>
 <li><b>File &#9662; &rsaquo; Presentation</b> (under New) makes one and
 asks one question over it: its <b>name</b>, what it <b>starts as</b> and,
-the first time, where files are <b>kept</b> (a folder on this computer, or
-this browser for now). It starts as <b>Blank</b> (marked, and Enter keeps
+the first time, where files are <b>kept</b> (a folder on this computer, which
+is marked, or this browser for now). It starts as <b>Blank</b> (marked, and Enter keeps
 it), or as a presentation already laid out the way that kind of talk runs: a
 <b>conference talk</b>, a <b>lab meeting</b>, a <b>thesis defence</b> with a
 section per chapter, an A0 <b>poster</b>, or a template of yours. Press a
@@ -631,9 +631,12 @@ function, <code>draw(t, o)</code>, draws with <code>circle</code>,
 the rest of <b>What the code can draw with</b>, as <code>t</code> goes from 0
 to 1. A line such as <code>const turns = 2; // 1 to 4, waves in view</code>
 gives you a slider of your own, and <code>wait(0.5)</code> has the show wait
-there for a click. What it drew is kept, so presenting, an exported web page and the
-presenter&rsquo;s window play it and run no code. A PDF has the moment you
-choose, or a page for each click; a .pptx has it as a GIF.</li>
+there for a click. Tick a setting under <b>Sliders on the slide</b> and the
+slide has a slider for it, under the drawing: drag it while presenting and the
+drawing changes in front of everyone, and is as you made it again when the show
+ends. What it drew is kept, so presenting and the presenter&rsquo;s window run
+no code until a slider is moved, and an exported web page runs none. A PDF has
+the moment you choose, or a page for each click; a .pptx has it as a GIF.</li>
 <li><b>One rule for many slides:</b> <i>Animation &rsaquo; Animate
 slides</i> says once how each kind of thing arrives (titles, text
 -- whole or a bullet at a time -- figures, pictures, tables, code, shapes):
@@ -1340,6 +1343,12 @@ presentation with nothing selected. In the show, code is a picture of
 code unless <i>Code &rsaquo; Run during presentation</i> gives it its Run
 button, or <i>Code &rsaquo; Edit during presentation</i> lets you click
 into it, type and run it. A run that prints nothing shows nothing.
+<i>Code &rsaquo; Sliders</i> puts values from the selected code on the slide: a
+number as a slider, words as a menu, <code>True</code> as a tick. Move one and
+the code runs again with that value, and so does the code further down the slide
+that uses it. While presenting, the file stays as it is. The first run of Python
+or R takes a few seconds, so a show starts them before the slide with the
+sliders comes up.
 In Python, a pandas table (the last line&rsquo;s value, or
 <code>display(df)</code>) is drawn as a table (its first 50 rows
 and 15 columns), and a Plotly figure (<code>fig.show()</code>,
@@ -2109,6 +2118,10 @@ Microsoft and PowerPoint are trademarks of the Microsoft group of companies.</sm
 &larr;/&rarr; step through builds and slides; on slides with code, &darr;
 descends the <b>code trail</b> (every cell that made the figure, one
 per screen, in execution order), and &uarr; climbs back out.</li>
+<li><b><i data-ic="window"></i> In a window</b>, on the Present tab and in the
+menu beside Present, plays in the Junoview window and leaves the rest of the
+screen alone. A call stays in view, and the Junoview window is the one to
+share in it. <kbd>F</kbd> during the show goes to full screen and back.</li>
 </ul>
 
 <h3>Saving</h3>
@@ -2127,6 +2140,23 @@ between visits</b>, so Save (and autosave) go straight back to it.</li>
 <code>junoview_project.json</code> next to where you launched it,
 along with your open tabs.</li>
 </ul></li>
+<li><b>Save everything.</b> While any file is kept only in this browser, Home
+has the button <b>Save everything to a folder</b> beside New and Open. Every
+such file goes into the folder you choose, a project as a folder of its own,
+and each file goes on saving there. Your references, templates and styles are
+saved in the same folder, and Junoview on another computer reads them when you
+choose that folder there. Firefox and Safari cannot write to a folder, so the
+button there is <b>Download everything</b> and makes one <code>.zip</code>.
+Open the <code>.zip</code> in Junoview, or drop it onto the window, and every
+file in it is back.</li>
+<li><b>Opening a file that is here already.</b> When you open a file of
+something you already have and the two differ, Junoview asks. <b>Merge</b>
+brings what changed in the file into your copy: a presentation slide by slide,
+a logbook paragraph by paragraph, a notes page note by note. Where both
+changed the same thing, you choose. <b>Replace your copy</b> takes the file
+as it is, and <b>Keep both</b> opens the file under a new name. Your copy is
+kept in History before a merge or a replacement, and
+<kbd>Ctrl</kbd>+<kbd>Z</kbd> takes a merge back.</li>
 <li><b>See one before you open it.</b> In <b>File &rsaquo;
 Presentation</b> (Ctrl+K), point at
 a presentation (or tab to it) and its slides appear beside the list,
@@ -2222,6 +2252,14 @@ dialog can also make each new picture smaller as the picture is added (off).</li
 <code>.junoview.html</code> file to keep or send; <i>File &rsaquo;
 Presentation</i> (under Open) opens the file again later, or on
 another computer.</li>
+<li><b>Share a link.</b> Put a copy of a file online, for example in a public
+GitHub repository. Then choose <b>File &rsaquo; Share a link</b>, paste the
+address of the copy and press <b>Copy link</b>. Whoever follows the link is
+asked first, then presents the file or opens a copy of their own. Junoview
+does not store the file: each person&rsquo;s browser reads the file from where
+you put it. Upload a newer copy with the same name, and the same link opens the
+newer copy. Some websites do not let other pages read their files, and
+<b>Share a link</b> says so when you paste such an address.</li>
 <li>Presentations are robust to notebook edits: slides reference cells by
 <b>stable ids</b>, never position. Re-upload an edited notebook
 and everything still resolves; a deleted cell just leaves an empty
@@ -2237,6 +2275,14 @@ browser you are using (in Safari on iPhone, <i>Share</i> then <i>Add to
 Home Screen</i>). It then opens in its own window with no
 browser chrome, keeps working with no internet, and your notebooks
 still never leave your machine.</p>
+
+<h3>Report a problem</h3>
+<p><b><i data-ic="flag"></i> Report a problem</b>, at the top of Help, opens a
+form on GitHub with Junoview&rsquo;s version and your browser&rsquo;s name
+already in it. Say what happened, and paste a picture if a picture shows the
+problem. GitHub asks for a free account, and anyone can read what is written
+there, so leave out anything private. Nothing from your files goes with the
+form.</p>
 
 <h3>Support this project &#9829;</h3>
 <p>Junoview is free, with no sign-up and no cookies. Your notebooks

@@ -266,6 +266,8 @@ _JS_LABELED = {
     ("html/deck.html", "qat-auto"),     # renderAutosaveItem: "Autosave on"
     ("html/deck.html", "mi-autosave"),  # renderAutosaveItem: "Autosave: on"
     ("html/deck.html", "ask-alt"),      # askText: o.alt ("Turn off")
+    ("html/deck.html", "ask-alt2"),     # askText: o.alt2 ("Replace your copy")
+    ("html/page.html", "welcome-saveall"),  # homeSaveAllSync: evrSays
     ("html/page.html", "tv-plots"),     # setBtnText: "Plots" + state word
     ("html/page.html", "tv-markdown"),  # setBtnText
     ("html/page.html", "tv-code"),      # setBtnText

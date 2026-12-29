@@ -141,6 +141,11 @@ ASK = """() => {const d=document.getElementById('ask-dlg');
       c.querySelector('.nt-n').textContent),
     where:[...d.querySelectorAll('.nf-where input')].map(e=>e.value
       +(e.checked?'*':''))};}"""
+# whether the folder the picker gives holds a file of that name
+IN_TALKS = """async n => {const r=await navigator.storage.getDirectory();
+  try{const d=await r.getDirectoryHandle('Talks');
+    return (await (await d.getFileHandle(n)).getFile()).size>0;}
+  catch(e){return false;}}"""
 PRES = "(()=>{const p=SemApp.deckPres();return [p.name,p.slides.length," \
        "p.page||''];})()"
 
@@ -180,8 +185,8 @@ def test_new_presentation_is_one_question(browser, site):
     assert ask["cards"] == ["blank*", "talk", "lab", "defence", "poster"]
     assert ask["says"] == ["1 slide", "7 slides", "6 slides", "14 slides",
                            "1 page"]
-    # asked once: a folder, or this browser, which is marked to begin with
-    assert ask["where"] == ["folder", "browser*"]
+    # asked once: a folder, which is marked to begin with, or this browser
+    assert ask["where"] == ["folder*", "browser"]
     # the five cards are one row
     tops = pg.evaluate("[...document.querySelectorAll('#ask-dlg .tpl-card')]"
                        ".map(c=>Math.round(c.getBoundingClientRect().top))")
@@ -206,11 +211,10 @@ def test_new_presentation_is_one_question(browser, site):
                          timeout=5000)
     time.sleep(.8)
     assert pg.evaluate(PRES) == ["June talk", 6, ""]
-    # nothing more is asked, and the browser said it keeps the file for now
+    # nothing more is asked, and the file is in the folder chosen
     assert pg.evaluate("document.getElementById('ask-dlg').hidden")
-    said = pg.evaluate("(t=>t.hidden?'':t.textContent)("
-                       "document.getElementById('deck-toast'))")
-    assert said == "Kept in this browser, not in a file"
+    pg.wait_for_function(IN_TALKS, arg="June talk.junoview.html",
+                         timeout=15000)
     # where files are kept is not asked again
     pg.evaluate("SemApp.deckNew()")
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden",
@@ -220,6 +224,32 @@ def test_new_presentation_is_one_question(browser, site):
     assert again["where"] == [] and again["cards"][0] == "blank*", again
     pg.keyboard.press("Enter")
     time.sleep(.6)
+    assert not errors, errors
+    ctx.close()
+
+
+@in_a_browser
+def test_no_folder_chosen_after_all(browser, site):
+    """The computer's window shut with no folder picked: the file is made,
+    says where it is, and the next new file asks again."""
+    ctx, pg, errors = _editor(browser, site)
+    pg.evaluate("()=>{window.showDirectoryPicker=()=>Promise.reject("
+                "new DOMException('shut','AbortError'));}")
+    pg.evaluate("SemApp.deckNew()")
+    pg.wait_for_function("!document.getElementById('ask-dlg').hidden",
+                         timeout=8000)
+    time.sleep(.5)
+    pg.keyboard.press("Enter")
+    pg.wait_for_function("document.getElementById('ask-dlg').hidden",
+                         timeout=5000)
+    time.sleep(.6)
+    assert pg.evaluate("document.getElementById('deck-toast').textContent") \
+        == "No folder chosen, so this file is kept in this browser"
+    pg.evaluate("SemApp.deckNew()")
+    pg.wait_for_function("!document.getElementById('ask-dlg').hidden",
+                         timeout=8000)
+    time.sleep(.5)
+    assert pg.evaluate(ASK)["where"] == ["folder*", "browser"]
     assert not errors, errors
     ctx.close()
 

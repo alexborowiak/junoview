@@ -389,7 +389,8 @@ def test_a_project_kept_in_a_folder_or_downloaded_is_the_whole_project():
     """What the record leaves out is gone wherever it is opened next, and
     here too once the folder has been read again."""
     r = _run(NAMES + ("folderGroupRec", "projFilesCarry", "projKindOf",
-                      "projExt", "binderDownload"), (), PROJ + """
+                      "projExt", "binderDownload", "binderFileText"), (),
+             PROJ + """
       var fileHandles={},pres=null,sent=null;
       function projBlobGet(){return Promise.resolve('data:image/png;base64,A');}
       function loadDraft(n){return {name:n,slides:[]};}

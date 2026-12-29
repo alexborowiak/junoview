@@ -79,7 +79,8 @@ def test_import_counts_only_what_was_actually_stored():
     # refused, and the toast says which happened
     assert "var kept=draftSet(nm,JSON.stringify(np),true);" in fn
     assert "var imported=0,dropped=0,first=null,loose=null;" in fn
-    assert "if(!silent&&!loose){loose={name:nm,pres:np,kept:false};imported++;}" in fn
+    assert ("if(!silent&&!quiet&&!loose){\n"
+            "        loose={name:nm,pres:np,kept:false};imported++;}") in fn
     # ...and says so rather than reporting a clean success
     assert "did not fit in " in fn
     assert "This browser is full." in fn

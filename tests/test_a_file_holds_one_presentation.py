@@ -35,7 +35,7 @@ def test_the_file_is_this_deck_only(out):
 
 def test_the_same_deck_is_not_a_new_deck(out):
     assert "  function sameDeck(have,np){" in out
-    assert ("      if(clash&&sameDeck((pres&&pres.name===nm)?pres:clash,np)){"
+    assert ("      if(clash&&sameDeck((pres&&pres.name===nm)?pres:clash,np)\n"
             ) in out
     assert "  function fileDeckCount(txt){" in out
 
@@ -58,10 +58,11 @@ def test_the_opened_file_names_the_deck(out):
 
 
 def test_reopening_a_file_is_the_same_deck_though_its_objects_got_ids():
-    """Showing a deck gives each object an id (oid), so the copy in memory
-    would no longer equal the file. The ids are bookkeeping: sameDeck leaves
-    them out and still tells a real change apart, so reopening a saved file
-    does not ask whether to replace it or make two copies."""
+    """Showing a deck gives each object an id (oid) and the deck its empty
+    lists, so the copy in memory would no longer equal the file. They are
+    bookkeeping: sameDeck leaves them out and still tells a real change
+    apart, so reopening a file does not ask whether to replace it or make two
+    copies."""
     import json
     import subprocess
     import tempfile
@@ -82,13 +83,16 @@ def test_reopening_a_file_is_the_same_deck_though_its_objects_got_ids():
                           ("deckSaveSig", "deckNoOids", "sameDeck"))
               + "\nvar file={name:'T',slides:[{annots:[{k:'text',text:'a'}]}]};"
               "\nvar here=deep(file);here.slides[0].annots[0].oid='o1x';"
+              "\nhere.styles={};here.bib={};"
               "\nvar edited=deep(here);edited.slides[0].annots[0].text='b';"
+              "\nvar cited=deep(here);cited.bib={a:{title:'A'}};"
               "\nconsole.log(JSON.stringify([sameDeck(here,file),"
-              "sameDeck(edited,file)]));\n")
+              "sameDeck(edited,file),sameDeck(cited,file)]));\n")
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "run.js"
         p.write_text(script, encoding="utf-8")
         r = subprocess.run(cmd + [str(p)], capture_output=True, text=True,
                            encoding="utf-8", env=env, timeout=60)
     assert r.returncode == 0, r.stderr[:2000]
-    assert json.loads(r.stdout.strip().splitlines()[-1]) == [True, False]
+    assert json.loads(r.stdout.strip().splitlines()[-1]) == [
+        True, False, False]

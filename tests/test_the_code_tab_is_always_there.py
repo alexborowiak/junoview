@@ -69,7 +69,8 @@ def test_the_presentations_controls_are_never_hidden_with_the_selection():
     html = assets.load("html/deck.html")
     for cid in DECK_LEVEL:
         assert " hidden" not in _tag(html, cid), cid
-    for cid in ("cb-run", "cb-clear", "cb-exe", "cb-fold", "cb-runclick"):
+    for cid in ("cb-run", "cb-clear", "cb-exe", "cb-fold", "cb-runclick",
+                "cb-sliders"):
         assert " hidden" in _tag(html, cid), cid
     deck = assets.deck_js()
     tables = deck[deck.index("  var FMT_KINDS={"):
@@ -83,7 +84,7 @@ def test_the_presentations_controls_are_never_hidden_with_the_selection():
     assert "    CB_STYLE_KEYS.forEach(function(k){if(nx[k]!=null) a[k]=nx[k];});" \
         in deck
     assert "'#cb-exe':'code'" not in tables
-    assert "#cb-run #cb-clear #cb-runclick #cb-exe" in tables
+    assert "#cb-run #cb-clear #cb-runclick #cb-sliders #cb-exe" in tables
     # ...and their pressed states follow the presentation on every pass
     assert "  function cbDeckSync(){" in deck
     assert deck.count("if(typeof cbDeckSync==='function') cbDeckSync();") == 2

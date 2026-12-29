@@ -396,11 +396,12 @@ def test_it_grows_with_its_lines_and_widens_for_a_long_one(out):
 
 
 def test_it_is_drawn_everywhere_the_slide_is(out):
-    # the canvas, the show, a print and an export: renderAnnots
+    # the canvas, the show, a print and an export: renderAnnots, with the
+    # values its sliders have been moved to
     assert ("      } else if(a.k==='code'){\n        /* a box of code, its fa"
             "ce coloured from its source on every draw\n           "
-            "(53b-code-box.js) */\n        placeAnnot(codeBoxEl(layer,s,a,"
-            "i,editing));") in out
+            "(53b-code-box.js) */\n        placeAnnot(sldAs(a,function(){\n"
+            "          return codeBoxEl(layer,s,a,i,editing);}));") in out
     # the strip's thumbnail
     assert "      if(a.k==='code'){miniCode(d,a);return;}" in out
     # named in the Objects pane, found by Find, fenced in the review

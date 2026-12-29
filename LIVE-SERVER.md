@@ -89,7 +89,8 @@ HTTPS themselves:
 2. Attach a **volume / persistent disk at `/data`**. Without one, every
    restart forgets the presentations and signs everyone out.
 3. Set `JUNOVIEW_PUBLIC_URL` to the address the platform gives you, and
-   `JUNOVIEW_LIVE_HOST_KEY` to a long random string.
+   `JUNOVIEW_LIVE_HOST_KEY` to a long random string. On Railway, press
+   **Deploy** after that: it holds changes until then.
 4. Keep it **always on**. A free plan that sleeps when idle drops
    everyone's live connection, and some have no persistent disk at all.
 
@@ -115,7 +116,7 @@ or listed email addresses):
 
 | Level | What its holders can do |
 |---|---|
-| Follow along | watch the slide the person who made the link is on, with their pointer; look around and Rejoin live; comment and chat unless that person turns it off |
+| Follow along | watch the slide the person who made the link is on, with their pointer and the sliders they move; look around and Rejoin live; comment and chat unless that person turns it off |
 | Comment only | view, comment, reply, resolve; change or remove only their own comments |
 | Change words only | also change the words in existing boxes and the notes, without moving, adding or deleting anything |
 | Edit everything | anything (optionally with animations locked) |
@@ -149,9 +150,12 @@ from the 60 who can edit or comment. Followers see what you show:
 presenting, the slide as presented, click by click; editing, the whole
 slide you are on. Your mouse shows as an arrow over the slide, with no
 name; with the show's laser (P) or magnifier (M) in hand they see that
-laser or magnifier, and a black screen (B) is black for them too. Only
-your pointer is sent: theirs never leave their browsers. Back and Next
-(or the arrow keys) let them look around; **Rejoin live** brings them
+laser or magnifier, and a black screen (B) is black for them too. A
+slider you move on a slide moves for them as well, with the drawing it
+changes or what the code printed for you. Code boxes, and drawings made in
+Python, run on your computer only. Only your pointer is sent: theirs never
+leave their browsers. Back and Next (or the arrow keys) let them look
+around, and so does moving a slider themselves; **Rejoin live** brings them
 back to you. They cannot change anything.
 
 Followers hold only what you have shown: the slides you have been on
@@ -168,9 +172,10 @@ What a follower's browser holds can be read, so the server never sends
 a follower your speaker notes, hidden slides or the other versions of a
 slide, anyone else's comments, or the list of changes. Nothing else of
 your computer is sent: only which slide of this presentation you are
-on, how far its clicks have gone, and where your pointer is over the
-slide. When this presentation is not on your screen, followers see that
-you are not showing it.
+on, how far its clicks have gone, where your pointer is over the slide,
+and the sliders you moved on it with what the code made. When this
+presentation is not on your screen, followers see that you are not
+showing it.
 
 **Live / Paused**, beside Present, says whether followers see you now.
 Red **Live**: they follow what you show. Click it for **Paused**: they

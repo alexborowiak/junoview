@@ -316,7 +316,8 @@ def test_only_a_first_visit_plays_by_itself():
                 "'junoview:home-side'"):
         assert f"!localStorage.getItem({key})" in first, key
     assert "var KEY='junoview:intro'" in sec
-    assert "if(!firstVisit()) return;" in sec
+    # nor by somebody who follows a link to a file
+    assert "if(!firstVisit()||/^#\\/?open\\//.test(initialHash)) return;" in sec
     assert ("if(!btn||!document.body.classList.contains('jv-site')) return;"
             in sec)
     due = sec[sec.index("function due(){"):]
