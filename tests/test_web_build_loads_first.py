@@ -173,6 +173,7 @@ def test_a_build_without_the_example_opens_it_as_before(tmp_path,
     monkeypatch.setattr(web, "find_gifs", lambda: None)
     monkeypatch.setattr(web, "find_home_demos", lambda: None)
     monkeypatch.setattr(web, "find_example", lambda: None)
+    monkeypatch.setattr(web, "write_learn", lambda out: {})
     build_web(tmp_path)
     idx = (tmp_path / "index.html").read_text(encoding="utf-8")
     assert _app_data(idx)["web"] == {"demos": 0, "pre": {}}
@@ -190,6 +191,14 @@ def test_the_runtime_is_in_the_page_and_its_old_file_goes(built):
     assert f"window.__jvBuild='{version}';" in head
     assert "window.semPy=" in head and 'src="web-runtime.js"' not in idx
     assert not (built / "web-runtime.js").exists()
+
+
+def test_the_page_knows_the_presentations_beside_it(built):
+    idx = (built / "index.html").read_text(encoding="utf-8")
+    told = _app_data(idx)["web"]["learn"]
+    assert told["numpy"] == "NumPy for environmental science"
+    assert {p.name for p in (built / "learn").iterdir() if p.is_dir()} \
+        == set(told)
 
 
 def test_only_the_site_page_counts_visits(built):
@@ -311,7 +320,7 @@ console.log(JSON.stringify({
 
 _RUNTIME_ENV = r"""
 const vm=require('vm');
-function boot(state){
+function boot(state,at,more){
   const made=[],load=[],idle=[],registered=[];
   class Worker {constructor(u){made.push(u);this.sent=[];}
     postMessage(m){this.sent.push(m);} terminate(){}}
@@ -323,9 +332,11 @@ function boot(state){
   const ctx={window,navigator:{serviceWorker},Worker,
     setTimeout:(f,ms)=>globalThis.setTimeout(f,ms),
     clearTimeout:id=>globalThis.clearTimeout(id),
+    location:Object.assign({hash:'',search:'',pathname:'/'},at),
     document:{readyState:state,dispatchEvent:()=>{}},Event:class {}};
+  Object.assign(ctx,more);
   vm.runInNewContext(RUNTIME,ctx);
-  return {api:window.semPy,made,load,idle,registered,
+  return {window,api:window.semPy,made,load,idle,registered,
     fireLoad(){load.splice(0).forEach(f=>f());},
     fireIdle(){idle.splice(0).forEach(([f])=>f());}};
 }
@@ -391,6 +402,49 @@ console.log(JSON.stringify({held,one,both,timeout:b.made.length,
                       "ms": 15000, "intent": 1}
 
 
+def test_a_ready_presentation_is_asked_for_before_the_page(tmp_path):
+    """#/learn/<id> in the address: the slide's picture stands in the
+    window and the file is on its way while the page's scripts load, ahead
+    of Python's quiet start. Any other address asks for nothing."""
+    code = _RUNTIME_ENV + r"""
+function visit(hash,search){
+  const got=[],pics=[],urls=[],cls=new Set(),root={style:{},classList:{
+    toggle:(c,on)=>{if(on) cls.add(c); else cls.delete(c);}}};
+  const a=boot('complete',{hash,search:search||'',pathname:'/jv/'},{
+    history:{replaceState:(s,t,u)=>urls.push(u)},
+    fetch:u=>{got.push(u);return Promise.resolve({ok:true});},
+    Image:class {set src(u){pics.push(u);}},
+    document:{readyState:'complete',dispatchEvent:()=>{},
+      documentElement:root}});
+  a.fireIdle();
+  const l=a.window.__jvLearn,look=root.style.background||'',on=[...cls];
+  a.window.__jvCover('');
+  return {got,pics,urls,look,on,id:l?l.id:null,python:a.made.length,
+    after:[root.style.background||'',cls.size]};
+}
+console.log(JSON.stringify([visit('#/learn/numpy/s4','?l=numpy'),
+  visit('#/learn/xarray'),visit('#/pres/numpy/s4'),
+  visit('#/learn/..%2f..'),visit('')]));
+process.exit(0);
+"""
+    slide, project, *others = run_js(
+        tmp_path, "const RUNTIME=" + json.dumps(
+            assets.load("js/web-runtime.js")) + ";\n" + code)
+    assert slide["got"] == ["learn/numpy/deck.json"]
+    assert slide["pics"] == ["learn/numpy/4.webp"]
+    assert "learn/numpy/4.webp" in slide["look"]
+    assert (slide["id"], slide["on"]) == ("numpy", ["jv-learn"])
+    assert slide["python"] == 0            # the slides first
+    assert slide["after"] == ["", 0]
+    # ?l= has done its work: a reload is answered like any other
+    assert slide["urls"] == ["/jv/#/learn/numpy/s4"]
+    assert project["pics"] == ["learn/xarray/1.webp"]
+    assert project["urls"] == []
+    for o in others:
+        assert (o["got"], o["pics"], o["look"], o["id"], o["python"]) \
+            == ([], [], "", None, 1)
+
+
 def test_offline_is_announced_only_when_the_copy_is_complete(tmp_path):
     code = r"""
 const vm=require('vm');
@@ -404,6 +458,7 @@ async function run(ok){
     ready:Promise.resolve({active}),register:()=>Promise.resolve()};
   const window={addEventListener:()=>{},requestIdleCallback:f=>f()};
   const ctx={window,navigator:{serviceWorker},Worker,MessageChannel,
+    location:{hash:'',search:'',pathname:'/'},
     performance:{getEntriesByType:()=>[{name:'https://cdn.plot.ly/plotly-2.35.2.min.js'}]},
     document:{readyState:'complete',dispatchEvent:e=>events.push(e.type)},
     Event:class {constructor(t){this.type=t;}}};
@@ -667,6 +722,23 @@ def test_a_script_tag_runtime_file_is_fetched_with_cors_and_kept(tmp_path):
     assert out["t3"] == "opaque"
     assert out["f3"] == [[PLOTLY, "cors"], [PLOTLY, "no-cors"]]
     assert out["t4"] == "cors" and out["f4"] == []   # a hit is final
+
+
+def test_the_ready_presentations_come_from_the_site(tmp_path):
+    """learn/ is not the app, and the page a link to one of them asks for
+    (?l=) must know the presentation it names: neither is answered from an
+    earlier build's copy. The address it leaves behind is."""
+    code = r"""
+(async()=>{
+  const a=env();
+  await a.fire('install');
+  const ask=async u=>!!(await a.fire('fetch',{request:new a.Request(u)}));
+  console.log(JSON.stringify([await ask('learn/numpy/'),
+    await ask('learn/numpy/deck.json'),await ask('?l=numpy'),
+    await ask('./'),await ask('./?x=1'),await ask('icon.svg')]));
+})();
+"""
+    assert _run_sw(tmp_path, code) == [False, False, False, True, True, True]
 
 
 def test_offline_navigation_to_index_html_is_the_page(tmp_path):

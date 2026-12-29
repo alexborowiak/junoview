@@ -117,6 +117,8 @@ src/junoview/
 │   └── vcs.py             optional git awareness
 │
 ├── web.py             the client-side (Pyodide) build
+├── web_learn.py       the ready presentations beside it (examples/learn/),
+│                      each at an address of its own
 ├── widget.py          the in-Jupyter anywidget view
 ├── branding.py        icons, logo, favicon, links
 └── cli.py             the `junoview` command
@@ -193,6 +195,13 @@ from what the browser already holds. Plotly is kept the first time a page uses
 it, and a new build carries the old one's pinned runtime files over.
 The Pyodide version is pinned in two places — `web-worker.js` and the service
 worker's lists — bump them together.
+
+The site also carries ready presentations (`examples/learn/`), so that a link
+in a forum opens one with its code ready to run. `web_learn.py` writes a page
+for each at `learn/<id>/`, with its own title and picture for the link's
+preview, and that page goes straight on to `#/learn/<id>/s<n>` in the app,
+where `deck/68-learn.js` opens the file as one of the reader's own. After
+changing one, `tools/learn_shots.py` takes its pictures again.
 
 ## Testing
 

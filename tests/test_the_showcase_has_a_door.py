@@ -121,7 +121,7 @@ console.log(JSON.stringify(got));
 
 
 ROUTER = ("routeParse", "examplePre", "exampleCarries", "napDeckNames",
-          "napCarrying", "applyHash")
+          "napCarrying", "routeSlide", "learnNamed", "applyHash")
 
 
 def _run(scenario=None):

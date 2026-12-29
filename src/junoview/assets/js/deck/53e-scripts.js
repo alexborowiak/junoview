@@ -94,8 +94,8 @@
      scrOut holds what each script's last run said, by id, for this
      session: {state, lang, ok, t, figs, status, id}. */
   var scrOut={};
-  function scrExec(sc,atStart){
-    var lang=scrLang(sc.name)||'python';
+  function scrExec(sc,atStart,quiet){
+    var lang=scrLang(sc.name)||'python',ns=cbNs();
     var R0=cbRunners[lang];
     var o={state:(cbBig(lang)&&!(R0&&R0.warm))?'loading':'running',lang:lang};
     scrOut[sc.id]=o;
@@ -113,7 +113,9 @@
         o.figs=Array.isArray(r.figs)?r.figs:[];
         scrPaintOut();
       }
-      if(atStart&&!r.ok)
+      if(quiet&&!r.ok&&cbRunners[lang]&&cbRunners[lang].scrInit)
+        delete cbRunners[lang].scrInit[ns];
+      else if(atStart&&!r.ok)
         toast(sc.name+' (Run at start) stopped at an error: '
           +scrLine(r.out,false),9000);
       return r;
@@ -124,8 +126,9 @@
      runs in the order they were requested). Done once per namespace,
      until Restart (cbRestart) or the runner stopping (a new runner has no
      record) clears it. skip: a marked script that is itself about to
-     run. */
-  function scrInitFor(lang,skip){
+     run. quiet: nobody has pressed Run yet (68-learn.js), so an error says
+     nothing and the scripts run again before the first Run. */
+  function scrInitFor(lang,skip,quiet){
     var ns=cbNs();
     if(!ns) return;   /* Share variables off: nothing carries over */
     var list=scrList().filter(function(sc){
@@ -135,7 +138,7 @@
     R.scrInit=R.scrInit||{};
     if(R.scrInit[ns]) return;
     R.scrInit[ns]=1;
-    list.forEach(function(sc){if(sc.id!==skip) scrExec(sc,true);});
+    list.forEach(function(sc){if(sc.id!==skip) scrExec(sc,true,quiet);});
   }
   /* Run, from the pane, the button on a slide or its Run tag: the
      scripts marked Run at start first, then this one. Stop while it runs. */

@@ -123,7 +123,8 @@ var ribbonFitHold=false,ribbonFitOwed=false,ribbonFitLater=false;
 function applyZoom(){}
 function fitEditRibbon(){if(ribbonFitHold){ribbonFitOwed=true;return;}
   fits++;ribbonFitStats.fits++;}
-var plan=null;
+var plan=null,deckEl={hidden:false},pres={name:'Talk'};
+function learnIdOf(){return '';}
 function setUIModeRun(m,outer){plan(m,outer);}
 function frame(){var r=R.splice(0);r.forEach(function(f){f();});}
 function tasks(){var t=T.splice(0);t.forEach(function(f){f();});}

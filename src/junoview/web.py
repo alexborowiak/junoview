@@ -37,6 +37,7 @@ from .notebook.sources import doc_from_bytes, doc_from_text
 from .render.highlight import highlight_trace
 from .render.page import SITE_INK, has_marked_math, render_page, render_shell
 from .render.static import static_files
+from .web_learn import write_learn
 
 # A fixed timestamp for every zip member. Without it the archive's bytes change
 # on every build, and the committed docs/ Pages build would show a diff each
@@ -401,6 +402,10 @@ def build_web(outdir: Path, example: Path | None = None) -> None:
     # GIFs are copied for README.md's links alone.
     _copy_gifs(outdir)
     web: dict[str, object] = {"demos": 1 if _copy_home_demos(outdir) else 0}
+    # the ready presentations, each at learn/<id>/
+    learn = write_learn(outdir)
+    if learn:
+        web["learn"] = learn
     pre: dict[str, dict[str, object]] = {}
     # what the service worker keeps with the runtime once Python is up
     warm: list[str] = []

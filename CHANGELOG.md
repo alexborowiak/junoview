@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Presentations to learn from
+
+- junoview.com has presentations that teach, with real sea and weather data:
+  xarray in three parts with a page of quick notes, and NumPy for
+  environmental science. **Learn xarray and NumPy** at the foot of Home lists
+  them.
+- Each has a link of its own, and the link can name a slide:
+  `junoview.com/learn/numpy/#7`. It opens straight in the show, with that
+  slide on screen and the code ready to run.
+- What opens is yours: run the code, change it, and come back to it by the same
+  link. A link from one presentation to another opens in the same window.
+- Typing in a code box in the show no longer moves its Run button.
+- Code that draws shows its plot and nothing else. A line such as
+  `<matplotlib.collections.QuadMesh object>` came with it.
+
 ### A permanent live server
 
 - The live server is published as a ready-made image, so **Servers > Get a

@@ -250,6 +250,7 @@ class Worker {
   terminate(){this.terminated=true;}
 }
 const context={window:{addEventListener:()=>{}},navigator:{},Worker,
+  location:{hash:'',search:'',pathname:'/'},
   document:{dispatchEvent:()=>{}},Event:class {}};
 vm.runInNewContext(RUNTIME,context);
 const api=context.window.semPy;
@@ -288,6 +289,7 @@ function boot(fails){let worker,registered=0,warm=[],loaded=[];
   const context={window:{addEventListener:(t,f)=>{if(t==='load')loaded.push(f);},
       requestIdleCallback:f=>f()},
     navigator:{serviceWorker},Worker,MessageChannel,
+    location:{hash:'',search:'',pathname:'/'},
     performance:{getEntriesByType:()=>[]},
     document:{readyState:'interactive',dispatchEvent:()=>{}},Event:class {}};
   vm.runInNewContext(RUNTIME,context);

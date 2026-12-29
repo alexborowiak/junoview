@@ -44,6 +44,15 @@
 <meta name="twitter:description" content="A free presentation editor for
  people who work with data: git-style version history, layers, code boxes
  and figures from your Jupyter notebooks. No sign-up.">
+<!-- A link to one of the site's presentations: the slide's picture is on
+     the root element (web-runtime.js), and the page is hidden behind it
+     until the show is up. -->
+<style>
+html.jv-learn>body{visibility:hidden}
+html.jv-learn::after{content:"Opening\2026";position:fixed;right:18px;
+bottom:14px;font:500 14px/1.4 system-ui,sans-serif;color:#e9e3d6;
+text-shadow:0 1px 3px #000}
+</style>
 <!-- Visit counts for junoview.com (Cloudflare Web Analytics). Only the web
      build reads this head, so a local app or an exported file never
      carries it. A module script is deferred, so it never holds up the

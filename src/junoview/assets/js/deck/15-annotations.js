@@ -5192,7 +5192,7 @@
       }
       var wh=mdHref(el.getAttribute('href')||'');
       if(!wh||wh.charAt(0)==='#') return false;
-      window.open(wh,'_blank','noopener,noreferrer');
+      if(!learnFollow(wh)) window.open(wh,'_blank','noopener,noreferrer');
       return true;
     }
     /* a button that runs one of the presentation's scripts */
@@ -5204,7 +5204,7 @@
     if(el.getAttribute('data-link')==='url'){
       var h=el.getAttribute('data-href');
       if(!h) return false;
-      window.open(h,'_blank','noopener,noreferrer');
+      if(!learnFollow(h)) window.open(h,'_blank','noopener,noreferrer');
       return true;
     }
     var i=linkSlideIdx(el.getAttribute('data-sid')||'');

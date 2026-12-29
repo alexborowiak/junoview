@@ -174,6 +174,7 @@ def test_the_asset_loaders_and_the_files_agree():
               "html/web-loader.html",
               "html/home-trail.html",
               "html/home-doors.html",
+              "html/learn.html",
               "html/remote.html"}
     loaded |= {f"js/deck/{p}.js" for p in assets.DECK_PARTS}
     on_disk = {p.relative_to(PKG / "assets").as_posix()

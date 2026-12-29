@@ -341,6 +341,29 @@ def test_a_plot_comes_back_as_a_picture_and_the_figure_is_closed():
     assert figs == []
 
 
+def test_a_plotting_call_does_not_print_what_it_gives_back():
+    """``plt.bar(...)`` on the last line gives back the bars: the picture
+    says it. Anything that is not a drawing is still shown."""
+    pytest.importorskip("matplotlib")
+    env: dict = {}
+    exec(_py_runner(), env)
+
+    def run(last):
+        return json.loads(env["_jv_run"](
+            "import matplotlib, matplotlib.pyplot as plt\n" + last))[:3]
+
+    for last in ("plt.bar([1, 2], [3, 4])", "plt.plot([1, 2])",
+                 "plt.hist([1, 2, 2])", "plt.subplots(1, 2)[1]",
+                 "plt.gca()"):
+        ok, out, figs = run(last)
+        assert (ok, out, len(figs)) == (True, "", 1), last
+    ok, out, figs = run("bars = plt.bar([1], [3])\n[1, 2]")
+    assert (ok, out, len(figs)) == (True, "[1, 2]\n", 1)
+    # with no plot, what it gives back is all there is
+    ok, out, figs = run("matplotlib.lines.Line2D([0], [1])")
+    assert ok and "Line2D" in out and figs == []
+
+
 def test_missing_imports_are_named_only_where_pyodide_can_say():
     """Outside Pyodide there is no find_imports: nothing is named, and
     nothing breaks"""

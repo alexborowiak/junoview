@@ -15,8 +15,10 @@
 *.gif   binary
 *.png   binary
 *.webp  binary
+*.jpg   binary
 *.svg   text eol=lf
 *.ipynb text eol=lf
+*.junoview text eol=lf
 
 # GitHub language stats: the committed Pages build and the example notebooks
 # are output, not the codebase people should be judged on.

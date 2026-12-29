@@ -1813,12 +1813,13 @@
     ta.addEventListener('input',function(){
       paint();
       /* a line longer than the box widens it, as far as the page edge,
-         for cbWidth's reason. Never narrower: you sized it. An anchored
-         box stays as it is -- its x is measured from the edge that would
-         move. */
+         for cbWidth's reason. Never narrower: you sized it, and the lines
+         it opened with fit the size you gave it, so only a longer one
+         counts. An anchored box stays as it is -- its x is measured from
+         the edge that would move. */
       if(!a.anch){
         var want=cbWidth(ta.value,cbSize(a)),now=a.w||CB_W;
-        if(want>now){
+        if(want>now&&want>cbWidth(opened,cbSize(a))){
           a.w=Math.max(now,Math.min(want,98-(+a.x||0)));
           box.style.width=a.w+'%';
         }

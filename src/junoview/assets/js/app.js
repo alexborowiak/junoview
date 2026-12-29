@@ -5734,6 +5734,7 @@
      #/guide/<id>  starts an interactive guide (GUIDE_MENU's ids).
      #/open/<address>  opens a file somebody has put online, after asking
      (the editor's 60h-share-a-link.js).
+     #/learn/<id>[/s<n>]  the show of a presentation the site carries.
      Bookmarkable + survives reload + back/forward, in every mode (hash only,
      so no server routing needed). The deck registers deckState/deckOpen. */
   var initialHash=location.hash, routeReady=false, pendingRoute=null,
@@ -5764,6 +5765,8 @@
   }
   function updateHash(){
     if(!routeReady) return;
+    /* the address is a presentation's that is still on its way */
+    if(APP.learnOpening&&APP.learnOpening()) return;
     /* a project's File control with no file open: the project's own
        address, so Back never lands on the file loaded under the page */
     var w=APP.deckWhere&&APP.deckWhere();
@@ -5777,7 +5780,7 @@
          address is applied when the next notebook arrives, and closes the
          editor a moment after that notebook was opened from it. */
       if(pendingRoute&&routeParse(pendingRoute)[0]==='doc') pendingRoute=null;
-      setHash('#/pres/'+encodeURIComponent(d.name)
+      setHash((d.learn?'#/learn/'+d.learn:'#/pres/'+encodeURIComponent(d.name))
         +(d.slide!=null?('/s'+(d.slide+1)):''));
       return;
     }
@@ -5809,6 +5812,16 @@
     try{history.replaceState(null,'',location.pathname+location.search+h);}
     catch(e){}
   };
+  /* the slide an address names, from 0 */
+  function routeSlide(part){
+    return /^s\d+$/i.test(part||'')
+      ?Math.max(0,parseInt(part.slice(1),10)-1):0;
+  }
+  /* the address of the site's presentation of that name, or '' */
+  function learnNamed(name){
+    var l=(APP.mode==='web'&&APP.web&&APP.web.learn)||{};
+    return Object.keys(l).filter(function(id){return l[id]===name;})[0]||'';
+  }
   /* idempotent: applying the hash for the view already showing is a no-op,
      so a programmatic setHash -> hashchange never loops or double-renders */
   function applyHash(hash){
@@ -5838,6 +5851,12 @@
       var to=String(hash).replace(/^#\/?open\//,'');
       lastView=null;
       jvDeck.then(function(){if(APP.deckOpenLink) APP.deckOpenLink(to);});
+      return;
+    }
+    /* a presentation the site carries, in its show (68-learn.js) */
+    if(parts[0]==='learn'&&/^[a-z0-9-]{1,60}$/.test(parts[1]||'')){
+      jvDeck.then(function(){
+        if(APP.learnOpen) APP.learnOpen(parts[1],routeSlide(parts[2]));});
       return;
     }
     /* The editor shows decks and Home's presentation list. A route to one
@@ -5894,9 +5913,7 @@
       if(APP.deckFilesOpen(parts[1])) return;
     }
     if(parts[0]==='pres'&&parts[1]){
-      var slide=0;
-      if(parts[2]&&/^s\d+$/i.test(parts[2]))
-        slide=Math.max(0,parseInt(parts[2].slice(1),10)-1);
+      var slide=routeSlide(parts[2]);
       var st=APP.deckState&&APP.deckState(),
         stw=APP.deckWhere&&APP.deckWhere();
       /* (not the file under a project's File control: that is not open) */
@@ -5943,6 +5960,9 @@
           webOpenUrl('example_climate_analysis.ipynb',true);
           return;
         }
+        /* one of the site's, at the address of somebody's own copy of it */
+        var lid=learnNamed(parts[1]);
+        if(lid&&APP.learnOpen){APP.learnOpen(lid,slide);return;}
         updateHash();
       }
     } else if(parts[0]==='doc'&&parts[1]){
@@ -6061,7 +6081,7 @@
       routeReady=true;
       var parts=routeParse(initialHash);
       if(parts.length&&(parts[0]==='doc'||parts[0]==='pres'||parts[0]==='home'
-         ||parts[0]==='guide'||parts[0]==='open'))
+         ||parts[0]==='guide'||parts[0]==='open'||parts[0]==='learn'))
         pendingRoute=initialHash;
       if(parts[0]==='servers') pendingRoute=initialHash;
       if(parts[0]==='references') pendingRoute=initialHash;
@@ -24023,6 +24043,8 @@
       more.scrollIntoView({behavior:still.matches?'auto':'smooth',
         block:'start'});
     });
+    var learn=$('.lp-learn');
+    if(learn) learn.hidden=!(APP.web&&APP.web.learn);
     var figs=$$('.hp');
     if(!figs.length) return;
     function none(f){

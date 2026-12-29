@@ -1589,7 +1589,8 @@
     var name=pres.name;
     gdWait=setTimeout(function go(){
       gdWait=0;
-      if(gdRun||deckEl.hidden||mode!=='edit'||!pres) return;
+      /* a project's page may have come up over the file since */
+      if(gdRun||deckEl.hidden||mode!=='edit'||!pres||projUp()) return;
       /* a new file's own question comes first, and may name it */
       if($('#ask-dlg:not([hidden])')){
         name='';gdWait=setTimeout(go,400);return;}

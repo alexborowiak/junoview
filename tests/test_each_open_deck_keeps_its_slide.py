@@ -129,7 +129,7 @@ def test_back_and_forward_leave_a_deck_the_same_way():
     deck to another); the deck it leaves keeps its slide as a tab's own
     switch would."""
     src = assets.deck_js()
-    i = src.index("window.SemApp.deckOpen=function(name,slide){")
+    i = src.index("window.SemApp.deckOpen=function(name,slide,m){")
     body = src[i:src.index("\n  };\n", i)]
     assert "if(pres.name&&pres.name!==name) noteOpenSlide(pres.name,cur);" \
         in body

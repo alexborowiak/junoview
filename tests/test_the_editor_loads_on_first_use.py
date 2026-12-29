@@ -550,6 +550,10 @@ HOOKS: dict[str, list[tuple[str, str]]] = {k: v if isinstance(v, list)
     # the title and cells the slides' figures of a key came from, for a key
     # whose tab holds another notebook; no editor, no slides
     "nbSlidesPrint": ("absent", "no slides name a notebook's key"),
+    # the site's own presentations, by address
+    "learnOpen": ("absent", "its address waits for the editor, as a deck "
+                            "route does (applyHash)"),
+    "learnOpening": ("absent", "no presentation of the site's is on its way"),
     # whether this browser's kept files could not be read; only the editor
     # reads them, and until it has Home says Loading
     "draftsMissed": ("absent", "nothing has been read, so nothing is missed"),

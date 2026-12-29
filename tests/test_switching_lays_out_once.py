@@ -65,6 +65,9 @@ var stage={querySelector:function(s){if(s==='.slide') zooms++;return null;}};
 function $(s){if(s==='#edit-tools') fits++;return null;}
 var plan=null;
 function setUIModeRun(m,outer){plan(m,outer);}
+var pres={name:'Talk'},site='',wrote=0;
+function learnIdOf(){return site;}
+function routeSync(){wrote++;}
 """
 _HOLD_FNS = ("applyZoom", "ribbonFitRelease", "fitEditRibbon", "setUIMode")
 
@@ -113,6 +116,10 @@ def test_a_mode_switch_fits_the_page_and_the_ribbon_once():
       // outside a switch nothing is held
       zooms=0;fits=0;applyZoom();fitEditRibbon();
       out.free={zooms:zooms,fits:fits};
+      // the show of a presentation of the site's has an address of its own
+      out.wrote=[wrote];site='numpy';
+      plan=function(m,outer){if(outer) setUIMode('edit');};
+      setUIMode('view');out.wrote.push(wrote);
       console.log(JSON.stringify(out));
     """)
     # held: nothing measured or rendered until the switch lets go
@@ -127,6 +134,7 @@ def test_a_mode_switch_fits_the_page_and_the_ribbon_once():
     assert got["innerLeft"] == {"zooms": 0, "fits": 0, "rhold": True}
     assert got["nested"] == {"zooms": 1, "fits": 1}
     assert got["free"] == {"zooms": 1, "fits": 1}
+    assert got["wrote"] == [0, 1]            # by the outer switch, once
 
 
 def test_the_switch_commits_typing_lets_go_before_the_strip_and_hands_focus_last():
@@ -369,6 +377,7 @@ function tick(ms){now+=ms;timers.forEach(function(t){
   if(t.f&&t.at<=now){var f=t.f;t.f=null;f();}});}
 var window={SemApp:{updateHash:function(){writes++;}}};
 var mode='view',deckEl={hidden:false},routeT=null,ROUTE_TALK_MS=250;
+function learnReady(){}
 """
 
 

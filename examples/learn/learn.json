@@ -1,0 +1,35 @@
+{
+  "title": "Learn xarray and NumPy",
+  "about": "Slides with drawings that move and Python you can run on them, on real climate data.",
+  "projects": {
+    "xarray": {
+      "name": "xarray",
+      "title": "Learn xarray",
+      "about": "Three presentations, beginner to advanced, and a page of short notes to copy from. The code runs on the slides, on 35 years of sea temperatures.",
+      "files": ["xarray-beginner", "xarray-intermediate", "xarray-advanced", "xarray-notes"]
+    }
+  },
+  "presentations": {
+    "xarray-beginner": {
+      "title": "xarray for beginners",
+      "about": "Open a file, pick a place or a date, average and plot, on 35 years of sea temperatures. The code runs on the slides."
+    },
+    "xarray-intermediate": {
+      "title": "xarray, intermediate",
+      "about": "Groups, moving averages, weights and masks, on 35 years of sea temperatures. The code runs on the slides."
+    },
+    "xarray-advanced": {
+      "title": "xarray, advanced",
+      "about": "Chunks and Dask, many files at once, your own functions and smaller files. The code runs on the slides."
+    },
+    "xarray-notes": {
+      "title": "Quick array notes for xarray",
+      "about": "32 short notes, each with a few lines of xarray to copy."
+    },
+    "numpy": {
+      "under": "NumPy",
+      "title": "NumPy for environmental science",
+      "about": "Axes, masks, missing values, moving windows and trends, on 35 years of heat in Phoenix, Arizona. The code runs on the slides."
+    }
+  }
+}

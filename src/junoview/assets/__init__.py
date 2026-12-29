@@ -262,6 +262,7 @@ DECK_PARTS = (
     "66-live",
     "66b-phone-remote",
     "67-interactive-guides",
+    "68-learn",
     "99-boot",
 )
 
@@ -359,6 +360,11 @@ def third_party_notices() -> str:
 def sw_js() -> str:
     """The web build's service worker: offline caching + installability."""
     return load("js/sw.js")
+
+
+def learn_html() -> str:
+    """The page of a ready presentation; see :mod:`junoview.web_learn`."""
+    return load("html/learn.html")
 
 
 def web_loader() -> str:

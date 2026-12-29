@@ -1728,6 +1728,11 @@ body.light .tab.tab-sub.current{background:color-mix(in srgb,var(--accent) 15%,t
 .deck-arrow:disabled{opacity:.22;cursor:default;}
 .deck-arrow.prev{left:13px;}
 .deck-arrow.next{right:13px;}
+/* On an upright phone the slide is a band across the middle: the arrows go
+   under it, not on it. */
+@media (orientation:portrait){
+  .deck-arrow.prev,.deck-arrow.next{top:auto;bottom:96px;transform:none;}
+}
 /* with a mouse the keys, a click and the wheel move the show, so the two
    circles at the slide's edges are not needed. A touch screen keeps them
    as the visible way on. */

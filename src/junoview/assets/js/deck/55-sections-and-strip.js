@@ -2949,6 +2949,9 @@
         }
       }
     }
+    /* the show of a presentation of the site's has an address of its own
+       (deckState) */
+    if(outer&&!deckEl.hidden&&pres&&learnIdOf(pres.name)) routeSync();
   }
   function setUIModeRun(m,outer){
     /* a notes page is written on; there is nothing to show */
@@ -3302,6 +3305,7 @@
   function routeSyncNow(){
     clearTimeout(routeT);routeT=null;
     if(window.SemApp&&window.SemApp.updateHash) window.SemApp.updateHash();
+    learnReady();
   }
   function routeFlush(){if(routeT) routeSyncNow();}
   /* ---- Background isolation ----
@@ -3527,6 +3531,11 @@
        open and is unchanged. */
     var light0=deckOpenLight,toEdit=(m||'view')==='edit';
     if(toEdit) deckOpenLight=true;
+    /* a show opened here is the start of one, though the mode is 'view'
+       already: it is what the editor has before its first open, and what
+       another file's show leaves. Its clocks and the steps that come by
+       themselves begin with the start. */
+    else if((m||'view')==='view'&&mode==='view') mode='edit';
     try{
       setUIMode(m||'view');
       if(deckOpenLight&&toEdit) deckAfterFrame(routeSync);
@@ -3667,8 +3676,12 @@
      close them first (app.js) */
   window.SemApp.deckOverlayCloseAll=function(){
     if(typeof overlayCloseAll==='function') overlayCloseAll();};
+  /* `learn`: in the show, the address of a presentation of the site's */
   window.SemApp.deckState=function(){
-    return deckEl.hidden?null:{name:pres.name,slide:cur};
+    if(deckEl.hidden) return null;
+    var st={name:pres.name,slide:cur};
+    if(mode==='view'&&learnIdOf(pres.name)) st.learn=learnIdOf(pres.name);
+    return st;
   };
   /* Where the address points (app.js updateHash). A project with File
      control up and no file open is the project's own place: the file the
@@ -3755,7 +3768,8 @@
     if(deckEl.hidden) return;
     go(Math.max(0,Math.min(((pres.slides||[]).length||1)-1,slide||0)));
   };
-  window.SemApp.deckOpen=function(name,slide){
+  /* `m`: 'view' for the show, else the editor */
+  window.SemApp.deckOpen=function(name,slide,m){
     if(!name) return false;
     if(typeof fdpBackSoon==='function') fdpBackSoon(name);
     /* a file of the project whose File control stands with nothing open
@@ -3782,6 +3796,7 @@
       /* a binder's address opens its member, on the address's slide */
       if(typeof binderOpenIf==='function'&&binderOpenIf(name,true)){
         if(typeof slide==='number'&&slide>0&&pres.name===name) go(slide);
+        if(m==='view'&&pres.name===name) setUIMode('view');
         return true;
       }
       /* Back and Forward leave a deck too; its tab comes back to where it
@@ -3796,7 +3811,7 @@
     cur=0;
     if(typeof slide==='number'&&slide>0)
       cur=Math.max(0,Math.min(((pres.slides||[]).length||1)-1,slide));
-    openDeck('edit');
+    openDeck(m||'edit');
     return true;
   };
   var prNew=document.getElementById('pr-new');

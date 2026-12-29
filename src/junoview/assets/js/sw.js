@@ -243,6 +243,12 @@ self.addEventListener('fetch', function(e){
      static file it would be cached and served first, so the deck, the
      sign-in and the links would come back one save behind. */
   if(mine && url.pathname.indexOf('/live/api/') >= 0) return;
+  /* The site's ready presentations (web_learn.py) are not the app: their
+     pages, pictures and files come from the site. So does the page a link to
+     one asks for with ?l=, which must know the presentation the link names,
+     however old the build kept here is. */
+  if(mine && (url.pathname.indexOf('/learn/') >= 0
+      || url.search.indexOf('?l=') === 0)) return;
   e.respondWith(caches.open(CACHE).then(function(c){
     return c.match(req).then(function(hit){
       /* a notebook or saved deck: always the live copy, never stored */

@@ -79,6 +79,31 @@
     /* one step of a trace into a repository's files (app.js) */
     repoTrace:function(reqJson){return call('repoTrace','',reqJson);}
   };
+  /* An address that names one of the site's presentations (#/learn/<id>,
+     68-learn.js): the slide's picture fills the window from the first paint
+     until the show is up, and the file is asked for now, beside the page's
+     own scripts. web-loader.html has the rules that hide the page behind
+     it. A link's own page adds ?l=, which keeps a service worker from
+     answering with an earlier build's page (sw.js); it has done its work. */
+  window.__jvCover=function(id,n){
+    var root=document.documentElement,
+      pic=id?'learn/'+id+'/'+(n||1)+'.webp':'';
+    root.classList.toggle('jv-learn',!!id);
+    root.style.background=id
+      ?'#100e0b url("'+pic+'") center/contain no-repeat fixed':'';
+    /* asked for now, not when the stylesheets are in */
+    if(id){var im=new Image();im.fetchPriority='high';im.src=pic;}
+  };
+  if(/^\?l=/.test(location.search))
+    history.replaceState(null,'',location.pathname+location.hash);
+  var learn=/^#\/learn\/([a-z0-9-]{1,60})(?:\/s(\d{1,3}))?$/.exec(location.hash);
+  if(learn){
+    window.__jvCover(learn[1],+(learn[2]||1));
+    window.__jvLearn={id:learn[1],
+      file:fetch('learn/'+learn[1]+'/deck.json',{cache:'no-cache'})};
+    window.__jvLearn.file.catch(function(){});
+    hold();
+  }
   /* once the page has loaded, at its first quiet moment: what nobody
      has asked for yet waits until the page itself is done */
   function settled(fn){

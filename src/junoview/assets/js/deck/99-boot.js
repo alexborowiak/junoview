@@ -277,6 +277,7 @@
   liveBoot();                 /* a live share link */
   gdBoot();                   /* interactive guides: a sign at the next
                                  thing to click */
+  learnBoot();                /* the site's own presentations, by address */
   handoffBoot();              /* a saved file's Open in Junoview; runs
                                  before the route, whose hash it clears */
   /* both IIFEs + their route hooks are now wired — restore the URL's view
