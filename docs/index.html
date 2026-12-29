@@ -45,6 +45,15 @@
 <meta name="twitter:description" content="A free presentation editor for
  people who work with data: git-style version history, layers, code boxes
  and figures from your Jupyter notebooks. No sign-up.">
+<!-- A link to one of the site's presentations: the slide's picture is on
+     the root element (web-runtime.js), and the page is hidden behind it
+     until the show is up. -->
+<style>
+html.jv-learn>body{visibility:hidden}
+html.jv-learn::after{content:"Opening\2026";position:fixed;right:18px;
+bottom:14px;font:500 14px/1.4 system-ui,sans-serif;color:#e9e3d6;
+text-shadow:0 1px 3px #000}
+</style>
 <!-- Visit counts for junoview.com (Cloudflare Web Analytics). Only the web
      build reads this head, so a local app or an exported file never
      carries it. A module script is deferred, so it never holds up the
@@ -64,8 +73,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15130f">
 <link rel="stylesheet" href="core.7b06503b6895b92c.css">
-<link rel="stylesheet" href="app.694636a32895353c.css">
-<link rel="stylesheet" href="deck.0275c19a49682dfd.css">
+<link rel="stylesheet" href="app.4b30151c8fb72f4e.css">
+<link rel="stylesheet" href="deck.84cb137fdeeeedc5.css">
 <script>
 /* An inline $..$ is maths when its dollars touch the formula ($x$, $5x$)
    or what is between them reads as TeX (a command, a power or a
@@ -120,7 +129,7 @@ window.MathJax = {
 </script>
 <script async id="jv-mathjax" data-src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js" onload="this.setAttribute('data-state','loaded')" onerror="this.setAttribute('data-state','failed')"></script>
 
-<meta name="junoview-build" content="07ea85e60ca1">
+<meta name="junoview-build" content="2e755b3fab36">
 <script>/* The generated application is already on the page. This bridge is
    installed before app.js (build_web writes it into the page's <head>,
    where a separate file would cost a round trip before the body could
@@ -202,6 +211,31 @@ window.MathJax = {
     /* one step of a trace into a repository's files (app.js) */
     repoTrace:function(reqJson){return call('repoTrace','',reqJson);}
   };
+  /* An address that names one of the site's presentations (#/learn/<id>,
+     68-learn.js): the slide's picture fills the window from the first paint
+     until the show is up, and the file is asked for now, beside the page's
+     own scripts. web-loader.html has the rules that hide the page behind
+     it. A link's own page adds ?l=, which keeps a service worker from
+     answering with an earlier build's page (sw.js); it has done its work. */
+  window.__jvCover=function(id,n){
+    var root=document.documentElement,
+      pic=id?'learn/'+id+'/'+(n||1)+'.webp':'';
+    root.classList.toggle('jv-learn',!!id);
+    root.style.background=id
+      ?'#100e0b url("'+pic+'") center/contain no-repeat fixed':'';
+    /* asked for now, not when the stylesheets are in */
+    if(id){var im=new Image();im.fetchPriority='high';im.src=pic;}
+  };
+  if(/^\?l=/.test(location.search))
+    history.replaceState(null,'',location.pathname+location.hash);
+  var learn=/^#\/learn\/([a-z0-9-]{1,60})(?:\/s(\d{1,3}))?$/.exec(location.hash);
+  if(learn){
+    window.__jvCover(learn[1],+(learn[2]||1));
+    window.__jvLearn={id:learn[1],
+      file:fetch('learn/'+learn[1]+'/deck.json',{cache:'no-cache'})};
+    window.__jvLearn.file.catch(function(){});
+    hold();
+  }
   /* once the page has loaded, at its first quiet moment: what nobody
      has asked for yet waits until the page itself is done */
   function settled(fn){
@@ -213,7 +247,7 @@ window.MathJax = {
     else window.addEventListener('load',idle);
   }
   settled(function(){idleDue=true;if(!holds) start();});
-  window.__jvBuild='07ea85e60ca1';
+  window.__jvBuild='2e755b3fab36';
   window.__jvUpdateBar=function(says){
     if(document.getElementById('jv-newbuild')||!document.body) return;
     var bar=document.createElement('div');bar.id='jv-newbuild';
@@ -1027,13 +1061,13 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
       <!-- the wordmark is the page's heading, below (lp-hero) -->
       <!-- The version stays on Home's first screen, alone in the window's
            top right corner, out of the wordmark's way. -->
-      <span class="lp-ver"><span class="welcome-ver" title="Last updated 28 Dec 2026 at 18:21 (commit 35a6b8c0)">v0.2.0 build 2124</span></span>
+      <span class="lp-ver"><span class="welcome-ver" title="Last updated 29 Dec 2026 at 14:33 (commit e5c03631)">v0.2.0 build 2128</span></span>
       <div class="welcome-id">
         <div class="welcome-hero"><svg class="jv-logo" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Junoview"><g stroke="#1D9E75" stroke-width="2.5" stroke-linecap="round" opacity="0.8"><line x1="169.55" y1="118.64" x2="186.93" y2="123.29"/><line x1="150.91" y1="150.91" x2="163.64" y2="163.64"/><line x1="118.64" y1="169.55" x2="123.29" y2="186.93"/><line x1="81.36" y1="169.55" x2="76.71" y2="186.93"/><line x1="49.09" y1="150.91" x2="36.36" y2="163.64"/><line x1="30.45" y1="118.64" x2="13.07" y2="123.29"/><line x1="30.45" y1="81.36" x2="13.07" y2="76.71"/><line x1="49.09" y1="49.09" x2="36.36" y2="36.36"/><line x1="81.36" y1="30.45" x2="76.71" y2="13.07"/><line x1="118.64" y1="30.45" x2="123.29" y2="13.07"/><line x1="150.91" y1="49.09" x2="163.64" y2="36.36"/><line x1="169.55" y1="81.36" x2="186.93" y2="76.71"/></g><circle cx="100" cy="100" r="66" fill="#0F6E56"/><circle cx="100" cy="100" r="66" fill="none" stroke="#EF9F27" stroke-width="3.5"/><circle cx="100" cy="100" r="42" fill="#185FA5"/><circle cx="100" cy="100" r="18" fill="#04342C"/><circle cx="100" cy="12" r="7.5" fill="#EF9F27"/><circle cx="176.21" cy="144" r="7.5" fill="#EF9F27"/><circle cx="23.79" cy="144" r="7.5" fill="#EF9F27"/></svg></div>
         <!-- The build field is the version and build number, with the date
              the app last changed as its tooltip. Empty in a rendered
              notebook; see build_info.py. -->
-        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 28 Dec 2026 at 18:21 (commit 35a6b8c0)">v0.2.0 build 2124</span></div>
+        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 29 Dec 2026 at 14:33 (commit e5c03631)">v0.2.0 build 2128</span></div>
       </div>
       <!-- Start here, whichever "here" is meant. The front door offers
            ways to open a notebook and also to make or open a
@@ -1204,6 +1238,12 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
                 data-press="welcome-open"
                 title="Open a notebook from this computer or a link"
                 ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="4" y="2.6" width="9" height="10.8" rx="1.2"/><path d="M6.8 2.6v10.8"/><path d="M2.6 5h1.4"/><path d="M2.6 8h1.4"/><path d="M2.6 11h1.4"/></svg> Notebook, .md, .tex or .csv</button></span></span>
+            <!-- here only while files are kept only in this browser: into
+                 the default folder, or one .zip where a browser cannot
+                 write to a folder (app.js homeSaveAllSync, deck
+                 60f-save-everything.js) -->
+            <button class="wj-new" id="welcome-saveall" type="button" hidden
+              ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.4v8M4.8 7.6 8 10.8l3.2-3.2"/><path d="M2.4 10.4v2.4a1 1 0 0 0 1 1h9.2a1 1 0 0 0 1-1v-2.4"/></svg> <span id="welcome-saveall-t"></span></button>
           </div>
           <div class="wj-list">
             <!-- shown once the list is long enough to look through -->
@@ -1513,7 +1553,7 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
                 data-alt="Runnable Python code that sets a name and prints a sentence, selected, with the Code tab open; the Run button sits down the left side of the code, and under the code the printed line reads Junoview is the best.">Click Run on Python code to see the printed output</li>
               <li data-img="demos/run/step-2.webp" data-w="1600" data-h="800" data-ring="639,409,720,231" data-zoom="479,150,1040,650"
                 data-alt="Runnable Python code with four lines of matplotlib and, under the code, the line chart the code drew: y equals x squared for x from 0 to 5.">Click Run on matplotlib code: the plot appears below</li>
-              <li data-img="demos/run/step-3.webp" data-w="1600" data-h="800" data-ring="1228,39,109,88" data-zoom="754,0,846,529"
+              <li data-img="demos/run/step-3.webp" data-w="1600" data-h="800" data-ring="1155,39,108,88" data-zoom="754,0,846,529"
                 data-alt="The Code tab with Run as animation pressed for the selected runnable code, which holds the matplotlib code and the line chart.">Code tab: click Run as animation to run code in the show</li>
               <li data-img="demos/run/step-4.webp" data-w="1600" data-h="800" data-ring="248,54,1159,305" data-zoom="208,0,1239,775"
                 data-alt="The slide in the show: the matplotlib code on a dark slide, with no chart yet, waiting for a click.">Click Present: the code waits for a click to run</li>
@@ -1555,7 +1595,7 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
                 data-alt="Slide 2, made with Duplicate on the Home tab: the line chart of slide 1 dragged large on the right, with 38% in big type beside the chart.">Duplicate slide 1, then make the chart large on the copy</li>
               <li data-img="demos/move/step-2.webp" data-w="1600" data-h="900" data-ring="844,148,82,46" data-zoom="605,14,560,315"
                 data-alt="The editor&#x27;s Present tab with the Slide transition row open and Move pressed for slide 2, where the chart is large on the right.">On slide 2, click Present › Slide transition › Move</li>
-              <li data-img="demos/move/step-3.webp" data-w="1600" data-h="900" data-ring="400,188,740,516" data-zoom=""
+              <li data-img="demos/move/step-3.webp" data-w="1600" data-h="900" data-ring="401,188,741,516" data-zoom=""
                 data-alt="The talk caught between slide 1 and slide 2: the chart part-way between the small place and the large place.">Click Present: the chart slides and grows into place</li>
               <li data-img="demos/move/step-4.webp" data-w="1600" data-h="900" data-ring="667,121,874,658" data-zoom=""
                 data-alt="Slide 2: the chart large on the right, and on the left in big type: 38% less September ice in 2024 than in 1979.">Slide 2 arrives with the same chart, large on the right</li>
@@ -2192,7 +2232,7 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
             <ol class="hp-steps" hidden>
               <li data-img="demos/notein/step-1.webp" data-w="1600" data-h="942" data-ring="770,73,87,70" data-zoom="434,0,760,570"
                 data-alt="The Sea ice talk with the Quick note panel beside the slide: each note has a Paste in and a Link in button.">Insert tab: click From notes</li>
-              <li data-img="demos/notein/step-2.webp" data-w="1600" data-h="942" data-ring="119,547,93,40" data-zoom="0,282,760,570"
+              <li data-img="demos/notein/step-2.webp" data-w="1600" data-h="942" data-ring="119,444,93,40" data-zoom="0,179,760,570"
                 data-alt="The note Opening line on the slide in a pale yellow box, and the Link in button pressed under the same note in the Quick note panel.">Click Link in under the note</li>
               <li data-img="demos/notein/step-3.webp" data-w="1600" data-h="942" data-ring="262,229,1076,507" data-zoom="196,29,1209,907"
                 data-alt="The note Opening line open over the slide, with new words typed in the note.">Double-click the note on the slide and type</li>
@@ -2223,6 +2263,7 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
         <span class="lp-mark lp-mark-sm">junoview<span class="lp-dot"
           >.</span></span>
         <span class="lp-foot-tag">A new way to present ideas.</span>
+        <a class="lp-learn" href="learn/" hidden>Learn xarray and NumPy</a>
         <a href="https://ko-fi.com/junoview" target="_blank" rel="noopener">Support
           &#9829;</a>
       </footer>
@@ -2515,6 +2556,10 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
         ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.2 13.4V7.6a2.4 2.4 0 0 1 2.4-2.4h6.6"/><path d="m9.8 2.8 2.4 2.4-2.4 2.4"/></svg> Interactive guides</button>
       <button class="dbtn" id="help-tour" title="A short look round this page"
         ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.2 3.2v9.6l7.8-4.8Z"/></svg> Take a tour</button>
+      <a class="dbtn" id="help-report" target="_blank" rel="noopener"
+        href="https://github.com/alexborowiak/junoview/issues/new"
+        title="Opens a form on GitHub, which needs an account there"
+        ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.8 14.2V2.2"/><path d="M3.8 3h8.4v5H3.8"/></svg> Report a problem</a>
       <button class="dbtn" id="help-close" aria-label="Close"
         title="Close"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8"/><path d="M12 4l-8 8"/></svg></button>
     </div>
@@ -2984,8 +3029,8 @@ side list, the <b><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusa
 collapse or auto-hide it.</li>
 <li><b>File &#9662; &rsaquo; Presentation</b> (under New) makes one and
 asks one question over it: its <b>name</b>, what it <b>starts as</b> and,
-the first time, where files are <b>kept</b> (a folder on this computer, or
-this browser for now). It starts as <b>Blank</b> (marked, and Enter keeps
+the first time, where files are <b>kept</b> (a folder on this computer, which
+is marked, or this browser for now). It starts as <b>Blank</b> (marked, and Enter keeps
 it), or as a presentation already laid out the way that kind of talk runs: a
 <b>conference talk</b>, a <b>lab meeting</b>, a <b>thesis defence</b> with a
 section per chapter, an A0 <b>poster</b>, or a template of yours. Press a
@@ -3163,9 +3208,12 @@ function, <code>draw(t, o)</code>, draws with <code>circle</code>,
 the rest of <b>What the code can draw with</b>, as <code>t</code> goes from 0
 to 1. A line such as <code>const turns = 2; // 1 to 4, waves in view</code>
 gives you a slider of your own, and <code>wait(0.5)</code> has the show wait
-there for a click. What it drew is kept, so presenting, an exported web page and the
-presenter&rsquo;s window play it and run no code. A PDF has the moment you
-choose, or a page for each click; a .pptx has it as a GIF.</li>
+there for a click. Tick a setting under <b>Sliders on the slide</b> and the
+slide has a slider for it, under the drawing: drag it while presenting and the
+drawing changes in front of everyone, and is as you made it again when the show
+ends. What it drew is kept, so presenting and the presenter&rsquo;s window run
+no code until a slider is moved, and an exported web page runs none. A PDF has
+the moment you choose, or a page for each click; a .pptx has it as a GIF.</li>
 <li><b>One rule for many slides:</b> <i>Animation &rsaquo; Animate
 slides</i> says once how each kind of thing arrives (titles, text
 -- whole or a bullet at a time -- figures, pictures, tables, code, shapes):
@@ -3872,6 +3920,12 @@ presentation with nothing selected. In the show, code is a picture of
 code unless <i>Code &rsaquo; Run during presentation</i> gives it its Run
 button, or <i>Code &rsaquo; Edit during presentation</i> lets you click
 into it, type and run it. A run that prints nothing shows nothing.
+<i>Code &rsaquo; Sliders</i> puts values from the selected code on the slide: a
+number as a slider, words as a menu, <code>True</code> as a tick. Move one and
+the code runs again with that value, and so does the code further down the slide
+that uses it. While presenting, the file stays as it is. The first run of Python
+or R takes a few seconds, so a show starts them before the slide with the
+sliders comes up.
 In Python, a pandas table (the last line&rsquo;s value, or
 <code>display(df)</code>) is drawn as a table (its first 50 rows
 and 15 columns), and a Plotly figure (<code>fig.show()</code>,
@@ -4116,7 +4170,10 @@ lists its files in their folders; <b>double-click</b> a file to open it as a
 tab. A project opens on <b>File control</b>, which lists all of it: point at a
 file to see what is in it, and <b>double-click</b> it to open it. <b>Pin
 below</b>, on the preview, keeps it at the foot of the page, for the file
-you pick.
+you pick. <b>Present</b> on File control (<b>F5</b>) shows the project
+full screen, with no ribbon: a file you open is a tab under the page, a
+presentation or a starboard is played, <b>Esc</b> goes back to File control,
+and <b>End show</b> or <b>Esc</b> on File control ends it.
 A project&rsquo;s file opened from Home opens by itself; the button with the
 project&rsquo;s name, beside Save, opens the project around it.
 The tabs along the top are that project&rsquo;s open files, beside the tabs of
@@ -4221,7 +4278,7 @@ words bring up <b>Format</b>, which opens bold, size, typeface, colours and
 styles beside the words.
 <b>Paste in, or link in.</b> <b>Insert &rsaquo; From notes</b>, in a
 presentation, a starboard or a logbook, opens the <b>Quick note</b> panel
-down the side, with the notes of the page chosen beside <b>Keep in</b>.
+down the side, with the notes of the notes page chosen at its foot.
 <b>Paste in</b> adds an independent copy. <b>Link in</b> stays connected: when the note
 changes, so do its words and pictures in the presentation or logbook. Double-click a
 linked note to change the note; right-click it to open its notes page or to
@@ -4319,11 +4376,11 @@ in it are filled in, and a note only looked at is not kept.
 or add a starting one to change it. The one marked <b>For daily notes</b> is
 where every daily note starts, and a template of a type is where every new
 note of that type starts.
-<b>Quick note.</b> The <b>Quick note</b> tab beside the slide, or
-<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> anywhere in Junoview, writes a
-note without leaving the file you are in. <b>Keep in</b> chooses its notes
-page and <b>Add to</b> a new note or one already there, and the notes of that
-page are under it. <kbd>Esc</kbd> keeps the note.
+<b>Quick note.</b> The <b>Quick note</b> tab beside the slide lists the notes
+of a notes page. <b>Add note</b>, at its foot, writes a new one without
+leaving the file you are in, and the list beside <b>Add note</b> chooses the
+notes page. <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>N</kbd> does the same
+anywhere in Junoview. <kbd>Esc</kbd> keeps the note.
 <b>A live list of notes.</b> <b>Live list</b> on the ribbon (in Links) puts in
 the note being written, or a new one, a list of the notes you choose (so
 does <b>Live list</b> on the row of a note opened as a page, or
@@ -4641,6 +4698,10 @@ Microsoft and PowerPoint are trademarks of the Microsoft group of companies.</sm
 &larr;/&rarr; step through builds and slides; on slides with code, &darr;
 descends the <b>code trail</b> (every cell that made the figure, one
 per screen, in execution order), and &uarr; climbs back out.</li>
+<li><b><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.6" y="2.2" width="9.4" height="7.8" rx="1"/><path d="M1.6 4.6h9.4"/><path d="M5 12.2v1a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1H13"/></svg> In a window</b>, on the Present tab and in the
+menu beside Present, plays in the Junoview window and leaves the rest of the
+screen alone. A call stays in view, and the Junoview window is the one to
+share in it. <kbd>F</kbd> during the show goes to full screen and back.</li>
 </ul>
 
 <h3>Saving</h3>
@@ -4659,6 +4720,23 @@ between visits</b>, so Save (and autosave) go straight back to it.</li>
 <code>junoview_project.json</code> next to where you launched it,
 along with your open tabs.</li>
 </ul></li>
+<li><b>Save everything.</b> While any file is kept only in this browser, Home
+has the button <b>Save everything to a folder</b> beside New and Open. Every
+such file goes into the folder you choose, a project as a folder of its own,
+and each file goes on saving there. Your references, templates and styles are
+saved in the same folder, and Junoview on another computer reads them when you
+choose that folder there. Firefox and Safari cannot write to a folder, so the
+button there is <b>Download everything</b> and makes one <code>.zip</code>.
+Open the <code>.zip</code> in Junoview, or drop it onto the window, and every
+file in it is back.</li>
+<li><b>Opening a file that is here already.</b> When you open a file of
+something you already have and the two differ, Junoview asks. <b>Merge</b>
+brings what changed in the file into your copy: a presentation slide by slide,
+a logbook paragraph by paragraph, a notes page note by note. Where both
+changed the same thing, you choose. <b>Replace your copy</b> takes the file
+as it is, and <b>Keep both</b> opens the file under a new name. Your copy is
+kept in History before a merge or a replacement, and
+<kbd>Ctrl</kbd>+<kbd>Z</kbd> takes a merge back.</li>
 <li><b>See one before you open it.</b> In <b>File &rsaquo;
 Presentation</b> (Ctrl+K), point at
 a presentation (or tab to it) and its slides appear beside the list,
@@ -4754,6 +4832,14 @@ dialog can also make each new picture smaller as the picture is added (off).</li
 <code>.junoview.html</code> file to keep or send; <i>File &rsaquo;
 Presentation</i> (under Open) opens the file again later, or on
 another computer.</li>
+<li><b>Share a link.</b> Put a copy of a file online, for example in a public
+GitHub repository. Then choose <b>File &rsaquo; Share a link</b>, paste the
+address of the copy and press <b>Copy link</b>. Whoever follows the link is
+asked first, then presents the file or opens a copy of their own. Junoview
+does not store the file: each person&rsquo;s browser reads the file from where
+you put it. Upload a newer copy with the same name, and the same link opens the
+newer copy. Some websites do not let other pages read their files, and
+<b>Share a link</b> says so when you paste such an address.</li>
 <li>Presentations are robust to notebook edits: slides reference cells by
 <b>stable ids</b>, never position. Re-upload an edited notebook
 and everything still resolves; a deleted cell just leaves an empty
@@ -4769,6 +4855,14 @@ browser you are using (in Safari on iPhone, <i>Share</i> then <i>Add to
 Home Screen</i>). It then opens in its own window with no
 browser chrome, keeps working with no internet, and your notebooks
 still never leave your machine.</p>
+
+<h3>Report a problem</h3>
+<p><b><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.8 14.2V2.2"/><path d="M3.8 3h8.4v5H3.8"/></svg> Report a problem</b>, at the top of Help, opens a
+form on GitHub with Junoview&rsquo;s version and your browser&rsquo;s name
+already in it. Say what happened, and paste a picture if a picture shows the
+problem. GitHub asks for a free account, and anyone can read what is written
+there, so leave out anything private. Nothing from your files goes with the
+form.</p>
 
 <h3>Support this project &#9829;</h3>
 <p>Junoview is free, with no sign-up and no cookies. Your notebooks
@@ -4945,7 +5039,7 @@ writes or resembles and implies no endorsement.</small></p>
 </div>
 <div class="doc-toast" id="doc-toast" hidden></div>
 <input type="file" id="fileinput"
-  accept=".ipynb,.md,.markdown,.qmd,.tex,.latex,.csv,.tsv,.junoview,.html,.pptx,.pdf"
+  accept=".ipynb,.md,.markdown,.qmd,.tex,.latex,.csv,.tsv,.junoview,.html,.pptx,.pdf,.zip"
   multiple hidden>
 <aside class="selpane varspane" id="varspane" hidden>
   <div class="selpane-h"><span>Variables</span>
@@ -4980,11 +5074,11 @@ writes or resembles and implies no endorsement.</small></p>
       ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 4l8 8"/><path d="M12 4l-8 8"/></svg><span>Close tabs</span></button>
   </div>
 </div>
-<input type="file" id="deckfile" accept=".junoview,.json,.html" multiple hidden>
+<input type="file" id="deckfile" accept=".junoview,.json,.html,.zip" multiple hidden>
 <!-- Home's Open/Import where the browser cannot open a folder (Firefox,
      Safari): presentations and PowerPoint files in one picker -->
 <input type="file" id="openimportfile"
-  accept=".junoview,.json,.html,.pptx,.potx,.ppsx,.pptm,.pdf" multiple hidden>
+  accept=".junoview,.json,.html,.zip,.pptx,.potx,.ppsx,.pptm,.pdf" multiple hidden>
 <input type="file" id="pptxfile" accept=".pptx,.potx,.ppsx,.pptm" hidden>
 <input type="file" id="docxfile" accept=".docx" hidden>
 <input type="file" id="pdffile" accept=".pdf,application/pdf" hidden>
@@ -5527,6 +5621,10 @@ writes or resembles and implies no endorsement.</small></p>
           >Crop marks: off</button>
         </div>
         <div class="dc-mhead">share</div>
+        <!-- a link that opens a copy the person has put online
+             (60h-share-a-link.js) -->
+        <button class="dc-mi dc-mfile" id="mi-weblink"
+          title="Make a link that opens this presentation">Share a link</button>
         <!-- Live share, a prototype, labelled so on the row -->
         <button class="dc-mi dc-mfile" id="mi-live"
           title="Edit with other people, live">Live share <span class="live-proto">prototype</span></button>
@@ -5772,6 +5870,11 @@ writes or resembles and implies no endorsement.</small></p>
           <button class="dc-mi" id="pl-presenter"
             title="See your notes, the next slide and a clock"
             ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.8" y="2.4" width="12.4" height="11.2" rx="1.2"/><path d="M9.8 2.4v11.2"/><path d="M11.5 5h1.2M11.5 7.4h1.2"/></svg> <span>Presenter view</span></button>
+          <!-- the show in this window, the rest of the screen left alone:
+               a call beside it, or this window shared in one -->
+          <button class="dc-mi" id="pl-window"
+            title="Play from this slide without filling the screen"
+            ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.6" y="2.2" width="9.4" height="7.8" rx="1"/><path d="M1.6 4.6h9.4"/><path d="M5 12.2v1a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1H13"/></svg> <span>In a window</span></button>
           <div class="dc-mhead" id="pl-opts">During the talk</div>
           <button class="dc-mi" id="pl-notes"
             ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M10.6 2.6 13.4 5.4 6.2 12.6H3.4V9.8Z"/><path d="m9.2 4 2.8 2.8"/></svg> <span>Speaker notes</span></button>
@@ -7360,6 +7463,9 @@ writes or resembles and implies no endorsement.</small></p>
                 <button class="fx-tile big-tile" id="pr-scroll"
                   title="Scroll through the slides on one page"
                   ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 2.6H2.6V6"/><path d="M10 13.4h3.4V10"/><path d="M2.6 2.6 6.8 6.8"/><path d="M13.4 13.4 9.2 9.2"/></svg><span>Scrolling page</span></button>
+                <button class="fx-tile big-tile" id="pr-window"
+                  title="Play from this slide without filling the screen"
+                  ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.6" y="2.2" width="9.4" height="7.8" rx="1"/><path d="M1.6 4.6h9.4"/><path d="M5 12.2v1a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1H13"/></svg><span>In a window</span></button>
               </span>
             </span>
             <span class="rbn-lab">Play</span>
@@ -8865,7 +8971,11 @@ writes or resembles and implies no endorsement.</small></p>
                    Animation when the code does not run. -->
               <button class="fx-tile big-tile rbn-tall" id="cb-walk" hidden aria-pressed="false"
                 title="Explain this code a few lines at a time"
-                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 3.8h4.6"/><path d="M5.7 8h4.6"/><path d="M9 12.2h4.6"/></svg><span>Walkthrough</span></button>
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 3.8h4.6"/><path d="M5.7 8h4.6"/><path d="M9 12.2h4.6"/></svg><span>Walk<wbr>through</span></button>
+              <!-- which values of the code can be changed on the slide -->
+              <button class="fx-tile big-tile rbn-tall" id="cb-sliders" hidden aria-pressed="false"
+                title="Change values in the code from the slide"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.2 5.4c1.5-3.6 3.3-3.6 5.8 0s4.3 3.6 5.8 0"/><path d="M2.2 12h5.4M11.4 12h2.4"/><circle cx="9.5" cy="12" r="1.9"/></svg><span>Sliders</span></button>
             </span>
             <span class="rbn-lab">Run</span>
           </span>
@@ -10351,9 +10461,9 @@ writes or resembles and implies no endorsement.</small></p>
         </div>
         <div class="selpane-list" id="citepane-body"></div>
       </aside>
-      <!-- The Quick note panel: where a note goes, the box it is written
-           in, and the notes of that page, each with Paste in and Link in
-           (59d-notes-in.js) -->
+      <!-- The Quick note panel: the notes of a notes page, each with
+           Paste in and Link in, then Add note and the list that chooses
+           the notes page (59d-notes-in.js) -->
       <aside class="selpane jnpane" id="jnpane" hidden>
         <div class="selpane-h"><span>Quick note</span>
           <span class="pane-head-actions">
@@ -10369,6 +10479,7 @@ writes or resembles and implies no endorsement.</small></p>
             ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M7.6 3.8 3.4 8l4.2 4.2"/><path d="M12.6 3.8 8.4 8l4.2 4.2"/></svg></button>
           </span></div>
         <div class="selpane-list" id="jnpane-body"></div>
+        <div class="jn-pane-add" id="jnpane-add"></div>
         <div class="jn-pane-foot" id="jnpane-foot"></div>
       </aside>
       <aside class="selpane cwpane" id="cwpane" hidden>
@@ -11082,6 +11193,12 @@ With the keyboard: the arrows go along the list, Enter opens, F2 renames and Del
             title="Open your notes, the next slide and a clock (N)"
             ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="1.8" y="2.4" width="12.4" height="11.2" rx="1.2"/><path d="M9.8 2.4v11.2"/><path d="M11.5 5h1.2M11.5 7.4h1.2"/></svg>
             Presenter</button>
+          <!-- out of full screen and back without ending the show
+               (showFull) -->
+          <button class="dbtn tk-b" id="talk-full" type="button"
+            aria-pressed="false" title="Fill the screen with the slide (F)"
+            ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6 2.6H2.6V6"/><path d="M10 13.4h3.4V10"/><path d="M2.6 2.6 6.8 6.8"/><path d="M13.4 13.4 9.2 9.2"/></svg>
+            Full screen</button>
           </span>
         </div>
         <!-- every key the show answers, on ? as well -->
@@ -11191,6 +11308,19 @@ With the keyboard: the arrows go along the list, Enter opens, F2 renames and Del
         aria-label="Collapse" title="Collapse the bar to its tab"
         ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M7.6 3.8 3.4 8l4.2 4.2"/><path d="M12.6 3.8 8.4 8l4.2 4.2"/></svg></button>
     </span>
+  </div>
+  <!-- The project, presented (Present on File control): File control
+       and the project's open files as tabs under the page, and the way
+       out. 57v-folders.js draws the tabs. -->
+  <div class="proj-showbar" id="proj-showbar" hidden>
+    <button class="dbtn psb-files" id="psb-files" type="button"
+      aria-pressed="false" title="List the project’s files"
+      ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M1.8 12.6V4.2a1 1 0 0 1 1-1h3.1l1.4 1.6h6a1 1 0 0 1 1 1v6.8a1 1 0 0 1-1 1H2.8a1 1 0 0 1-1-1Z"/><path d="M1.8 6.6h12.4"/></svg> File control</button>
+    <div class="sht-tabs sht-project-tabs psb-tabs" id="psb-tabs"
+      role="tablist" aria-label="Open project files"></div>
+    <span class="deck-spring"></span>
+    <button class="dbtn psb-end" id="psb-end" type="button"
+      title="End the show (Esc)"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13.2 3.6v2.6a3 3 0 0 1-3 3H3.4"/><path d="M6.2 6.3 3.3 9.2l2.9 2.9"/></svg> End show</button>
   </div>
   <!-- while Match waits: over the tabs (35 matchDockSync) -->
   <div class="match-dock" id="match-dock" role="region"
@@ -11568,6 +11698,7 @@ With the keyboard: the arrows go along the list, Enter opens, F2 renames and Del
       <div class="aa-foot">
         <span class="aa-count" id="ask-note"></span>
         <span class="deck-spring"></span>
+        <button class="dbtn" id="ask-alt2" type="button" hidden></button>
         <button class="dbtn" id="ask-alt" type="button" hidden></button>
         <button class="dbtn" id="ask-cancel" type="button">Cancel</button>
         <button class="dbtn primary" id="ask-ok" type="button">OK</button>
@@ -12138,12 +12269,12 @@ With the keyboard: the arrows go along the list, Enter opens, F2 renames and Del
   </div>
 </div>
 
-<script type="application/json" id="app-data">{"mode": "web", "token": "", "root": "", "project": {"presentations": [], "rev": 0, "recent": []}, "web": {"demos": 1, "pre": {"example_climate_analysis.ipynb": {"shell": "example_climate_analysis.shell.f92eb32c2efb1e48.html", "stem": "example_climate_analysis", "math": 1, "decks": ["Junoview showcase", "Showcase part: what the notebook found", "Overview", "Runnable code", "Animation", "Typewriter and highlight", "Projects", "Logbooks", "Notes", "Starboards", "Layers", "Refreshing figures"]}}}}</script>
+<script type="application/json" id="app-data">{"mode": "web", "token": "", "root": "", "project": {"presentations": [], "rev": 0, "recent": []}, "web": {"demos": 1, "learn": {"xarray-beginner": "xarray 1, Beginner", "xarray-intermediate": "xarray 2, Intermediate", "xarray-advanced": "xarray 3, Advanced", "xarray-notes": "Quick array notes", "numpy": "NumPy for environmental science", "xarray": "xarray"}, "pre": {"example_climate_analysis.ipynb": {"shell": "example_climate_analysis.shell.2fa51d05256c5d99.html", "stem": "example_climate_analysis", "math": 1, "decks": ["Junoview showcase", "Showcase part: what the notebook found", "Overview", "Runnable code", "Animation", "Typewriter and highlight", "Projects", "Logbooks", "Notes", "Starboards", "Layers", "Refreshing figures"]}}}}</script>
 <!-- window.SemIcons — the branding.py icon table for DOM built at
      runtime. Must come before app.js/deck.js so their bic() helpers
      see it at load (see the icon-set comment in branding.py). -->
-<script src="icons.2d3d365daa94d553.js"></script>
-<script src="app.069d33bafb82b9cb.js"></script>
+<script src="icons.62d28a321bc45575.js"></script>
+<script src="app.9fc68a50bd4de466.js"></script>
 <script src="pptx.6c8411c220933435.js"></script>
 <!-- what a saved .junoview.html runs when it is opened: inert text here,
      read by the save and written into the file -->
@@ -12328,6 +12459,6 @@ With the keyboard: the arrows go along the list, Enter opens, F2 renames and Del
   open(0,true);
 })();
 </script>
-<script src="deck.c6a6c8da234147c2.js"></script>
+<script src="deck.9e8c40d772462fac.js"></script>
 </body>
 </html>

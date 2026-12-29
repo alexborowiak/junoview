@@ -16,11 +16,11 @@
    over the old one's runtime files instead of fetching them again
    (activate), and fetches its own new files at install.
 
-   07ea85e60ca1 is replaced by build_web() with a hash of junoview.zip:
+   2e755b3fab36 is replaced by build_web() with a hash of junoview.zip:
    a new build retires the old cache on activate, and an unchanged package
    produces an unchanged worker, so the committed docs/ build stays
    diff-free (same rule as the zip itself). */
-var VERSION = '07ea85e60ca1';
+var VERSION = '2e755b3fab36';
 var CACHE = 'junoview-' + VERSION;
 
 /* the app itself — if any of these fail to cache, the install fails,
@@ -30,7 +30,7 @@ var CACHE = 'junoview-' + VERSION;
    marker. The page is './' and only './': index.html is the same page,
    and an offline navigation to it is answered with './' below. */
 var CORE = ['./', 'web-worker.js', 'LICENSE', 'NOTICE',
-  'THIRD_PARTY_NOTICES.html', 'manifest.webmanifest', 'icon.svg', 'core.7b06503b6895b92c.css', 'app.694636a32895353c.css', 'deck.0275c19a49682dfd.css', 'icons.2d3d365daa94d553.js', 'app.069d33bafb82b9cb.js', 'pptx.6c8411c220933435.js', 'deck.c6a6c8da234147c2.js'];
+  'THIRD_PARTY_NOTICES.html', 'manifest.webmanifest', 'icon.svg', 'core.7b06503b6895b92c.css', 'app.4b30151c8fb72f4e.css', 'deck.84cb137fdeeeedc5.css', 'icons.62d28a321bc45575.js', 'app.9fc68a50bd4de466.js', 'pptx.6c8411c220933435.js', 'deck.9e8c40d772462fac.js'];
 /* ...and a content-hashed name can never hold anything else, so a cached
    copy of one is final, like a CDN file: no refresh behind it */
 var HASHED_RE = /\.[0-9a-f]{16}\.(css|js|html)$/;
@@ -61,7 +61,7 @@ var WARM = CRITICAL.concat([
      picks the next free one) -- served live whenever there is a
      network, see DATA_RE: build_web writes their names in at the
      marker. A build made without the example has none. */
-  , 'example_climate_analysis.shell.f92eb32c2efb1e48.html', 'example_climate_analysis.ipynb'
+  , 'example_climate_analysis.shell.2fa51d05256c5d99.html', 'example_climate_analysis.ipynb'
 ]);
 /* MathJax's CHTML fonts load lazily per glyph through @font-face.
    Precaching the known set is what keeps equations rendering offline
@@ -243,6 +243,12 @@ self.addEventListener('fetch', function(e){
      static file it would be cached and served first, so the deck, the
      sign-in and the links would come back one save behind. */
   if(mine && url.pathname.indexOf('/live/api/') >= 0) return;
+  /* The site's ready presentations (web_learn.py) are not the app: their
+     pages, pictures and files come from the site. So does the page a link to
+     one asks for with ?l=, which must know the presentation the link names,
+     however old the build kept here is. */
+  if(mine && (url.pathname.indexOf('/learn/') >= 0
+      || url.search.indexOf('?l=') === 0)) return;
   e.respondWith(caches.open(CACHE).then(function(c){
     return c.match(req).then(function(hit){
       /* a notebook or saved deck: always the live copy, never stored */

@@ -38,9 +38,9 @@
   "caption": "Code tab: click Run as animation to run code in the show",
   "alt": "The Code tab with Run as animation pressed for the selected runnable code, which holds the matplotlib code and the line chart.",
   "ring": [
-   1228,
+   1155,
    39,
-   109,
+   108,
    88
   ],
   "zoom": [

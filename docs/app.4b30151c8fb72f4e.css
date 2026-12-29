@@ -2340,6 +2340,8 @@ dialog.install-dlg::backdrop{background:var(--overlay,#061019a8);}
 .help-head .dbtn{border-color:var(--btn-border);background:var(--btn-bg);
   color:var(--btn-ink);}
 .help-head .dbtn:hover{border-color:var(--accent);color:var(--chrome-ink);}
+/* a link, as tall as the buttons beside it */
+.help-head a.dbtn{line-height:normal;text-decoration:none;}
 /* The Interactive guides menu in Help takes the dialog's colours; Home's
    menus take Home's. */
 .helpdlg .help-head .wj-exmenu{left:auto;right:0;background:var(--chrome-3);
@@ -2382,7 +2384,11 @@ dialog.install-dlg::backdrop{background:var(--overlay,#061019a8);}
 .help-find-l input{flex:1;min-width:0;}
 .help-find-n{flex:none;font-family:var(--mono);font-size:11.5px;}
 @media (max-width:520px){
-  .help-head{gap:8px;padding:10px 12px;}
+  /* the title and Close on one row, the buttons under them */
+  .help-head{gap:8px;padding:10px 12px;flex-wrap:wrap;position:relative;}
+  .help-head .help-title{flex:1 0 100%;}
+  .help-head .deck-spring{display:none;}
+  .help-head #help-close{position:absolute;top:8px;right:12px;}
   .help-head .dbtn{white-space:nowrap;padding:5px 8px;}
   .help-nav{flex-wrap:wrap;padding:8px 12px;}
   .help-nav-l{flex:1 0 100%;white-space:nowrap;}
