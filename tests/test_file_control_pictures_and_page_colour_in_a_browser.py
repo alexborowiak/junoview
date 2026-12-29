@@ -330,9 +330,20 @@ def test_a_picture_pastes_into_the_selected_folder(page):
     assert pg.evaluate("""()=>SemApp.deckPres().slides.every(s=>
       !(s.annots||[]).some(a=>a.k==='image'))""")
     _shot(pg, "file-control-pasted")
-    # Large icons: a folder under its name each
+    # Large icons show one folder: the one the picture just went into,
+    # the picture picked in it
     click(pg, '#deck-folder .fdp-viewb[data-view="icons"]')
+    assert pg.evaluate("""()=>[...document.querySelectorAll(
+      '#deck-folder .fdp-icon')].map(t=>[t.dataset.key.slice(0,2),
+        t.classList.contains('is-sel')])""") == [["f:", True]]
+    assert pg.evaluate("""()=>[...document.querySelectorAll(
+      '#deck-folder .fdp-path .fdp-crumb')].map(c=>c.textContent.trim())"""
+                       )[1:] == ["Images"]
+    _shot(pg, "file-control-icons-folder")
+    # ...and the project's name over it goes back to the project's own:
+    # each folder a folder to open, its name under it
+    click(pg, '#deck-folder .fdp-path button.fdp-crumb')
     heads = pg.evaluate("""()=>[...document.querySelectorAll(
-      '#deck-folder .fdp-ig-h .fdp-ig-nm')].map(b=>b.textContent)""")
+      '#deck-folder .fdp-icon-dir .fdp-icon-nm')].map(b=>b.textContent)""")
     assert heads == ["Images", "presentations"], heads
     _shot(pg, "file-control-icons")

@@ -161,6 +161,8 @@
     /* the Combine tab follows the slide, deck and settings from here too;
        every strip build passes through */
     if(typeof pzSync==='function') pzSync();
+    /* ...and the row of the project's show (57v) */
+    if(typeof pjShowDraw==='function') pjShowDraw();
     var bar=$('#deck-sheets'),host=$('#sht-tabs');
     if(!bar||!host) return;
     if(shtShow()) return;

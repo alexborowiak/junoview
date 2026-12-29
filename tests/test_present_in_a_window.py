@@ -16,7 +16,7 @@ import pytest
 
 import test_notes_rows_in_a_browser as _rows
 from decks_browser_helpers import INIT
-from helpers_js import lift_fn, run_json
+from helpers_js import lift_fn, lift_var, run_json
 from junoview import assets
 
 site = _rows.site
@@ -91,10 +91,51 @@ def test_the_keys_name_it_and_the_next_show_fills_the_screen():
     for table in ("TALK_KEYS", "SB_TALK_KEYS"):
         rows = js.split(f"var {table}=[")[1].split("];")[0]
         assert "['F','Full screen, or in a window']" in rows
-    # for one show only
-    assert "    if(m!=='view') showWin=false;\n" in js
+    # for one show only (a project's show is one, from file to file)
+    assert "    if(m!=='view'&&!pjShow) showWin=false;\n" in js
     # Esc in full screen ends the show, unless the show is to go on
     assert "if(mode!=='view'||deckEl.hidden||showWin) return;" in js
+
+
+FREE = """
+  var freed=0,on=false,proj=false,up=[],timers=[];
+  var navigator={keyboard:{unlock:function(){freed++;}}};
+  var window={addEventListener:function(t,f){up.push(f);},
+    removeEventListener:function(t,f){up=up.filter(function(x){
+      return x!==f;});}};
+  function setTimeout(f){timers.push(f);return timers.length;}
+  function clearTimeout(){}
+  function presenting(){return on;}
+  function pjShowOn(){return proj;}
+  function keyUp(){up.slice().forEach(function(f){f();});}
+""" + lift_var(DECK, "showEscDown") + lift_fn(DECK, "showFreeEsc")
+
+
+def test_escape_goes_back_to_the_browser_once_the_key_is_up():
+    """Let go while the Escape that ended the show is down, the browser
+    takes the rest of the press and leaves the full screen the editor is to
+    have again."""
+    got = run_json(FREE + """
+      var r={};
+      /* ended by a click, or by its last slide: at once */
+      showFreeEsc();r.click=freed;
+      /* ended by Escape: when the key comes up */
+      freed=0;showEscDown=true;showFreeEsc();r.down=[freed,up.length];
+      keyUp();r.up=[freed,up.length];
+      /* a show begun again by then keeps Escape */
+      freed=0;showFreeEsc();on=true;keyUp();r.again=freed;
+      on=false;proj=true;showFreeEsc();keyUp();r.project=freed;
+      /* no key came up (the window lost it): after a moment */
+      proj=false;timers=[];showFreeEsc();r.waiting=freed;
+      timers.forEach(function(f){f();});r.later=[freed,up.length];
+      console.log(JSON.stringify(r));""")
+    assert got == {"click": 1, "down": [0, 1], "up": [1, 0], "again": 0,
+                   "project": 0, "waiting": 0, "later": [1, 0]}
+    boot = lift_fn(DECK, "talkToolsBoot")
+    assert "if(e.key==='Escape') showEscDown=true;},true);" in boot
+    assert "if(e.key==='Escape') showEscDown=false;},true);" in boot
+    assert "if(m!=='view'&&!pjShow) showFreeEsc();" in lift_fn(
+        DECK, "setUIModeRun")
 
 
 @pytest.fixture()
@@ -176,6 +217,14 @@ def test_presenting_while_the_editor_is_full_screen(page):
     for _ in range(4):                      # past the last slide
         pg.keyboard.press("PageDown")
         pg.wait_for_timeout(350)
+    assert _at(pg) == [True, False, True]
+    # ended with Escape, the same: the key that ends the show does not
+    # take the editor's full screen with it
+    pg.click("#dc-play")
+    pg.wait_for_timeout(900)
+    assert _at(pg) == [True, True, False]
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(900)
     assert _at(pg) == [True, False, True]
     pg.click("#rbn-tab-present")
     pg.wait_for_timeout(300)

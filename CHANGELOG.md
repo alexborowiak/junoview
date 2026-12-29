@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### Faster files, a project on show, plainer large icons
+
+- A file with many pictures opens, edits, undoes and saves much faster, and so
+  does a project that holds one. Its pictures were written out and read back at
+  every step.
+- **Present** on File control (F5) shows the project: File control fills the
+  screen with no ribbon, and each file you open is a tab under it. A
+  presentation or a starboard is played, and Esc goes back to File control.
+  **End show**, or Esc on File control, ends it. Present there played one file.
+- **Quick note** lists every note of the notes file, with **Add note** under
+  them and, beside it, the notes file a new note goes to. The choices that added
+  to a note already written are gone.
+- File control's **Large icons** show one folder at a time. A folder is a folder
+  with its name under it, and a file is a picture of its first slide or page
+  with its name under it. Double-click a folder to open it; the names over the
+  files, or Backspace, go back. A slide's picture keeps the slide's shape. It
+  was squeezed into its frame.
+
 ### Presentations to learn from
 
 - junoview.com has presentations that teach, with real sea and weather data:

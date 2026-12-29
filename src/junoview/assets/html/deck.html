@@ -5377,9 +5377,9 @@
         </div>
         <div class="selpane-list" id="citepane-body"></div>
       </aside>
-      <!-- The Quick note panel: where a note goes, the box it is written
-           in, and the notes of that page, each with Paste in and Link in
-           (59d-notes-in.js) -->
+      <!-- The Quick note panel: the notes of a notes page, each with
+           Paste in and Link in, then Add note and the list that chooses
+           the notes page (59d-notes-in.js) -->
       <aside class="selpane jnpane" id="jnpane" hidden>
         <div class="selpane-h"><span>Quick note</span>
           <span class="pane-head-actions">
@@ -5395,6 +5395,7 @@
             ><i data-ic="chevs"></i></button>
           </span></div>
         <div class="selpane-list" id="jnpane-body"></div>
+        <div class="jn-pane-add" id="jnpane-add"></div>
         <div class="jn-pane-foot" id="jnpane-foot"></div>
       </aside>
       <aside class="selpane cwpane" id="cwpane" hidden>
@@ -6223,6 +6224,19 @@ With the keyboard: the arrows go along the list, Enter opens, F2 renames and Del
         aria-label="Collapse" title="Collapse the bar to its tab"
         ><i data-ic="chevs"></i></button>
     </span>
+  </div>
+  <!-- The project, presented (Present on File control): File control
+       and the project's open files as tabs under the page, and the way
+       out. 57v-folders.js draws the tabs. -->
+  <div class="proj-showbar" id="proj-showbar" hidden>
+    <button class="dbtn psb-files" id="psb-files" type="button"
+      aria-pressed="false" title="List the project’s files"
+      ><i data-ic="folder"></i> File control</button>
+    <div class="sht-tabs sht-project-tabs psb-tabs" id="psb-tabs"
+      role="tablist" aria-label="Open project files"></div>
+    <span class="deck-spring"></span>
+    <button class="dbtn psb-end" id="psb-end" type="button"
+      title="End the show (Esc)"><i data-ic="return"></i> End show</button>
   </div>
   <!-- while Match waits: over the tabs (35 matchDockSync) -->
   <div class="match-dock" id="match-dock" role="region"

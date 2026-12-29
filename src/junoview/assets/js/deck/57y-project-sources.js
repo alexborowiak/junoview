@@ -1506,10 +1506,16 @@
       var al=el.closest('.pjt-album');
       if(al) return {bn:nm,dir:'images',where:'fc',el:al,
         album:albIdOf(al.dataset.key)};
-      var row=el.closest('.pjt-row,.pjt-dropzone,.fdp-row,.fdp-images,.fdp-ig');
+      var row=el.closest('.pjt-row,.pjt-dropzone,.fdp-row,.fdp-images,'
+        +'.fdp-icon-dir,.fdp-crumb,.fdp-ig');
       var dir='',hit=null;
-      /* Large icons: a folder's section, head and tiles */
-      if(row&&row.classList.contains('fdp-ig')){
+      /* Large icons show one folder: off its tiles, anywhere on the page,
+         is that folder */
+      var shown=fc.querySelector('.fdp-icons .fdp-ig');
+      if(!row&&shown){dir=shown.dataset.path||'';hit=shown;}
+      /* ...and on a folder's tile, or a folder named in the row over the
+         tiles, is that one */
+      if(row&&row.matches('.fdp-icon-dir,.fdp-crumb,.fdp-ig')){
         dir=row.dataset.path||'';hit=row;
       } else if(row&&row.classList.contains('fdp-images')){
         /* (the pictures folder as the project spells it) */

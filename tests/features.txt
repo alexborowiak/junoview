@@ -2771,3 +2771,9 @@ id sht-open
 id talk-full
 id welcome-saveall
 id welcome-saveall-t
+door plus: Add note
+id jnpane-add
+id proj-showbar
+id psb-end
+id psb-files
+id psb-tabs

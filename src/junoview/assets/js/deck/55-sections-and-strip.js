@@ -1167,8 +1167,11 @@
       JSON.stringify(o),ap]
       .join('\u0001');
   }
+  /* (the slide as slideText writes it, a picture by a short name;
+     typeof: tests lift the key alone) */
   function filmThumbKey(base,s,sord){
-    return base+'\u0001'+JSON.stringify(s)+'\u0001'+sord
+    return base+'\u0001'+(typeof slideText==='function'?slideText(s)
+      :JSON.stringify(s))+'\u0001'+sord
       +'\u0001'+filmRefGens(s);
   }
   /* every figure a thumbnail draws -- miniDiagram's cell and flip
@@ -1260,7 +1263,10 @@
   /* the slide as JSON with its objects' animations set aside; the slide
      itself is not touched */
   function filmPicJson(s){
-    if(!s||!Array.isArray(s.annots)) return JSON.stringify(s);
+    /* as the key writes a slide (filmThumbKey): a picture is a name in
+       the slide read back from a key, and is given the same name here */
+    var text=(typeof slideText==='function')?slideText:JSON.stringify;
+    if(!s||!Array.isArray(s.annots)) return text(s);
     var c={};
     for(var k in s) if(Object.prototype.hasOwnProperty.call(s,k)) c[k]=s[k];
     c.annots=s.annots.map(function(a){
@@ -1269,7 +1275,7 @@
       for(var q in a) if(!FILM_ANIM_KEYS[q]) o[q]=a[q];
       return o;
     });
-    return JSON.stringify(c);
+    return text(c);
   }
   /* The sorter draws with the strip's pictures. Returns a function that
      hands back a copy of the strip's thumbnail of a slide, when the strip
@@ -1407,7 +1413,7 @@
        or not its thumbnail has been drawn yet */
     if(s.layout==='title'){titleProps(s,'t');titleProps(s,'s');}
     filmPrime(s);   /* ...and leaves the trail a drawing leaves */
-    row._ph=ph;row._js=JSON.stringify(s);
+    row._ph=ph;row._js=slideText(s);
     filmLazyIO(list).observe(ph);
     return ph;
   }
@@ -1460,7 +1466,7 @@
        was filed under (an edit that redrew no strip, a title's
        defaults filled in by the drawing), the row is redrawn whole at
        the next build rather than kept */
-    if(JSON.stringify(s)!==row._js){row._key=null;row._fk=null;row._pj=null;}
+    if(slideText(s)!==row._js){row._key=null;row._fk=null;row._pj=null;}
     row._js=null;
   }
   function filmUnlazy(row){
@@ -2934,6 +2940,9 @@
       tpE.classList.remove('tk-early');tpE.hidden=true;
       tpE.style.top='';tpE.style.maxHeight='';}
     if(m!=='view'&&typeof showEndSet==='function') showEndSet(false);
+    /* a file's show in the project's show (57v) ends on File control */
+    var back=typeof pjShowOn==='function'&&pjShowOn()&&!pjShowBusy
+      &&m!=='view'&&mode==='view';
     var outer=!modeSwitching;
     if(outer){modeSwitching=true;zoomHold++;ribbonFitHold=true;}
     try{setUIModeRun(m,outer);}
@@ -2949,6 +2958,7 @@
         }
       }
     }
+    if(back) pjShowBack();
     /* the show of a presentation of the site's has an address of its own
        (deckState) */
     if(outer&&!deckEl.hidden&&pres&&learnIdOf(pres.name)) routeSync();
@@ -2969,6 +2979,7 @@
     if(m==='edit'||m==='create') initEditorTools();
     var startingTalk=(m==='view'&&mode!=='view');
     var endingTalk=(m!=='view'&&mode==='view');
+    var pjShow=typeof pjShowOn==='function'&&pjShowOn();
     /* a folder's Present all or custom show ends with the show */
     if(endingTalk&&typeof folderPlayEnd==='function') folderPlayEnd();
     /* Running late belongs to one run. A named version survives the run,
@@ -3138,7 +3149,7 @@
     if(editing) setTool('select');
     /* real full screen while presenting (browser chrome gone), unless the
        show was asked for in a window (showInWindow) */
-    if(m!=='view') showWin=false;
+    if(m!=='view'&&!pjShow) showWin=false;
     if(startingTalk){
       showHadFull=editFull&&!showWin&&!!document.fullscreenElement;
       if(showHadFull){
@@ -3154,10 +3165,11 @@
       /* ...but full-screen EDITING is deliberate, not a leftover from
          presenting: leaving it alone here is what lets a deck be edited
          full screen at all (every mode re-apply would otherwise drop it) */
-      else if(m!=='view'&&document.fullscreenElement&&!editFull)
+      /* ...and so is the project's show, which goes on between its files
+         (57v) */
+      else if(m!=='view'&&document.fullscreenElement&&!editFull&&!pjShow)
         document.exitFullscreen().catch(function(){});
-      if(m!=='view'&&navigator.keyboard&&navigator.keyboard.unlock)
-        navigator.keyboard.unlock();
+      if(m!=='view'&&!pjShow) showFreeEsc();
     }catch(err){}
     if(m!=='edit'&&editFull){
       editFull=false;deckEl.classList.remove('editfull');
@@ -3274,6 +3286,8 @@
        wrong slide. setHash is a no-op when nothing changed, and a slide
        move inside one deck never pushes. */
     if(!deckEl.hidden) routeSync();
+    /* the project's show: the tab lit is the file on screen (57v) */
+    if(typeof pjShowDraw==='function') pjShowDraw();
     /* a live presentation's followers see the slide on screen */
     if(typeof liveLeadSoon==='function') liveLeadSoon();
   }
@@ -3601,6 +3615,8 @@
     return all;
   }
   function closeDeck(){
+    /* the project's show goes with the editor (57v) */
+    if(typeof pjShowDrop==='function') pjShowDrop();
     /* a folder's page goes with the editor (its keys with it) */
     if(typeof folderPageClose==='function') folderPageClose();
     if(typeof chartDlgLeave==='function') chartDlgLeave();
@@ -4876,6 +4892,10 @@
        overlay, the trace) close via their own ✕ / scroll instead. A show
        that is in a window because it was asked to be goes on. */
     if(document.fullscreenElement) return;
+    /* the project's show (57v) ends with its full screen, and whatever
+       file it was showing with it, unless it was asked into a window */
+    if(typeof pjShowOn==='function'&&pjShowOn()&&!showWin){
+      closeVFull();pjShowEnd();return;}
     if(mode!=='view'||deckEl.hidden||showWin) return;
     closeVFull();
     /* back where you were: presenting from the editor returns to the
@@ -5247,6 +5267,10 @@
         setStoryAt(null);
       else if(mode==='view')
         setUIMode('edit');
+      /* in the project's show (57v) a file that is read goes back to File
+         control, as a file that is played does */
+      else if(mode==='edit'&&typeof pjShowOn==='function'&&pjShowOn()){
+        e.preventDefault();pjShowBack();}
       /* A bare Esc in the editor does nothing. Stepping out to the builder
          ('create': slide layouts beside a notebook) is no longer possible
          from here, and on a presentation's own tab, with no notebook to

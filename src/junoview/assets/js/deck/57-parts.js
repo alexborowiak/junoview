@@ -575,14 +575,23 @@
      text first -- a talk showing it names it verbatim -- so opening a
      deck does not parse every other deck to find out. */
   var partParentsFor=null,partParentsList=[];
+  /* ...and each stored text is searched for a name once, not at every
+     file opened: together the texts are every stored file's megabytes */
+  var partNamedMemo={};
+  function partNamed(nm,raw,needle){
+    var m=partNamedMemo[nm];
+    if(!m||m.raw!==raw) m=partNamedMemo[nm]={raw:raw,has:{}};
+    if(!(needle in m.has)) m.has[needle]=raw.indexOf(needle)>=0;
+    return m.has[needle];
+  }
   function partParents(){
     if(!pres) return [];
     if(partParentsFor===pres) return partParentsList;
     var me=pres.name,needle='"deck":'+JSON.stringify(me),out=[];
     draftNames().forEach(function(nm){
-      if(nm===me) return;
+      if(nm===me){delete partNamedMemo[nm];return;}
       var raw=draftGet(nm);
-      if(!raw||raw.indexOf(needle)<0) return;
+      if(!raw||!partNamed(nm,raw,needle)) return;
       var d=loadDraft(nm);
       if(d&&partLinksOf(d).indexOf(me)>=0) out.push(nm);
     });

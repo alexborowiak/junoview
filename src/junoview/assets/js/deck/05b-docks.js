@@ -439,17 +439,13 @@
     var side=dockSide(id),el=id==='film'?null:$('#'+id);
     if(dockS().auto[side]&&!(el&&dockLoose(el)&&!el.hidden)){
       if(dockIsOut(id)&&dockHold===side) dockTuck(side);
-      else {
-        dockFly(side,id,true);
-        if(id==='jnpane') jnPaneWrite();
-      }
+      else dockFly(side,id,true);
       return;
     }
     if(dockUp(id)){dockShut(id);return;}
     paneShow(id);
     if(!DOCK_STAND[id]) dockDraw(id);
     if(id==='notespane'&&typeof notesCaret==='function') notesCaret();
-    if(id==='jnpane') jnPaneWrite();
   }
   /* the tab itself put away; the panel opens from View all the same */
   function dockTabOff(id){

@@ -88,7 +88,8 @@ def test_full_screen_editing_is_not_presenting(out):
     assert ".deck.editfull .deck-top{display:none;}" in out
     # setUIMode must not tear the editor out of full screen on every
     # re-apply -- it exits full screen for any non-view mode otherwise
-    assert "else if(m!=='view'&&document.fullscreenElement&&!editFull)" in out
+    assert ("else if(m!=='view'&&document.fullscreenElement&&!editFull"
+            "&&!pjShow)") in out
     # ...and leaving full screen by Esc/F11/the OS must clear the class
     assert "deckEl.classList.remove('editfull');" in out
 

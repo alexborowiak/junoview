@@ -249,8 +249,10 @@
   function showInWindow(){
     showWin=true;
     $('#dc-play').click();
-    /* (nothing began: a page with no slides, say) */
-    if(!presenting()) showWin=false;
+    /* (nothing began: a page with no slides, say; on File control it is
+       the project's show that began, 57v) */
+    if(!presenting()&&!(typeof pjShowOn==='function'&&pjShowOn()))
+      showWin=false;
   }
   /* Escape is the show's, not the browser's. In full screen the browser
      takes Escape to leave full screen and the show ends with it, so Escape
@@ -262,6 +264,26 @@
   function showHoldEsc(){
     if(navigator.keyboard&&navigator.keyboard.lock)
       navigator.keyboard.lock(['Escape']).catch(function(){});
+  }
+  /* Escape given back to the browser, as a show ends. Not while the
+     Escape that ended it is still down: the browser takes the rest of that
+     press as its own, and leaves the full screen an editor is to have
+     again (showHadFull). It goes back when the key comes up, unless a show
+     has begun by then. */
+  var showEscDown=false;
+  function showFreeEsc(){
+    var kb=navigator.keyboard;
+    if(!kb||!kb.unlock) return;
+    if(!showEscDown){kb.unlock();return;}
+    var t=null;
+    function free(){
+      window.removeEventListener('keyup',free,true);
+      clearTimeout(t);
+      if(!presenting()&&!(typeof pjShowOn==='function'&&pjShowOn()))
+        kb.unlock();
+    }
+    window.addEventListener('keyup',free,true);
+    t=setTimeout(free,2000);
   }
   /* Resolves to whether the browser gave the screen */
   function showFillScreen(){
@@ -389,6 +411,11 @@
     if(fl) fl.addEventListener('click',function(e){
       e.stopPropagation();showFull();});
     showFullSync();
+    /* whether Escape is down (showFreeEsc) */
+    window.addEventListener('keydown',function(e){
+      if(e.key==='Escape') showEscDown=true;},true);
+    window.addEventListener('keyup',function(e){
+      if(e.key==='Escape') showEscDown=false;},true);
     var pv=$('#talk-presenter');
     if(pv) pv.addEventListener('click',function(e){
       e.stopPropagation();

@@ -559,7 +559,7 @@ def test_the_quick_note_panel_lists_the_notes_there_are(page):
                          "'.rbn-tab[aria-selected=true]').id"
                          ) == "rbn-tab-images"
     # a note of the project's own: its page, and only that one
-    click(page, "#jnpane .jn-take-in")
+    click(page, "#jnpane .jn-add-note")
     time.sleep(0.4)
     page.keyboard.type("Ask about week 3")
     page.keyboard.press("Escape")

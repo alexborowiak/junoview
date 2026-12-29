@@ -42,6 +42,27 @@
     m.w=WIN_ID;
     try{winCh.postMessage(m);}catch(e){}
   }
+  /* A draft written here, told to the other windows. With no other window
+     there is nobody to tell, and the message would still be written out
+     whole: a picture-heavy file's megabytes at every edit. A window that
+     opens later reads the store, and as it says hello it is sent what
+     was written here in the moments before (winDraftsAgain), which the
+     store may not have had when the window read it. */
+  var winWrote={},WIN_LATE_MS=20000;
+  function winDraftOut(name,json){
+    if(!winCh) return;
+    winWrote[name]=Date.now();
+    if(Object.keys(winOthers).length)
+      winPost({t:'draft',name:name,json:json});
+  }
+  function winDraftsAgain(){
+    var now=Date.now();
+    Object.keys(winWrote).forEach(function(nm){
+      var raw=now-winWrote[nm]>WIN_LATE_MS?null:draftGet(nm);
+      if(raw) winPost({t:'draft',name:nm,json:raw});
+      else delete winWrote[nm];
+    });
+  }
   /* the file on screen in the editor, or '' (Home, a project's page) */
   function winShown(){
     if(!pres||!pres.name||deckEl.hidden) return '';
@@ -344,6 +365,7 @@
     if(m.t==='hi'){
       winOthers[m.w]={deck:'',since:0};
       winTell('here');
+      winDraftsAgain();
     } else if(m.t==='here'||m.t==='edit'){
       winOthers[m.w]={deck:typeof m.deck==='string'?m.deck:'',
         since:+m.since||0};

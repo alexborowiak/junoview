@@ -409,6 +409,10 @@ class Player:
         t.js("document.querySelectorAll('.doc-toast,#deck-toast,"
              ".jv-tip,[role=tooltip]').forEach(function(e){"
              "e.style.visibility='hidden'}); 1")
+        # and the Save button's dot (work the next autosave writes) comes
+        # and goes with the clock, not with what a step shows
+        t.js("var b=document.getElementById('dc-save');"
+             "if(b) b.classList.remove('sv-dirty'); 1")
         time.sleep(SETTLE)
         # a clip is measured from the top of the page, which a notebook's
         # page has scrolled away

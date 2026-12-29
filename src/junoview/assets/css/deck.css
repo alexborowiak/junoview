@@ -14050,6 +14050,34 @@ body:not(.proj-on) #et-pimage{display:none!important;}
    its own page: the ribbon keeps File and Save alone */
 .deck.pfp-open:not(.fdp-open) :is(#edit-tools,.rbn-tabset,#rbn-auto-top,
   #rbn-fold,#deck-zoombar){display:none!important;}
+/* ---- The project, presented (57v pjShowStart) ----
+   Nothing of the editor is over the page: no title row, no ribbon tabs,
+   no ribbon, and none of the editor's bar under it. The row under the
+   page is the show's own, drawn as the editor's bar is: File control, the
+   open files as tabs, End show. */
+.deck.proj-show>:is(.deck-qat,.rbn-tabs,.edit-tools,.deck-sheets,.match-dock){
+  display:none!important;}
+.proj-showbar{display:none;position:relative;align-items:stretch;gap:6px;
+  min-width:0;height:var(--sht-h);padding:0 8px 0 6px;
+  border-top:1px solid #ffffff1c;background:var(--chrome-1,#0e1926);}
+.deck>.proj-showbar{grid-column:2;grid-row:5;}
+/* (a file's show with its Open now bar docked: the tracks move) */
+.deck.openbar-left>.proj-showbar{grid-column:3;}
+.deck.openbar-top>.proj-showbar{grid-row:6;}
+.deck.proj-show>.proj-showbar{display:flex;}
+/* past the row's end the tabs slide along */
+.proj-showbar .psb-tabs{overflow-x:auto;}
+.proj-showbar>.dbtn{align-self:center;flex:none;display:inline-flex;
+  align-items:center;gap:6px;min-height:calc(var(--sht-h) - 12px);
+  padding:4px 14px;font-size:13px;font-weight:600;white-space:nowrap;}
+.proj-showbar>.dbtn .bic{width:16px;height:16px;}
+.proj-showbar .psb-files{position:relative;margin-right:18px;}
+.proj-showbar .psb-files::after{content:"";position:absolute;right:-12px;
+  top:4px;bottom:4px;border-right:1px solid var(--chrome-line);}
+.proj-showbar .psb-files[aria-pressed="true"]{border-color:var(--accent);
+  color:var(--accent);background:var(--chrome-0);}
+body.tabs-sm .deck .proj-showbar>.dbtn{padding:3px 10px;font-size:12px;}
+body.tabs-lg .deck .proj-showbar>.dbtn{font-size:15px;}
 /* a project opening on File control: nothing of the file under it shows
    (57v folderPageSoon) */
 .deck.pj-veil :is(.deck-stage,.dc-film,.deck-sheets,.thumb-rail){visibility:hidden;}
@@ -14691,21 +14719,32 @@ input.fx-num:focus{outline:none;border-color:var(--accent);color:var(--chrome-in
   .deck-folder.fdp-detailed .fdp-files .ct-c-opt{grid-column:1/-1;
     grid-row:3;}
   .deck-folder.fdp-detailed .fdp-cols{display:none;}}
-/* Large icons: folder by folder, a grid of tiles */
+/* Large icons: one folder at a time, a grid of tiles. Inside a folder
+   the row over them is the way back: the project, then each folder down
+   to the one on screen. */
 .fdp-icons>.fdp-ig{background:none;padding:2px 0 12px;}
-.fdp-ig-h{display:flex;align-items:center;gap:8px;padding:10px 4px 8px;
-  font:600 13px var(--sans);color:var(--chrome-ink);
-  border-top:1px solid var(--chrome-line);}
-.fdp-ig:first-child .fdp-ig-h{border-top:0;}
-.fdp-ig-h .bic{width:16px;height:16px;color:var(--accent);}
-.fdp-ig-n{font-weight:400;font-size:12px;color:var(--chrome-ink-2);}
+.fdp-path{display:flex;align-items:center;flex-wrap:wrap;gap:2px;
+  padding:2px 0 8px;font:600 13px var(--sans);}
+.fdp-crumb{display:inline-flex;align-items:center;gap:6px;min-width:0;
+  padding:5px 8px;border:0;border-radius:6px;background:none;font:inherit;
+  color:var(--chrome-ink-2);}
+button.fdp-crumb{cursor:pointer;}
+button.fdp-crumb:hover{background:var(--surface-hover);
+  color:var(--chrome-ink);}
+button.fdp-crumb:focus-visible{outline:2px solid var(--accent);
+  outline-offset:-2px;}
+.fdp-crumb.is-here{color:var(--chrome-ink);}
+.fdp-crumb .bic{flex:none;width:16px;height:16px;color:var(--accent);}
+.fdp-path-sep{color:var(--chrome-ink-2);}
+.fdp-crumb.fdp-drop-in{outline:2px solid var(--accent);outline-offset:-2px;}
 .fdp-ig-grid{display:grid;gap:12px;
-  grid-template-columns:repeat(auto-fill,minmax(176px,1fr));}
+  grid-template-columns:repeat(auto-fill,180px);}
 .fdp-ig-empty{grid-column:1/-1;padding:12px 4px;font-size:12px;
   color:var(--chrome-ink-2);text-align:center;
   border:1px dashed var(--chrome-line);border-radius:8px;}
-.fdp-ig.fdp-drop-in{outline:2px solid var(--accent);outline-offset:2px;
-  border-radius:10px;}
+.fdp-icons>.fdp-ig.fdp-drop-in{outline:2px solid var(--accent);
+  outline-offset:2px;border-radius:8px;}
+/* a tile: the picture, or the icon, and the name under it */
 .fdp-icon{display:flex;flex-direction:column;gap:6px;min-width:0;
   padding:8px;border:1px solid transparent;border-radius:10px;
   cursor:pointer;outline:none;transition:background .12s,border-color .12s;}
@@ -14713,19 +14752,30 @@ input.fx-num:focus{outline:none;border-color:var(--accent);color:var(--chrome-in
 .fdp-icon:focus-visible{border-color:var(--accent);}
 .fdp-icon.is-sel{border-color:color-mix(in srgb,var(--accent) 55%,transparent);
   background:color-mix(in srgb,var(--accent) 16%,transparent);}
+.fdp-icon.fdp-drop-in{border-color:var(--accent);
+  background:color-mix(in srgb,var(--accent) 16%,transparent);}
 .fdp-icon.missing{opacity:.55;}
+/* the frame is the shape of a slide, 160 by 90 inside it (57v fdpIconTile
+   draws a slide for that room): a slide fills it, a page stands in it */
 .fdp-icon-th{display:flex;align-items:center;justify-content:center;
-  height:110px;overflow:hidden;border-radius:6px;
+  height:92px;overflow:hidden;border-radius:6px;
   background:var(--chrome-2);border:1px solid var(--chrome-line);}
-.fdp-icon-th .mini-diagram{width:100%;height:100%;}
-.fdp-icon-th .mini-diagram[style*="aspect-ratio"]{width:auto;height:100%;}
+.fdp-icon-th .mini-diagram{flex:none;width:100%;height:100%;}
+.fdp-icon-th .mini-diagram[style*="aspect-ratio"]{width:auto;}
 .fdp-icon-th img{max-width:100%;max-height:100%;object-fit:contain;}
 .fdp-icon-th>.bic{width:44px;height:44px;color:var(--chrome-ink-2);}
-.fdp-icon-nm{display:flex;align-items:center;gap:6px;min-width:0;
-  font:600 13px var(--sans);color:var(--chrome-ink);}
-.fdp-icon-nm>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.fdp-icon-nm .bic{flex:none;width:15px;height:15px;}
-.fdp-icon-sub{font-size:11.5px;color:var(--chrome-ink-2);}
+/* a folder is its icon alone, with no frame round it */
+.fdp-icon-dir .fdp-icon-th{background:none;border-color:transparent;}
+/* the name, in the middle: two lines of it at most. A long one breaks at
+   the places 57v fdpNameIn marks in it, and one with none of them where
+   the tile ends. */
+.fdp-icon-nm{display:-webkit-box;-webkit-box-orient:vertical;
+  -webkit-line-clamp:2;overflow:hidden;min-width:0;text-align:center;
+  overflow-wrap:anywhere;font:600 13px/1.35 var(--sans);
+  color:var(--chrome-ink);}
+.fdp-icon-nm .bic{display:inline-block;vertical-align:-2px;width:15px;
+  height:15px;}
+.fdp-icon>.fdp-open-label{text-align:center;}
 @media (prefers-reduced-motion:reduce){.fdp-icon{transition:none;}}
 /* ---- Add source (#src-dlg) and Insert citation (#cite-pick) ---- */
 .src-dlg [hidden]{display:none!important;}
@@ -14836,10 +14886,6 @@ input.fx-num:focus{outline:none;border-color:var(--accent);color:var(--chrome-in
 .pfp-imgfind .pp-q{width:min(320px,40vw);}
 /* Files into a folder (57v-folders.js) */
 .fdp-files>.pjt-row .rp-n:empty{display:none;}
-.fdp-ig-h{cursor:default;border-radius:6px;}
-.fdp-ig-h.is-sel{background:color-mix(in srgb,var(--accent) 14%,transparent);}
-.fdp-icons>.fdp-ig.fdp-drop-in{outline:2px solid var(--accent);
-  outline-offset:2px;border-radius:8px;}
 
 /* ---- Notes (59-notes.js to 59d-notes-in.js) ----
    The notes page, File control's Notes, the Notes pane and a note being
@@ -16114,25 +16160,44 @@ span.jn-chv.jn-col::before{content:"";display:inline-block;width:8px;height:8px;
   background:var(--chrome-2);color:var(--chrome-ink);height:28px;
   border-radius:6px;font:12px var(--sans);padding:0 6px;max-width:260px;}
 .jn-quick .jn-ed{max-height:70vh;}
-/* where a quick note goes: a row for each choice in the side panel, the
-   choices beside each other in the box over the page */
-.jn-where{display:flex;flex-direction:column;gap:6px;margin:0 0 8px;}
-.jn-where-row{display:flex;align-items:center;gap:8px;
-  font:12px var(--sans);color:var(--chrome-ink-2);}
-.jn-where-row[hidden]{display:none;}
-.jn-where-row>span{flex:0 0 42px;white-space:nowrap;}
+/* the notes page a quick note is added to: one list, in the head of the
+   box over a page and beside Add note in the side panel */
+.jn-where{display:flex;min-width:0;}
+.jn-where-row{display:flex;align-items:center;gap:8px;flex:1 1 auto;
+  min-width:0;font:12px var(--sans);color:var(--chrome-ink-2);}
+.jn-where-row>span{flex:none;white-space:nowrap;}
 .jn-where-row>.rbn-sel{flex:1 1 0;width:0;min-width:0;max-width:none;
   height:28px;border:1px solid var(--chrome-line);border-radius:6px;
   background:var(--input-bg);color:var(--chrome-ink);padding:0 6px;}
-.jn-quick-hd .jn-where{flex-flow:row wrap;gap:6px 14px;margin:0;}
-.jn-quick-hd .jn-where-row>span{flex:none;}
 .jn-quick-hd .jn-where-row>.rbn-sel{flex:none;width:auto;max-width:190px;}
+/* The side panel's foot: Add note, then the list, on one line that reads
+   "Add note to Notes". The note is written where Add note is, in a box
+   that may take most of the panel and scrolls inside itself; the list is
+   then under the box, led by "Add to". */
+.jn-pane-add{display:flex;align-items:center;gap:8px;flex:none;min-height:0;
+  padding:8px 10px 0;border-top:1px solid var(--chrome-line);}
+.jn-pane-add>.jn-take{flex:none;max-width:none;margin:0;}
+.jn-pane-add .jn-add-note{min-height:28px;}
+.jn-pane-add>.jn-where{flex:1 1 0;}
+.jn-pane-add:not(.is-on) .jn-where-add{display:none;}
+.jn-pane-add.is-on{flex-direction:column;align-items:stretch;max-height:64%;
+  padding-top:10px;}
+.jn-pane-add.is-on>.jn-take{display:flex;flex-direction:column;
+  flex:0 1 auto;min-height:0;}
+.jn-pane-add.is-on .jn-ed{flex:0 1 auto;min-height:0;box-shadow:none;}
+.jn-pane-add.is-on>.jn-where{flex:none;}
 .jn-pane-foot{display:flex;flex-wrap:wrap;gap:5px;flex:none;
   padding:8px 10px;border-top:1px solid var(--chrome-line);}
+/* (the two rows of the Quick note panel's foot are one block) */
+.jn-pane-add+.jn-pane-foot{border-top:0;}
 /* the doors along a panel's foot are on one line in a narrow one too */
 .dock-snug :is(.jn-pane-foot,.pjt-all){gap:4px;padding:8px 6px;}
 .dock-snug :is(.jn-pane-foot,.pjt-all) .bic{display:none;}
 .dock-snug :is(.jn-pane-foot,.pjt-all) button{padding-inline:7px;}
+.dock-snug .jn-pane-add{gap:6px;padding-inline:6px;}
+/* (Add note is words alone there too: the list beside it has the room
+   its longest choice, "A new notes page", takes) */
+.dock-snug .jn-add-note .bic{display:none;}
 .jn-k-pane .jn-ed-acts{flex-wrap:nowrap;padding-inline:6px;gap:2px;}
 .jn-k-pane .jn-ed-acts.is-open{flex-wrap:wrap;}
 .jn-k-pane .jn-ed-acts .jn-btn{padding-inline:6px;}
@@ -16394,10 +16459,6 @@ span.jn-chv.jn-col::before{content:"";display:inline-block;width:8px;height:8px;
 #jnpane-body{padding:10px;}
 .jn-k-pane .jn-bar{gap:7px;margin-bottom:8px;}
 .jn-k-pane .jn-q{flex:1 1 100%;max-width:none;}
-.jn-k-pane .jn-take{margin:0 0 12px;padding:2px;border:1px solid var(--chrome-line);
-  border-radius:9px;background:var(--chrome-2);}
-.jn-k-pane .jn-take.is-on{padding:0;border:0;background:none;}
-.jn-k-pane .jn-take-in{padding:7px 9px;font-size:13px;}
 .jn-k-pane .jn-card{cursor:grab;}
 .jn-k-pane .jn-body{max-height:11em;}
 .jn-k-pane .jn-words{padding:10px 12px;}
@@ -16751,6 +16812,10 @@ body.light .gd-arrow{filter:url(#gd-pencil) drop-shadow(0 0 1px #fff)
 :is(#deck-folder .fdp-files,.pjt-list,#pjt-list,.pv-files) [data-kind] :is(.ct-go,.rp-ic) .bic,
 #deck-folder .fdp-icon[data-kind] :is(.fdp-icon-nm,.fdp-icon-th)>.bic{
   color:color-mix(in srgb,var(--k-c,var(--chrome-ink-2)) 78%,var(--chrome-ink));}
+/* (a folder's tile: the folder, large, in the colour every folder has) */
+#deck-folder .fdp-icon.fdp-icon-dir .fdp-icon-th>.bic{width:76px;height:76px;
+  stroke-width:.9;color:var(--accent);
+  fill:color-mix(in srgb,var(--accent) 14%,transparent);}
 [data-kind="deck"]{--k-c:var(--k-deck);}
 [data-kind="logbook"]{--k-c:var(--k-logbook);}
 [data-kind="notes"]{--k-c:var(--k-notes);}

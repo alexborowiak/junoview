@@ -426,7 +426,7 @@ def test_what_redraws_a_row_outside_a_build_unfiles_it():
     fill = film[film.index("  function filmFill(ph){"):]
     # picture and all (_fk: a row filed from a slide that differs only in its
     # clicks is kept by the next build)
-    assert ("if(JSON.stringify(s)!==row._js){row._key=null;row._fk=null;"
+    assert ("if(slideText(s)!==row._js){row._key=null;row._fk=null;"
             "row._pj=null;}") in fill[:1200]
 
 

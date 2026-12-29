@@ -490,26 +490,27 @@
 
   /* ---- A quick note ----
      Alt+Shift+N, anywhere (a slide, a logbook, a notebook, Home), Quick
-     note in the File menu, or its tab beside the slide: a note kept in the
-     project's notes page (the one chosen, the notes page on screen, the
-     last one used, or one made as the first word is kept, in the project
-     when there is one) and nothing else changed. In the editor it is
-     written in the side panel; where there is no panel, in a box over what
-     is open. Esc, Close or a press outside keeps what was written. */
+     note in the File menu, or Add note in the Quick note panel beside the
+     slide: a note kept in a notes page (the one chosen, the notes page on
+     screen, the project's first, the last one used, or one made as the
+     first word is kept, in the project when there is one) and nothing
+     else changed. In the editor it is written in the side panel; where
+     there is no panel, in a box over what is open. Esc, Close or a press
+     outside keeps what was written. */
   var jnQuickNow=null;
-  /* where a quick note goes: [the pages to choose from, the first of them
-     the one it goes to] and, when there is none yet, how one is made */
+  /* where a quick note goes: the pages to choose from (the project's own
+     first) and the one it goes to; when there is none yet, how one is
+     made */
   function jnQuickPages(){
     var bn=(typeof projOn==='function'&&projOn())||jnProjHere();
     var mine=(bn?jnProjPages(bn):[]).filter(function(p){return !jnRo(p);});
     var all=jnPages().filter(function(p){return !jnRo(p);});
-    var to=jnQuickTo();
-    var first=to?to.page
-      :(pres&&isNotesPage()&&!jnRo(pres.name))?pres.name
+    var first=jnQuickTo()
+      ||((pres&&isNotesPage()&&!jnRo(pres.name))?pres.name
       :(mine[0]
         ||(!bn&&jnQuickLast()&&all.indexOf(jnQuickLast())>=0?jnQuickLast():'')
-        ||(!bn?all[0]:'')||'');
-    var list=first?[first]:[];
+        ||(!bn?all[0]:'')||''));
+    var list=[];
     mine.concat(all).forEach(function(p){if(list.indexOf(p)<0) list.push(p);});
     return {pages:list,first:first};
   }
@@ -531,96 +532,64 @@
     if(typeof projectKeepNew==='function') projectKeepNew(d);
     return name;
   }
-  /* ---- Where a quick note goes, chosen ----
-     Over the note being written: the notes page it is kept in, then a new
-     note or one already there, by its name, and for one already there how
-     the words go in: on a new line, on a new dot point, or at the end of
-     its last line (jnEditor's `add`). Kept in this browser. A note since
-     gone, binned or made a checklist is a new note again, and a page gone
-     or read only is no choice at all. */
-  var JN_QUICK_HOW=[['line','A new line'],['dot','A dot point'],
-    ['end','The end of the last line']];
+  /* ---- Which notes page a quick note goes to, chosen ----
+     One list, Add to: the notes pages there are, and a new one. The page
+     chosen is kept in this browser (as {page}); one since gone or made
+     read only is no choice at all. */
   function jnQuickTo(){
     var o=null;
     try{o=JSON.parse(jnPref('quick-to','null'));}catch(e){o=null;}
-    if(!o||typeof o!=='object'||!o.page||jnPages().indexOf(o.page)<0
-       ||jnRo(o.page)) return null;
-    var g=o.id?jnFind(o.id,o.page):null;
-    var ok=!!(g&&g.page===o.page&&!g.note.bin&&!g.note.items&&!g.note.arch
-      &&!g.note.tpl);
-    var how=JN_QUICK_HOW.some(function(h){return h[0]===o.how;})?o.how:'line';
-    return {page:o.page,id:ok?o.id:'',how:how};
+    var p=o&&typeof o==='object'&&typeof o.page==='string'?o.page:'';
+    return p&&jnPages().indexOf(p)>=0&&!jnRo(p)?p:'';
   }
-  function jnQuickToSet(o){jnPrefSet('quick-to',JSON.stringify(o));}
-  /* the notes a quick note can go on to: written ones, newest first */
-  function jnQuickNotes(page){
-    return jnNotesOf(page).filter(function(n){
-      return !n.bin&&!n.items&&!n.arch&&!n.tpl;})
-      .slice().sort(function(a,b){return (b.at||0)-(a.at||0);});
-  }
-  /* The choices, drawn in `host`. `on.page` hears a page chosen; `on.note`
-     a note, or how the words go in. */
+  function jnQuickToSet(p){jnPrefSet('quick-to',JSON.stringify({page:p}));}
+  /* The list, drawn in `host`. `on.page` hears a page chosen. */
   function jnQuickWhere(host,on){
-    var was='';
-    function row(lab){
-      var r=jnEl('label','jn-where-row'),s=jnEl('select','rbn-sel');
-      r.appendChild(jnEl('span','',lab));r.appendChild(s);
-      s.addEventListener('keydown',function(e){
-        if(e.key!=='Escape') e.stopPropagation();});
-      host.appendChild(r);
-      return s;
-    }
-    var pg=row('Keep in'),nt=row('Add to'),hw=row('As');
-    function to(){
-      return jnQuickTo()||{page:jnQuickPage(),id:'',how:'line'};}
-    function fill(s,list,v){
-      s.innerHTML='';
-      list.forEach(function(x){
-        var op=jnEl('option','',x[1]);op.value=x[0];s.appendChild(op);});
-      s.value=v;
-    }
+    var was='',r=jnEl('label','jn-where-row'),s=jnEl('select','rbn-sel'),
+      t=jnEl('span');
+    /* (beside Add note the list is led by "to" alone: deck.css
+       .jn-pane-add) */
+    t.appendChild(jnEl('span','jn-where-add','Add '));
+    t.appendChild(document.createTextNode('to'));
+    s.title='The notes page a new note is added to';
+    s.setAttribute('aria-label',s.title);
+    r.appendChild(t);r.appendChild(s);
+    s.addEventListener('keydown',function(e){
+      if(e.key!=='Escape') e.stopPropagation();});
+    host.appendChild(r);
     function draw(){
-      var t=to(),ns=t.page?jnQuickNotes(t.page):[],
-        ps=jnQuickPages().pages.map(function(p){return [p,jnPageName(p)];}),
-        ls=ns.map(function(n){return [n.id,jnName(n)];}),
-        sig=JSON.stringify([t,ps,ls]);
+      var q=jnQuickPages(),
+        ps=q.pages.map(function(p){return [p,jnPageName(p)];}),
+        sig=JSON.stringify([q.first,ps]);
       if(sig===was) return;
       was=sig;
-      fill(pg,ps.concat([['+','A new notes page']]),t.page||'+');
-      fill(nt,[['','A new note']].concat(ls),t.id);
-      fill(hw,JN_QUICK_HOW,t.how);
-      nt.parentNode.hidden=!ls.length;
-      hw.parentNode.hidden=!t.id;
+      s.innerHTML='';
+      ps.concat([['+','A new notes page']]).forEach(function(x){
+        var op=jnEl('option','',x[1]);op.value=x[0];s.appendChild(op);});
+      s.value=q.first||'+';
     }
-    function set(o){jnQuickToSet(o);draw();}
-    pg.addEventListener('change',function(){
-      var p=pg.value==='+'?jnQuickMake():pg.value;
+    s.addEventListener('change',function(){
+      var p=s.value==='+'?jnQuickMake():s.value;
       if(!p){was='';draw();return;}
-      set({page:p,id:'',how:to().how});on.page(p);
+      jnQuickToSet(p);draw();on.page(p);
     });
-    nt.addEventListener('change',function(){
-      set({page:to().page,id:nt.value,how:to().how});on.note();});
-    hw.addEventListener('change',function(){
-      set({page:to().page,id:to().id,how:hw.value});on.note();});
     draw();
     return {draw:draw};
   }
-  /* the note to write, as jnEditor takes it: the one chosen, the caret
-     where the words go, or a new one */
+  /* the note to write, as jnEditor takes it: a new one */
   function jnQuickNote(){
-    var t=jnQuickTo(),g=t&&t.id?jnFind(t.id,t.page):null;
-    return g?{page:t.page,note:g.note,add:t.how}
-      :{page:jnQuickPage(),note:{id:jnId(),title:'',text:'',made:Date.now(),
-        at:Date.now()},fresh:true,makePage:jnQuickMake};
+    return {page:jnQuickPage(),note:{id:jnId(),title:'',text:'',
+      made:Date.now(),at:Date.now()},fresh:true,makePage:jnQuickMake};
   }
   function jnQuick(){
     if(jnQuickNow){jnQuickNow.focus();return;}
     if(!jnQuickPane()) jnQuickBox();
   }
   /* ---- In the editor: its side panel ----
-     Asked for with the keys or from the File menu, the panel comes up for
-     the note and what it covered comes back after it, unless something in
-     the panel was pressed: then it is being used, and stays. */
+     Asked for with the keys or from the File menu, the panel comes up with
+     the note open to write in, and what it covered comes back after it,
+     unless something in the panel was pressed: then it is being used, and
+     stays. */
   var jnQuickBack=null;
   function jnQuickPane(){
     if(!deckEl||deckEl.hidden||mode!=='edit'||innerWidth<700
@@ -665,24 +634,17 @@
     hd.appendChild(jnEl('span','jn-spring'));
     var wh=jnEl('div','jn-where');hd.appendChild(wh);
     box.appendChild(hd);
-    var back=document.activeElement,ed=null,add='',again=false;
+    var back=document.activeElement,ed=null;
     function open(){
       var eo=jnQuickNote();
-      add=eo.add||'';eo.onDone=shut;
+      eo.onDone=shut;
       ed=jnEditor(eo);
       ed.el.classList.add('jn-ed-quick');
       box.appendChild(ed.el);
     }
-    /* another note chosen: this one is kept, and that one opened */
-    function turn(){
-      again=true;ed.close();
-      if(ed.el.parentNode) ed.el.remove();
-      open();ed.focus();
-    }
-    jnQuickWhere(wh,{note:turn,page:function(p){
-      if(add) turn(); else ed.setPage(p);}});
+    /* another notes page chosen: the note being written goes there */
+    jnQuickWhere(wh,{page:function(p){ed.setPage(p);}});
     function shut(n){
-      if(again){again=false;return;}
       sh.remove();
       if(jnQuickNow===me) jnQuickNow=null;
       document.removeEventListener('mousedown',pressed,true);
@@ -708,7 +670,7 @@
     }
     document.addEventListener('mousedown',pressed,true);
     sh.addEventListener('click',function(e){e.stopPropagation();});
-    /* Esc in Keep in closes it too; no key reaches what is under it */
+    /* Esc in Add to closes it too; no key reaches what is under it */
     sh.addEventListener('keydown',function(e){
       e.stopPropagation();
       if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();ed.close();}

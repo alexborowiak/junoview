@@ -32,7 +32,54 @@
   var $=function(s,r){return (r||document).querySelector(s);};
   var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
   function esc(t){var d=document.createElement('div');d.textContent=(t==null?'':String(t));return d.innerHTML;}
-  function deep(o){return JSON.parse(JSON.stringify(o));}
+  /* A copy that shares nothing with what it copies but the text of its
+     strings. It is what JSON.parse(JSON.stringify(o)) gives, value for
+     value: what JSON leaves out is left out, and toJSON is asked the same
+     way with the same key. It is made without writing the text out and
+     reading it back, because a picture pasted into a slide is megabytes
+     of string: a string cannot be changed, so the copy holds the same
+     one. */
+  function deep(o){
+    function val(v,k){
+      var t=typeof v,out,ks,i,n,x;
+      if(t==='string') return v;
+      if(v&&t==='object'&&typeof v.toJSON==='function'){
+        v=v.toJSON(typeof k==='number'?String(k):k);t=typeof v;
+        if(t==='string') return v;
+      }
+      if(t==='number') return isFinite(v)?(v||0):null;
+      if(t==='boolean'||v===null) return v;
+      if(t!=='object'){
+        if(t==='bigint') throw new TypeError('a BigInt is not JSON');
+        return undefined;
+      }
+      if(Array.isArray(v)){
+        out=[];
+        for(i=0,n=v.length;i<n;i++){
+          x=val(v[i],i);out[i]=x===undefined?null:x;}
+        return out;
+      }
+      x=Object.getPrototypeOf(v);
+      if(x!==Object.prototype&&x!==null){
+        if(v instanceof Number) return val(Number(v),k);
+        if(v instanceof String) return String(v);
+        if(v instanceof Boolean) return v.valueOf();
+      }
+      out={};ks=Object.keys(v);
+      for(i=0,n=ks.length;i<n;i++){
+        x=val(v[ks[i]],ks[i]);
+        if(x===undefined) continue;
+        /* (assigning this one name would set the copy's prototype) */
+        if(ks[i]==='__proto__') Object.defineProperty(out,'__proto__',
+          {value:x,writable:true,enumerable:true,configurable:true});
+        else out[ks[i]]=x;
+      }
+      return out;
+    }
+    var c=val(o,'');
+    if(c===undefined) throw new SyntaxError('"undefined" is not valid JSON');
+    return c;
+  }
   /* the chrome icon set. window.SemIcons is stamped into the page by
      branding.py (key -> the same <svg class="bic"> markup the template
      tokens expand to), so DOM built here wears the artwork the page

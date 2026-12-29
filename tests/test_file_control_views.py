@@ -51,28 +51,192 @@ def test_details_are_hidden_until_asked_for():
                      r"90px;\}", block)
 
 
-def test_large_icons_list_every_file_folder_by_folder():
+def test_large_icons_show_one_folder_at_a_time():
     js = _deck()
     icons = lift_fn(js, "fdpIcons")
-    # every file, open folders or shut in the list
+    # every folder is looked through, open or shut in the list, and the
+    # tiles are those of the folder on screen
     assert "here:binderMemberHere,shut:{},open:open" in icons
-    # each folder's part is a drop target with its path, as the list's
-    # folder rows are, so a drag moves a file into it
+    assert "var tiles=items.filter(function(it){return it.up===dir;})" in icons
+    # the folder on screen is a drop target with its path, as the list's
+    # folder rows are, so a drag off every tile stays in it
     assert "var sec=fdpEl('section','fdp-ig pjt-dir');" in icons
-    assert "sec.dataset.path=s.path;" in icons
+    assert "sec.dataset.path=dir;" in icons
+    assert "if(dir) wrap.appendChild(fdpIconPath(nm,dir));" in icons
     tile = lift_fn(js, "fdpIconTile")
-    # a picture of the first slide or page, the shape of its page
-    assert "th.appendChild(fdpMini(d,0,110));" in tile
-    assert "m=miniOf(d.slides[i],h);" in lift_fn(js, "fdpMini")
-    # opened with a double-click or Enter; the list's menu on a right-click
+    # a folder is its icon, and a drop target with its path
+    assert "'fdp-icon'+(dir?' fdp-icon-dir pjt-dir':'')" in tile
+    assert "if(dir){th.innerHTML=bic('folder');mark=true;}" in tile
+    assert "if(dir) t.dataset.path=it.path;" in tile
+    # a file is a picture of its first slide or page, whole, the shape of
+    # its page, in the room the tile's frame has
+    assert "th.appendChild(fdpMini(d,0,90,160));" in tile
+    css = assets.load("css/deck.css")
+    assert "grid-template-columns:repeat(auto-fill,180px);}" in css
+    assert re.search(r"\.fdp-icon-th\{[^}]*height:92px;", css)
+    # the name is under it, and nothing else but Open on an open file
+    assert tile.index("t.appendChild(th);") < tile.index(
+        "t.appendChild(nmEl);")
+    assert "fdp-icon-sub" not in js and "fdp-icon-sub" not in css
+    assert "if(it.open) t.appendChild(fdpEl('span','fdp-open-label','Open'));" \
+        in tile
+    # opened with a double-click or Enter, a folder as a file; the list's
+    # menu on a right-click
+    assert "if(dir){fdpIconGo(nm,it.path);return;}" in tile
     assert "t.addEventListener('dblclick',openIt);" in tile
     assert "pjtMenu(t,e);" in tile
+    # what is made next goes in the folder on screen
+    assert "pjtSel=dir?'p:'+dir:'';" in lift_fn(js, "fdpIconGo")
+    here = lift_fn(js, "pjtHereDir")
+    assert "var shown=$('#deck-folder .fdp-icons .fdp-ig');" in here
+    assert "if(shown) return shown.dataset.path||'';" in here
     # the preview card, for the rows of both views: Home's own
     assert "fdpPeekWatch(ov);" in lift_fn(js, "folderPage")
     assert "APP.pvCard.over(row,'fdp:'+key," in lift_fn(js, "fdpPeekWatch")
     # gone with a redraw or the page
     assert "fdpPeekHide();" in lift_fn(js, "folderPageDraw")
     assert "fdpPeekHide();" in lift_fn(js, "folderPageClose")
+
+
+ICONS = """
+var pjtSel='',fdpIconAt={nm:'',dir:'',had:{}};
+function fdpEl(tag,cls,txt){
+  return {tag:tag,cls:cls||'',txt:txt||'',kids:[],dataset:{},
+    appendChild:function(k){this.kids.push(k);return k;},
+    setAttribute:function(){}};
+}
+function projTabs(){return [];}
+function presFacts(){return null;}
+function presKind(){return '';}
+function binderMemberHere(){return true;}
+function projCurKey(){return '';}
+function fdpIconTile(nm,it){return {key:it.key};}
+function fdpIconPath(nm,dir){return {path:dir};}
+function project(){
+  return {name:'P',dirs:['a','a/b','empty'],albums:[],
+    members:[{deck:'P - top',own:1},{deck:'P - in a',own:1,loc:'a'},
+      {deck:'P - deep',own:1,loc:'a/b'}],
+    files:[{id:'f1',path:'a/pic.png'},{id:'f2',path:'notes.txt'}]};
+}
+/* what Large icons show of `b`: the folder, whether the way back is over
+   the tiles, the tiles, and what is picked afterwards */
+function shown(b){
+  var w=fdpIcons('P',b),sec=w.kids[w.kids.length-1];
+  return {dir:sec.dataset.path,back:w.kids.length>1,
+    tiles:sec.kids[0].kids.map(function(k){return k.key||k.txt;}),
+    sel:pjtSel};
+}
+"""
+
+
+@needs_js
+def test_large_icons_show_the_folder_the_picked_file_is_in():
+    out = _run(("projBase", "projParent", "projExt", "projKindOf",
+                "binderShort", "projTreeModel", "fdpIcons"), ICONS + """
+var out={},b=project();
+out.top=shown(b);
+fdpIconAt={nm:'P',dir:'a',had:{}};pjtSel='p:a';
+out.inside=shown(b);
+fdpIconAt={nm:'P',dir:'empty',had:{}};pjtSel='p:empty';
+out.empty=shown(b);
+/* a file made, or shown, in another folder: the view goes to it */
+pjtSel='d:P - deep';
+out.follows=shown(b);
+/* a folder picked where it stands is not gone into */
+fdpIconAt={nm:'P',dir:'',had:{}};pjtSel='p:a';
+out.picked=shown(b);
+/* a file that was here, moved to another folder: the view stays */
+fdpIconAt={nm:'P',dir:'a',had:{}};pjtSel='d:P - in a';
+shown(b);
+b.members[1].loc='empty';
+out.moved=shown(b);
+/* the folder on screen deleted: the nearest one left */
+b=project();
+fdpIconAt={nm:'P',dir:'a/gone/deeper',had:{}};pjtSel='';
+out.gone=shown(b);
+/* another project's folder is not this one's */
+fdpIconAt={nm:'Q',dir:'a',had:{}};pjtSel='';
+out.other=shown(b);
+console.log(JSON.stringify(out));
+""")
+    # folders first, then the files by name, whatever kind each is
+    assert out["top"] == {"dir": "", "back": False, "sel": "", "tiles": [
+        "p:a", "p:empty", "f:f2", "d:P - top"]}
+    assert out["inside"] == {"dir": "a", "back": True, "sel": "p:a",
+                             "tiles": ["p:a/b", "d:P - in a", "f:f1"]}
+    assert out["empty"]["tiles"] == ["Empty folder. Drop files here."]
+    assert out["follows"]["dir"] == "a/b"
+    assert out["follows"]["tiles"] == ["d:P - deep"]
+    assert out["picked"]["dir"] == "" and out["picked"]["sel"] == "p:a"
+    assert out["moved"] == {"dir": "a", "back": True, "sel": "p:a",
+                            "tiles": ["p:a/b", "f:f1"]}
+    assert out["gone"]["dir"] == "a"
+    assert out["other"]["dir"] == ""
+
+
+@needs_js
+def test_a_new_file_goes_in_the_folder_on_screen():
+    """New, Add files and Ctrl+V put a file in the selected folder; in Large
+    icons that is the folder on screen, whichever of its files is picked."""
+    out = _run(("pjtHereDir",), """
+var pjtSel='',SHOWN=null;
+function $(q){return q==='#deck-folder .fdp-icons .fdp-ig'?SHOWN:null;}
+function pjtRowFor(){return null;}
+function at(sel,shown){
+  pjtSel=sel;SHOWN=shown==null?null:{dataset:{path:shown}};
+  return pjtHereDir();
+}
+console.log(JSON.stringify([at('p:a/b',null),at('p:a/b','a'),
+  at('d:P - talk','a'),at('','a'),at('f:f1',''),at('d:P - talk',null)]));
+""")
+    # a folder picked is that folder, in either view; then the folder on
+    # screen; and in the list, with no row to go by, the project's own
+    assert out == ["a/b", "a/b", "a", "a", "", ""]
+
+
+@needs_js
+def test_a_long_name_breaks_where_a_person_would_break_it():
+    out = _run(("fdpNameIn",), """
+var document={createTextNode:function(t){return t;},
+  createElement:function(){return '|';}};
+function set(n){
+  var el={parts:[],appendChild:function(k){this.parts.push(k);}};
+  return fdpNameIn(el,n).parts.join('');
+}
+console.log(JSON.stringify(['sea_ice_extent_1.png','talk_for_Tuesday',
+  'work-and-future-plans','v1.2.final.pdf','plan','Annual Meeting Talk',
+  '_draft','notes.','a__b'].map(set)));
+""")
+    # (| is where the line may break: never before the file's ending, nor
+    # at either end of the name)
+    assert out == ["sea_|ice_|extent_|1.png", "talk_|for_|Tuesday",
+                   "work-|and-|future-|plans", "v1.|2.|final.pdf",
+                   "plan", "Annual Meeting Talk", "_|draft", "notes.",
+                   "a__|b"]
+
+
+@needs_js
+def test_a_tiles_slide_is_whole_in_its_frame():
+    out = _run(("fdpMini",), """
+var pres={page:'16x9'},paintSlide=null,PG={};
+function pageOf(s){return PG;}
+function miniOf(s,h){return {h:h,style:{}};}
+function fdpEl(){return {failed:true,style:{}};}
+function at(aw,ah,w){
+  PG={aw:aw,ah:ah};
+  var m=fdpMini({slides:[{}]},0,90,w);
+  return [m.h,m.style.aspectRatio||'',m.style.height||''];
+}
+console.log(JSON.stringify({wide:at(16,9,160),old:at(4,3,160),
+  page:at(210,297,160),banner:at(3,1,160),strip:at(16,9,0)}));
+""")
+    # as high as the frame, or as high as its width lets a wide page be
+    assert out["wide"] == [90, "16 / 9", "90px"]
+    assert out["old"] == [90, "4 / 3", "90px"]
+    assert out["page"] == [90, "210 / 297", "90px"]
+    assert out["banner"] == [53, "3 / 1", "53px"]
+    # with no width given, as every other small slide is drawn
+    assert out["strip"] == [90, "", ""]
 
 
 def _run(fns, body):

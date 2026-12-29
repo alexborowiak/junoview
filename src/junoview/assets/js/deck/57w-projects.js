@@ -771,8 +771,16 @@
   function projTabShow(bn,key){
     if(!bn||!key) return;
     if(projFileDoor(bn,key)) return;
+    /* in the project's show (57v): what is read leaves the file's show
+       it would open in, and what is played is played */
+    var show=typeof pjShowOn==='function'&&pjShowOn();
+    if(show) pjShowRest(key);
     /* a note: its page opens, and the note on it as a page */
-    if(key.indexOf('n:')===0){jnTabShow(key);return;}
+    if(key.indexOf('n:')===0){
+      jnTabShow(key);
+      if(show) pjShowLaid();
+      return;
+    }
     projTabAdd(bn,key);
     if(key.indexOf('d:')===0){
       var deck=key.slice(2);
@@ -788,9 +796,11 @@
         projJustMade='';
         if(isLogbook()&&typeof lbCaretStart==='function') lbCaretStart();
       }
+      if(show) pjShowPlay();
       return;
     }
     projPageOpen(bn,key);
+    if(show) pjShowLaid();
   }
   /* a tab closed: the one beside it comes forward, or -- the last one
      gone -- the page that says how to open one */
@@ -808,16 +818,19 @@
     }
     var onScreen=!stay&&projCurKey()===key;
     t.splice(i,1);
+    var next=onScreen?(t[Math.min(i,t.length-1)]||''):'';
+    /* In the project's show (57v) a file being played leaves its show
+       before its tab goes, unless the next file is played in its place:
+       left afterwards, the editor would open on the file and its tab
+       would come back (projSync). */
+    if(onScreen&&typeof pjShowRest==='function') pjShowRest(next);
     projTabsSet(bn,projTabsRaw(bn,projRec(bn)).filter(function(k){
       return k!==key;}));
     if(typeof APP!=='undefined'&&APP.tabsForget)
       APP.tabsForget('pres:'+projTabPres(bn,key));
     if(!onScreen) renderPresTabs();
-    else {
-      var next=t[Math.min(i,t.length-1)];
-      if(next) projTabShow(bn,next);
-      else projPageOpen(bn,'empty');
-    }
+    else if(next) projTabShow(bn,next);
+    else projPageOpen(bn,'empty');
     /* after the file beside it has come forward, which keeps them */
     if(key.indexOf('d:')===0) histForget(key.slice(2));
   }
@@ -1248,6 +1261,10 @@
   function pjtHereDir(){
     var k=pjtSel||'';
     if(k.indexOf('p:')===0) return k.slice(2);
+    /* (File control's Large icons show one folder at a time: that one,
+       whether or not the Files panel lists the selected file) */
+    var shown=$('#deck-folder .fdp-icons .fdp-ig');
+    if(shown) return shown.dataset.path||'';
     var row=k?pjtRowFor(k):null;
     if(!row) return '';
     var bn=projOn(),b=projRec(bn);
@@ -2368,6 +2385,7 @@
     document.body.classList.toggle('proj-files',!!fc);
     if(fc) document.body.dataset.projFiles=fc;
     else delete document.body.dataset.projFiles;
+    if(typeof pjShowDraw==='function') pjShowDraw();
     if(up===projUpWas) return;
     projUpWas=up;
     setTimeout(renderPresTabs,0);
@@ -2498,7 +2516,12 @@
     if(ov.contains(t)) return;
     if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"],'
       +'#filespane,#top-tabstrip,#deck-sheets,.presrail,#ask-dlg,.sh-menu,.deck-overview,'
-      +'#rbn-tabs,#deck-top-bar')) return;
+      +'#rbn-tabs,#deck-top-bar,#proj-showbar')) return;
+    /* in the project's show (57v) Escape goes back to File control */
+    if(e.key==='Escape'&&!e.defaultPrevented&&typeof pjShowOn==='function'
+       &&pjShowOn()&&!(typeof overlayStack!=='undefined'&&overlayStack.length)){
+      e.preventDefault();e.stopPropagation();pjShowBack();return;
+    }
     if((e.ctrlKey||e.metaKey)&&k==='s') return;
     e.stopPropagation();
   }

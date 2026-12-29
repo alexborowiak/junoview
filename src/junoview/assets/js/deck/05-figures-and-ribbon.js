@@ -2123,7 +2123,10 @@
     });
     var bar=$('#edit-tools'),strip=$('#rbn-tabs');
     document.addEventListener('sem:ribbon-tab',function(){
-      if(bar) bar.scrollLeft=0;
+      /* only a row that slides can have been slid along, and setting
+         where a row stands makes the browser lay the whole page out there
+         and then, with the tab's groups just changed, again for the fit */
+      if(bar&&bar.classList.contains('rbn-slides')) bar.scrollLeft=0;
       if(!strip||!strip.classList.contains('rt-scroll')) return;
       var t=strip.querySelector('.rbn-tab[aria-selected="true"]');
       if(t) t.scrollIntoView({block:'nearest',inline:'nearest'});

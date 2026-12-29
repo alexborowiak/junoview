@@ -145,16 +145,17 @@ QUICK = '.pane-tab[data-pane="jnpane"]'
 
 
 def _where(page):
-    """Where the panel's note goes: each chooser in sight, and its choice."""
+    """The notes page the panel's note is added to: the list's words and
+    its choice."""
     return page.evaluate("""[...document.querySelectorAll(
       '#jnpane .jn-where select')].filter(s=>s.getClientRects().length)
       .map(s=>[s.closest('label').firstChild.textContent,
         s.options[s.selectedIndex].text])""")
 
 
-def _choose(page, row, value):
-    """A choice made in the panel: Keep in, Add to, As (rows 1 to 3)."""
-    page.select_option(f"#jnpane .jn-where-row:nth-child({row}) select", value)
+def _choose(page, value):
+    """A notes page chosen in the panel's list."""
+    page.select_option("#jnpane .jn-where select", value)
     time.sleep(.5)
 
 
@@ -296,7 +297,7 @@ def test_templates_daily_and_typed_and_a_quick_note(browser, site, tmp_path):
     time.sleep(.5)
     assert _shown(pg, "#jnpane .jn-ed-take")
     assert not _shown(pg, "#deck-create")
-    assert _where(pg) == [["Keep in", "Lab notes"], ["Add to", "A new note"]]
+    assert _where(pg) == [["Add to", "Lab notes"]]
     pg.keyboard.type("Ring the workshop")
     pg.keyboard.press("Escape")
     time.sleep(.6)
@@ -311,11 +312,14 @@ def test_templates_daily_and_typed_and_a_quick_note(browser, site, tmp_path):
     click(pg, QUICK)
     time.sleep(.5)
     assert not errors, errors[0][:300]
+    # the tab shows the notes; Add note, under them, opens the box
+    assert not _shown(pg, "#jnpane .jn-ed-take")
+    click(pg, "#jnpane .jn-add-note")
+    time.sleep(.5)
     assert _shown(pg, "#jnpane .jn-ed-take")
     pg.keyboard.type("Book the room")
     # a press outside keeps it, does what it was on as well, and the panel
-    # its tab opened stays: the note is now the first of the notes under
-    # the box
+    # its tab opened stays: the note is now the first of the panel's notes
     click(pg, ".pane-tab[data-pane='selpane']")
     time.sleep(.6)
     assert not _shown(pg, "#jnpane .jn-ed-take")
@@ -380,92 +384,81 @@ def test_templates_at_the_owners_widths(browser, site, tmp_path, light):
     ctx.close()
 
 
-def test_quick_note_options_add_on_to_a_note(browser, site, tmp_path):
+def test_the_quick_note_panel_adds_a_note_to_the_page_chosen(
+        browser, site, tmp_path):
     ctx, pg, errors = _page(browser, site)
     _open(pg, tmp_path)
     pg.evaluate("n => SemApp.deckChoose(n)", "talk")
     time.sleep(1.5)
     _gone_toasts(pg)
 
-    def n3():
-        return [n for n in _notes(pg) if n["id"] == "n3"][0]
+    def box(q):
+        return pg.evaluate("""q=>{const e=document.querySelector(q);
+          if(!e||!e.getClientRects().length) return null;
+          const r=e.getBoundingClientRect();
+          return {t:r.top,b:r.bottom,l:r.left,r:r.right};}""", q)
 
-    def take(what):
-        return pg.evaluate("q=>{const e=document.querySelector("
-                           "'#jnpane .jn-ed-take '+q);return e&&(e.value"
-                           "!==undefined?e.value:e.textContent);}", what)
-
-    # its tab opens the panel ready to write in, and over the box are the
-    # notes page and the note the words go to
+    # its tab shows the notes of the notes page, newest first, and nothing
+    # is being written
     click(pg, QUICK)
     time.sleep(.5)
-    assert _shown(pg, "#jnpane .jn-ed-take")
-    assert _where(pg) == [["Keep in", "Lab notes"], ["Add to", "A new note"]]
-    # the notes of that page are under it, newest first
     assert len(_texts(pg, "#jnpane .jn-card")) == 42
-    # how the words go in is asked only for a note already written; that
-    # note opens, the caret on a new line of it
-    _choose(pg, 2, "n3")
-    assert _where(pg)[1:] == [
-        ["Add to", "Note 3: what the reviewers said about the September sea "
-         "ice figure and the baseline we chose"], ["As", "A new line"]]
-    assert "A line of words." in take(".jn-ed-body")
-    _choose(pg, 3, "dot")
-    pg.screenshot(path=str(tmp_path / "quick-opens-the-note.png"))
-    pg.keyboard.type("Ring the workshop")
-    pg.keyboard.press("Enter")
-    pg.keyboard.type("Book the room")
-    pg.keyboard.press("Escape")
-    time.sleep(.6)
-    assert n3()["text"] == "A line of words.\nRing the workshop\nBook the room"
-    assert n3()["html"].count("bullet") == 2, n3()["html"]
-    assert len(_notes(pg)) == 42
-    # opened and left at once, the note is as it was: the dot point that
-    # waited for words is not kept
-    was = n3()
-    pg.keyboard.press("Alt+Shift+N")
+    assert not _shown(pg, "#jnpane .jn-ed-take")
+    # under the notes: Add note, then the list of notes pages, on one line
+    # that stays in the panel
+    add, sel = box("#jnpane .jn-add-note"), box("#jnpane .jn-where select")
+    body, pane = box("#jnpane-body"), box("#jnpane")
+    assert add and sel and add["t"] >= body["b"] - 1, (add, sel, body)
+    assert add["r"] <= sel["l"] and abs(
+        (add["t"] + add["b"]) - (sel["t"] + sel["b"])) < 3, (add, sel)
+    assert sel["r"] <= pane["r"] and add["b"] <= pane["b"], (sel, pane)
+    assert _where(pg) == [["Add to", "Lab notes"]]
+    assert pg.evaluate("[...document.querySelectorAll('#jnpane .jn-where "
+                       "select option')].map(o=>o.text)") == [
+        "Lab notes", "A new notes page"]
+    # Add note opens a new note where the button was; Esc keeps it, and it
+    # is the first of the notes
+    click(pg, "#jnpane .jn-add-note")
     time.sleep(.5)
-    assert "Book the room" in take(".jn-ed-body")
-    pg.keyboard.press("Escape")
-    time.sleep(.6)
-    assert n3() == was, n3()
-    # to the end of the last line, a space from it
-    _choose(pg, 3, "end")
-    pg.keyboard.type("and the projector")
-    # (the ribbon's tools are for the note's words: no press outside)
-    click(pg, "#rbn-tab-home")
-    time.sleep(.6)
     assert _shown(pg, "#jnpane .jn-ed-take")
-    click(pg, "#deck-stage")
-    time.sleep(.6)
-    assert n3()["text"].endswith("Book the room and the projector"), n3()
-    # as a new line: a line of its own, not a dot point
-    _choose(pg, 3, "line")
-    pg.keyboard.type("Projector booked")
+    assert not _shown(pg, "#jnpane .jn-add-note")
+    pg.keyboard.type("Ring the workshop")
+    pg.screenshot(path=str(tmp_path / "quick-add-note.png"))
     pg.keyboard.press("Escape")
     time.sleep(.6)
-    assert n3()["text"].endswith("the projector\nProjector booked"), n3()
-    assert n3()["html"].count("bullet") == 2, n3()["html"]
-    # back to a new note
-    _choose(pg, 2, "")
-    assert _where(pg) == [["Keep in", "Lab notes"], ["Add to", "A new note"]]
-    assert take(".jn-ed-body") == ""
+    assert not _shown(pg, "#jnpane .jn-ed-take")
+    assert _shown(pg, "#jnpane .jn-add-note")
+    assert len(_notes(pg)) == 43
+    assert "Ring the workshop" in _texts(pg, "#jnpane .jn-card")[0]
+    # the notes already there are as they were
+    assert [n for n in _notes(pg) if n["id"] == "n3"][0]["text"] \
+        == "A line of words."
+    # nothing written is no note
+    click(pg, "#jnpane .jn-add-note")
+    time.sleep(.5)
     pg.keyboard.press("Escape")
-    time.sleep(.4)
-    assert len(_notes(pg)) == 42
-    # a notes page made there takes the note
-    _choose(pg, 1, "+")
-    assert _where(pg)[0] == ["Keep in", "Notes"]
-    made = pg.evaluate("document.querySelector('#jnpane .jn-where-row "
+    time.sleep(.6)
+    assert len(_notes(pg)) == 43
+    # a notes page made from the list takes the note being written, which
+    # goes on being written
+    click(pg, "#jnpane .jn-add-note")
+    time.sleep(.5)
+    pg.keyboard.type("The first note of a new page")
+    _choose(pg, "+")
+    assert _where(pg) == [["Add to", "Notes"]]
+    made = pg.evaluate("document.querySelector('#jnpane .jn-where "
                        "select').value")
     assert made != "Lab notes"
-    click(pg, "#jnpane .jn-take-in") if not _shown(
-        pg, "#jnpane .jn-ed-take") else None
-    pg.keyboard.type("The first note of a new page")
+    assert _shown(pg, "#jnpane .jn-ed-take")
     pg.keyboard.press("Escape")
     time.sleep(.6)
     assert [n["text"] for n in pg.evaluate("n => SemApp.notesOf(n)", made)] \
         == ["The first note of a new page"]
-    assert len(_notes(pg)) == 42
+    assert len(_notes(pg)) == 43
+    # the panel lists the notes of the page chosen
+    cards = _texts(pg, "#jnpane .jn-card")
+    assert len(cards) == 1 and "The first note of a new page" in cards[0]
+    _choose(pg, "Lab notes")
+    assert len(_texts(pg, "#jnpane .jn-card")) == 43
     assert not errors, errors
     ctx.close()

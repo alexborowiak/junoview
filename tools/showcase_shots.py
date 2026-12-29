@@ -139,9 +139,12 @@ class Tab:
         """Save (part of) the window as tools/showcase/<name>.webp."""
         from PIL import Image
 
-        # a toast saying what just happened would sit over the shot
+        # a toast saying what just happened would sit over the shot, and
+        # the Save button's dot comes and goes with the clock
         self.js("document.querySelectorAll('.doc-toast,#deck-toast')"
-                ".forEach(function(e){e.style.visibility='hidden'}); 1")
+                ".forEach(function(e){e.style.visibility='hidden'});"
+                "var b=document.getElementById('dc-save');"
+                "if(b) b.classList.remove('sv-dirty'); 1")
         time.sleep(0.6)
         data = self.send("Page.captureScreenshot", format="png")["data"]
         self.js("document.querySelectorAll('.doc-toast,#deck-toast')"

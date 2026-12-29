@@ -793,9 +793,10 @@
   }
 
   /* ---- The Quick note panel ----
-     Down a side as Layers is: where a note goes, the box it is written in,
-     and the notes of that page, each with Paste in and Link in. A note can
-     be opened and changed there, and dragged onto a slide. */
+     Down a side as Layers is: the notes of a notes page, each with Paste in
+     and Link in, and under them Add note beside the list that chooses the
+     notes page. A note can be opened and changed there, and dragged onto a
+     slide. */
   var jnPaneB=null;
   function jnPaneOpen(on){
     var p=$('#jnpane');
@@ -810,7 +811,7 @@
     if(!jnPaneB||jnPaneB.host!==body||!body.firstChild){
       var doors=$('#jnpane-foot'),full=null;
       jnPaneB=jnBoard(body,{kind:'pane',pages:jnPages,doors:doors,
-        taken:jnQuickTaken,
+        add:$('#jnpane-add'),taken:jnQuickTaken,
         drawn:function(){if(full) full.hidden=!jnQuickPage();},
         foot:function(card,page,n){
           var f=document.createElement('div');f.className='jn-use';
@@ -840,7 +841,7 @@
     }
     jnPaneB.draw();
   }
-  /* its tab pressed: the box open, ready to write in */
+  /* a quick note asked for: the box open, ready to write in */
   function jnPaneWrite(){
     if(jnPaneB&&!$('#jnpane').hidden) jnPaneB.takeOpen('text');}
   function jnInBoot(){

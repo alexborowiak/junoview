@@ -282,7 +282,8 @@ def test_an_album_is_a_door_of_the_tree_and_its_page():
     assert "id='pjt-keep'" in menu
     # File control lists an album, and its ribbon makes one
     assert "'Photo album'" in lift_fn(deck, "folderPageDraw")
-    assert "'Photo album, '" in lift_fn(deck, "fdpIconTile")
+    # (as a tile, its first picture over its name)
+    assert "albGet(nm,it.id).pics[0]" in lift_fn(deck, "fdpIconTile")
     assert "['fc-new-album'" in lift_fn(deck, "folderBoot")
     # an album opens as a tab: All images for its pictures
     assert "projImagesPage(col,bn,key.slice(2))" in lift_fn(deck, "projPageDraw")

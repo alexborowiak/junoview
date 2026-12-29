@@ -35,6 +35,7 @@ from decks_browser_helpers import (
     center,
     dblclick,
     deck,
+    drag,
     files_panel,
     launch,
     menu_row,
@@ -641,21 +642,68 @@ def test_file_control_details_and_large_icons(page):
       return !!e&&getComputedStyle(e).display!=='none';})""")
     click(pg, "#deck-folder .fdp-detbtn")
     assert pg.evaluate(shown) == [True, True, True]
-    # Large icons: every file, folder by folder, each a picture
+    # Large icons: one folder at a time. First the project's own: its
+    # folders, each a folder with its name under, then its files, each a
+    # picture with its name under (references have nothing to picture:
+    # their mark)
     click(pg, "#deck-folder .fdp-viewb[data-view='icons']")
-    tiles = pg.evaluate("""()=>[...document.querySelectorAll(
-      '#deck-folder .fdp-icon')].map(t=>[t.querySelector('.fdp-icon-nm')
-        .textContent.trim(),t.closest('.fdp-ig').dataset.path,
-        !!t.querySelector('.fdp-icon-th .mini-diagram,.fdp-icon-th img,'
-          +'.fdp-icon-th .bic')])""")
-    assert ["Methods", "chapters", True] in tiles, tiles
-    assert ["Results", "chapters", True] in tiles, tiles
-    assert ["map.png", "images", True] in tiles, tiles
-    assert ["Intro", "", True] in tiles, tiles
-    assert ["references.bib", "", True] in tiles, tiles
-    # an empty folder says what to do with it
+    tiles = """()=>[...document.querySelectorAll('#deck-folder .fdp-icon')]
+      .map(t=>[t.querySelector('.fdp-icon-nm').textContent.trim(),
+        t.classList.contains('fdp-icon-dir')?'folder'
+        :t.querySelector('.fdp-icon-th .mini-diagram,.fdp-icon-th img')
+          ?'picture':'mark',
+        [...t.children].map(c=>c.className.split(' ')[0])])"""
+    top = [["chapters", "folder"], ["drafts", "folder"], ["images", "folder"],
+           ["Intro", "picture"], ["references.bib", "mark"]]
+    got = pg.evaluate(tiles)
+    assert [t[:2] for t in got] == top, got
+    # nothing on a tile but what is over the name, and the name; the open
+    # file says it is open
+    plain = ["fdp-icon-th", "fdp-icon-nm"]
+    assert [t[2] for t in got] == [plain, plain, plain,
+                                   plain + ["fdp-open-label"], plain], got
+    # the project's own files have no way back over them
+    path = "#deck-folder .fdp-path"
+    assert not pg.evaluate(f"!!document.querySelector('{path}')")
+    # an empty folder says what to do with it, and Backspace goes back up
+    drafts = "#deck-folder .fdp-icon-dir[data-path='drafts']"
+    dblclick(pg, drafts)
     assert "Empty folder" in pg.inner_text(
         "#deck-folder .fdp-ig[data-path='drafts']")
+    assert pg.evaluate(f"""()=>[...document.querySelectorAll(
+      '{path} .fdp-crumb')].map(c=>[c.tagName,c.textContent.trim()])""") == [
+        ["BUTTON", "Climate"], ["SPAN", "drafts"]]
+    pg.keyboard.press("Backspace")
+    time.sleep(0.5)
+    assert [t[:2] for t in pg.evaluate(tiles)] == top
+    # a file dragged onto a folder goes into it, and the folder on screen
+    # stays on screen
+    bib = "#deck-folder .fdp-icon[data-key='f:fbib1']"
+    where = "SemApp.projFiles().find(f=>f.id==='fbib1').path"
+    drag(pg, center(pg, bib), center(pg, drafts))
+    assert pg.evaluate(where) == "drafts/references.bib"
+    assert [t[:2] for t in pg.evaluate(tiles)] == top[:4]
+    # ...and from there onto the project's name over the files, out again
+    dblclick(pg, drafts)
+    assert [t[:2] for t in pg.evaluate(tiles)] == [["references.bib", "mark"]]
+    drag(pg, center(pg, bib), center(pg, path + " button.fdp-crumb"))
+    assert pg.evaluate(where) == "references.bib"
+    assert pg.evaluate(tiles) == []
+    # the name over the files goes back up
+    click(pg, path + " button.fdp-crumb")
+    assert [t[:2] for t in pg.evaluate(tiles)] == top
+    # a folder is opened as a file is: its files, each slide whole in its
+    # frame, the shape it has
+    dblclick(pg, "#deck-folder .fdp-icon-dir[data-path='chapters']")
+    assert [t[:2] for t in pg.evaluate(tiles)] == [
+        ["Methods", "picture"], ["Results", "picture"]]
+    assert pg.evaluate("""()=>{const t=document.querySelector(
+      "#deck-folder .fdp-icon[data-deck='Climate - Methods'] .fdp-icon-th"),
+      m=t.querySelector('.mini-diagram'),a=t.getBoundingClientRect(),
+      b=m.getBoundingClientRect();
+      return [Math.round(b.width),Math.round(b.height),b.left>=a.left
+        &&b.right<=a.right&&b.top>=a.top&&b.bottom<=a.bottom];}""") == [
+        160, 90, True]
     # no Show details there, and the choice is remembered
     assert not pg.evaluate("[...document.querySelectorAll('#deck-folder "
                            ".fdp-detbtn')].some(b=>/details/.test("

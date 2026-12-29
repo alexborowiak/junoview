@@ -1179,6 +1179,9 @@
   function draftSet(name,json,quiet){
     if(!name) return false;
     DRAFTS[name]=json;
+    /* what was read from the text it replaces is let go (typeof: a test
+       lifts this alone) */
+    if(typeof draftReadMemo!=='undefined') draftReadMemo.delete(name);
     /* a deck the store keeps has a home on record. Until the store has
        answered, the boot's sweep gives every deck its home in one pass
        (deckHomesBoot) */
@@ -1212,12 +1215,13 @@
     else put();
     lsDel(draftKey(name));   /* the legacy copy: one source, its quota back */
     /* and the other windows of this browser have it at once */
-    if(typeof winPost==='function') winPost({t:'draft',name:name,json:json});
+    if(typeof winDraftOut==='function') winDraftOut(name,json);
     return true;
   }
   function draftDel(name){
     if(!name) return;
     delete DRAFTS[name];
+    if(typeof draftReadMemo!=='undefined') draftReadMemo.delete(name);
     delete draftsUnsure[name];delete draftsInLs[name];
     lsDel(draftKey(name));
     idbDel(draftKey(name),'drafts').catch(function(){});
@@ -1466,14 +1470,47 @@
       });
     });
   }
+  /* ---- A stored file, read ----
+     A file that is not on screen is read from its stored text, and a
+     project's page reads every file it lists several times over: for its
+     row, its count of slides, its first slide. Reading a picture-heavy
+     file's text costs its megabytes each time, so the text is read once
+     and what it holds is kept for as long as that text is the one stored.
+     What is kept is never handed out: each caller gets its own copy
+     (deep, which shares the pictures' strings). The files read lately are
+     kept, up to a weight, and let go once nothing has asked for a
+     while. */
+  var draftReadMemo=new Map(),draftReadT=null;
+  var DRAFT_READ_MAX=128*1024*1024,DRAFT_READ_IDLE=180000;
+  function draftRead(name,raw){
+    var m=draftReadMemo.get(name),n=0;
+    if(m&&m.raw===raw){
+      draftReadMemo.delete(name);draftReadMemo.set(name,m);
+    } else {
+      m={raw:raw,d:JSON.parse(raw)};
+      draftReadMemo.delete(name);
+      if(raw.length<=DRAFT_READ_MAX) draftReadMemo.set(name,m);
+      /* the ones asked for longest ago go first */
+      draftReadMemo.forEach(function(x){n+=x.raw.length;});
+      draftReadMemo.forEach(function(x,k){
+        if(n>DRAFT_READ_MAX&&k!==name){n-=x.raw.length;draftReadMemo.delete(k);}
+      });
+    }
+    if(draftReadT) clearTimeout(draftReadT);
+    draftReadT=setTimeout(function(){
+      draftReadT=null;draftReadMemo.clear();},DRAFT_READ_IDLE);
+    return m.d;
+  }
   function loadDraft(name){
     var raw=draftGet(name); if(!raw) return null;
-    try{var d=JSON.parse(raw);
+    /* (typeof: a test lifts loadDraft alone) */
+    try{var d=(typeof draftRead==='function')?draftRead(name,raw)
+        :JSON.parse(raw);
       /* a custom view kept by a build with the Save-as-view bug has no
          `slides` (newCustomView wrote it by hand): normPres gives it
          its []; refused here, it opened as the automatic deck */
       return (d&&(Array.isArray(d.slides)||d.kind==='view'))
-        ?normPres(d):null;
+        ?normPres(deep(d)):null;
     }catch(e){return null;}
   }
   /* whether there is a draft that loads, asked once per draft written, not
@@ -1523,14 +1560,36 @@
     if(typeof partsWriteBack==='function') partsWriteBack();
     /* and the global references it cites go with it, as copies */
     if(typeof rlCarry==='function') rlCarry();
-    draftSet(pres.name||'untitled',JSON.stringify(pres),spare);
-    lsSet(PFX+'last',pres.name||'untitled',spare);
-    deckMetaSet(pres.name||'untitled',{edited:Date.now(),
+    var t0=Date.now(),nm=pres.name||'untitled',json=JSON.stringify(pres);
+    draftSet(nm,json,spare);
+    /* (typeof: tests lift this alone) */
+    if(typeof draftWrote==='function') draftWrote(nm,json,Date.now()-t0);
+    lsSet(PFX+'last',nm,spare);
+    deckMetaSet(nm,{edited:Date.now(),
       slides:(pres.slides||[]).length});
+  }
+  /* What a write of the file on screen leaves behind. Its text is a draft
+     that loads, so nothing reads the whole of it back to find that out
+     (draftOk). And how long the write took is how long the next one
+     waits: 300 ms for a file that is quick to write; one that is not
+     (pictures pasted in: its whole text is written each time) waits for a
+     longer pause in the editing, fifteen times what its last write took
+     and three seconds at most, so that typing and nudging are not held
+     up by a write between every two keys. */
+  var draftCost={of:'',ms:0};
+  function draftWrote(nm,json,ms){
+    if(pres&&(Array.isArray(pres.slides)||pres.kind==='view'))
+      draftOkMemo[nm]={raw:json,ok:true};
+    draftCost={of:nm,ms:ms};
+  }
+  function draftWait(){
+    var mine=pres&&draftCost.of===(pres.name||'untitled');
+    return Math.min(3000,Math.max(300,mine?draftCost.ms*15:0));
   }
   function scheduleDraftWrite(){
     if(draftT) clearTimeout(draftT);
-    draftT=setTimeout(writeDraftNow,300);
+    draftT=setTimeout(writeDraftNow,
+      typeof draftWait==='function'?draftWait():300);
   }
   function flushDraftWrite(){
     /* bookkeeping still owed (notes typed a moment ago, editor #12) is
@@ -2866,6 +2925,61 @@
     }
     return JSON.stringify(o,histBigRep);
   }
+  /* ---- A slide as text, to tell whether it is what it was ----
+     The strip asks this of every slide each time it is drawn, and undo
+     asks it of every slide of the deck it leaves and the one it brings
+     back. A picture pasted into a slide is megabytes of that text, so a
+     long string is written as a short name for what it holds: the same
+     string, the same name. A slide with no long string is written as
+     JSON.stringify writes it, so the text depends only on what the slide
+     holds. The names are this page's and only for comparing: nothing
+     stored is written with them. They are let go once there are many,
+     after whatever is comparing has finished, and a name is never used
+     twice, so a text written before then matches none written after. */
+  var sameBig=new Map(),sameBigN=0,sameBigT=null,
+    sameBigOf=(typeof WeakSet==='function')?new WeakSet():null;
+  function sameBigRep(k,v){
+    if(typeof v==='string'&&v.length>HIST_BIG){
+      var id=sameBig.get(v);
+      if(!id){
+        id='\u0000jvsame'+(++sameBigN);sameBig.set(v,id);
+        if(sameBig.size>200&&!sameBigT) sameBigT=setTimeout(function(){
+          sameBigT=null;sameBig.clear();},0);
+      }
+      return id;
+    }
+    return v;
+  }
+  /* a long string among a slide's objects' own values, or one level down
+     (a flip book's frames): the cheap look that spares writing the whole
+     slide out to find one */
+  function slideBigIn(s){
+    var an=s&&s.annots,i,j,a,k,v;
+    function long(x){return typeof x==='string'&&x.length>HIST_BIG;}
+    if(!Array.isArray(an)) return false;
+    for(i=0;i<an.length;i++){
+      a=an[i];
+      if(!a||typeof a!=='object') continue;
+      for(k in a){
+        v=a[k];
+        if(long(v)) return true;
+        if(Array.isArray(v)) for(j=0;j<v.length;j++)
+          if(v[j]&&typeof v[j]==='object'&&long(v[j].src)) return true;
+      }
+    }
+    return false;
+  }
+  function slideText(s){
+    if(!s||typeof s!=='object') return JSON.stringify(s);
+    if(!(sameBigOf&&sameBigOf.has(s))){
+      if(!slideBigIn(s)){
+        var t=JSON.stringify(s);
+        if(typeof t!=='string'||!histHasBig(t)) return t;
+      }
+      if(sameBigOf) sameBigOf.add(s);
+    }
+    return JSON.stringify(s,sameBigRep);
+  }
   /* names no snapshot still uses are dropped now and then: a picture
      cropped twenty times leaves nineteen it no longer needs */
   function histBigPrune(){
@@ -3044,8 +3158,9 @@
      drawn since the last snapshot carries an oid the snapshot does not,
      and that is not a change to the slide */
   function histSlideSig(s){
+    /* (a picture by its name: slideText) */
     return JSON.stringify(s||null,function(k,v){
-      return k==='oid'?undefined:histBare(v);});
+      return k==='oid'?undefined:sameBigRep(k,histBare(v));});
   }
   /* a mark (48q) without where it was drawn, which is worked out from what
      it is on */

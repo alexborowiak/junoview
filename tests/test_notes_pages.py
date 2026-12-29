@@ -422,8 +422,9 @@ def test_a_press_is_heard_while_a_note_is_being_written():
     assert "document.addEventListener('click',outside,true);" in board
     assert "if(drawT||jnAfterPress(B.drawSoon)) return;" in board
     assert "jnPressBoot();" in lift_fn(deck, "jnBoot")
-    # Keep in moves the note being written, which goes on being written
-    assert "if(B.take&&!B.takeAdd) B.take.setPage(p);" in board
+    # the notes page chosen takes the note being written, which goes on
+    # being written
+    assert "if(B.take) B.take.setPage(p);" in board
 
 
 def test_speaker_notes_say_so():

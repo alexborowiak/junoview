@@ -81,8 +81,6 @@
     if(!$('#deck-folder')) return;
     $$('#deck-folder :is(.ct-row,.pjt-row,.fdp-icon)').forEach(function(r){
       r.classList.toggle('is-sel',r.dataset.key===key);});
-    $$('#deck-folder .fdp-ig-h.is-sel').forEach(function(h){
-      h.classList.remove('is-sel');});
     clearTimeout(fdpPvT);
     fdpPvT=setTimeout(fdpPvDraw,350);
   }

@@ -127,7 +127,7 @@
     var g=(typeof filmRefGens==='function')?filmRefGens(s):'';
     /* a logbook page's words are its section's, not the slide's */
     if(typeof isLogbook==='function'&&isLogbook()) g+='|'+lbPicSig(k);
-    try{return k+'|'+JSON.stringify(s)+'|'+g+'|'+deck;}catch(e){return '';}
+    try{return k+'|'+slideText(s)+'|'+g+'|'+deck;}catch(e){return '';}
   }
   function svSlot(k){
     var sl=svSlots[k];

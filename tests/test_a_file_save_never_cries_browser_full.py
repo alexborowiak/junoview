@@ -19,7 +19,8 @@ def test_the_draft_copy_is_quiet_when_the_deck_lives_elsewhere(out):
             "&&saveTarget!=='browser'\n"
             "      &&/^(file|project|notebook)$/.test(\n"
             "        deckWhere(pres.name||'untitled').kind));") in out
-    assert "    draftSet(pres.name||'untitled',JSON.stringify(pres),spare);" in out
+    assert ("nm=pres.name||'untitled',json=JSON.stringify(pres);\n"
+            "    draftSet(nm,json,spare);") in out
     # the browser-full readout is only for a deck whose one copy is the
     # browser's: kept here, or waiting for its home
     assert ("    if(draftsFull()&&(saveTarget==='browser'\n"

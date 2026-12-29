@@ -235,14 +235,13 @@
       var f=presFacts(x.deck);
       return !!f&&f.kind!=='notes'&&f.kind!=='binder';});
   }
-  /* PRESENT with a page of the project's own up: on File control the file
-     picked, or every file where none is; a picture's page has no show */
+  /* PRESENT with a page of the project's own up: on File control the
+     project is what is shown (pjShowStart); a picture's page has no
+     show */
   function folderPresentHere(){
-    var nm=fdpName(),k=pjtSel||'';
+    var nm=fdpName();
     if(projUp()!=='files'||!nm||!folderShows(nm)) return;
-    var d=k.indexOf('d:')===0?k.slice(2):'',f=d&&presFacts(d);
-    folderPresent(nm,'',(f&&f.kind!=='notes'&&f.kind!=='binder'
-      &&binderHas(nm,d))?d:'');
+    pjShowStart(nm);
   }
   /* the show starts: `showId` a custom show, '' every file in order,
      or `deck` one file from its start */
@@ -302,6 +301,160 @@
     } else binderShow(first.deck,first.at);
     var p=$('#dc-play');
     if(p) p.click();
+  }
+  /* ---- The project, presented ----
+     Present on File control shows the project: File control fills the
+     screen with nothing of the editor over it, and a file opened from it
+     is shown the same way, as a tab in the row under the page
+     (#proj-showbar). A presentation or a board is played; a logbook, a
+     notes page and the project's own pages are read. Escape, or the end of
+     a file's show, goes back to File control. Escape there, End show or
+     leaving full screen ends the project's show, on File control.
+     It is one show: started In a window, or put in the window with F while
+     a file is played (showWin, 51), it stays in the window from file to
+     file. */
+  /* {nm: the project, had: it began while the editor filled the screen} */
+  var pjShowSt=null;
+  /* while the project's show itself changes mode, which is not the end
+     of a file's show */
+  var pjShowBusy=false;
+  function pjShowOn(){return !!pjShowSt;}
+  /* what is played: a presentation or a board with a slide. `f`: a
+     file's facts (presFacts). */
+  function pjShowPlays(f){
+    return !!f&&f.kind!=='notes'&&f.kind!=='logbook'&&f.kind!=='binder'
+      &&f.slides>0;
+  }
+  function pjShowMode(m){
+    pjShowBusy=true;
+    try{setUIMode(m);}finally{pjShowBusy=false;}
+  }
+  function pjShowStart(nm){
+    if(pjShowSt||!nm||deckEl.hidden) return;
+    flushTextEdits();
+    var full=!!document.fullscreenElement;
+    /* an editor that filled the screen gives the show its screen, and has
+       it again afterwards, as with a file's show (showHadFull) */
+    pjShowSt={nm:nm,had:editFull&&full&&!showWin};
+    deckEl.classList.add('proj-show');
+    if(editFull){
+      editFull=false;deckEl.classList.remove('editfull');syncViewBtns();}
+    try{
+      if(showWin){if(full) document.exitFullscreen().catch(function(){});}
+      /* Escape is the show's, as in a file's show */
+      else if(full) showHoldEsc();
+      else if(fullTarget().requestFullscreen) showFillScreen();
+    }catch(err){}
+    pjShowLaid();
+  }
+  /* The show's state let go, with what is on screen left as it is: the
+     editor closing, or a file's show that went on into a file outside
+     the project, which is that file's show from there. */
+  function pjShowDrop(){
+    var st=pjShowSt;
+    if(!st) return;
+    pjShowSt=null;
+    deckEl.classList.remove('proj-show');
+    if(mode!=='view'||deckEl.hidden){
+      showWin=false;
+      try{
+        if(st.had&&mode==='edit'&&!deckEl.hidden
+           &&document.fullscreenElement){
+          editFull=true;deckEl.classList.add('editfull');syncViewBtns();}
+        if(document.fullscreenElement&&!editFull)
+          document.exitFullscreen().catch(function(){});
+        showFreeEsc();
+      }catch(err){}
+    }
+    pjShowLaid();
+  }
+  function pjShowEnd(){
+    var st=pjShowSt;
+    if(!st) return;
+    /* a file's show ends with the project's */
+    if(mode==='view'&&!deckEl.hidden) pjShowMode('edit');
+    pjShowDrop();
+    /* it ends where it began */
+    if(!deckEl.hidden&&binderOn()===st.nm&&!$('#deck-folder')){
+      folderPage(st.nm);pjShowLaid();}
+  }
+  /* back to File control, the show going on */
+  function pjShowBack(){
+    var st=pjShowSt;
+    if(!st||deckEl.hidden||binderOn()!==st.nm) return;
+    if(mode==='view') pjShowMode('edit');
+    if(!$('#deck-folder')) folderPage(st.nm);
+    pjShowLaid();
+  }
+  /* A tab coming forward in the show (`key`; '' for none): a logbook, a
+     notes page, a note or a page of the project's own is not opened
+     inside another file's show. */
+  function pjShowRest(key){
+    if(!pjShowSt||mode!=='view') return;
+    if(key.indexOf('d:')===0&&pjShowPlays(presFacts(key.slice(2)))) return;
+    pjShowMode('edit');
+  }
+  /* the file brought forward is played, where it is one that is */
+  function pjShowPlay(){
+    if(!pjShowSt||deckEl.hidden||!pres) return;
+    if(mode!=='view'&&!projUp()&&pjShowPlays(presFactsOf(pres)))
+      pjShowMode('view');
+    pjShowLaid();
+  }
+  /* the rows the show takes away, and gives back, move everything fitted
+     under them */
+  function pjShowLaid(){
+    pjShowDraw();
+    if(deckEl.hidden) return;
+    if(!pjShowSt&&mode==='edit'){
+      fitQat();fitEditRibbon();
+    }
+    if($('#deck-folder')) folderPageFit();
+    if(projPageKey) projPageFit();
+    applyZoom();
+  }
+  /* The row under the page: File control, the project's open files, End
+     show. Drawn again only when what it shows has changed. */
+  var pjShowWas='',pjShowLook=0;
+  function pjShowDraw(){
+    var bar=$('#proj-showbar');
+    if(!bar) return;
+    var st=pjShowSt,on=!!st&&!deckEl.hidden&&binderOn()===st.nm;
+    if(bar.hidden===on) bar.hidden=!on;
+    if(!on){
+      pjShowWas='';
+      /* the project gone from the screen: looked at once the task is
+         over, since no project is on screen midway through a change of
+         file */
+      if(st&&!pjShowLook) pjShowLook=setTimeout(function(){
+        pjShowLook=0;
+        var s=pjShowSt;
+        if(s&&(deckEl.hidden||binderOn()!==s.nm)) pjShowDrop();
+      },0);
+      return;
+    }
+    var up=!!$('#deck-folder'),
+      sig=[st.nm,up,pres&&pres.name,projTabsSig(),jnTabCur(),
+        lsGet('junoview:tab-colors')||''].join('\u0001');
+    if(sig===pjShowWas) return;
+    pjShowWas=sig;
+    var fc=$('#psb-files'),host=$('#psb-tabs');
+    fc.setAttribute('aria-pressed',String(up));
+    host.innerHTML='';
+    shtList().forEach(function(t){
+      /* with File control up, File control is the tab on screen */
+      var lit=!!t.on&&!up,b=shtTab(t,'');
+      b.classList.toggle('on',lit);
+      b.setAttribute('aria-selected',String(lit));
+      b.tabIndex=0;
+      b.addEventListener('click',function(){
+        if(lit) return;
+        projTabShow(st.nm,t.key);
+      });
+      host.appendChild(b._wrap);
+    });
+    var now=host.querySelector('.sht-tab.on');
+    if(now) now.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   /* ---- Moving slides between files ----
      A slide takes with it what it needs: its pictures and figures (emb),
@@ -2775,7 +2928,8 @@
     if(!on||typeof ResizeObserver!=='function') return;
     fdpRO=new ResizeObserver(function(){
       if($('#deck-folder')) folderPageFit();});
-    ['#edit-tools','#deck-stage','.dc-film','#deck-sheets'].forEach(
+    ['#edit-tools','#deck-stage','.dc-film','#deck-sheets',
+     '#proj-showbar'].forEach(
       function(sel){var e=$(sel);if(e) fdpRO.observe(e);});
   }
   /* ---- The keys of the picked row ----
@@ -2794,6 +2948,10 @@
       fdpRedo();return true;
     }
     if(e.shiftKey) return false;
+    /* Large icons, inside a folder: back up to the folder it is in */
+    var icons=!!$('#deck-folder .fdp-icons');
+    if(k==='Backspace'&&icons&&fdpIconAt.nm===nm&&fdpIconAt.dir){
+      fdpIconGo(nm,projParent(fdpIconAt.dir),true);return true;}
     if(k==='Delete'&&fdpTicked().length){fdpTickDelete(nm);return true;}
     var rows=$$('#deck-folder .fdp-files [data-key]').filter(function(r){
         return r.offsetParent&&r.dataset.key!=='g:images';}),
@@ -2804,7 +2962,7 @@
     if(at<0) return false;
     if(k==='ArrowDown'||k==='ArrowUp'){
       /* (large icons stand in a grid, where Up is not the one before) */
-      if($('#deck-folder .fdp-icons')) return false;
+      if(icons) return false;
       var r=rows[at+(k==='ArrowDown'?1:-1)];
       if(!r) return true;
       var go=r.tabIndex>=0?r:r.querySelector('.ct-go');
@@ -2824,9 +2982,14 @@
       return true;
     }
     /* Enter on a button is the button's */
-    if(k==='Enter'&&key.indexOf('p:')!==0
-       &&!(t&&t.closest&&t.closest('button,a,[data-key]'))){
-      projTabShow(nm,key);return true;}
+    if(k==='Enter'&&!(t&&t.closest&&t.closest('button,a,[data-key]'))){
+      /* (a folder's tile opens the folder; its row in the list has no
+         page to open) */
+      if(key.indexOf('p:')!==0) projTabShow(nm,key);
+      else if(icons) fdpIconGo(nm,id);
+      else return false;
+      return true;
+    }
     return false;
   }
   function folderPageKey(e){
@@ -2852,6 +3015,10 @@
       '.bnd-pick,.deck-dlg,.aa-dlg,[role="dialog"]'))) return;
     /* ...and the menu shut first, by its own handler, which said so */
     if(e.key==='Escape'&&e.defaultPrevented) return;
+    /* F5 shows the project, as it plays a file, and never loads the page
+       again from here */
+    if(e.key==='F5'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+      e.preventDefault();e.stopPropagation();folderPresentHere();return;}
     if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
        &&(e.key||'').toLowerCase()==='f'&&typeof cmdFindWords==='function'){
       e.preventDefault();e.stopPropagation();cmdFindWords('');return;}
@@ -2861,6 +3028,8 @@
       e.preventDefault();e.stopPropagation();
       if(fdpDrag){fdpDragEnd();return;}
       if(fdpPick){fdpPick=null;folderPageDraw();return;}
+      /* the project's show ends on its own page */
+      if(pjShowOn()){pjShowEnd();return;}
       /* (with nothing here to leave, Escape is a running guide's: 67) */
       if(fdpHolds()){if(typeof gdStop==='function') gdStop();return;}
       folderPageClose();
@@ -3204,6 +3373,8 @@
     /* short paragraphs, one job each (a blank line parts them) */
     head.appendChild(qBtn('File control lists every file in the project.'
       +' Point at a file to preview it, and double-click to open it.'
+      +' Large icons show one folder at a time: double-click a folder to '
+      +'open it, and press a name over the files to go back.'
       +'\n\nTick several to open or delete them together. Drag a file '
       +'or folder onto a folder to move it. Ctrl+V puts copied files in '
       +'the selected folder.'
@@ -3898,12 +4069,16 @@
     return bar;
   }
   /* a slide or page drawn small, at `h` px high (its words to scale), the
-     shape of its page */
-  function fdpMini(d,i,h){
+     shape of its page. With `w`, the box it goes in is `w` px wide: a page
+     too wide for that is drawn lower, so the whole of it is in the box. */
+  function fdpMini(d,i,h,w){
     var keep={p:pres,paint:paintSlide},m=null;
     try{
       if(d!==pres) pres=d;
-      m=miniOf(d.slides[i],h);
+      var s=d.slides[i],pg=w?pageOf(s):null;
+      if(pg) h=Math.min(h,Math.floor(w*pg.ah/pg.aw));
+      m=miniOf(s,h);
+      if(pg){m.style.aspectRatio=pg.aw+' / '+pg.ah;m.style.height=h+'px';}
     } catch(e){m=fdpEl('span','mini-diagram free');}
     finally{pres=keep.p;paintSlide=keep.paint;}
     return m;
@@ -3918,85 +4093,141 @@
       :k==='notes'?(n===1?'note':'notes')
       :(n===1?'slide':'slides');
   }
-  /* Large icons: every file of the project, folder by folder (the files at
-     the top level first, then each folder under its name, open or shut in
-     the list), each a picture of its first slide or page -- a picture its
-     picture, references and text their mark -- with its name and what it
-     is. Click picks one, a double-click or Enter opens it, a right-click
-     has the list's menu, and a drag onto a folder moves it there (each
-     folder's part is a .pjt-dir with its path, as the list's rows are). */
+  /* Large icons: one folder of the project at a time, as a file window
+     shows one -- its folders first, each a folder icon with its name
+     under, then its files, each a picture of its first slide or page with
+     its name under (a picture its picture; references and text, which
+     have nothing to picture, their mark). A double-click or Enter opens a
+     folder as it opens a file, and the row over the tiles, the project
+     and each folder down to this one, goes back up. Click picks a tile,
+     a right-click has the list's menu, and a drag onto a folder's tile,
+     or onto a name in the row above, moves a file there (each is a
+     .pjt-dir with its path, as the list's rows are). */
+  /* the folder on screen, whose project's it is, and the tiles it had */
+  var fdpIconAt={nm:'',dir:'',had:{}};
+  /* `back`: a key went up, and the keys go on from the folder just left */
+  function fdpIconGo(nm,dir,back){
+    var from=fdpIconAt.nm===nm?fdpIconAt.dir:'';
+    fdpIconAt={nm:nm,dir:dir,had:{}};
+    /* what is made or pasted next goes in the folder on screen
+       (pjtHereDir) */
+    pjtSel=dir?'p:'+dir:'';
+    folderPageDraw();
+    var ov=$('#deck-folder');
+    if(!ov) return;
+    ov.scrollTop=0;
+    if(!back) return;
+    var pre=dir?dir+'/':'',
+      left=from.indexOf(pre)===0&&from!==dir
+        ?'p:'+pre+from.slice(pre.length).split('/')[0]:'';
+    $$('.fdp-icon',ov).forEach(function(x){
+      if(x.dataset.key===left) try{x.focus();}catch(e){}});
+  }
   function fdpIcons(nm,b){
     var wrap=fdpEl('div','fdp-files fdp-icons');
-    wrap.setAttribute('role','list');
     var open={};
     projTabs(nm).forEach(function(k){open[k]=1;});
     var items=projTreeModel(b,{
       kindOf:function(d){var f=presFacts(d);return f?presKind(f):'';},
       here:binderMemberHere,shut:{},open:open,cur:projCurKey(),q:''});
-    var root={path:'',tiles:[],dirs:0},secs=[root],at=[];
+    /* the folder each row is in: the last one passed a level up */
+    var at=[],dirs={'':1},inDir={};
     items.forEach(function(it){
-      if(it.k==='dir'){
-        /* a folder holding only folders is not empty: they are counted */
-        (it.depth?(at[it.depth-1]||root):root).dirs++;
-        var s={path:it.path,tiles:[],dirs:0};at[it.depth]=s;secs.push(s);
-        return;}
-      (it.depth?(at[it.depth-1]||root):root).tiles.push(it);
+      it.up=it.depth?(at[it.depth-1]||''):'';
+      inDir[it.key]=it.up;
+      if(it.k==='dir'){at[it.depth]=it.path;dirs[it.path]=1;}
     });
-    /* folders first, as in the list; the files in none after them */
-    var many=secs.length>1;
-    if(many){secs.shift();if(root.tiles.length) secs.push(root);}
-    secs.forEach(function(s){
-      var sec=fdpEl('section','fdp-ig pjt-dir');
-      sec.dataset.path=s.path;
-      if(s.path){
-        var h=fdpEl('div','fdp-ig-h');
-        h.innerHTML=bic('folder')+' ';
-        h.appendChild(fdpEl('span','fdp-ig-nm',s.path));
-        h.appendChild(fdpEl('span','fdp-ig-n',[
-          (s.tiles.length||!s.dirs)?(s.tiles.length===1?'1 file'
-            :s.tiles.length+' files'):'',
-          s.dirs?(s.dirs===1?'1 folder':s.dirs+' folders'):'']
-          .filter(Boolean).join(', ')));
-        /* a click on the folder's head chooses it, for Ctrl+V */
-        h.addEventListener('click',function(){
-          pjtSel='p:'+s.path;
-          $$('.fdp-ig-h.is-sel',wrap).forEach(function(x){
-            x.classList.remove('is-sel');});
-          $$('.fdp-icon.is-sel',wrap).forEach(function(x){
-            x.classList.remove('is-sel');});
-          h.classList.add('is-sel');
-        });
-        if(pjtSel==='p:'+s.path) h.classList.add('is-sel');
-        sec.appendChild(h);
-      } else if(many)
-        sec.appendChild(fdpEl('div','fdp-ig-h fdp-ig-rest','In no folder'));
-      var grid=fdpEl('div','fdp-ig-grid');
-      if(!s.tiles.length&&!s.dirs)
-        grid.appendChild(fdpEl('span','fdp-ig-empty','Empty folder. Drop files here.'));
-      s.tiles.forEach(function(it){grid.appendChild(fdpIconTile(nm,it));});
-      sec.appendChild(grid);
-      wrap.appendChild(sec);
-    });
+    var was=fdpIconAt.nm===nm?fdpIconAt:{dir:'',had:{}},dir=was.dir;
+    /* (the folder shown renamed or deleted: the nearest one left) */
+    while(dir&&!dirs[dir]) dir=projParent(dir);
+    /* The tile picked is on screen: a file made or shown in another
+       folder takes the view there. One that was here and has been moved
+       away does not: the view stays, with nothing picked. */
+    var sel=pjtSel||'';
+    if(sel&&sel!=='p:'+dir&&inDir[sel]!=null&&inDir[sel]!==dir){
+      if(was.had[sel]) pjtSel=dir?'p:'+dir:'';
+      else dir=inDir[sel];
+    }
+    var tiles=items.filter(function(it){return it.up===dir;}),had={};
+    tiles.forEach(function(it){had[it.key]=1;});
+    fdpIconAt={nm:nm,dir:dir,had:had};
+    if(dir) wrap.appendChild(fdpIconPath(nm,dir));
+    var sec=fdpEl('section','fdp-ig pjt-dir');
+    sec.dataset.path=dir;
+    var grid=fdpEl('div','fdp-ig-grid');
+    grid.setAttribute('role','list');
+    if(!tiles.length)
+      grid.appendChild(fdpEl('span','fdp-ig-empty','Empty folder. Drop files here.'));
+    tiles.forEach(function(it){grid.appendChild(fdpIconTile(nm,it));});
+    sec.appendChild(grid);
+    wrap.appendChild(sec);
     return wrap;
   }
+  /* the row over the tiles: the project, then each folder down to the one
+     on screen. A name pressed shows that folder, and takes a tile dropped
+     on it. */
+  function fdpIconPath(nm,dir){
+    var nav=fdpEl('nav','fdp-path'),p='';
+    nav.setAttribute('aria-label','Folder');
+    function crumb(path,words){
+      var here=path===dir,c=document.createElement(here?'span':'button');
+      c.className='fdp-crumb'+(here?' is-here':' pjt-dir');
+      c.innerHTML=bic(here?'open':'folder')+' ';
+      c.appendChild(document.createTextNode(words));
+      if(!here){
+        c.type='button';
+        c.dataset.path=path;
+        c.title='Back to \u201c'+words+'\u201d';
+        c.addEventListener('click',function(){fdpIconGo(nm,path);});
+      } else c.setAttribute('aria-current','page');
+      nav.appendChild(c);
+    }
+    crumb('',nm);
+    dir.split('/').forEach(function(w){
+      var s=fdpEl('span','fdp-path-sep','\u203a');
+      s.setAttribute('aria-hidden','true');
+      nav.appendChild(s);
+      p=p?p+'/'+w:w;
+      crumb(p,w);
+    });
+    return nav;
+  }
+  /* A name put in `el` so that a long one breaks where a person would
+     break it: after an underscore, a hyphen or a full stop (the one before
+     the file's ending apart), and only then anywhere. */
+  function fdpNameIn(el,name){
+    var parts=String(name).split(/([_.\-]+)/);
+    parts.forEach(function(part,i){
+      if(!part) return;
+      el.appendChild(document.createTextNode(part));
+      var ending=i===parts.length-2&&part.slice(-1)==='.';
+      if(i%2&&parts[i+1]&&!ending)
+        el.appendChild(document.createElement('wbr'));
+    });
+    return el;
+  }
   function fdpIconTile(nm,it){
-    var t=fdpEl('div','fdp-icon'+(it.missing?' missing':'')
+    var dir=it.k==='dir';
+    var t=fdpEl('div','fdp-icon'+(dir?' fdp-icon-dir pjt-dir':'')
+      +(it.missing?' missing':'')
       +(it.open?' is-open':'')+(pjtSel===it.key?' is-sel':''));
     t.tabIndex=0;t.setAttribute('role','listitem');
     t.dataset.key=it.key;
     t.dataset.kind=pjtKind(it);   /* its icon's colour, as in the list */
+    if(dir) t.dataset.path=it.path;
     if(it.k==='album') t.classList.add('pjt-album');
     if(it.deck) t.dataset.deck=it.deck;
-    var th=fdpEl('span','fdp-icon-th'),sub='';
-    if(it.k==='deck'){
+    /* over the name: a picture of what is in the file, or the icon of a
+       folder or of a file with nothing to picture (`mark`) */
+    var th=fdpEl('span','fdp-icon-th'),mark=false;
+    if(dir){th.innerHTML=bic('folder');mark=true;}
+    else if(it.k==='deck'){
       var d=folderDeck(it.deck),k=d?(presKind(d)||''):(it.kind||''),
         n=fdpCountOf(d,k);
       if(d&&k==='notes') th.appendChild(jnMini(d,9));
-      else if(d&&n) th.appendChild(fdpMini(d,0,110));
-      else th.innerHTML=kindIconOf(k||'pres')||bic('present');
-      /* (a starboard is always one board) */
-      sub=fdpKindName(k)+(d?(k==='starboard'?'':', '+n+' '+fdpUnit(k,n))
-        :', not in this browser');
+      /* (the room inside a tile's frame: deck.css .fdp-icon-th) */
+      else if(d&&n) th.appendChild(fdpMini(d,0,90,160));
+      else{th.innerHTML=kindIconOf(k||'pres')||bic('present');mark=true;}
     } else if(it.kind==='image'||(it.k==='album'&&it.n)){
       /* an album shows its first picture */
       var im=document.createElement('img');
@@ -4004,31 +4235,33 @@
       projBlobGet(it.k==='album'?albGet(nm,it.id).pics[0]:it.id)
         .then(function(src){if(src) im.src=src;});
       th.appendChild(im);
-      sub=it.k==='album'?'Photo album, '+it.n+' picture'+(it.n===1?'':'s')
-        :'Image';
-    } else {
-      th.innerHTML=pjtIcon(it);
-      sub=it.k==='album'?'Photo album':it.kind==='bib'?'References':kitIsFile(it)?'Brand kit'
-        :tplIsFile(it)?'Template':fdpFileKind(it.name);
-    }
+    } else {th.innerHTML=pjtIcon(it);mark=true;}
     t.appendChild(th);
+    /* the name under it, and before the name what kind of file the
+       picture is of (an icon above says that already); the space between
+       them is one no line breaks at, so the icon is never left alone on a
+       line */
     var nmEl=fdpEl('span','fdp-icon-nm');
-    nmEl.innerHTML=pjtIcon(it)+' ';
-    nmEl.appendChild(fdpEl('span','',it.name));
+    if(!mark) nmEl.innerHTML=pjtIcon(it)+'\u00a0';
+    nmEl.appendChild(fdpNameIn(fdpEl('span'),it.name));
     t.appendChild(nmEl);
-    var se=fdpEl('span','fdp-icon-sub',sub);
-    if(it.open) se.appendChild(fdpEl('span','fdp-open-label',' Open'));
-    t.appendChild(se);
+    if(it.open) t.appendChild(fdpEl('span','fdp-open-label','Open'));
     /* (no tooltip otherwise: the preview comes up on hover, and the two at
        once cover each other) */
-    if(it.missing) t.title='“'+it.name+'” is not in this browser';
+    if(it.missing) t.title='\u201c'+it.name+'\u201d is not in this browser';
     function openIt(){
       if(it.missing) return;
       try{window.getSelection().removeAllRanges();}catch(x){}
+      if(dir){fdpIconGo(nm,it.path);return;}
       if(it.k==='deck') folderPageClose();
       projTabShow(nm,it.key);
     }
-    t.addEventListener('click',function(){fdpPicked(it.key);});
+    /* (the press that starts a drag leaves the focus where it was: the
+       tile picked takes it, so its keys are not another tile's) */
+    t.addEventListener('click',function(){
+      fdpPicked(it.key);
+      try{t.focus({preventScroll:true});}catch(x){}
+    });
     t.addEventListener('dblclick',openIt);
     t.addEventListener('keydown',function(e){
       if(e.key==='Enter'){e.preventDefault();openIt();}
@@ -5108,7 +5341,11 @@
     var page=el.closest('#deck-folder'),list=page&&page.querySelector('.fdp-files');
     if(!list) return null;
     var r=list.getBoundingClientRect();
-    return y>=r.top&&y<=r.bottom+80?{el:list,cls:'fdp-drop-in',dir:''}:null;
+    if(y<r.top||y>r.bottom+80) return null;
+    /* (Large icons show one folder: off its tiles is still that folder) */
+    var sec=list.querySelector('.fdp-ig');
+    return sec?{el:sec,cls:'fdp-drop-in',dir:sec.dataset.path||''}
+      :{el:list,cls:'fdp-drop-in',dir:''};
   }
   function fdpDropAt(x,y){
     var el=document.elementFromPoint(x,y);
@@ -5119,6 +5356,8 @@
       if(alb&&alb.closest('.fdp-files')&&w.key.indexOf('f:')===0)
         return {el:alb,cls:'fdp-drop-in',dir:alb.dataset.key};
       var folder=el.closest('.pjt-dir,.pjt-gen,.pjt-dropzone');
+      /* (a folder let go on itself goes nowhere) */
+      if(folder&&folder.dataset.key===w.key) return null;
       if(folder&&folder.closest('.fdp-files'))
         return {el:folder,cls:'fdp-drop-in',dir:folder.dataset.path||''};
       var item=el.closest('.fdp-row,.pjt-file');
@@ -5375,6 +5614,14 @@
     if(regrp&&typeof syncRibbonGroups==='function') syncRibbonGroups();
     if(page) fcSetSync();
     deckEl.classList.toggle('proj-noshow',page&&!folderShows(bn));
+    /* Present, with the page up, shows the project (pjShowStart) */
+    var pl=document.getElementById('dc-play');
+    if(pl){
+      if(!pl.dataset.tip0) pl.dataset.tip0=kindTipNow(pl);
+      var tip=page?'Show this project full screen':pl.dataset.tip0;
+      if(kindTipNow(pl)!==tip){pl.removeAttribute('data-tip');pl.title=tip;}
+      pl.dataset.kbd=page?'F5':'Shift+F5';
+    }
     /* Join into one, with two files it can join */
     var jn=document.getElementById('pz-join');
     if(jn&&page){
@@ -5419,6 +5666,11 @@
   }
   function folderBoot(){
     fcSetBoot();
+    /* the project's show: its row's two doors */
+    var pf=document.getElementById('psb-files');
+    if(pf) pf.addEventListener('click',function(){pjShowBack();});
+    var pe=document.getElementById('psb-end');
+    if(pe) pe.addEventListener('click',function(){pjShowEnd();});
     var fa=document.getElementById('pr-fall');
     if(fa) fa.addEventListener('click',function(){
       var nm=binderOn();if(nm) folderPresent(nm,'');});

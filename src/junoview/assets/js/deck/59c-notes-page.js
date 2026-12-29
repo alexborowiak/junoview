@@ -60,7 +60,7 @@
     if(jnQuickLast()===old) jnQuickLastSet(nm);
     var q=null;
     try{q=JSON.parse(jnPref('quick-to','null'));}catch(e){}
-    if(q&&q.page===old){q.page=nm;jnQuickToSet(q);}
+    if(q&&q.page===old) jnQuickToSet(nm);
   }
   /* the note being written: over the page, or on it (as a page, or being
      taken); null with none */

@@ -577,13 +577,10 @@
      What you type is kept as you pause, and is one undo step when the note
      is closed; a new note with nothing in it is never made, and a note
      emptied is taken away. With no `page` (a project with no notes page
-     yet), `makePage` makes one as the first note is kept. `add` ('line',
-     'dot' or 'end') opens the words with the caret on a new line, a new dot
-     point or the end of the last line (a quick note, 59g). */
+     yet), `makePage` makes one as the first note is kept. */
   function jnEditor(o){
     var note=deep(o.note),page=o.page,wrote=!o.fresh,timer=null,done=false,
       changed=false,tickShut=false,ro=!!page&&jnRo(page);
-    var addWait=ro?'':o.add||'',tailEl=null;
     var root=jnEl('div','jn-ed'+(ro?' is-ro':'')
       +(o.layout==='page'?' jn-ed-pg':''));   /* a note as a page */
     jnPaint(root,note.color);
@@ -692,13 +689,6 @@
       if(!note.items&&bodyEl){
         /* embeds and formulas as the note keeps them, 59f2 */
         var src=typeof jnBodyOut==='function'?jnBodyOut(bodyEl):bodyEl;
-        /* the line opened for a quick note's words is not kept while
-           nothing is in it */
-        if(tailEl&&tailEl.parentNode===bodyEl&&!tailEl.nextElementSibling
-           &&paraEmpty(tailEl)){
-          if(src===bodyEl) src=bodyEl.cloneNode(true);
-          src.removeChild(src.lastElementChild);
-        }
         var r=jnReadBody(src);
         note.text=r.text;
         if(r.html) note.html=r.html; else delete note.html;
@@ -1492,36 +1482,8 @@
           if(!bodyEl.isContentEditable&&bodyEl._beginEdit) bodyEl._beginEdit();
           bodyEl.focus();
           var s=getSelection();s.selectAllChildren(bodyEl);s.collapseToEnd();
-          if(addWait) addHere(s);
         }catch(e){}
       }
-    }
-    /* o.add, once, as the words are first gone to: a new line or dot point
-       after the last paragraph, or the end of that paragraph, with the
-       caret there. Words added to the end of a line are a space from it. */
-    function addHere(s){
-      var add=addWait;addWait='';
-      if(add!=='end'&&(add==='dot'||paraEls(bodyEl).length)){
-        parasDraw(bodyEl,[paraNew(add==='dot'?{list:'bullet'}:{},'')]);
-        tailEl=bodyEl.lastElementChild;
-        blank();
-      }
-      var ps=paraEls(bodyEl),p=ps[ps.length-1];
-      if(!p) return;
-      var r=document.createRange();
-      if(paraEmpty(p)) r.setStart(p,0); else {r.selectNodeContents(p);r.collapse(false);}
-      s.removeAllRanges();s.addRange(r);
-      if(add!=='end'||paraEmpty(p)) return;
-      var at=[r.startContainer,r.startOffset];
-      bodyEl.addEventListener('beforeinput',function sp(e){
-        bodyEl.removeEventListener('beforeinput',sp);
-        var q=s.rangeCount?s.getRangeAt(0):null;
-        if(e.inputType!=='insertText'||!e.data||/^\s/.test(e.data)||!q
-           ||!q.collapsed||q.startContainer!==at[0]||q.startOffset!==at[1]
-           ||/\s$/.test(p.textContent)) return;
-        e.preventDefault();
-        document.execCommand('insertText',false,' '+e.data);
-      });
     }
     /* A letter, Backspace or Delete with the keys on one of the note's
        buttons, on the ribbon or nowhere (Pin just pressed) goes to the words
@@ -2505,9 +2467,6 @@
     } else if(!cut&&s) s.remove();
   }
   function jnTakeWords(B){
-    /* (the Quick note panel, with a note chosen to add to) */
-    var t=B&&B.o.kind==='pane'?jnQuickTo():null,g=t&&t.id?jnFind(t.id,t.page):null;
-    if(g) return 'Add to \u201c'+jnName(g.note)+'\u201d';
     if(B&&B.st.view==='tpl') return 'New template';
     return B&&B.kbTake&&B.host&&B.host.classList.contains('is-board')
       ?'Take a note in \u201c'+B.kbTake.words+'\u201d':'Take a note';
@@ -2607,17 +2566,23 @@
     var selbar=jnEl('div','jn-selbar');selbar.hidden=true;main.appendChild(selbar);
     var filt=jnEl('div','jn-filt');main.appendChild(filt);
     var takeH=jnEl('div','jn-take');
-    /* the Quick note panel: where the note goes and the box it is written
-       in, then the notes of that page */
-    if(o.kind==='pane'){
+    /* the Quick note panel: the notes of a notes page, and under them
+       (o.add, the panel's foot) Add note beside the list that chooses the
+       notes page. The note is written where Add note is. */
+    var addH=o.kind==='pane'?o.add:null;
+    if(addH){
+      addH.innerHTML='';addH.classList.add('jn','jn-k-pane');
       var whereH=jnEl('div','jn-where');
-      main.insertBefore(whereH,bar);main.insertBefore(takeH,bar);
+      addH.appendChild(takeH);addH.appendChild(whereH);
       B.where=jnQuickWhere(whereH,{page:function(p){
-        if(B.take&&!B.takeAdd) B.take.setPage(p);
-        else if(B.take) B.takeOpen('text');
+        if(B.take) B.take.setPage(p);
         draw();
-      },note:function(){B.takeOpen('text');}});
+      }});
     } else main.appendChild(takeH);
+    function takeOn(){
+      takeH.classList.toggle('is-on',!!B.take);
+      if(addH) addH.classList.toggle('is-on',!!B.take);
+    }
     var list=jnEl('div','jn-list');main.appendChild(list);
     /* ---- what is on it ---- */
     function pages(){return (o.pages()||[]).filter(function(p){
@@ -2898,6 +2863,12 @@
       takeH.hidden=o.kind!=='pane'&&(B.st.view==='bin'||B.st.view==='arch'
         ||ps.every(jnRo));
       if(takeH.hidden) return;
+      if(o.kind==='pane'){
+        takeH.appendChild(jnBtn(bic('plus'),'Add note',
+          'A new note (Alt+Shift+N)',function(){B.takeOpen('text');},
+          'jn-add-note'));
+        return;
+      }
       var b=jnEl('button','jn-take-in',jnTakeWords(B));b.type='button';
       if(o.kind==='page') b.title='A new note (C)';
       b.addEventListener('click',function(){B.takeOpen('text');});
@@ -2908,8 +2879,8 @@
        ['day',bic('today'),'Today','The note for today'+(o.kind==='page'?' (T)':'')]
       ].forEach(function(k){
         /* on a notes page these are the ribbon's (New, and Organise's
-           Today) and the row is its text; a panel's is its text too */
-        if(o.kind==='page'||o.kind==='pane') return;
+           Today) and the row is its text */
+        if(o.kind==='page') return;
         var x=jnBtn(k[1],k[2],k[3],function(){B.takeOpen(k[0]);});
         takeH.appendChild(x);takeFolds.push({b:x,ic:k[1],lab:k[2],title:k[3]});
       });
@@ -2952,20 +2923,26 @@
     };
     /* a note, opened in the box: jnEditor's own options */
     function takeIn(eo){
-      takeH.innerHTML='';takeH.hidden=false;takeH.classList.add('is-on');
+      takeH.innerHTML='';takeH.hidden=false;
       var hit=null;
       eo.onDone=function(kept){
         B.take=null;
         document.removeEventListener('mousedown',pressed,true);
         document.removeEventListener('click',outside,true);
-        /* after what was pressed has heard of it */
-        setTimeout(draw,0);
+        /* after what was pressed has heard of it; a panel's list then
+           shows the note just written */
+        setTimeout(function(){
+          draw();
+          var c=kept&&addH&&jnIdOk(kept.id)
+            ?list.querySelector('.jn-card[data-id="'+kept.id+'"]'):null;
+          if(c) c.scrollIntoView({block:'nearest'});
+        },0);
         if(o.taken) o.taken(kept,hit);
       };
-      B.takeAdd=eo.add||'';
       B.take=jnEditor(eo);
       B.take.el.classList.add('jn-ed-take');
       takeH.appendChild(B.take.el);
+      takeOn();
       B.take.focus();
       document.addEventListener('mousedown',pressed,true);
       document.addEventListener('click',outside,true);
@@ -2988,7 +2965,7 @@
       }
     }
     B.takeOpen=function(kind,seed){
-      /* a panel's note: a new one, or the one chosen to add to */
+      /* a panel's note: a new one, in the notes page chosen */
       if(o.kind==='pane'&&kind==='text'){
         if(B.take) B.take.close();
         var q=jnQuickNote();q.brief=true;
@@ -3107,7 +3084,7 @@
           ?ae.dataset.id:'';
       var ps=shownPages(),tf=jnTableFocus(list),kk=fid||tf?null:jnKeysOn(list);
       host.classList.toggle('jn-taking',!!B.take);
-      takeH.classList.toggle('is-on',!!B.take);
+      takeOn();
       /* the pane keeps its own: its cards, or a type's table */
       var v=o.kind==='pane'?(jnPref('pane-view','')==='table'?'table':'grid')
         :jnPref('view','grid');
