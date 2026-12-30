@@ -146,7 +146,7 @@ SLIDE = {"annots": [
     {"k": "rect", "anim": {"type": "fade", "order": 1}},
     {"k": "rect", "out": 4}]}
 LIFT = ("slideBuildSteps", "nextAnimOrder", "timelineOf", "tlFix", "tlMove",
-        "timelineWrite", "pieceClaims", "pieceClaimsN", "animOut",
+        "tlRight", "timelineWrite", "pieceClaims", "pieceClaimsN", "animOut",
         "animOutPut",
         "animFocuses", "emptySlot")
 PRE = ("var talkNoBuilds=0;function textBy(){return ''}"

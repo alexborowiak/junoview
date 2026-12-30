@@ -7174,7 +7174,8 @@
     }
     /* (an equation or a shape is as many objects as it has steps, 47f: `st`
        says which, and `at` where the object is on its slide) */
-    stpPptx(s,note).forEach(function(q){
+    var clk=note.frame==null||!!pgc;
+    stpPptx(s,note,clk).forEach(function(q){
       var a=q[0],st=q[1],at=st?st.i:(s.annots||[]).indexOf(a);
       if(!a) return;
       /* PowerPoint does not go through renderAnnots, so it asks the same
@@ -7444,7 +7445,7 @@
       } else if(a.k==='chart'){
         /* the numbers travel (chartSpecItem, 47b), and those of each chart
            it turns into (47c) */
-        chsPptx(a,s,look,note).forEach(function(cit){
+        chsPptx(a,s,look,note,clk).forEach(function(cit){
           ['x','y','w','h'].forEach(function(k){cit[k]=box[k];});
           items.push(cit);});
       } else if(a.k==='flip'){
@@ -7477,14 +7478,14 @@
         /* an empty one is not a dark bar in the file (cbBlankOut) */
         if(!String(a.text||'').trim()) return;
         /* a real text box, monospace, with a coloured run per token */
-        var cws=cwOf(a).length?cwPptx(a,box,s,note.frame):null;
+        var cws=cwOf(a).length?cwPptx(a,box,s,clk):null;
         var cbi=cws?cws[cws.length-1]:cbPptxItem(a,box);
         if(cws) cws.forEach(function(it){items.push(it);});
         else items.push(cbi);
         /* and its plots, as pictures under it */
         cbPptxFigs(a,cbi,note).forEach(function(it){
           if(cws){
-            var co=cwOutAt(a),cb=note.frame==null?stepBase(s,a):null;
+            var co=cwOutAt(a),cb=clk?stepBase(s,a):null;
             if(co>=0&&cb!=null) it.cwIn=cb+co-(a.walk.f?1:0);
           }
           items.push(it);
@@ -7527,6 +7528,9 @@
       var gone=(typeof animOut==='function')?animOut(a):null;
       var gstep=gone==null?null:bsteps[gone];
       if(gone!=null&&gstep==null) note.exits=(note.exits|0)+1;
+      /* (a mark also goes with what it is on, and once its clicks have
+         been: a stop, which need not be a build's) */
+      var mstop=mkOf(a)?animOutStop(s,a):null;
       var xt=(typeof seriesTie==='function')?seriesTie(a):null;
       var xstep=null,xtied=0;
       if(xt&&!a.anim){
@@ -7556,9 +7560,11 @@
         if(st) stpPptxItem(items[pq],st);
         if(a.name&&!items[pq].name) items[pq].name=a.name;
         if(a.grp!=null) items[pq].grp=a.grp;
-        if(gstep!=null&&items[pq].cwOut==null){
+        if((gstep!=null||mstop!=null)&&items[pq].cwOut==null){
           items[pq].exitStep=gstep;
           items[pq].exitStop=!xtied&&bstop[gstep]!=null?bstop[gstep]:gstep;
+          if(mstop!=null){
+            items[pq].exitStep=items[pq].exitStop=mstop;items[pq].tied=1;}
           var goes=fxPptx(a,true);
           items[pq].exitType=goes.t;items[pq].exitDir=goes.d;
           items[pq].exitDur=goes.s;
@@ -7640,6 +7646,11 @@
      before them is gone, and what comes after them is not there yet. */
   function pptxPageClicks(its,from,to){
     return its.filter(function(it){
+      /* what an object is in turn, one after another (cwPptxSteps) */
+      if(it.cwOut!=null&&it.cwOut<from||it.cwIn!=null&&it.cwIn>=to)
+        return false;
+      if(it.cwOut!=null&&it.cwOut>=to) it.cwOut=null;
+      if(it.cwIn!=null&&it.cwIn<from) it.cwIn=it.cwAfter=null;
       var x=it.exitStep==null?null:it.exitStop!=null?it.exitStop:it.exitStep;
       if(x!=null&&x<from) return false;
       if(x!=null&&x>=to) it.exitStep=it.exitStop=null;
@@ -8110,7 +8121,8 @@
      will be lost. Nothing to lose means no dialog, so the ordinary export
      stays one click. */
   function pptxLosses(orig){
-    var note={skipped:0,cropped:0,maths:0,exits:0,orig:orig||{}};
+    /* (dry: what is only counted is not placed, mkPptx) */
+    var note={skipped:0,cropped:0,maths:0,exits:0,orig:orig||{},dry:1};
     var lost=[];
     /* the tallies count source slides, since an exploded flip book would
        multiply every count on its slide by its frames. The figure numbers

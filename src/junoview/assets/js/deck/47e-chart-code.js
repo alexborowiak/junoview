@@ -487,9 +487,13 @@
     for(var i=0;i<t.length;i++) h=((h*33)^t.charCodeAt(i))>>>0;
     return h.toString(36);
   }
-  /* PURE. Some steps likewise, whatever order their keys are in */
+  /* PURE. Some steps likewise, whatever order their keys are in, and
+     whatever else comes between them (stepSplit) */
   function chcHashOf(states){
-    return chcHash(JSON.parse(JSON.stringify(states||[]),function(_,v){
+    var is=(states||[]).map(function(st){
+      if(!st||st.at==null) return st;
+      st=Object.assign({},st);delete st.at;return st;});
+    return chcHash(JSON.parse(JSON.stringify(is),function(_,v){
       return !v||typeof v!=='object'||Array.isArray(v)?v
         :Object.keys(v).sort().reduce(function(o,q){
           o[q]=v[q];return o;},{});}));
@@ -608,7 +612,16 @@
     var had=J.look&&here&&chsOf(now).length<200?chsAll(now):null,
       lit=chsCur(now);
     stpOff(now);
-    if(b.states) now.states=b.states; else delete now.states;
+    /* each on the click that was there before it, as far as there were */
+    var clicks=stepSplit(now)||!chsClicks(now);
+    function put(){
+      var at=clicks?chsGroups(now).map(function(g){
+        return (chsOf(now)[g[0]]||{}).at;}):[];
+      if(b.states) now.states=b.states; else delete now.states;
+      chsGroups(now).forEach(function(g,n){
+        if(at[n]!=null) chsOf(now)[g[0]].at=at[n];});
+    }
+    if(clicks) chsKeep(cdmSlide(J.w),now,put); else put();
     now.gen.of=chcMark(now,was);
     now.gen.is=chcHashOf(now.states);
     if(J.look){

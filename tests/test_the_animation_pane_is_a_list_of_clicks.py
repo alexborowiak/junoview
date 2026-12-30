@@ -37,8 +37,9 @@ def test_one_row_per_thing_numbered_by_the_space_bar(out):
     assert "anim-detail" not in body
     # the rows are the list of clicks: one row per thing that happens,
     # numbered with its click from flipPlan, so a page turn before it counts
-    assert "      var plan=flipPlan(s),tl=timelineOf(s);" in body
-    assert "        var sp=plan.stop[c],no=((sp==null?c:sp)|0)+1;" in body
+    # (what an object turns into counts as a click of the list, too)
+    assert "      var all=timelineAll(s),plan=all.plan,tl=all.tl;" in body
+    assert "        var sp=all.stop[c],no=((sp==null?c:sp)|0)+1;" in body
     # a bullet is a row of its own, named by its words (a figure's panels
     # are pieces too)
     assert "          var t=short(textPieces(a)[cl.j]||('Piece '+(cl.j+1)),40);" \
@@ -55,8 +56,8 @@ def test_one_row_per_thing_numbered_by_the_space_bar(out):
             "          acts.push(['By bullet',function(){setBy('para');}]);"
             ) in body
     # the mover buttons are words, never a bare arrow
-    assert "          ['\\u2191 Earlier','',function(){" in body
-    assert "          ['\\u2193 Later','',function(){" in body
+    assert "          ['\\u2191 Earlier','',function(){rewrite(up);}," in body
+    assert "          ['\\u2193 Later','',function(){rewrite(down);}," in body
     assert ("          else if(first) acts.push(['\\u2715 Remove','The "
             "object stays on the slide',") in body
 
@@ -68,10 +69,11 @@ def test_a_flip_books_pages_are_rows_with_their_own_click(out):
     assert "      function stepperRows(ps){" in body
     assert "          var a=p.a,base=plan.base[p.i],cur2=(p.i===selAnnot);" in body
     assert "            var walk=flipWalk(s,a),fr=flipFrames(a);" in body
-    # anchored by the build STEP, as flipPlan keys them -- the list of
-    # clicks is indexed the same way
-    assert "        stepperRows(plan.anch[c]);" in body
-    assert "      stepperRows(plan.tail);" in body
+    # the runs that are not in the list of clicks, by their place in it: a
+    # book that is there from the start and leaves turns its pages first
+    assert "        stepperRows(all.pre[c]);" in body
+    assert "        stepperRows(all.anch[c]);" in body
+    assert "      stepperRows(all.tail);" in body
 
 
 def test_the_canvas_badge_counts_the_same_clicks(out):

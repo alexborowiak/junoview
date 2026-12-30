@@ -167,7 +167,7 @@ def test_which_chart_is_on_the_screen():
 
 def test_a_step_that_comes_by_itself_says_how_long_after():
     a = chart(states=[{"ct": "line", "after": 2}, {"ct": "pie"}])
-    said = "[0,1,2,3].map(n=>chsAfter({annots:[a]},n,{base:[1]}))"
+    said = "[0,1,2,3].map(n=>chsAfter({annots:[a],base:[1]},n))"
     assert say(said, a=a) == [0, 2, 0, 0]
 
 
@@ -492,7 +492,7 @@ def test_what_an_exported_page_carries_stands_alone(fn):
 
 
 def test_the_schema_knows_what_a_step_says():
-    keys = set(say("CHS_KEYS")) | {"dur", "after", "on", "first"}
+    keys = set(say("CHS_KEYS")) | {"dur", "after", "on", "first", "at"}
     assert keys == set(CHART_STEP_KEYS)
 
 
@@ -505,14 +505,16 @@ def _problems(**k):
 
 def test_what_the_validator_says_of_steps():
     ok = [{"first": 1, "ct": "line", "ymin": None}, {
-        "ct": "pie", "dur": 2, "after": 1.5}, {"on": 1, "stack": None}]
+        "ct": "pie", "dur": 2, "after": 1.5, "at": 3}, {
+        "on": 1, "stack": None}]
     assert _problems(states=ok, gen={"lang": "python", "src": "x",
                                      "of": "abc"}) == []
     assert _problems(states={"ct": "line"}) == [("states", "error")]
     assert _problems(states=[3, {"ct": "sankey", "dur": "x", "zz": 1}, {
-        "first": 1, "ymin": 9, "ymax": 1}]) == [
+        "first": 1, "ymin": 9, "ymax": 1, "at": "later"}]) == [
         ("states[0]", "error"), ("states[1].zz", "warn"),
         ("states[1].ct", "warn"), ("states[1].dur", "error"),
-        ("states[2].ymin", "warn"), ("states[2].first", "warn")]
+        ("states[2].ymin", "warn"), ("states[2].at", "error"),
+        ("states[2].first", "warn")]
     assert _problems(gen="def steps") == [("gen", "error")]
     assert _problems(gen={"lang": "r", "src": ""}) == [("gen.lang", "warn")]

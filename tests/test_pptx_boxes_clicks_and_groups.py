@@ -196,6 +196,18 @@ def test_a_page_of_a_flip_book_holds_only_its_own_clicks():
     assert [i["n"] for i in got] == ["plain", 1, 2, "leaves", "stays"]
     assert got[1] == {"n": 1} and got[2] == one(2)
     assert got[3]["exitStep"] == 3 and got[4]["exitStep"] is None
+    # what an object is in turn (a chart's steps), each leaving on the click
+    # that brings the next: the one that is up when the page comes is simply
+    # there, though it came on a click, and the last of the page stays
+    got = run_fn(src, "go", [[[
+        one(0, n="first", cwOut=1), {"n": "up", "animStep": 0, "animStop": 0,
+                                     "animType": "fade", "cwIn": 1,
+                                     "cwAfter": 2, "cwOut": 3},
+        {"n": "next", "animStep": 0, "animStop": 0, "animType": "fade",
+         "cwIn": 3, "cwAfter": 2, "cwOut": 4},
+        {"n": "later", "cwIn": 4}]]])[0]
+    assert got == [{"n": "up", "cwIn": None, "cwAfter": None, "cwOut": 3},
+                   {"n": "next", "cwIn": 3, "cwAfter": 2, "cwOut": None}]
     # bullets: the first two are there, the next comes on a click, and the
     # last keeps its line
     paras = [{"bullet": True, "runs": [{"t": t}]} for t in "abcd"]

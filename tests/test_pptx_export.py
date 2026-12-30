@@ -331,7 +331,7 @@ def test_the_losses_are_named_before_the_file_is_written(out):
             "          if(go) return onPaper(function(){"
             "return pptxBuildAndSave(orig);});") in out
     assert "var note={skipped:0,cropped:0,maths:0,exits:0," \
-        "orig:orig||{}};" in losses
+        "orig:orig||{},dry:1};" in losses
 
 
 def test_a_list_box_leaves_as_bulleted_paragraphs(out):

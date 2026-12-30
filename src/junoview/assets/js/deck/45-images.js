@@ -1902,6 +1902,9 @@
   }
   function overlayShow(btn,menu){
     if(!menu) return;
+    /* its button on show as it opens, or not: All shapes hangs its window
+       from one that never is (ribbonLostMenus) */
+    var seen=!!(btn&&btn.getClientRects&&btn.getClientRects().length);
     var keep=[];
     overlayStack.forEach(function(o){
       if(o.menu===menu) return;                /* re-shown: pushed again */
@@ -1911,7 +1914,7 @@
     overlayStack=keep;
     menu.hidden=false;
     if(btn&&btn.setAttribute) btn.setAttribute('aria-expanded','true');
-    overlayStack.push({btn:btn,menu:menu});
+    overlayStack.push({btn:btn,menu:menu,seen:seen});
     /* a ribbon row that slides is a scroll box, which would cut a menu
        hung from its button, and one near the window's edge would run past
        it; once floated a menu is always placed anew */

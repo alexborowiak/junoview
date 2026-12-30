@@ -2,11 +2,44 @@
 
 ## Unreleased
 
+### Other things between two steps
+
+- What a chart, an equation, a shape or a text box turns into can have other
+  things between its steps. In the **Animation** pane each step is a row to
+  move like the rest: put a bullet, a picture or a mark between two of them,
+  and the chart waits for it. **Steps back together** puts them one after
+  another again.
+- **Story** has the same. Drag the card of a step, or drag something else in
+  front of it.
+- A mark, a zoom, a glow or a move you put on while a step is lit comes before
+  the next step.
+- Steps you add, take out, swap or make again with code keep the clicks the
+  others have, and so do copies, merges, exported pages and PowerPoint.
+- With the animations skipped, a flip book whose pages have clicks of their own
+  still turns its pages. It used to go to the next slide.
+- A flip book, or a chart with steps, that is there from the start and goes on
+  a click has its pages and steps before that click. They used to come after
+  it, with nothing to see.
+- In the **Animation** pane a button that would change nothing cannot be
+  pressed.
+
+### Marks and steps in PowerPoint
+
+- A circle, an underline or any other mark goes along in PowerPoint when what
+  it is on turns into something else. It used to stay where it was.
+- A mark that is there for a few clicks goes after them in PowerPoint, and one
+  whose object leaves goes with it. Both used to stay to the end.
+- A mark is on its words in PowerPoint on a slide you have not opened since the
+  font changed.
+- A slide with a flip book is a slide for each page in PowerPoint, and each has
+  a chart, a shape, a text box or a code walkthrough as it is then, with the
+  steps it makes while that page is up. They used to be the same on every page.
+
 ### Marks stay on their words, clips play in an exported page
 
 - A mark, or a zoom or glow, stays on its own words when their text turns into
   another. It moves along with them, and it is not shown while they are not
-  there. In PowerPoint a mark still keeps one place.
+  there.
 - A mark on words goes when the words are deleted, and stays when a word is
   typed again. The thumbnail shows it as the text arrives.
 - Press the first word of a line in a list, and only that word is picked.

@@ -3448,18 +3448,18 @@ def test_the_build_list_shows_every_stop_not_only_the_builds(out):
     control / then treatment / then baseline), the strip marks 4 clicks and
     the toast says "4 clicks".
     """
-    assert ("return {count:n,stop:stop,base:base,anch:anch,tail:tail,"
-            "synced:synced,\n      syncStops:syncStops};") in out
+    assert ("return {count:n,stop:stop,base:base,anch:anch,pre:pre,tail:tail,"
+            "\n      synced:synced,syncStops:syncStops,turns:turns};") in out
     # the anchored pages are looked up by the build's stop index
     # (steps.map[order]), which is how flipPlan keys them. Using the build
     # index would put a book's pages under nothing at all once a split text
     # box came before it.
     assert "      function stepperRows(ps){" in out
-    # (the pane walks the list of clicks, whose index is the build step
-    # flipPlan keys them by)
+    # (the pane walks the list of clicks with the steps of what turns into
+    # something else in it, and the runs that are left by their place in it)
     assert "      tl.forEach(function(claims,c){" in out
-    assert "        stepperRows(plan.anch[c]);" in out
-    assert "      stepperRows(plan.tail);" in out
+    assert "        stepperRows(all.anch[c]);" in out
+    assert "      stepperRows(all.tail);" in out
     # a chart contributes its series by name, a book its pages by figure.
     # A click reveals the series as extraStops counts them: a hidden one is
     # no click, and a pie's and a waterfall's are none
@@ -3469,7 +3469,7 @@ def test_the_build_list_shows_every_stop_not_only_the_builds(out):
     # every row carries the click the space bar counts
     assert ("              row(base+d,[[name,p.i]],fx,{sub:true,cur:cur2,\n"
             "                acts:pageActs(p.i,d-1),") in out   # a page moves
-    assert "        var sp=plan.stop[c],no=((sp==null?c:sp)|0)+1;" in out
+    assert "        var sp=all.stop[c],no=((sp==null?c:sp)|0)+1;" in out
 
 
 def test_a_chart_is_positioned_like_every_other_object(out):

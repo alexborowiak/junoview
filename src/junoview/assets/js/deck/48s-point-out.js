@@ -253,9 +253,9 @@
     selSet=list.map(function(a){return s.annots.indexOf(a);});
     selAnnot=selSet[0];
   }
-  /* A tile pressed: one more, on a click of its own at the end, or in the
-     place of the one that is looked at, on its click. The one that is on
-     plays again. */
+  /* A tile pressed: one more, on a click of its own at the end (or before
+     what it is on turns into its next step), or in the place of the one that
+     is looked at, on its click. The one that is on plays again. */
   function ptoPick(k,id){
     var u=pto,V=ptoView(); if(!u||!V) return;
     var s=V.s,q=V.q,ready=u.ghost&&k==='mk'&&u.ghost.f===id?u.ghost.list:null;
@@ -283,6 +283,11 @@
       if(after) f.after=after;
       if(stay!=null&&ptoStays('fc',id)) f.stay=stay;
       refs.push({oid:a.oid,j:focusAdd(a,f)});});
+    if(!(q&&q.at>=0)) chsBefore(s,on.map(function(a){
+      return s.annots.indexOf(a);}),function(x){
+      var oid=s.annots[x.i].oid;
+      return x.k===(k==='mk'?'in':'focus')&&refs.some(function(r){
+        return r.oid===oid&&(k==='mk'||r.j===x.j);});});
     if(k==='mk'&&held) ptoSelect(s,ready);
     else if(!selSet.length) ptoSelect(s,on);
     u.now={k:k,refs:refs};
@@ -295,7 +300,7 @@
     var same=!!q&&q.k==='mv',u=pto;
     if(same) q.on.forEach(function(x){mopAt[x.a.oid]=x.j;});
     ptoSelect(s,on);
-    cdmTake(e,!same,{at:at,after:after,lang:'javascript'});
+    cdmTake(e,!same,{at:q&&q.at>=0?at:null,after:after,lang:'javascript'});
     if(q&&!same) ptoOff(s,q);
     u.now={k:'mv',refs:on.filter(mopMovable).map(function(a){
       return {oid:a.oid,j:mopAt[a.oid]};})};
@@ -343,6 +348,7 @@
     if(x.k==='p'&&textBy(a)) who='\u201c'+labelCut(textPieces(a)[x.j],22)
       +'\u201d';
     return (mk?'With '+who
+      :x.k==='step'?'At step '+chsNo(a,chsAfterClick(a,x.j+1))+' of '+who
       :x.k==='in'||x.k==='p'?'When '+who+' arrives'
       :x.k==='focus'?'With '+focusName([].concat(a.focus)[x.j])+' on '+who
       :x.k==='out'?'As '+who+' leaves'
@@ -353,7 +359,7 @@
      one of its own, by itself after what is before it, or with something
      else, while what it is on is there. */
   function ptoWhen(s,q){
-    var tl=timelineOf(s),mk=q.k==='mk',now=-1,out,shared,arrives,
+    var tl=timelineAll(s).tl,mk=q.k==='mk',now=-1,out,shared,arrives,
       me=q.on.map(function(o){
         return mk?{i:o.i,k:'in'}
           :{i:o.i,k:q.k==='fc'?'focus':'path',j:o.j};});
@@ -375,13 +381,16 @@
             return v.length;})));
     }
     function move(c){
-      var l,at;
+      var l=timelineAll(s).tl,at;
       if(now<0){
         at=nextAnimOrder(s);
         q.on.forEach(function(o){o.a.anim={type:'draw',order:at};});
-        if(c==null) return;
+        if(c==null){
+          chsBefore(s,[].concat.apply([],q.on.map(function(o){
+            return mkHosts(s,o.a);})),mine);
+          return;
+        }
       }
-      l=timelineOf(s);
       if(c==null){l=l.map(rest);l.splice(now+1,0,me);} else l=joined(l,c);
       timelineWrite(s,l.filter(function(v){return v.length;}));
       q.on.forEach(function(o){delete (mk?o.a.anim:o.h).after;});

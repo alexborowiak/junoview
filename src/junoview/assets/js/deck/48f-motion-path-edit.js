@@ -103,6 +103,9 @@
       x.paths.push({at:at,k:k,pts:deep(pts||mopBirth(k,50,50,asp))});
       mopAt[x.oid]=x.paths.length-1;
     });
+    chsBefore(t.s,idxs,function(q){
+      return q.k==='path'&&idxs.indexOf(q.i)>=0
+        &&q.j===t.s.annots[q.i].paths.length-1;});
     mopCommit();
     mopPreview();
   }
@@ -175,7 +178,7 @@
      after what is before it: the three Start answers, on the list of
      clicks every animation is in. */
   function mopStart(t){
-    var tl=timelineOf(t.s),c=-1,g=t.p&&t.p.g;
+    var tl=timelineAll(t.s).tl,c=-1,g=t.p&&t.p.g;
     /* what of the list is this path: its own claim on each object that
        goes along it, or the arrival of one that a move brings in */
     function mine(q){
@@ -216,7 +219,7 @@
     mopCommit();
   }
   /* A wait belongs to its stop: everything on that click has the same
-     one, a path and what leaves included */
+     one, a path, what leaves and what turns into something else included */
   function stopAfterSet(s,ord,sec){
     ((s&&s.annots)||[]).forEach(function(x){
       if(!x) return;
@@ -231,6 +234,10 @@
       animPaths(x).forEach(function(o){
         if(o.p.at!==ord) return;
         if(sec>0) o.p.after=sec; else delete o.p.after;});
+      if(x.states) stepClaims(x).forEach(function(c,n){
+        var st=chsOf(x)[chsGroups(x)[n][0]];
+        if(c.o!==ord||c.sub) return;
+        if(sec>0) st.after=sec; else delete st.after;});
     });
   }
   /* a path or a focus that would now come before its object has arrived

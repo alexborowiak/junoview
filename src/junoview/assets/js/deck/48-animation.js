@@ -585,16 +585,19 @@
        number. */
     function renumber(s){timelineWrite(s,timelineOf(s));}
     /* A flip book's run of pages, made into clicks of the list where the
-       run was: straight after the click the book arrives on, or at the end
-       for a book with no entrance (flipPlan's anch and tail) */
+       run was: straight after the click the book arrives on, or for a book
+       with no entrance before the one it leaves on, or at the end
+       (flipPlan's anch, pre and tail) */
     function splitTl(s,i){
       var a=s.annots[i],n=a?Math.max(0,flipWalk(s,a).length-1):0;
-      var tl=timelineOf(s),e=entryOf(tl,i),at=e?e.c+1:tl.length,add=[];
+      var tl=timelineAll(s).tl,e=entryOf(tl,i),at=e?e.c+1:tl.length,add=[];
+      if(!e) tl.forEach(function(c,k){c.forEach(function(q){
+        if(q.i===i&&q.k==='out') at=k;});});
       for(var j=0;j<n;j++) add.push([{i:i,k:'page',j:j}]);
       tl.splice.apply(tl,[at,0].concat(add));
       return {tl:tl,at:at,n:n};
     }
-    /* where the object first arrives: {c, x} into timelineOf, or null */
+    /* where the object first arrives: {c, x} into the list, or null */
     function entryOf(tl,idx){
       for(var c=0;c<tl.length;c++) for(var x=0;x<tl[c].length;x++){
         var cl=tl[c][x];
@@ -602,7 +605,8 @@
       }
       return null;
     }
-    function stepOf(s,idx){var e=entryOf(timelineOf(s),idx);return e?e.c:-1;}
+    function stepOf(s,idx){
+      var e=entryOf(timelineAll(s).tl,idx);return e?e.c:-1;}
     /* And the strip. The filmstrip's build mark is the only thing that
        says a slide is animated once the Timeline pane is shut, so it must
        be redrawn at once. Every change to an animation on this slide goes
@@ -650,7 +654,7 @@
          ribbon unfitted. */
       if(!on) return {on:false,text:!!a&&num&&a.k==='text',by:'',hl:false,
         hlin:false,fig:fig,grid:''};
-      var tl=timelineOf(s),si=stepOf(s,selAnnot);
+      var tl=timelineAll(s).tl,si=stepOf(s,selAnnot);
       var after=animAfterSec(a.anim.after),shared=false;
       /* who is on that click, pieces of other boxes included */
       var mates=[];
@@ -1083,14 +1087,14 @@
     function mergeUp(){
       var s=pres.slides[cur],a=annotByIdx(s,selAnnot);
       if(!a||!a.anim) return;
-      var tl=timelineOf(s),e=entryOf(tl,selAnnot);
+      var tl=timelineAll(s).tl,e=entryOf(tl,selAnnot);
       if(!e||e.c<=0) return;
       timelineWrite(s,tlMove(tl,e.c,e.x,e.c-1,'with'));commit(s);
     }
     function splitOwn(){
       var s=pres.slides[cur],a=annotByIdx(s,selAnnot);
       if(!a||!a.anim) return;
-      var tl=timelineOf(s),e=entryOf(tl,selAnnot);
+      var tl=timelineAll(s).tl,e=entryOf(tl,selAnnot);
       if(!e) return;
       timelineWrite(s,tlMove(tl,e.c,e.x,e.c,'after'));commit(s);
     }
@@ -1129,6 +1133,7 @@
         var pf=flipFrames(a)[cl.j+1];
         return pf?frameLabel(pf,cl.j+1):'Page '+(cl.j+2)+', '+itemLabel(s,cl.i);
       }
+      if(cl.k==='step') return chsSay(a,chsAfterClick(a,cl.j+1));
       if(cl.k==='p'){
         if(textBy(a)){
           var t=short(textPieces(a)[cl.j]||('Piece '+(cl.j+1)),40);
@@ -1152,6 +1157,11 @@
     function claimTag(s,cl,first){
       var a=s.annots[cl.i];
       if(cl.k==='page') return 'Next';
+      if(cl.k==='step'){
+        var sk=chsAfterClick(a,cl.j+1),
+          sw=animAfterSec((chsOf(a)[chsGroups(a)[cl.j][0]]||{}).after);
+        return 'step '+chsNo(a,sk)+(sw?', after '+animAfterSay(sw):'');
+      }
       if(cl.k==='out'){
         var ow=animAfterSec((a.outfx||{}).after);
         return 'Leaves: '+fxName(fxNow(a,true).t,true)
@@ -1191,7 +1201,7 @@
         menu.appendChild(qa);
         cfgSeq(qa);
       }
-      var plan=flipPlan(s),tl=timelineOf(s);
+      var all=timelineAll(s),plan=all.plan,tl=all.tl;
       var total=plan.count;
       var h1=document.createElement('div');h1.className='anim-h';
       h1.textContent=total?(total+' click'+(total===1?'':'s'))
@@ -1208,6 +1218,15 @@
          click, {split, j} for page j+1 of a flip book's run */
       var drag=null;
       function rewrite(next){timelineWrite(s,next);commit(s);}
+      /* would the list be any other than `was`, once everything is on a
+         click it can have? A button that changes nothing is not to be
+         pressed. (One page turn is as good as another: flipSplit.) */
+      var ties=mkTies(s),is=sig(tl);
+      function sig(l){
+        return JSON.stringify(l.map(function(c){return c.map(function(q){
+          return [q.i,q.k,q.k==='step'||q.k==='page'?0:q.j|0].join();
+        }).sort();}));}
+      function same(l,was){return sig(tlRight(l,ties))===(was||is);}
       /* one line per row: the number, the name, the effect word. Nothing
          that explains the row; the row is the explanation. */
       function row(clickNo,names,tag,opts){
@@ -1307,7 +1326,7 @@
       function dropOn(d,t,how){
         if(d.split==null&&t.split==null){
           if(how==='with'&&d.c===t.c) return;
-          rewrite(tlMove(tl,d.c,d.x,t.c,how));
+          rewrite(tlMoveRun(tl,d.c,d.x,t.c,how));
           return;
         }
         /* a run's page is split out first, which shifts every click after
@@ -1318,17 +1337,18 @@
           return {c:o.c>=sp.at?o.c+sp.n:o.c,x:o.x};
         }
         var f=at(d),g=at(t);
-        rewrite(tlMove(sp.tl,f.c,f.x,g.c,how));
+        rewrite(tlMoveRun(sp.tl,f.c,f.x,g.c,how));
       }
       /* Earlier and Later on a run's page: the run becomes clicks of the
          list, then the page steps past the click beside it */
       function pageActs(i,j){
-        var sp=splitTl(s,i),c=sp.at+j;
+        var sp=splitTl(s,i),c=sp.at+j,was=sig(sp.tl),
+          up=tlMoveClick(sp.tl,c,c-1,'before'),
+          down=tlMoveClick(sp.tl,c,c+1,'after');
         return [
-          ['↑ Earlier','',function(){
-            rewrite(tlMoveClick(sp.tl,c,c-1,'before'));},c<=0],
-          ['↓ Later','',function(){
-            rewrite(tlMoveClick(sp.tl,c,c+1,'after'));},c>=sp.tl.length-1]];
+          ['↑ Earlier','',function(){rewrite(up);},c<=0||same(up,was)],
+          ['↓ Later','',function(){rewrite(down);},
+            c>=sp.tl.length-1||same(down,was)]];
       }
       /* Earlier and Later stacked, the rest beside them: the same shape
          on every row that has them */
@@ -1354,16 +1374,16 @@
       /* Earlier and Later move one thing one step. Alone on its click, the
          click swaps with its neighbour; sharing a click, it steps out onto
          a click of its own just before or just after, so a bullet, a photo
-         or an exit can each be walked anywhere with the arrows. */
+         or an exit can each be walked anywhere with the arrows. What arrives
+         takes along what it turns into straight after. */
       function moveActs(c,x){
-        var alone=tl[c].length===1;
+        var alone=tl[c].length===1,n=tlRun(tl,c,x);
+        var up=alone&&c<=0?tl:tlMoveRun(tl,c,x,alone?c-1:c,'before'),
+          down=alone&&c+n>=tl.length-1?tl
+            :tlMoveRun(tl,c,x,alone?c+n+1:c,'after');
         return [
-          ['\u2191 Earlier','',function(){
-            rewrite(alone?tlMoveClick(tl,c,c-1,'before')
-              :tlMove(tl,c,x,c,'before'));},alone&&c<=0],
-          ['\u2193 Later','',function(){
-            rewrite(alone?tlMoveClick(tl,c,c+1,'after')
-              :tlMove(tl,c,x,c,'after'));},alone&&c>=tl.length-1]];
+          ['\u2191 Earlier','',function(){rewrite(up);},same(up)],
+          ['\u2193 Later','',function(){rewrite(down);},same(down)]];
       }
       /* ...and one button that says whether it shares the click above */
       function joinAct(c,x){
@@ -1375,7 +1395,8 @@
           function(){rewrite(tlMove(tl,c,x,c,'after'));},false];
         return ['\u21c8 With prev',
           'Put this on the click before, so they happen together',
-          function(){rewrite(tlMove(tl,c,x,c-1,'with'));},c<=0];
+          function(){rewrite(tlMove(tl,c,x,c-1,'with'));},
+          c<=0||same(tlMove(tl,c,x,c-1,'with'))];
       }
       /* A box's bullets that share click c, each on a click of its own
          straight after it in bullet order; the first stays on c */
@@ -1390,13 +1411,14 @@
         return out;
       }
       /* the stops a flip book, a chart or a paged text box takes after the
-         click it arrives on, each on its own numbered row; `base` is what
-         flipPlan says, so the numbers here are the ones the space bar
-         counts */
+         click it arrives on, where they are not in the list (timelineAll),
+         each on its own numbered row; `base` is what flipPlan says, so the
+         numbers here are the ones the space bar counts */
       function stepperRows(ps){
         (ps||[]).forEach(function(p){
           var a=p.a,base=plan.base[p.i],cur2=(p.i===selAnnot);
           if(base==null) return;
+          above=p.i;
           if(a.k==='flip'){
             var walk=flipWalk(s,a),fr=flipFrames(a);
             var fx='Next';   /* a page turn is the next page, nothing more */
@@ -1434,20 +1456,23 @@
                 {sub:true,cur:cur2});
           }
           /* and then what it turns into (47c) */
-          for(var cs=1;cs<=chsClicks(a);cs++)
-            row(base+chsLead(a)+cs,[[chsSay(a,chsAfterClick(a,cs)),p.i]],
-              'step',{sub:true,cur:cur2});
+          if(!p.open&&!stepSplit(a)) for(var cs=0;cs<chsClicks(a);cs++){
+            var to={i:p.i,k:'step',j:cs};
+            row(base+chsLead(a)+cs+1,[[claimName(s,to),p.i]],
+              claimTag(s,to),{sub:true,cur:cur2});
+          }
         });
       }
       /* One row per thing that happens, in the order the space bar takes
          them. Everything on one click is listed together and wears that
          click's number; a flip book's pages follow the click the book
          arrives on, as flipPlan lays them out. */
-      var seen={};
+      var seen={},above=-1;
       tl.forEach(function(claims,c){
-        var sp=plan.stop[c],no=((sp==null?c:sp)|0)+1;
+        var sp=all.stop[c],no=((sp==null?c:sp)|0)+1;
+        stepperRows(all.pre[c]);
         claims.forEach(function(cl,x){
-          var a=s.annots[cl.i];
+          var a=s.annots[cl.i],nm=claimName(s,cl);
           var arrive=(cl.k==='in'||cl.k==='p');
           var first=arrive&&!seen[cl.i];
           if(arrive) seen[cl.i]=1;
@@ -1472,22 +1497,30 @@
           else if(cl.k==='page') acts.push(['↺ Pages back together',
             'Turn the pages one after another again',
             function(){delete a.pgAt;renumber(s);commit(s);},false]);
+          else if(cl.k==='step'){
+            /* whose it is, where the row above does not say so */
+            if(above!==cl.i) nm+=', '+itemLabel(s,cl.i);
+            if(stepSplit(a)) acts.push(['↺ Steps back together',
+              'One step straight after another again',
+              function(){stepJoin(a);renumber(s);commit(s);},false]);
+          }
           else if(first) acts.push(['\u2715 Remove','The object stays on the slide',
              function(){removeAnim(cl.i);},false]);
           /* only a box's later pieces are its sub-rows; a run, a focus or
              an exit is a click of its own, and indented it would read as
              part of the row above (and push Remove onto a line of its
              own) */
-          row(no,[[claimName(s,cl),cl.i,cl.k==='path'?cl.j:null]],
+          row(no,[[nm,cl.i,cl.k==='path'?cl.j:null]],
             claimTag(s,cl,first),
             {sub:cl.k==='p'&&!first,with:x>0,cur:cl.i===selAnnot,
              acts:acts,drag:{kind:'claim',c:c,x:x}});
+          above=cl.i;
         });
-        stepperRows(plan.anch[c]);
+        stepperRows(all.anch[c]);
       });
       /* anything that steps but carries no build of its own lands
          after every build, exactly as flipPlan lays it out */
-      stepperRows(plan.tail);
+      stepperRows(all.tail);
       if(total) menu.appendChild(list);
       /* the thing you have selected, when it is not on the list yet, with
          the two ways onto it, so a box with bullets is one click from
@@ -1572,6 +1605,7 @@
       order.forEach(function(i,n){
         var a=s2.annots[i];
         a.anim={type:(a.anim&&a.anim.type)||'fade',order:n};
+        tlJoin(a);
       });
       mopLate(s2);
       revealCount=0;commit(s2);
@@ -1586,6 +1620,7 @@
       order.forEach(function(i){
         var a=s2.annots[i];
         a.anim={type:(a.anim&&a.anim.type)||'fade',order:0};
+        tlJoin(a);
       });
       revealCount=0;commit(s2);
       toast('Everything appears on one click');
@@ -1626,6 +1661,7 @@
         if(a.motion){delete a.motion;delete a.mo;gone++;}
         if(a.focus){delete a.focus;gone++;}
         if(Array.isArray(a.paths)){delete a.paths;gone++;}
+        tlJoin(a);
       });
       var left=slideStops(s);   /* the clicks still in the slide */
       if(!gone){

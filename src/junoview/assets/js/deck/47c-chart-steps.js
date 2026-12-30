@@ -17,14 +17,16 @@
      without. A series with no `ys` has the numbers, error bars and band of
      the series of its name in the chart before.
 
-     Four keys more say how a step comes: `dur`, the seconds the change
+     Five keys more say how a step comes: `dur`, the seconds the change
      takes (1); `after`, that it comes by itself, that many seconds after
      the one before (animAfterSec); `on`, that it runs straight on from the
-     one before, in the same click; and `first`, on the first of them, that
-     the chart arrives as it. A run of `on` is an animation: a curve that
-     builds up, a year that counts. With `first` the chart itself is never
-     shown: it is the numbers the steps were made from (47e-chart-code.js),
-     for its table to refresh and its code to run on again.
+     one before, in the same click; `at`, the build order it comes on, once
+     something else comes between two of them (stepSplit, 15); and `first`,
+     on the first of them, that the chart arrives as it. A run of `on` is
+     an animation: a curve that builds up, a year that counts. With `first`
+     the chart itself is never shown: it is the numbers the steps were made
+     from (47e-chart-code.js), for its table to refresh and its code to run
+     on again.
 
      Whatever draws a chart is given an ordinary one (chsAt). How one turns
      into the next is 47d-chart-morph.js; steps written as code,
@@ -196,11 +198,13 @@
   function chsLead(a){
     return a.k==='chart'&&a.anim&&a.anim.by==='series'&&!chsFirst(a)
       ?chartSeriesCount(a):0;}
+  /* the stop each of its clicks is on (flipPlan); none of what has none */
+  function chsStops(s,a,plan){
+    return (plan||flipPlan(s)).turns[(s.annots||[]).indexOf(a)]||[];}
   /* how many of its clicks have been, after `rc` of the slide's */
   function chsTaken(s,a,rc){
-    var base=stepBase(s,a);
-    return base==null?0:Math.max(0,Math.min(chsClicks(a),
-      rc-base-chsLead(a)));
+    return chsStops(s,a).filter(function(sp){
+      return sp!=null&&sp<rc;}).length;
   }
   function chsAfterClick(a,n){          /* the chart n clicks leave it at */
     var g=chsGroups(a)[n-1];
@@ -217,9 +221,9 @@
   /* the wait of a step that comes by itself, at `stop` (autoAfter) */
   function chsAfter(s,stop,plan){
     var out=0;
-    (s.annots||[]).forEach(function(a,i){
-      if(!a||a.hide||plan.base[i]==null||!chsClicks(a)) return;
-      var g=chsGroups(a)[stop-plan.base[i]-chsLead(a)];
+    (s.annots||[]).forEach(function(a){
+      if(!a||a.hide||!a.states) return;
+      var g=chsGroups(a)[chsStops(s,a,plan).indexOf(stop)];
       if(g) out=Math.max(out,animAfterSec((chsOf(a)[g[0]]||{}).after));
     });
     return out;
@@ -315,10 +319,10 @@
      being shown, as a flip book's pages are. */
   function chsBegin(s,ctx,rc,go,now,plan){
     (s.annots||[]).forEach(function(a,i){
-      if(!a||a.hide||plan.base[i]==null||!chsClicks(a)) return;
-      chsGroups(a).forEach(function(g,n){
-        var sp=plan.base[i]+chsLead(a)+n,id=chsId(a,i,n);
-        if(sp>=rc){delete ctx.on[id];return;}
+      var ts=a&&a.states&&!a.hide?chsStops(s,a,plan):[];
+      if(ts.length) chsGroups(a).forEach(function(g,n){
+        var sp=ts[n],id=chsId(a,i,n);
+        if(sp==null||sp>=rc){delete ctx.on[id];return;}
         if(!go||talkNoBuilds||sp!==rc-1||sp<ctx.rc) return;
         ctx.on[id]=now;
         cascTail=Math.max(cascTail,chsLong(a,g));
@@ -354,8 +358,8 @@
      change takes */
   function chsMark(page,s,k,plan){
     (s.annots||[]).forEach(function(a,i){
-      if(!a||a.hide||plan.base[i]==null||!chsClicks(a)) return;
-      var g=chsGroups(a)[k-1-plan.base[i]-chsLead(a)];
+      if(!a||a.hide||!a.states) return;
+      var g=chsGroups(a)[chsStops(s,a,plan).indexOf(k-1)];
       var el=g&&page.querySelector('.an-item[data-idx="'+i+'"]');
       if(!el) return;
       var ms=chsMs(a,g);
@@ -387,23 +391,21 @@
   }
   /* PowerPoint has nothing that turns one chart into another. It gets each
      as a chart of its own, the one before leaving on the click that brings
-     the next; a run's last is the one it gets. */
-  function chsPptx(a,s,look,note){
-    var plan=flipPlan(s),i=(s.annots||[]).indexOf(a),n=chsClicks(a);
-    var base=plan.base[i];
-    /* a page of a flip book has no clicks */
-    if(!n||note.frame!=null||base==null)
+     the next; a run's last is the one it gets. `clk`: the slide has its
+     clicks there. */
+  function chsPptx(a,s,look,note,clk){
+    var plan=flipPlan(s),n=chsClicks(a),ts=chsStops(s,a,plan);
+    if(!n||!clk||!ts.length)
       return [chartSpecItem(chsAt(a,chsAfterClick(a,n)),look,note)];
     note.steps=(note.steps|0)+n;
-    base+=chsLead(a);
     var out=[];
     for(var k=0;k<=n;k++){
       var it=chartSpecItem(chsAt(a,chsAfterClick(a,k)),look,note);
       if(k){
-        it.cwIn=base+k-1;
-        it.cwAfter=animAfterSec((chsOf(a)[chsGroups(a)[k-1][0]]||{}).after);
+        it.cwIn=ts[k-1];
+        it.cwAfter=autoAfter(s,ts[k-1]);
       }
-      if(k<n) it.cwOut=base+k;
+      if(k<n) it.cwOut=ts[k];
       out.push(it);
     }
     return out;
@@ -505,9 +507,9 @@
     if(chsTyped(a)>=0) chartDlgClose();
     chsOn[a.oid]=k;
     if(typeof storyAt==='number'){
-      var s=pres.slides[cur],at=null,b=stepBase(s,a);
-      for(var n=0;n<=chsClicks(a)&&b!=null;n++)
-        if(chsAfterClick(a,n)===k) at=b+chsLead(a)+n;
+      var at=null,ts=chsStops(pres.slides[cur],a);
+      for(var n=0;n<=ts.length&&ts.length;n++)
+        if(chsAfterClick(a,n)===k) at=n?ts[n-1]+1:ts[0];
       setStoryAt(at);
     } else renderSlide();
   }
@@ -555,11 +557,82 @@
     if(chsWaits(chsRedraw)) return;
     stpPaneSync();chartPaneSync(true);
   }
-  /* a change to the steps themselves, and to where the slide stands */
-  function chsEdit(a,k,fn){
+  /* ---- The click each comes on ----
+     `fn` makes other steps of an object. Each then has a click: the one it
+     had, and a new one a click of its own, after the step before it and the
+     marks, focuses and moves that step has, which come before the object is
+     something else again. While `fn` runs, a step's `at` is the click it
+     was on. */
+  function chsKeep(s,a,fn){
+    var i=((s&&s.annots)||[]).indexOf(a),had=chsClicks(a),at=[],from=-1,
+      put={},seen={},ks,was=i>=0&&chsOk()&&!a.hide&&(had||a.anim)
+        ?timelineAll(s).tl:null;
+    if(was) was=was.map(function(c,k){return c.filter(function(x){
+      if(x.i===i&&x.k==='in') from=k;
+      if(x.i===i&&x.k==='step') at[x.j]=k;
+      return !(x.i===i&&x.k==='step');});});
+    if(!was||at.length!==had){fn();return;}
+    chsGroups(a).forEach(function(g,n){g.forEach(function(q){
+      if(chsOf(a)[q]) chsOf(a)[q].at=at[n];});});
+    fn();
+    ks=chsGroups(a).map(function(g){return (chsOf(a)[g[0]]||{}).at;});
+    at=ks.filter(function(k){return k!=null;})
+      .sort(function(x,y){return x-y;});
+    /* with nothing on it but what is about this object */
+    function about(c){
+      return !!c&&c.length>0&&c.every(function(x){
+        var h=x.i===i?null:mkOf(s.annots[x.i])&&mkHosts(s,s.annots[x.i]);
+        return h?h.length===1&&h[0]===i:x.i===i&&/^(focus|path)$/.test(x.k);
+      });
+    }
+    ks.forEach(function(k,n){
+      var me={i:i,k:'step',j:n},own;
+      if(k!=null){k=at.shift();own=seen[k];}
+      else{
+        own=true;k=from;
+        if(k<0&&!n) k=at.length?at[0]-1:was.length-1;
+        else while(about(was[k+1])) k++;
+      }
+      if(own) (put[k]||(put[k]=[])).push([me]); else was[k].push(me);
+      seen[k]=true;from=k;
+    });
+    timelineWrite(s,(put[-1]||[]).concat(was.reduce(function(l,c,k){
+      return l.concat([c],put[k]||[]);},[])).filter(function(c){
+        return c.length;}));
+  }
+  /* Something that was put on the objects at `list`, on the slide's last
+     click (the claims that `mine` says), comes before they turn into the
+     step after the one that is lit: it is about what they are now. */
+  function chsBefore(s,list,mine){
+    var tl=timelineAll(s).tl,to=-1,me=[],any=false;
+    list.forEach(function(i){
+      var a=s.annots[i],k,n=-1;
+      if(!a||!a.states||!chsClicks(a)) return;
+      any=true;k=chsCur(a);
+      chsGroups(a).forEach(function(g,q){if(n<0&&g[0]>=k) n=q;});
+      tl.forEach(function(c,q){c.forEach(function(x){
+        if(n>=0&&x.i===i&&x.k==='step'&&x.j===n&&(to<0||q<to)) to=q;});});
+    });
+    if(!any) return;
+    tl=tl.map(function(c){return c.filter(function(x){
+      var is=mine(x);
+      if(is) me.push(x);
+      return !is;});});
+    if(!me.length) return;
+    if(to<0) tl.push(me); else tl.splice(to,0,me);
+    timelineWrite(s,tl.filter(function(c){return c.length;}));
+  }
+  /* a change to the steps themselves, and to where the slide stands.
+     `waits`: the steps that come another time after the click before them
+     now, which all that is on their click does (stopAfterSet) */
+  function chsEdit(a,k,fn,waits){
+    var s=pres.slides[cur];
     chsHalt();if(chsTyped(a)>=0) chartDlgClose();
     stpOff(a);
-    fn();
+    chsKeep(s,a,fn);
+    (waits||[]).forEach(function(i){
+      var st=chsOf(a)[i];
+      if(st&&st.at!=null) stopAfterSet(s,st.at,animAfterSec(st.after));});
     chsOn[a.oid]=k;
     markDirty();renderSlide();renderFilm();
     if(typeof animRibbonSync==='function') animRibbonSync();

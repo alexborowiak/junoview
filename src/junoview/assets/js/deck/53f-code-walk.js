@@ -611,12 +611,12 @@
     }).join('');
   }
   var CW_DIM=0.32;
-  function cwPptx(a,box,s,frame){
+  function cwPptx(a,box,s,clk){
     var st=cwOf(a),T=cbTheme(a.cth),oa=cwOutAt(a),f=a.walk.f?1:0;
     var bg=cbBoxBg(a,T),page=pageBgOf(s);
-    var base=frame==null?stepBase(s,a):null;
+    var base=clk?stepBase(s,a):null;
     if(base==null){
-      /* a page of a flip book's: no clicks on it, so the code at rest */
+      /* no clicks to have it on (a board): the code at rest */
       return [cbPptxItem(a,box,{rows:cwRows(a)})];
     }
     var deep=parseColor(bg)?bg:page,out=[];

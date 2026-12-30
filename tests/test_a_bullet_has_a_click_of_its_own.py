@@ -120,7 +120,7 @@ def test_the_write_back_keeps_the_block_when_it_can():
     if eng is None:
         pytest.skip("JavaScript engine unavailable")
     code = "\n".join(lift_fn(SRC, n) for n in (
-        "tlFix", "animOutPut", "timelineWrite")) + r"""
+        "tlFix", "tlRight", "animOutPut", "timelineWrite")) + r"""
 function run(clicks){
   var s={annots:[{k:'text',anim:{order:9,parts:[9,8,7]}},
                  {k:'image',anim:{order:9}}]};

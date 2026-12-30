@@ -513,8 +513,8 @@ def test_what_an_exported_page_carries_stands_alone(fn):
 
 
 def test_the_schema_knows_what_a_step_says():
-    assert set(js("STP_KEYS")) | {"dur", "after", "on", "first"} == set(
-        ITEM_STEP_KEYS)
+    comes = {"dur", "after", "on", "first", "at"}
+    assert set(js("STP_KEYS")) | comes == set(ITEM_STEP_KEYS)
 
 
 def _problems(a):

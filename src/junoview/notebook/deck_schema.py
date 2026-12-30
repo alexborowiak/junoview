@@ -608,7 +608,9 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                      "`dur` is the seconds its change takes (1, 0.03 to "
                      "30), `after` the seconds it waits when it comes by "
                      "itself (as `anim.after`), `on` 1 that it runs "
-                     "straight on in the click of the one before, and "
+                     "straight on in the click of the one before, `at` the "
+                     "click it is on (a build order, as `out` is), when "
+                     "something else comes between two of them, and "
                      "`first` 1, on the first step, that the object arrives "
                      "as it: the object itself is then only what the steps "
                      "are made from."),
@@ -1496,7 +1498,7 @@ def _check_pointing(a: dict, path: str, out: list[Problem]) -> None:
 
 
 #: how a step of `states` comes, whatever it is a step of
-STEP_COMES = frozenset(("dur", "after", "on", "first"))
+STEP_COMES = frozenset(("dur", "after", "on", "first", "at"))
 #: what a step of an equation or a shape may say (47f-item-steps.js)
 ITEM_STEP_KEYS = STEP_COMES | frozenset((
     "k", "shape", "adj", "rings", "x", "y", "w", "h", "rot", "flipH",
@@ -1540,7 +1542,7 @@ def _check_steps(a: dict, path: str, out: list[Problem]) -> None:
             _check_chart(st, at, out)
         else:
             _check_item_step(st, at, out)
-        for k in ("dur", "after"):
+        for k in ("dur", "after", "at"):
             if st.get(k) is not None and not _num(st[k]):
                 out.append(Problem(f"{at}.{k}", "error",
                                    "should be a number"))

@@ -106,6 +106,7 @@
     turn:'turned or flipped',out:'how the object leaves',
     'in':'how the object arrives',motion:'movement',focus:'focus',
     path:'motion paths',step:'what the object turns into',
+    page:'the clicks its pages turn on',
     lnk:'links to other objects',click:'click action',clone:'clone set',
     cap:'caption',note:'linked note',name:'name',alt:'alt text',
     dec:'decorative',lock:'lock',hide:'hidden',priv:'private',lbl:'label',
@@ -268,7 +269,7 @@
     });
     var tl={},seen={},sides=0,keep=pres;
     function claim(cl){
-      return cl.k==='p'||cl.k==='path'||cl.k==='focus'?cl.k+':'+cl.j
+      return /^(p|path|focus|page|step)$/.test(cl.k)?cl.k+':'+cl.j
         :cl.k;}
     [['b','bs','base'],['m','ms','mine'],['t','ts','theirs']].forEach(
       function(w){

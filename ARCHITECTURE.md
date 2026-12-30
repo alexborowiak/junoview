@@ -241,7 +241,12 @@ A click of the show is a **build order**: the entrances (`anim.order`), exits
 (`out`), paths, steps and focuses of a slide that share a number happen
 together. `timelineOf` (deck/15-annotations.js) turns a slide into its list of
 clicks and `timelineWrite` puts a changed list back, so nothing else has to
-know how each kind keeps its number.
+know how each kind keeps its number. A flip book's pages, a chart's series and
+what an object turns into are *runs*: clicks one after another straight after
+the object arrives, with no number of their own, until something else comes
+between two pages or two steps. `timelineAll` is the list with the runs of
+steps opened, for what shows the clicks and moves them (the Animation pane, the
+Story, Start), and `timelineWrite` closes the ones that are runs still.
 
 - **The ways in and out are one list**, `FX` (deck/48a-effects.js). A row says
   what an effect is called coming in and going out, which directions it has,

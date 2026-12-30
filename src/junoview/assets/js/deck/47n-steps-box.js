@@ -382,7 +382,7 @@
   function chsCome(a,w){
     var k=chsCur(a),st=chsOf(a)[k-1];
     if(!st) return;
-    chsEdit(a,k,function(){chsComeIn(a,k,w);});
+    chsEdit(a,k,function(){chsComeIn(a,k,w);},[k-1]);
   }
   function chsComeIn(a,k,w){
     var st=chsOf(a)[k-1];
@@ -405,7 +405,8 @@
       chsOf(a).forEach(function(st,i){
         if(i<f) return;
         chsComeIn(a,i+1,of.on?0:animAfterSec(of.after)||null);
-        if(of.dur==null) delete st.dur; else st.dur=of.dur;});});
+        if(of.dur==null) delete st.dur; else st.dur=of.dur;});},
+      chsOf(a).map(function(_,i){return i;}));
     toast('Every step starts and goes like step '+chsNo(a,k));
   }
   /* ---- In the Animation panel ----

@@ -21,7 +21,7 @@ def test_a_synced_book_has_no_stops_of_its_own(out):
     # the walk index is the piece index: figure 1 stays up until the first
     # piece arrives (driven: without the +1 the book was a page ahead)
     assert "      if(b0!=null) base[p.i]=stop[b0]+1;" in out
-    assert "synced:synced,\n      syncStops:syncStops};" in out
+    assert "synced:synced,syncStops:syncStops,turns:turns};" in out
     # bullets with clicks of their own are not a run of stops, so the book
     # counts the ones that have arrived
     assert "      if(ta&&piecePartsOf(ta)) syncStops[p.i]=pieceSteps(steps,ta)" in out

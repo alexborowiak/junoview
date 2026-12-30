@@ -87,9 +87,9 @@
     var p=c&&anchorPos(c,c.w,c.h);
     return c?{off:false,r:+c.rot||0,b:[p.x,p.y,c.w,c.h]}:{off:true};
   }
-  function mkSame(p,q){          /* PURE */
+  function mkSame(p,q,by){       /* PURE */
     return p.off||q.off?p.off===q.off:p.r===q.r&&p.b.every(function(v,j){
-      return Math.abs(v-q.b[j])<0.01;});
+      return Math.abs(v-q.b[j])<(by||0.01);});
   }
   function mkEl(layer,s,a){
     return layer.querySelector('.an-draw[data-idx="'
@@ -202,6 +202,50 @@
       layer=page.querySelector('.annot-layer');
     if(was&&layer) mkMoves(layer,s,i,mkSpots(was,s),g).forEach(function(q){
       q[1].setAttribute('data-jv-h',JSON.stringify([q[2],q[3],i]));});
+  }
+  /* ---- In a .pptx ----
+     A mark is put where the words it is on are, on a slide nobody has looked
+     at since they changed too. What it is on is an object for each of its
+     steps there (stpPptx, 47f), and the mark is one for each place that gives
+     it. [[the mark there, what is said of it]], or null when there is no
+     telling: a picture has its size only once it is loaded. The first comes
+     as the mark does, and the last goes as it does. Without `clk` there are
+     no clicks, and it is where they would leave it. */
+  function mkPptx(s,a,plan,clk){
+    var hs=mkHosts(s,a).map(function(i){return s.annots[i];}),
+      st=a.anim?slideBuildSteps(s).map[a.anim.order||0]:null,
+      from=st==null?-1:plan.stop[st]==null?st:plan.stop[st],
+      to=animOutStop(s,a),at=[-1],out=[],pg=pageOf(s),h=540,tell=hs.length>0;
+    hs.forEach(function(o){
+      if(!/^(text|rect|chart|table|code|draw|arrow)$/.test(o.k)) tell=false;
+      if(stpHas(o)) chsStops(s,o,plan).forEach(function(v){
+        if(v!=null&&at.indexOf(v)<0) at.push(v);});});
+    if(!tell) return null;
+    at.sort(function(x,y){return x-y;});
+    if(!clk){at=at.slice(-1);from=-1;to=null;}
+    if(to==null) to=Infinity;
+    stpAway(s,Math.round(h*pg.aw/pg.ah)||960,h,function(layer){
+      at.forEach(function(v,n){
+        var end=n+1<at.length?at[n+1]:Infinity,p=out[out.length-1],c;
+        if(!tell||end<=from||v>=to) return;
+        c=mkAt(layer,s,a,function(o){
+          return chsAfterClick(o,chsStops(s,o,plan).filter(function(x){
+            return x!=null&&x<=v;}).length);});
+        if(c===undefined) tell=false;
+        else if(c&&p&&p.to===v&&mkSame(mkSpotOf(p.c),mkSpotOf(c),0.15))
+          p.to=end;
+        else if(c) out.push({c:c,at:v,to:end});
+      });
+    });
+    if(!tell) return null;
+    return out.map(function(p,n){
+      var on={own:a.name};
+      if(out.length>1) on.name=(a.name||mkDef(a.mk.f)[2])+', place '+(n+1)
+        +' of '+out.length;
+      if(p.at>from){on.cwIn=p.at;on.cwAfter=autoAfter(s,p.at);}
+      if(p.to<to) on.cwOut=p.to;
+      return [p.c,on];
+    });
   }
   /* ...and one shown on the scrolling page (chsFrame) */
   function mkFrame(root){

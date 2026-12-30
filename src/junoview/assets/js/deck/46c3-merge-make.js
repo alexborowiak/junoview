@@ -51,13 +51,16 @@
       else o[p]=(t[p]&&typeof t[p]==='object')?deep(t[p]):t[p];
     });
   }
+  /* every way there is of being on a click */
+  function mgAllBuilds(){
+    return {'in':1,out:1,focus:1,path:1,page:1,step:1};}
   function mgTakeRow(e,w,how){
     var o=e.o,t=e.r.t;
     e.got++;
     if(w.g==='all'){
       var keep=o.oid;
       e.o=deep(t);if(keep) e.o.oid=keep;
-      e.src='t';e.grpT=1;e.ties='t';e.anim={'in':1,out:1,focus:1,path:1};
+      e.src='t';e.grpT=1;e.ties='t';e.anim=mgAllBuilds();
       return;
     }
     if(w.cells){
@@ -71,6 +74,7 @@
     mgTakeKeys(o,t,w.keys);
     if(w.keys.indexOf('c1')>=0||w.keys.indexOf('c2')>=0) e.ties='t';
     if(w.keys.indexOf('grp')>=0) e.grpT=1;
+    if(w.keys.indexOf('states')>=0) (e.anim=e.anim||{}).step=1;
     if(w.g==='anim') w.units.forEach(function(u){
       (e.anim=e.anim||{})[u.u]=1;});
     if(w.g==='links') e.links='t';
@@ -250,9 +254,10 @@
     function kindOf(cl){return cl.k==='p'?'in':cl.k;}
     var take=list.map(function(e){
       return e.anim||(e.src==='t'&&!(e.r&&e.r.mi>=0)
-        ?{'in':1,out:1,focus:1,path:1}:null);});
+        ?mgAllBuilds():null);});
     if(!list.some(function(e,i){
-      return take[i]&&(e.o.anim||e.o.focus||e.o.out!=null||e.o.paths);}))
+      return take[i]&&(e.o.anim||e.o.focus||e.o.out!=null||e.o.paths
+        ||e.o.pgAt||e.o.states);}))
       return;
     /* this slide's clicks without what is being put in */
     var mine,theirs,keep=pres;

@@ -31,7 +31,11 @@ function deep(x){return JSON.parse(JSON.stringify(x));}
 function tokOwn(){return '';}
 function tokVal(v){return v;}
 function tokens(){return {c:{}};}
-function flipPlan(s){return {base:s.base};}
+/* a slide on which each thing's own clicks begin at `base` */
+function flipPlan(s){return {base:s.base,turns:(s.annots||[]).map(
+  function(a,i){return a&&a.states&&s.base&&s.base[i]!=null
+    ?chsGroups(a).map(function(_,k){return s.base[i]+chsLead(a)+k;})
+    :null;})};}
 function stepBase(s,a){return s.base[s.annots.indexOf(a)];}
 """ + lift_fn(JS, "animAfterSec") + lift_fn(JS, "animAfterSay") + "\n"
 # what makes a thing a shape or an equation, the shapes there are and what

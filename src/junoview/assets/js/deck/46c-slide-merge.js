@@ -203,7 +203,7 @@
     bend:'place',w:'size',h:'size',fh:'size',rot:'turn',flipH:'turn',
     flipV:'turn'};
   var MG_ANIM={anim:'in',out:'out',outfx:'out',after:'in',motion:'motion',
-    mo:'motion',focus:'focus',paths:'path',tie:'in'};
+    mo:'motion',focus:'focus',paths:'path',tie:'in',pgAt:'page'};
   var MG_LINK={lnk:'lnk',link:'click',cmp:'clone',ci:'clone',cinst:'clone',
     cap:'cap',capOf:'cap',note:'note'};
   var MG_SET={name:1,alt:1,dec:1,lock:1,lkLock:1,hide:1,priv:1,lbl:1,lockar:1,
@@ -269,6 +269,12 @@
         if(f&&typeof f==='object') f.at=at('focus:'+j);});}
     if(Array.isArray(a.paths)) o.paths=a.paths.map(function(p,j){
       var q=deep(p);q.at=at('path:'+j);return q;});
+    if(Array.isArray(a.pgAt)) o.pgAt=a.pgAt.map(function(_,j){
+      return at('page:'+j);});
+    if(stepOrders(a).some(function(v){return v!=null;})){
+      o.states=deep(a.states);
+      chsGroups(a).forEach(function(g,j){o.states[g[0]].at=at('step:'+j);});
+    }
     return o;
   }
   /* the same, its ties and its clicks read as above */

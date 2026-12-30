@@ -2544,12 +2544,12 @@
     if(viewFolded) closeViewMenu();
     ribbonLostMenus(bar).forEach(overlayHide);
   }
-  /* the open menus hung from a button of the bar that no longer shows: a
-     table's Fill menu, once the table is deleted */
+  /* the open menus hung from a button of the bar that was showing and no
+     longer is: a table's Fill menu, once the table is deleted */
   function ribbonLostMenus(bar){
     if(typeof overlayStack==='undefined') return [];
     return overlayStack.filter(function(o){
-      return o.btn&&bar.contains(o.btn)&&!o.btn.getClientRects().length;
+      return o.seen&&bar.contains(o.btn)&&!o.btn.getClientRects().length;
     }).map(function(o){return o.menu;});
   }
   /* ---- A fold pop-up being worked in ----

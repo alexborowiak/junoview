@@ -42,11 +42,14 @@ def test_a_page_and_a_bullet_move_through_time(out):
     assert "    function pieceMove(" not in out
     # Earlier / Later step one thing one place along the list of clicks
     assert "      function moveActs(c,x){" in out
-    assert ("            rewrite(alone?tlMoveClick(tl,c,c-1,'before')\n"
-            "              :tlMove(tl,c,x,c,'before'));},alone&&c<=0],") in out
+    # (with what it turns into straight after, when it arrives: tlMoveRun)
+    assert ("        var up=alone&&c<=0?tl"
+            ":tlMoveRun(tl,c,x,alone?c-1:c,'before'),") in out
     # ...and one button says whether it shares the click above
-    assert ("          function(){rewrite(tlMove(tl,c,x,c-1,'with'));},"
-            "c<=0];") in out
+    assert "          function(){rewrite(tlMove(tl,c,x,c-1,'with'));}," in out
+    # one that would leave the list as it is cannot be pressed
+    assert "      function same(l,was){" in out
+    assert "          c<=0||same(tlMove(tl,c,x,c-1,'with'))];" in out
 
 
 def test_every_row_drags_before_after_or_onto_another(out):
@@ -56,7 +59,7 @@ def test_every_row_drags_before_after_or_onto_another(out):
     # the top of a row is before it, the bottom after, the middle onto
     # its click -- the same click, which is how a photo joins its bullet
     assert "        return f<.3?'before':(f>.7?'after':'with');" in out
-    assert "        rewrite(tlMove(tl,d.c,d.x,t.c,how));" in out
+    assert "          rewrite(tlMoveRun(tl,d.c,d.x,t.c,how));" in out
     # a page of a run goes before or after a click, never onto one and
     # never within its own run
     assert ("        if(target.split!=null&&(drag.split===target.split)) "

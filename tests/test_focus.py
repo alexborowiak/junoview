@@ -160,7 +160,7 @@ def test_a_slide_drawn_whole_has_nothing_pointed_out():
 def test_each_has_a_place_of_its_own_in_the_order():
     """several of one object are several rows, and moving one leaves the
     others alone"""
-    names = ("slideBuildSteps", "timelineOf", "tlFix", "tlMove",
+    names = ("slideBuildSteps", "timelineOf", "tlFix", "tlRight", "tlMove",
              "timelineWrite", "tlMarks", "pieceClaims", "pieceClaimsN",
              "animOut", "animOutPut", "animFocuses", "emptySlot")
     pre = (lift_var(DECK, "FOCUS_FX")

@@ -267,27 +267,33 @@
      PowerPoint has nothing that turns one object into another. It gets each
      step as an object of its own, the one before leaving on the click that
      brings the next; a run's last is the one it gets (as chsPptx has it for
-     a chart). The slide's objects: [object, null], and [the object at a
-     step, what is said of it] for one that has any. */
-  function stpPptx(s,note){
+     a chart), and a mark on it goes the same way (mkPptx, 48q3). The slide's
+     objects: [object, null], and [the object at a step, what is said of it]
+     for one that has any. `clk`: the slide has its clicks there; a board has
+     none. */
+  function stpPptx(s,note,clk){
     var plan=flipPlan(s),out=[];
     (s.annots||[]).forEach(function(a,i){
+      var marks=a&&!a.hide&&!note.dry&&mkOf(a)?mkPptx(s,a,plan,clk):null;
+      if(marks){
+        marks.forEach(function(q){q[1].i=i;out.push(q);});
+        return;
+      }
       if(!a||a.k==='chart'||!chsOf(a).length){out.push([a,null]);return;}
-      var n=chsClicks(a),base=note.frame==null?plan.base[i]:null;
-      /* a page of a flip book has no clicks, and nor has a board */
+      var n=chsClicks(a),ts=clk?chsStops(s,a,plan):[];
       function put(k,o){
         var v=stpAt(a,k);
         delete v.blend;o.i=i;o.k=k;out.push([v,o]);}
       /* a picture of what is under it cannot be of each: not blended */
       if(blendOf(a)) note.blend=(note.blend|0)+1;
-      if(!n||base==null){put(chsAfterClick(a,n),{});return;}
+      if(!n||!ts.length){put(chsAfterClick(a,n),{});return;}
       note.turns=(note.turns|0)+n;
       var is=a.name||chsNoun(a).replace(/^./,function(c){
         return c.toUpperCase();});
       for(var k=0;k<=n;k++) put(chsAfterClick(a,k),{own:a.name,
         name:is+', step '+(k+1)+' of '+(n+1),
-        cwIn:k?base+k-1:null,cwOut:k<n?base+k:null,
-        cwAfter:k?animAfterSec((chsOf(a)[chsGroups(a)[k-1][0]]||{}).after):0});
+        cwIn:k?ts[k-1]:null,cwOut:k<n?ts[k]:null,
+        cwAfter:k?autoAfter(s,ts[k-1]):0});
     });
     return out;
   }
@@ -355,18 +361,23 @@
      are drawn in this one, on a slide of the same size out of sight */
   function stpDrawFor(el,a,s,k){
     var by=el.parentNode;
-    if(el.ownerDocument===document) return stpDraw(a,s,k,by);
+    return el.ownerDocument===document?stpDraw(a,s,k,by)
+      :stpAway(s,by.offsetWidth,by.offsetHeight,function(layer){
+        return stpDraw(a,s,k,layer);});
+  }
+  /* `fn` with the layer of an empty page like the slide's, that size and out
+     of sight */
+  function stpAway(s,w,h,fn){
     var host=document.createElement('div'),
       page=host.appendChild(document.createElement('div')),
       layer=page.appendChild(document.createElement('div'));
     host.className='jvp-slidehost';
     host.style.cssText='position:fixed;left:-99999px;top:0';
     page.className='slide slide-blank';
-    page.style.cssText='position:relative;width:'+by.offsetWidth+'px;height:'
-      +by.offsetHeight+'px';
+    page.style.cssText='position:relative;width:'+w+'px;height:'+h+'px';
     layer.className='annot-layer';
     document.body.appendChild(host);
-    try{slideContext(page,s);return stpDraw(a,s,k,layer);}
+    try{slideContext(page,s);return fn(layer);}
     finally{host.remove();}
   }
   /* A frame of an exported page (chsMark): the drawings the object goes

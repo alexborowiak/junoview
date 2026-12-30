@@ -408,15 +408,17 @@
   /* ---- when a mark is there ----
      It arrives on a click of its own, and is not there before what it is on
      is, nor after. */
-  /* {a mark's place, or an object's and which of its focuses: [[the place
-     of what it is on, which piece of it]]}, for tlMarks */
+  /* {a mark's place, or an object's and which of its focuses, or that it is
+     what turns: [[the place of what it is on, which piece of it]]}, for
+     tlMarks */
   function mkTies(s){
     var out={};
     ((s&&s.annots)||[]).forEach(function(a,i){
       var h=mkOf(a)?mkHosts(s,a):[];
       if(h.length) out[i]=h.map(function(j){return [j,a.mk.k|0];});
       if(a&&a.focus) animFocuses(a).forEach(function(q){
-        out[i+'/'+q.j]=[[i,q.f.k|0]];});});
+        out[i+'/'+q.j]=[[i,q.f.k|0]];});
+      if(a&&(a.states||a.k==='flip')) out[i+'/turn']=[[i,0]];});
     return out;
   }
   /* before an undo step: every mark and focus of the slide on a click it

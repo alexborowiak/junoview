@@ -92,6 +92,34 @@ def test_a_pop_up_is_in_use_while_a_menu_of_its_own_is_open():
     assert got == [used for _, _, used in cases]
 
 
+@pytest.mark.skipif(js_engine() is None, reason="no JS engine")
+def test_a_fit_closes_a_menu_whose_button_has_gone():
+    # The buttons are {bar, shows}. `then`: shows as its menu opened. All
+    # shapes opens its window from a button that is never on show, and the
+    # window stays.
+    lost = """function lost(list){
+      var bar={contains:function(b){return b.bar;}};
+      var overlayStack=[],i=0;
+      function overlayCloseOne(){} function overlaySync(){}
+      function getComputedStyle(){return {position:'fixed'};}
+      """ + lift_fn(assets.load("js/deck/45-images.js"), "overlayShow") + """
+      """ + lift_fn(_src(), "ribbonLostMenus") + """
+      list.forEach(function(x){
+        var now=x.then,menu={n:i++,contains:function(){return true;}};
+        var btn=x.btn===0?null:{bar:x.bar,getClientRects:function(){
+          return now?[{}]:[];}};
+        overlayShow(btn,menu);now=x.now;});
+      return ribbonLostMenus(bar).map(function(m){return m.n;});}"""
+    got = run_fn(lost, "lost", [[[
+        {"bar": True, "then": True, "now": True},      # still on the row
+        {"bar": True, "then": True, "now": False},     # its table deleted
+        {"bar": True, "then": False, "now": False},    # All shapes
+        {"bar": False, "then": True, "now": False},    # not the ribbon's
+        {"btn": 0},                                    # a menu at the pointer
+    ]]])
+    assert got == [[1]]
+
+
 def test_a_choice_inside_a_dropdown_is_not_a_door_s_readout():
     calc = lift_fn(_src(), "rbnReadoutCalc")
     assert "if(row&&ribbonInMenu(c,row)) return false;" in calc

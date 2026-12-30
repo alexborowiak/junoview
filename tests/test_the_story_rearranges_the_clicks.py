@@ -42,12 +42,15 @@ def test_escape_at_a_stop_goes_back_before_it_leaves_the_editor(out):
 
 
 def test_a_card_drags_to_another_place_or_onto_another(out):
-    assert "    var plan0=flipPlan(s),steps0=slideBuildSteps(s),stopB={};" in out
+    # (what an object turns into is a click of the list, and drags too)
+    assert ("    timelineAll(s).stop.forEach(function(sp,b){"
+            "stopB[sp==null?b:sp]=b;});") in out
     assert "        var b=(k>0)?stopB[k-1]:null;" in out
     assert "        if(b==null) return;" in out
     assert "        c.draggable=true;" in out
     assert "      return f<.3?'before':(f>.7?'after':'with');" in out
-    assert "    timelineWrite(s,tlMoveClick(timelineOf(s),from,to,how));" in out
+    assert ("    timelineWrite(s,tlMoveRun(timelineAll(s).tl,"
+            "from,null,to,how));") in out
 
 
 def test_the_head_is_a_column_that_nothing_covers():

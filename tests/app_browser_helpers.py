@@ -11,7 +11,9 @@ import contextlib
 import io
 import json
 import os
+import re
 import threading
+import xml.etree.ElementTree as ET
 import zipfile
 from http.server import ThreadingHTTPServer
 
@@ -123,6 +125,29 @@ def slide_xml(z):
                 and x.endswith(".xml")),
                key=lambda x: int("".join(c for c in x if c.isdigit())))
     return [z.read(x).decode("utf-8") for x in n]
+
+
+def pptx_clicks(z, part="ppt/slides/slide1.xml"):
+    """Each click of a slide's timing: what comes (entr) and goes (exit)."""
+    P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
+    root = ET.fromstring(z.read(part))
+    names = {e.get("id"): e.get("name") for e in root.iter(P + "cNvPr")}
+    seq = root.find(f".//{P}seq/{P}cTn/{P}childTnLst")
+    return [[(c.get("presetClass"), names[c.find(f".//{P}spTgt").get("spid")])
+             for c in click.iter(P + "cTn") if c.get("presetClass")]
+            for click in (() if seq is None else seq)]
+
+
+def pptx_boxes(z, part="ppt/slides/slide1.xml"):
+    """{what is on a slide: [left, top, width, height] in per cent of it}"""
+    w, h = map(int, re.search(r'sldSz cx="(\d+)" cy="(\d+)"', z.read(
+        "ppt/presentation.xml").decode("utf-8")).groups())
+    return {n: [round(int(v) / of * 100, 1)
+                for v, of in zip(at, (w, h, w, h), strict=True)]
+            for n, *at in re.findall(
+                r'<p:cNvPr id="\d+" name="([^"]*)"(?:(?!<p:cNvPr).)*?'
+                r'<a:off x="(-?\d+)" y="(-?\d+)"/><a:ext cx="(\d+)" '
+                r'cy="(\d+)"/>', z.read(part).decode("utf-8"), re.S)}
 
 
 def printed(pg, lay="slides", rng="all", steps=False, comments=False):

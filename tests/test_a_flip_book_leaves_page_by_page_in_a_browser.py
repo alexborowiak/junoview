@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import re
 
+from app_browser_helpers import pptx_boxes, pptx_clicks
 from test_captions_style_and_match_in_a_browser import browser  # noqa: F401
 from test_export_a_range_of_slides_in_a_browser import some_pptx
 from test_linked_pictures_and_the_link_pop_up_in_a_browser import (  # noqa: F401
@@ -45,6 +46,48 @@ DECK = [
     {"layout": "blank", "sid": "s2", "annots": [
         SMALL, _book("f2", stretch=1)]},
 ]
+
+
+def test_what_an_object_turns_into_is_on_the_page_it_does_it_on(open_deck):
+    """a chart, words with a mark on them and code, their steps between the
+    book's pages: each page has them as they are when it comes, and what they
+    turn into while it is up, on its clicks"""
+    chart = {"k": "chart", "oid": "c", "x": 5, "y": 55, "w": 30, "h": 30,
+             "ct": "bar", "cats": ["a", "b"], "series": [
+                 {"name": "N", "ys": [1, 2]}],
+             "states": [{"ct": "line", "at": 1}, {"ct": "pie", "at": 3}]}
+    words = _text("Profit went up", 10, oid="w", size=5, states=[
+        {"text": "Up went the Profit", "at": 3}])
+    mark = {"k": "draw", "oid": "m", "x": 5, "y": 10, "w": 10, "h": 5,
+            "pts": [[0, 0], [1, 1]], "anim": _fade(0),
+            "mk": {"f": "circle", "on": "w", "t": [0, 6], "w": "Profit"}}
+    code = {"k": "code", "oid": "k", "x": 60, "y": 70, "w": 30,
+            "lang": "python", "text": "a = 1\nb = 2", "name": "Sum",
+            "walk": {"s": [{"l": "1"}, {"l": "2"}]}}
+    pg = open_deck([{"layout": "blank", "sid": "s0", "annots": [
+        SMALL, _book("f0", pgAt=[2, 4]), chart, words, mark, code]}])
+    z = some_pptx(pg, "1")
+    pages = [f"ppt/slides/slide{n}.xml" for n in (1, 2, 3)]
+    # (all but the page itself, the small picture and the book's)
+    on = [[k for k in pptx_boxes(z, p)
+           if k not in ("Slide", "a", "b", "c") and "Picture" not in k]
+          for p in pages]
+    step = "Text box, step {} of 2".format
+    place = "Circle, place {} of 2".format
+    lit = "Sum, step {} of 2".format
+    assert on == [
+        ["Chart 4", "Chart 5", step(1), place(1), "Sum"],
+        ["Chart 4", "Chart 5", step(1), step(2), place(1), place(2), "Sum"],
+        ["Chart 4", step(2), place(2), lit(2), lit(1), "Sum"]], on
+    turned = [("exit", "Chart 4"), ("entr", "Chart 5")]
+    assert pptx_clicks(z, pages[0]) == [[("entr", place(1))], turned]
+    assert pptx_clicks(z, pages[1]) == [turned + [
+        ("exit", step(1)), ("entr", step(2)),
+        ("exit", place(1)), ("entr", place(2))]]
+    # (the code's own come after everything else)
+    assert pptx_clicks(z, pages[2]) == [
+        [("entr", lit(1)), ("exit", "Sum")],
+        [("entr", lit(2)), ("exit", lit(1))]]
 
 
 def test_a_book_resized_freely_keeps_its_shape(open_deck):

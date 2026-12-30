@@ -21,11 +21,11 @@ import base64
 import io
 import re
 import struct
-import xml.etree.ElementTree as ET
 import zipfile
 
 import pytest
 
+from app_browser_helpers import pptx_clicks
 from test_captions_style_and_match_in_a_browser import browser  # noqa: F401
 from test_linked_pictures_and_the_link_pop_up_in_a_browser import (  # noqa: F401
     SQUARE,
@@ -36,8 +36,6 @@ from test_presenter_clicks_and_tools_in_a_browser import (
     start_show,
     text,
 )
-
-P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
 
 
 def _t(words, y, **more):
@@ -213,16 +211,6 @@ def test_a_pptx_holds_a_linked_picture_or_says_it_could_not(open_deck):
                          "'1 linked picture left out')", timeout=5000)
 
 
-def _clicks(z, part):
-    """Each click of a slide's timing: what comes (entr) and goes (exit)."""
-    root = ET.fromstring(z.read(part))
-    names = {e.get("id"): e.get("name") for e in root.iter(P + "cNvPr")}
-    seq = root.find(f".//{P}seq/{P}cTn/{P}childTnLst")
-    return [[(c.get("presetClass"), names[c.find(f".//{P}spTgt").get("spid")])
-             for c in click.iter(P + "cTn") if c.get("presetClass")]
-            for click in seq]
-
-
 def test_what_is_tied_to_a_series_is_so_in_powerpoint(open_deck):
     chart = {"k": "chart", "x": 5, "y": 5, "w": 60, "h": 50, "ct": "bar",
              "oid": "ch1", "name": "Rain", "cats": ["Jan", "Feb"],
@@ -238,7 +226,7 @@ def test_what_is_tied_to_a_series_is_so_in_powerpoint(open_deck):
            out=3)]
     pg = open_deck(deck)
     z, _ = _pptx(pg)
-    got = [c for c in _clicks(z, "ppt/slides/slide2.xml") if c]
+    got = [c for c in pptx_clicks(z, "ppt/slides/slide2.xml") if c]
     # the clicks the show has: North and what waits for it; South, when what
     # was North's alone goes; then the slide's other build, in and out
     north = next(i for i, c in enumerate(got) if ("entr", "from") in c)

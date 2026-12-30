@@ -1295,8 +1295,9 @@
     if(!a) return 0;
     if(a.k==='flip') return Math.max(0,flipFrames(a).length-1);
     /* what it turns into: a chart, after its series (47c), an equation or
-       a shape (47f) */
-    if(a.states&&chsOf(a).length) return chsLead(a)+chsClicks(a);
+       a shape (47f), unless that is in the list of clicks (stepSplit) */
+    if(a.states&&chsOf(a).length)
+      return chsLead(a)+(stepSplit(a)?0:chsClicks(a));
     /* A cut text box is not counted here. `slideBuildSteps` already
        expands it (`sub[o]` gives the build as many steps as the box has
        pieces), so counting it again would make a three-bullet box worth
@@ -1397,15 +1398,43 @@
      turns. A turn the list does not reach (a page added later) takes a
      click of its own after the last one it names, as a piece does
      (pieceClaimsN). The turns are all "the next page", so the page on
-     screen is how many of them have passed (flipPlan's syncStops). */
+     screen is how many of them have passed (flipPlan's syncStops). A show
+     that skips the animations has no such list, and there they are a run
+     again. */
   function flipSplit(a){
-    return !!a&&a.k==='flip'&&Array.isArray(a.pgAt)&&a.pgAt.length>0;
+    return !!a&&a.k==='flip'&&Array.isArray(a.pgAt)&&a.pgAt.length>0
+      &&!(talkNoBuilds&&mode==='view');
   }
   function flipTurnClaims(s,a){
     if(!flipSplit(a)||a.hide) return [];
     var n=Math.max(0,flipWalk(s,a).length-1);
     if(!n) return [];
     return pieceClaimsN({order:a.pgAt[0],parts:a.pgAt},n);
+  }
+  /* What a chart, an equation, a shape or a text box turns into (47c) is a
+     run of stops as well, straight after the object arrives. Once something
+     else comes between two of its clicks, each is a claim in the list, on
+     the order the first of its steps names (`at`). They stay in the order
+     of the steps. One that names none has a click of its own straight after
+     the one before it, or before the rest where it is the first. */
+  var stepAsRun=null;            /* one that is tried as a run (stepRuns) */
+  function stepOrders(a){
+    return chsClicks(a)?chsGroups(a).map(function(g){
+      var v=(chsOf(a)[g[0]]||{}).at;
+      return typeof v==='number'&&isFinite(v)&&v>=0?v:null;}):[];
+  }
+  function stepSplit(a){
+    return !!a&&!!a.states&&a!==stepAsRun&&!(talkNoBuilds&&mode==='view')
+      &&stepOrders(a).some(function(v){return v!=null;});
+  }
+  function stepClaims(a){
+    if(!a||a.hide||!stepSplit(a)) return [];
+    var at=stepOrders(a),n=0,sub=-1,named=at.filter(function(v){
+      return v!=null;}).sort(function(x,y){return x-y;}),o=named[0];
+    return at.map(function(v){
+      if(v!=null) v=named[n++];
+      if(v==null||v===o) sub++; else{o=v;sub=0;}
+      return {o:o,sub:sub};});
   }
   function steppersOn(s){
     var out=[];
@@ -1436,13 +1465,16 @@
      its steps is what you then talk over. A flip book that has a build has
      said where in the talk it belongs, so its frames follow it there: the
      figure appears on step 2, walks through its frames, and the conclusion
-     arrives on step 3. A flip book with no build keeps the order above.
+     arrives on step 3. A flip book with no build keeps the order above,
+     unless it leaves: then its frames come before the click it leaves on.
 
      Returns {count, stop, base}: `count` is every stop on the slide,
      `stop[b]` is the stop the build step b occupies, and `base[i]` is how
      many stops precede the first advance of the flip book at annot i, so
      its frame is revealCount-base[i], clamped. There is still one cursor,
-     and the frame is derived from it rather than stored. */
+     and the frame is derived from it rather than stored. `turns[i]` is
+     the stop of each click on which the object at annot i turns into
+     something else, whether they are a run or not. */
   function flipPlan(s){
     var steps=slideBuildSteps(s),anch={},tail=[],synced={};
     /* A flip book that turns with the bullets. A text box built in pieces
@@ -1456,10 +1488,14 @@
       if(a&&a.anim&&a.anim.sync&&!a.hide&&textBy(a)&&flipById(s,a.anim.sync)){
         synced[a.anim.sync]=a.anim.order||0;syncText[a.anim.sync]=a;}
     });
+    var pre={};
     steppersOn(s).forEach(function(p){
       if(p.a.k==='flip'&&p.a.fid&&synced[p.a.fid]!=null) return;
       var b=(p.a&&p.a.anim)?steps.map[p.a.anim.order||0]:null;
-      if(b==null) tail.push(p);
+      var o=p.a.out!=null||p.a.outfx?animOut(p.a):null;
+      if(o!=null) o=steps.map[o];
+      if(b==null&&o!=null) (pre[o]||(pre[o]=[])).push(p);
+      else if(b==null) tail.push(p);
       else (anch[b]||(anch[b]=[])).push(p);
     });
     var n=0,stop=[],base={},syncStops={};
@@ -1468,6 +1504,7 @@
       n+=stopsFor(s,p.a);
     }
     for(var b=0;b<steps.count;b++){
+      (pre[b]||[]).forEach(frames);
       stop[b]=n;n++;
       (anch[b]||[]).forEach(frames);
     }
@@ -1495,11 +1532,20 @@
       syncStops[p.i]=[-1].concat(flipTurnClaims(s,p.a).map(function(c){
         var b=steps.map[c.o];return b==null?null:stop[b+c.sub];}));
     });
-    /* `anch` and `tail` are handed back so the animations pane can show
-       the same sequence playback walks, instead of re-deriving a weaker
-       one from slideBuildSteps. */
-    return {count:n,stop:stop,base:base,anch:anch,tail:tail,synced:synced,
-      syncStops:syncStops};
+    var turns={};
+    ((s&&s.annots)||[]).forEach(function(a,i){
+      if(!a||!a.states||a.hide) return;
+      var cs=stepClaims(a);
+      if(cs.length) turns[i]=cs.map(function(c){
+        var b=steps.map[c.o];return b==null?null:stop[b+c.sub];});
+      else if(base[i]!=null) turns[i]=chsOf(a).slice(0,chsClicks(a))
+        .map(function(_,k){return base[i]+chsLead(a)+k;});
+    });
+    /* `anch`, `pre` and `tail` are handed back so the animations pane can
+       show the same sequence playback walks, instead of re-deriving a
+       weaker one from slideBuildSteps. */
+    return {count:n,stop:stop,base:base,anch:anch,pre:pre,tail:tail,
+      synced:synced,syncStops:syncStops,turns:turns};
   }
   /* ---- A stop that runs itself ----
      `a.anim.after` is a number of seconds, in steps of a tenth: this build
@@ -1549,6 +1595,7 @@
       if(typeof animPaths==='function') animPaths(a).forEach(function(o){
         if(steps.map[o.p.at]===b) see(o.p.after);});
     });
+    if(typeof chsAfter==='function') see(chsAfter(s,stop,plan));
     return out;
   }
   /* The stop of the n-th click after the stop `c`. What comes by itself
@@ -2008,8 +2055,10 @@
       if(show&&emptySlot(a)) return;
       var o=animOut(a);
       if(o!=null&&!(o in seen)) seen[o]=1;
-      /* a split flip book's page turns, as pieces claim theirs */
-      flipTurnClaims(s,a).forEach(function(c){
+      /* a split flip book's page turns, as pieces claim theirs, and what
+         an object turns into once that is split */
+      flipTurnClaims(s,a).concat(a.states?stepClaims(a):[])
+        .forEach(function(c){
         var need=c.sub+1;
         if(!(c.o in seen)||need>seen[c.o]) seen[c.o]=need;});
       /* and a focus, which is a click of its own in the same way */
@@ -2054,7 +2103,8 @@
          at the end" would hand out the same number twice and the second
          object would leave on the first one's click */
       var o=animOut(a); if(o!=null&&o>mx) mx=o;
-      flipTurnClaims(s,a).forEach(function(c){if(c.o>mx) mx=c.o;});
+      flipTurnClaims(s,a).concat(a.states?stepClaims(a):[])
+        .forEach(function(c){if(c.o>mx) mx=c.o;});
       animFocuses(a).forEach(function(q){if(q.f.at>mx) mx=q.f.at;});
       if(typeof animPaths==='function') animPaths(a).forEach(function(q){
         if(q.p.at>mx) mx=q.p.at;});});
@@ -2075,6 +2125,8 @@
       [].concat(a.focus||[]).forEach(function(f){
         if(f&&typeof f==='object') f.at=to(f.at);});
       if(Array.isArray(a.pgAt)) a.pgAt=a.pgAt.map(to);
+      if(Array.isArray(a.states)) a.states.forEach(function(st){
+        if(st&&st.at!=null) st.at=to(st.at);});
       if(Array.isArray(a.paths)) a.paths.forEach(function(p){
         if(p) p.at=to(p.at);});
     });
@@ -2158,9 +2210,11 @@
      build step b: {i, k:'in'} an entrance, {i, k:'p', j} piece j of a box,
      {i, k:'out'} an exit, {i, k:'focus', j} its j-th focus, {i, k:'path',
      j} its j-th motion path, {i, k:'page', j} a split flip book's (j+1)-th
-     page turn. The pane, the Story and Start all rearrange this
-     list and hand it to timelineWrite, so there is one way to move a click
-     and it keeps parts, exits and focuses in step. */
+     page turn, {i, k:'step', j} the (j+1)-th click on which an object that
+     is split turns into something else. The pane, the Story and Start all
+     rearrange this list (timelineAll, for what an object turns into) and
+     hand it to timelineWrite, so there is one way to move a click and it
+     keeps parts, exits and focuses in step. */
   function timelineOf(s){
     var steps=slideBuildSteps(s),clicks=[],k;
     for(k=0;k<steps.count;k++) clicks.push([]);
@@ -2183,8 +2237,52 @@
       flipTurnClaims(s,a).forEach(function(c,j){
         var b=steps.map[c.o];
         put(b==null?null:b+c.sub,{i:i,k:'page',j:j});});
+      if(a.states) stepClaims(a).forEach(function(c,j){
+        var b=steps.map[c.o];
+        put(b==null?null:b+c.sub,{i:i,k:'step',j:j});});
     });
     return clicks;
+  }
+  /* The same list with every run of steps in it, a click for each, for what
+     shows the clicks and moves them: the Animation pane, the Story, Start.
+     A run is still one when it is written back with nothing in between
+     (stepRuns).
+       {tl, plan: flipPlan's, stop: the stop each click of it is,
+        pre, anch, tail: the runs that are not in it, by the click of `tl`
+        they come before or after, or after all of them. `open` is on one
+        of which only the start is left, a chart's series}
+     A flip book's pages, a chart's series, a code box's steps are such
+     runs. What an object turns into stays one only where that comes before
+     one of those: then no list of clicks could say so. */
+  function timelineAll(s){
+    var plan=flipPlan(s),
+      out={tl:[],plan:plan,stop:[],pre:{},anch:{},tail:[]};
+    function can(p){
+      return !!p.a.states&&chsClicks(p.a)>0&&!stepSplit(p.a);}
+    function open(p){
+      (plan.turns[p.i]||[]).forEach(function(sp,j){
+        out.tl.push([{i:p.i,k:'step',j:j}]);out.stop.push(sp);});
+      p.open=true;
+    }
+    /* before a click, and after the last, those that are not in the list
+       are the later ones */
+    function first(list){
+      var n=0;
+      while(n<list.length&&can(list[n])) open(list[n++]);
+      return list.slice(n);
+    }
+    timelineOf(s).forEach(function(c,b){
+      var rest=first(plan.pre[b]||[]),runs=plan.anch[b]||[],n=runs.length;
+      if(rest.length) out.pre[out.tl.length]=rest;
+      out.tl.push(c);out.stop.push(plan.stop[b]);
+      /* ...and after a click the earlier ones: a chart's own series, too */
+      while(n>0&&can(runs[n-1])&&!(runs[n]&&chsLead(runs[n].a))) n--;
+      rest=runs.slice(0,n+(runs[n]&&chsLead(runs[n].a)?1:0));
+      if(rest.length) out.anch[out.tl.length-1]=rest;
+      runs.slice(n).forEach(open);
+    });
+    out.tail=first(plan.tail);
+    return out;
   }
   /* PURE. One claim -- clicks[c][x] -- to click t: 'with' joins it,
      'before' / 'after' gives it a click of its own there. Indices are
@@ -2206,11 +2304,38 @@
     else out.splice(how==='after'?t+1:t,0,moving);
     return out.filter(function(cl){return cl.length;});
   }
+  /* PURE. How many of the clicks straight after click c have nothing on
+     them but what the things that arrive on it turn into: they go along
+     when it moves. `x`: one claim of it, or none for all it has. */
+  function tlRun(clicks,c,x){
+    var n=0,on=(x==null?clicks[c]||[]:[(clicks[c]||[])[x]])
+      .filter(function(q){return q&&q.k==='in';});
+    while(on.length&&clicks[c+n+1]&&clicks[c+n+1].every(function(q){
+      return q.k==='step'&&on.some(function(o){return o.i===q.i;});})) n++;
+    return n;
+  }
+  /* PURE. tlMove, or tlMoveClick with no `x`, and those clicks with it,
+     straight after it still */
+  function tlMoveRun(clicks,c,x,t,how){
+    var n=tlRun(clicks,c,x),me=(clicks[c]||[])[x|0],all=clicks.slice(),run,
+      out;
+    if(n&&t>c&&t<=c+n) return all;       /* onto its own: it stays */
+    run=all.splice(c+1,n);
+    if(t>c) t-=n;
+    out=x==null?tlMoveClick(all,c,t,how):tlMove(all,c,x,t,how);
+    out.some(function(l,k){
+      if(l.indexOf(me)<0) return false;
+      out.splice.apply(out,[k+1,0].concat(run));
+      return true;
+    });
+    return out;
+  }
   /* PURE. Nothing leaves before it has arrived: an exit dragged onto or
      before its object's entrance gets a click of its own straight after
      the object's last piece, and a focus before the arrival joins it --
      rather than being silently ignored by animOut / animFocuses, which is
-     what fails open means for a deck but is not what a drag meant. */
+     what fails open means for a deck but is not what a drag meant. What it
+     turns into, and a flip book's next page, comes after it has arrived. */
   function tlFix(clicks){
     var out=clicks.map(function(c){return c.slice();}),first={},last={},bad=[];
     out.forEach(function(c,k){c.forEach(function(cl){
@@ -2221,22 +2346,26 @@
       for(var x=c.length-1;x>=0;x--){
         var cl=c[x];
         if(!(cl.i in first)) continue;
-        if(cl.k==='out'&&k<=first[cl.i]) bad.push(c.splice(x,1)[0]);
-        else if((cl.k==='focus'||cl.k==='path'||cl.k==='page')
-          &&k<first[cl.i]){
+        if(cl.k==='out'&&k<=first[cl.i]
+          ||(cl.k==='step'||cl.k==='page')&&k<=last[cl.i])
+          bad.push(c.splice(x,1)[0]);
+        else if((cl.k==='focus'||cl.k==='path')&&k<first[cl.i]){
           c.splice(x,1);out[first[cl.i]].push(cl);}
       }
     });
-    bad.sort(function(p,q){return last[q.i]-last[p.i];})
+    bad.sort(function(p,q){return last[q.i]-last[p.i]
+      ||(q.k==='out')-(p.k==='out');})
       .forEach(function(cl){out.splice(last[cl.i]+1,0,[cl]);});
     return out.filter(function(c){return c.length;});
   }
   /* PURE. ...and a mark (48q) is drawn on something that is there: one
      before what it is on has come, or after it has gone, gets a click of
      its own straight after the one or before the other. So does a focus on
-     words, or on anything that leaves. What shared a click stays together.
-     `on`: {the mark, or 'object/its j-th focus': [[the object it is on,
-     which piece of it]]}. */
+     words, or on anything that leaves, and what an object turns into and a
+     book's next page, which are never on the click it arrives on or leaves
+     on. What shared a click stays together. `on`: {the mark, 'object/its
+     j-th focus' or 'object/turn': [[the object it is on, which piece of
+     it]]}. */
   function tlMarks(clicks,on){
     var out=clicks.map(function(c){return c.slice();}),at={},gone={},put=[];
     out.forEach(function(c,k){c.forEach(function(cl){
@@ -2247,8 +2376,8 @@
     out.forEach(function(c,k){
       var move={};
       for(var x=c.length-1;x>=0;x--){
-        var cl=c[x],h=cl.k==='in'?on[cl.i]
-          :cl.k==='focus'?on[cl.i+'/'+cl.j]:null;
+        var cl=c[x],turn=cl.k==='step'||cl.k==='page',h=cl.k==='in'?on[cl.i]
+          :cl.k==='focus'?on[cl.i+'/'+cl.j]:turn?on[cl.i+'/turn']:null;
         if(!h) continue;
         var from=most(h.map(function(q){
           var v=at[q[0]+'/'+q[1]];
@@ -2256,7 +2385,7 @@
           return v==null?-1:v;}));
         var to=most(h.map(function(q){
           return q[0] in gone?gone[q[0]]:Infinity;}));
-        var n=k<from?from+1:k>=to&&to>from?to:null;
+        var n=k<from||turn&&k===from?from+1:k>=to&&to>from?to:null;
         if(n!=null) (move[n]||(move[n]=[])).unshift(c.splice(x,1)[0]);
       }
       Object.keys(move).forEach(function(n){
@@ -2266,14 +2395,25 @@
       .forEach(function(q){out.splice(q.n,0,q.c);});
     return out.filter(function(c){return c.length;});
   }
+  /* PURE. The list as it can be: what is moved by the one may have to be by
+     the other, an exit that goes back after its entrance and a focus that
+     has to come before it */
+  function tlRight(clicks,on){
+    for(var n=0,was;n<9;n++){
+      was=JSON.stringify(clicks);
+      clicks=tlFix(on?tlMarks(clicks,on):clicks);
+      if(JSON.stringify(clicks)===was) break;
+    }
+    return clicks;
+  }
   /* Writes a list of clicks back: click k is order k, for everything. A box
      whose pieces ended up on consecutive clicks with nothing else on the
      later ones goes back to a plain block (no `parts`), so a deck only
-     carries the list when it says something. */
+     carries the list when it says something. The same goes for what an
+     object turns into. */
   function timelineWrite(s,clicks){
-    var on=typeof mkTies==='function'?mkTies(s):null;
-    clicks=tlFix(on?tlMarks(clicks,on):clicks);
-    var per={};
+    clicks=tlRight(clicks,typeof mkTies==='function'?mkTies(s):null);
+    var per={},split=[];
     clicks.forEach(function(c,k){c.forEach(function(cl){
       var r=per[cl.i]||(per[cl.i]={p:[],inn:null,out:null});
       if(cl.k==='p') r.p[cl.j]=k;
@@ -2282,6 +2422,7 @@
       else if(cl.k==='focus') (r.focus||(r.focus={}))[cl.j|0]=k;
       else if(cl.k==='path') (r.path||(r.path={}))[cl.j]=k;
       else if(cl.k==='page') (r.pg||(r.pg=[]))[cl.j]=k;
+      else if(cl.k==='step') (r.st||(r.st=[])).push(k);
     });});
     Object.keys(per).forEach(function(key){
       var i=+key,a=(s.annots||[])[i],r=per[key];
@@ -2316,8 +2457,61 @@
           tk.push(r.pg[q]!=null?r.pg[q]:(q?tk[q-1]:0));
         a.pgAt=tk.sort(function(x,y){return x-y;});
       }
+      if(r.st&&a.states){stepWrite(a,r.st);split.push(a);}
     });
+    if(split.length) stepRuns(s,split);
     return clicks;
+  }
+  /* The clicks of what an object turns into, in the order they come: the
+     first is the first of its steps, whichever row was moved. Two that are
+     on one click now are one run in that click. */
+  function stepWrite(a,ks){
+    var st=chsOf(a),was=null;
+    ks.sort(function(x,y){return x-y;});
+    chsGroups(a).forEach(function(g,n){
+      var h=st[g[0]],k=ks[n];
+      if(!h||typeof h!=='object') h=st[g[0]]={};
+      g.slice(1).forEach(function(i){if(st[i]) delete st[i].at;});
+      if(k==null) delete h.at;
+      else if(k===was){h.on=1;delete h.at;delete h.after;}
+      else h.at=was=k;
+    });
+  }
+  /* What happens at each stop of the slide, to be compared */
+  function tlSeen(s){
+    var plan=flipPlan(s),out=[];
+    function put(sp,what){(out[sp]||(out[sp]=[])).push(what);}
+    timelineOf(s).forEach(function(c,b){c.forEach(function(cl){
+      if(cl.k!=='step') put(plan.stop[b],[cl.i,cl.k,cl.j|0].join());});});
+    steppersOn(s).forEach(function(p){
+      var n=stopsFor(s,p.a);
+      if(p.a.states) n=chsLead(p.a);
+      for(var j=0;j<n;j++) put(plan.base[p.i]+j,[p.i,'run',j].join());});
+    Object.keys(plan.turns).forEach(function(i){
+      plan.turns[i].forEach(function(sp,j){
+        put(sp,[i,'step',j].join());});});
+    return JSON.stringify(out.map(function(l){return l.sort();}));
+  }
+  /* These, whose steps have clicks of their own, a run of stops again where
+     that comes to the same */
+  function stepRuns(s,list){
+    var seen=tlSeen(s),n,same;
+    do{
+      n=list.length;
+      list=list.filter(function(a){
+        stepAsRun=a;
+        try{same=tlSeen(s)===seen;}finally{stepAsRun=null;}
+        if(same) stepJoin(a);
+        return !same;});
+    }while(list.length<n);
+  }
+  /* what it turns into on clicks one after another, wherever they were */
+  function stepJoin(a){
+    chsOf(a).forEach(function(st){if(st) delete st.at;});}
+  /* ...and a flip book's pages, straight after it arrives */
+  function tlJoin(a){
+    delete a.pgAt;
+    if(a.states) stepJoin(a);
   }
   /* The clicks something could go on: every click after this object's own
      arrival on which something else arrives, bullets included, named by

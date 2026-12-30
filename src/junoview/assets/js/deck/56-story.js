@@ -98,15 +98,19 @@
       var base=plan.base[p.i]; if(base==null) return;
       if(k-1>=base&&k-1<base+stopsFor(s,p.a)){
         var wk=p.a.k==='code'?cwOf(p.a)[k-1-base+(p.a.walk.f?1:0)]:null;
-        /* one that turns into another changes (47c) */
-        var ck=chsClicks(p.a)||p.a.k==='chart'?k-base-chsLead(p.a):0;
         if(isFilm(p.a)) plays.push(annotLabel(p.a)+' '
           +(flmSay(p.a,k-base)==='starts'?'starts':'goes on'));
-        else if(ck>0) turn.push(annotLabel(p.a));
-        else arr.push(wk?cwSay(wk).toLowerCase()+' of '+annotLabel(p.a)
-          :'next of '+annotLabel(p.a));
+        else if(!p.a.states||k-1<base+chsLead(p.a))
+          arr.push(wk?cwSay(wk).toLowerCase()+' of '+annotLabel(p.a)
+            :'next of '+annotLabel(p.a));
       }
     });
+    /* one that turns into another changes (47c), and a book's page may have
+       a click of its own */
+    (s.annots||[]).forEach(function(a,i){
+      if((plan.turns[i]||[]).indexOf(k-1)>=0) turn.push(annotLabel(a));
+      if(flipSplit(a)&&(plan.syncStops[i]||[]).indexOf(k-1)>0)
+        arr.push('next of '+annotLabel(a));});
     function say(list,verb){
       if(!list.length) return '';
       var head=list.slice(0,2).join(', ');
@@ -250,13 +254,12 @@
     wc.addEventListener('click',function(e){e.stopPropagation();setStoryAt(null);});
     /* Drag a card to reorder the clicks. A card that is a click of the
        build sequence moves the whole click through the one list of clicks
-       (timelineOf / tlMoveClick / timelineWrite): the left of another card
+       (timelineAll / tlMoveRun / timelineWrite): the left of another card
        puts it before, the right after, the middle onto it (the two happen
        together). Start and a flip book's page turns are not clicks of the
        sequence and do not drag. */
-    var plan0=flipPlan(s),steps0=slideBuildSteps(s),stopB={};
-    for(var b0=0;b0<steps0.count;b0++){
-      var sp0=plan0.stop[b0];stopB[sp0==null?b0:sp0]=b0;}
+    var stopB={};
+    timelineAll(s).stop.forEach(function(sp,b){stopB[sp==null?b:sp]=b;});
     var dragB=null;
     function dropHow(c,e){
       var bb=c.getBoundingClientRect();
@@ -325,7 +328,7 @@
   /* one click of the build sequence to another place, or onto another
      click; the story, the stage, the ribbon and the pane all follow */
   function storyReorder(s,from,to,how){
-    timelineWrite(s,tlMoveClick(timelineOf(s),from,to,how));
+    timelineWrite(s,tlMoveRun(timelineAll(s).tl,from,null,to,how));
     markDirty();
     if(typeof repaintAnimation==='function') repaintAnimation();
     if(typeof animRibbonSync==='function') animRibbonSync();
@@ -379,16 +382,14 @@
     window.addEventListener('resize',function(){storyPlayStop();});
   }
   /* ---- The story builds ----
-     The click a card stands for, as a build step: the index into
-     timelineOf's list of clicks. A flip book's page turn is a stop that
-     is no build step; a card on one lands on the last build before it. */
+     The click a card stands for: the index into timelineAll's list of
+     clicks. A flip book's page turn is a stop that is not in it; a card on
+     one lands on the last click before it. */
   function storyStepOf(s,k){
     if(k==null||k<1) return null;
-    var plan=flipPlan(s),steps=slideBuildSteps(s),best=null;
-    for(var b=0;b<steps.count;b++){
-      var sp=plan.stop[b];if(sp==null) sp=b;
-      if(sp<=k-1) best=b;
-    }
+    var best=null;
+    timelineAll(s).stop.forEach(function(sp,b){
+      if((sp==null?b:sp)<=k-1) best=b;});
     return best;
   }
   /* the card (1-based) a build ORDER lands on, for what a toast says */
@@ -399,13 +400,21 @@
     return (sp==null?b:sp)+1;
   }
   /* PURE. Every selected object's entrance -- or exit -- onto click b of
-     `clicks`, which is timelineOf's list. A box in pieces brings its
-     pieces with it, one click each straight after, as a fresh block. */
+     `clicks`, which is timelineAll's list. A box in pieces brings its
+     pieces with it, one click each straight after, as a fresh block, and
+     what turns into something else straight after it arrives brings that
+     (tlRun). */
   function storyPut(clicks,b,idxs,kind,pieceN){
     var out=clicks.map(function(c){return c.slice();});
     var target=out[b]; if(!target) return out;
-    var moving={};
+    var moving={},runs={};
     idxs.forEach(function(i){moving[i]=1;});
+    if(kind!=='out') clicks.forEach(function(c,k){c.forEach(function(cl,x){
+      if(cl.k!=='in'||!moving[cl.i]||c===clicks[b]) return;
+      runs[cl.i]=out.slice(k+1,k+1+tlRun(clicks,k,x)).filter(function(l){
+        return l!==target;});});});
+    Object.keys(runs).forEach(function(i){
+      out=out.filter(function(l){return runs[i].indexOf(l)<0;});});
     out.forEach(function(c){
       for(var x=c.length-1;x>=0;x--){
         var cl=c[x];
@@ -421,6 +430,8 @@
         var at=out.indexOf(target);
         for(var j=1;j<n;j++) out.splice(at+j,0,[{i:i,k:'p',j:j}]);
       } else target.push({i:i,k:'in'});
+      if(runs[i]) out.splice.apply(out,
+        [out.indexOf(target)+1,0].concat(runs[i]));
     });
     return out.filter(function(c){return c.length;});
   }
@@ -442,7 +453,7 @@
       delete a.anim.parts;
       pieceN[i]=pieceClaims(a).length;
     });
-    var tl=storyPut(timelineOf(s),b,idxs,kind,pieceN);
+    var tl=storyPut(timelineAll(s).tl,b,idxs,kind,pieceN);
     timelineWrite(s,tl);
     if(!quietly){
       markDirty();
@@ -487,11 +498,12 @@
         a.paths=(a.paths||[]).filter(function(p){return p&&p.in;});
         if(!a.anim||!a.paths.length) delete a.paths;
         if(a.anim){delete a.anim.parts;delete a.anim.after;}
+        tlJoin(a);
       });
       /* the click is found on the slide as it was: the new things are
          out of the count while it is looked up */
       var hid=fresh.map(function(i){var a=s.annots[i];a.hide=1;return a;});
-      var b=storyStepOf(s,storyAt),tl=timelineOf(s);
+      var b=storyStepOf(s,storyAt),tl=timelineAll(s).tl;
       hid.forEach(function(a){delete a.hide;});
       if(b!=null){
         var pieceN={};

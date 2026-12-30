@@ -261,7 +261,9 @@
   /* A move of the gallery, on the selection: in place of the one looked at,
      and of the ones that go with it, or a new one on a click of its own.
      One undo step, made when its run is over. `o`: {at, after, lang}, the
-     click a new one goes on, how long after it, and the language. */
+     click a new one goes on, how long after it, and the language. With no
+     click it goes on one of its own: the last, or before what it is on
+     turns into its next step. */
   function cdmTake(e,fresh,o){
     var t=mopSel(),lang=o&&o.lang||cdmLang; if(!t) return;
     if(typeof histSettle==='function') histSettle();
@@ -296,6 +298,9 @@
       if(e[5].in) cdmBring(o.a,p,at); else cdmBringNot(o.a,p);
       mopAt[o.a.oid]=o.j;
     });
+    if(!had&&!e[5].in&&!(o&&o.at!=null)) chsBefore(t.s,on.map(function(q){
+      return q.i;}),function(x){return x.k==='path'&&on.some(function(q){
+        return q.i===x.i&&q.j===x.j;});});
     cdmRun({s:t.s,sid:t.s.sid,on:on.map(function(o){return [o.a.oid,o.j];})});
   }
   /* The click on which a move brings them in: the one the first of them

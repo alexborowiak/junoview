@@ -7,6 +7,8 @@ in Chromium against the real app.
 * it goes along with the words as they change, in the show, the presenter's
   window, the preview and an exported page, and through steps that follow one
   another by themselves;
+* PowerPoint has it once for each place it has, and it goes there when it
+  does in the show;
 * words that are deleted take it with them, words typed in their place keep
   it, and words typed beside them are not its;
 * the first word of a paragraph or of a list's line is picked by itself.
@@ -21,7 +23,14 @@ from pathlib import Path
 import pytest
 
 import helpers_steps_pane as steps
-from app_browser_helpers import app, chromium, printed
+from app_browser_helpers import (
+    app,
+    chromium,
+    pptx_boxes,
+    pptx_clicks,
+    pptx_of,
+    printed,
+)
 from test_linked_pictures_and_the_link_pop_up_in_a_browser import _click
 from test_motion_paths_in_a_browser import _next, _present, _tab
 from test_point_out_in_a_browser import _press, _tile, _word
@@ -258,6 +267,70 @@ def test_an_exported_page_and_the_paper(browser, tmp_path):
         assert [pg.evaluate(
             UNDER, f"#pp .print-page:nth-of-type({n}) .annot-layer")
             for n in (1, 2, 3)] == ["Profit", "Profit", None]
+
+
+#: where a mark is in the show, in per cent of the page, as pptx_boxes has it
+BOX = """i=>{const l=document.querySelector('#deck-stage .annot-layer'),
+    q=l.getBoundingClientRect(),
+    r=l.querySelector(`.an-draw[data-idx="${i}"]`).getBoundingClientRect();
+  return [(r.x-q.x)/q.width,(r.y-q.y)/q.height,r.width/q.width,
+    r.height/q.height].map(v=>v*100);}"""
+FADE = {"type": "fade"}
+
+
+def _near(p, q, by=0.6):
+    return all(abs(a - b) < by for a, b in zip(p, q, strict=True))
+
+
+def test_in_powerpoint_it_is_one_for_each_place(browser, tmp_path):
+    with app(browser, tmp_path, _deck(TURNS, _mark(
+            "Profit", [0, 6], anim={"type": "wipe", "order": 0}))) as pg:
+        z = pptx_of(pg)
+        one, two = "Highlight, place 1 of 2", "Highlight, place 2 of 2"
+        # it comes, goes along with its words, and goes when they do
+        assert [[c for c in k if "place" in c[1]] for k in pptx_clicks(z)] \
+            == [[("entr", one)], [("exit", one), ("entr", two)],
+                [("exit", two)]]
+        at = pptx_boxes(z)
+        assert len([n for n in at if n.startswith("Highlight")]) == 2, at
+        # each of them where the show has it then
+        _present(pg)
+        _next(pg, wait=900)
+        assert _near(at[one], pg.evaluate(BOX, 1)), at
+        _next(pg, wait=1300)
+        assert _near(at[two], pg.evaluate(BOX, 1)), at
+
+
+def test_in_powerpoint_it_goes_when_it_does_in_the_show(browser, tmp_path):
+    def slide(sid, words, mark, *more):
+        return {"layout": "blank", "sid": sid, "panes": [],
+                "annots": [words, mark, *more]}
+
+    def click(oid, y, n):
+        return _text("On a click", oid=oid, y=y, anim={**FADE, "order": n})
+    come = {"anim": {"type": "wipe", "order": 0}}
+    once = _mark("Profit", [0, 6], "circle", **come)
+    once["mk"]["stay"] = 1
+    slides = [
+        slide("a", _text(FIRST), once, click("b", 50, 1), click("c", 70, 2)),
+        slide("b", _text(FIRST, out=1), _mark("Profit", [0, 6], **come),
+              click("c", 70, 2)),
+        slide("c", _text(FIRST), _mark("Profit", [0, 6], **come),
+              click("c", 70, 1))]
+    with app(browser, tmp_path, [{"name": "talk", "slides": slides}]) as pg:
+        z = pptx_of(pg)
+        got = [[[c[0] for c in k if c[1].startswith("Drawing")]
+                for k in pptx_clicks(z, f"ppt/slides/slide{n}.xml")]
+               for n in (1, 2, 3)]
+        # there for one click; gone with what it is on; there to the end
+        assert got == [[["entr"], ["exit"], []], [["entr"], ["exit"], []],
+                       [["entr"], []]]
+        # and the slides nobody has looked at have it on their words
+        first = [pptx_boxes(z, f"ppt/slides/slide{n}.xml") for n in (1, 3)]
+        first = [next(v for k, v in b.items() if k.startswith("Drawing"))
+                 for b in first]
+        words = _near(first[0][:1], first[1][:1], 1.5)
+        assert words and 5 < first[1][2] < 14, first
 
 
 def test_the_preview_and_the_steps_played(browser, tmp_path):
