@@ -3,7 +3,8 @@ and stays on it. How each is drawn, which words it is on once they have been
 typed in, what undo compares, and what is taken along with what, called one by
 one.
 
-Seeing them follow needs a page: ``test_marks_in_a_browser.py``.
+Seeing them follow needs a page:
+``test_a_mark_stays_on_its_words_in_a_browser.py``.
 """
 
 from __future__ import annotations
@@ -176,37 +177,165 @@ def test_one_on_something_turned_turns_with_it():
 
 # ---- The words it is on --------------------------------------------------------
 
+#: the part that says so (48q2): it only declares
+WORDS_JS = "\n".join([assets.load("js/deck/48q2-mark-words.js")] + [
+    lift_fn(DECK, n) for n in ("prtTrim", "texIsh", "texInline", "texEnd",
+                               "texFrom", "texFind")])
+
+
+def _w(expr: str, *args) -> object:
+    """``f($,$)``, each $ one of the arguments"""
+    for a in args:
+        expr = expr.replace("$", json.dumps(a).replace("$", "\\u0024"), 1)
+    # (the gap between two paragraphs would end the line that is read)
+    return run_json(WORDS_JS + f"\nconsole.log(JSON.stringify({expr})"
+                    ".replace(/\\u2029/g,'\\\\u2029'));")
+
+
+def _moved(was, now, a, b, w, hot=False):
+    return _w("mkMoved($,$,$,$,$,$)", was, now, a, b, w, hot)
+
+
 def test_it_stays_on_its_words_as_the_rest_is_typed():
-    def moved(was, now, a, b, w):
-        i, j = _js(f"mkMoved({json.dumps(was)},{json.dumps(now)},{a},{b},"
-                   f"{json.dumps(w)})", "mkMoved")
-        return now[i:j]
     was, w = "Revenue grew in every region", "grew"
+
+    def moved(now, a=8, b=12, w=w):
+        i, j, _hot = _moved(was, now, a, b, w)
+        return now[i:j]
     for now in ("Revenue grew in every region this year",
                 "Total revenue Revenue grew in every region",
                 "Revenue grew", "grew in every region",
-                "Revenue rose, then grew in every region"):
-        assert moved(was, now, 8, 12, w) == "grew", now
-    # typed in the middle of them: more of them
-    assert moved(was, "Revenue greatly grew in every region".replace(
-        "greatly grew", "gXrew"), 8, 12, w) == "gXrew"
-    # another word in their place
-    assert moved(was, "Revenue fell in every region", 8, 12, w) == "fell"
-    # deleted
-    assert moved(was, "Revenue in every region", 8, 12, w) == ""
+                "Revenue rose, then grew in every region",
+                "Revenue grew fast in every region",
+                "Revenue really grew in every region"):
+        assert moved(now) == "grew", now
+    # typed in the middle of them, or on the end of one: more of them
+    assert moved("Revenue gXrew in every region") == "gXrew"
+    assert moved("Revenue grews in every region") == "grews"
+    # other words in their place
+    assert moved("Revenue fell in every region") == "fell"
+    assert moved("Revenue fell a lot in every region") == "fell a lot"
+    # deleted, with the spaces round them or without
+    for now in ("Revenue in every region", "Revenue  in every region",
+                "Revenue", ""):
+        assert moved(now) == "", now
+    # all of it is another text, which has nothing in their place
+    assert moved("Something else entirely, here and now") == ""
+    # the first words and the last ones
+    assert moved("Sales grew in every region", 0, 7, "Revenue") == "Sales"
+    assert moved("Revenue grew in every city", 22, 28, "region") == "city"
+
+
+def test_what_is_typed_where_they_end_is_theirs_only_after_typing_over_them():
+    was = "Revenue grew in every region"
+    # typed over: the next letters go on from there
+    i, j, hot = _moved(was, "Revenue f in every region", 8, 12, "grew")
+    assert (i, j, hot) == (8, 9, 1)
+    now = "Revenue fe in every region"
+    assert _moved("Revenue f in every region", now, 8, 9, "f", True) == [
+        8, 10, 1]
+    # and a word after them, too, while it goes on (the spaces on an end are
+    # left out where they are used)
+    assert _moved("Revenue fell in every region",
+                  "Revenue fell  in every region", 8, 12, "fell", True) == [
+        8, 14, 1]
+    assert _moved("Revenue fell  in every region",
+                  "Revenue fell a in every region", 8, 12, "fell", True) == [
+        8, 14, 1]
+    # but not once something else was typed in between
+    assert _moved(was, "Revenue grew  in every region", 8, 12, "grew") == [
+        8, 12, 0]
 
 
 def test_with_nothing_to_compare_it_looks_for_its_words():
     """a slide opened anew, whose words were changed somewhere else: the
     nearest of them"""
     def found(now, a, b, w):
-        i, j = _js(f"mkMoved(null,{json.dumps(now)},{a},{b},"
-                   f"{json.dumps(w)})", "mkMoved")
+        i, j, _hot = _moved(None, now, a, b, w)
         return i, now[i:j]
     assert found("one two three two", 4, 7, "two") == (4, "two")
     assert found("one, two three two", 4, 7, "two") == (5, "two")
     assert found("and one two three two", 14, 17, "two") == (18, "two")
     assert found("nothing of it", 4, 7, "two")[0] == 4
+
+
+def test_words_are_whole_words():
+    def seek(txt, w, a=0, long=0):
+        r = _w("mkSeek($,$,$,$)", txt, w, a, long)
+        return r and txt[r[0]:r[1]]
+    assert seek("the cathedral and a cat", "cat") == "cat"
+    assert _w("mkSeek($,$,0,0)", "the cathedral and a cat", "cat") == [20, 23]
+    assert seek("concatenate", "cat") is None
+    # one with no spaces between its words has them anywhere
+    assert seek("\u6771\u4eac\u90fd\u5e81", "\u4eac\u90fd") == "\u4eac\u90fd"
+    # of a long run only the first 60 are kept: the rest of it is counted
+    run = "word " * 20
+    assert seek("So: " + run + "end", run[:60], 4, 100) == run
+    # signs are signs
+    assert seek("up 5.0% (a+b) today", "5.0% (a+b)") == "5.0% (a+b)"
+    # over the end of a paragraph, which a mark does not count
+    assert seek("one two\u2029three", "twothree") == "two\u2029three"
+
+
+def test_a_place_in_the_text_and_a_count_of_its_letters():
+    raw = _w("mkRaw($)", "\nOne\u00a0two\n\nthree $x^2$ four\n")
+    assert raw == "One two\u2029three \ufffc four"
+    assert _w("mkIn($,$)", raw, [7, 12]) == [8, 13]      # three
+    assert _w("mkIn($,$)", raw, [4, 7]) == [4, 7]        # two
+    assert _w("mkIn($,$)", raw, [0, 99]) == [0, len(raw)]
+    assert _w("[mkCount($,8),mkCount($,13)]", raw, raw) == [7, 12]
+    # a mark on nothing any more is at a place, and has no letters
+    assert _w("mkIn($,$)", raw, [5, 5]) == [5, 5]
+
+
+def test_the_words_in_the_place_of_others():
+    def put(was, now, w):
+        a = was.index(w)
+        r = _w("mkPut($,$,$,$)", was, now, a, a + len(w))
+        return r and now[r[0]:r[1]]
+    assert put("Sales rose by 4% in May", "Sales fell by 9% in May",
+               "rose") == "fell"
+    assert put("Sales rose by 4% in May", "Sales fell by 9% in May",
+               "4%") == "9%"
+    assert put("Sales rose by 4% in May.", "Sales rose by 4% in June.",
+               "May") == "June"
+    # nothing beside them is in both
+    assert put("Sales rose in May", "Costs are another matter",
+               "rose") is None
+    # between a word and an end, only as many as there were
+    assert put("We grew", "We are here to stay", "grew") is None
+
+
+def _find(own, was, others, m, now):
+    """mkFindIn's words, or None; and whether this step is the mark's own"""
+    r = _w("mkFindIn($,$,$,false)",
+           {"own": own, "was": was, "others": others}, m, now)
+    return r and (now[r[0]:r[1]], r[2] is not None)
+
+
+def test_a_box_that_turns_into_other_words():
+    first, second, third = ("Profit went up in March",
+                            "In March the Profit was high",
+                            "Costs fell by ten per cent")
+    m = {"t": [0, 6], "w": "Profit"}
+    # the step it was put on in, and the others, whichever is looked at
+    assert _find(0, None, [second, third], m, first) == ("Profit", True)
+    assert _find(0, first, [second, third], m, first) == ("Profit", True)
+    assert _find(1, None, [first, third], m, second) == ("Profit", False)
+    assert _find(1, second, [first, third], m, second) == ("Profit", False)
+    assert _find(2, None, [first, second], m, third) is None
+    # one put on in the second is on the same word in the first
+    late = {"t": [13, 19], "w": "Profit"}
+    assert _find(0, None, [second, third], late, first) == ("Profit", False)
+    assert _find(1, None, [first, third], late, second) == ("Profit", True)
+    # the words in its place, where the text is much the same
+    assert _find(1, None, ["Up by 4% in May"], {"t": [6, 8], "w": "4%"},
+                 "Up by 9% in May") == ("9%", False)
+    # typed over in the step it is of: it is on what was typed
+    assert _find(0, first, [second], m, "Loss went up in March") == (
+        "Loss", True)
+    # deleted there, it is on nothing, and that is its own step's doing
+    assert _find(0, first, [second], m, "Went up in March") == ("", True)
 
 
 # ---- What undo compares --------------------------------------------------------

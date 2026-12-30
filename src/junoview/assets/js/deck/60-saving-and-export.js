@@ -5596,13 +5596,14 @@
     }
     return order;
   }
-  /* A picture is written once. A frame per click repeats every picture on
-     its slide once a frame, as data: URLs, so each distinct one is taken
-     out of the markup into a table (JV_IMGS) and put back as the page
+  /* A picture or a clip is written once. A frame per click repeats each
+     one on its slide once a frame, as data: URLs, so each distinct one is
+     taken out of the markup into a table (JV_IMGS) and put back as the page
      loads (htmlPlayer). {list} */
   function htmlPicTable(root){
     var list=[],at=new Map();
-    $$('img[src^="data:"]',root).forEach(function(im){
+    $$(['img','video','audio'].map(function(k){
+      return k+'[src^="data:"]';}).join(),root).forEach(function(im){
       var u=im.getAttribute('src');
       if(u.length<2048) return;
       var i=at.get(u);
@@ -5663,7 +5664,9 @@
      chart needs them. So has an equation or a shape (data-jv-m); ITEM and
      ITWEEN are itemMorph and itemTween (47g). One still going when the next
      click comes goes on as a movement does, unless what it is of has
-     another change on that click. */
+     another change on that click. A mark on it goes along (data-jv-h: where
+     it is as each begins, how long they take and what it is on); MARK is the
+     app's mkGo (48q3). */
   /* Animated drawings. FILMS has each once, for the colours of its slide;
      KIT, SHOW and FRAME are the app's filmKit, filmShow and filmFrame. One
      plays in the show as its frames say, and on the page, straight through,
@@ -5675,14 +5678,26 @@
      app's fxKit, there when some is.
      What is pointed out on a click (48r) is drawn on its frames as it looks
      when it is there. GO and WAS, focusGo and focusWas, play it from how the
-     frame before was. */
+     frame before was. WINDS is clipWinds (49), for a page with a clip. */
   function htmlPlayer(W,IMGS,NARR,LOOP,DRAW,XFER,MOVE,MORPH,TWEEN,ITEM,
-      ITWEEN,FILMS,KIT,SHOW,FRAME,FINISH,FX,GO,WAS){
+      ITWEEN,FILMS,KIT,SHOW,FRAME,FINISH,FX,GO,WAS,WINDS,MARK){
     var d=W.document;
     NARR=NARR||{};
+    /* A clip plays from a blob: URL, one for all its copies: each would
+       read a data: URL whole. */
+    var blobs={};
+    function blobOf(i,u){
+      if(!blobs[i]) try{
+        var m=/^data:([^,]*?);base64,/.exec(u),b=W.atob(u.slice(m[0].length)),
+          n=b.length,a=new W.Uint8Array(n);
+        while(n--) a[n]=b.charCodeAt(n);
+        blobs[i]=W.URL.createObjectURL(new W.Blob([a],{type:m[1]}));
+      }catch(e){blobs[i]=u;}
+      return blobs[i];
+    }
     [].forEach.call(d.querySelectorAll('[data-jv-img]'),function(im){
-      var u=IMGS[+im.getAttribute('data-jv-img')];
-      if(u) im.setAttribute('src',u);
+      var i=+im.getAttribute('data-jv-img'),u=IMGS[i];
+      if(u) im.setAttribute('src',im.tagName==='IMG'?u:blobOf(i,u));
     });
     var frames=[].slice.call(d.querySelectorAll('[data-jv-f]'))
       .sort(function(a,b){
@@ -5735,7 +5750,7 @@
       var busy=(run&&run.follow)||(auto&&voice&&voice.src&&!voice.paused
         &&!voice.ended);
       [].forEach.call(stage.querySelectorAll('video,audio'),function(v){
-        if(!v.paused&&!v.ended&&!v.loop) busy=true;});
+        if(!v.paused&&!v.ended&&!v.loop&&!clip(v)[2]) busy=true;});
       if(busy){left=500;timeRun();return;}
       left=0;
       if(frames.length>at+1) show(at+1,true); else round();
@@ -5870,6 +5885,33 @@
         ===b.getAttribute('data-jv-s')&&was.querySelector('.slide');
       if(GO&&to&&!calm()) GO(to,old?WAS(old):null,!(was&&stepOn(a,b)));
     }
+    /* A clip goes on from where it was as its slide goes on, and one that
+       starts by itself does so as it arrives. (data-jv-v: where it starts
+       and stops, and whether it goes round, starts by itself and leaves on
+       this click; mediaElement, 49.) */
+    var clipAt={};
+    function clip(v){return JSON.parse(v.getAttribute('data-jv-v')||'[]');}
+    function clipsOn(was,box,same){
+      function each(b,f){
+        [].forEach.call(b.querySelectorAll('[data-jv-v]'),function(v){
+          f(v,v.closest('.an-item').getAttribute('data-idx'),
+            !v.closest('.an-prebuild'));});
+      }
+      if(!same) clipAt={};
+      else each(was,function(v,i,here){
+        if(!here) clipAt[i]=null;
+        else if(v.readyState) clipAt[i]={t:v.currentTime,
+          on:!v.paused&&!v.ended,vol:v.volume,mute:v.muted};
+      });
+      each(box,function(v,i,here){
+        var a=clipAt[i],c=clip(v);
+        if(!here) return;
+        if(a){v.currentTime=a.t;v.volume=a.vol;v.muted=a.mute;}
+        if(c[4]||!(a?a.on:c[3])) return;
+        var p=v.play();
+        if(p&&p.catch) p.catch(function(){});
+      });
+    }
     var going=[],turning=[],wait=0;
     function long(m){return m.n?m.w+m.d*m.n*(m.b?2:1):Infinity;}
     function glide(box,from,to){
@@ -5895,14 +5937,23 @@
         [].forEach.call(box.querySelectorAll('['+k+']'),function(e){
           var i=e.getAttribute('data-idx'),ms=JSON.parse(e.getAttribute(k)),
             n=ms.reduce(function(a,b){return a+b;},0);
-          turning=turning.filter(function(g){return g.i!==i;});
+          turning=turning.filter(function(g){return g.i!==i&&g.on!==i;});
           turning.push({i:i,ms:ms,n:n,t0:now,chart:k==='data-jv-c',
             was:[].slice.call(e.querySelector('template').content.children)});
           wait=Math.max(wait,n);
         });});
+      if(step===1) [].forEach.call(box.querySelectorAll('[data-jv-h]'),
+        function(e){
+          var i=e.getAttribute('data-idx'),
+            h=JSON.parse(e.getAttribute('data-jv-h'));
+          turning=turning.filter(function(g){return g.i!==i;});
+          turning.push({i:i,ms:h[1],n:h[1].reduce(function(a,b){
+            return a+b;},0),t0:now,mark:h[0],on:String(h[2])});
+        });
       turning.forEach(function(g){
         var t=now-g.t0,e=box.querySelector('.an-item[data-idx="'+g.i+'"]');
         if(!e||t>=g.n) return;
+        if(g.mark){MARK(e,g.mark,g.ms,t,g.on);return;}
         try{
           if(g.chart) MORPH(e,g.was.concat(e.querySelector('.an-chartsvg')),
             g.ms,t,TWEEN);
@@ -5986,6 +6037,8 @@
       box.className='jv-box';sheet.className='jv-sheet';
       sheet.appendChild(c);box.appendChild(sheet);
       stage.insertBefore(box,was);fit();
+      clipsOn(was,box,!!was&&from.getAttribute('data-jv-s')
+        ===frames[at].getAttribute('data-jv-s'));
       glide(box,was?from:null,frames[at]);
       filmsPlay(box);
       effects(box,frames[at],!!was&&stepOn(from,frames[at]));
@@ -6067,11 +6120,20 @@
       var b=stage.querySelector('.an-awake'),r=b&&b.getBoundingClientRect();
       return !!r&&40>r.left&&40>r.top&&40>fitW-r.right&&40>fitH-r.bottom;
     }
-    /* Back from the second step on; Next only where a tap is not that */
+    /* Back from the second step on, and Next as far as the last. One that
+       goes leaves its place empty, and the place is still the bar's: under
+       a quick finger nothing moves, and a tap where Back was is not a step
+       forward. */
     function tools(){
       back.hidden=!at;
-      onward.hidden=(!LOOP&&at===frames.length-1)
-        ||!(frames[at].getAttribute('data-jv-nc')||filled());
+      if(onward) onward.hidden=!LOOP&&at===frames.length-1;
+    }
+    /* Next is for a show with something a tap does not step past: a slide
+       that no click moves on, an HTML box, a clip. */
+    function taps(){
+      return !frames.some(function(f){
+        return f.getAttribute('data-jv-nc')
+          ||f.querySelector('.an-html-live,.an-video');});
     }
     function barUp(){
       W.clearTimeout(barT);
@@ -6096,12 +6158,14 @@
     function room(){if(ov) ov.style.touchAction=big()?'auto':'';}
     if(vv) vv.addEventListener('resize',room);
     /* A second finger makes it no stroke. Nor is a press on a live HTML box
-       one: it is the box's, and does not get here (hbKeyGuard). */
+       one: it is the box's, and does not get here (hbKeyGuard). Along a
+       clip's controls it winds the clip. */
     function pressed(e){
       press=null;
       if(!finger) return;
       W.clearTimeout(barT);
-      if(e.isPrimary&&!big()) press=[e.clientX,e.clientY,Date.now()];
+      if(e.isPrimary&&!big()&&!(WINDS&&WINDS(e)))
+        press=[e.clientX,e.clientY,Date.now()];
     }
     /* Chrome lets a stroke it may not scroll by coast on unseen, and the
        next tap only stops that, unless the stroke is taken here. A tap that
@@ -6136,7 +6200,7 @@
       num=d.createElement('div');num.className='jv-num';
       bar=d.createElement('div');bar.className='jv-bar';
       back=tool('Back','M10 3 5 8l5 5',function(){step(-1);});
-      onward=tool('Next','M6 3l5 5-5 5',function(){step(1);});
+      onward=taps()?null:tool('Next','M6 3l5 5-5 5',function(){step(1);});
       tool('End show','M4 4l8 8M12 4l-8 8',stop);
       ov.appendChild(stage);ov.appendChild(num);ov.appendChild(bar);
       /* First in the page: url(#id) finds the first element of that id, and
@@ -6146,6 +6210,9 @@
       /* pinched bigger, a finger that goes past the page's edge would have
          the browser go back a page, or load this one again */
       d.documentElement.style.overscrollBehavior='none';
+      /* a clip playing on the page stops for the show */
+      [].forEach.call(d.querySelectorAll('#print-root video,#print-root audio'),
+        function(v){v.pause();});
       if(ro) ro.observe(ov);
       ov.addEventListener('click',function(e){
         /* a link within the file goes there in the show */
@@ -6157,8 +6224,9 @@
           if(p) show(frameAt(p.getAttribute('data-jv-s'),0));
           return;
         }
+        /* a press on a clip is the clip's (htmlClips) */
         if(e.target.closest&&e.target.closest('a,button,input,textarea,'
-          +'select,video,iframe')) return;
+          +'select,video,iframe,.an-video,.jv-bar')) return;
         if(frames[at].getAttribute('data-jv-nc')) return;
         step(1);
       });
@@ -6244,8 +6312,9 @@
   }
   /* (the padding is Present's row, over the first page) */
   var HTML_PLAYER_CSS='#jv-frames{display:none!important;}'
-    /* what is on a page takes no presses, but its links do */
+    /* what is on a page takes no presses, but its links and clips do */
     +'.print-page a[href]{pointer-events:auto;cursor:pointer;}'
+    +'.print-page .an-video{pointer-events:auto;}'
     +'@media screen{body{padding-top:44px!important;}}'
     +'#jv-present{position:fixed;top:14px;right:16px;z-index:20;'
     +'display:inline-flex;align-items:center;gap:7px;padding:8px 16px;'
@@ -6284,7 +6353,7 @@
     +'min-height:44px;padding:8px 14px;font:600 14px system-ui,sans-serif;'
     +'color:#dbe7ef;background:#2b3640;border:1px solid #4a5a68;'
     +'border-radius:8px;cursor:pointer;box-shadow:0 4px 18px #0008;}'
-    +'#jv-show .jv-bar button[hidden]{display:none;}'
+    +'#jv-show .jv-bar button[hidden]{visibility:hidden;}'
     /* a phone on its side has more room beside the slide than over it */
     +'@media (max-height:480px){#jv-show .jv-bar{'
     +'flex-direction:column-reverse;}}'
@@ -6305,6 +6374,78 @@
     }
     fit();
     W.addEventListener('resize',fit);
+  }
+  /* Runs in the exported file, like htmlPlayer. Each page of a logbook
+     holds its section's whole text, moved up and clipped to the page's own
+     lines. The other lines are hidden, which keeps their room, so Select
+     all, Find and a screen reader have each word once. Measured in the file
+     as it is read, so a reader without its typeface loses no line. */
+  function htmlOwnWords(W){
+    var d=W.document,undo=[],late=0;
+    function hide(el){
+      var was=el.style.visibility;
+      el.style.visibility='hidden';
+      undo.push(function(){el.style.visibility=was;});
+    }
+    function part(t,a,b){
+      var r=d.createRange(),s=d.createElement('span');
+      r.setStart(t,a);r.setEnd(t,b);r.surroundContents(s);
+      s.style.visibility='hidden';
+      undo.push(function(){
+        var p=s.parentNode;
+        while(s.firstChild) p.insertBefore(s.firstChild,s);
+        p.removeChild(s);p.normalize();
+      });
+    }
+    /* the first character of `t` on a line whose middle is past `y` */
+    function past(t,y){
+      var r=d.createRange(),n=t.length,lo=0,hi=n;
+      function is(k){
+        for(;k!==n;k++){
+          r.setStart(t,k);r.setEnd(t,k+1);
+          var q=r.getClientRects(),e=q[q.length-1];
+          if(e&&e.height) return (e.top+e.bottom)/2>=y;
+        }
+        return true;
+      }
+      while(lo!==hi){var m=(lo+hi)>>1;if(is(m)) hi=m; else lo=m+1;}
+      return lo;
+    }
+    function lines(t,R){
+      var s=t.data,n=t.length,a=past(t,R.top),b=past(t,R.bottom),
+        in1=/[^\s\u2e80-\uffff]/;
+      /* a word broken between two pages is on both, or it would no longer
+         break where it does */
+      function mid(k){return k&&k!==n&&in1.test(s[k-1])&&in1.test(s[k]);}
+      if(b!==n){while(mid(b)) b++;if(b!==n) part(t,b,n);}
+      while(mid(a)) a--;
+      if(a) part(t,0,a);
+    }
+    function walk(el,R){
+      [].slice.call(el.childNodes).forEach(function(c){
+        if(c.nodeType===3){lines(c,R);return;}
+        if(c.nodeType!==1) return;
+        var r=c.getBoundingClientRect(),m=(r.top+r.bottom)/2;
+        if(!r.height) return;
+        if(R.top>=r.bottom||r.top>=R.bottom) hide(c);
+        else if(r.top>=R.top&&R.bottom>=r.bottom) return;
+        /* an equation or a picture is whole, on the page its middle is on */
+        else if(/^(svg|img|mjx-)/i.test(c.tagName)){
+          if(R.top>=m||m>=R.bottom) hide(c);
+        } else walk(c,R);
+      });
+    }
+    function own(){
+      undo.reverse().forEach(function(f){f();});undo=[];
+      [].forEach.call(d.querySelectorAll('#print-root .lb-body .lb-tx'),
+        function(tx){
+          var R=tx.closest('.lb-body').getBoundingClientRect();
+          if(R.height) walk(tx,R);
+        });
+    }
+    d.fonts.ready.then(own);
+    W.addEventListener('resize',function(){
+      W.clearTimeout(late);late=W.setTimeout(own,200);});
   }
   /* Runs in the exported file, like htmlPlayer: Right, Space and Page Down
      go to the next page down the file, Left and Page Up back. (Present has
@@ -6347,6 +6488,7 @@
     if(typeof liveNoCopy==='function'&&liveNoCopy()) return;
     if(!outputSlides().length){spNone();return;}
     flushTextEdits();
+    mediaAll(pres).then(asNow(function(){
     var root=onPaper(function(){
       return buildPrintRoot({frames:1});});
     var drawn=flmOut;      /* (the next pages to be built have their own) */
@@ -6377,10 +6519,14 @@
         +')(window);</scr'+'ipt>')
         /* an HTML box whose scripts run takes the keys only once clicked,
            here as in the show: the same function, as text */
-        +'<scr'+'ipt>('+String(hbKeyGuard)+')(window,{wake:1});</scr'+'ipt>';
+        +'<scr'+'ipt>('+String(hbKeyGuard)+')(window,{wake:1});</scr'+'ipt>'
+        +(root.querySelector('[data-jv-v]')?'<scr'+'ipt>('+String(htmlClips)
+          +')(window);('+String(clipKeys)+')(window);</scr'+'ipt>':'');
       /* a board fits itself (htmlBoard) */
       var fitJs=board?'':'<scr'+'ipt>('+String(htmlPageFit)
-        +')(window);</scr'+'ipt>';
+        +')(window);</scr'+'ipt>'
+        +(root.querySelector('.lb-tx')?'<scr'+'ipt>('+String(htmlOwnWords)
+          +')(window);</scr'+'ipt>':'');
       /* lang, because a screen reader has to pick a voice and this
          file is the artefact a colleague actually receives */
       var doc='<!doctype html><html lang="en"><head><meta charset="utf-8">'
@@ -6415,7 +6561,8 @@
             carry('[data-jv-d]',[filmKit,filmShow,filmFrame]),
             String(fxFinish),carry('[data-fx]',[fxKit]),
             carry('.an-fc,.an-spotlit,[data-fc],[data-fz]',
-              [focusGo,focusWas])).join(',')
+              [focusGo,focusWas]),carry('[data-jv-v]',[clipWinds]),
+            carry('[data-jv-h]',[mkGo])).join(',')
         +');</scr'+'ipt>'+boardJs+fitJs
         /* The deck rides inside. Without it a standalone page is pictures
            of slides and cannot be opened for editing again. It is the same
@@ -6436,6 +6583,7 @@
           ?'. Its equations need the internet the first time':'')
         +mediaLostSay(pres),7000);
       }));}));
+    }));
     }));
   }
   menuAction('#mi-html',function(){exportDeckHtml();});
@@ -9022,10 +9170,7 @@
     }
     if(silent||quiet){renderPresTabs();return imported;}
     if(binders.length){
-      binderOpen(binders[binders.length-1]);
-      /* a folder opens on its front page */
-      if(typeof folderPageSoon==='function')
-        folderPageSoon(binders[binders.length-1]);
+      projOpenOn(binders[binders.length-1]);
       toast('Opened the project “'+binders[binders.length-1]+'”',
         5000);
       return imported;
@@ -9981,8 +10126,12 @@
   menuAction('#mi-del',function(){
     /* in a binder, the file on screen, asked as File control asks */
     if(typeof fdpDeleteHere==='function'&&fdpDeleteHere()) return;
-    /* the same question the library asks before it deletes */
+    /* a project's own file, open by itself, leaves the project's list too;
+       Undo brings it back on screen */
     var nm=pres.name;
+    if(fdpDeleteOwned(nm,function(){
+      if(pres.name!==nm&&folderSnap(nm)) choosePresentation(nm);})) return;
+    /* the same question the library asks before it deletes */
     askDeleteDeck(nm,function(){deletePresByName(nm);});
   });
   /* the one "delete a presentation" question, shared by the File menu,

@@ -404,7 +404,7 @@ def test_the_keyboard_guard_runs_everywhere_a_box_is_drawn(out):
     assert "    hbKeyGuard(window,{wake:1});" in out
     assert "    hbKeyGuard(w,{});" in out
     assert ("+'<scr'+'ipt>('+String(hbKeyGuard)+')(window,{wake:1});"
-            "</scr'+'ipt>';") in out
+            "</scr'+'ipt>'") in out
     assert "if(document.activeElement!==f) return;" not in out
     assert "      if(w&&w.f.contentWindow===e.source)" in out
     # it is carried as text, so nothing in it may close a script element

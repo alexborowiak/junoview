@@ -57,5 +57,6 @@ def test_opening_a_project_opens_nothing():
     # a project come back to is File control too, its open files still tabs
     assert "if(keep==='back') projEmptyOpen(nm);" in soon
     # a project come back to, and one opened, say which of the two it is
-    assert "folderPageSoon(nm,back?'back':false,tabs);" in js
+    assert "folderPageSoon(bn,tabs?'back':false,tabs);" in lift_fn(
+        js, "projOpenOn")
     assert "else if(!keep) projOpenBare(nm);" in soon

@@ -167,3 +167,58 @@ def test_homes_card_lists_the_projects_files(page):   # noqa: F811
     assert all(f[2] for f in files)
     # a folder's files step in under it
     assert files[1][3] > files[0][3] == files[6][3], files
+
+
+def _tabs(pg):
+    """the tabs along the top, but for the project's File control"""
+    return [t for t in pg.evaluate(AT)["tabs"]
+            if t not in ("File control", "Climate")]
+
+
+def test_files_open_by_themselves_are_the_projects_tabs_once_it_opens(
+        page):   # noqa: F811
+    pg = page
+    _home(pg)
+    _from_home(pg, "pres", "Methods")
+    _home(pg)
+    _from_home(pg, "pres", "Intro")
+    _home(pg)
+    _from_home(pg, "pres", "Loose talk")
+    assert pg.evaluate(AT)["project"] == ""
+    assert sorted(_tabs(pg)) == ["Intro", "Loose talk", "Methods"]
+    _home(pg)
+    _from_home(pg, "pres", "Intro")
+    # from one of them: it stays on screen, and the other keeps its tab
+    click(pg, "#qat-proj")
+    pg.wait_for_function("SemApp.projOn()==='Climate'", timeout=8000)
+    time.sleep(0.8)
+    at = pg.evaluate(AT)
+    assert (at["project"], at["file"]) == ("Climate", "Climate - Intro"), at
+    assert sorted(_tabs(pg)) == ["Intro", "Loose talk", "Methods"], at
+    # ...which opens it in the project
+    pg.evaluate("""()=>{const t=[...document.querySelectorAll(
+      '#top-tabstrip .top-pres-tab')].find(e=>/Methods/.test(e.textContent));
+      (t.querySelector('.tab-t')||t).click();}""")
+    time.sleep(0.8)
+    at = pg.evaluate(AT)
+    assert (at["project"], at["file"]) == ("Climate", METHODS), at
+    # on Home the project is one tab again, with its files under it
+    _home(pg)
+    assert _tabs(pg) == ["Loose talk"], pg.evaluate(AT)
+
+
+def test_a_project_opened_from_home_shows_its_open_files_as_tabs(
+        page):   # noqa: F811
+    pg = page
+    _home(pg)
+    pg.evaluate("SemApp.presClose&&SemApp.presClose('Climate')")
+    _from_home(pg, "pres", "Methods")
+    _home(pg)
+    pg.evaluate("SemApp.deckOpen('Climate')")
+    pg.wait_for_function("SemApp.projOn()==='Climate'"
+                         "&&!!document.getElementById('deck-folder')",
+                         timeout=8000)
+    time.sleep(0.8)
+    # on File control, with the file still a tab
+    assert "Methods" in _tabs(pg), pg.evaluate(AT)
+    assert pg.evaluate("!!document.getElementById('deck-folder')")

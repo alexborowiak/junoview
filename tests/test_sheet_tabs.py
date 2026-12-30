@@ -289,6 +289,38 @@ def test_a_binders_tab_moves_along_the_binder():
     assert order("calls.push(binderMoveTo('B','b',2));")[1] == [False]
 
 
+@needs_js
+def test_a_dragged_tab_lands_where_its_line_shows():
+    """Five tabs, the one at index 2 in N more (null): the bar shows
+    [0 0-100] [1 102-200] [3 202-300] [4 302-400]."""
+    rs = [{"a": 0, "z": 100}, {"a": 102, "z": 200}, None,
+          {"a": 202, "z": 300}, {"a": 302, "z": 400}, None]
+    def at(x, frm):
+        return _run(("shtDropAt",), "console.log(JSON.stringify([shtDropAt("
+                    + json.dumps(rs) + f",{x},{frm})]));\n")[0]
+    # the first half of a tab: before it. The second half: after it
+    assert at(10, 4) == {"i": 0, "pos": -1}
+    assert at(120, 4) == {"i": 1, "pos": 101}
+    assert at(60, 4) == {"i": 1, "pos": 101}
+    # beside a tab that is in N more, it goes next to the one it is at
+    assert at(190, 4) == {"i": 2, "pos": 201}
+    assert at(210, 0) == {"i": 3, "pos": 201}
+    # past the bar's last tab: after that one, not after all of N more
+    assert at(390, 0) == {"i": 5, "pos": 401}
+    assert at(900, 0) == {"i": 5, "pos": 401}
+    # before them all
+    assert at(-40, 3) == {"i": 0, "pos": -1}
+    # on itself, and on the half beside it of the tab next to it: nothing
+    for x in (105, 195, 60, 210):
+        assert at(x, 1) is None, x
+    # a tab in N more between them is not a place to go to either
+    assert at(190, 3) is None
+    assert at(120, 3) == {"i": 1, "pos": 101}
+    # nothing in the bar at all
+    assert _run(("shtDropAt",), "console.log(JSON.stringify(["
+                "shtDropAt([null,null],5,0)]));\n") == [None]
+
+
 def test_the_keyboard_on_a_tab():
     key = lift_fn(_deck(), "shtKey")
     # along the row, round its ends; the button's own Enter and Space

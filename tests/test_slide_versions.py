@@ -159,7 +159,7 @@ def test_duplicate_never_grows_a_group(out):
     # (the copying rules are slideCopyAt's, which putSlideCopy and the
     # slide sorter share)
     body = out.split("  function slideCopyAt(source,i){")[1].split("\n  }")[0]
-    assert "    delete cp.alt;delete cp.sid;" in body
+    assert "    delete cp.alt;" in body
     assert "    var at=ar?(ar.at+ar.n):(i+1);" in body
     dup = out.split("  function dupSlide(i){")[1].split("\n  }")[0]
     assert "    return putSlideCopy(s,i);" in dup

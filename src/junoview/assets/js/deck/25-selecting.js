@@ -3409,6 +3409,7 @@
   }
   function touchBoot(){
     if(!stage||typeof PointerEvent!=='function') return;
+    stage.addEventListener('touchmove',touchTaken,{passive:false});
     var lastTap=null,holdT=0;
     stage.addEventListener('pointerdown',function(e){
       if(e.pointerType==='mouse'||!e.isPrimary) return;
@@ -3485,18 +3486,32 @@
     document.addEventListener('pointercancel',up,true);
   }
   /* presenting: a quick sideways swipe is the next or the last step */
+  var swipeAt=null;            /* where the finger of one went down */
   function touchSwipe(e){
-    if(e.pointerType!=='touch') return;
+    if(e.pointerType!=='touch'||clipWinds(e)) return;
     var x0=e.clientX,y0=e.clientY,t0=Date.now();
+    swipeAt=[x0,y0];
     function up(ev){
+      if(ev.pointerId!==e.pointerId) return;
       document.removeEventListener('pointerup',up,true);
-      if(ev.pointerId!==e.pointerId||mode!=='view') return;
+      document.removeEventListener('pointercancel',up,true);
+      swipeAt=null;
+      if(ev.type!=='pointerup'||mode!=='view') return;
       var dx=ev.clientX-x0,dy=ev.clientY-y0;
       if(Date.now()-t0>700||Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.5)
         return;
       if(dx<0) advance(); else backStep();
     }
     document.addEventListener('pointerup',up,true);
+    document.addEventListener('pointercancel',up,true);
+  }
+  /* Chrome lets a sideways stroke it may not scroll by coast on unseen, and
+     the next tap only stops that, unless the stroke is taken here. A tap
+     that trembles stays a tap, and a stroke up or down is still a scroll. */
+  function touchTaken(e){
+    if(!swipeAt||mode!=='view'||!e.cancelable) return;
+    var t=e.touches[0],dx=Math.abs(t.clientX-swipeAt[0]);
+    if(dx>6&&dx>Math.abs(t.clientY-swipeAt[1])) e.preventDefault();
   }
   /* ---- Marquee: drag a box on empty canvas to select what it encloses ----
      It starts in the canvas around the page too, scrolls a zoomed canvas

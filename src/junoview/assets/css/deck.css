@@ -15045,7 +15045,9 @@ body.light .jn,body.light .jn-modal{--jn-mix:22%;}
    over the notes only while there are some. */
 .jn-k-page .jn-selbar{position:sticky;top:0;z-index:6;
   min-height:54px;background:var(--chrome-0);margin:0 -22px;padding:0 22px;}
-.jn-q{flex:1 1 160px;max-width:440px;display:flex;align-items:center;gap:8px;
+/* (never wider than the Notes pane: a field's own width depends on its font) */
+.jn-q{flex:1 1 160px;min-width:0;max-width:440px;
+  display:flex;align-items:center;gap:8px;
   padding:0 11px;height:34px;border:1px solid var(--chrome-line);
   border-radius:9px;background:var(--chrome-2);color:var(--chrome-ink-2);}
 .jn-q:focus-within{border-color:var(--accent);}

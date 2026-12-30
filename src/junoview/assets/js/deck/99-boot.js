@@ -42,6 +42,7 @@
     rbnReadoutBoot();           /* folded buttons show their choice */
     rbnShelfBoot();             /* and open into the ribbon's shelf */
     ribbonSlideBoot();          /* a window too narrow for the row */
+    ribbonPressBoot();          /* a fold pop-up being worked in stays */
     rbnTileLines();             /* each tile wide enough for two lines */
   },function(){
     animBoot();

@@ -351,7 +351,9 @@ def test_the_preview_comes_up_in_homes_card_and_pins_below():
             in watch)
     # not pinned until someone pins it
     assert "return fdpPref('pvpin')==='1';" in lift_fn(js, "fdpPvPinned")
-    assert "fdpPvPinned()?fdpPvKeys():[]" in lift_fn(js, "fdpPvDraw")
+    draw = lift_fn(js, "fdpPvDraw")
+    assert "var pin=fdpPvPinned()&&" in draw
+    assert "keys=pin?fdpPvKeys():[]" in draw
     assert "pin:function(){fdpPicked(key);fdpPvPin(true);}" in lift_fn(
         js, "fdpPeekFill")
     assert "'Pin below'" in lift_fn(js, "pvHead")

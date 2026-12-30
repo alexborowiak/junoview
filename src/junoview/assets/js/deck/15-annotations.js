@@ -5153,7 +5153,69 @@
     return i<0?'a slide that is no longer here'
       :('slide '+slideNo(i)+', '+(slideTitle(pres.slides[i])||'untitled'));
   }
-  /* Following one. The URL half opens in a new tab with `noopener`,
+  /* ---- Links to slides, in what is copied ----
+     A link goes to its slide by the slide's name (sid), and the names of
+     one presentation mean nothing in another.
+     PURE. Every link to a slide in `list` (objects, whole slides or
+     paragraphs), an object's own or on some of its words, goes to the name
+     `fn` gives for the one it has, or, given none, is taken off: the words
+     stay. */
+  function linksEach(list,fn){
+    function words(t){
+      return t.replace(/<a\b((?:[^>"]|"[^"]*")*)>([\s\S]*?)<\/a>/g,
+        function(all,at,w){
+          var m=/\bdata-sid="([^"]*)"/.exec(at),to=m&&fn(m[1]);
+          return !m||to===m[1]?all:!to?w
+            :all.replace(m[0],'data-sid="'+to+'"');});
+    }
+    (function walk(o){
+      Object.keys(o).forEach(function(k){
+        var v=o[k],to;
+        if(k==='src'||k==='emb'||!v) return;
+        if(typeof v==='string'){
+          if(v.indexOf('data-sid="')>=0) o[k]=words(v);
+        } else if(k==='link'&&v.to==='slide'){
+          to=fn(v.sid);
+          if(to) v.sid=to; else delete o[k];
+        } else if(typeof v==='object') walk(v);
+      });
+    })(list);
+  }
+  /* PURE. The same for what came from another presentation: a link goes to
+     the slide that came with it (`map`: the names those have here, by the
+     ones they had) or to one of `slides` that has its name. Returns how
+     many had neither, and are gone. */
+  function linksHere(list,map,slides){
+    var lost=0;
+    linksEach(list,function(sid){
+      var to=map&&map[sid]||(slides.some(function(s){
+        return s&&s.sid===sid;})?sid:'');
+      if(!to) lost++;
+      return to;
+    });
+    return lost;
+  }
+  /* ...said last, over whatever is said of the paste itself */
+  function linksLost(n){
+    if(n) setTimeout(function(){
+      toast(n===1?'A link was left out. The slide it goes to is not in this '
+          +'file'
+        :n+' links were left out. The slides they go to are not in this file',
+        7000);},0);
+  }
+  /* Whole slides on their way in from another presentation, each given a
+     name of its own here */
+  function linksOfSlides(list){
+    var map=Object.create(null);
+    list.forEach(function(s){
+      var was=s.sid;
+      s.sid='s'+Math.random().toString(36).slice(2,8);
+      if(was) map[was]=s.sid;
+    });
+    linksLost(linksHere(list,map,pres.slides));
+  }
+  /* ---- Following a link ----
+     The URL half opens in a new tab with `noopener`,
      because a presentation is a window you do not want a linked page
      able to navigate. The slide half reuses `go`, which is the same
      command the presenter console's own jumps send -- so a link and a

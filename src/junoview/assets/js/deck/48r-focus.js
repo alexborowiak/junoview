@@ -30,8 +30,8 @@
   function focusBox(layer,s,q){
     var f=q.f,a=q.a,i=s.annots.indexOf(a),W=100*mopAsp(s),B=null,o,r;
     var el=layer.querySelector('.an-item[data-idx="'+i+'"]'),st=el&&el.style;
-    if(a.oid) B=mkBoxes(layer,s,{k:'draw',mk:{f:'box',on:a.oid,t:f.t,w:f.w,
-      c:f.c,r:f.r}},false);
+    if(a.oid) B=mkBoxes(layer,s,{k:'draw',of:f,mk:{f:'box',on:a.oid,t:f.t,
+      w:f.w,c:f.c,r:f.r}},false);
     if(!B||B.gone){
       /* on its way in, or changed by a move: by its layout, which neither
          touches, and which has where the moves took it */
@@ -595,9 +595,9 @@
       if(focusWords(a)) [].concat(a.focus).forEach(function(f,j){
         if(!f||!Array.isArray(f.t)) return;
         var m={f:'box',on:a.oid,t:f.t,w:f.w,k:f.k},
-          B=mkBoxes(layer,s,{k:'draw',mk:m},write);
-        if(B&&B.gone) lost.push({a:a,j:j});
-        if(!B||B.gone||!write||f.t[0]===m.t[0]&&f.t[1]===m.t[1]
+          B=mkBoxes(layer,s,{k:'draw',of:f,mk:m},write);
+        if(B&&B.gone&&!B.off) lost.push({a:a,j:j});
+        if(!B||B.off||!write||f.t[0]===m.t[0]&&f.t[1]===m.t[1]
           &&f.w===m.w&&f.k===m.k) return;
         f.t=m.t;f.w=m.w;histDrawn=true;
         if(m.k) f.k=m.k; else delete f.k;

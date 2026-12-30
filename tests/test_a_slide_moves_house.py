@@ -85,5 +85,7 @@ def test_no_master_there_means_none_here_rather_than_a_stranger_s():
 def test_the_copy_records_where_it_came_from_and_paste_reads_it():
     out = assets.deck_js()
     assert "    return {deck:pres.name,master:sm?deep(sm):null," in out
-    assert ("    if(slideClipFrom&&slideClipFrom.deck!==pres.name)\n"
-            "      src=slideForThisDeck(slideClip,slideClipFrom);") in out
+    assert ("    if(slideClipFrom&&slideClipFrom.deck!==pres.name){\n"
+            "      src=slideForThisDeck(slideClip,slideClipFrom);\n"
+            # its links to slides go to the slides that came along, or go
+            "      linksOfSlides([src]);") in out

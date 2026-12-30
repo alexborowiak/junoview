@@ -771,17 +771,28 @@
     shtTabStop($('#sht-tabs'),nb);
     try{nb.focus({preventScroll:true});}catch(e){nb.focus();}
   }
-  /* where a drag at x lands: before the first tab whose middle is past x
-     (`down`: at that height, along the list at a side) */
-  function shtDropWhere(x,down){
-    var bs=$$('#sht-tabs .sht-tab'),i,r,a=down?'top':'left',
-      z=down?'bottom':'right';
-    for(i=0;i<bs.length;i++){
-      r=bs[i].getBoundingClientRect();
-      if(x<(r[a]+r[z])/2) return {i:i,pos:r[a]-1};
-    }
-    r=bs.length?bs[bs.length-1].getBoundingClientRect():null;
-    return {i:bs.length,pos:r?r[z]+1:null};
+  /* Where a drag at x lands: before the tab at x on its first half, after it
+     on its second. Only the tabs in the bar count, never those in N more, so
+     a tab goes where its line shows, and one let go past the last tab in the
+     bar goes after that one. Null beside the dragged tab itself (`from`),
+     where nothing moves. PURE: `rs` = the two edges along the bar {a, z} of
+     every tab, null for one that is not in it. */
+  function shtDropAt(rs,x,from){
+    var at=-1,i;
+    rs.forEach(function(r,k){if(r&&(at<0||x>=r.a)) at=k;});
+    if(at<0||at===from) return null;
+    var past=x>=(rs[at].a+rs[at].z)/2,d=past?1:-1;
+    for(i=at+d;rs[i]===null;) i+=d;
+    if(rs[i]&&i===from) return null;
+    return past?{i:at+1,pos:rs[at].z+1}:{i:at,pos:rs[at].a-1};
+  }
+  /* (`down`: at that height, along the list at a side) */
+  function shtDropWhere(x,down,from){
+    return shtDropAt($$('#sht-tabs .sht-tab').map(function(b){
+      if(!b.getClientRects().length) return null;
+      var r=b.getBoundingClientRect();
+      return down?{a:r.top,z:r.bottom}:{a:r.left,z:r.right};
+    }),x,from);
   }
   function shtShowMark(w){
     var bar=$('#deck-sheets'),host=$('#sht-tabs');
@@ -828,10 +839,9 @@
       ?(e.clientY<r.top+14?-8:e.clientY>r.bottom-14?8:0)
       :(e.clientX<r.left+24?-10:e.clientX>r.right-24?10:0);
     if(step) host[down?'scrollTop':'scrollLeft']+=step;
-    var w=shtDropWhere(down?e.clientY:e.clientX,down),
-      from=$$('#sht-tabs .sht-tab').indexOf(d.el);
     /* where it is already: no line, and nothing moves */
-    d.w=(w.i===from||w.i===from+1)?null:w;
+    d.w=shtDropWhere(down?e.clientY:e.clientX,down,
+      $$('#sht-tabs .sht-tab').indexOf(d.el));
     shtShowMark(d.w);
   }
   function shtUp(e){

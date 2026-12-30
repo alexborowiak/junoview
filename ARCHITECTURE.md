@@ -257,7 +257,10 @@ know how each kind keeps its number.
   says what it is on: an object, by its `oid`, and which words, cells or part of
   it. Where that is comes from the page as it is drawn, so `mkFollow` runs after
   a slide is painted and puts each mark where its object is; in the editor the
-  mark is changed, in a show only what is drawn of it. A *focus* (deck/48r) is
+  mark is changed, in a show only what is drawn of it. Which words those are
+  after an edit, or in a box that turns into other words, is deck/48q2; how a
+  mark gets from one step of its object to the next is deck/48q3, and there a
+  file has the mark where it is as the object arrives. A *focus* (deck/48r) is
   not an object: the slide zooms, blurs or glows for as long as it stays. A *move*
   is a motion path that comes back to where it began (deck/48g2).
 - **Only a step forward plays.** A slide is drawn again on every click, on a

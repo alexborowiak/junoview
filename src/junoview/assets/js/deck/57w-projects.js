@@ -702,6 +702,46 @@
     projTabsSet(bn,t);
     return true;
   }
+  /* the files of project `b` that are open by themselves, in the order
+     they were opened */
+  function projLoose(b){
+    var of={};
+    b.members.forEach(function(m){of[m.deck]=1;});
+    return rawOpenNames().filter(function(n){
+      return of[n]&&binderMemberHere(n)&&!folderIsOne(n);});
+  }
+  /* The tabs a project opens with from outside: those it has, when it is
+     open already, then its files open by themselves. null when that is
+     none: it opens with nothing open. */
+  function projTabsNow(bn){
+    var b=projRec(bn);
+    if(!b) return null;
+    var on=rawOpenNames().indexOf(bn)>=0,t=on?projTabsRaw(bn,b):[];
+    projLoose(b).forEach(function(n){
+      if(t.indexOf('d:'+n)<0) t.push('d:'+n);});
+    return on||t.length?t:null;
+  }
+  /* A project opened from outside (Home, the library, its tab, a file, a
+     folder) is seen on File control, with those tabs. */
+  function projOpenOn(bn,member){
+    var tabs=member?null:projTabsNow(bn);
+    binderOpen(bn,member);
+    if(!member) folderPageSoon(bn,tabs?'back':false,tabs);
+  }
+  /* A project opened takes its files that are open by themselves in as
+     tabs of its own: beside it they would be shown nowhere. One of the
+     project's own is then no longer open by itself. */
+  function projTabsTake(bn){
+    var b=projRec(bn),loose=b?projLoose(b):[];
+    if(!loose.length) return;
+    var kept=Array.isArray(projTabsAll()[bn]),t=kept?projTabsRaw(bn,b):[];
+    loose.forEach(function(n){
+      if(t.indexOf('d:'+n)<0) t.push('d:'+n);
+      if(b.members.some(function(m){return m.deck===n&&m.own;}))
+        binderTabDrop(n);
+    });
+    projTabsSet(bn,t);
+  }
   /* a file or a project renamed (binderRenamed): the tabs open for it,
      and a renamed project's folded folders, follow the new name */
   function projRenamed(old,nm){
@@ -1831,12 +1871,9 @@
         'Keep a whole copy in the project');
       if(mm.own) pjtSendRows(m,bn,key,ev);
       pjtMoveRows(m,bn,key);
-      if(!mm.own) pjtMenuRow(m,bic('minus'),'Take out of the project',
-        function(){binderRemove(bn,deck,true);},
-        'Keep the file among your other files');
-      else if(dhere&&typeof fdpSaveOwn==='function')
+      if(!mm.own||dhere)
         pjtMenuRow(m,bic('minus'),'Take out of the project',function(){
-          fdpSaveOwn(bn,mm);},
+          fdpTakeOut(bn,mm);},
           'Keep the file among your other files');
       pjtMenuRow(m,bic('trash'),'Delete',function(){projDeleteDeck(bn,deck);},
         'You will be asked first','warn');

@@ -185,6 +185,17 @@
       if(nk&&!mediaStore()[nk]&&!seen[nk]){seen[nk]=1;mediaGet(nk);}
     });
   }
+  /* the same, for a page that is about to be written and has them in it:
+     done once each has come, or is known to be missing */
+  function mediaAll(p){
+    var jobs=[];
+    ((p&&p.slides)||[]).forEach(function(sl){
+      (sl.annots||[]).forEach(function(a){
+        mediaKeysOf(a).forEach(function(k){
+          if(!mediaStore()[k]) jobs.push(mediaGet(k));});});
+    });
+    return Promise.all(jobs);
+  }
   /* the clips this deck names but this browser does not hold: the one
      case a self-contained save cannot be, said rather than silent */
   function mediaMissing(p){
@@ -341,7 +352,8 @@
     v.className='an-mediael';
     v.preload='metadata';
     if(kind==='video'){v.playsInline=true;if(a.poster) v.poster=a.poster;}
-    if(a.mute) v.muted=true;
+    /* (defaultMuted is the attribute, which a saved page keeps) */
+    if(a.mute) v.muted=v.defaultMuted=true;
     v.controls=!editing&&a.ctrl!==0;
     v.setAttribute('aria-label',a.alt||a.name||(a.audio?'Audio clip':'Video'));
     var rec=mediaStore()[a.vkey];
@@ -350,23 +362,40 @@
     else if(a.vkey) mediaGet(a.vkey).then(function(r){
       if(r&&v.isConnected) v.src=mediaBlobUrl(a.vkey);});
     var tr=mediaTrimOf(a);
+    /* the click it leaves on stops it */
+    var leaves=!editing&&animGoing(pres.slides[cur],a);
+    /* what a saved page has to know of it: the page keeps no listeners */
+    if(inline) v.setAttribute('data-jv-v',JSON.stringify([tr.s,
+      tr.e<Infinity?tr.e:0,a.loop?1:0,mediaAutoOf(a)?1:0,leaves?1:0]));
     var key=cur+':'+i,st=mediaState[key];
+    /* a clip that has not arrived yet (a build) must not start behind its
+       own invisibility */
+    function early(){return !!(v.closest&&v.closest('.an-prebuild'));}
+    /* Where it is, for the next drawing of the slide. One that has not
+       arrived has no place yet, and one the slide has let go of has handed
+       its own on already. */
+    function keep(on){
+      if(!editing&&v.isConnected&&!early())
+        mediaState[key]={t:v.currentTime,playing:on};
+    }
     v.addEventListener('loadedmetadata',function(){
       var at=(st&&st.t!=null)?st.t:tr.s;
       if(at>0){try{v.currentTime=at;}catch(e){}}
       if(editing||inline) return;
-      /* a clip that has not arrived yet (a build) must not start
-         behind its own invisibility */
-      var hidden=v.closest&&v.closest('.an-prebuild');
+      var hidden=early();
+      if(hidden) mediaState[key]=null;      /* it arrives afresh */
+      if(leaves) return;
       if(st&&st.playing&&!hidden) v.play().catch(function(){});
       else if(mediaAutoOf(a)&&!st&&!hidden) v.play().catch(function(){});
     });
     v.addEventListener('timeupdate',function(){
       if(tr.e<Infinity&&v.currentTime>=tr.e){
         if(a.loop){v.currentTime=tr.s;}
-        else{v.pause();try{v.currentTime=tr.e;}catch(e){}}
+        /* (the move back to its end is a timeupdate too) */
+        else if(!v.paused||v.currentTime>tr.e+0.05){
+          v.pause();try{v.currentTime=tr.e;}catch(e){}}
       }
-      if(!editing) mediaState[key]={t:v.currentTime,playing:!v.paused};
+      keep(!v.paused);
     });
     v.addEventListener('ended',function(){
       if(a.loop){v.currentTime=tr.s;v.play().catch(function(){});}
@@ -374,12 +403,70 @@
     v.addEventListener('play',function(){
       if(v.currentTime<tr.s||(tr.e<Infinity&&v.currentTime>=tr.e-0.05)){
         try{v.currentTime=tr.s;}catch(e){}}
-      if(!editing) mediaState[key]={t:v.currentTime,playing:true};
+      keep(true);
     });
-    v.addEventListener('pause',function(){
-      if(!editing) mediaState[key]={t:v.currentTime,playing:false};
-    });
+    v.addEventListener('pause',function(){keep(false);});
     return v;
+  }
+  /* Is this press along a clip's own controls? A finger drawn along them
+     winds the clip and is no swipe. (An exported page has this too, as
+     text, where a slide is scaled to the screen, controls and all.) */
+  function clipWinds(e){
+    var v=e.target.closest&&e.target.closest('video[controls],audio[controls]');
+    if(!v) return false;
+    var r=v.getBoundingClientRect(),k=r.height/(v.offsetHeight||1);
+    return v.tagName==='AUDIO'||e.clientY>r.bottom-64*k;
+  }
+  /* Once one of a clip's own controls is pressed, Chrome keeps every key to
+     it, and the talk no longer goes on. So a clip that a press gave the
+     focus lets go of it when the press is over. One reached with Tab keeps
+     it: the keys are for its controls then. (An exported page has this as
+     text too.) */
+  function clipKeys(W,on){
+    W.document.addEventListener('focusin',function(e){
+      var v=e.target;
+      if(!/^(VIDEO|AUDIO)$/.test(v.tagName)||(on&&!on())) return;
+      W.setTimeout(function back(){
+        if(v.matches(':active')) W.setTimeout(back,50);
+        else if(!v.matches(':focus-visible')) v.blur();
+      },0);
+    });
+  }
+  /* ---- Clips in an exported page ---- */
+  /* Runs in the exported file, as text, like htmlPlayer (60), so it uses
+     nothing from this closure and has no "<" followed by "/". A clip starts
+     and stops where it was trimmed, goes round if it loops, and a press
+     plays or stops one with no controls. Media events do not bubble, so
+     they are heard on their way down: the show's copies of a slide come
+     and go. */
+  function htmlClips(W){
+    var d=W.document;
+    function go(v){var p=v.play();if(p&&p.catch) p.catch(function(){});}
+    function hear(kind,f){
+      d.addEventListener(kind,function(e){
+        var v=e.target,t=v&&v.getAttribute&&v.getAttribute('data-jv-v');
+        if(t) f(v,JSON.parse(t));
+      },true);
+    }
+    hear('loadedmetadata',function(v,t){
+      if(t[0]>v.currentTime) v.currentTime=t[0];});
+    hear('play',function(v,t){
+      if(t[0]>v.currentTime||(t[1]&&v.currentTime>=t[1]-0.05))
+        v.currentTime=t[0];
+    });
+    hear('timeupdate',function(v,t){
+      if(!t[1]||t[1]>v.currentTime) return;
+      if(t[2]) v.currentTime=t[0];
+      else if(!v.paused||v.currentTime>t[1]+0.05){
+        v.pause();v.currentTime=t[1];}
+    });
+    hear('ended',function(v,t){if(t[2]){v.currentTime=t[0];go(v);}});
+    d.addEventListener('click',function(e){
+      var b=e.target.closest&&e.target.closest('.an-video'),
+        v=b&&b.querySelector('[data-jv-v]');
+      if(!v||v.controls) return;
+      if(v.paused) go(v); else v.pause();
+    });
   }
   /* a clip that never had a picture -- an audio file -- still needs one
      to export as: a dark tile with a note mark and its name */
@@ -616,6 +703,7 @@
   /* ---- Event wiring, from the boot sequence ---- */
   function mediaBoot(){
     mediaTrimBoot();
+    clipKeys(window,function(){return mode==='view';});
     var et=$('#et-media'),fi=$('#media-file');
     if(et&&fi) et.addEventListener('click',function(){fi.value='';fi.click();});
     if(fi) fi.addEventListener('change',function(){

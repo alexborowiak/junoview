@@ -2340,7 +2340,9 @@
     /* Duplicate never grows a group; New version is the verb that does.
        The copy is an ordinary slide placed after the whole group, or it
        would land inside the run and become a version. */
-    delete cp.alt;delete cp.sid;
+    delete cp.alt;
+    /* one cut and put back is the slide it was, to the links that go to it */
+    if(cp.lk||linkSlideIdx(cp.sid)>=0) delete cp.sid;
     var ar=altRun(i);
     var at=ar?(ar.at+ar.n):(i+1);
     /* a copy of a part's slide is the talk's own, and a copy is never put
@@ -2408,6 +2410,7 @@
     var words=many.map(function(q){return (q.annots||[]).filter(function(a){
       return a&&!a.hide&&a.k!=='image'&&a.k!=='cell';}).map(annotWords)
       .filter(Boolean).join('\n\n');}).filter(Boolean).join('\n\n');
+    clipMarked=false;
     sysClipWrite([],words||('Junoview slide '+slideNo(i)));
     clipBare=!words;
     return true;
@@ -2430,8 +2433,10 @@
     if(!slideClip) return false;
     if(slideClipFrom&&slideClipFrom.all) return slidesPaste(i);
     var src=slideClip;
-    if(slideClipFrom&&slideClipFrom.deck!==pres.name)
+    if(slideClipFrom&&slideClipFrom.deck!==pres.name){
       src=slideForThisDeck(slideClip,slideClipFrom);
+      linksOfSlides([src]);
+    }
     return putSlideCopy(src,i);
   }
   /* Several copied together go in together, in their order, as one undo
@@ -2439,9 +2444,11 @@
      too, in a group of their own. */
   function slidesPaste(i){
     if(slideNone('paste')) return false;
-    var puts=slideCopiesAt(slideClipFrom.all.map(function(c){
-      return {s:c.from.deck!==pres.name?slideForThisDeck(c.s,c.from):c.s,
-        was:c.s};}),i);
+    var far=slideClipFrom.deck!==pres.name,
+      list=slideClipFrom.all.map(function(c){
+        return {s:far?slideForThisDeck(c.s,c.from):c.s,was:c.s};});
+    if(far) linksOfSlides(list.map(function(c){return c.s;}));
+    var puts=slideCopiesAt(list,i);
     if(!puts.length) return false;
     cur=pres.slides.indexOf(puts[0]);activePane=-1;selAnnot=null;selSet=[];
     filmPickPres=pres;
@@ -2746,10 +2753,10 @@
     var from=row?row.label:d.name;
     histSettle();
     var at=Math.min(cur,pres.slides.length-1),first=-1,n=0;
-    rsNow.pick.forEach(function(i){
-      var s=(d.slides||[])[i];
-      if(!s) return;
-      var cp=rsSlideFor(s,d,keepLook);
+    var list=rsNow.pick.map(function(i){return (d.slides||[])[i];})
+      .filter(Boolean).map(function(s){return rsSlideFor(s,d,keepLook);});
+    linksOfSlides(list);
+    list.forEach(function(cp){
       var put=slideCopyAt(cp,at);
       if(put<0) return;
       if(first<0) first=put;

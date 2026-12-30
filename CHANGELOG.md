@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+### Marks stay on their words, clips play in an exported page
+
+- A mark, or a zoom or glow, stays on its own words when their text turns into
+  another. It moves along with them, and it is not shown while they are not
+  there. In PowerPoint a mark still keeps one place.
+- A mark on words goes when the words are deleted, and stays when a word is
+  typed again. The thumbnail shows it as the text arrives.
+- Press the first word of a line in a list, and only that word is picked.
+- Videos and sounds play in an exported web page and in its show, with their
+  trim, repeat and mute.
+- A trimmed clip stops at its end, and one that comes in on a click starts. The
+  arrow keys go on working after you press a clip's Play.
+- An exported page keeps its **Back** button on a phone, and a tap just after a
+  swipe counts.
+- A folded group's menu on the ribbon stays open from one press to the next,
+  and goes when its button goes.
+- Deleting a project's file while it is open by itself can be undone, and so
+  can **Take out of the project**.
+- Files of a project that were opened by themselves become its tabs when the
+  project opens. One of them used to lose its tab.
+- **Pin preview below** stays on File control whatever you pick, and says so
+  when a file has nothing to show.
+- A link to a slide goes along with what you paste, reuse or copy into another
+  presentation, and goes to the slide that came with it. With no such slide the
+  link is left out and Junoview says so. It used to stay and do nothing.
+- A slide that is cut and pasted back is still the slide its links go to. A
+  copied slide also pastes in a browser that keeps the clipboard to itself.
+- A logbook's web page has each word once, for Select all, Find and screen
+  readers. Every page used to hold the whole text.
+- A dragged tab at the foot of the window lands where its line shows. With some
+  tabs in **N more**, it could land behind one of those or at the very end.
+- The Notes pane no longer slides sideways when its search box is wider than
+  the pane.
+
 ### Faster files, a project on show, plainer large icons
 
 - A file with many pictures opens, edits, undoes and saves much faster, and so

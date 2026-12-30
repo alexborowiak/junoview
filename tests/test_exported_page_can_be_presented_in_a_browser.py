@@ -158,12 +158,15 @@ def _pinch(page, x, y, d0, d1) -> None:
     _touch(page, *([(x - d, y), (x + d, y)] for d in reach))
 
 
+# the middle of one of the show's buttons
+AT = """w=>{const r=[...document.querySelectorAll('.jv-bar button')]
+  .find(b=>b.textContent===w).getBoundingClientRect();
+  return [r.x+r.width/2,r.y+r.height/2];}"""
+
+
 def _press(page, word: str, times: int = 1) -> None:
     """A finger on one of the show's buttons."""
-    x, y = page.evaluate("""w=>{const r=[...document
-      .querySelectorAll('.jv-bar button')].find(b=>b.textContent===w)
-      .getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2];}""",
-                         word)
+    x, y = page.evaluate(AT, word)
     for _ in range(times):
         page.touchscreen.tap(x, y)
         page.wait_for_timeout(80)
@@ -432,7 +435,16 @@ def test_a_finger_goes_on_goes_back_and_ends_the_show(
     ph.touchscreen.tap(60, 500)
     ph.wait_for_function(NUM + ".includes('click 2 of 2')")
     ph.wait_for_function(BAR + "==='Back,End show'")
+    where = ph.evaluate(AT, "Back")
     _press(ph, "Back")
+    ph.wait_for_function(NUM + ".includes('click 1 of 2')")
+    # at the start Back goes, and a tap where it was is not a step on
+    _press(ph, "Back")
+    ph.wait_for_function(BAR + "==='End show'")
+    ph.touchscreen.tap(*where)
+    ph.wait_for_timeout(300)
+    assert "click 0 of 2" in ph.evaluate(NUM)
+    ph.touchscreen.tap(60, 500)
     ph.wait_for_function(NUM + ".includes('click 1 of 2')")
     # they go by themselves, and leaving full screen, which leaves the show
     # up, brings the way out back

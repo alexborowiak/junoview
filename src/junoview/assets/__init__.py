@@ -151,7 +151,7 @@ DECK_PARTS = (
     "48n-film-pick",
     "48o-film-pane",
     "48p-film-gif",
-    "48q-marks",
+    "48q-marks", "48q2-mark-words", "48q3-mark-steps",
     "48r-focus",
     "48s-point-out",
     "48s2-part-pick",

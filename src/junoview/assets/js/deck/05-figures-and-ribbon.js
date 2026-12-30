@@ -2025,7 +2025,9 @@
     ribbonFitStats.fits++;
     var ctx={bar:bar,W:W,gs:inp.gs,shown:inp.shown,idx:inp.idx,
       calc:inp.calc,armed:inp.armed,fam:null,measured:0,guessed:0,
-      stale:false};
+      stale:false,held:ribbonPopOpen(ribbonPressed)?ribbonPressed
+        :fresh?ribbonHeld:null};
+    ribbonHeld=ctx.held;
     ctx.calcOf=function(g){
       var c=ctx.calc.get(g);
       if(!c){c=rbnReadoutCalc(g);ctx.calc.set(g,c);}
@@ -2534,11 +2536,68 @@
      is due: a button over a group whose controls changed reads its name
      and title again (rbnFoldRefresh), every button on the row wears its
      choice, and a change of fit closes what the old row had open (a
-     button's pop-up and the View menu) */
+     button's pop-up, the View menu, and a menu whose button has gone) */
   function ribbonFitClosePops(bar){
     $$('.rbn-foldmenu',bar).forEach(function(m){
+      if(ribbonPopHeld(m)) return;
       if(!m.hidden&&!ribbonPopInUse(m)) overlayHide(m);});
     if(viewFolded) closeViewMenu();
+    ribbonLostMenus(bar).forEach(overlayHide);
+  }
+  /* the open menus hung from a button of the bar that no longer shows: a
+     table's Fill menu, once the table is deleted */
+  function ribbonLostMenus(bar){
+    if(typeof overlayStack==='undefined') return [];
+    return overlayStack.filter(function(o){
+      return o.btn&&bar.contains(o.btn)&&!o.btn.getClientRects().length;
+    }).map(function(o){return o.menu;});
+  }
+  /* ---- A fold pop-up being worked in ----
+     The last press or key was in a fold button's pop-up, or in a menu
+     opened from it: somebody is at work there (a table's rows, one after
+     another), so it stays up through the fits its own changes ask for. A
+     press off it or Escape closes it, and so does its group leaving the
+     row or opening out, and a press that puts something new on the slide
+     or picks up a tool to draw it with (the pop-up is over the slide). The
+     group is what is kept: a fit that measures the row makes the pop-up
+     again. */
+  var ribbonPressed=null,ribbonPressAt='';
+  var ribbonHeld=null;     /* the group whose pop-up this fit owes back */
+  function ribbonPressBoot(){
+    ['pointerdown','keydown'].forEach(function(k){
+      document.addEventListener(k,function(e){
+        ribbonPressed=ribbonPressGroup(e.target);
+        ribbonPressAt=ribbonWorkOn();},true);});
+  }
+  function ribbonWorkOn(){
+    var s=pres&&pres.slides&&pres.slides[cur];
+    return cur+'/'+((s&&s.annots)||[]).length;
+  }
+  function ribbonPressGroup(t){
+    var m=t&&t.closest&&t.closest('.rbn-foldmenu');
+    if(!m&&t) overlayStack.forEach(function(o){
+      if(!m&&o.btn&&o.menu.contains(t)) m=o.btn.closest('.rbn-foldmenu');});
+    return m?m.closest('.rbn-grp'):null;
+  }
+  function ribbonPopHeld(m){
+    var g=m.closest('.rbn-grp');
+    return !!g&&g===ribbonPressed&&tool==='select'
+      &&ribbonPressAt===ribbonWorkOn()&&!g.hidden&&!g.hasAttribute('data-off');
+  }
+  /* ...and up again when the fit has made it anew */
+  function ribbonPopOpen(g){
+    var m=g&&rbnFoldMenu(g);
+    return !!m&&!m.hidden;
+  }
+  function ribbonPopBack(g){
+    var m=g&&rbnFoldMenu(g);
+    if(!m||!m.hidden||!ribbonPopHeld(m)) return;
+    var btn=m.parentNode.querySelector('.rbn-foldbtn');
+    if(!btn.getClientRects().length) return;
+    overlayShow(btn,m);floatMenu(btn,m);
+  }
+  function rbnFoldMenu(g){
+    return g.querySelector(':scope>.rbn-foldwrap>.rbn-foldmenu');
   }
   /* a fold button's pop-up with a menu of its own open over it is being
      worked in (the Shadow menu, which stays open for its sliders, in a
@@ -2561,6 +2620,7 @@
       else rbnFoldReadoutWrite(g,ctx.calc.get(g)||rbnReadoutCalc(g));
     });
     rbnShelfRestore();
+    ribbonPopBack(ctx.held);
   }
   /* what each state needs, per input: a font and the width's bracket are
      part of the input. The most recently used are kept. */
@@ -3434,9 +3494,10 @@
   /* what refolding would have given the button, without rebuilding it.
      The fit keeps a group folded that it would only have unfolded and
      refolded, and calls this (ribbonFitFinish) when what the group holds
-     has changed: the popover is shut and the shelf given up exactly as
-     rbnUnfoldGroup and rbnShelfRestore would leave them, and the name,
-     title and readout are read again as rbnFoldGroup would write them */
+     has changed: the popover is shut (but not while it is being worked
+     in) and the shelf given up exactly as rbnUnfoldGroup and
+     rbnShelfRestore would leave them, and the name, title and readout are
+     read again as rbnFoldGroup would write them */
   function rbnFoldRefresh(g){
     var wrap=null;
     [].slice.call(g.children).forEach(function(c){
@@ -3444,7 +3505,7 @@
     if(!wrap) return;
     if(rbnShelfFor===g&&(g.hidden||g.hasAttribute('data-off'))) rbnShelfClose();
     var menu=wrap.querySelector('.rbn-foldmenu');
-    if(menu&&!menu.hidden) overlayHide(menu);
+    if(menu&&!menu.hidden&&!ribbonPopHeld(menu)) overlayHide(menu);
     var btn=wrap.querySelector('.rbn-foldbtn');
     if(btn){
       var name=rbnFoldName(g);

@@ -1116,8 +1116,9 @@
         if(o.w!=null){set(q,'width',o.w.toFixed(2)+'px');
           set(q,'height',o.h.toFixed(2)+'px');}
       });
-      /* where it is, for an arrow tied to it (mopRect) */
-      el._morph={x:b.x+b.l,y:b.y+b.t,w:b.w,h:b.h};
+      /* where it is, for an arrow tied to it (mopRect), and when it began,
+         for a mark on it (mkGo) */
+      el._morph={x:b.x+b.l,y:b.y+b.t,w:b.w,h:b.h,t0:t0};
     }
     function end(){
       if(over) return;

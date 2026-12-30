@@ -183,6 +183,9 @@
   function chsSecs(st){return mopNum(st&&st.dur,1,0.03,30);}
   function chsLong(a,g){                /* a click's, in seconds */
     return g.reduce(function(n,i){return n+chsSecs(chsOf(a)[i]);},0);}
+  function chsMs(a,g){                  /* each of its steps', in ms */
+    return g.map(function(i){
+      return Math.round(chsSecs(chsOf(a)[i])*1000);});}
   /* A board and a logbook have no clicks. A chart carried there from a
      slide is the chart it arrives as. */
   function chsOk(){
@@ -292,8 +295,7 @@
      `el` holds, or is, already. `at`: how far into it, milliseconds. */
   function chsRun(el,s,a,g,at){
     if(!el||at>=chsLong(a,g)*1000) return null;
-    var ms=g.map(function(i){return chsSecs(chsOf(a)[i])*1000;}),
-      ks=chsFroms(g);
+    var ms=chsMs(a,g),ks=chsFroms(g);
     if(a.k!=='chart') return stpRun(el,s,a,ks,ms,at);
     var last=el.querySelector('.an-chartsvg:not([data-morph])');
     if(!last) return null;
@@ -331,11 +333,21 @@
       if(t0!=null&&g[g.length-1]===k-1)
         chsRun(el,s,a,g,performance.now()-t0);});
   }
+  /* the change object `i` is going through, {g: its steps, t0: when it
+     began}, or null */
+  function chsGoing(ctx,a,i){
+    var on=null;
+    if(chsClicks(a)) chsGroups(a).forEach(function(g,n){
+      var t0=ctx.on[chsId(a,i,n)];
+      if(t0!=null&&performance.now()-t0<chsLong(a,g)*1000) on={g:g,t0:t0};});
+    return on;
+  }
   /* the presenter's picture of the slide (mopCopy) */
   function chsCopy(root,s){
     (s.annots||[]).forEach(function(a,i){
       if(chsClicks(a)) chsPlay(mopLive,s,a,i,root.querySelector(
         '.an-item[data-idx="'+i+'"]'),chsNow(s,a));});
+    mkGoOn(root,s,mopLive);
   }
   /* A frame of an exported page (mopMark): the drawings a chart goes
      through on the click the frame is for, kept with it, and how long each
@@ -346,8 +358,8 @@
       var g=chsGroups(a)[k-1-plan.base[i]-chsLead(a)];
       var el=g&&page.querySelector('.an-item[data-idx="'+i+'"]');
       if(!el) return;
-      var ms=g.map(function(j){
-        return Math.round(chsSecs(chsOf(a)[j])*1000);});
+      var ms=chsMs(a,g);
+      mkMark(page,s,i,g);
       if(a.k!=='chart'){stpMark(el,s,a,chsFroms(g),ms);return;}
       var t=document.createElement('template');
       chsFroms(g).forEach(function(j){
@@ -370,6 +382,7 @@
         most=Math.max(most,ms.reduce(function(a,b){return a+b;},0)/1000);
       }catch(e){}
     });
+    mkFrame(root);
     return most;
   }
   /* PowerPoint has nothing that turns one chart into another. It gets each
@@ -500,9 +513,12 @@
   }
   /* steps g[0] to its last, played on the slide; how long, in seconds */
   function chsShow(a,g){
+    var s=pres.slides[cur],el=chsEl(a),was=el&&mkSpots(el.parentNode,s);
     chsGoTo(a,g[g.length-1]+1);
-    var el=chsEl(a),s=pres.slides[cur];
-    chsRun(el,s,a,g,0);
+    el=chsEl(a);
+    if(chsRun(el,s,a,g,0)&&was)
+      mkMoves(el.parentNode,s,chsIdx(a),was,g).forEach(function(q){
+        mkGo(q[1],q[2],q[3],0,chsIdx(a));});
     if(el&&a.stp) mopFollow(el.parentNode,s);   /* what is tied to it */
     return chsLong(a,g);
   }

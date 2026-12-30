@@ -2456,12 +2456,16 @@
      (copyParas); marked words go through the editor's own allow-list
      (sanitizeRich: word colours, sizes, typefaces, highlights, word
      styles), whereas anyone else's lose their colours and sizes for the
-     page's. Returns the words of the marked block, or '' when unmarked. */
+     page's. Returns the words of the marked block, or '' when unmarked,
+     without a link to a slide that is not here. */
   function pasteOurs(html){
     if(!/data-jv-copy="1"/.test(String(html||''))) return '';
     var t=document.createElement('template');t.innerHTML=String(html);
     var box=t.content.querySelector('[data-jv-copy="1"]');
-    return box?sanitizeRich(box.innerHTML).html:'';
+    if(!box) return '';
+    var w=[sanitizeRich(box.innerHTML).html];
+    linksHere(w,null,pres.slides);
+    return w[0];
   }
   /* ---- What copied words point at ----
      A mark in the words names something kept elsewhere in their file: a
@@ -5603,6 +5607,7 @@
       var need=mine?mem.need:needsRead(html),
         inLb=paraOn&&el.classList.contains('lb-tx'),
         brought=needsPut(need),mps=mine?deep(mem.ps):null;
+      if(mps) linksHere(mps,null,pres.slides);
       if(need&&mps&&inLb) needsNotes(need,mps);
       function step(){
         if(brought) edAlso(el,function(back){brought(!back);});

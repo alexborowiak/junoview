@@ -225,3 +225,67 @@ def test_a_menu_goes_when_its_folded_group_leaves_the_row(pg):
     _settle(pg)
     assert _annots(pg) == []
     assert not _shows(pg, ".tbl-fill-menu")
+
+
+def _rows(pg):
+    return len(_annots(pg)[0]["rows"])
+
+
+def test_buttons_of_a_folded_group_can_be_pressed_one_after_another(pg):
+    """The rows of a table are added one after another from the pop-up: no
+    press closes it. A press off it does, and so does Escape."""
+    _open_folded(pg, _TABLE, "object", "#fmt-tbl-rowplus")    # and presses it
+    for rows in (3, 4):
+        assert _rows(pg) == rows
+        assert _shows(pg, "#fmt-tbl-rowplus")
+        pg.click("#fmt-tbl-rowplus")
+        _settle(pg)
+    pg.click("#fmt-tbl-head")                 # its words change on the door
+    _settle(pg)
+    assert (_rows(pg), _shows(pg, "#fmt-tbl-head")) == (5, True)
+    pg.keyboard.press("Escape")
+    _settle(pg)
+    assert not _shows(pg, "#fmt-tbl-rowplus")
+    pg.click(".rbn-grp:has(#fmt-tbl-rowplus) .rbn-foldbtn")
+    _settle(pg)
+    pg.click("#fmt-tbl-rowminus")
+    _settle(pg)
+    assert (_rows(pg), _shows(pg, "#fmt-tbl-rowminus")) == (4, True)
+    x, y, w, h = pg.evaluate(
+        "(()=>{const r=document.querySelector('#deck-stage')"
+        ".getBoundingClientRect();return [r.x,r.y,r.width,r.height]})()")
+    pg.mouse.click(x + w * 0.9, y + h * 0.9)
+    _settle(pg)
+    assert not _shows(pg, "#fmt-tbl-rowminus")
+
+
+def test_a_folded_group_s_pop_up_goes_when_a_tool_is_picked_up(pg):
+    """The pop-up is over the slide the box is about to be drawn on."""
+    _open_folded(pg, _TEXT, "text", '[data-tool="text"]')
+    assert _shows(pg, "#deck-stage .annot-layer.tool-text")
+    assert not pg.evaluate(
+        "[...document.querySelectorAll('.rbn-foldmenu')].some("
+        "m=>!m.hidden&&m.getClientRects().length)")
+
+
+def test_a_menu_goes_with_its_button_on_a_row_that_is_not_folded(pg):
+    """The table is deleted with its Fill menu open, in a window wide enough
+    for the whole Table group."""
+    pg.evaluate("t=>window.SemDeckImport(t,false)", json.dumps(
+        {"name": "wide", "slides": [{"layout": "blank",
+                                     "annots": [_TABLE]}]}))
+    pg.set_viewport_size({"width": 2600, "height": 800})
+    _settle(pg)
+    pg.click("#deck-stage .annot-layer>.an-item")
+    _settle(pg)
+    pg.click("#rbn-tab-object")
+    _settle(pg)
+    assert not pg.evaluate("!!document.querySelector('#fmt-tbl-fill')"
+                           ".closest('.rbn-folded')")
+    pg.click("#fmt-tbl-fill")
+    _settle(pg)
+    assert _shows(pg, ".tbl-fill-menu")
+    pg.keyboard.press("Delete")
+    _settle(pg)
+    assert _annots(pg) == []
+    assert not _shows(pg, ".tbl-fill-menu")

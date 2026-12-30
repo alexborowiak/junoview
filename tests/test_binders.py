@@ -233,7 +233,7 @@ def test_one_file_holds_the_binder_and_a_copy_of_each():
     assert imp.count("renamed[base]=nm;") == 4
     assert "binders.forEach(function(b){binderImported(b,renamed);" in imp
     assert "projAbsorb(b);});" in imp   # its pictures into the store
-    assert imp.index("binderOpen(binders[binders.length-1]);") \
+    assert imp.index("projOpenOn(binders[binders.length-1]);") \
         < imp.index("if(first.kept){")
 
 

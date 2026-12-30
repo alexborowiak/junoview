@@ -120,13 +120,15 @@
   function stpAt(a,k){
     var v=Object.assign({},stpBare(a)),st=v.states;
     delete v.states;delete v.gen;delete v.stp;
-    stpWhose.set(v,stpOf(a));
+    stpWhose.set(v,[stpOf(a),Math.max(0,k|0)]);
     return stpInto(v,Array.isArray(st)?st:[],Math.max(0,k|0));
   }
   /* ...and the one in the deck it is a step of: what is known of an object
-     by which it is, such as an equation's number, is known of that */
+     by which it is, such as an equation's number, is known of that. stpNth
+     is which of its steps. */
   var stpWhose=new WeakMap();
-  function stpOf(a){return stpWhose.get(a)||a;}
+  function stpOf(a){return (stpWhose.get(a)||[a])[0];}
+  function stpNth(a){return (stpWhose.get(a)||[a,0])[1];}
   /* `fn` with the object as its k-th step, whichever is on the slide */
   function stpAs(a,k,fn){
     var on=a.stp?a.stp.k:0;
@@ -155,15 +157,18 @@
   function stpArrives(s){
     var an=(s&&s.annots)||[];
     return an.some(function(a){return stpSeen(a)!==a;})
-      ?Object.assign({},s,{annots:an.map(stpSeen)}):s;
+      ?Object.assign({},s,{annots:an.map(function(a){
+        return mkOf(a)?mkSeen(s,a):stpSeen(a);})}):s;
   }
 
   /* Before a slide is drawn (paintAnnots): everything on it that has steps
-     becomes the one this drawing shows. On the stage it stays that, for the
-     tools; for any other picture of the slide it is put back afterwards. */
+     becomes the one this drawing shows, which the layer keeps (_stpOn). On
+     the stage it stays that, for the tools; for any other picture of the
+     slide it is put back afterwards. */
   var stpLive=[];                /* [object, the layer it is drawn in] */
   function stpDress(layer,s){
     if(layer._alone) return;     /* stpDraw */
+    layer._stpOn=null;
     var here=!printAll&&!!stage&&stage.contains(layer),
       list=(s&&s.annots)||[],back=[];
     if(here) stpLive=stpLive.filter(function(q){
@@ -175,6 +180,8 @@
       if(!a||a.k==='chart'||!(a.stp||a.states)) return;
       var had=a.stp?a.stp.k:0,k=chsOf(a).length?chsNow(s,a,layer):0;
       stpWear(a,k);
+      if(!layer._stpOn) layer._stpOn=new Map();
+      layer._stpOn.set(a,k);
       if(!here) back.push([a,had]);
       else if(a.stp) stpLive.push([a,layer]);
     });
@@ -296,7 +303,7 @@
     return Object.assign({},s,{layout:'blank',annots:list.map(function(a){
       var v=Object.assign({},a);
       STP_STILL.forEach(function(q){delete v[q];});
-      stpWhose.set(v,stpOf(a));
+      stpWhose.set(v,[stpOf(a),stpNth(a)]);
       return v;})});
   }
 
@@ -307,16 +314,21 @@
   var STP_STILL=('anim out outfx paths focus motion mo fanim fb fbf fbm tie hide '
     +'priv lock grp sync anch').split(' ');
   function stpDraw(a,s,k,layer){
-    var sl=stpSheet(s,[stpAt(a,k)]),el=null,L=document.createElement('div');
+    var sl=stpSheet(s,[stpAt(a,k)]),el=null;
+    stpBeside(layer,function(L){
+      el=stpAlone(L,sl);
+      if(el&&hasMaths(sl.annots[0])&&!el.querySelector('mjx-container')) el=null;
+    });
+    if(el) el.removeAttribute('data-idx');
+    return el;
+  }
+  /* `fn` with a layer beside this one, as big as it is and not seen */
+  function stpBeside(layer,fn){
+    var L=document.createElement('div');
     L.className='annot-layer';
     L.style.visibility='hidden';L.style.pointerEvents='none';
     layer.parentNode.insertBefore(L,layer.nextSibling);
-    try{
-      el=stpAlone(L,sl);
-      if(el&&hasMaths(sl.annots[0])&&!el.querySelector('mjx-container')) el=null;
-    } finally {L.remove();}
-    if(el) el.removeAttribute('data-idx');
-    return el;
+    try{fn(L);}finally{L.remove();}
   }
   /* A slide drawn in a layer that is no part of the editor, as the show has
      it at its start; and the first thing on it */

@@ -704,7 +704,7 @@
     if(u.run){
       folderRedos=[];updateUndoBtns();
       try{u.run(u);}catch(e){}return u.label;}
-    if(u.before) u.before(u);
+    if(u.before&&u.before(u)===false){updateUndoBtns();return '';}
     var now={},names=Object.keys(u.snaps);
     /* (a slide made since may have no name of its own yet) */
     names.forEach(function(n){folderSids(n);now[n]=folderSnap(n);});
@@ -804,6 +804,8 @@
       return c.sid||'';
     });
     folderMint(moving);
+    var map=Object.create(null),lost=0;
+    moving.forEach(function(c,j){map[have[idx[j]]||'']=c.sid;});
     function into(d){
       folderCarry(src,d,moving);
       var list=Array.isArray(d.slides)?d.slides:(d.slides=[]);
@@ -812,6 +814,8 @@
       var sec=at>0?list[at-1].sec:(list[0]&&list[0].sec);
       var add=deep(moving);
       add.forEach(function(s){if(sec) s.sec=sec;capsOfCopy(s,list);});
+      /* a copy in the same file goes where the slide it is of does */
+      if(from!==to) lost=linksHere(add,map,list);
       d.slides=list.slice(0,at).concat(add,list.slice(at));
       return true;
     }
@@ -832,6 +836,7 @@
        again (refForget). */
     if(pres&&pres.name===to){into(pres);normSections();markDirty();}
     else {closedDeckEdit(to,into);refForget(to);folderOweDeck(to);}
+    linksLost(lost);
     if(!copy){
       if(pres&&pres.name===from){
         out(pres);
@@ -2791,7 +2796,7 @@
     renderPresentationHub();
     var b=binderRec(nm),here=b&&b.members.filter(function(m){
       return binderMemberHere(m.deck);});
-    if(here&&here.length){binderOpen(nm);folderPageSoon(nm);}
+    if(here&&here.length) projOpenOn(nm);
     else {binderCtx=null;choosePresentation(nm);}
     toast('Opened the project “'+nm+'”',4000);
     return nm;
@@ -4652,6 +4657,7 @@
             var c=deep(s);delete c.sec;delete c.cuts;
             if(typeof partFree==='function') partFree(c);
             return c;});
+          linksLost(linksHere(copies,null,copies));
           var nd=partNewDeck(nn,copies);
           delete nd.group;delete nd.flows;delete nd.cuts;delete nd.ownName;
           delete nd.one;
@@ -4729,8 +4735,7 @@
         shtMenuRow(mm,'Open the project “'+m.deck+'”',function(){
           folderPageClose();folderOpenNamed(m.deck,'');},'','folder');
         shtMenuRow(mm,'Take the project “'+m.deck+'” out of “'+nm+'”',
-          function(){binderRemove(nm,m.deck);setTimeout(folderPageDraw,0);},
-          '','minus');
+          function(){fdpTakeOut(nm,m);},'','minus');
         overlayMount(chip,mm);
       },0);
     });
@@ -4758,19 +4763,46 @@
     });
     return b;
   }
-  /* out of the binder, a presentation of its own, named as it read here,
-     and among the recent files Home lists */
-  function fdpSaveOwn(nm,m){
-    var now='';
+  /* Out of the project. One of its own files is a file of its own from
+     then on, named as it read here, among the recent files Home lists; one
+     linked in only leaves the list. A step of File control's Undo. */
+  function fdpTakeOut(nm,m,then){
+    var b=binderRec(nm),deck=m.deck,now=deck,snaps={};
+    /* a group's own document is the group */
+    if(!b||(b.group&&deck===nm)) return;
     flushTextEdits();
-    projFilesGo(nm,[m.deck],function(){
-      if(typeof fileForget==='function') fileForget(m.deck);
-      binderRemove(nm,m.deck,true);
-      now=fdpFreed(nm,m.deck);
+    snaps[nm]=folderSnap(nm);
+    if(!m.own) binderRemove(nm,deck,true);
+    else projFilesGo(nm,[deck],function(){
+      if(typeof fileForget==='function') fileForget(deck);
+      binderRemove(nm,deck,true);
+      now=fdpFreed(nm,deck);
     });
-    toast('\u201c'+now+'” is out of the project, among your files on Home',
-      6000);
+    folderUndoKeep({label:'Taking “'+binderShort(nm,m)+'” out of the project',
+      snaps:snaps,names:[nm,now,deck],freed:now,before:fdpTakeBack,
+      then:function(){renderPresTabs();}});
+    toastUndo('“'+(m.own?now:binderShort(nm,m))+'” is out of the project'
+      +(m.own?', among your files on Home':''),'Undo',function(){
+        fdpUndo();if(then) then();});
     setTimeout(folderPageDraw,0);
+    if(then) then();
+  }
+  /* what its Undo does before the project's list goes back: the file has
+     the name it had in the project again (the one it was given since, if
+     it was), or a free one when that is taken. False when the project or
+     the file is gone, or when the file cannot be renamed. */
+  function fdpTakeBack(u){
+    var bn=u.names[0],now=u.names[1],as=u.names[2];
+    if(!folderSnap(bn)||!folderSnap(now)) return false;
+    if(now===as) return true;
+    if(now!==u.freed) as=bn+' - '+now;
+    if(as!==u.names[2]||folderSnap(as)){
+      as=binderFreeName(as);
+      var r=JSON.parse(u.snaps[bn]);
+      folderRecNames(r,function(n){return n===u.names[2]?as:n;});
+      u.snaps[bn]=JSON.stringify(r);
+    }
+    return renamePresByName(now,as,true)===true;
   }
   /* a file that was the project's own, now yours: by the name it had in the
      project, and on Home's list. Returns the name. */
@@ -4808,11 +4840,7 @@
       cancel:'Keep '+(nt?'notes page':lb?'logbook':d&&presKind(d)==='starboard'
         ?'starboard':'presentation'),danger:true},
       function(y){
-        if(y==='alt'&&!m.own){
-          binderRemove(nm,m.deck,true);setTimeout(folderPageDraw,0);
-          if(then) then();
-          return;}
-        if(y==='alt'){fdpSaveOwn(nm,m);if(then) then();return;}
+        if(y==='alt'){fdpTakeOut(nm,m,then);return;}
         if(y!==true) return;
         flushTextEdits();
         /* the project and the file as they were: Undo puts both back */
@@ -5557,11 +5585,8 @@
       else projEmptyHand(nm);
       return;
     }
-    /* one open already keeps the tabs it has */
-    var tabs=!member&&rawOpenNames().indexOf(nm)>=0&&projRec(nm)
-      ?projTabsRaw(nm,projRec(nm)):null;
-    binderOpen(nm,member&&binderMemberHere(member)?member:undefined);
-    if(!member) folderPageSoon(nm,tabs?'back':false,tabs);
+    if(member&&!binderMemberHere(member)) binderOpen(nm);
+    else projOpenOn(nm,member);
   }
   /* the Present tab's Folder group: every file, and the custom shows */
   function folderShowsMenu(bt){

@@ -653,7 +653,8 @@ def test_a_move_between_closed_files_is_read_again():
     run the web build, where closedDeckEdit writes a draft string."""
     got = _run_fns(
         ("refIndex", "refForget", "refStripLabels", "refStripEq", "refIsEq",
-         "folderMint", "capsOfCopy", "figId", "folderMoveSlides"),
+         "folderMint", "capsOfCopy", "figId", "linksEach", "linksHere",
+         "linksLost", "folderMoveSlides"),
         FOLDER_MOVE_STAND_INS + r"""
 var I0=refIndex(),r=[at(I0,'fig:ridges')];
 folderMoveSlides('Methods',['m2'],'Results',null,false);

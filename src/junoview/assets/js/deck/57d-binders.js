@@ -387,14 +387,7 @@
       if(typeof folderPageFollow==='function') folderPageFollow();
       return false;
     }
-    /* A project is seen on File control: one already open (its tab in the
-       strip) keeps its open files as tabs, one not open has none open */
-    var back=rawOpenNames().indexOf(nm)>=0,
-      tabs=back&&projRec(nm)?projTabsRaw(nm,projRec(nm)):null;
-    binderOpen(nm);
-    /* a folder opened from outside opens on its front page */
-    if(typeof folderPageSoon==='function')
-      folderPageSoon(nm,back?'back':false,tabs);
+    projOpenOn(nm);
     return true;
   }
   function binderOpen(nm,member,slide){
@@ -450,6 +443,7 @@
       projEmptyHand(nm);
       return;
     }
+    if(typeof projTabsTake==='function') projTabsTake(nm);
     noteSessionOpen(nm);   /* the binder's tab: its members have none */
     binderCtx={name:nm};
     binderShow(to,slide);

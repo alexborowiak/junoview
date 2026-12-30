@@ -379,8 +379,9 @@ def test_plots_ride_in_the_media_store_and_every_save():
     assert "if(img.length) o.img=img;" in src
     media = assets.load("js/deck/49-media.js")
     assert "if(a.k==='code'&&a.out&&Array.isArray(a.out.img))" in media
-    # the embed, the warm-up and the missing count all go through it
-    assert media.count("mediaKeysOf(a).forEach(function(k){") == 3
+    # the embed, the warm-up, a page about to be written with them in it
+    # and the missing count all go through it
+    assert media.count("mediaKeysOf(a).forEach(function(k){") == 4
     # Python's run has the longer limit; JavaScript's stays
     assert "  var CB_PY_LIMIT=30000;" in src
 

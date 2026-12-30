@@ -78,14 +78,16 @@
      collapsed or typed in. */
   function prtWords(o){
     var code=o.a.k==='code',tx=o.el.querySelector(code?'.an-code-pre'
-        :'.an-tx'),re=code?/[^\n]*\S[^\n]*/g:/\S+/g,list=[],u,txt,f;
+        :'.an-tx'),re=code?/[^\n]*\S[^\n]*/g:/\S+/g,list=[],u,txt,all,f,n;
     if(!tx) return null;
     /* (the arrows in front of the lines are the editor's) */
     u=mkUnits(tx).filter(function(q){
       return !q.n.parentNode.closest('.an-code-gt');});
-    txt=mkText(u);
-    while((f=re.exec(txt))) list.push({a:f.index,b:f.index+f[0].length,
-      box:mkLines(u,f.index,f.index+f[0].length)});
+    txt=mkText(u);all=code?txt:mkRead(u);
+    while((f=re.exec(all))){
+      n=code?f.index:mkCount(all,f.index);
+      list.push({a:n,b:n+f[0].length,box:mkLines(u,n,n+f[0].length)});
+    }
     list=list.filter(function(q){return q.box.length;});
     return !list.length?null:{say:code?'Press a line, or drag over several'
       :'Press a word, or drag over several',at:function(p,q){

@@ -460,24 +460,33 @@
   }
   /* ---- where that is ----
      Read off the page as it is drawn, in mkDraw's unit. */
-  /* The characters a text box shows, [{n, a, b, c}]: a node, from where to
-     where in it, and the character. A formula is one, typeset or not, so a
-     count made while the words are typed holds when they are drawn. */
+  /* The characters a text box shows, [{n, a, b, c, p}]: a node, from where
+     to where in it, the character, and `p` on the first of a paragraph after
+     another. A formula is one, typeset or not, so a count made while the
+     words are typed holds when they are drawn. */
   function mkUnits(tx){
-    var out=[];
+    var out=[],para=0;
+    function put(q){
+      if(para&&out.length) q.p=1;
+      para=0;out.push(q);
+    }
     (function walk(n){
       [].forEach.call(n.childNodes,function(c){
         if(c.nodeType===3){
           var t=c.nodeValue,f=texFind(t),i=0;
           while(i<t.length){
             if(f.length&&f[0].at===i){
-              out.push({n:c,a:i,b:f[0].end,c:'\ufffc'});
+              put({n:c,a:i,b:f[0].end,c:'\ufffc'});
               i=f.shift().end;
-            } else {out.push({n:c,a:i,b:i+1,c:t.charAt(i)});i++;}
+            } else {put({n:c,a:i,b:i+1,c:t.charAt(i)});i++;}
           }
         } else if(c.nodeType===1){
-          if(/^mjx-container$/i.test(c.nodeName)) out.push({n:c,c:'\ufffc'});
+          var own=/^(p|div|br|li|ul|ol|h[1-6]|pre|blockquote|t[rdh])$/i
+            .test(c.nodeName);
+          if(own) para=1;
+          if(/^mjx-container$/i.test(c.nodeName)) put({n:c,c:'\ufffc'});
           else walk(c);
+          if(own) para=1;
         }
       });
     })(tx);
@@ -534,40 +543,16 @@
     if(dot) n.l+=1.3*q.h;
     return n;
   }
-  /* PURE. Where the words from a to b of `was` are in `now`, the same text
-     edited: [a, b], empty when they are gone. `w`: those words, looked for
-     where the text before is not known. */
-  function mkMoved(was,now,a,b,w){
-    var n=now.length,L,p=0,q=0,i,best=-1;
-    function is(x){return !!w&&x>=0&&now.substr(x,w.length)===w;}
-    if(was!=null){
-      if(was===now) return [a,b];
-      L=was.length;
-      while(p<Math.min(L,n)&&was.charAt(p)===now.charAt(p)) p++;
-      while(q<Math.min(L,n)-p&&was.charAt(L-1-q)===now.charAt(n-1-q)) q++;
-      a=a>=L-q?a+n-L:Math.min(a,p);
-      b=b<=p?b:b>=L-q?b+n-L:n-q;
-      if(b<=a||is(a)) return b<=a?[a,a]:[a,Math.max(b,a)];
-      /* changed in two places: the words are somewhere in between */
-      i=now.indexOf(w,a);
-      return w&&i>=0&&i+w.length<=b?[i,i+w.length]:[a,b];
-    }
-    if(!w||is(a)) return [Math.min(a,n),Math.min(b,n)];
-    for(i=now.indexOf(w);i>=0;i=now.indexOf(w,i+1))
-      if(best<0||Math.abs(i-a)<Math.abs(best-a)) best=i;
-    return best<0?[Math.min(a,n),Math.min(b,n)]:[best,best+b-a];
-  }
-  /* what a text box said when its marks were last put on it, by object */
-  var mkSaid=new WeakMap();
   /* What a mark is on: {W: how wide the page is, o: the box of the object
      (or of them all), R: what is marked, line, turn: how far the object is
      turned}. {gone: 1} when it was on words, or cells, that are not there
-     any more, and null when there is nothing to go by. `write`: the words
-     are kept up with. */
+     any more, with `off` when they are only not in this step of the object,
+     and null when there is nothing to go by. `write`: the words are kept up
+     with (mkFind, 48q2), those of `a.of` if the mark stands for a focus. */
   function mkBoxes(layer,s,a,write){
     var m=a.mk,lr=layer.getBoundingClientRect(),hs=mkHosts(s,a);
     if(!hs.length||!(lr.width>0&&lr.height>0)) return null;
-    var K=100/lr.height,W=lr.width*K,R=[],line=0,turn=0,O=null,gone=0;
+    var K=100/lr.height,W=lr.width*K,R=[],line=0,turn=0,O=null,gone=0,off=0;
     var over=/^(under|hl|strike|scrib)$/.test(m.f);
     function join(u,q){
       if(!u) return {x:q.x,y:q.y,w:q.w,h:q.h};
@@ -579,10 +564,10 @@
       var h=s.annots[i],bx=annotBoxPct(layer,s,i),mine=[],isLine=0;
       var el=layer.querySelector('.an-item[data-idx="'+i+'"]');
       if(!bx) return false;
-      /* on its way in or out, moving in the editor, or turning into
-         something else, it is not where it will be */
+      /* on its way in or out, or moving in the editor, it is not where it
+         will be (one that is turning into its next step is: 47g) */
       if(el&&(/\b(an-pv|an-anim-|mop-going\b)/.test(el.className)
-         ||el.hasAttribute('data-fx')||el._morph||el._mopTr)) return false;
+         ||el.hasAttribute('data-fx')||el._mopTr)) return false;
       var mv=el&&el._mop?mopNow(el):null,mx=mv?mv[0]*W/100:0,my=mv?mv[1]:0;
       if(mv&&!annotMeasured(h,el)) mx=my=0;
       var o={x:bx.l*W/100-mx,y:bx.t-my,w:(bx.r-bx.l)*W/100,h:bx.b-bx.t};
@@ -633,12 +618,9 @@
         if(tx) straight(function(){
           var u=mkUnits(tx),at=[0,u.length];
           if(m.t&&!h.maths){
-            var now=mkText(u);
-            at=mkMoved(mkSaid.has(h)?mkSaid.get(h):null,now,
-              m.t[0]|0,m.t[1]|0,String(m.w||''));
-            if(at[1]<=at[0]){gone=1;return;}
-            if(write){
-              m.t=at;m.w=now.slice(at[0],Math.min(at[1],at[0]+60));
+            at=mkFind(layer,h,m,u,tx.isContentEditable,write,a.of||m);
+            if(!at||at[1]<=at[0]){gone=1;off=at?0:1;return;}
+            if(write&&at[2]){
               var pe=u[at[1]-1].n;
               pe=(pe.nodeType===1?pe:pe.parentNode).closest('[data-part]');
               pe=pe&&tx.contains(pe)?+pe.getAttribute('data-part')||0:0;
@@ -665,7 +647,7 @@
       R=R.concat(mine);
       return true;
     });
-    return gone?{gone:1}:ok&&R.length
+    return gone?{gone:1,off:off}:ok&&R.length
       ?{W:W,o:O,R:R,line:line,turn:turn}:null;
   }
   /* ---- a mark as the pen drawing it is ----
@@ -699,10 +681,11 @@
   }
   /* What has to change for a mark to be where its object is: {b, g, turn},
      {gone: 1}, or null when it is there already. One put somewhere by hand
-     keeps that place on the object instead (`p`). `at`: where it is drawn. */
+     keeps that place on the object instead (`p`). `at`: where it is drawn.
+     Undefined when there is nothing to go by. */
   function mkPlace(layer,s,a,write,at){
     var m=a.mk,B=mkBoxes(layer,s,a,write),g=null,b;
-    if(!B||B.gone) return B;
+    if(!B||B.gone) return B||undefined;
     var W=B.W,o=B.o,ap=anchorPos(a,a.w,a.h);
     var cur=at||[ap.x,ap.y,+a.w||0,+a.h||0];
     function near(u,v,e){
@@ -781,40 +764,54 @@
   /* ---- Following ----
      After a slide is drawn, and as an object is dragged or typed in: each
      mark where its object is now. In the editor the mark itself is changed.
-     In a show, where the words can be another size, only what is drawn of
-     it is. A mark whose object has gone is a drawing like any other. */
+     In a show, where the words can be another size, and in a small picture
+     of an object that has steps, only what is drawn of it is. A mark whose
+     object has gone is a drawing like any other. */
   function mkFollow(layer,s){
     var an=(s&&s.annots)||[],todo=[],on=[],lost=false;
     if(!layer||!mkAny(s)) return;
-    var here=!!stage&&stage.contains(layer);
+    var here=!!stage&&stage.contains(layer),pic=mode==='edit'&&!here;
     var may=mode==='edit'&&here?liveUpkeep():0,write=may>0;
-    if(mode==='edit'&&!here) return;       /* a thumbnail is as it is kept */
     an.forEach(function(a,i){
       if(focusWords(a)&&on.indexOf(a)<0) on.push(a);
       if(!mkOf(a)) return;
       var h=mkHosts(s,a);
       if(!h.length){if(write) delete a.mk;return;}
+      /* a thumbnail is as it is kept, but for what is not lit in it */
+      if(pic&&!h.some(function(j){return stpOf(an[j])!==an[j];})) return;
       h.forEach(function(j){if(on.indexOf(an[j])<0) on.push(an[j]);});
       var el=layer.querySelector('.an-draw[data-idx="'+i+'"]');
       if(!el) return;
       var q=mkPlace(layer,s,a,write,write?null:el._mk);
       if(q) todo.push([a,i,q,el]);
+      else if(el._mkOff){el.style.display='';el._mkOff=0;}
     });
     todo.forEach(function(t){
-      var a=t[0],q=t[2];
-      if(q.gone){t[3].style.display='none';lost=true;return;}
+      var a=t[0],q=t[2],el=t[3],go=el._mkGo;
+      if(q.gone&&el._mkOff&&go) return;     /* on its way out */
+      el._mkOff=q.gone;el._mkGo=null;
+      if(go) go.cancel();
+      if(q.gone){
+        el.style.display='none';
+        if(!q.off) lost=true;
+        return;
+      }
       if(!write) a=Object.assign({},a,{mk:Object.assign({},a.mk)});
       mkTake(a,q);
       mkPaint(layer,s,t[1],a);
     });
-    if(!write) return;
+    if(!write){
+      if(layer._mopc) mkAlong(layer,s,layer._mopc);
+      return;
+    }
+    an.forEach(function(a){if(mkOf(a)) mkHome(layer,s,a);});
     if(todo.length) histDrawn=true;
     if(focusKeep(layer,s,true).length) lost=true;
     on.forEach(function(h){
       if(h.k!=='text') return;
       var tx=layer.querySelector('.an-item[data-idx="'+an.indexOf(h)
         +'"] .an-tx');
-      if(tx) mkSaid.set(h,mkText(mkUnits(tx)));
+      if(tx) mkSay(layer,h,mkRead(mkUnits(tx)),tx.isContentEditable);
     });
     if(lost&&may>1) mkSweepSoon(layer,s);
   }
@@ -853,7 +850,7 @@
       if(liveTextEditable()) return;
       var an=s.annots||[],gone=an.filter(function(a){
         var q=mkOf(a)&&mkBoxes(layer,s,a,false);
-        return q&&q.gone;}),off=focusKeep(layer,s,false);
+        return q&&q.gone&&!q.off;}),off=focusKeep(layer,s,false);
       if(!gone.length&&!off.length) return;
       off.reverse().forEach(function(q){focusDrop(q.a,q.j);});
       mkDrop(s,gone);

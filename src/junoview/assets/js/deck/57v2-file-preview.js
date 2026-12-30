@@ -5,12 +5,12 @@
      What a file of the project holds, without opening it: a presentation's
      slides, a logbook's pages, a starboard, the notes of a notes page, a
      picture, an album's pictures, a references file's sources, a brand kit,
-     a template's slides, and the words of any other file. A file with
-     nothing in it has no preview.
+     a template's slides, and the words of any other file.
      Pointing at a file brings it up in the card Home's lists use
-     (APP.pvCard). Pinned below, it is held at the foot of the page instead
-     and shows the file picked or, with several ticked, each of them, so
-     slides can be dragged from one into another.
+     (APP.pvCard), or nothing for a file with nothing in it. Pinned below, it
+     is held at the foot of the page instead and shows the file picked or,
+     with several ticked, each of them, so slides can be dragged from one
+     into another. It stays there, whatever is picked, until it is unpinned.
        #fdp-pv   the pinned preview, drawn anew by fdpPvDraw (folderPageDraw,
                  and a row or tile picked: fdpPicked)
        State     fdpPref('pvpin') '1' while it is pinned: by the card's Pin
@@ -198,6 +198,28 @@
     if(!w) return null;
     return {name:name,say:fdpFileKind(name),el:fdpEl('pre','fdp-pv-text',w)};
   }
+  /* ...and what the pinned one says for a file it has nothing of to show */
+  function fdpPvNone(nm,key){
+    var b=projRec(nm)||binderRec(nm),id=key.slice(2),x,name,say='',
+      why='Nothing in it yet';
+    if(!b) return null;
+    if(key==='g:images') name='All images';
+    else if(key.indexOf('d:')===0){
+      x=b.members.filter(function(m){return m.deck===id;})[0];
+      if(!x) return null;
+      name=binderShort(nm,x);x=folderDeck(id);
+      if(x) say=fdpKindName(presKind(x)||'');
+      else why='It is not in this browser yet';
+    } else if(key.indexOf('a:')===0){
+      x=albGet(nm,id);if(!x) return null;
+      name=x.name;say='Photo album';
+    } else {
+      x=projFile(nm,id);if(!x) return null;
+      name=projBase(x.path);say=fdpFileKind(name);
+      if(x.text==null) why='This kind of file has no preview';
+    }
+    return {name:name,say:say,el:fdpEl('p','fdp-none',why+'.')};
+  }
   /* the preview's heading: whose it is, what that is, and Open */
   function fdpPvHead(nm,key,p){
     var h=fdpEl('div','fdp-pv-h');
@@ -217,17 +239,20 @@
     clearTimeout(fdpPvT);fdpPvT=0;
     var ov=$('#deck-folder'),nm=fdpName(),was=$('#fdp-pv');
     if(!ov||!nm) return;
-    var keys=fdpPvPinned()?fdpPvKeys():[],parts=[];
+    var pin=fdpPvPinned()&&!!ov.querySelector(
+        ':is(.ct-row,.pjt-row,.fdp-icon)[data-key]'),
+      keys=pin?fdpPvKeys():[],parts=[];
     keys.forEach(function(k){
       var p=null;
       try{p=fdpPvPart(nm,k);}catch(e){}
+      p=p||fdpPvNone(nm,k);
       if(p) parts.push([k,p]);
     });
     /* slides are picked in the preview: with their file gone from it, they
        are not picked out of sight */
     if(fdpPick&&!parts.some(function(p){return p[0]==='d:'+fdpPick.deck;}))
       fdpPick=null;
-    if(!parts.length){if(was) was.remove();fdpPvRoom(ov,null);return;}
+    if(!pin){if(was) was.remove();fdpPvRoom(ov,null);return;}
     var say=keys.join('\n'),pv=fdpEl('section');
     pv.id='fdp-pv';pv.dataset.keys=say;
     pv.setAttribute('aria-label','Preview');
@@ -239,8 +264,9 @@
     if(+fdpPref('pvh')) box.style.maxHeight=fdpPref('pvh')+'px';
     var hd=parts.length===1?fdpPvHead(nm,parts[0][0],parts[0][1])
       :fdpEl('div','fdp-pv-h');
-    if(parts.length>1){
-      hd.appendChild(fdpEl('b','',parts.length+' files ticked'));
+    if(parts.length!==1){
+      hd.appendChild(parts.length?fdpEl('b','',parts.length+' files ticked')
+        :fdpEl('span','fdp-pv-say','Pick a file to see what is in it.'));
       hd.appendChild(fdpEl('span','deck-spring'));
     }
     hd.appendChild(fdpPvUnpin());

@@ -6088,6 +6088,7 @@
        other way round. A clone set is a kind of link here too: a pasted
        clone would stay in its set and follow it. */
     var otherDeck=clipDeck!==pres.name;
+    if(otherDeck) linksLost(linksHere(copies,null,pres.slides));
     if(otherDeck&&clipTok) kitCarryColours(clipTok,pres,copies);
     if(otherDeck&&clipTok) needsPut(clipNeed);
     if(linked) lnkPasteJoin(copies,clipBuf);
@@ -6564,7 +6565,8 @@
          box's colour would lose the colours on its words, so an ink word
          from a box that held purple underneath would come out purple */
       if(lastTextCopy.ps&&lastTextCopy.ps.length){
-        var ps0=lastTextCopy.ps;
+        var ps0=deep(lastTextCopy.ps);
+        linksHere(ps0,null,pres.slides);
         textPageSet(na,0,parasText(ps0),
           parasPlain(ps0,na)?'':parasHtml(ps0));
       }
@@ -6969,6 +6971,9 @@
     if(pic){e.preventDefault();pasteClipboardImage(pic);return;}
     if(clipBuf.length&&!(clipMarked&&mk)){
       e.preventDefault();pasteBuf();return;}
+    if(slideClip&&!(clipMarked&&mk)){
+      e.preventDefault();if(slidePaste(cur)) slideClipSaid('pasted');
+      return;}
     /* Plain text on the clipboard with no box open would otherwise fall
        off the end of this handler and do nothing. This is deliberately
        after the internal buffer: a fresh internal copy must beat a stale
