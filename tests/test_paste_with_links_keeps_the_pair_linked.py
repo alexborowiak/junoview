@@ -85,4 +85,4 @@ def test_a_paste_elsewhere_compares_nothing_with_its_old_slide():
     assert "while(dx<90&&pasteCovers(s,dx)) dx+=3;" in out
     assert "return (clipFrom===cur&&clipDeck===pres.name)?c:null;" in out
     assert ("    if(linked&&otherDeck) copies.forEach(function(cp){\n"
-            "      delete cp.cmp;delete cp.ci;delete cp.cinst;});") in out
+            "      cmpUnmark(cp);cpsUnlinkBox(cp);});") in out

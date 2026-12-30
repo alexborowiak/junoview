@@ -235,9 +235,8 @@
     lbFnOpen={id:id,ed:ed,was:was};
     document.addEventListener('mousedown',lbFnRibbon,true);
     ed.addEventListener('keydown',function(e){
-      /* (Save is the file's, not the note's) */
-      if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='s'||e.key==='S')){
-        keep();return;}
+      /* (Save, Print and Find are the file's, not the note's) */
+      if(fileKey(e)||findKey(e)){keep();return;}
       e.stopPropagation();
       if(e.key==='Escape'||(e.key==='Enter'&&!e.shiftKey)){
         e.preventDefault();lbFnClose();}

@@ -297,12 +297,17 @@ def test_going_back_is_itself_undoable(out):
     slide back, the list gains a "before putting a slide back" entry.
 
     A single slide goes back in place when the deck still has it and
-    otherwise at the index it used to hold.
+    otherwise at the index it used to hold, under the heading that is there
+    now (test_one_old_slide_comes_back_whole).
     """
     assert "snapTake('before going back')" in out
     assert "snapTake('before putting a slide back')" in out
     assert "function histRestoreSlide(r,then){" in out
-    assert "if(r.bi>=0){pres.slides[r.bi]=copy;at=r.bi;}" in out
+    back = out[out.index("function histRestoreSlide(r,then){"):]
+    back = back[:back.index("\n  }\n")]
+    assert "pres.slides[at]=copy;" in back
+    assert back.index("slideUnder(copy,at);") \
+        < back.index("pres.slides.splice(at,0,copy);")
 
 
 def test_whole_history_restore_replaces_the_whole_deck(out):
@@ -332,7 +337,7 @@ def test_saved_custom_types_are_safe_during_early_normalisation(out):
     has to exist before normPres, or merely opening a saved custom type
     aborts the assembled editor before any hook is exported."""
     ids = "var BUILTIN_STYLE_IDS=["
-    assert out.index(ids) < out.index("function normPres(p,stem){")
+    assert out.index(ids) < out.index("function normPres(p,stem,how){")
     assert out.count(ids) == 1
     assert "var STYLE_ORDER=BUILTIN_STYLE_IDS.slice();" in out
 

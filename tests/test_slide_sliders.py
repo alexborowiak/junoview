@@ -418,9 +418,11 @@ def test_the_sliders_are_written_down():
 
 
 def test_a_code_box_takes_its_sliders_through_a_pptx():
-    keep = lift_fn(assets.load("js/deck/53b-code-box.js"), "cbJvOf")
+    keep = "\n".join(lift_fn(assets.deck_js(), f) for f in (
+        "layFolder", "cbShut", "cbJvOf"))
     back = lift_fn(assets.load("js/deck/62-pptx-import.js"), "pptCodeOf")
     box = {"k": "code", "text": "n = 4", "run": 1, "x": 5, "y": 6, "w": 40,
+           "fold": 1, "folds": [2, 5], "foldOut": 1,
            "sliders": [{"n": "n", "lo": 0, "hi": 9}]}
     got = run_json("function deep(x){return JSON.parse(JSON.stringify(x));}\n"
                    + keep + "\n" + back + "\nconsole.log(JSON.stringify("

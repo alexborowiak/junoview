@@ -861,7 +861,7 @@
       inp.title=k==='w'?'How wide each bin is':'How many bins';
     }
     inp.addEventListener('keydown',function(e){
-      e.stopPropagation();if(e.key==='Enter') inp.blur();});
+      keysHeld(e);if(e.key==='Enter') inp.blur();});
     inp.addEventListener('change',function(){
       var v=chartNum(inp.value);
       if(v>0){

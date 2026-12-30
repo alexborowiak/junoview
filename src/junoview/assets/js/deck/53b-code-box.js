@@ -761,7 +761,7 @@
      that opens a block (the next line with anything on it is indented
      further), and the block folds under it. `a.folds` lists those lines, 0
      the first. The first line with anything on it, when it opens no block,
-     has the arrow that collapses the whole code to it (`a.fold`, Code >
+     has the arrow that collapses the whole code to it (cbShut, Code >
      Collapse code). A folded line ends in a short ⋯, which shows the lines
      again when clicked. Typing shows every line, and a change to the words
      lets the folds go, since its lines are not the lines that were
@@ -790,11 +790,24 @@
     }
     return out;
   }
+  /* The whole of it collapsed: `a.fold` 1, or `a.foldAll` 1 on a box that is
+     in a folder of Layers, whose name is `fold` on every object (05
+     layFolder). One of the two, never both. */
+  function cbShut(a){
+    return !!a&&a.k==='code'
+      &&!!(a.foldAll||(a.fold&&typeof a.fold!=='string'));
+  }
+  function cbShutPut(a,on){
+    var filed=!!layFolder(a);
+    delete a.foldAll;
+    if(!filed) delete a.fold;
+    if(on) a[filed?'foldAll':'fold']=1;
+  }
   /* what the face shows: `rows` the lines drawn, `shut` the folded ones
      and how many lines each hides, `cut` whether any are hidden */
   function cbVis(a){
     var ls=cbSrcLines(a.text),bl=cbBlocks(a.text);
-    var fo=a.fold?cbFoldOf(a.text):null;
+    var fo=cbShut(a)?cbFoldOf(a.text):null;
     var v={ls:ls,bl:bl,rows:[],shut:{},whole:!!fo,cut:false};
     if(fo){v.rows=[fo.at];v.shut[fo.at]=fo.more;v.cut=true;return v;}
     var on=(Array.isArray(a.folds)?a.folds:[]).filter(function(n){
@@ -830,7 +843,7 @@
   }
   /* one line's arrow or ⋯ clicked */
   function cbFoldLine(a,n,k){
-    if(k==='whole'){cbFoldSet(a,!a.fold,'fold');return;}
+    if(k==='whole'){cbFoldSet(a,!cbShut(a),'fold');return;}
     if(k!=='block') return;
     var was=Array.isArray(a.folds)?a.folds:[];
     var on=was.filter(function(x){return x!==n;});
@@ -1070,22 +1083,22 @@
       return walk?cwLineHtml(h,n):h;
     }).join('\n')+((!v.cut&&/\n$/.test(src))?'\n ':'');
   }
-  /* Collapsed code. `a.fold` 1 shows the box as its first line and, under
-     it, how many lines are hidden, in the editor, the show, a print, the
-     thumbnail and the .pptx alike. Typing in it shows every line until you
-     leave. The output collapses on its own: `a.foldOut` 1 draws a run's
-     output as one line saying what it holds, its plots included. The
-     buttons say collapse and expand, as Jupyter's do, never "fold". Entry
-     points: Code > Collapse code / Collapse output (every selected code
-     box, one undo step), the arrow beside each in the box's gutter
-     (cbChev), and the line that stands in, which expands it when
-     clicked. */
+  /* Collapsed code (cbShut) shows the box as its first line, which ends in
+     a ⋯, in the editor, the show, a print, the thumbnail and the .pptx
+     alike. Typing in it shows every line until you leave. The output
+     collapses on its own: `a.foldOut` 1 draws a run's output, its plots
+     included, as a ⋯. The buttons say collapse and expand, as Jupyter's
+     do, never "fold". Entry points: Code > Collapse code / Collapse output
+     (every selected code box, one undo step), the arrow beside each in the
+     box's gutter (cbChev), and the ⋯, which expands it when clicked. */
   function cbFoldSet(a,on,key){
     var s=pres.slides[cur];
     if(!s||(s.annots||[]).indexOf(a)<0) return;
     key=key||'fold';
     if(typeof histSettle==='function') histSettle();
-    if(on) a[key]=(on===true?1:on); else delete a[key];
+    if(key==='fold') cbShutPut(a,!!on);
+    else if(on) a[key]=(on===true?1:on);
+    else delete a[key];
     markDirty();
     if(mode==='edit'){refresh();return;}
     /* in the show (Type while presenting): this slide, at its build */
@@ -1321,7 +1334,7 @@
     var ex=$('#cb-exe'),exe=cbExe(a);
     if(ex) ex.setAttribute('aria-pressed',String(exe));
     var fd=$('#cb-fold');
-    if(fd) fd.setAttribute('aria-pressed',String(!!a.fold));
+    if(fd) fd.setAttribute('aria-pressed',String(cbShut(a)));
     var fdo=$('#cb-foldout');
     if(fdo) fdo.setAttribute('aria-pressed',String(!!a.foldOut));
     $$('#cb-lang option').forEach(function(o){
@@ -1581,9 +1594,9 @@
     var fd=$('#cb-fold');
     if(fd) fd.addEventListener('click',function(){
       var s=pres.slides[cur],a=s&&annotByIdx(s,selAnnot);
-      var on=!(a&&a.fold);
+      var on=!cbShut(a);
       fmtApply(cbCodeOnly(function(x){
-        if(on&&cbFoldOf(x.text)) x.fold=1; else delete x.fold;}));
+        cbShutPut(x,on&&!!cbFoldOf(x.text));}));
       if(on&&a&&!cbFoldOf(a.text))
         toast('Code of one line has nothing to collapse');
     });
@@ -1919,20 +1932,14 @@
     try{ta.setSelectionRange(ed.s,ed.e);}catch(err){}
   }
   function cbKey(e,ta,a){
-    /* every key typed here is the code's: none may reach the canvas's
+    /* the file's own keys (F5, Save, Print) go on to the deck's handler,
+       with the code kept first */
+    if(fileKey(e)){if(ta.__jvFlush) ta.__jvFlush();return;}
+    /* every other key typed here is the code's: none may reach the canvas's
        single-letter shortcuts, Delete or the arrows */
     e.stopPropagation();
     var mod=e.ctrlKey||e.metaKey;
     if(e.key==='Escape'){e.preventDefault();ta.blur();return;}
-    /* the canvas does not save from inside a textarea (it steps aside for
-       every one), so Ctrl+S is answered here or the browser's own "Save
-       page as" opens over the editor */
-    if(mod&&!e.altKey&&(e.key==='s'||e.key==='S')){
-      e.preventDefault();
-      if(ta.__jvFlush) ta.__jvFlush();
-      var sb=$('#dc-save'); if(sb) sb.click();
-      return;
-    }
     if(mod&&e.key==='Enter'){e.preventDefault();ta.blur();return;}
     /* Shift+Enter runs it, as it runs a notebook's cell */
     if(e.key==='Enter'&&e.shiftKey&&!e.altKey&&cbRunnable(a)){
@@ -2080,7 +2087,9 @@
     ['lang','cth','bgc','bdc','name'].forEach(function(k){
       if(typeof a[k]==='string'&&a[k]) d[k]=a[k];});
     ['size','bw','h'].forEach(function(k){if(+a[k]>0) d[k]=+a[k];});
-    ['run','fold','foldOut'].forEach(function(k){if(a[k]) d[k]=1;});
+    ['run','foldOut'].forEach(function(k){if(a[k]) d[k]=1;});
+    if(cbShut(a)) d.fold=1;
+    if(Array.isArray(a.folds)&&a.folds.length) d.folds=a.folds.slice();
     if(a.out&&typeof a.out==='object'&&typeof a.out.t==='string')
       d.out={ok:a.out.ok!==false,t:a.out.t};
     if(a.walk&&typeof a.walk==='object') d.walk=deep(a.walk);

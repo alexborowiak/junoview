@@ -225,7 +225,7 @@
      nothing of theirs to ask about. A copy that has a file on the computer
      may have been changed there, so that one asks. */
   function wlTake(addr,f){
-    return draftsReady().then(function(){
+    return filesReady().then(function(){
       var m=deckMeta(f.name),c=m.came;
       if(f.one&&c&&c.u===addr&&!(m.edited>c.at)
          &&/^(browser|waiting)$/.test(deckWhere(f.name).kind))

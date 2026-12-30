@@ -307,7 +307,7 @@ def test_a_self_contained_deck_carries_the_frames_too(out):
     body = out.split("function embedAssets(list,opts){")[1].split("\n  }")[0]
     assert "if(a.k==='cell'&&a.ref) refs.push(a.ref);" in body
     assert "else if(a.k==='flip') flipFrames(a).forEach(function(f){" in body
-    assert "if(emb[ref]) return;" in body
+    assert "if(emb[ref]||(opts&&opts.project&&embLacks(ref))) return;" in body
 
 
 def test_python_rebuild_keeps_a_flip_book_whole():

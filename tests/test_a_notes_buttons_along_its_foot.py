@@ -108,8 +108,10 @@ def test_the_foot_and_where_the_ribbon_stands():
     assert ".jn-ed-brk{flex:0 0 100%;height:0;}" in css
     # the ribbon has no group for the open note, and stands over its shade
     assert "rbn-jncards" not in assets.load("html/deck.html")
-    # (that note's shade alone: Edit types and a drawing wear its class)
-    assert ".deck.editing:has(>#jn-modal)>.edit-tools{z-index:220;}" in css
+    # (that note's shade alone: Edit types and a drawing wear its class,
+    # and cover the ribbon, over the note too)
+    assert (".deck.editing:has(>#jn-modal):not(:has(>.jn-modal~.jn-modal))\n"
+            "  >:is(.edit-tools,.strip-all){z-index:220;}") in css
     # Text style and Highlight are a note's words' too
     assert "'#fmt-txcolwrap'," in lift_var(deck, "JN_TX_CTL")
     # ...in Colour, which a note's Home has beside Font

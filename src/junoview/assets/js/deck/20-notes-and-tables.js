@@ -9,6 +9,16 @@
     if(!Array.isArray(pres.pad)) pres.pad=[];
     return pres.pad;
   }
+  /* a box of the scratchpad or of the whole talk's notes. What is typed is
+     kept as it is typed and is one undo step when the box is left, as a
+     slide's own notes are: a step for each key would push fifty edits of
+     the slides off the end of the stack */
+  function padField(el,write){
+    el.addEventListener('keydown',keysHeld);
+    el.addEventListener('input',function(){write(el.value);markDirty(true);});
+    el.addEventListener('blur',function(){
+      if(typeof histPush==='function') histPush();});
+  }
   function renderPad(){
     var host=$('#np-padlist'); if(!host) return;
     host.innerHTML='';
@@ -27,9 +37,7 @@
       ttl.className='np-ntitle';ttl.type='text';
       ttl.value=n.title||'';ttl.placeholder='Title';
       ttl.setAttribute('aria-label','Title');
-      ttl.addEventListener('keydown',keysHeld);
-      ttl.addEventListener('input',function(){
-        n.title=ttl.value;markDirty();});
+      padField(ttl,function(v){n.title=v;});
       head.appendChild(ttl);
       if(folders.length){
         var sel=document.createElement('select');
@@ -59,9 +67,7 @@
       var body=document.createElement('textarea');
       body.className='np-nbody';body.value=n.body||'';
       body.setAttribute('aria-label','Note');
-      body.addEventListener('keydown',keysHeld);
-      body.addEventListener('input',function(){
-        n.body=body.value;markDirty();});
+      padField(body,function(v){n.body=v;});
       row.appendChild(body);
       return row;
     }
@@ -72,9 +78,7 @@
       ft.className='np-ftitle';ft.type='text';
       ft.value=f.title||'';ft.placeholder='Folder name';
       ft.setAttribute('aria-label','Folder name');
-      ft.addEventListener('keydown',keysHeld);
-      ft.addEventListener('input',function(){
-        f.title=ft.value;markDirty();});
+      padField(ft,function(v){f.title=v;});
       fh.appendChild(ft);
       var fx=document.createElement('button');
       fx.className='dbtn dc-icon np-nx';fx.innerHTML=bic('exit');
@@ -370,13 +374,8 @@
       });
     });
     var dn=$('#np-decknotes');
-    if(dn){
-      dn.addEventListener('keydown',keysHeld);
-      dn.addEventListener('input',function(){
-        if(dn.value.trim()) pres.notes=dn.value; else delete pres.notes;
-        markDirty();
-      });
-    }
+    if(dn) padField(dn,function(v){
+      if(v.trim()) pres.notes=v; else delete pres.notes;});
     var an=$('#np-addnote');
     if(an) an.addEventListener('click',function(){
       padList().push({t:'n',id:'n'+padList().length+'-'+Math.floor(
@@ -629,8 +628,8 @@
       ren.placeholder='name for this style';
       ren.title='The name of this style';
       ren.addEventListener('keydown',function(e){
-        e.stopPropagation();
-        if(e.key==='Enter') ren.blur();
+        keysHeld(e);
+        if(e.key==='Enter'||fileKey(e)) ren.blur();
       });
       /* committed on blur, not per keystroke: a rename that fired on every
          letter would push a dozen undo steps and rebuild the menu under the
@@ -5429,25 +5428,14 @@
           return;
         }
       }
-      /* Two kinds of key belong to the deck even while typing. Ctrl+S is
-         the save: if it were stopped here it would never reach the deck's
-         handler, and the browser's own "Save page as" would open over the
-         editor. The PowerPoint text keys (Ctrl+L/E/R align, Ctrl+Shift+> /
-         < size) act on the box being typed in. */
-      if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='s'||e.key==='S')) return;
-      /* ...and a third. Ctrl+F is Find and Replace. If stopped here, the
-         browser's own find would open instead (it sees one slide), and in a
-         logbook, where the caret is nearly always in the words, Find would
-         never open from the keyboard. The deck's handler opens it
-         (55-sections-and-strip.js). Ctrl+H, Word's Replace, opens it too. */
-      if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
-         &&/^[fh]$/i.test(e.key)) return;
-      /* ...and a fourth, in a file that has a show: F5 presents. Stopped
-         here it was the browser's own refresh, and the page reloaded under
-         the words being typed; the deck's handler keeps them and starts
-         the show (55). A logbook has no Present, and its F5 is left as the
-         browser's. */
-      if(e.key==='F5'&&!(typeof isLogbook==='function'&&isLogbook())) return;
+      /* Some keys belong to the deck even while typing: the file's own (F5,
+         Save, Print: fileKey) and Find, whose browser twin sees one slide.
+         Stopped here they would never reach the deck's handler (55), which
+         keeps the words and does what they say; in a logbook, where the
+         caret is nearly always in the words, none of them would work from
+         the keyboard at all. The PowerPoint text keys (Ctrl+L/E/R align,
+         Ctrl+Shift+> / < size) act on the box being typed in. */
+      if(fileKey(e)||findKey(e)) return;
       if(pptTextKey(e)){e.preventDefault();e.stopPropagation();return;}
       /* while typing, the deck's own single-letter shortcuts (R, G, …)
          must not fire — they would arm a tool mid-sentence. (A note's words
@@ -6501,8 +6489,8 @@
     }
     td.addEventListener('blur',commit,{once:true});
     td.addEventListener('keydown',function(e){
-      /* Ctrl+S saves from a cell too, as from a text box */
-      if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='s'||e.key==='S')) return;
+      /* the deck's own keys work from a cell, as from a text box */
+      if(fileKey(e)||findKey(e)) return;
       if(pptTextKey(e)){e.preventDefault();e.stopPropagation();return;}
       e.stopPropagation();
       /* with nothing typed in the cell, Ctrl+Z and Ctrl+Y are the file's */

@@ -44,6 +44,8 @@
       e.stopImmediatePropagation();return;}
     if(e.key==='Escape'){
       e.preventDefault();e.stopImmediatePropagation();mgClose();return;}
+    /* what was merged is saved from here as from anywhere */
+    if(fileKey(e)&&/^s$/i.test(e.key)) return;
     if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[zy]$/i.test(e.key)){
       e.preventDefault();e.stopImmediatePropagation();
       mgUndo(/^y$/i.test(e.key)||e.shiftKey);
@@ -174,7 +176,7 @@
     mgSayIn('Reading this version and the pictures in this version…');
     mgFoot();
     var vid=st.vid;
-    mgDeckRead(vid).then(function(d){
+    mgDeckRead(vid,mgOfFile()).then(function(d){
       if(mgNow!==st||st.vid!==vid) return null;
       if(!d){mgSayIn('That version could not be read.');return null;}
       st.theirs=d;
@@ -197,20 +199,25 @@
       mgDraw();
     });
   }
-  /* a version as a deck, its pictures of the project in it: one that names
-     a picture where this branch has the picture is not another picture */
-  function mgDeckRead(id){
-    return snapRead(id).then(function(d){
-      if(!d) return null;
-      d=normPres(d);
-      var ids=typeof projRefsIn==='function'?Object.keys(projRefsIn(d,{})):[],
-        got={};
-      return Promise.all(ids.map(function(x){
-        return projBlobGet(x).then(function(s){if(s) got[x]=s;});
-      })).then(function(){
-        if(ids.length) projRefsSwap(d,got);
-        return d;},function(){return d;});
-    });
+  /* a version as a deck (mgDeckOf). `own`: a file's copy, kept with the
+     names its figures have here. */
+  function mgDeckRead(id,own){
+    return snapRead(id,own).then(function(d){return d?mgDeckOf(d):null;});
+  }
+  /* What a merge reads of a file, from its record: the figures and clips it
+     carries are taken in, and its pictures of the project are in it, as one
+     that names a picture where this branch has the picture is not another
+     picture. Nor is a figure's copy under another name, or one a figure
+     here had before it was updated. */
+  function mgDeckOf(d){
+    d=refsLike(normPres(d),pres,true);
+    var ids=typeof projRefsIn==='function'?Object.keys(projRefsIn(d,{})):[],
+      got={};
+    return Promise.all(ids.map(function(x){
+      return projBlobGet(x).then(function(s){if(s) got[x]=s;});
+    })).then(function(){
+      if(ids.length) projRefsSwap(d,got);
+      return d;},function(){return d;});
   }
   function mgBasesRead(){
     var st=mgNow,want={};
@@ -326,13 +333,20 @@
     var st=mgNow,list=[];
     if(!st.theirs) return list;
     mgSids().forEach(function(sid){
-      var c=mgCtx(sid),w='';
-      if(c.ms&&c.ts)
+      var c=mgCtx(sid),w='',cmp=null;
+      if(c.ms&&c.ts){
         w=mgSlideSame(c.ms,c.ts)?'same':!c.bs?'diff'
           :mgSlideSame(c.bs,c.ms)?'theirs':mgSlideSame(c.bs,c.ts)?'mine':'both';
+        /* what is not alike and nobody can take is no change of theirs */
+        if(w!=='same'&&w!=='mine'){
+          cmp=mgCompare(c);
+          if(!cmp.take&&!cmp.conflicts)
+            w=c.bs&&!mgSlideSame(c.bs,c.ms)?'mine':'same';
+        }
+      }
       else if(c.ts) w=c.bs?'back':'add';
       else w=c.bs?'del':'here';
-      list.push({sid:sid,c:c,st:w,
+      list.push({sid:sid,c:c,cmp:cmp,st:w,
         clash:(w==='back'&&!mgSlideSame(c.bs,c.ts))
           ||(w==='del'&&!mgSlideSame(c.bs,c.ms))});
     });
@@ -369,7 +383,7 @@
   function mgFree(r){
     if(r.st==='add'||(r.st==='del'&&!r.clash)) return {rows:[],open:0};
     if(r.st!=='theirs'&&r.st!=='both') return null;
-    var cmp=mgCompare(r.c),all=[].concat.apply([],cmp.objs.map(function(o){
+    var cmp=r.cmp||mgCompare(r.c),all=[].concat.apply([],cmp.objs.map(function(o){
       return o.rows;})).concat(cmp.slide);
     var take=all.filter(function(w){return w.st==='theirs';});
     return take.length?{rows:take,cmp:cmp,open:all.filter(function(w){

@@ -305,7 +305,9 @@ def test_the_doors_are_wired_at_boot_after_every_declaration():
     for door in ("#file-repo", "#welcome-repo", "#rpd-close", "#rpd-go",
                  "#rpd-input"):
         assert door in rb, door
-    assert "e.key==='Escape'" in rb and "e.key==='Enter'" in rb
+    assert "e.key==='Enter'" in rb
+    # Escape shuts it wherever the keyboard is, as it does the Open dialog
+    assert "if(w===dlg) hideDlg(); else rpdHide();" in src
     # a rendered page has no way to open anything: no doors there
     assert "APP.mode==='app'||APP.mode==='web'" in rb
     assert "rtvBoot();" in rb

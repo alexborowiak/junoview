@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers_js import js_engine, lift_fn, lift_var, shapes_js
+from helpers_js import js_engine, lift_fn, lift_var, refs_js, shapes_js
 from junoview import assets
 from junoview.notebook.deck_schema import validate_deck
 from junoview.notebook.presentations import as_presentations
@@ -31,6 +31,7 @@ CPS_FNS = (
     "cpsHash", "cpsPlain", "cpsNoteParts", "cpsTitle", "cpsEmpty", "cpsWant",
     "cpsById", "cpsWanted", "cpsUnderNotes", "cpsSayOf", "cpsNotesOf",
     "cpsKnownIds", "cpsColSig",
+    "cpsItemOf", "cpsTie", "cpsColOf", "cpsCome",
     "cpsSlideItem", "cpsShows", "cpsTextHash", "cpsCtSet", "cpsEdited",
     "cpsGeom",
     "cpsPartsOf", "cpsPartsWant", "cpsMetrics", "cpsSection", "cpsCellKind",
@@ -58,15 +59,15 @@ def _harness() -> str:
     cps = assets.load(PART)
     auto = assets.load("js/deck/11-autodeck.js")
     col = assets.load("js/deck/64-collections.js")
-    parts = assets.load("js/deck/57-parts.js")
-    decks = assets.load("js/deck/10-decks.js")
+    marks = assets.load("js/deck/57a-part-changes.js")
     tools = assets.load("js/deck/64d-presentation-tools.js")
     ann = assets.load("js/deck/15-annotations.js")
     sel = assets.load("js/deck/25-selecting.js")
+    sets = assets.load("js/deck/40-captions-and-components.js")
     out = [
         "var window={};",
-        lift_fn(parts, "partHash"),
-        lift_fn(decks, "splitRef"),
+        lift_fn(marks, "partHash"),
+        refs_js(),
     ] + [lift_fn(col, n) for n in COL_FNS] + [
         lift_fn(tools, n) for n in TOOL_FNS] + [
         lift_var(col, "COL_PFX"),
@@ -77,6 +78,7 @@ def _harness() -> str:
         # where an arrow's ends are drawn needs a page
         "function tiedEnds(){return [];}",
         lift_fn(sel, "tieAt"), lift_fn(sel, "retieAfter"),
+        lift_fn(sets, "cmpMark"), lift_fn(sets, "cmpUnmark"),
         lift_var(auto, "AUTO_KINDS"),
         lift_fn(auto, "autoDeckBuild"),
         # the measured half needs a page; the builder's own estimate stands
@@ -627,6 +629,137 @@ console.log(JSON.stringify({fresh:diff.fresh.length,
     assert out == {"fresh": 0, "unshown": 1, "gone": [], "ordered": True}
 
 
+def test_a_clone_still_takes_the_words_of_its_box():
+    # `ci` is the item a box shows and a clone's number in its set: on one
+    # that is both the item is `cit`, and Update finds it there
+    out = _run(MODEL + """
+var d=make(model,['b','c'],{under:'notes',title:false}),s=byCi(d,'b');
+var t=box(s,'title'),w=box(s,'text'),keys=[t,w].map(function(a){
+  return Object.keys(a).sort().join();});
+cmpMark(t,'c1',0,'i1');cmpMark(w,'c1',1,'i1');
+var marked=[t.ci,t.cit,w.ci,w.cit,cpsPartsOf(s,'b')];
+var same=cpsDiff(d,model),m=deep(model);
+m.items[1].md='# Why now\\n\\nNew words.';
+cpsApply(d,m,cpsDiff(d,m),{},build);
+var took=[t.text,w.text,t.ci,w.ci];
+/* its item goes: the box is yours, and still the clone it was */
+var left=deep(d),m2=deep(model);m2.items.splice(1,1);
+byCi(left,'b').annots.push({k:'cell',ref:'nb::fig2',ci:'c',cr:'cell'});
+cpsApply(left,m2,cpsDiff(left,m2),{},build);
+var a=left.slides[0].annots[1];
+/* out of the set, it is the box it was */
+[t,w].forEach(cmpUnmark);
+console.log(JSON.stringify({marked:marked,quiet:[same.changed,
+  same.deadBoxes.length,same.gone.length],took:took,
+  left:[a.cmp,a.ci,a.cinst,a.cit||null,a.cr||null],
+  out:[t.ci,w.ci,t.cmp||null,t.cit||null],
+  same:[t,w].map(function(a){return Object.keys(a).sort().join();})
+    .join()===keys.join()}));
+""")
+    assert out["marked"] == [0, "b", 1, "b", "tb"]
+    assert out["quiet"] == [0, 0, 0]
+    assert out["took"] == ["Why now", "New words.", 0, 1]
+    assert out["left"] == ["c1", 1, "i1", None, None]
+    assert out["out"] == ["b", "b", None, None] and out["same"] is True
+
+
+def test_a_linked_presentations_slides_are_left_to_their_own_file():
+    # they are copies of what another file shows: Update, Unlink and Make a
+    # collection write nothing on them, and they stay together
+    out = _run(MODEL + """
+var other={name:'ocean',items:[note('m','# Sea\\n\\nSalt.')]};
+var P=cpsBuildDeck(other,other.items,{under:'notes',title:true});
+var d=make(model,['a','b'],{under:'notes',title:true});
+/* one of them shows a box of this collection too */
+P.slides.push(byCi(make(model,['c']),'c'));
+P.slides.forEach(function(s){s.lk=s.sec='s1';});
+d.slides=d.slides.slice(0,2).concat(P.slides,d.slides.slice(2));
+d.col.known=['a','b','c','h'];
+var was=JSON.stringify(P.slides);
+var diff=cpsDiff(d,model),m=deep(model);
+m.items[2].title='Changed';m.items[1].md='# B\\n\\nNew.';
+m.items.splice(1,0,note('n','# New\\n\\nOne.'));
+var dd=cpsDiff(d,m),
+  got=cpsApply(d,m,dd,{add:true,gone:'remove',order:true},build);
+var link=deep(d);
+cpsLinkDeck(link,{name:'made',items:[note('z','# Z')]},
+  [{si:2,id:'z',slide:1},{si:2,ai:0,id:'z',cr:'title'},
+   {si:0,ai:0,id:'z',cr:'title'}]);
+var off=deep(d);cpsUnlink(off);
+function lk(x){return x.slides.filter(function(s){return s.lk;});}
+function same(x){return JSON.stringify(lk(x))===was;}
+console.log(JSON.stringify({diff:[diff.changed,diff.gone,
+  diff.deadBoxes.length,diff.unshown.map(function(i){return i.id;}),
+  diff.ordered],did:[got.removed,got.added,got.text],
+  at:d.slides.map(function(s){return s.lk?'P':(s.ci||'-');}),
+  kept:[same(d),same(link),same(off)],
+  linked:link.slides[0].annots[0].ci,off:off.slides[1].ci||null}));
+""")
+    # "c" is shown, by one of theirs; only "h" is on no slide
+    assert out["diff"] == [0, [], 0, ["h"], True]
+    assert out["did"] == [0, 1, 2]
+    # the new box's slide goes after them, not among them
+    assert out["at"] == ["-", "a", "P", "P", "P", "n", "b"]
+    assert out["kept"] == [True, True, True]
+    assert out["linked"] == "z" and out["off"] is None
+
+
+def test_a_slide_that_came_from_another_files_collection_is_yours():
+    out = _run(MODEL + """
+var ocean={name:'ocean',items:[note('m','# Sea\\n\\nSalt.')]};
+var P=cpsBuildDeck(ocean,ocean.items,{under:'notes',title:true});
+var d=make(model,['a','b'],{under:'notes',title:false});
+/* a file whose slides came before their ties were taken off */
+d.slides.push(deep(P.slides[1]));
+var diff=cpsDiff(d,model);
+cpsApply(d,model,diff,{gone:'remove'},build);
+var s=d.slides[2],sea=[box(s,'title').text,s.ci||null];
+/* one that never kept what it knew is asked about, as it always was */
+var old=make(model,['a']);delete old.col.known;
+old.slides.push(deep(P.slides[1]));
+var asked=cpsDiff(old,model).gone.length;
+/* put into a file: tied where it is made from the same one, else not */
+function ties(s){return [s.ci||null,s.cp||null].concat(s.annots.map(
+  function(a){return [a.ci||null,a.cr||null,a.cs?1:0,a.ct?1:0];}));}
+var to={name:'t',col:{name:'ocean'}},a=deep(P.slides[1]),b=deep(a),
+  c=deep(P.slides[0]);
+cpsCome(a,cpsColOf(P,a),to);cpsCome(b,cpsColOf(P,b),d);
+cpsCome(c,cpsColOf(P,c),d);
+/* a linked presentation's is tied by its own file */
+var talk={name:'talk',col:{name:'blocking'},
+  sections:{s1:{link:{deck:'P'}},s2:{link:{deck:'gone'}}}};
+function partSource(n){return n==='P'?P:null;}
+console.log(JSON.stringify({diff:[diff.gone,diff.deadBoxes.length,
+  diff.changed],sea:sea,asked:asked,a:ties(a),b:ties(b),c:ties(c),
+  of:[cpsColOf(talk,{}),cpsColOf(talk,{lk:'s1'}),cpsColOf(talk,{lk:'s2'}),
+    cpsColOf({},{})]}));
+""")
+    assert out["diff"] == [[], 0, 0]
+    assert out["sea"] == ["Sea", None]
+    assert out["asked"] == 1
+    assert out["a"] == ["m", "tb", ["m", "title", 1, 1], ["m", "text", 1, 1]]
+    assert out["b"] == [None, None, [None, None, 0, 0], [None, None, 0, 0]]
+    # a title slide's heading is no longer the collection's name
+    assert all(x == [None, None, 0, 0] for x in out["c"][2:])
+    assert out["of"] == ["blocking", "ocean", "", ""]
+
+
+def test_a_new_slide_goes_under_the_heading_it_lands_in():
+    # with none of its own it would take the slides after it out of theirs
+    out = _run(MODEL + """
+var d=make(model,['a','b','c'],{under:'notes',title:true});
+d.slides.forEach(function(s,i){if(i) s.sec=i<3?'s1':'s2';});
+var m=deep(model);
+m.items.splice(1,0,note('n','# New\\n\\nOne.'));
+m.items.unshift(note('f','# First\\n\\nOf all.'));
+cpsApply(d,m,cpsDiff(d,m),{add:true},build);
+console.log(JSON.stringify(d.slides.map(function(s){
+  return [s.ci||null,s.sec||null];})));
+""")
+    assert out == [[None, None], ["f", None], ["a", "s1"], ["n", "s1"],
+                   ["b", "s1"], ["c", "s2"]]
+
+
 # ---------------------------------------------------------------------------
 # Make as collection
 # ---------------------------------------------------------------------------
@@ -684,6 +817,32 @@ console.log(JSON.stringify({items:built.items.map(function(i){
     diff = out["diff"]
     assert diff["writes"] == [] and diff["notes"] == []
     assert diff["fresh"] == [] and diff["changed"] == 0
+
+
+def test_a_live_link_is_collected_as_what_it_shows_and_stays_a_link():
+    """The collection keeps a copy of what the link shows, not the copy of
+    the cell another file keeps; and its Update leaves the link alone."""
+    out = _run(DECK + """
+function refIsLive(r){return !!(pres&&pres.live&&pres.live[r]);}
+function embTaken(){return {html:'NEW'};}
+function embKept(key,e){return key+'~v0000001';}
+var pres=null;
+deck.live={'nb::fig1':1};
+var built=cpsFromDeck(deck,meta),ref=built.items[0].ref;
+var model={name:'c',kind:'collection',slides:[],items:built.items};
+cpsLinkDeck(deck,model,built.links);
+var linked=cpsDiff(deck,model).writes;
+deck.live={};
+var cut=cpsDiff(deck,model).writes;
+model.items[0].ref='nb::other';deck.live={'nb::fig1':1};
+console.log(JSON.stringify([ref,linked,cut,
+  cpsDiff(deck,model).writes.map(function(w){return w.ref;})]));
+""")
+    assert out[0] == "nb::fig1~v0000001"
+    assert out[1] == []
+    assert [w["ref"] for w in out[2]] == ["nb::fig1~v0000001"]
+    # an item that is another cell now is written, link or no link
+    assert out[3] == ["nb::other"]
 
 
 def test_a_note_edited_in_the_collection_updates_its_slide():
@@ -760,7 +919,9 @@ def test_the_format_is_written_down():
                 "| `cp` | str | The parts of its box this slide was given",
                 "| `ct` | str | A hash of the words this object was given",
                 "| `cg` | str | Where Make or Update put this object",
-                "| `ci` | str | The collection box this object shows",
+                # (a number on a clone, which says its box in `cit`)
+                "| `ci` | str or int | The collection box this object shows",
+                "| `cit` | str | On a clone, the collection box it shows",
                 "| `cr` | str | What of that box it shows",
                 "| `cs` | str | A hash of the words this object last took"):
         assert row in fmt, row
@@ -1006,7 +1167,7 @@ def test_a_collection_away_from_its_tab_is_owed_to_the_file():
         lift_fn(save, "unsavedWhere")
     assert "    cpsLeaving();\n" in lift_fn(save, "deckLeaving")
     decks = assets.load("js/deck/10-decks.js")
-    assert "if(typeof deckLeaving==='function') deckLeaving();" in \
+    assert "if(typeof deckLeaving==='function') deckLeaving(name);" in \
         lift_fn(decks, "loadPresentation")
 
 
@@ -1560,7 +1721,8 @@ function presenting(){return false;}
 function holdSave(){}
 function saveToProject(silent,embed){saves.push([silent,!!embed]);}
 function autoSaveNow(){autoTimer=null;autoDue=0;saves.push('auto');}
-""", lift_fn(save, "scheduleAutosave"), lift_fn(decks, "deckMadeNew"), """
+""", lift_fn(save, "scheduleAutosave"), lift_fn(save, "embedSoon"),
+        lift_fn(decks, "deckMadeNew"), """
 function fire(ms){var t=T.filter(function(x){return x.ms===ms;});
   T=T.filter(function(x){return x.ms!==ms;});t.forEach(function(x){x.f();});}
 var r={};

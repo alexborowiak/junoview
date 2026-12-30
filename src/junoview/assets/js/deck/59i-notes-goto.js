@@ -77,6 +77,7 @@
   var jnGotoNow=null;
   function jnGoto(q0){
     if(jnGotoNow){jnGotoNow.focus();return jnGotoNow;}
+    overMakeWay();
     /* (a folded ribbon group's pop-up shuts as the box opens) */
     var gb=document.getElementById('jn-goto');
     if(gb&&typeof jnFoldShut==='function') jnFoldShut(gb);
@@ -168,6 +169,7 @@
       close();
       if(back&&back.isConnected) try{back.focus({preventScroll:true});}catch(e){}
     }
+    sh.__jnShut=close;
     function go(h,asPage){
       close();
       jnRecentAdd(h.note.id);

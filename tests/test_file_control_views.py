@@ -357,3 +357,28 @@ def test_the_preview_comes_up_in_homes_card_and_pins_below():
     assert "pin:function(){fdpPicked(key);fdpPvPin(true);}" in lift_fn(
         js, "fdpPeekFill")
     assert "'Pin below'" in lift_fn(js, "pvHead")
+
+
+@needs_js
+def test_the_arrow_keys_go_from_tile_to_tile():
+    """Two whole lines of four and one of two: Left and Right in the files'
+    order, over the ends of the lines; Up and Down to the nearest of the
+    next line, which on the short last one is its last tile."""
+    out = _run(("fdpGridNext",), """
+var B=[];
+for(var i=0;i<10;i++) B.push({l:(i%4)*100,t:Math.floor(i/4)*120});
+function go(at,keys){
+  return keys.split(' ').map(function(k){
+    var n=fdpGridNext(B,at,/^(Home|End)$/.test(k)?k:'Arrow'+k);
+    if(n>=0) at=n;
+    return n;});
+}
+console.log(JSON.stringify([go(-1,'Down'),go(-1,'Left'),
+  go(0,'Left Up Right Right Right Right'),go(3,'Down Down Down Up Up Up'),
+  go(5,'Down Up'),go(6,'Home End Right Down'),
+  [fdpGridNext([],-1,'ArrowDown'),fdpGridNext([],-1,'End')]]));
+""")
+    assert out == [[0], [0],
+                   [-1, -1, 1, 2, 3, 4], [7, 9, -1, 5, 1, -1],
+                   [9, 5], [0, 9, -1, -1],
+                   [-1, -1]]

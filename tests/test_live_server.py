@@ -347,6 +347,26 @@ def test_a_room_of_people_may_open_the_link_at_once(cls, monkeypatch):
         srv.server_close()
 
 
+@pytest.mark.parametrize("cls", [app._Server, live._LiveServer,
+                                 remote._RemoteServer])
+def test_a_window_closed_before_its_answer_is_no_error(cls, capsys):
+    """Closing a browser window while a save is answered printed two
+    tracebacks in the terminal. Anything else that goes wrong is printed."""
+    srv = cls(("127.0.0.1", 0), None)
+    try:
+        for err in (BrokenPipeError(), ConnectionResetError(),
+                    ConnectionAbortedError(), ValueError("a real one")):
+            try:
+                raise err
+            except Exception:
+                srv.handle_error(None, ("127.0.0.1", 1))
+            said = capsys.readouterr().err
+            assert ("a real one" in said) == isinstance(err, ValueError)
+            assert bool(said) == isinstance(err, ValueError)
+    finally:
+        srv.server_close()
+
+
 def test_one_link_cannot_take_every_thread(srv, monkeypatch):
     url, store, _ = srv
     monkeypatch.setattr(live, "MAX_PEOPLE", 2)

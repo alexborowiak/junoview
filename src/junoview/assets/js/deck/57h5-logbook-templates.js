@@ -232,7 +232,8 @@
   function lbTplOf(p){
     var d=deep(normPres(p));
     ['name','group','col','live','cbDir','sbv','sbl','pzMark','ownName','at',
-     'media','cards','labels'].forEach(function(k){delete d[k];});
+     'media','cards','labels','folder','talkMins','notes','pad','lecs'
+    ].forEach(function(k){delete d[k];});
     (d.slides||[]).forEach(function(s){delete s.comments;});
     return d;
   }

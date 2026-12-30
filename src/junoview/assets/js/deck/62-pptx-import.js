@@ -557,6 +557,10 @@
     ['size','bw','h'].forEach(function(k){
       if(isFinite(+d[k])&&+d[k]>0) a[k]=+d[k];});
     ['run','fold','foldOut'].forEach(function(k){if(d[k]) a[k]=1;});
+    /* (the lines collapsed under others) */
+    var fl=Array.isArray(d.folds)?d.folds.filter(function(n){
+      return typeof n==='number'&&n>=0&&n%1===0;}):[];
+    if(fl.length) a.folds=fl;
     if(d.out&&typeof d.out==='object'&&typeof d.out.t==='string')
       a.out={ok:d.out.ok!==false,t:d.out.t.slice(0,10000)};
     if(d.walk&&typeof d.walk==='object'&&Array.isArray(d.walk.s))

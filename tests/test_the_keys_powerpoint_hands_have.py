@@ -48,8 +48,8 @@ def test_the_text_keys_work_with_a_caret_in_a_box(out):
 
 
 def test_save_is_not_swallowed_by_the_box(out):
-    assert out.count("if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='s'"
-                     "||e.key==='S')) return;") == 2
+    # words and a table's cell (test_the_files_own_keys)
+    assert out.count("if(fileKey(e)||findKey(e)) return;") == 2
 
 
 def test_a_canvas_click_takes_the_keyboard(out):

@@ -429,7 +429,8 @@ def test_a_figure_placed_just_before_the_page_goes_is_kept():
     closed or refreshed inside that second writes it on the way out, or the
     slide comes back with the figure missing"""
     deck = assets.deck_js()
-    out = _run(lift_fn(deck, "embSaveSoon") + lift_fn(deck, "embFlush")
+    out = _run("\n".join(lift_fn(deck, f) for f in
+                         ("embPlain", "embSaveSoon", "embFlush"))
                + FIGURE_COPIES)
     copy = {"title": "Sales", "kind": "figure", "html": "<img>", "code": ""}
     assert out == [0, 0, 1, ["emb:x", {"n::a": copy}], True, 1]

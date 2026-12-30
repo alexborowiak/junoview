@@ -526,6 +526,9 @@ HOOKS: dict[str, list[tuple[str, str]]] = {k: v if isinstance(v, list)
     "deckOpen": ("absent", "a deck route waits for the editor (applyHash)"),
     "draftsPending": ("absent", "no deck route is applied before it"),
     "deckOverlayCloseAll": ("absent", "no editor menu can be open"),
+    "deckOverShut": ("absent", "nothing of the editor's is open; the app's "
+                     "own windows shut (APP.winsShut)"),
+    "deckSheetsShut": ("absent", "no sheet of the editor's is up"),
     "deckDropImage": ("absent", "an image lands on a slide; none is open"),
     "deckDropMedia": ("absent", "a clip lands on a slide; none is open"),
     "deckDropText": ("absent", "a table or text lands on a slide; none is "

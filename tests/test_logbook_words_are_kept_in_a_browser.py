@@ -15,6 +15,7 @@ import zipfile
 
 import pytest
 
+from junoview.server.state import _PROJECT_FILE
 from test_captions_style_and_match_in_a_browser import browser  # noqa: F401
 from test_equation_numbers_in_a_browser import _tab, open_file  # noqa: F401
 from test_logbook_joins_and_changes_in_a_browser import (
@@ -665,6 +666,61 @@ def test_a_branch_with_other_sections_merges(
     assert [s.get("sec") for s in now["slides"]] == [
         s.get("sec") for s in was["slides"]]
     assert now["flow"]["text"] == was["flow"]["text"]
+
+
+def test_what_a_branchs_file_carries_comes_in(open_file, tmp_path):  # noqa: F811
+    """the figures and clips on its pages, and what its words and code use"""
+    fig = {"k": "cell", "oid": "f1", "x": 12, "y": 60, "w": 30, "h": 20,
+           "ref": "nb::cell:p9", "wrap": "square"}
+    clip = {"k": "video", "oid": "v1", "x": 50, "y": 60, "w": 30, "h": 20,
+            "vkey": "med:clip1"}
+    val = [{"n": "N", "v": "12"}, {"n": "site", "v": "Hobart"}]
+
+    def book(words, vals, *more, **keys):
+        d = _book(*words, name="talk", vals=vals, **keys)
+        d["slides"][0]["annots"] += more
+        return d
+
+    # changed here since: the first words, one value and a script
+    pg = open_file(book(["One here", "Two"], [{"n": "N", "v": "13"}, val[1]],
+                        scripts=[{"id": "mine", "name": "mine", "t": "a=1"}]))
+    base = book(["One", "Two"], val)
+    theirs = book(
+        ["One", "Two there {{site}}"], [val[0], {"n": "site", "v": "Perth"}],
+        fig, clip, scripts=[{"id": "theirs", "name": "theirs", "t": "b=2"}],
+        notes="Ask about the site",
+        emb={"nb::cell:p9": {"title": "Fig", "kind": "figure", "html":
+             '<div class="cardbody"><p class="kept">A FIGURE</p></div>'}},
+        media={"med:clip1": {"src": "data:video/mp4;base64,AAAA",
+                             "mime": "video/mp4", "name": "clip.mp4"}})
+    pg.evaluate("""([b,t])=>{const api=SemApp.api;SemApp.api=(u,d)=>
+      u==='/api/gitbranches'?Promise.resolve({repo:true,branches:['draft']})
+      :u==='/api/gitmerge'?Promise.resolve({branch:'draft',base:b,theirs:t})
+      :api(u,d);}""", [base, theirs])
+    _click(pg, "lb-merge")
+    _key(pg, "Enter", 1500)
+    p = _file(pg)
+    assert p["flow"]["text"] == "One here\nTwo there {{site}}"
+    assert [(v["n"], v["v"]) for v in p["vals"]] == [
+        ("N", "13"), ("site", "Perth")]
+    assert sorted(s["id"] for s in p["scripts"]) == ["mine", "theirs"]
+    assert p["notes"] == "Ask about the site"
+    # the words read the value, and the page shows the figure
+    assert pg.evaluate("q=>[...document.querySelectorAll(q)].map(e=>"
+                       "e.dataset.show)", LIVE + " [data-show]") == ["Perth"]
+    assert "A FIGURE" in pg.evaluate(
+        "()=>document.querySelector('#deck .annot-layer').textContent")
+    # and the file that is saved carries both
+    pg.evaluate("()=>{window.SemDeckConsolidate();}")
+    kept: dict = {}
+    for _ in range(60):
+        kept = json.loads((tmp_path / _PROJECT_FILE).read_text("utf-8"))[
+            "presentations"][0]
+        if "emb" in kept:
+            break
+        pg.wait_for_timeout(150)
+    assert "A FIGURE" in json.dumps(kept["emb"])
+    assert kept["media"]["med:clip1"]["name"] == "clip.mp4"
 
 
 def test_a_sections_own_page_comes_with_a_merge(open_file):  # noqa: F811

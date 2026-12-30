@@ -26,6 +26,7 @@ from pathlib import Path
 
 import pytest
 
+from helpers_js import store_js
 from junoview import assets
 
 
@@ -148,15 +149,8 @@ def test_histstate_and_every_reader_go_through_the_names():
 
 # ------------------------------------------------------- consolidation
 
-_SEND = """
-var embDirtyAt={},embSentAt={},embHeld={},embHeldClips={},MEDIA={};
-var ITEMS={},EMBED={},LIVE={};
-function resolveRef(r){return ITEMS[r]||(EMBED[r]?{emb:true}:null);}
-function embFor(r){return EMBED[r]||null;}
-function refIsLive(r){return !!LIVE[r];}
-function isColPres(p){return p&&p.kind==='collection';}
-function colRefsOf(p){return (p.items||[]).map(function(i){return i.ref;});}
-function flipFrames(a){return a.frames||[];}
+_SEND = store_js() + """
+var MEDIA={};
 function mediaStore(){return MEDIA;}
 function deck(name,refs,extra){
   var d={name:name,slides:refs.map(function(r){
@@ -165,11 +159,10 @@ function deck(name,refs,extra){
   return d;}
 function copyOf(h,c,t){return {title:t||'T',kind:'figure',html:h,code:c||''};}
 """
-_SEND_FNS = ("lecSlides", "embRefsOf", "embDiffers", "embNeedsSend")
 
 
 def test_only_a_deck_the_file_may_not_hold_is_re_sent():
-    got = _run(_SEND, _SEND_FNS, r"""
+    got = _run(_SEND, (), r"""
       EMBED['nb::a']=copyOf('<a>');EMBED['nb::b']=copyOf('<b>');
       EMBED['gone::c']=copyOf('<c>');
       // the notebook holding a and b is closed: the copies are all there is
@@ -190,40 +183,52 @@ def test_only_a_deck_the_file_may_not_hold_is_re_sent():
       r.sent=embNeedsSend(deck('clean',['nb::a','nb::b']));
       // a figure nobody holds a copy of: nothing this window could add
       r.nothing=embNeedsSend(deck('clean',['nb::zz']));
+      // a version whose own copy is not here shows the cell's, which is
+      // not written in its place
+      r.lacks=embNeedsSend(deck('clean',['nb::a~v0k3x9qz']));
       console.log(JSON.stringify(r));
     """)
     assert got == {"clean": False, "stale": True, "partial": True,
                    "never": True, "closed": False, "view": False,
-                   "edited": True, "sent": False, "nothing": False}
+                   "edited": True, "sent": False, "nothing": False,
+                   "lacks": False}
 
 
 def test_a_figure_an_open_notebook_can_give_follows_the_save_rules():
     """embedAssets writes such a figure with the CARD's title and kind,
     the kept body, and the code facet when the card has one -- so a held
     copy that differs in any of those is owed, and one that matches is
-    not."""
-    got = _run(_SEND, _SEND_FNS, r"""
-      ITEMS['nb::a']={title:'Card',kind:'figure',hasCode:true};
+    not. A live link is owed until its card has been looked at since the
+    notebook was last read, and then only when the card has changed."""
+    got = _run(_SEND, (), r"""
+      notebook('nb',{a:{title:'Card',kind:'figure',html:'<a>',code:'<c>'}});
       EMBED['nb::a']={title:'Card',kind:'figure',html:'<a>',code:'<c>'};
-      var r={};
+      var r={},LIVE=null;
       function held(h){embHeld={d:{'nb::a':h}};
-        return embNeedsSend(deck('d',['nb::a']));}
+        return embNeedsSend(deck('d',['nb::a'],{live:LIVE}));}
       r.same=held({title:'Card',kind:'figure',html:'<a>',code:'<c>'});
       r.title=held({title:'Old',kind:'figure',html:'<a>',code:'<c>'});
       r.nocode=held({title:'Card',kind:'figure',html:'<a>'});
       r.body=held({title:'Card',kind:'figure',html:'<b>',code:'<c>'});
-      LIVE['nb::a']=1;
-      r.live=held({title:'Card',kind:'figure',html:'<a>',code:'<c>'});
-      LIVE={};delete EMBED['nb::a'];
+      LIVE={'nb::a':1};
+      EMBED['nb::a~live']={title:'Card',kind:'figure',html:'<now>',code:'<c>'};
+      var now={title:'Card',kind:'figure',html:'<now>',code:'<c>'};
+      r.live=held(now);embLooked['nb::a~live']=1;
+      r.looked=held(now);
+      r.moved=held({title:'Card',kind:'figure',html:'<a>',code:'<c>'});
+      notebook('nb',{a:{title:'Card',kind:'figure',html:'<a>',code:'<c>'}});
+      r.reread=held(now);
+      LIVE=null;delete EMBED['nb::a'];
       r.uncaptured=held(null);
       console.log(JSON.stringify(r));
     """)
     assert got == {"same": False, "title": True, "nocode": True,
-                   "body": True, "live": True, "uncaptured": True}
+                   "body": True, "live": True, "looked": False,
+                   "moved": True, "reread": True, "uncaptured": True}
 
 
 def test_a_clip_and_a_collection_are_owed_too():
-    got = _run(_SEND, _SEND_FNS, r"""
+    got = _run(_SEND, (), r"""
       MEDIA['med:v']={src:'data:video/mp4;base64,AA'};
       var clipDeck={name:'c',slides:[{annots:[{k:'video',vkey:'med:v'}],
         narr:{vkey:'med:n'}}]};
@@ -232,7 +237,8 @@ def test_a_clip_and_a_collection_are_owed_too():
       embHeldClips={c:{'med:v':1}};
       r.clipHeld=embNeedsSend(clipDeck);
       EMBED['nb::x']=copyOf('<x>');
-      var col={name:'g',kind:'collection',slides:[],items:[{ref:'nb::x'}]};
+      var col={name:'g',kind:'collection',slides:[],
+        items:[{k:'cell',ref:'nb::x'}]};
       r.colOwed=embNeedsSend(col);
       embHeld={g:{'nb::x':copyOf('<x>')}};
       r.colHeld=embNeedsSend(col);
@@ -266,22 +272,20 @@ def test_the_consolidation_sends_owed_decks_whole_and_the_rest_lean():
 
 # ------------------------------------------------- the copies arrive late
 
-_APPLY = """
-var EMBED={},embItems={},embWeak={},embHeld={},embHeldClips={};
-var embLoaded=false,settled=0,saved=0,dropped=[],absorbedMedia=[];
+_APPLY = store_js() + """
+var settled=0,absorbedMedia=[];embLoaded=false;
 function embSettle(){settled++;}
-function embSaveSoon(){saved++;}
-function dropFrameCache(k){dropped.push(k);}
 function mediaAbsorb(p){absorbedMedia.push(Object.keys(p.media).sort().join());}
 """
-_APPLY_FNS = ("embApply", "embPut", "embKeyRaw")
 
 
 def test_the_projects_copies_take_the_place_of_a_weak_one_only():
-    got = _run(_APPLY, _APPLY_FNS, r"""
+    got = _run(_APPLY, (), r"""
       // absorbed before they came: a notebook's own deck (weak) and a
       // capture you made (strong), plus a plain-anchor copy
-      EMBED['nb::a']={title:'',kind:'',html:'<nb a>',code:''};embWeak['nb::a']=1;
+      EMBED['nb::a']={title:'',kind:'',html:'<nb a>',code:''};embWeak['nb::a']='nb';
+      nbPres=[{name:'own',origin:'nb',slides:[{annots:[{k:'cell',ref:'nb::a'}]}]},
+        {name:'other',origin:'nb2',slides:[{annots:[{k:'cell',ref:'nb::a'}]}]}];
       EMBED['nb::b']={title:'',kind:'',html:'<mine b>',code:''};
       EMBED['nb::p']={title:'',kind:'',html:'<p>',code:''};
       embApply({snaps:[{html:'<proj a>',title:'A'},{html:'<proj b>'},
@@ -292,17 +296,25 @@ def test_the_projects_copies_take_the_place_of_a_weak_one_only():
                        {name:'poster',emb:{'nb::c':1}}]});
       console.log(JSON.stringify({
         a:EMBED['nb::a'].html,b:EMBED['nb::b'].html,c:EMBED['nb::c'].html,
-        plain:EMBED['nb::p'].html, extraKey:!!EMBED['p'],
+        plain:EMBED['nb::p'].html, bare:EMBED['p'].html,
+        own:nbPres.map(function(p){return p.slides[0].annots[0].ref;}),
+        ownShows:EMBED[nbPres[0].slides[0].annots[0].ref].html,
         loaded:embLoaded,weak:Object.keys(embWeak),settled:settled,
         held:Object.keys(embHeld.talk).sort(),poster:embHeld.poster['nb::c'].html,
         clips:embHeldClips.talk,media:absorbedMedia}));
     """)
     assert got["a"] == "<proj a>", "a weak copy gives way to the project's"
     assert got["b"] == "<mine b>", "a copy you made since boot is fresher"
-    # first deck in the file wins, as the boot absorb always did
+    # ...and the notebook's own deck keeps the figure it came with, under a
+    # version of the cell; a deck of another notebook shows the project's
+    assert got["own"][0].startswith("nb::a~v") and got["own"][1] == "nb::a"
+    assert got["ownShows"] == "<nb a>"
+    # one copy a name (the server gives each its own: deck_copies.py), so
+    # the first is as good as the next
     assert got["c"] == "<proj c>"
-    # a plain anchor finds its namespaced copy, as at eval time
-    assert got["plain"] == "<p>" and not got["extraKey"]
+    # a plain anchor's copy is kept under it: the cell of that name in an
+    # open notebook may show another figure
+    assert got["plain"] == "<p>" and got["bare"] == "<plain>"
     assert got["loaded"] and got["weak"] == [] and got["settled"] == 1
     assert got["held"] == ["nb::a", "nb::b", "nb::c", "p"]
     assert got["poster"] == "<proj b>"
@@ -311,10 +323,10 @@ def test_the_projects_copies_take_the_place_of_a_weak_one_only():
 
 
 def test_a_store_of_the_same_copy_keeps_what_was_built_from_it():
-    got = _run("""
-var EMBED={},embItems={},embWeak={},EMBPREV={},dropped=[];
+    got = _run(store_js() + """
+var dropped=[];
 function dropFrameCache(k){dropped.push(k);}
-""", ("embStore", "embPut", "sameCardHtml", "mjxNeutral"), r"""
+""", (), r"""
       embStore('nb::a',{title:'t',kind:'figure',html:'<i>',code:''});
       EMBED['nb::a']._node='parsed';embItems['nb::a']='item';
       embStore('nb::a',{title:'t',kind:'figure',html:'<i>'});
@@ -381,7 +393,9 @@ def test_no_project_write_runs_during_a_talk():
         in auto
     sched = js.split("  function scheduleAutosave(soon){", 1)[1]
     sched = sched.split("\n  var embedTimer=null;", 1)[0]
-    assert "if(presenting()){holdSave(true);return;}" in sched
+    assert "embedSoon();" in sched
+    soon = js.split("  function embedSoon(){", 1)[1].split("\n  }", 1)[0]
+    assert "if(presenting()){holdSave(true);return;}" in soon
     mode = js.split("  function setUIMode(m){", 1)[1].split("\n    mode=m;", 1)[0]
     assert "releaseSaves();" in mode.split("else if(endingTalk){", 1)[1]
     close = js.split("  function closeDeck(){", 1)[1].split("\n  }", 1)[0]

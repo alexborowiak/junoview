@@ -1457,12 +1457,11 @@
         g.classList.toggle('rbn-one',one);
     });
   }
-  /* A drawn menu option that is only pointed at applies as a preview
-     (30-format-bar.js, drawnOpt): no history entry and no dirty mark, as
-     for a held Trim stepper. */
+  /* A drawn menu option that is only pointed at (30-format-bar.js,
+     drawnOpt) is shown on the page, and the file does not have it. */
   var fmtPreview=false;
   function fmtApply(fn,quiet){
-    quiet=quiet||fmtPreview;
+    if(fmtPreview){pvShow(fn);return;}
     var s=pres.slides[cur]; if(!s) return;
     /* The text being typed gets its own history entry before the format
        changes the box, so the first Ctrl+Z after Bold undoes the bold and
@@ -3809,7 +3808,7 @@
     /* the rail's Find owns Ctrl+K until there is something to link */
     window.SemDeckLinkable=function(){
       return !deckEl.hidden&&mode==='edit'
-        &&(selAnnot!==null||selIdxs().length>0);
+        &&(selAnnot!==null||selIdxs().length>0)&&!keySheet();
     };
   }
   /* What alt text applies to: a picture, a figure from a notebook, a flip

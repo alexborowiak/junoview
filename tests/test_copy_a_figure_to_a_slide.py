@@ -25,7 +25,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers_js import js_engine, lift_fn
+from helpers_js import js_engine, lift_fn, refs_js
 from junoview import assets
 
 
@@ -126,7 +126,8 @@ def test_the_paste_reads_the_copy_before_any_picture():
 def test_a_pasted_figure_is_a_placed_frame():
     js = assets.deck_js()
     fn = lift_fn(js, "pasteCellClip")
-    assert "a={k:'cell',x:x,y:y,w:w,h:h,ref:ref};" in fn
+    assert "a={k:'cell',x:x,y:y,w:w,h:h,ref:to};" in fn
+    assert "to=refHere(ref);" in fn
     # every placement path keeps its pixels and its source
     assert "embedIfAbsent(a);" in fn
     assert "markDirty();" in fn
@@ -182,18 +183,21 @@ var FLIP=null;
 function flipFrames(a){return a.frames||[];}
 function pointerPct(){return {x:90,y:10};}
 function embedIfAbsent(a){log.push('embed');}
+function refHere(r){return r;}
 function markDirty(){log.push('dirty');}
 function renderSlide(){}
 function renderFlipPane(){}
 function renderAnnots(){}
 function selectAnnot(){}
-function splitRef(r){return r.split('::');}
 function toast(m){log.push(m);}
 var out={};
 out.gone=pasteCellClip({ref:'nb::gone'});
 pasteCellClip({ref:'nb::a',kind:'figure'});
 pasteCellClip({ref:'nb::a',kind:'figure'});
 out.two=pres.slides[0].annots.map(function(a){return [a.k,a.x,a.y,a.w,a.h,a.ref];});
+/* (the file shows a version of it: the same figure) */
+pres.slides[0].annots[1].ref='nb::a~v0k3x9qz';
+pasteCellClip({ref:'nb::a'});out.third=pres.slides[0].annots.pop().x;
 pasteCellClip({ref:'nb::b'},'here');
 out.here=pres.slides[0].annots[2];
 pres.slides[0].annots.push({k:'cell',x:1,y:1,w:10,h:10});selAnnot=3;
@@ -213,7 +217,7 @@ def test_a_paste_places_fills_or_adds_a_page():
         pytest.skip("no JS engine")
     cmd, env = eng
     js = assets.deck_js()
-    src = "\n".join([lift_fn(js, "pageKeep"),
+    src = "\n".join([refs_js(), lift_fn(js, "pageKeep"),
                      lift_fn(js, "pasteCellClip"), PLACE])
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "run.js"
@@ -227,6 +231,7 @@ def test_a_paste_places_fills_or_adds_a_page():
     # centred; the same figure again is nudged clear of the first
     assert got["two"] == [["cell", 27, 30, 46, 40, "nb::a"],
                           ["cell", 30, 33, 46, 40, "nb::a"]]
+    assert got["third"] == 33
     # Ctrl+Alt+V: at the pointer, kept on the page
     assert got["here"]["x"] == 54 and got["here"]["y"] == 0
     # a selected EMPTY frame takes it, as a pick fills one
@@ -235,8 +240,8 @@ def test_a_paste_places_fills_or_adds_a_page():
     assert got["flip"]["frames"] == [{"ref": "nb::a"}, {"ref": "nb::d"}]
     assert got["flip"]["at"] == 1
     # every placement keeps its pixels and is one undo step
-    assert got["log"].count("embed") == 5
-    assert got["log"].count("dirty") == 5
+    assert got["log"].count("embed") == 6
+    assert got["log"].count("dirty") == 6
     assert "Figure pasted from nb. The figure follows the notebook" \
         in got["log"]
 

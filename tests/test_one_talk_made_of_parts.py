@@ -2,9 +2,10 @@
 
 A section can be a part: its link names another presentation and its slides
 are that presentation's, copied and kept up to date. A part is brought up to
-date when the talk opens, if it changed since, and never over copies that
-were also changed here. The Parts view lists the talk as its parts and adds,
-makes, updates, unlinks, reorders and removes them.
+date when the talk opens, slide by slide, if it changed since, and never
+over what was also changed here (test_a_linked_presentation_is_followed.py).
+The Parts view lists the talk as its parts and adds, makes, updates, unlinks,
+reorders and removes them.
 
 What is copied, what counts as a change, when a part is replaced and what it
 replaces run here against stubs: each is a decision, and a substring cannot
@@ -22,11 +23,11 @@ import pytest
 
 from junoview import assets
 
-_MODEL = ("partLink", "partOfSlide", "partHash", "partMastBody", "partSig",
-          "partSource", "partLinksOf", "partReaches", "partLockAnnot",
+_MODEL = ("partLink", "partOfSlide", "partMastBody", "partSource",
+          "partLinksOf", "partReaches", "partLockAnnot",
           "partUnlockAnnot", "partFree", "partCopies", "partMasters",
           "partCmpId", "partCmpOwn", "partMastersPrune", "partCmps",
-          "partNorm", "partLook", "partApply",
+          "partNorm", "partLook", "partApply", "partAlong",
           "partsRefresh", "partIds", "lockMode", "partEditable")
 
 _STUB = """
@@ -54,16 +55,18 @@ function words(){return pres.slides.map(function(s){
 """
 
 
-def _run(script: str, fns: tuple[str, ...] = _MODEL):
-    from helpers_js import js_engine, lift_fn
+def _run(script: str, fns: tuple[str, ...] = _MODEL,
+         tables: tuple[str, ...] = ()):
+    from helpers_js import along_js, js_engine, lift_fn, parts_js, refs_js
     eng = js_engine()
     if eng is None:
         pytest.skip("no node or VS Code Electron on this machine")
     cmd, env = eng
     src = assets.deck_js()
     from helpers_js import lift_var
-    pre = "\n".join([lift_var(src, "PART_KEYS_OFF")]
-                    + [lift_fn(src, f) for f in fns]) + "\n"
+    pre = refs_js() + along_js() + parts_js() + "\n".join(
+        [lift_var(src, v) for v in tables]
+        + [lift_fn(src, f) for f in fns]) + "\n"
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "run.js"
         p.write_text(_STUB + pre + script, encoding="utf-8")
@@ -102,18 +105,74 @@ def test_a_part_arrives_as_its_slides_marked_and_locked():
     assert "lk" not in got["src"]["slides"][0]
 
 
+def test_a_live_link_of_the_part_is_a_copy_here_and_goes_home_a_link():
+    """A live link is its file's. The talk shows a copy of what it shows
+    there, a new one when that has changed; edits made here go back with the
+    figure the link it was."""
+    got = _run("""
+      var FIG={'nb::a~live':'ONE'};
+      function normRef(r){return r;}
+      function refIsLive(r){return !!(pres.live&&pres.live[r]);}
+      function embTaken(r){return FIG[r+'~live'];}
+      function embKept(key,e){return key+(e==='ONE'?'~v0000001':'~v0000002');}
+      function draftSet(n,j){DECKS[n]=JSON.parse(j);return true;}
+      function deckMetaSet(){}
+      function refs(d){return d.slides.map(function(s){
+        return s.annots.map(function(a){return a.ref||'';}).join();});}
+      var s=T('fig');s.sid='x1';
+      s.annots.push({k:'cell',ref:'nb::a',x:1,y:1,w:9,h:9});
+      var s2=T('kept');s2.sid='x2';
+      s2.annots.push({k:'cell',ref:'nb::a~v0000009',x:1,y:1,w:9,h:9});
+      DECKS.Methods={name:'Methods',live:{'nb::a':1},slides:[s,s2]};
+      pres={name:'Talk',slides:[T('title')],
+        sections:{s9:{name:'Methods',link:{deck:'Methods',sig:'',at:0}}}};
+      partApply('s9',partLook('s9'));
+      var up=[],seen=[refs(pres)];
+      up.push(partsRefresh(false));             /* nothing changed */
+      FIG['nb::a~live']='TWO';
+      up.push(partsRefresh(false));seen.push(refs(pres));
+      pres.sections.s9.link.edit=1;
+      pres.slides[1].annots[0].text='changed';
+      var back=partWriteBack('s9'),m=DECKS.Methods;
+      up.push(partsRefresh(false));             /* and nothing after that */
+      console.log(JSON.stringify({up:up,seen:seen,back:back,home:refs(m),
+        words:m.slides[0].annots[0].text,live:m.live,why:partState.s9.why}));
+    """, _MODEL + ("partWriteBack",))
+    assert got["up"] == [[], ["Methods"], []]
+    assert got["seen"] == [
+        ["", ",nb::a~v0000001", ",nb::a~v0000009"],
+        ["", ",nb::a~v0000002", ",nb::a~v0000009"]]
+    assert got["back"] is True and got["words"] == "changed"
+    assert got["home"] == [",nb::a", ",nb::a~v0000009"]
+    assert got["live"] == {"nb::a": 1} and got["why"] == "current"
+
+
+def test_a_new_part_takes_the_live_links_on_its_slides():
+    got = _run("""
+      pres={name:'Talk',talkMins:20,tokens:{c:{ink:'#123'}},
+        live:{'nb::a':1,'nb::b':1},slides:[]};
+      var s=T('fig');s.annots.push({k:'cell',ref:'nb::a'});
+      console.log(JSON.stringify([partNewDeck('Methods',[s]),
+        partNewDeck('Words',[T('w')])]));
+    """, _MODEL + ("partNewDeck",), ("PART_NOT_TAKEN",))
+    assert got[0]["live"] == {"nb::a": 1}
+    assert got[0]["tokens"] == {"c": {"ink": "#123"}}
+    assert "talkMins" not in got[0] and "live" not in got[1]
+
+
 def test_unlink_gives_back_exactly_the_locks_the_part_had():
     got = _run("""
       var s={lk:'s9',annots:[{lock:1,lkLock:1},{lock:1,lkLock:'pos'},
         {lock:1}]};
-      partFree(s);
+      partFree(s,{});
       console.log(JSON.stringify(s));
     """)
     assert got == {"annots": [{}, {"lock": "pos"}, {"lock": 1}]}
 
 
-def test_the_hash_sees_content_and_not_the_names_the_editor_mints():
+def test_a_mark_sees_content_and_not_the_names_the_editor_mints():
     got = _run("""
+      function like(a,b,m,n){return partSame(partSigs(a,m),partSigs(b,n));}
       var a=[T('one')],b=deep(a);
       b[0].annots[0].oid='other';b[0].sid='sx';b[0].sec='q';b[0].lk='q';
       b[0].annots[0].lock=1;b[0].annots[0].lkLock=1;
@@ -122,10 +181,8 @@ def test_the_hash_sees_content_and_not_the_names_the_editor_mints():
       var m1={m1:{name:'Dark',bg:'#000'}},m2={m7:{name:'Mine',bg:'#000'}};
       var d=deep(a);d[0].mast='m1';var e=deep(a);e[0].mast='m7';
       var f=deep(a);f[0].mast='m7';
-      console.log(JSON.stringify({same:partSig(a)===partSig(b),
-        text:partSig(a)===partSig(c),
-        mast:partSig(d,m1)===partSig(e,m2),
-        look:partSig(d,m1)===partSig(f,{m7:{bg:'#fff'}})}));
+      console.log(JSON.stringify({same:like(a,b),text:like(a,c),
+        mast:like(d,e,m1,m2),look:like(d,f,m1,{m7:{bg:'#fff'}})}));
     """)
     assert got == {"same": True, "text": False, "mast": True, "look": False}
 
@@ -160,20 +217,29 @@ def test_a_part_changed_there_is_brought_up_to_date_where_it_was():
 
 
 def test_copies_changed_here_are_never_overwritten_unasked():
+    """What was changed here stays, and the rest goes on following the
+    part. A slide changed in both is as it is here, until it is discarded."""
     got = _run(_TALK + """
+      var out=[];
+      function look(force){
+        var up=partsRefresh(force);
+        out.push([up,partState.s9.why,words()]);}
       pres.slides.splice(2,1);                      /* deleted here */
-      var here=partsRefresh(false),s1=partState.s9.why;
-      DECKS.Methods.slides[0].annots[0].text='m1!'; /* and changed there */
-      var both=partsRefresh(false),s2=partState.s9.why,w=words();
-      var forced=partsRefresh(true);                /* Update */
-      console.log(JSON.stringify({here:here,s1:s1,both:both,s2:s2,w:w,
-        forced:forced,after:words()}));
+      look(false);
+      DECKS.Methods.slides[0].annots[0].text='m1!'; /* another changed there */
+      look(false);
+      pres.slides[1].annots[0].text='mine';         /* the same in both */
+      DECKS.Methods.slides[0].annots[0].text='m1?';
+      look(false);look(false);
+      look(true);                                   /* discarded */
+      console.log(JSON.stringify(out));
     """)
-    assert got["here"] == [] and got["s1"] == "here"
-    assert got["both"] == [] and got["s2"] == "both"
-    assert got["w"] == ["title", "*m1", "questions"]
-    assert got["forced"] == ["Methods"]
-    assert got["after"] == ["title", "*m1!", "*m2", "questions"]
+    assert got == [
+        [[], "here", ["title", "*m1", "questions"]],
+        [["Methods"], "here", ["title", "*m1!", "questions"]],
+        [[], "both", ["title", "*mine", "questions"]],
+        [[], "both", ["title", "*mine", "questions"]],
+        [["Methods"], "updated", ["title", "*m1?", "*m2", "questions"]]]
 
 
 def test_the_talks_own_slides_in_a_parts_section_survive_an_update():
@@ -267,7 +333,7 @@ def test_a_talk_opens_showing_its_parts_as_they_are(out):
 
 
 def test_the_link_and_the_mark_survive_every_load_and_undo(out):
-    norm = out.split("  function normPres(p,stem){")[1]
+    norm = out.split("  function normPres(p,stem,how){")[1]
     assert "        if(typeof s.lk==='string'&&s.lk) o.lk=s.lk;" in norm
     assert "          keep[k].link={deck:d.link.deck,sig:String(d.link.sig||'')," \
         in norm

@@ -170,7 +170,7 @@ def test_placing_a_figure_keeps_its_pixels_there_and_then(out):
     can be sure the notebook is open, so the pixels are captured then."""
     assert "  function embedIfAbsent(a){" in out
     assert "      if(!ref||embFor(ref)) return;" in out
-    assert ("    target.ref=ref;") in out
+    assert ("    target.ref=refHere(ref);") in out
     assert "    if(typeof embedIfAbsent==='function') embedIfAbsent(target);" \
         in out
 
@@ -188,7 +188,7 @@ def test_the_capture_reaches_the_disk(out):
     caller."""
     body = out[out.index("function embedCapture(ref,live){"):]
     body = body[:body.index("function embedIfAbsent")]
-    assert "embStore(normRef(ref)||ref,e);" in body
+    assert "    embStore(at,e);" in body
     assert "embSaveSoon();" in body
 
 
@@ -360,41 +360,11 @@ def test_the_commit_date_is_not_mangled_on_the_way_out():
     assert "%d %b %Y \u00b7 %H:%M" not in src, "the separator is back on the wire"
 
 
-# ---- Store stubs ----
-
-_STORE_STUBS = """
-var EMBED={},embItems={},pres={slides:[],live:{}},cur=0,saved=0,dirty=0;
-var stage={querySelector:function(){return null;}};
-function dropFrameCache(){}
-function embSaveSoon(){saved++;}
-function markDirty(){dirty++;}
-function renderAnnots(){}
-function normRef(r){return r?String(r):null;}
-"""
-
+# ---- The store, run ----
 
 def _store_run(script):
-    from helpers_js import js_engine, lift_fn
-    eng = js_engine()
-    if eng is None:
-        pytest.skip("no node or VS Code Electron on this machine")
-    cmd, env = eng
-    src = assets.deck_js()
-    # sameCardHtml/mjxNeutral: "the same figure" ignores what MathJax
-    # recorded about when it typeset it (test_maths_typeset_as_read)
-    body = "\n".join(lift_fn(src, f) for f in
-                     ("embStore", "embPut", "embRestore", "refIsLive",
-                      "setRefLive", "sameCardHtml", "mjxNeutral"))
-    # EMBPREV and embWeak are declared beside embStore, not inside it
-    pre = _STORE_STUBS + "var EMBPREV={},embWeak={};\n" + body + "\n"
-    with tempfile.TemporaryDirectory() as d:
-        p = Path(d) / "run.js"
-        p.write_text(pre + script, encoding="utf-8")
-        r = subprocess.run(cmd + [str(p)], capture_output=True, text=True,
-                           encoding="utf-8", env=env, timeout=60)
-        assert r.returncode == 0, r.stderr[:2000]
-        line = [ln for ln in r.stdout.splitlines() if ln.startswith("{")][-1]
-        return json.loads(line)
+    from helpers_js import run_json, store_js
+    return run_json(store_js() + "pres={slides:[],live:{}};\n" + script)
 
 
 def test_a_refresh_keeps_the_copy_it_replaced():
@@ -429,7 +399,7 @@ def test_putting_it_back_restores_and_persists():
       var n=embRestore(['nb::a']);
       console.log(JSON.stringify({
         n:n.n, html:EMBED['nb::a'].html,
-        prevGone:!EMBPREV['nb::a'], persisted:saved, dirtied:dirty
+        prevGone:!EMBPREV['nb::a'], persisted:saves, dirtied:dirty
       }));
     """)
     assert got == {"n": 1, "html": "<i>OLD</i>", "prevGone": True,
@@ -458,7 +428,7 @@ def test_a_ref_with_nothing_behind_it_is_not_counted():
       embStore('nb::a',{title:'t',kind:'figure',html:'<i>ONLY</i>'});
       console.log(JSON.stringify({
         n:embRestore(['nb::a','nb::never']).n,
-        untouched:EMBED['nb::a'].html, persisted:saved}));
+        untouched:EMBED['nb::a'].html, persisted:saves}));
     """)
     assert got["n"] == 0
     assert got["untouched"] == "<i>ONLY</i>"
@@ -498,7 +468,8 @@ def test_the_refresh_reports_only_what_it_actually_changed(out):
             "          if(!resyncFigure(p.a,p.ref)) return;\n"
             "          n++;\n"
             "          if(p.a&&p.a.k==='chart') return;\n"
-            "          var k=normRef(p.ref||provRef(p.a));\n"
+            # (where its copy is kept: a live link's is apart)
+            "          var k=embAt(p.ref||provRef(p.a));\n"
             "          if(k&&touched.indexOf(k)<0) touched.push(k);\n") in out
     assert "        if(touched.length)" in out
 
@@ -591,14 +562,15 @@ def test_the_render_and_the_save_still_show_what_the_deck_shows(out):
     both must agree with what is on the slide. A save that re-read the
     notebook could silently replace the kept figures."""
     assert "      b=cloneBody(ref);\n" in out
-    assert "            var b=cloneBody(ref);\n            if(!b) return;" in out
+    assert "      var b=cloneBody(ref); if(!b) return null;" in out
+    assert "          var it=resolveRef(ref),e=embTaken(ref);" in out
     # the code facet goes through frameCode, which also prefers the kept
     # copy. cloneCode stays live-first because two of its five callers
     # (openVFull and the review step box) show a notebook cell's code, not a
     # deck frame
     assert "    if(part==='code') b=frameCode(ref)||cloneBody(ref);" in out
     assert "      b=b?applyPartFilter(b,part):frameCode(ref);" in out
-    assert "            var cc=it.hasCode?frameCode(ref):null;" in out
+    assert "      var cc=it.hasCode?frameCode(ref):null;" in out
 
 
 def test_a_write_that_changes_nothing_is_not_a_step_to_undo():
@@ -662,7 +634,8 @@ def test_the_staleness_probe_leaves_no_trail(out):
     itself. But liveCardHtml passes fromLive=1 to answer the staleness
     question, and that re-armed it: pressing Previous figure on a kept
     frame then put a picture on the slide the slide had never shown."""
-    assert "    if(it&&!fromLive) frameSnaps[it.ns]=b.outerHTML;" in out
+    assert ("    if(!fromLive&&resolveRef(ref)) "
+            "frameSnaps[normRef(ref)]=b.outerHTML;") in out
 
 
 def test_the_figure_lint_reads_the_figure_it_judged(out):
@@ -704,21 +677,33 @@ def test_the_deck_nobody_placed_keeps_its_pixels_too(out):
     so the deck a first-time user is handed went through none of the four
     placement doors: N refs, no copies. Close the notebook and every
     slide is blank -- the reported complaint verbatim, for the deck
-    nobody placed."""
-    assert "    var p={name:'presentation',slides:autoSlides(false)};" in out
-    assert ("      (s.annots||[]).forEach(function(a){\n"
-            "        if(typeof embedIfAbsent==='function') embedIfAbsent(a);"
-            "});") in out
+    nobody placed. (When they are kept is run in
+    test_each_file_keeps_its_own_picture.py.)"""
+    from helpers_js import lift_fn
+    made = lift_fn(out, "defaultPres")
+    assert "    var p={name:'presentation',slides:autoSlides(false)};" in made
+    assert made.count("figsKeep(p);") == 2
+    assert "embedIfAbsent(a);" in lift_fn(out, "figsKeep")
 
 
-def test_an_import_does_not_overwrite_a_copy_you_already_hold(out):
-    """EMBED is session-global and keyed by ref, not per deck. normPres's
-    absorb had no existence check, unlike its sibling the IndexedDB
-    rehydrate -- and it runs before every one of importDeckText's
-    bail-outs, so even a deck that was not imported could replace your
-    kept pixels, with no toast and no way back."""
-    assert ("        var key=ns(k)||k;\n"
-            "        if(EMBED[key]&&EMBED[key].html) return;") in out
+def test_an_import_does_not_overwrite_a_copy_you_already_hold():
+    """EMBED is shared by every file and keyed by ref, and a file's copies
+    go into it as it is read -- before every one of importDeckText's
+    bail-outs, so even a deck that is not imported must not replace a kept
+    figure. Another copy of the same cell goes beside it, under a name of
+    its own, which the file's refs are read as."""
+    got = _store_run("""
+      embStore('nb::a',{title:'t',kind:'figure',html:'<i>MINE</i>'});
+      var names=embAbsorb({slides:[],emb:{'nb::a':{html:'<i>THEIRS</i>'},
+        'nb::b':{html:'<i>B</i>'}}},function(r){return r;});
+      console.log(JSON.stringify({mine:EMBED['nb::a'].html,
+        prev:EMBPREV['nb::a']||null,theirs:EMBED[names['nb::a']].html,
+        name:names['nb::a'],b:names['nb::b']}));
+    """)
+    assert got["mine"] == "<i>MINE</i>" and got["prev"] is None
+    assert got["theirs"] == "<i>THEIRS</i>"
+    assert re.fullmatch(r"nb::a~v[0-9a-z]{7}", got["name"])
+    assert got["b"] == "nb::b", "a cell nobody else has keeps its name"
 
 
 def test_the_images_pane_agrees_with_the_toast(out):
@@ -1002,7 +987,8 @@ def test_a_figure_remembers_where_its_notebook_was(out):
     assert "  function noteSource(a,force){" in out
     assert "      if(!o||!ref||(o.nbpath&&!force)) return;" in out
     # every placement door gets it, because they all go through this one
-    assert "  function embedIfAbsent(a){\n    noteSource(a);" in out
+    door = out.split("  function embedIfAbsent(a){")[1].split("\n  }")[0]
+    assert "\n    noteSource(a);" in door
     # in the web build, a notebook from this computer has a file name but no
     # path
     assert "        o.nbfile=String(sh.local.name);" in out

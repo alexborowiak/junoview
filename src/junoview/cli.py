@@ -111,7 +111,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.build_web:
         build_web(Path(args.build_web))
-        print(f"wrote web app to {args.build_web}\\index.html")
+        print(f"wrote web app to {Path(args.build_web) / 'index.html'}")
         print("Deploy: commit that folder and enable GitHub Pages for "
               "it (or drop it on any static host).")
         return 0

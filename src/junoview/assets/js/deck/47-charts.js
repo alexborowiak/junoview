@@ -1210,8 +1210,10 @@
     /* in an empty panel's place, it keeps the panel's slot and motion */
     var at=o.into?s.annots.indexOf(o.into):-1;
     if(at>=0){
-      ['x','y','w','h'].forEach(function(k){
+      ['w','h'].forEach(function(k){
         if(o.into[k]!=null) a[k]=o.into[k];});
+      var pp=anchorPos(o.into,a.w,a.h);
+      a.x=pp.x;a.y=pp.y;
       panelInto(a,o.into);
       s.annots[at]=a;
     } else s.annots.push(a);
@@ -2132,7 +2134,7 @@
       i.value=val==null?'':String(val);i.placeholder=ph;
       i.setAttribute('aria-label',label);i.title=label;
       i.addEventListener('keydown',function(e){
-        e.stopPropagation();if(e.key==='Enter') i.blur();});
+        keysHeld(e);if(e.key==='Enter') i.blur();});
       i.addEventListener('change',function(){
         var v=i.value.trim();
         if(v!==''&&chartNum(v)==null){
@@ -2198,7 +2200,7 @@
       i.value=val||'';i.placeholder=ph||'';
       /* the canvas owns arrows, Delete and the tool keys */
       i.addEventListener('keydown',function(e){
-        e.stopPropagation();if(e.key==='Enter') i.blur();});
+        keysHeld(e);if(e.key==='Enter') i.blur();});
       i.addEventListener('change',function(){
         chartPaneWrite(function(a2){fn(a2,i.value.trim());});});
       host.appendChild(i);return i;
@@ -2395,7 +2397,7 @@
       nm.className='np-goal cp-name';nm.value=se.name||('Series '+(si+1));
       nm.title='Rename the series';
       nm.addEventListener('keydown',function(e){
-        e.stopPropagation();if(e.key==='Enter') nm.blur();});
+        keysHeld(e);if(e.key==='Enter') nm.blur();});
       nm.addEventListener('change',function(){
         chartPaneWrite(function(a2){
           var s2=ser(a2,si); if(!s2) return;

@@ -64,7 +64,8 @@ def test_an_import_asks_before_it_lands_and_never_asks_itself(out):
     assert "  function importDeckTextAsk(txt,file){" in out
     assert "alt:'Keep both',cancel:'Cancel'}," in out
     assert "ok:'Replace your copy',danger:true})," in out
-    assert "res(importDeckText(txt,false,'replace'));" in out
+    assert "function swap(){return importDeckText(txt,false,'replace');}" \
+        in out
     assert "res(importDeckText(txt,false,'keep'));" in out
     assert "        if(choice==='replace'){" in out
     # a deck made from the notebook is always new: never a question

@@ -71,6 +71,8 @@ src/junoview/
 │   │                      they look like
 │   ├── notes_page.py      a notes page's notes, checked
 │   ├── deck_api.py         live, lossless views for editing and saving deck JSON
+│   ├── deck_copies.py     which kept copy of a cell a presentation's ref
+│   │                      names, where two in one project keep their own
 │   ├── deck_pack.py       a saved file's long strings written once: the
 │   │                      one place Python reads and writes that form,
 │   │                      and the limit every reader of a file passes
@@ -105,6 +107,7 @@ src/junoview/
 │
 ├── server/            the local GUI app (the only part that writes to disk)
 │   ├── app.py             starts it
+│   ├── listen.py          how its small servers listen
 │   ├── routes.py          the HTTP surface
 │   ├── state.py           open tabs, the project file, the file browser
 │   ├── shells.py          rendered notebooks kept between page builds,
@@ -114,6 +117,8 @@ src/junoview/
 │   │                      Downloads (no Protected View), and opened
 │   ├── remote.py          the phone remote: its own small server, on the
 │   │                      network only once the presenter says so
+│   ├── live.py            the live server (`--live-server`), for a
+│   │                      presentation several people have open
 │   └── vcs.py             optional git awareness
 │
 ├── web.py             the client-side (Pyodide) build

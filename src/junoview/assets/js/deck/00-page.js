@@ -471,6 +471,13 @@
     var w=it&&it.k==='cell'&&it.want;
     return (w&&SLOT_WANT_SAY[w])?w:'';
   }
+  /* what the slot that object `a` of slide `s` stands in is for, or '' */
+  function slotWantAt(s,a){
+    var l=a&&a.slot&&s&&s.lay?layoutById(s.lay):null,w='';
+    ((l&&l.items)||[]).forEach(function(it,j){
+      if(layoutSlotId(l,j)===a.slot) w=slotWantOf(it);});
+    return w;
+  }
   function slotRound(v){return Math.round(v*100)/100;}
   /* a picture, table or chart into a slot's rect. A picture keeps its
      shape, as large as fits and centred (a background fills the page and
@@ -794,7 +801,8 @@
     (layout.items||[]).forEach(function(it,j){
       newIds[layoutSlotId(layout,j)]=it;});
     (pres.slides||[]).forEach(function(s){
-      if(!s||s.lay!==layout.id) return;
+      /* (a part's slide names a layout of the part's: lk) */
+      if(!s||s.lay!==layout.id||s.lk) return;
       var hit=false,have={},out=[];
       (s.annots||[]).forEach(function(a){
         if(!a){out.push(a);return;}

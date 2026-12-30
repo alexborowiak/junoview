@@ -22,6 +22,7 @@ from __future__ import annotations
 import re
 
 from junoview import assets
+from junoview.notebook.deck_schema import DECK_KEYS, SLIDE_KEYS
 from junoview.notebook.presentations import as_presentations
 
 # ---------------------------------------------------------------------------
@@ -222,6 +223,8 @@ SLIDE_SENTINELS = {
     "grpmeta": {"g": [1, 2]},
     "opt": 1,
     "hide": 1,
+    # made for the rest of a references box
+    "bibAuto": 1,
     # the version group: the first of a run is the main
     "alt": "v1",
     "cuts": ["k1"],
@@ -306,3 +309,45 @@ def test_slide_level_keys_normpres_keeps_survive_the_python_rebuild():
     assert not dropped, (
         f"as_presentations dropped slide-level key(s) {dropped} that "
         "deck.js normPres preserves.")
+
+
+def test_the_written_format_names_every_key_the_loader_keeps():
+    """A key of the app's own that DECK-FORMAT.md and `validate_deck` do not
+    know is one the validator calls unknown in a file the app has saved."""
+    body = _norm_pres_body()
+    deck = (_kept_deck_keys(body) | set(DECK_SENTINELS)) - set(DECK_KEYS)
+    assert not deck, f"add {sorted(deck)} to DECK_KEYS and DECK-FORMAT.md"
+    slide = (_kept_slide_keys(body) | set(SLIDE_SENTINELS)) - set(SLIDE_KEYS)
+    assert not slide, f"add {sorted(slide)} to SLIDE_KEYS and DECK-FORMAT.md"
+
+
+def test_the_loader_keeps_every_slide_key_of_the_written_format():
+    """...and one it does not keep is lost the next time the file is
+    opened, whatever the server saved."""
+    kept = _kept_slide_keys(_norm_pres_body())
+    lost = set(SLIDE_KEYS) - kept
+    assert not lost, f"normPres drops {sorted(lost)} when a file is opened"
+
+
+def _function(name: str) -> str:
+    js = assets.deck_js()
+    start = js.index(f"  function {name}(")
+    end = re.compile(r"\n  function [A-Za-z_$]").search(js, start)
+    assert end, name
+    return js[start:end.start()]
+
+
+def test_undo_reaches_every_setting_a_file_keeps():
+    """A setting that is no part of an undo step makes none when it is
+    changed, and Ctrl+Z then takes back whatever was done before it."""
+    # what is no edit of the open file: the folder it is in, the documents
+    # it was once grouped with (read once, as it is opened) and the copies
+    # of the global references, which follow the words that cite them
+    not_edits = {"folder", "group", "bibg"}
+    kept = _kept_deck_keys(_norm_pres_body())
+    step, back = _function("histState"), _function("histRestore")
+    out = {k for k in kept if not re.search(rf"\b{re.escape(k)}:", step)}
+    assert out == not_edits, f"no part of an undo step: {sorted(out)}"
+    lost = {k for k in kept - out
+            if not re.search(rf"\b{re.escape(k)}\b", back)}
+    assert not lost, f"in the step and not put back: {sorted(lost)}"

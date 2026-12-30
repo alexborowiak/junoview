@@ -66,7 +66,7 @@ def test_the_mini_toolbar_text_colour_is_a_door(out):
     assert "colourRow('Text colour','text','mini-txcol'," in out
     assert "door.type='button';door.className='dbtn mini-door';door.id=id;" \
         in out
-    assert "var menu=cpDoorFromBar(door,target);" in out
+    assert "cpDoorFromBar(door,target,function(menu){" in out
     # the menu lives in a tab that may be hidden, so it is lent, and goes home
     assert "deckEl.appendChild(d.menu);" in out
     assert "host._cpHome.appendChild(host)" in out

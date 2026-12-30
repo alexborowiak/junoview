@@ -35,6 +35,301 @@
   a chart, a shape, a text box or a code walkthrough as it is then, with the
   steps it makes while that page is up. They used to be the same on every page.
 
+### Every file keeps its own picture of a notebook's figure
+
+- Two presentations that show the same cell of a notebook each keep the figure
+  they were saved with. Opening one from before the notebook was run again used
+  to change it to the newer figure, or the other one to the older.
+- A live link follows its notebook and nothing else does. What another
+  presentation keeps of that cell stays as it is.
+- Copy a slide or a figure that is a live link to another presentation, reuse
+  it, collect it or show it as a part of a talk, and what goes along is the
+  figure as you see it.
+- A figure you update just before you close the window is still updated the
+  next time you open Junoview.
+- With Junoview open in two windows, a figure from a file opened in one shows
+  in the other too, and both are there next time.
+- A file whose picture has changed and nothing else counts as changed when you
+  open it.
+- A figure you put on a slide after running its notebook again is the new one,
+  and so are the slides **Create slides** makes. They used to show an older
+  picture if another presentation still had it.
+- Export a notebook's page again and a talk you made in that page keeps its
+  figures. They used to change to the new ones without asking.
+- Collecting a cell that is in the collection already leaves it as it is, and
+  so does any other file that shows it.
+
+### A project's show, from file to file
+
+- Presenting a project passes over hidden slides everywhere. One at the start of
+  its second file, or of any after it, used to be shown.
+- A custom show of a project shows the slides you picked for it, whichever
+  custom show each file was last played as.
+- The next file's first slide comes in with its transition and speaks its
+  recorded voice. A show that runs by itself used to stop there.
+- Back into the file before finds its last slide as you left it, with everything
+  on it.
+- A rehearsal of a whole project is kept file by file, and the presenter view
+  says how far behind you are in the file on screen. It all used to count as the
+  last file's.
+- A voice you record while you go from file to file (**File** in the **Talk**
+  panel) is kept in each of them.
+
+### Empty copies are empty
+
+- **Duplicate, empty** and **Clone, empty** leave nothing of the first slide in
+  the copy. A chart, a video, a web page, HTML, what a text box turns into, a
+  title slide's title, the comments and the recorded voice used to stay.
+- What you put in an empty box of such a clone goes on following the first
+  slide, a chart and a table too.
+- A shape with no words in it yet goes to PowerPoint as a shape. It used to be
+  left out.
+
+### What is open goes with its file
+
+- Go to another file, press the browser's Back or start a show, and the menu,
+  sheet or window open over the file closes with it. **History** left open used
+  to put an old version of the first file into the next one.
+- A note left open is kept and closed, and so are the notes' other windows. A
+  label's new name is kept as far as you typed it, and a drawing goes into its
+  note.
+- Nothing stands over a show you start with F5: not **Contents**, the slide
+  sorter, **All text**, Help, a note or **Find & replace**.
+- **Find & replace** stays open from one file to the next, and starts there from
+  the first match.
+- A notebook's enlarged figure, its menus, the note window and **Create slides**
+  close when you leave the notebook. What you wrote in the note is there when
+  you open it again.
+- **Find** and **Variables** of a notebook wait for it. They used to stay over
+  Home and over a presentation.
+
+### A window has the keyboard to itself
+
+- A key pressed while a window is up does nothing to the slide behind it. Delete
+  in **Print check**, **New layout** or the list of files used to delete what
+  was selected on the slide, and Page Down went to the next one.
+- A key that opens a window opens it in front, and open menus close. Ctrl+K,
+  Ctrl+O, Ctrl+F and the notes' Alt+Shift+N and Alt+Shift+O could open theirs
+  behind the slide sorter, **History**, an enlarged figure or a menu.
+- Esc closes a note that is open over a presentation or a logbook wherever the
+  keyboard is, and what you type goes to the note. After a press on the file's
+  tab, or when you had closed **Edit types**, it did nothing.
+- F1 is Help everywhere: on Home, in a notebook, over any sheet or dialog. In a
+  show it lists the show's keys.
+- Page Down in Help scrolls Help. It used to scroll the page behind. Esc closes
+  Help and nothing else, and the keyboard is back where it was.
+- A right-click menu closes when a key changes the slide. After Delete it used
+  to stay up for an object that was gone.
+- The arrow keys, Home and End go through the rows of a notebook's **File**
+  menu, as they do in the editor's.
+- The tip of a button shows in the slide sorter, **History** and the other
+  sheets. It used to come up behind them.
+- Ctrl+F in the Quick note beside a slide opens **Find & replace**.
+
+### The slide sorter
+
+- **Find a slide** shows only the slides it finds. It used to count them and
+  leave every slide there. Delete, Duplicate and the rest act on the ones you
+  see.
+- The up and down arrows go from row to row, Home and End to the first and the
+  last slide, and Ctrl+F to **Find a slide**.
+- Enter on one of its buttons presses the button. It used to open the slide.
+
+### Find a file with Ctrl+K
+
+- Type the name of a file and press Enter, and that file opens. It used to be
+  the newest one with those words in its name.
+- The words can be in any order. A file that only has them on a slide comes
+  last.
+- Notebooks and repositories are found too, the open ones and the ones you had
+  open before.
+- The arrow keys go from file to file and show what is in each. The pointer does
+  that only when you move it.
+- A file with no date is given none. It used to say 1 January 1970.
+
+### Save, print and present from anywhere
+
+- Ctrl+S, Ctrl+P and F5 are the file's wherever the keyboard is: in a table's
+  cell, code, a comment, the speaker notes, a note, a logbook's words, a number
+  box or a menu. What you are typing is kept first. In most of these the browser
+  used to save the page as a web page, print the window or load it again.
+- Ctrl+S saves the project from the Quick note on Home and from a collection's
+  page too.
+- The keyboard is back where it was after you print notes or a notebook.
+- Double-click a name in **Layers** to change it, whether its object is selected
+  or not. The first click brought up the object's tools, the list moved down,
+  and the second click landed on another row or on **Duplicate**.
+
+### Opening a file you already have
+
+- Open the file of a project you already have, changed since, and Junoview asks
+  once: **Replace your copy**, **Keep both** or **Cancel**. It used to make a
+  second project, "Trip-2", without a word. The two shared files, so deleting
+  one took them from the other.
+- **Keep both** gives the second project files and pictures of its own.
+  **Replace your copy** is a step for **Undo** on File control, and keeps
+  what only your project says: which files are linked, and its folder on Home.
+- In a project saved in a folder, **Replace your copy** writes the references
+  and text files there too, and **Undo** puts the pictures back there. The
+  folder used to keep the old references, and the new pictures.
+- **Open in Junoview** on a project's own page opens the project. It used to
+  give one of its presentations the name of the page's file.
+- What takes the place of the file on screen shows at once, from a .zip too,
+  and is saved in its folder without waiting for your next edit.
+- The file of a collection or a saved view opens on its own page. It used to
+  open in the slide editor, which gave it an empty slide.
+- A file you have only looked at opens again without a question. Showing a title
+  slide that does not say where its text stands, opening the **Style system** or
+  running **Review** used to count as a change to it.
+- The name of the file is said when it opens. The file of a saved view whose
+  notebook is closed says which notebook to open.
+
+### Point at a colour to try it
+
+- A colour, a line's weight or a shape you only point at shows on the slide and
+  is never in the file. Ctrl+S with the pointer still on a colour used to save
+  that colour.
+- Click a colour, or point at one, and move the object with the arrow keys: it
+  stays where you moved it. It used to go back as the pointer left the colour.
+
+### Undo shows you the change
+
+- Undo goes to the slide the change was on. It used to go to a title slide or a
+  flip book that you had only passed on the way.
+- Undo a slide you added, and you are back on the slide you added it after.
+- A change to many slides at once, such as **Text styles** or **Number every
+  equation**, is undone and done again on the slide you are looking at. It used
+  to take you to the first slide.
+- Undo a slide you moved, and you go back with it.
+- What Undo brings back is selected, in a presentation with headings too.
+- Undo brings back a note you deleted from the **Scratchpad**, the notes about
+  the whole talk, and how the show goes from one presentation into the next.
+- The page your references run on to goes again when they fit on one, after the
+  file was closed and opened too.
+
+### Undo on File control takes back what you made there
+
+- **Undo** (Ctrl+Z) on File control takes away a new file, a duplicate, files
+  you added, a file copied in or copied to another project, a new photo album
+  and a new folder. **Redo** (Ctrl+Y) brings them back. Undo used to take back
+  only what was deleted, moved or renamed.
+- What you have used or changed since stays, such as a picture that is on a
+  slide by now, and File control says so.
+- **Redo** does every step over again: a delete, a new name, a file taken out
+  of the project or moved to another one. Undoing one of these used to empty
+  Redo, the later steps with it.
+- Each project has its own Undo. It used to take back the last step of
+  whichever project you were in before, out of sight.
+- One Ctrl+Z is one step. With a picture's page or **All images** open under
+  File control it took back two.
+- The **Undo** in a message, such as Deleted “map.png”, takes back that step,
+  also when you did something else before you pressed it.
+- Files you tick and duplicate together are one step.
+- Deleting many files at once is quick. A folder of 200 pictures took seconds.
+
+### A slide takes what it uses with it
+
+- Put a slide into another file, and the named values, the sources, the scripts,
+  the text styles and the layout it uses go with it. They used to stay behind:
+  a value was shown by its name, and a citation had nothing to cite. It is the
+  same for objects you paste, slides you move, reuse or merge, and
+  presentations you link.
+- Where the other file has one by the same name, the slide uses that file's. A
+  text style of your own is told by its name: the text used to take on whichever
+  style the other file had made first.
+- A slide from another file is in none of this one's custom shows.
+- A slide you paste, duplicate, add or bring in from a PDF goes under the
+  heading it lands under, and the slides after it stay under theirs.
+- A presentation or a logbook saved as a template leaves out the notes about the
+  whole talk, the scratchpad and the lecture ink.
+
+### Linked presentations
+
+- With **Enable edits here** on, a new slide, a duplicate and a paste go into
+  the linked presentation. They used to take the slides after them out of it.
+- Undo and Redo of what you change there reach the linked presentation's own
+  file.
+- Changing a layout of your own no longer moves the boxes of linked slides.
+- When a linked presentation is updated you stay on the slide you were on.
+- A linked slide you hide, or give a transition or notes of its own, still
+  follows its file. It used to count as changed here, and no change made there
+  came in any more.
+- With edits on, only the slides you change here are written to the linked
+  presentation's file. Every slide used to be, over what had been changed there
+  since: in another window, or while the talk was closed.
+- A slide changed in both is as it is here, you are told so, and the other one
+  is in the linked presentation's History.
+- With the linked presentation open in another window, what you change there is
+  in the talk when you come back to it.
+- **Enable edits here** says so when what you have changed on the slides already,
+  such as one you hid, goes into the linked presentation too.
+
+### Slides made from a collection
+
+- **Update from the collection** leaves alone what is not made from it: the
+  slides of a linked presentation, and a slide that came from a file made from
+  another collection. It used to put this collection's name on their title
+  slides and list the others as removed from it.
+- A slide that goes to a file made from the same collection still follows it.
+- A new slide goes under the heading it lands in. The slides after it used to
+  lose their heading.
+- Boxes you make clones of still take the collection's words. They used to keep
+  the old ones, and Update broke them off from their clones.
+- **Make a collection of the figures** leaves a linked presentation as it is. It
+  used to be marked as changed here.
+
+### History names every change
+
+- A version that changed only a setting says which: the named values, the slide
+  numbers, a custom show, the animation rule. It used to say "no difference".
+- What about an object is different is said too: its border, its crop, its
+  animation, a table's cells, a chart's numbers. It used to say "changed", or
+  only the colour when that was different as well.
+- A click you put in before others, or an object you delete from under them, is
+  no change to them. Every one after it used to be listed.
+- A Notes page is read note by note: which were added, removed, reworded, pinned
+  or archived.
+- A file you only looked at has not changed, and gets no version for it.
+- **Go back to this version** leaves the file in its folder, and shows linked
+  presentations as they are now.
+- One slide you put back, or its old version, goes under the heading that is
+  there now. If you have deleted the text style, the layout or the value it uses
+  since, that comes back too.
+
+### Numbers and names are right on every slide
+
+- Thumbnails, the slides along the bottom and the pages of the scrolling view
+  follow what you change on another slide: the number of a citation, a figure,
+  an equation or a page, a named value, a header or a footer. They used to show
+  the old one until you changed something on that slide.
+- A logbook's other sections follow its typeface, its word styles, its heading
+  numbers and its footnotes.
+- A slide's number and an equation with a label read right in a thumbnail.
+
+### Merging a slide from a branch or a file
+
+- You changed one paragraph and they changed the next: both changes stay, and
+  there is nothing to choose. The two paragraphs used to be shown twice, and
+  choosing one side lost the other's change.
+- A logbook merged from a branch takes the branch's figures, clips and scripts,
+  its brand kit and its notes too. Named values, text styles and scripts are
+  merged one by one, and each side keeps what it did.
+- A merged slide stays under its heading.
+- Code comes with what it printed. It used to come without, over the result of
+  the code before it. Run again on both sides, it is nothing to settle.
+- What became of a comment there is something to take: answered, marked done,
+  reworded or deleted. So are the names and colours of groups. The slide used to
+  be listed as changed with nothing in it to choose.
+- A reply reworded there takes the place of the one here. It used to come in as
+  a second reply.
+- A mark is something to choose when somebody changed the mark: put it on other
+  words, moved it by hand, gave it another colour. It used to be listed, even
+  as a conflict, when only what it is on had moved, or when the file had been
+  opened in a window of another size. **History** listed it then too.
+- Every setting is named in words. Some, such as a text box's columns and a
+  chart's type, were shown by a short code.
+- Ctrl+S saves from the merge screen.
+
 ### Marks stay on their words, clips play in an exported page
 
 - A mark, or a zoom or glow, stays on its own words when their text turns into
@@ -42,6 +337,10 @@
   there.
 - A mark on words goes when the words are deleted, and stays when a word is
   typed again. The thumbnail shows it as the text arrives.
+- A mark is as it was when the file opens in a window of another size. It used
+  to be drawn again, which changed the file.
+- A mark on some words that you move by a hair, with Ctrl and an arrow key,
+  stays there.
 - Press the first word of a line in a list, and only that word is picked.
 - Videos and sounds play in an exported web page and in its show, with their
   trim, repeat and mute.
@@ -52,7 +351,8 @@
 - A folded group's menu on the ribbon stays open from one press to the next,
   and goes when its button goes.
 - Deleting a project's file while it is open by itself can be undone, and so
-  can **Take out of the project**.
+  can **Take out of the project** and the new name of a folder or a picture.
+- A folder that is folded on File control stays folded when you rename it.
 - Files of a project that were opened by themselves become its tabs when the
   project opens. One of them used to lose its tab.
 - **Pin preview below** stays on File control whatever you pick, and says so
@@ -86,6 +386,7 @@
   with its name under it. Double-click a folder to open it; the names over the
   files, or Backspace, go back. A slide's picture keeps the slide's shape. It
   was squeezed into its frame.
+- The arrow keys, Home and End go from file to file in **Large icons**.
 
 ### Presentations to learn from
 
@@ -174,8 +475,45 @@
   They were empty.
 - Code run in the show keeps the show's look for its output.
 - A question with four buttons fits a phone.
+- Every layout can be seen and pressed when a text box is selected. The small bar
+  of the text box lay over half of them.
+- Run code that has clones linked in their **Content**, and each shows the new
+  result. They used to share the code and keep the results they had.
+- A chart's clones take its type with its numbers. A bar chart made an area chart
+  used to stay a bar chart in the others.
+- Code you file in a folder of **Layers** is still shown whole, and code you
+  collapse is in no folder. Filing it used to collapse it, and collapsing it
+  made a folder called "1".
 - A file made outside Junoview opens without a question when it is the same as
   the one here.
+- **Drawing**, in an open note, has its pens, its colours and **Undo** in sight.
+  They were under the ribbon.
+- **Keep the typing line in the middle** keeps it there on the last lines of a
+  page and when a new page starts. It used to sink to the foot of the window
+  and jump.
+- A notebook with a damaged part in it opens, without that part. One wrong value
+  kept the whole notebook from opening.
+- So does a presentation. A missing object, an empty table row or a number where
+  an object's words belong, as a script or a merge by hand may leave one, kept
+  the whole file from opening or its slide from being drawn. A number is now
+  read as the words it stands for, and a file that cannot be read at all says so
+  in plain words in every browser.
+- A note you add to a very old notebook (format 3) goes in among its cells. From
+  then on Junoview used to show the note and nothing else of the notebook.
+- A note you add to a notebook from Colab or VS Code leaves it as Jupyter wants
+  it. Jupyter used to say that the notebook was not valid.
+- A notebook with a merge conflict in it, or one that is still in Git LFS, says
+  so when it does not open.
+- Closing a window while the app answers prints no error in the terminal.
+- Opening a notebook prints no warnings about its code in the terminal. A label
+  like `"$\sigma$"` made four lines of them.
+- **Fill**, **Border** and **Picture or pattern** of a shape's Fill, and **Text**
+  and **Highlight** under **More** in the small bar, open where you pressed them.
+  The panel used to jump to the corner of the window, half behind the tabs.
+- With **Story** open, the small bar of a selected text box stays off the
+  story's buttons.
+- **Save as view** is there over a notebook only. Over a collection or a code
+  trail it made a view that could not be opened again.
 
 ### Side panels with tabs
 

@@ -5,7 +5,11 @@
   /* ---- WORDS, a passage at a time -----------------------------------------
      Three lists of lines (a text box's paragraphs, the lines of the notes):
      what is the same in all three stays, and each stretch between is one
-     passage, changed by one branch, by the other, or by both. */
+     passage, changed by one branch, by the other, or by both. A stretch
+     where each changed lines the other left alone is a passage for each:
+     one changed a paragraph and the other the next, which is no conflict.
+     It is told a line at a time where all three have as many lines, and
+     not where a line was put in or taken out, which moves the rest. */
   function mgLcs(a,b){
     var n=a.length,m=b.length,s=0,e=0,out=[],i,j,k;
     while(s<n&&s<m&&a[s]===b[s]){out.push([s,s]);s++;}
@@ -39,12 +43,23 @@
         if(x[xs[0]+k]!==y[ys[0]+k]) return false;
       return true;
     }
+    function lines(n){
+      var l=[];
+      for(var k=0;k<n;k++){
+        var x=o[io+k],y=a[ia+k],z=b[ib+k];
+        if(y!==z&&x!==y&&x!==z) return null;
+        l.push({st:y===z?'same':x===y?'theirs':'mine',o:[io+k,io+k+1],
+          a:[ia+k,ia+k+1],b:[ib+k,ib+k+1]});
+      }
+      return l;
+    }
     function put(to,ta,tb){
-      var O=[io,to],A=[ia,ta],B=[ib,tb];
+      var O=[io,to],A=[ia,ta],B=[ib,tb],n=to-io;
       if(to>io||ta>ia||tb>ib){
         var st=eq(a,A,b,B)?'same':none?'diff':eq(o,O,a,A)?'theirs'
           :eq(o,O,b,B)?'mine':'both';
-        out.push({st:st,o:O,a:A,b:B});
+        out=out.concat((st==='both'&&ta-ia===n&&tb-ib===n&&lines(n))
+          ||[{st:st,o:O,a:A,b:B}]);
       }
       io=to;ia=ta;ib=tb;
     }
@@ -55,10 +70,10 @@
       io=i+1;ia++;ib++;
     }
     put(o.length,a.length,b.length);
-    /* runs of what is the same are one */
+    /* a run of one kind is one */
     return out.reduce(function(l,c){
       var p=l[l.length-1];
-      if(p&&p.st==='same'&&c.st==='same'){
+      if(p&&p.st===c.st){
         p.o[1]=c.o[1];p.a[1]=c.a[1];p.b[1]=c.b[1];
       } else l.push(c);
       return l;
@@ -109,11 +124,17 @@
     page:'the clicks its pages turn on',
     lnk:'links to other objects',click:'click action',clone:'clone set',
     cap:'caption',note:'linked note',name:'name',alt:'alt text',
-    dec:'decorative',lock:'lock',hide:'hidden',priv:'private',lbl:'label',
-    lockar:'aspect ratio lock',grp:'group',fold:'fold',wrap:'text wrapping',
-    wside:'text wrapping',sync:'zoom together'};
+    dec:'decorative',lock:'lock',hide:'hidden',priv:'private',
+    hoh:'what handouts show',lbl:'label',
+    lockar:'aspect ratio lock',grp:'group',fold:'folder in Layers',
+    folded:'what is collapsed',type:'chart type',wrap:'text wrapping',
+    sync:'zoom together',slot:'place in the layout',book:'flip book buttons',
+    made:'what it was made from',cols:'columns',inset:'space round the words',
+    nowrap:'line wrapping',eqn:'equation number',flow:'running text',
+    result:'what the code printed'};
+  /* (a property with no name here is never shown by its key) */
   function mgUnitSay(u){
-    return mgHas(MG_UNIT_SAY,u.u)?MG_UNIT_SAY[u.u]:u.u;
+    return mgHas(MG_UNIT_SAY,u.u)?MG_UNIT_SAY[u.u]:'other settings';
   }
   /* a unit's property that one word says, and how its value reads */
   function mgUnitKey(u,from,to){
@@ -145,8 +166,9 @@
       /* a shape with words put in it, and the like: one thing to take */
       var kst=!r.b?'diff':mgAlike(r,'b','m',names)?'theirs'
         :mgAlike(r,'b','t',names)?'mine':'both';
+      var now=chRole(r.t);
       return [{id:key+'/all/'+kst,g:'all',st:kst,
-        say:'became '+(chRole(r.t)==='shape'?'a shape':'a '+chRole(r.t))}];
+        say:'became '+(/^[aeiou]/i.test(now)?'an ':'a ')+now}];
     }
     U=mgUnits(r,names);
     var words=U['words.words'];
@@ -170,20 +192,26 @@
     Object.keys(by).forEach(function(rid){
       var row=by[rid];
       if(row.g==='words'){
-        row.say='';row.whole=0;
+        var mk=mkOf(r.m),mt=mkOf(r.t);
+        row.say=row.units.every(function(u){return u.u==='result';})
+          ?mgUnitSay(row.units[0]):mk&&mt&&!mgSame(mk.p,mt.p)?'moved':'';
+        row.whole=0;
         row.o=r.b?mgWordsOf(r.b):'';row.a=mgWordsOf(r.m);row.t=mgWordsOf(r.t);
         if(row.a===row.t){row.o=row.a=row.t='';}
         return;
       }
       row.say=row.units.map(function(u){
-        return mgUnitFrom(u,r.m,r.t,c.ms);}).join(', ');
+        return mgUnitFrom(u,r.m,r.t,c.ms);}).filter(function(x,i,l){
+          return l.indexOf(x)===i;}).join(', ');
     });
     return rows.sort(function(x,y){
       return MG_ORDER.indexOf(x.g)-MG_ORDER.indexOf(y.g);});
   }
-  /* the words an object says, for a person to read beside another's */
+  /* the words an object says, or a mark is on, for a person to read beside
+     another's */
   function mgWordsOf(a){
     if(!a) return '';
+    if(mkOf(a)) return a.mk.t?String(a.mk.w||''):'';
     if(a.k==='text') return a.bib?'':plainOf(String(a.html||esc(a.text||''))
       .replace(/<\/p>(?=<p)/gi,'\n').replace(/<br\s*\/?>/gi,'\n'));
     if(a.k==='code') return String(a.text||'');
@@ -342,11 +370,9 @@
         name:'Speaker notes',say:'',o:bs?cut(bs,x.o):'',a:cut(c.ms,x.a),
         t:cut(c.ts,x.b)});
     });
-    var cms=mgNewComments(c.ms,c.ts,bs);
-    if(cms.length) out.slide.push({id:'slide/comments',g:'comments',
-      st:bs?'theirs':'diff',name:'Comments',
-      say:cms.length+' comment'+(cms.length===1?'':'s'),
-      o:'',a:'',t:cms.map(function(x){return x.text;}).join('\n')});
+    var cms=mgCmts(c.ms,c.ts,bs);
+    if(cms.length) out.slide.push(mgCmtRow(cms,bs));
+    out.slide=out.slide.concat(mgGrpRows(c,pairs));
     var ord=mgOrderState(c,pairs);
     if(ord) out.slide.push({id:'slide/order',g:'order',st:ord,
       name:'Order of the objects',say:'front to back'});
@@ -369,20 +395,102 @@
     ks.forEach(function(k){if(out.indexOf(w[k]||k)<0) out.push(w[k]||k);});
     return out.join(', ');
   }
-  /* comments the other branch has and this one does not -- one deleted here
-     since is not brought back -- and the ones with replies from there */
-  function mgNewComments(ms,ts,bs){
-    var mine={},was={};
-    (ms.comments||[]).forEach(function(x){if(x&&x.id) mine[x.id]=x;});
-    ((bs&&bs.comments)||[]).forEach(function(x){if(x&&x.id) was[x.id]=x;});
-    return (ts.comments||[]).filter(function(x){
-      if(!x||!x.id) return false;
-      var m=mine[x.id];
-      if(!m) return !was[x.id];
-      var have={};
-      (m.re||[]).forEach(function(q){have[q.t+'|'+q.text]=1;});
-      return (x.re||[]).some(function(q){return !have[q.t+'|'+q.text];});
+  /* The replies of a comment there that are not here: [{q, old}], `old` the
+     reply here whose words were changed there since. */
+  function mgReplies(m,x){
+    var M=(m.re||[]).slice(),out=[];
+    function take(q,like){
+      for(var i=0;i<M.length;i++)
+        if(M[i].t===q.t&&like(M[i])) return M.splice(i,1)[0];
+      return null;
+    }
+    (x.re||[]).filter(function(q){
+      return !take(q,function(y){return y.text===q.text;});
+    }).forEach(function(q){
+      var y=take(q,function(z){return z.ed||q.ed;});
+      if(!y||(q.ed||0)>(y.ed||0)) out.push({q:q,old:y});
     });
+    return out;
+  }
+  /* What the other branch did to the comments, for this one to take: [{x, m,
+     how}], `x` the comment there, `m` the one here, `how` what was done:
+     'new', 're' (answered), 'done' (marked done, or opened again), 'ed' (its
+     words) and 'del'. One deleted here since is not brought back, one
+     touched here since is not deleted, and of words both changed the later
+     stand. */
+  function mgCmts(ms,ts,bs){
+    function by(s){
+      var o={};
+      ((s&&s.comments)||[]).forEach(function(x){if(x&&x.id) o[x.id]=x;});
+      return o;
+    }
+    var M=by(ms),T=by(ts),B=by(bs),out=[];
+    Object.keys(T).forEach(function(id){
+      var x=T[id],m=M[id],b=B[id],how=[];
+      if(!m){if(!b) out.push({x:x,m:null,how:['new']});return;}
+      if(mgReplies(m,x).length) how.push('re');
+      if(!x.done!==!m.done&&(b?!b.done===!m.done:x.done)) how.push('done');
+      if(x.text!==m.text&&((b&&b.text===m.text)||(x.ed||0)>(m.ed||0)))
+        how.push('ed');
+      if(how.length) out.push({x:x,m:m,how:how});
+    });
+    Object.keys(M).forEach(function(id){
+      if(B[id]&&!T[id]&&mgSame(B[id],M[id]))
+        out.push({x:null,m:M[id],how:['del']});});
+    return out;
+  }
+  function mgCmtRow(cms,bs){
+    var n={},a=[],t=[];
+    function add(k){n[k]=(n[k]||0)+1;}
+    cms.forEach(function(q){
+      q.how.forEach(function(h){
+        add(h!=='done'?h:q.x.done?'done':'open');});
+      /* the words of each, as they are here and there */
+      if(q.m&&q.how.join()!=='re') a.push(q.m.text);
+      if(q.x&&q.how.join()!=='re') t.push(q.x.text);
+      if(q.m&&q.x) mgReplies(q.m,q.x).forEach(function(r){
+        if(r.old) a.push(r.old.text);
+        t.push(r.q.text);});
+    });
+    return {id:'slide/comments',g:'comments',st:bs?'theirs':'diff',
+      name:'Comments',o:'',a:a.join('\n'),t:t.join('\n'),
+      say:[['new',function(k){return k+' comment'+(k===1?'':'s');}],
+        ['re',function(k){return k+' answered';}],
+        ['done',function(k){return k+' marked done';}],
+        ['open',function(k){return k+' opened again';}],
+        ['ed',function(k){return k+' reworded';}],
+        ['del',function(k){return k+' deleted';}]].filter(function(w){
+          return n[w[0]];}).map(function(w){return w[1](n[w[0]]);})
+        .join(', ')};
+  }
+  /* The names and colours of groups (s.grpmeta), of the groups both have: a
+     group there is the one here that an object of the two is in. A row's
+     `grps`: [[its number there, its number here]]. */
+  function mgGrpRows(c,pairs){
+    var to={},rows={};
+    function meta(s,g){
+      var m=(g!=null&&s&&s.grpmeta&&s.grpmeta[g])||{};
+      return {name:m.name||'',color:m.color||''};
+    }
+    pairs.forEach(function(r){
+      if(!r.m||!r.t||typeof r.m.grp!=='number'||typeof r.t.grp!=='number'
+         ||to[r.t.grp]) return;
+      to[r.t.grp]=1;
+      var M=meta(c.ms,r.m.grp),T=meta(c.ts,r.t.grp),
+        B=r.b&&r.b.grp!=null?meta(c.bs,r.b.grp):null;
+      if(mgSame(M,T)) return;
+      var st=!B?'diff':mgSame(B,M)?'theirs':mgSame(B,T)?'mine':'both';
+      var w=rows[st]||(rows[st]={id:'slide/groups/'+st,g:'groups',st:st,
+        name:'Groups',grps:[],o:'',a:[],t:[],say:''});
+      w.grps.push([r.t.grp,r.m.grp]);
+      w.a.push(M.name||'Group '+r.m.grp);w.t.push(T.name||'Group '+r.m.grp);
+      if(M.color!==T.color) w.say='names and colours';
+      else if(!w.say) w.say='names';
+    });
+    return Object.keys(rows).map(function(st){
+      var w=rows[st];
+      w.a=w.a.join('\n');w.t=w.t.join('\n');
+      return w;});
   }
   /* did the objects both have change order, and on which branch */
   function mgOrderState(c,pairs){

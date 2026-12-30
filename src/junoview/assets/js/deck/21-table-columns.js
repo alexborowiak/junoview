@@ -1202,7 +1202,7 @@
       i.type='text';i.value=(val==null?'':String(val));
       i.placeholder=ph||'';
       i.addEventListener('keydown',function(e){
-        e.stopPropagation();if(e.key==='Enter') i.blur();});
+        keysHeld(e);if(e.key==='Enter') i.blur();});
       i.addEventListener('change',function(){
         tablePaneWrite(function(){fn(i.value.trim());});});
       host.appendChild(i);return i;

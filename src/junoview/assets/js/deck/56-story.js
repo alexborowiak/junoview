@@ -462,8 +462,8 @@
       if(typeof animPaneSync==='function') animPaneSync();
       /* where it really went -- an exit before its own arrival moves to
          straight after it (tlFix) */
-      var a0=s.annots[idxs[0]];
-      var at=kind==='out'?(a0.out!=null?storyCardOf(s,a0.out):null)
+      var a0=s.annots[idxs[0]],o0=animOut(a0);
+      var at=kind==='out'?(o0!=null?storyCardOf(s,o0):null)
         :(a0.anim?storyCardOf(s,a0.anim.order||0):null);
       toast((idxs.length>1?idxs.length+' objects '
           +(kind==='out'?'leave':'arrive'):(kind==='out'?'Leaves':'Arrives'))

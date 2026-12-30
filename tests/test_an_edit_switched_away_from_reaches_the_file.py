@@ -294,12 +294,14 @@ def test_a_save_out_at_the_switch_stamps_only_its_own_deck(got):
 
 def test_every_door_to_another_deck_settles_the_one_left():
     js = assets.deck_js()
-    for fn in ("loadPresentation", "loadPresentationObj"):
+    for fn, to in (("loadPresentation", "name"),
+                   ("loadPresentationObj", "np&&np.name")):
         body = lift_fn(js, fn)
-        assert "deckLeaving();" in body
+        leaving = f"deckLeaving({to});"
+        assert leaving in body
         assert "deckArriving();" in body
         # the deck left is settled before the next one replaces it
-        assert body.index("deckLeaving();") < body.index("pres=")
+        assert body.index(leaving) < body.index("pres=")
     for fn in ("newBlankPresentation", "newCustomView", "newPoster"):
         body = lift_fn(js, fn)
         assert body.index("deckLeaving();") < body.index("    pres=")

@@ -229,7 +229,7 @@
     b.textContent=w.whole?{add:'The whole object',back:'The whole object',
       del:'The whole object'}[w.whole]
       :w.name||(w.g==='all'?'The whole object'
-        :mgGroupName(w.g,(o.r.m||o.r.t).k));
+        :mgGroupName(w.g,o.r.m||o.r.t));
     what.appendChild(b);
     if(w.say) what.appendChild(document.createTextNode(' '+w.say));
     l.appendChild(what);
@@ -279,7 +279,7 @@
     var st=mgNow,host=document.createElement('div');
     host.className='mg-cards';
     host.setAttribute('role','group');
-    var words=(w.g==='words'||w.g==='notes')&&(w.a||w.t);
+    var words=/^(words|notes|groups)$/.test(w.g)&&(w.a||w.t);
     [['keep',mgHere(),'a'],['take',mgThere(),'t']].forEach(function(p){
       var b=document.createElement('button');
       b.type='button';b.className='mg-card';b.dataset.v=p[0];
@@ -485,15 +485,29 @@
     if(at<0){
       at=mgPlaceOf(c,pres,sid);
       if(typeof partSafeAt==='function') at=partSafeAt(at);
-      var by=pres.slides[at-1]||pres.slides[at];
-      if(by&&by.sec&&!(typeof partLink==='function'&&partLink(by.sec)))
-        s.sec=by.sec;
+      mgUnder(c,s,at);
       pres.slides.splice(at,0,s);
     } else pres.slides[at]=s;
     mgCarry(c,pres,s);
     syncCustomTypes();
     mgLinks(c,pres,at,made.list);
     return at;
+  }
+  /* The slide `s` of the other branch, put at `at`, stays under its own
+     heading beside a slide that is under it; a heading made there comes
+     with its first slide, between two headings here. Else it goes under the
+     one it is put into. */
+  function mgUnder(c,s,at){
+    var a=(pres.slides[at-1]||{}).sec||'',b=(pres.slides[at]||{}).sec||'',
+      own=s.sec,T=c.theirs.sections;
+    if(own&&(own===a||own===b)) return;
+    if(own&&(!a||a!==b)&&T&&T[own]&&!(pres.sections&&pres.sections[own])
+       &&!T[own].link){
+      pres.sections=pres.sections||{};
+      pres.sections[own]=deep(T[own]);
+      return;
+    }
+    slideUnder(s,at);
   }
   /* what was put in, as one step of Ctrl+Z. `from`, `step`: where the
      presentation was in its history, and in its steps */

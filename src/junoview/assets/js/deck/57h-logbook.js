@@ -555,6 +555,9 @@
     var run=lbRunOf(key),fl=lbFlowOf(key),o=[fl.text||'',fl.html||'',
       pres.lbm||null,pres.page||'',run.n,pres.lbfn||null,
       pres.lbhy||0,pres.lblang||'',
+      /* the typefaces and the word styles, and what it counts from the
+         other sections */
+      pres.lbfont||null,pres.tstyles||null,lbNums(key,true),
       pres.lbln?1:0,   /* line numbers */
       /* its own page set-up and columns (57h7) */
       (pres.lbsp&&pres.lbsp[key])||null,
@@ -590,7 +593,28 @@
     var ln=lbLnOn();
     return 'O'+strHashLb(String(fl.html||fl.text||''))+'|'
       +(c&&c.of===pres?JSON.stringify(c.forced):'')
-      +(ln?'|'+ln.m+ln.n+(ln.m==='doc'?lbLnBefore(key):''):'');
+      +(ln?'|'+ln.m+ln.n+(ln.m==='doc'?lbLnBefore(key):''):'')
+      +'|'+lbNums(key);
+  }
+  /* What a section's words count from the rest of the logbook, as text:
+     what its citations, references and values read, the numbers its notes
+     go on from, and its headings', tables' and equations'. `flat`: but
+     for page numbers (numsIn, 41). */
+  function lbNums(key,flat){
+    var fl=lbFlowOf(key),h=String(fl.html||fl.text||''),o=numsIn(h,flat);
+    if(h.indexOf('data-fn="')>=0) o.push(lbFnOffset(key));
+    if(h.indexOf('data-en="')>=0){
+      var en=lbEnNumbers();
+      lbEnIdsOf(key).forEach(function(id){o.push(en[id]||0);});
+    }
+    if(pres.lbhn||/data-(?:lbl|eqn)=|"tcap"/.test(h)){
+      var ps=refIndex().open.paras||{};
+      Object.keys(ps).forEach(function(k){
+        var t=ps[k];
+        if(t&&k.slice(0,k.lastIndexOf('|'))===key)
+          o.push([k,t.sn||'',t.n||'']);});
+    }
+    return o.length?JSON.stringify(o):'';
   }
   function strHashLb(v){
     var h=5381;
@@ -1005,7 +1029,7 @@
     if(changed||moved) lbRerender(fromTyping);
     else if(JSON.stringify(c.forced)!==was){
       /* the line being typed may have gone on to the next page */
-      if(fromTyping) lbCaretReveal(); else svPaintSoonLb();
+      if(fromTyping) lbCaretReveal('typed'); else svPaintSoonLb();
     }
     /* the pages' thumbnails, from the column as it now lies (50) */
     if(typeof miniLbSoon==='function') miniLbSoon();
@@ -1451,10 +1475,13 @@
      redraw of the pages put the view back where the redraw had found it,
      so text typed after a page break could land out of sight. The stage
      is scrolled no further than it takes to show the caret; nothing moves
-     when it is already on screen or when words are highlighted. */
-  function lbCaretReveal(roomy){
+     when it is already on screen or when words are highlighted. `how`:
+     'typed' when typing moved it, true with a new page begun. */
+  function lbCaretReveal(how){
     var tx=lbTx();
     if(!tx||document.activeElement!==tx) return;
+    /* (the line being typed may have a place of its own: 57q4) */
+    if(how&&lbFocusTw()){lbFocusCentre();return;}
     var s=window.getSelection();
     if(!s||!s.rangeCount||!s.isCollapsed) return;
     var r=s.getRangeAt(0);
@@ -1467,7 +1494,7 @@
     var sr=stage.getBoundingClientRect(),pad=28,dy=0;
     /* a new page begun (Ctrl+Enter): the caret a third of the way down
        the view, with the page it starts in sight, not on the last line */
-    if(roomy===true&&rr.bottom>sr.top+sr.height*0.7)
+    if(how===true&&rr.bottom>sr.top+sr.height*0.7)
       dy=rr.top-(sr.top+sr.height*0.33);
     else if(rr.bottom>sr.bottom-pad) dy=rr.bottom-(sr.bottom-pad);
     else if(rr.top<sr.top+pad) dy=rr.top-(sr.top+pad);
@@ -1506,7 +1533,7 @@
     try{renderSlide();}finally{svFromScroll=keep;lbKeepTx=null;}
     if(t&&!inner) delete t.__lbMoving;
     if(c){lbCaretPut(c);if(!(t&&t.__lbDead)) lbJournalBack(lbTx(),j);}
-    if(c&&reveal) lbCaretReveal();
+    if(c&&reveal) lbCaretReveal('typed');
     if(box) box();
   }
   /* a redraw of the page's layer (a zoom), with the column being typed in
@@ -2470,8 +2497,8 @@
     /* its keys are its own (the arrows, Enter), but the file's still reach
        the file: undo, redo, save */
     el.addEventListener('keydown',function(e){
-      if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[zZyYsS]$/.test(e.key)) return;
-      e.stopPropagation();
+      if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^[zZyY]$/.test(e.key)) return;
+      keysHeld(e);
     });
     var col=$('#deck-create')||deckEl,film=col.querySelector('.dc-film');
     if(film) col.insertBefore(el,film); else col.appendChild(el);

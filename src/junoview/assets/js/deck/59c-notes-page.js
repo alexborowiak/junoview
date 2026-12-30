@@ -146,20 +146,20 @@
     if(ask&&!ask.hidden) return;
     var t=e.target,h=$('#deck-notes');
     if(!t||!t.closest) return;
-    /* a letter with the keys on the ribbon, or nowhere, while a note is being
-       written is the note's (59b wordsBack) */
-    if(t===document.body||t.closest('.edit-tools button,.rbn-tabs button')){
-      var wr=$('.jn-modal')?$('.jn-modal .jn-ed'):$('.jn-ed',h);
-      if(wr&&wr.__jnWords&&wr.__jnWords(e)){e.stopPropagation();return;}
-    }
     if($('.jn-modal')){
       /* a note is open: its own keys, and nothing under it */
       if(t.closest('.jn-modal')||t.id==='fmt-size') return;
-      if(e.key==='Escape'&&jnOpenNow){
-        e.preventDefault();e.stopPropagation();jnOpenNow.close();}
-      else if(t===document.body||t===deckEl||t===stage) e.stopPropagation();
+      if(jnFrontKey(e)||t===document.body||t===deckEl||t===stage)
+        e.stopPropagation();
       return;
     }
+    /* a letter with the keys on the ribbon, or nowhere, while a note is being
+       written is the note's (59b wordsBack) */
+    if(t===document.body||t.closest('.edit-tools button,.rbn-tabs button')){
+      var wr=$('.jn-ed',h);
+      if(wr&&wr.__jnWords&&wr.__jnWords(e)){e.stopPropagation();return;}
+    }
+    if(sheetHolds(e)) return;
     /* a note as a page has the keys (59f2) */
     if(typeof jnPgOwns==='function'&&jnPgOwns(e)) return;
     /* the note being taken's own keys, and a field's; a list or a tick has
@@ -232,7 +232,8 @@
   function jnPagePaste(e){
     if(!jnUp()||$('.jn-modal')) return;
     var t=e.target;
-    if(t&&t.closest&&t.closest('input,textarea,[contenteditable="true"]')) return;
+    if((t&&t.closest&&t.closest('input,textarea,[contenteditable="true"]'))
+       ||keySheet()) return;
     var cd=e.clipboardData;
     if(!cd) return;
     e.preventDefault();e.stopImmediatePropagation();
@@ -868,7 +869,7 @@
     var im=[].slice.call(d.images);
     Promise.all(im.map(function(x){
       return x.decode?x.decode().catch(function(){}):null;})).then(function(){
-      try{f.contentWindow.focus();f.contentWindow.print();}catch(e){
+      try{APP.framePrint(f);}catch(e){
         toast('The browser did not open its print window');}
       setTimeout(function(){f.remove();},60000);
     });
@@ -1105,7 +1106,7 @@
           x[0].style.display=v&&i>0&&x[1].indexOf(v)<0?'none':'';});
       });
       q.addEventListener('keydown',function(e){
-        e.stopPropagation();
+        keysHeld(e);
         if(e.key==='Escape'){e.preventDefault();overlayDrop(m);return;}
         if(e.key!=='Enter') return;
         e.preventDefault();
@@ -1252,7 +1253,7 @@
   }
   function jnBoot(){
     var nh=jnHostEl();
-    if(nh) nh.addEventListener('keydown',function(e){e.stopPropagation();});
+    if(nh) nh.addEventListener('keydown',function(e){keysHeld(e,true);});
     jnPlainFocus();
     jnPressBoot();
     jnDaysBoot();                    /* Today and Calendar (59g) */
@@ -1265,6 +1266,9 @@
     window.addEventListener('pagehide',jnFlush,true);
     window.addEventListener('beforeunload',jnFlush,true);
     document.addEventListener('keydown',jnPageKey,true);
+    /* (Quick note and Go to note over Home, or a notebook) */
+    document.addEventListener('keydown',function(e){
+      if(deckEl.hidden) jnFrontKey(e);});
     document.addEventListener('paste',jnPagePaste,true);
     [['jn-new-note',function(){jnPageB&&jnPageB.takeOpen('text');}],
      ['jn-new-list',function(){jnPageB&&jnPageB.takeOpen('list');}],

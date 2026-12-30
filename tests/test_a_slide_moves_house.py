@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers_js import js_engine, lift_fn
+from helpers_js import along_js, js_engine, lift_fn, refs_js
 from junoview import assets
 
 STUBS = """
@@ -28,7 +28,7 @@ var STEP={name:'Step card',w:20,h:10,items:[{k:'rect',props:{bg:'#0af'}}]};
 var CLIP={mast:'m1',annots:[
   {k:'text',text:'Results',x:10,y:10,w:30,h:9},
   {k:'rect',x:85,y:85,w:10,h:10,cmp:'c1',ci:0,cinst:'iA'}]};
-var FROM={deck:'A',master:DARK,comp:STEP};
+var FROM={deck:'A',master:DARK,sets:{c1:STEP}};
 var pres;
 """
 
@@ -39,9 +39,10 @@ def _run(script: str):
         pytest.skip("no JS engine")
     cmd, env = eng
     src = assets.deck_js()
-    lifted = "\n".join(lift_fn(src, f) for f in
-                       ("slideForThisDeck", "partMastBody", "cmpStore",
-                        "mastStore", "nextCmpId", "nextMastId"))
+    lifted = refs_js() + along_js() + "\n".join(
+        lift_fn(src, f) for f in
+        ("slideForThisDeck", "slideMastHere", "partMastBody", "cmpStore",
+         "mastStore", "nextCmpId", "nextMastId"))
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "run.js"
         p.write_text(lifted + "\n" + STUBS + "\n" + script, encoding="utf-8")
@@ -82,9 +83,38 @@ def test_no_master_there_means_none_here_rather_than_a_stranger_s():
     assert got is None
 
 
+def test_a_live_link_goes_as_a_copy_of_what_it_shows():
+    """A live link is its file's: pasted into another, the figure is a kept
+    copy of what it showed there, whatever copy of the cell others keep. In
+    its own file it stays the link."""
+    got = _run("""
+      var EMBED={'nb::a':{html:'OLD'},'nb::a~live':{html:'NEW'}};
+      function normRef(r){return r;}
+      function refIsLive(r){return !!(pres.live&&pres.live[r]);}
+      function embTaken(r){return EMBED[refIsLive(r)?r+'~live':r];}
+      function embKept(key,e){EMBED[key+'~v0000001']=e;return key+'~v0000001';}
+      var s={annots:[{k:'cell',ref:'nb::a'},{k:'cell',ref:'nb::b'},
+        {k:'flip',frames:[{ref:'nb::a'},{src:'x'}]}]};
+      pres={name:'A',live:{'nb::a':1},slides:[s]};
+      var figs=liveNames(pres,[s]);
+      pres={name:'B',slides:[]};
+      var cp=slideForThisDeck(s,{deck:'A',master:null,figs:figs});
+      out([figs,cp.annots,EMBED['nb::a~v0000001'].html,s.annots[0].ref,
+        liveNames(pres,[s]),liveNames({name:'C',live:{}},[s])]);""")
+    assert got[0] == {"nb::a": "nb::a~v0000001"}
+    assert got[1] == [
+        {"k": "cell", "ref": "nb::a~v0000001"}, {"k": "cell", "ref": "nb::b"},
+        {"k": "flip", "frames": [{"ref": "nb::a~v0000001"}, {"src": "x"}]}]
+    assert got[2] == "NEW"
+    # the slide it was copied from is as it was, and a file with no live
+    # link has nothing to leave behind
+    assert got[3:] == ["nb::a", None, None]
+
+
 def test_the_copy_records_where_it_came_from_and_paste_reads_it():
     out = assets.deck_js()
-    assert "    return {deck:pres.name,master:sm?deep(sm):null," in out
+    assert ("    return {deck:pres.name,col:cpsColOf(pres,s),"
+            "master:sm?deep(sm):null,sets:sets,") in out
     assert ("    if(slideClipFrom&&slideClipFrom.deck!==pres.name){\n"
             "      src=slideForThisDeck(slideClip,slideClipFrom);\n"
             # its links to slides go to the slides that came along, or go

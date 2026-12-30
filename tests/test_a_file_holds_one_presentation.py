@@ -19,8 +19,9 @@ def test_the_file_is_this_deck_only(out):
     assert "  function filePresentations(d){" in out
     assert "    var cp=deep(d||pres);delete cp.origin;" in out
     # the list is built first, so the web page can leave the comments out of
-    # it
-    assert ("    var list=embedAssets(plainIfSingle("
+    # it. The copies are looked up by the figures' whole refs, as the slide
+    # on screen does, and the refs made short after that
+    assert ("    var list=plainIfSingle(embedAssets("
             "filePresentations(d)));") in out
     assert "    var list=plainIfSingle(filePresentations(d));" in out
     # a list's file (a binder's download) is named after its last deck, and
@@ -34,9 +35,11 @@ def test_the_file_is_this_deck_only(out):
 
 
 def test_the_same_deck_is_not_a_new_deck(out):
-    assert "  function sameDeck(have,np){" in out
-    assert ("      if(clash&&sameDeck((pres&&pres.name===nm)?pres:clash,np)\n"
-            ) in out
+    assert "  function sameDeck(have,np,older){" in out
+    # the one on screen is compared as it is there, not its kept copy
+    assert "      if(clash&&sameDeck(evrHere(nm),np)\n" in out
+    assert ("    return (pres&&pres.name===nm)?pres:"
+            "(draftGet(nm)||savedByName(nm)||null);") in out
     assert "  function fileDeckCount(txt){" in out
 
 
@@ -58,11 +61,13 @@ def test_the_opened_file_names_the_deck(out):
 
 
 def test_reopening_a_file_is_the_same_deck_though_its_objects_got_ids():
-    """Showing a deck gives each object an id (oid) and the deck its empty
-    lists, so the copy in memory would no longer equal the file. They are
-    bookkeeping: sameDeck leaves them out and still tells a real change
-    apart, so reopening a file does not ask whether to replace it or make two
-    copies."""
+    """Showing a deck gives each object an id (oid), a slide one that has
+    none (sid), a picture a name (cap) and the deck its empty lists, so the
+    copy in memory would no longer equal the file, and a style's record can
+    be left with nothing in it. They are bookkeeping: sameDeck leaves them
+    out and still tells a real change apart, so reopening a file does not
+    ask whether to replace it or make two copies. A name a caption uses is
+    what ties the two, and two slides with ids are two slides."""
     import json
     import subprocess
     import tempfile
@@ -70,24 +75,36 @@ def test_reopening_a_file_is_the_same_deck_though_its_objects_got_ids():
 
     import pytest
 
-    from helpers_js import js_engine, lift_fn
+    from helpers_js import js_engine, lift_fn, store_js
     from junoview import assets
     eng = js_engine()
     if eng is None:
         pytest.skip("no node or VS Code Electron on this machine")
     cmd, env = eng
     src = assets.deck_js()
-    script = ("function deep(o){return JSON.parse(JSON.stringify(o));}\n"
-              "function normPres(p){return deep(p);}\n"
+    script = (store_js() + "function normPres(p){return deep(p);}\n"
               + "\n".join(lift_fn(src, f) for f in
-                          ("deckSaveSig", "deckNoOids", "sameDeck"))
+                          ("deckSaveSig", "histCapsUsed", "deckNoOids",
+                           "mgBare", "histBare", "sameDeck"))
               + "\nvar file={name:'T',slides:[{annots:[{k:'text',text:'a'}]}]};"
               "\nvar here=deep(file);here.slides[0].annots[0].oid='o1x';"
               "\nhere.styles={};here.bib={};"
               "\nvar edited=deep(here);edited.slides[0].annots[0].text='b';"
               "\nvar cited=deep(here);cited.bib={a:{title:'A'}};"
+              "\nvar bare=deep(here);bare.styles={title:{}};"
+              "\nvar styled=deep(here);styled.styles={title:{b:1}};"
+              "\nvar named=deep(here);named.slides[0].annots[0].cap='f1';"
+              "\nvar tied=deep(named);"
+              "tied.slides[0].annots.push({k:'text',capOf:'f1'});"
+              "\nvar loose=deep(tied);delete loose.slides[0].annots[0].cap;"
+              "\nvar shown=deep(here);shown.slides[0].sid='s1';"
+              "\nvar other=deep(here);other.slides[0].sid='s2';"
               "\nconsole.log(JSON.stringify([sameDeck(here,file),"
-              "sameDeck(edited,file),sameDeck(cited,file)]));\n")
+              "sameDeck(edited,file),sameDeck(cited,file),"
+              "sameDeck(bare,file),sameDeck(styled,file),"
+              "sameDeck(named,file),sameDeck(tied,loose),"
+              "sameDeck(shown,file),sameDeck(file,shown),"
+              "sameDeck(shown,other)]));\n")
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "run.js"
         p.write_text(script, encoding="utf-8")
@@ -95,4 +112,38 @@ def test_reopening_a_file_is_the_same_deck_though_its_objects_got_ids():
                            encoding="utf-8", env=env, timeout=60)
     assert r.returncode == 0, r.stderr[:2000]
     assert json.loads(r.stdout.strip().splitlines()[-1]) == [
-        True, False, False]
+        True, False, False, True, False, True, False, True, True, False]
+
+
+def test_a_title_slide_is_read_with_the_places_of_its_texts():
+    """Where a title and a subtitle stand, when the file does not say, is
+    filled in as the file is read and not as the slide is drawn. So a file
+    that was only looked at is still the same deck. Moving the title is a
+    change."""
+    import pytest
+
+    from helpers_js import js_engine, lift_fn, lift_var, run_json, store_js
+    from junoview import assets
+    if js_engine() is None:
+        pytest.skip("no node or VS Code Electron on this machine")
+    src = assets.deck_js()
+    got = run_json(store_js() + lift_var(src, "ANN_WORDS") + "\n".join(
+        lift_fn(src, f) for f in (
+            "normPres", "isObj", "fileObjs", "fileWords", "annRead",
+            "advSec", "advAutoNorm", "titleProps", "deckSaveSig",
+            "histCapsUsed", "deckNoOids", "mgBare", "histBare",
+            "sameDeck")) + """
+      var PRESETS={},BUILTIN_STYLE_IDS=[],LAYOUTBYID={},
+        file={name:'T',slides:[{layout:'title',title:'Part two'},
+          {layout:'title',title:'x',tprops:{x:20,y:30,size:4}}]},
+        here=normPres(file),read=JSON.stringify(here);
+      /* drawn */
+      here.slides.forEach(function(s){titleProps(s,'t');titleProps(s,'s');});
+      var moved=normPres(here);moved.slides[0].tprops.x=30;
+      console.log(JSON.stringify([here.slides.map(function(s){
+          return [s.tprops,s.sprops];}),JSON.stringify(here)===read,
+        sameDeck(here,normPres(file)),sameDeck(moved,normPres(file))]));""")
+    title, sub = {"x": 50, "y": 42, "size": 6}, {
+        "x": 50, "y": 58, "size": 2.6, "color": "@quiet"}
+    assert got[0] == [[title, sub], [{"x": 20, "y": 30, "size": 4}, sub]]
+    assert got[1:] == [True, True, False]

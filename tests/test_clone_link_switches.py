@@ -48,7 +48,7 @@ def _run(script: str):
         + [lift_fn(src, f) for f in
            ("cmpGroupOf", "cmpFineGroupOf", "cmpCarries", "cmpLinks",
             "cmpHasPlace", "cmpPresetKeys",
-            "cmpPresetOf", "cmpLookOf", "cmpCopyField", "cmpCarry",
+            "cmpPresetOf", "cmpLookOf", "cmpCopyField", "cmpOwn", "cmpCarry",
             "cmpShift")])
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "run.js"
@@ -171,6 +171,53 @@ def test_a_clone_moves_on_clicks_and_in_a_group_of_its_own():
                       [[20, "m1~i2"], [21, ""]]]
     assert got[1] == [{"type": "appear", "order": 7},
                       [[7, "m1~i2"], [8, ""]]]
+
+
+def test_what_code_printed_follows_with_the_code():
+    """A code box's `out` is its result, and other objects' the click they
+    leave on, which stays each clone's own."""
+    got = _run("""
+      var src={k:'code',text:'print(2)',run:1,out:{ok:true,t:'2'},
+               outfx:{type:'fade',at:3}},
+        a={k:'code',text:'print(1)',run:1,out:{ok:true,t:'1'}},
+        b={k:'text',text:'t',out:4};
+      cmpCarry(a,{k:'code',props:{}},src,{content:true},
+        function(){return 1;});
+      cmpCarry(b,{k:'text',props:{}},{k:'text',text:'u',out:2},
+        {content:true},function(){return 1;});
+      delete src.out;delete src.run;
+      var c=deep(a);
+      cmpCarry(c,{k:'code',props:{}},src,{content:true},
+        function(){return 1;});
+      console.log(JSON.stringify([a,b,c]));
+    """)
+    assert got[0] == {"k": "code", "text": "print(2)", "run": 1,
+                      "out": {"ok": True, "t": "2"}}
+    assert got[1] == {"k": "text", "text": "u", "out": 4}
+    # cleared in one, it is cleared in all
+    assert got[2] == {"k": "code", "text": "print(2)"}
+
+
+def test_a_charts_type_follows_with_its_numbers():
+    """`ct` is a chart's type; on any other object it is what a collection
+    gave it, which stays each clone's own"""
+    got = _run("""
+      var src={k:'chart',ct:'area',stack:1,cats:['a'],series:[{ys:[2]}]},
+        a={k:'chart',ct:'bar',cats:['b'],series:[{ys:[1]}]},
+        b={k:'text',text:'t',ci:'n1',cr:'text',cs:'h1',ct:'h2',cg:'1,2'};
+      cmpCarry(a,{k:'chart',props:{}},src,{content:true},
+        function(){return 1;});
+      cmpCarry(b,{k:'text',props:{}},{k:'text',text:'u',ci:0,cit:'n9',
+        cr:'title',cs:'x',ct:'y',cg:'z'},{content:true},
+        function(){return 1;});
+      console.log(JSON.stringify([a,b,cmpOwn('ct','chart'),
+        cmpOwn('ct','text'),cmpOwn('cit','chart')]));
+    """)
+    assert got[0] == {"k": "chart", "ct": "area", "stack": 1, "cats": ["a"],
+                      "series": [{"ys": [2]}]}
+    assert got[1] == {"k": "text", "text": "u", "ci": "n1", "cr": "text",
+                      "cs": "h1", "ct": "h2", "cg": "1,2"}
+    assert got[2:] == [False, True, True]
 
 
 def test_content_follows_when_its_switch_is_on():

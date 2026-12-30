@@ -109,7 +109,7 @@
   }
   function jnMenu(cls){
     var m=jnEl('div','sh-menu sht-menu jn-menu'+(cls?' '+cls:''));
-    m.addEventListener('keydown',function(e){e.stopPropagation();});
+    m.addEventListener('keydown',keysHeld);
     return m;
   }
   function jnMenuAt(btn,m,ev){
@@ -274,7 +274,7 @@
     }
     q.addEventListener('input',draw);
     q.addEventListener('keydown',function(e){
-      e.stopPropagation();
+      keysHeld(e);
       if(e.key==='Escape'){e.preventDefault();overlayDrop(m);return;}
       if(e.key!=='Enter') return;
       e.preventDefault();
@@ -322,7 +322,7 @@
     m.appendChild(jnEl('p','jn-none-s','Junoview reminds you while it is open.'));
     [di,ti].forEach(function(i){
       i.addEventListener('keydown',function(e){
-        e.stopPropagation();
+        keysHeld(e);
         if(e.key==='Escape'){e.preventDefault();overlayDrop(m);}
       });
     });
@@ -1591,9 +1591,20 @@
       if(e.key==='Enter'){e.preventDefault();focusWords();}});
     root.addEventListener('keydown',itemsKey,true);
     root.addEventListener('keydown',function(e){
+      /* the file's own keys, with the note as it is now. The Quick note
+         over Home has no file on screen to save it with. */
+      if(fileKey(e)){
+        commit(true);
+        if(deckEl.hidden&&/^s$/i.test(e.key)){
+          e.preventDefault();
+          if(pres&&saveTarget==='project'&&APP.mode==='app') saveNow();
+        }
+        return;
+      }
+      /* and Find, from the pane beside a page: the page's (keysHeld) */
+      if(findKey(e)&&root.closest('#jnpane')) return;
       if((e.ctrlKey||e.metaKey)&&!e.altKey){
         var k=e.key.toLowerCase();
-        if(k==='s'){commit(true);return;}        /* the file's own save */
         /* off the words (a field undoes its own typing): the note's
            other steps (ownHistory) */
         var t=e.target,typing=!!t&&(t.isContentEditable||t.tagName==='TEXTAREA'
@@ -1760,6 +1771,40 @@
     ed.focus(o.focus);
     return me;
   }
+  /* The note open and the windows over it, shut: the file under them goes
+     (deckLeaving), a show starts, or a page of the project comes up. What
+     was written, drawn or typed as a name is kept first, as a step of the
+     file it is in. Each window says how it is shut (__jnShut); the last one
+     opened goes first. The Quick note is about no file (jnQuickBox). */
+  function jnShut(){
+    $$('.jn-modal').reverse().forEach(function(sh){
+      if(!sh.__jnShut) return;
+      var f=document.activeElement;
+      if(f&&sh.contains(f)) try{f.blur();}catch(e){}
+      sh.__jnShut();
+    });
+    if(jnOpenNow) jnOpenNow.close();
+  }
+  /* A key pressed while a note, or another window of the notes, is in front
+     and the keyboard is not in it: it is on the file's tab or a button of
+     the ribbon, or nowhere, the button in hand having been drawn again or
+     greyed out. Escape is that window's own (a drawing asks first), and a
+     letter goes on to the note's words. Asked by whoever hears the keys of
+     the page behind: 55, 59c jnPageKey, and jnBoot where no file is open.
+     Returns whether the key was the window's. */
+  function jnFrontKey(e){
+    var w=e.defaultPrevented?null:keySheet(),t=e.target;
+    if(!w||!w.matches('.jn-modal')||w.contains(t)) return false;
+    var ed=w.querySelector('.jn-ed');
+    if(e.key==='Escape'){
+      e.preventDefault();
+      (ed||w).dispatchEvent(new KeyboardEvent('keydown',
+        {key:'Escape',cancelable:true}));
+      return true;
+    }
+    return !!(ed&&ed.__jnWords&&t&&t.closest)&&(t===document.body
+      ||!!t.closest('.edit-tools button,.rbn-tabs button'))&&ed.__jnWords(e);
+  }
 
   /* a note's picture seen whole, over the note: a press or Esc closes it */
   function jnPicView(src,alt){
@@ -1774,6 +1819,7 @@
       sh.remove();
       if(back&&back.isConnected) try{back.focus({preventScroll:true});}catch(e){}
     }
+    sh.__jnShut=shut;
     sh.addEventListener('mousedown',function(e){e.stopPropagation();});
     sh.addEventListener('click',function(e){
       e.stopPropagation();
@@ -1900,6 +1946,8 @@
     },'primary');
     foot.appendChild(add);
     function shut(){sh.remove();}
+    /* the page under it goes: what is drawn is put in the note */
+    sh.__jnShut=function(){if(strokes.length) add.click(); else shut();};
     /* lines drawn are asked about before they go: nothing brings them back */
     function leave(){
       if(!strokes.length){shut();return;}
@@ -2522,7 +2570,7 @@
              page under it) */
           try{host.focus({preventScroll:true});}catch(x){}
         }
-      } else if(e.key!=='Tab') e.stopPropagation();
+      } else if(e.key!=='Tab') keysHeld(e);
     };
     if(qw){
       q.addEventListener('input',B.qInput);
@@ -3837,6 +3885,7 @@
     foot.appendChild(jnBtn(bic('tick'),'Done','Close (Esc)',shut));
     box.appendChild(foot);
     function shut(){sh.remove();jnBoardsDraw();}
+    sh.__jnShut=shut;
     sh.addEventListener('keydown',function(e){
       e.stopPropagation();
       if(jnNameBack(e)) return;

@@ -64,7 +64,9 @@ def test_a_file_opened_in_the_editor_is_on_the_open_list():
     body = lift_fn(deck, "importDeckText")
     tail = _between(body, "cur=0;activePane=-1;", "status();")
     # the editor already up: openDeck is skipped, so this is what notes it
-    assert ("    if(!deckEl.hidden&&typeof notePresentationOpen==='function')"
+    # (nor does a saved view go through openDeck, wherever it is opened)
+    assert ("    if((!deckEl.hidden||isViewPres(pres))\n"
+            "       &&typeof notePresentationOpen==='function')"
             "\n      notePresentationOpen(pres.name);") in tail
     assert tail.index("notePresentationOpen(pres.name);") \
         < tail.index("if(wasHidden) openDeck('edit');")
@@ -80,10 +82,12 @@ def test_a_file_opened_in_the_editor_hands_it_the_keyboard():
     # openDeck hands the keyboard over (setUIMode); with the editor already
     # up it is skipped, and File > Open's dialog had closed before the file
     # was chosen -- so the keyboard was on the page. Not in a talk: there
-    # the first control is the show's Exit, which Space would press.
-    line = "    if(!wasHidden&&mode==='edit') deckFocusTake();\n"
+    # the first control is the show's Exit, which Space would press. Nor to
+    # a collection or a saved view: their pages are not the editor's.
+    line = "    if(!wasHidden&&!paged&&mode==='edit') deckFocusTake();\n"
     assert line in body
-    assert body.index("    if(!wasHidden) refresh();\n") < body.index(line)
+    assert body.index("    if(!wasHidden&&!paged) refresh();\n") \
+        < body.index(line)
 
 
 def test_update_figures_does_not_leave_the_editor():

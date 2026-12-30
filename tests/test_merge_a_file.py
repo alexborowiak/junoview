@@ -63,8 +63,8 @@ def test_two_copies_of_one_file_can_be_merged():
 
 
 ASK = """
-  var draftsLoaded=true,pres=null,DR={},asked=null,said=null;
-  function draftsReady(){return Promise.resolve();}
+  var filesHere=true,pres=null,DR={},asked=null,said=null;
+  function filesReady(){filesHere=true;return Promise.resolve();}
   function parseDeckText(t){return JSON.parse(t);}
   function normPres(p){return p;}
   function savedByName(){return null;}
@@ -73,8 +73,11 @@ ASK = """
   function folderVersionsOf(){return 'its versions';}
   function askYes(o,cb){asked=o;setTimeout(function(){cb(said);},0);}
   function flushTextEdits(){}
+  function binderInFile(){return null;}   /* no project's file */
+  function folderIsOne(){return false;}
   function evrKeepOld(names,file){
     did.push(['kept'].concat(names,file||''));return Promise.resolve();}
+  function evrOwe(nm){did.push(['saved',nm]);}
   function importDeckText(t,silent,choice){
     did.push(['opened',choice||'']);return 1;}
   function mfOpen(nm,np,h,file){
@@ -88,7 +91,7 @@ ASK = """
     return {n:n,did:did,asks:asked&&[asked.ok,asked.alt2||'',asked.alt,
       asked.cancel,!!asked.danger]};
   }
-""" + KINDS + _lift("importDeckTextAsk")
+""" + KINDS + _lift("evrHere", "evrSwap", "importDeckTextAsk")
 
 
 def _asks(script: str):
@@ -108,10 +111,12 @@ def test_the_question_offers_a_merge_and_does_what_is_pressed():
     assert got["merge"] == {
         "n": 0, "asks": four,
         "did": [["merged", "Plan", "its versions", "Plan.html"]]}
-    # (the copy that is replaced goes into History first)
+    # (the copy that is replaced goes into History first, and what took its
+    # place is saved where that one was)
     assert got["replace"] == {
         "n": 1, "asks": four,
-        "did": [["kept", "Plan", "Plan.html"], ["opened", "replace"]]}
+        "did": [["kept", "Plan", "Plan.html"], ["opened", "replace"],
+                ["saved", "Plan"]]}
     assert got["both"] == {"n": 1, "asks": four, "did": [["opened", "keep"]]}
     assert got["cancel"] == {"n": 0, "asks": four, "did": []}
 
@@ -131,10 +136,12 @@ def test_a_file_that_is_no_copy_of_it_is_not_merged():
     three = ["Replace your copy", "", "Keep both", "Cancel", True]
     assert got["other"] == {
         "n": 1, "asks": three,
-        "did": [["kept", "Plan", "Plan.html"], ["opened", "replace"]]}
+        "did": [["kept", "Plan", "Plan.html"], ["opened", "replace"],
+                ["saved", "Plan"]]}
     assert got["none"] == {
         "n": 1, "asks": three,
-        "did": [["kept", "Plan", ""], ["opened", "replace"]]}
+        "did": [["kept", "Plan", ""], ["opened", "replace"],
+                ["saved", "Plan"]]}
     assert got["broken"] == {"n": 0, "asks": three, "did": []}
     assert got["same"] == {"n": 1, "asks": None, "did": [["opened", ""]]}
 

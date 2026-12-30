@@ -555,7 +555,7 @@
     s.setAttribute('aria-label',s.title);
     r.appendChild(t);r.appendChild(s);
     s.addEventListener('keydown',function(e){
-      if(e.key!=='Escape') e.stopPropagation();});
+      if(e.key!=='Escape') keysHeld(e);});
     host.appendChild(r);
     function draw(){
       var q=jnQuickPages(),
@@ -583,6 +583,7 @@
   }
   function jnQuick(){
     if(jnQuickNow){jnQuickNow.focus();return;}
+    overMakeWay();
     if(!jnQuickPane()) jnQuickBox();
   }
   /* ---- In the editor: its side panel ----
@@ -672,7 +673,7 @@
     sh.addEventListener('click',function(e){e.stopPropagation();});
     /* Esc in Add to closes it too; no key reaches what is under it */
     sh.addEventListener('keydown',function(e){
-      e.stopPropagation();
+      keysHeld(e,true);
       if(e.key==='Escape'&&!e.defaultPrevented){e.preventDefault();ed.close();}
     });
     open();

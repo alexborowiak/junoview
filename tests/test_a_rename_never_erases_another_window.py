@@ -52,4 +52,5 @@ def test_the_window_writes_what_the_other_wrote_from_then_on(out):
     """
     assert out.count("        projMeet(e.data,merged,") == 2
     assert "    projectPres=projAsKnown(list).filter(function(p){" in out
-    assert "      return normPres(deep(p));});" in out
+    # (a figure updated here since the file was written is no other copy)
+    assert "      return normPres(deep(p),null,{older:1});});" in out

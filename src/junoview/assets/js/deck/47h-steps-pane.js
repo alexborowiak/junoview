@@ -180,6 +180,7 @@
     });
     t.addEventListener('keydown',function(e){
       keysHeld(e);
+      if(fileKey(e)) t._put(true);
       if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing) return;
       if(e.key==='Escape'){e.preventDefault();t.blur();return;}
       if(e.key==='Enter'&&!e.shiftKey){

@@ -477,10 +477,9 @@ def test_the_whole_slide_every_change_and_slides_of_one_side(pg):
 def test_the_doors_and_a_press_on_an_object(pg):
     # History, on a version of the other branch
     pg.evaluate("document.querySelector('#hm-history').click()")
-    pg.wait_for_selector("#deck-history .dh-snap")
-    pg.wait_for_timeout(600)
-    pg.evaluate("""()=>[...document.querySelectorAll('#deck-history .dh-snap')]
-      .find(b=>b.textContent.includes('Short version')).click()""")
+    pg.wait_for_function("""()=>{const b=[...document.querySelectorAll(
+      '#deck-history .dh-snap')].find(x=>x.textContent.includes(
+      'Short version'));if(!b) return false;b.click();return true;}""")
     pg.wait_for_selector("#deck-history .dh-mergefrom")
     _shot(pg, "history-door")
     pg.evaluate("""()=>[...document.querySelectorAll('#deck-history .dh-tab')]
@@ -672,6 +671,69 @@ def test_what_a_merge_makes(pg):
                                                         "b/del": "take"})
     assert {r["st"] for r in got["rows"]} == {"diff"}
     assert [(x["oid"], x["x"]) for x in got["slide"]["annots"]] == [("a", 40)]
+
+
+def test_group_names_and_comments_are_taken_as_they_are_there(pg):
+    def one(meta, cms, **k):
+        return [_slide("s1", _text("a", 10, 10, "One", **k),
+                       _text("b", 10, 30, "Two", **k),
+                       grpmeta=meta, comments=cms)]
+    asked = {"id": "c1", "t": T0, "text": "Is it so?", "oid": "a"}
+    base = one({"3": {"name": "Pair"}}, [asked, {"id": "c2", "t": T0,
+                                                 "text": "Old"}], grp=3)
+    # the group has another number here, and one of its own was made
+    mine = one({"7": {"name": "Pair"}, "3": {"name": "Mine"}},
+               [asked, {"id": "c2", "t": T0, "text": "Old"}], grp=7)
+    mine[0]["annots"] += [_text("x", 1, 1, "X", grp=3),
+                          _text("y", 2, 2, "Y", grp=3)]
+    theirs = one({"3": {"name": "Both", "color": "#a07be0"}},
+                 [{**asked, "done": 1, "re": [{"t": T0 + 5, "text": "Yes"}]}],
+                 grp=3)
+    got = _m(pg, base, mine, theirs, "theirs")
+    rows = {r["id"]: r for r in got["rows"]}
+    assert (rows["slide/groups/theirs"]["say"],
+            rows["slide/groups/theirs"]["a"],
+            rows["slide/groups/theirs"]["t"]) == (
+        "names and colours", "Pair", "Both")
+    assert rows["slide/comments"]["say"] == ("1 answered, 1 marked done, "
+                                             "1 deleted")
+    s = got["slide"]
+    assert s["grpmeta"] == {"7": {"name": "Both", "color": "#a07be0"},
+                            "3": {"name": "Mine"}}
+    assert [(c["id"], c.get("done"), [r["text"] for r in c.get("re", [])])
+            for c in s["comments"]] == [("c1", 1, ["Yes"])]
+    # left as they are here
+    s = _m(pg, base, mine, theirs, {})["slide"]
+    assert s["grpmeta"] == mine[0]["grpmeta"] and len(s["comments"]) == 2
+    assert not s["comments"][0].get("done")
+
+
+def test_a_slide_with_nothing_to_take_is_not_called_changed(open_deck):
+    """its clicks numbered another way, which is no change to a reader"""
+    def deck(there):
+        d = _base()
+        d[1]["annots"] = [
+            _text("m1", 8, 10, "Methods", anim={"type": "fade", "order": 0}),
+            _text("m2", 8, 30, "More", anim={"type": "fade",
+                                             "order": 3 if there else 1})]
+        if there:
+            d[3]["annots"][0]["text"] = "The end, there"
+        return d
+    pg = open_deck([{"layout": "blank", "sid": "q", "annots": [PIC]}])
+    _load(pg, _file(deck(0), deck(0), deck(1)))
+    pg.evaluate("()=>SemDeckMerge.open({at:3})")
+    pg.wait_for_selector(".mg-sl")
+    pg.wait_for_timeout(400)
+    assert pg.evaluate("""()=>[...document.querySelectorAll('.mg-sl')]
+      .map(b=>b.dataset.sid+' '+b.querySelector('.mg-slw').textContent)"""
+                       ) == ["s4 Changed on Short version"]
+    # Ctrl+S saves from here, and the sheet stays
+    pg.evaluate("""()=>{document.addEventListener('keydown',e=>{
+      window.__s=[e.key,e.defaultPrevented]},{once:true})}""")
+    pg.keyboard.press("Control+s")
+    pg.wait_for_timeout(300)
+    assert pg.evaluate("()=>window.__s")[0] == "s"
+    assert pg.evaluate("()=>!!document.getElementById('deck-merge')")
 
 
 def test_what_a_slide_needs_of_its_deck_comes_along(pg):

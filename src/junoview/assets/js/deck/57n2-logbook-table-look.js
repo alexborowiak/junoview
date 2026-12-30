@@ -859,7 +859,7 @@
     m.addEventListener('mousedown',function(e){
       if(!(e.target.closest&&e.target.closest('input,select'))) e.preventDefault();});
     m.addEventListener('keydown',function(e){
-      if(e.key!=='Escape') e.stopPropagation();});
+      if(e.key!=='Escape') keysHeld(e);});
     if(title) menuHead(m,title);
     return m;
   }

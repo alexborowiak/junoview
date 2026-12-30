@@ -185,6 +185,15 @@
     return k;
   }
 
+  /* in `slides`, copied from a file whose values are `L`, every name one
+     of them has becomes what it says */
+  function valFlat(slides,L){
+    if(!Array.isArray(L)||!L.length
+       ||JSON.stringify(slides).indexOf(VAL_OPEN)<0) return;
+    withDeck({slides:slides,vals:L},function(){
+      L.forEach(function(x){valSwap(x.n,x.v);});});
+  }
+
   /* ---- A value in a logbook's column: an atom ---- */
   function lbValAtom(raw){
     var s=document.createElement('span');

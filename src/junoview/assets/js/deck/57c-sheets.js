@@ -942,8 +942,8 @@
     while(savedByName(name)||loadDraft(name)){n2++;name=base+' '+n2;}
     var cp=deep(pres),secs=cp.sections||{},mm=cp.masters||{};
     cp.name=name;
+    (cp.slides||[]).forEach(function(s){partFree(s,cp);});
     Object.keys(secs).forEach(function(id){if(secs[id]) delete secs[id].link;});
-    (cp.slides||[]).forEach(partFree);
     Object.keys(mm).forEach(function(k){if(mm[k]) delete mm[k].lk;});
     if(!draftSet(name,JSON.stringify(cp),true)){
       toast('Not copied: this browser is full',8000);

@@ -50,7 +50,7 @@ from ..render.markdown import md_to_html, md_words, table_cells
 from .classify import _slug
 from .directives import HEADING_RE
 from .model import CodeStep, Document, Item, Section
-from .outputs import RenderedOutput, as_text
+from .outputs import RenderedOutput, as_dict, as_dicts, as_text
 from .parser import parse_notebook, upgrade_notebook
 
 __all__ = ["BINARY_SUFFIXES", "SOURCES", "SOURCE_SUFFIXES",
@@ -215,12 +215,12 @@ def with_pictures(nb: dict, base: Path | str | None) -> dict:
     if not base:
         return nb
     cells = []
-    for cell in nb.get("cells") or []:
-        if isinstance(cell, dict) and cell.get("cell_type") == "markdown":
-            found = pictures_beside(as_text(cell.get("source", "")), base)
+    for cell in as_dicts(nb.get("cells")):
+        if cell.get("cell_type") == "markdown":
+            found = pictures_beside(as_text(cell.get("source")), base)
             if found:
                 cell = {**cell, "attachments": {
-                    **found, **(cell.get("attachments") or {})}}
+                    **found, **as_dict(cell.get("attachments"))}}
         cells.append(cell)
     return {**nb, "cells": cells}
 
@@ -1202,11 +1202,26 @@ def parse_workbook(data: bytes, title: str | None = None,
 # the registry
 # ---------------------------------------------------------------------------
 
+def _notebook_json(text: str) -> Any:
+    """What a notebook's file holds. A ValueError when it is not JSON,
+    which says so where git has left something else in its place."""
+    try:
+        return json.loads(text)
+    except ValueError:
+        if re.search(r"^<{7} .*^={7}$.*^>{7} ", text, re.M | re.S):
+            raise ValueError("the notebook has a merge conflict in it. "
+                             "Finish the merge in git first.") from None
+        if text.startswith("version https://git-lfs.github.com/"):
+            raise ValueError("the notebook is kept in Git LFS. "
+                             "Run git lfs pull to get it.") from None
+        raise
+
+
 def _from_notebook(text: str, title: str | None = None,
                    base: Path | str | None = None) -> Document:
     # a notebook carries its outputs inside itself, but its Markdown may
     # name a picture that lies beside it
-    nb = json.loads(text)
+    nb = _notebook_json(text)
     if not isinstance(nb, dict):
         raise ValueError("this is not a notebook")
     return parse_notebook(with_pictures(nb, base), title=title)

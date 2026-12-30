@@ -35,7 +35,7 @@ from .directives import (
     split_directives,
 )
 from .model import CodeStep, Document, Item, Section
-from .outputs import as_text, render_outputs
+from .outputs import as_dict, as_dicts, as_text, render_outputs
 from .presentations import plain_presentations
 from .variables import collect_variables
 
@@ -76,8 +76,8 @@ def upgrade_notebook(nb: dict) -> dict:
     if "cells" in nb or not isinstance(nb.get("worksheets"), list):
         return nb
     cells: list[dict] = []
-    for ws in nb["worksheets"]:
-        for c in (ws.get("cells") if isinstance(ws, dict) else None) or []:
+    for ws in as_dicts(nb["worksheets"]):
+        for c in as_dicts(ws.get("cells")):
             kind = c.get("cell_type")
             if kind == "heading":
                 lv = c.get("level")
@@ -86,8 +86,8 @@ def upgrade_notebook(nb: dict) -> dict:
                               "source": "#" * lv + " "
                               + as_text(c.get("source", ""))})
             elif kind == "code":
-                outs = [v for v in (_v3_output(o) for o in
-                                    c.get("outputs", []) or []) if v]
+                outs = [v for v in map(_v3_output,
+                                       as_dicts(c.get("outputs"))) if v]
                 cells.append({"cell_type": "code",
                               "metadata": c.get("metadata", {}),
                               "source": c.get("input", ""),
@@ -261,12 +261,13 @@ def parse_notebook(nb: dict, title: str | None = None,
     """
     used_slugs: set[str] = set()
     nb = _whole_text(upgrade_notebook(nb))
-    nb_title = title or nb.get("metadata", {}).get("title")
+    meta = as_dict(nb.get("metadata"))
+    nb_title = title or as_text(meta.get("title")) or None
     # an explicit --title or a notebook metadata title wins over an H1
     title_locked = nb_title is not None
 
     doc = Document(title=nb_title or "Untitled analysis")
-    sem_meta = nb.get("metadata", {}).get("semantic", {})
+    sem_meta = meta.get("semantic")
     if isinstance(sem_meta, dict):
         # plain: a notebook keeps its presentations as a list, and a packed
         # form found here is not unpacked
@@ -293,9 +294,9 @@ def parse_notebook(nb: dict, title: str | None = None,
             doc.sections.append(cur_section)
         return cur_section
 
-    for idx, cell in enumerate(nb.get("cells", [])):
+    for idx, cell in enumerate(as_dicts(nb.get("cells"))):
         ctype = cell.get("cell_type")
-        source = as_text(cell.get("source", ""))
+        source = as_text(cell.get("source"))
 
         if ctype == "markdown":
             handled_heading = False
@@ -358,7 +359,7 @@ def parse_notebook(nb: dict, title: str | None = None,
                         caption=rest, is_note=True, subsection=cur_subsection,
                         item_id=nid, anchor=md_anchor or nid,
                         note_index=idx,
-                        attachments=cell.get("attachments") or {}))
+                        attachments=as_dict(cell.get("attachments"))))
             else:
                 if stripped:
                     sec = ensure_section()
@@ -368,7 +369,7 @@ def parse_notebook(nb: dict, title: str | None = None,
                         is_note=True, subsection=cur_subsection,
                         item_id=nid, anchor=md_anchor or nid,
                         note_index=idx,
-                        attachments=cell.get("attachments") or {}))
+                        attachments=as_dict(cell.get("attachments"))))
             continue
 
         if ctype != "code":
@@ -401,7 +402,8 @@ def parse_notebook(nb: dict, title: str | None = None,
         # keyed by cell position: the same rendered fragments serve the cards
         # and the raw view (see the render_raw call below), and the data-jvout
         # stamp is how a raw-view placeholder finds its card's copy
-        outputs = render_outputs(cell.get("outputs", []), key=f"c{idx}")
+        outputs = render_outputs(as_dicts(cell.get("outputs")),
+                                 key=f"c{idx}")
         try:
             order_val = float(directives.get("order", idx))
         except ValueError:

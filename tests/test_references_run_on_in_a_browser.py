@@ -49,15 +49,19 @@ def go(pg, n):
     pg.wait_for_timeout(900)
 
 
-def test_a_long_list_runs_on_and_comes_back(open_deck):
-    slides = deck_with(CITES)
-    pg = open_deck(slides)
-    # the library rides the deck
+def with_library(pg):
+    """The references these citations name, which ride the deck."""
     pg.evaluate("([lib])=>window.SemDeckCite.importText("
                 "Object.keys(lib).map(k=>'@article{'+k+',\\n'+Object.keys(lib[k])"
                 ".filter(f=>f!=='type').map(f=>'  '+f+' = {'+lib[k][f]+'}')"
                 ".join(',\\n')+'\\n}').join('\\n\\n'),'lib.bib')", [LIB])
     pg.wait_for_timeout(400)
+
+
+def test_a_long_list_runs_on_and_comes_back(open_deck):
+    slides = deck_with(CITES)
+    pg = open_deck(slides)
+    with_library(pg)
     go(pg, 2)
     pg.wait_for_function(f"{FILE}.slides.length===3", timeout=6000)
     p = pg.evaluate(FILE)
@@ -96,3 +100,22 @@ def test_a_long_list_runs_on_and_comes_back(open_deck):
     p = pg.evaluate(FILE)
     first = [a for a in p["slides"][1]["annots"] if a.get("bib")][0]
     assert "bibN" not in first
+
+
+def test_the_made_slide_goes_in_a_file_opened_again(open_deck):
+    """The file as it was saved while the list was long, opened with fewer
+    citations in it."""
+    slides = deck_with("Two sources [@k00][@k01]")
+    title, box = slides[1]["annots"]
+    box["bibN"] = 9
+    slides.append({"layout": "blank", "sid": "s2", "bibAuto": 1, "annots": [
+        dict(title, text="References (cont.)", bibTitle=1),
+        dict({k: v for k, v in box.items() if k != "bibN"}, bibCont=1)]})
+    pg = open_deck(slides)
+    with_library(pg)
+    assert pg.evaluate(FILE)["slides"][2].get("bibAuto") == 1
+    go(pg, 2)
+    pg.wait_for_function(f"{FILE}.slides.length===2", timeout=6000)
+    p = pg.evaluate(FILE)
+    assert [s["sid"] for s in p["slides"]] == ["s0", "s1"]
+    assert "bibN" not in p["slides"][1]["annots"][1]

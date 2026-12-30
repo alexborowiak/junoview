@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import copy
+import json
+import warnings
+
 import pytest
 
 from junoview.notebook.outputs import render_outputs
 from junoview.notebook.parser import parse_notebook
 from junoview.notebook.sources import doc_from_bytes, doc_from_text
 from junoview.render.markdown import md_to_html, md_words
-from junoview.render.page import render_html
+from junoview.render.page import render_html, render_shell
 
 
 @pytest.mark.parametrize("text, html", [
@@ -273,3 +277,124 @@ def test_an_emoji_cut_in_half_by_a_print():
     page = render_html(parse_notebook(nb))
     assert "abc\ufffd" in page
     page.encode("utf-8")
+
+
+NEW = {"nbformat": 4, "nbformat_minor": 5, "metadata": {
+    "title": "Named", "semantic": {"presentations": []}}, "cells": [
+    {"cell_type": "markdown", "id": "a", "metadata": {},
+     "source": ["# Head\n", "First words ![p](attachment:p.png)"],
+     "attachments": {"p.png": {"image/png": "aGk="}}},
+    {"cell_type": "code", "id": "b", "metadata": {}, "execution_count": 1,
+     "source": ["#| title: A figure\n", "draw()"], "outputs": [
+        {"output_type": "display_data", "metadata": {}, "data": {
+            "image/png": "aGk=", "text/plain": ["<Figure>"]}},
+        {"output_type": "stream", "name": "stdout", "text": ["out\n"]},
+        {"output_type": "error", "ename": "E", "evalue": "why",
+         "traceback": ["one", "two"]}]},
+    {"cell_type": "raw", "metadata": {}, "source": "raw"},
+    {"cell_type": "markdown", "id": "c", "metadata": {},
+     "source": "Last words"}]}
+OLD = {"nbformat": 3, "nbformat_minor": 0, "metadata": {}, "worksheets": [
+    {"metadata": {}, "cells": [
+        {"cell_type": "heading", "level": 1, "metadata": {},
+         "source": "Head"},
+        {"cell_type": "code", "language": "python", "metadata": {},
+         "input": ["draw()"], "prompt_number": 1, "outputs": [
+            {"output_type": "display_data", "metadata": {}, "png": "aGk="},
+            {"output_type": "stream", "stream": "stdout", "text": "out"},
+            {"output_type": "pyerr", "ename": "E", "evalue": "why",
+             "traceback": ["one"]}]},
+        {"cell_type": "markdown", "metadata": {}, "source": "Last words"}]}]}
+
+
+def _parts(value, path=()):
+    """The place of every part of a notebook's JSON."""
+    held = (value.items() if isinstance(value, dict)
+            else enumerate(value) if isinstance(value, list) else ())
+    for k, v in held:
+        yield (*path, k)
+        yield from _parts(v, (*path, k))
+
+
+@pytest.mark.parametrize("nb", [NEW, OLD], ids=["now", "old"])
+def test_a_damaged_part_is_left_out_and_the_rest_is_read(nb):
+    """A part that is missing, or of another kind than the format says,
+    does not keep the notebook from opening: each part in turn."""
+    for path in list(_parts(nb)):
+        for odd in ("gone", None, 7, "x", [], {}, [None, 3]):
+            hurt = copy.deepcopy(nb)
+            at = hurt
+            for k in path[:-1]:
+                at = at[k]
+            if odd == "gone":
+                del at[path[-1]]
+            else:
+                at[path[-1]] = odd
+            doc = doc_from_bytes("n.ipynb", json.dumps(hurt).encode())
+            shell = render_shell(doc)
+            # (all of it is in one list, or in one of its sheets)
+            if path[0] not in ("cells", "worksheets"):
+                assert "Last words" in shell and "one" in shell, (path, odd)
+            elif path[0] == "cells" and path[1:2] == (1,):
+                assert "Last words" in shell and "Head" in shell, (path, odd)
+
+
+def test_a_cell_that_is_none_keeps_the_place_of_the_ones_after_it():
+    """Cells without ids are told by where they stand."""
+    nb = {"nbformat": 4, "nbformat_minor": 4, "metadata": None, "cells": [
+        {"cell_type": "code", "metadata": {}, "source": "a = 1",
+         "outputs": None}, None,
+        {"cell_type": "code", "metadata": {}, "source": ["b", None, " = 2"],
+         "outputs": [None, {"output_type": "display_data", "data": {
+             "image/png": None, "text/plain": "two"}}]}]}
+    a, b = (i for s in parse_notebook(nb).sections for i in s.items)
+    assert (a.anchor, b.anchor) == ("cell:p0", "cell:p2")
+    assert b.steps[0].code == "b = 2"
+    # what is stored is shown, not an empty picture
+    assert "two" in b.outputs[0].payload
+
+
+def test_a_notebook_git_has_left_unfinished_says_what_to_do():
+    whole = json.dumps(NEW, indent=1)
+    halves = whole.replace(' "nbformat": 4,\n', (
+        '<<<<<<< HEAD\n "nbformat": 4,\n=======\n "nbformat": 3,\n'
+        '>>>>>>> other\n'), 1)
+    assert halves != whole
+    with pytest.raises(ValueError, match="merge conflict"):
+        doc_from_bytes("n.ipynb", halves.encode())
+    with pytest.raises(ValueError, match="git lfs pull"):
+        doc_from_bytes("n.ipynb", (
+            b"version https://git-lfs.github.com/spec/v1\n"
+            b"oid sha256:4d7a\nsize 12345\n"))
+    # the app has words of its own for a file that is only cut short
+    for text in (whole[:90], "", "<html></html>"):
+        with pytest.raises(json.JSONDecodeError):
+            doc_from_bytes("n.ipynb", text.encode())
+
+
+def test_quotes_in_quotes_may_be_hundreds_deep():
+    assert md_to_html(">> a\n>> b") == (
+        "<blockquote><blockquote><p>a<br>b</p></blockquote></blockquote>")
+    out = md_to_html(">" * 3000 + " words")
+    assert out.count("<blockquote>") == out.count("</blockquote>") == 3000
+    assert "<p>words</p>" in out
+
+
+def test_what_python_says_about_the_code_is_not_passed_on():
+    """`"$\\sigma$"` in a label is a warning to whoever runs the cell. Read
+    here, it went to the terminal the app was started from."""
+    code = 'plt.xlabel("$\\sigma$")\nplt.title(f"$\\{{{n}\\}}$")'
+    with warnings.catch_warnings(record=True) as said:
+        warnings.simplefilter("always")
+        page = render_shell(parse_notebook({"metadata": {}, "cells": [
+            {"cell_type": "code", "metadata": {}, "outputs": [],
+             "source": code}]}))
+    assert "sigma" in page
+    assert [str(w.message) for w in said] == []
+
+
+def test_an_empty_title_leaves_the_name_to_the_heading():
+    for said in ("", None, 5):
+        nb = {**NEW, "metadata": {"title": said}}
+        assert parse_notebook(nb).title == "Head"
+    assert parse_notebook(NEW).title == "Named"

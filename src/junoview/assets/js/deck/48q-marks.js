@@ -546,15 +546,17 @@
     return n;
   }
   /* What a mark is on: {W: how wide the page is, o: the box of the object
-     (or of them all), R: what is marked, line, turn: how far the object is
-     turned}. {gone: 1} when it was on words, or cells, that are not there
-     any more, with `off` when they are only not in this step of the object,
-     and null when there is nothing to go by. `write`: the words are kept up
-     with (mkFind, 48q2), those of `a.of` if the mark stands for a focus. */
+     (or of them all), R: what is marked, line, hair: how far off its place a
+     mark may be (mkPlace), turn: how far the object is turned}. {gone: 1}
+     when it was on words, or cells, that are not there any more, with `off`
+     when they are only not in this step of the object, and null when there is
+     nothing to go by. `write`: the words are kept up with (mkFind, 48q2),
+     those of `a.of` if the mark stands for a focus. */
   function mkBoxes(layer,s,a,write){
     var m=a.mk,lr=layer.getBoundingClientRect(),hs=mkHosts(s,a);
     if(!hs.length||!(lr.width>0&&lr.height>0)) return null;
-    var K=100/lr.height,W=lr.width*K,R=[],line=0,turn=0,O=null,gone=0,off=0;
+    var K=100/lr.height,W=lr.width*K,R=[],line=0,turn=0,O=null,gone=0,off=0,
+      soft=0;
     var over=/^(under|hl|strike|scrib)$/.test(m.f);
     function join(u,q){
       if(!u) return {x:q.x,y:q.y,w:q.w,h:q.h};
@@ -566,6 +568,7 @@
       var h=s.annots[i],bx=annotBoxPct(layer,s,i),mine=[],isLine=0;
       var el=layer.querySelector('.an-item[data-idx="'+i+'"]');
       if(!bx) return false;
+      if(m.c||annotMeasured(h,el)) soft=1;
       /* on its way in or out, or moving in the editor, it is not where it
          will be (one that is turning into its next step is: 47g) */
       if(el&&(/\b(an-pv|an-anim-|mop-going\b)/.test(el.className)
@@ -650,7 +653,8 @@
       return true;
     });
     return gone?{gone:1,off:off}:ok&&R.length
-      ?{W:W,o:O,R:R,line:line,turn:turn}:null;
+      ?{W:W,o:O,R:R,line:line,hair:soft?Math.max(0.2,1.5*K):0.02,turn:turn}
+      :null;
   }
   /* ---- a mark as the pen drawing it is ----
      PURE. Its box in per cent of the page, and its strokes in shares of
@@ -684,16 +688,20 @@
   /* What has to change for a mark to be where its object is: {b, g, turn},
      {gone: 1}, or null when it is there already. One put somewhere by hand
      keeps that place on the object instead (`p`). `at`: where it is drawn.
-     Undefined when there is nothing to go by. */
+     Undefined when there is nothing to go by. Words, and a box as tall as
+     what is in it, are a hair off in a window of another size: letters are
+     whole pixels tall and an edge is one wide at any zoom. The mark on them
+     stays. A hair by hand is one: the object is then where the mark was, and
+     not where it is now. */
   function mkPlace(layer,s,a,write,at){
     var m=a.mk,B=mkBoxes(layer,s,a,write),g=null,b;
     if(!B||B.gone) return B||undefined;
     var W=B.W,o=B.o,ap=anchorPos(a,a.w,a.h);
     var cur=at||[ap.x,ap.y,+a.w||0,+a.h||0];
-    function near(u,v,e){
-      return !!u&&!!v&&u.every(function(x,j){
-        return Math.abs(x-v[j])<=(j%2?e:e/W*100);});}
-    var moved=write&&m.b&&!near(cur,m.b,0.004);
+    function off(u,v){
+      return u.reduce(function(n,x,j){
+        return Math.max(n,Math.abs(x-v[j])*(j%2?1:W/100));},0);}
+    var moved=write&&m.b&&off(cur,m.b)>0.004;
     if(m.p) b=[(o.x+m.p[0]*o.w)/W*100,o.y+m.p[1]*o.h,
       m.p[2]*o.w/W*100,m.p[3]*o.h];
     else {
@@ -701,7 +709,8 @@
       b=g.b;
     }
     b=mkTurned(b,o,B.turn,W).map(function(v){return +v.toFixed(3);});
-    if(m.b&&near(cur,b,B.line?0.12:0.02)&&B.turn===(m.q||0)){
+    if(m.b&&off(cur,b)<=B.hair&&(!moved||off(cur,b)<=off(m.b,b))
+       &&B.turn===(m.q||0)){
       if(moved) m.b=cur;            /* it was taken along */
       return null;
     }

@@ -442,6 +442,72 @@
       miss:hits.some(function(h){return !h.t;})};
   }
 
+  /* ---- What a page counts from the rest of its file ----
+     A citation's number, a figure's, an equation's, what a reference or a
+     named value reads, a list of sources, a slide number box: they change
+     with the other pages, while the page itself stays as it was. What
+     they read now, as text, is part of the key of everything kept of a
+     page: its thumbnail (filmThumbKey, 55), its picture in the scrolling
+     column (svSig, 54b), a logbook section's layout (lbSigOf, 57h). So
+     each is made again when one of them differs, and only then. */
+  var NUM_TOK=new RegExp('\\[@[^\\]"]+\\]|\\\\[a-zA-Z]+\\*?\\x7b[^\\x7b\\x7d"]*\\x7d'
+    +'|\\x7bfig(?::[A-Za-z0-9_]+)?\\x7d|\\x7b\\x7b[^\\x7b\\x7d"]*\\x7d\\x7d','g');
+  /* whether a slide, as text, holds any of them */
+  var NUM_ANY=new RegExp('\\[@|\\\\\\\\[a-zA-Z]|\\x7bfig|\\x7b\\x7b'
+    +'|"(?:bib|eqn|lbl)":|"role":"num"|data-(?:eqn|lbl)=');
+  /* the file's citations and figures in order, counted once for a pass
+     over its pages */
+  var numsMemo=null;
+  function numsFresh(){numsMemo=null;}
+  function numsNow(k){
+    var m=numsMemo;
+    if(!m||m.gen!==deckGen||m.of!==pres) m=numsMemo={gen:deckGen,of:pres};
+    if(!m[k]) m[k]=k==='by'?new Map():k==='cite'?citeOrder()
+      :figNumbersOf(pres,false,true);
+    return m[k];
+  }
+  /* what the tokens in `t` (words, markup, or a slide as text) read.
+     `flat`: but for page numbers, which wait for the layout */
+  function numsIn(t,flat){
+    var out=[],seen={};
+    (String(t||'').match(new RegExp(NUM_TOK.source,'g'))||[]).forEach(function(w){
+      if(seen['$'+w]) return;
+      seen['$'+w]=1;
+      var c=/^\\([a-zA-Z]+)/.exec(w);
+      c=c&&c[1];
+      if(c==='label') out.push(refSubst('\\ref'+w.slice(6),null));
+      else if(c?/^cite/.test(c):w.charAt(0)==='[')
+        out.push(citeSubst(w,numsNow('cite')));
+      else if(c){
+        if(!(flat&&refIsPage(c))&&new RegExp('^(?:'+REF_RE.source+')$').test(w))
+          out.push(refSubst(w,null));
+      }
+      else out.push(figSubst(w,null,w.indexOf('\x7bfig')===0?numsNow('figs'):{}));
+    });
+    return out;
+  }
+  /* a slide's, given the slide as text (slideText); '' with none of them.
+     Those of a pass are kept with its counts (numsMemo.by), so what was
+     drawn from them can ask later whether they still hold */
+  function slideNums(s,txt){
+    if(!s||!NUM_ANY.test(txt)) return '';
+    var by=numsNow('by'),was=by.get(s);
+    if(was==null){was=slideNumsOf(s,txt);by.set(s,was);}
+    return was;
+  }
+  function slideNumsOf(s,txt){
+    var out=numsIn(txt),own=txt.indexOf('\x7bfig\x7d')>=0,at=pres.slides.indexOf(s);
+    (s.annots||[]).forEach(function(a){
+      if(!a) return;
+      var id=own&&(a.capOf||a.cap),f=id&&numsNow('figs')[id];
+      if(id) out.push(f?f.n:0);
+      if(a.bib) out.push(bibBoxText(a));
+      if(a.role==='num') out.push(slideNo(at)+'/'+slideCount());
+      if(refIsEq(a)) out.push(refEqNo(a)||refEqNos(a,a.at||0)||0);
+    });
+    return JSON.stringify(out);
+  }
+
   /* ---- One number a line, in a multi-line equation ----
      In an align, gather, multline, eqnarray, flalign or alignat (and aligned
      or gathered) each line may carry its own \label, as LaTeX writes it.
@@ -596,7 +662,7 @@
     var w=c?refPlain(c.html||c.text):'';
     if(w) return w.length>120?w.slice(0,117)+'…':w;
     var nm=a.alt||a.fname||a.nbtitle||'';
-    if(!nm&&a.k==='cell'&&a.ref) nm=String(a.ref).split('::').pop();
+    if(!nm&&a.k==='cell'&&a.ref) nm=refCell(a.ref).split('::').pop();
     /* a listing with no caption words: its first line of code */
     if(!nm&&a.k==='code') nm=String(a.text||'').split('\n')[0].trim().slice(0,80);
     return String(nm||'');
@@ -2025,7 +2091,7 @@
       if(!(e.target.closest&&e.target.closest('input,textarea,select'))) e.preventDefault();});
     d.addEventListener('keydown',function(e){
       /* the deck's own keys stay out of the search */
-      if(e.key!=='Escape') e.stopPropagation();
+      if(e.key!=='Escape') keysHeld(e);
     });
     (deckEl||document.body).appendChild(d);
     return d;

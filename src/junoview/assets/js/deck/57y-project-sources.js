@@ -101,7 +101,8 @@
      record for all of them (a folder of 200 pictures is one step and one
      write to disk). `dir` on an item is its own folder (a dropped folder
      keeps its folders); `from` is a source other than the file itself (a
-     notebook's figure). A group of documents keeps no files: nothing is
+     notebook's figure). `o.placed`: it goes on a slide next, whose own Undo
+     takes it off again. A group of documents keeps no files: nothing is
      stored. */
   var PROJ_ASK_BYTES=100*1048576,PROJ_ASK_FILES=300;
   function projUploadMany(bn,dir,items,o){
@@ -143,7 +144,7 @@
   }
   function projUploadGo(bn,dir,items,o){
     o=o||{};
-    var b0=projRec(bn),recs=[],hands={},keys=[];
+    var b0=projRec(bn),recs=[],hands={},keys=[],dirs=[];
     var taken={files:(b0.files||[]).map(function(f){return {id:f.id,path:f.path};}),
       dirs:(b0.dirs||[]).slice(),
       /* one answer for every picture of an upload of several */
@@ -159,7 +160,7 @@
     }).then(function(){
       if(recs.length){
         projEdit(bn,function(r){
-          var ds=r.dirs.slice();
+          var ds=r.dirs.slice(),had=ds.slice();
           recs.forEach(function(x){
             r.files.push(x.rec);
             var d=projParent(x.rec.path);
@@ -167,11 +168,21 @@
           });
           if(dir) ds.push(dir);
           r.dirs=projDirsNorm(ds);
+          dirs=r.dirs.filter(function(d){return had.indexOf(d)<0;});
         });
         recs.forEach(function(x){if(x.dirty) projDirty(bn,x.rec.id);});
         Object.keys(hands).forEach(function(id){projSrcHandlePut(id,hands[id]);});
       }
       if(!keys.length) return keys;
+      /* A step of File control's Undo, but for a picture placed on a slide
+         (the slide's own Undo) and for a file taken in where it is on
+         disk: gone from the project, the file itself would go. */
+      if(!o.placed){
+        var made=recs.filter(function(x){return x.dirty;}).map(function(x){
+          return 'f:'+x.rec.id;}).concat(keys.filter(function(k){
+            return k.indexOf('d:')===0;}));
+        projMade(bn,'Adding '+projKeysSay(bn,made),made,{dirs:dirs});
+      }
       if(dir) pjtShutSet(bn,dir,false);
       pjtSel=keys[keys.length-1];
       pjtRender();
@@ -313,9 +324,10 @@
     });
   }
   /* Upload: the browser's picker, which hands over each file itself (so it
-     can be read again), else the plain file field */
+     can be read again), else the plain file field. `o`: as for
+     projUploadMany. */
   var PROJ_IMG_EXTS=['.png','.jpg','.jpeg','.gif','.webp','.svg','.bmp'];
-  function projUploadAsk(bn,dir,then,accept){
+  function projUploadAsk(bn,dir,then,accept,o){
     var imgs=accept==='image/*';
     function done(keys){if(then&&keys&&keys.length) then(keys);}
     function input(){
@@ -325,18 +337,19 @@
       fi.onchange=function(){
         var fs=[].slice.call(fi.files||[]);
         fi.value='';
-        projUploadMany(bn,dir,fs.map(function(f){return {file:f};})).then(done);
+        projUploadMany(bn,dir,fs.map(function(f){return {file:f};}),o)
+          .then(done);
       };
       fi.click();
     }
     if(typeof window.showOpenFilePicker!=='function'){input();return;}
-    var o={multiple:true};
-    if(imgs) o.types=[{description:'Pictures',accept:{'image/*':PROJ_IMG_EXTS}}];
-    window.showOpenFilePicker(o).then(function(hs){
+    var po={multiple:true};
+    if(imgs) po.types=[{description:'Pictures',accept:{'image/*':PROJ_IMG_EXTS}}];
+    window.showOpenFilePicker(po).then(function(hs){
       return Promise.all(hs.map(function(h){
         return h.getFile().then(function(f){return {file:f,handle:h};});
       })).then(function(items){
-        return projUploadMany(bn,dir,items).then(done);
+        return projUploadMany(bn,dir,items,o).then(done);
       });
     },function(e){
       if(e&&e.name==='AbortError') return;
@@ -394,7 +407,7 @@
     /* the deck's own keys never see the list's letters, but Escape goes on
        to the picker or page around the list, which it closes */
     sel.addEventListener('keydown',function(e){
-      if(e.key!=='Escape') e.stopPropagation();});
+      if(e.key!=='Escape') keysHeld(e,true);});
     return sel;
   }
 
@@ -1440,7 +1453,7 @@
         return;
       }
       st.textContent='Adding…';
-      projNbTake(bn,sel.value,fg).then(function(f){
+      projNbTake(bn,sel.value,fg,place).then(function(f){
         if(!f){st.textContent='Not added';return;}
         st.textContent='Added ✓ '+f.path;
         t.classList.add('is-added');
@@ -1452,8 +1465,9 @@
     });
     return t;
   }
-  /* one figure saved into the project: <slug>.png|svg in `dir` */
-  function projNbTake(bn,dir,fg){
+  /* one figure saved into the project: <slug>.png|svg in `dir`. `placed`:
+     it goes on a slide next. */
+  function projNbTake(bn,dir,fg,placed){
     var sh=APP.shells[fg.stem]||{};
     return nbFigData(fg.card,fg.page).then(function(x){
       var slug=projSlug(fg.title)||'figure';
@@ -1466,7 +1480,8 @@
       var from={k:'nb',ref:fg.ref,title:fg.title,nbpath:sh.path,
         nbtitle:sh.title||(sh.data&&sh.data.title)||fg.stem,mod:Date.now(),sig:x.sig};
       if(fg.page!=null) from.page=fg.page;
-      return projUploadMany(bn,dir,[{file:file,from:from}]).then(function(keys){
+      return projUploadMany(bn,dir,[{file:file,from:from}],
+        {placed:!!placed}).then(function(keys){
         var k=keys&&keys[0];
         if(!k) return null;
         var f=projFile(bn,k.slice(2));

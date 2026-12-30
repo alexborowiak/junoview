@@ -97,27 +97,6 @@ def test_the_picker_serves_any_field():
     assert ".fx-range{" in css and "#fmt-shd-menu{width:280px;" in css
 
 
-def test_a_press_off_the_picker_puts_its_preview_back_first():
-    """A press off the picker puts its preview back first.
-
-    The canvas selects on pointerdown and a Shadow preset acts on click,
-    both before the click closes the picker. So the preview is restored in
-    capture, ahead of either, and the page is redrawn once the picker has
-    closed."""
-    src = _src()
-    press = _body(src, "cpForPress")
-    assert "if(cpTarget!=='for'||!cpEl||cpEl.hidden||pvSnap==null) return;" \
-        in press
-    assert "cpEl.contains(t)) return;" in press
-    assert "pvEnd(true);cpForRedraw=true;" in press
-    assert "pvRender" not in press           # no node swapped under the press
-    op = _body(src, "cpOpenFor")
-    assert "document.addEventListener('pointerdown',cpForPress,true);" in op
-    assert "document.addEventListener('click',cpForPress,true);" in op
-    assert "var redraw=cpForRedraw&&pvSnap==null;cpForRedraw=false;" in src
-    assert "if(redraw) pvRender();" in src
-
-
 def test_a_field_s_picker_stands_beside_its_menu():
     body = _body(_src(), "openColorPop")
     assert "var host=target==='for'&&anchor.closest?anchor.closest('.sh-menu')" \
@@ -127,39 +106,44 @@ def test_a_field_s_picker_stands_beside_its_menu():
     assert "else if(hr.left-8-w>=8){left=hr.left-8-w;top=side;}" in body
 
 
-def test_a_preview_goes_back_into_the_object_it_came_from():
-    """PvEnd restored the snapshot into whatever was
-    selected by then, so a press on another object overwrote that object
-    with a copy of the previewed one, and a press on the bare page left
-    the preview stored. pvShow and pvEnd are run here as they ship."""
+def test_a_preview_is_on_the_page_and_never_in_the_file():
+    """The objects wear it while they are drawn and no longer, so whatever
+    runs next (a key, a save, a press on another object or on the page)
+    finds them as they were, their properties in the order Undo compares.
+    pvShow and pvEnd are run here as they ship."""
     eng = js_engine()
     if eng is None:
         pytest.skip("no JS engine")
     cmd, env = eng
     src = _src()
     script = (
-        "var pvSnap=null,pvObj=null,sel=0,renders=0;\n"
-        "var S={annots:[{k:'rect',x:10,shadow:'soft'},{k:'rect',x:50}]};\n"
-        "var pres={slides:[S]},cur=0;\n"
+        "var sel=0,drawn=[];\n"
+        "var S={annots:[{k:'rect',shadow:{c:'#111',b:2},x:10},"
+        "{k:'rect',x:50}]};\n"
+        "var pres={slides:[S]},cur=0,here=JSON.stringify(S.annots),"
+        "own=S.annots[0].shadow;\n"
         "function pvAnnot(){return sel==null?null:S.annots[sel];}\n"
         "function selIdxs(){return sel==null?[]:[sel];}\n"
-        "function pvRender(){renders++;}\n"
+        "function pvRender(){drawn.push([pvOn,S.annots[0].shadow.c]);}\n"
         "function pvLiveOff(){}\n"
         "function activeTextEditable(){return null;}\n"
-        + "\n".join(lift_fn(src, n) for n in ("pvCopy", "pvShow", "pvEnd"))
+        + lift_var(src, "pvOn") + "\n"
+        + "\n".join(lift_fn(src, n) for n in (
+            "pvCopy", "pvPut", "pvShow", "pvEnd"))
         + "\n"
-        "function green(a){a.shadow={c:'#00ff00'};}\n"
+        "function green(a){a.shadow.c='#0f0';a.glow=1;}\n"
+        "function same(){return JSON.stringify(S.annots)===here"
+        "&&S.annots[0].shadow===own;}\n"
         "var out={};\n"
-        # a press on the other object: the selection moved first
-        "pvShow(green);sel=1;pvEnd(false);\n"
-        "out.other=JSON.parse(JSON.stringify(S.annots));\n"
-        # a press on the bare page: nothing is selected by then
-        "sel=0;pvShow(green);sel=null;pvEnd(false);\n"
-        "out.page=JSON.parse(JSON.stringify(S.annots));\n"
-        # a second preview on another object puts the first one back
-        "sel=0;pvShow(green);sel=1;pvShow(green);\n"
-        "out.mid=JSON.parse(JSON.stringify(S.annots));pvEnd(true);\n"
-        "out.end=JSON.parse(JSON.stringify(S.annots));out.snap=pvSnap;\n"
+        "pvShow(green);out.shown=[same(),pvOn];\n"
+        # moved meanwhile: the move is the object's
+        "S.annots[0].x=12;pvEnd(false);out.moved=S.annots[0].x;\n"
+        "S.annots[0].x=10;out.after=[same(),pvOn];out.drawn=drawn;drawn=[];\n"
+        # nothing to end draws nothing, nor does the end a change follows
+        "pvEnd(false);pvShow(green);pvEnd(true);out.quiet=drawn;\n"
+        # one that breaks half way
+        "try{pvShow(function(a){green(a);throw new Error('no');});}"
+        "catch(e){out.broke=[e.message,same()];}\n"
         "console.log(JSON.stringify(out));\n")
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "run.js"
@@ -168,12 +152,11 @@ def test_a_preview_goes_back_into_the_object_it_came_from():
                            encoding="utf-8", env=env, timeout=60)
     assert r.returncode == 0, r.stderr[:2000]
     got = json.loads(r.stdout.strip().splitlines()[-1])
-    both = [{"k": "rect", "x": 10, "shadow": "soft"}, {"k": "rect", "x": 50}]
-    assert got["other"] == both
-    assert got["page"] == both
-    assert got["mid"] == [both[0], {"k": "rect", "x": 50,
-                                    "shadow": {"c": "#00ff00"}}]
-    assert got["end"] == both and got["snap"] is None
+    assert got["shown"] == [True, True]
+    assert got["moved"] == 12 and got["after"] == [True, False]
+    assert got["drawn"] == [[True, "#0f0"], [False, "#111"]]
+    assert got["quiet"] == [[True, "#0f0"]]
+    assert got["broke"] == ["no", True]
 
 
 def test_ctrl_z_from_a_slider_is_the_deck_s():

@@ -172,7 +172,7 @@
     ['+  \u2212  0','Text bigger, smaller, as it was'],
     ['\u2193  \u2191','The code under the slide, and back'],
     ['Esc','Stop using the tool. Press again to end the show'],
-    ['?','This list']];
+    ['?  F1','This list']];
   /* a board's: it has no slides, and the arrows move it (57i sbKey) */
   var SB_TALK_KEYS=[
     ['\u2190  \u2192  \u2191  \u2193','Move about the board'],
@@ -188,7 +188,7 @@
     ['F','Full screen, or in a window'],
     ['T','Talk settings'],
     ['Esc','Stop using the tool. Press again to end the show'],
-    ['?','This list']];
+    ['?  F1','This list']];
   var talkKeysEl=null;
   function talkKeys(on){
     if(on===undefined) on=!talkKeysEl;

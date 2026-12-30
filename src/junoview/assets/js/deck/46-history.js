@@ -158,6 +158,7 @@
   function chRole(a){
     if(!a) return 'object';
     if(isShapeText(a)) return 'shape';
+    if(mkOf(a)) return mkDef(a.mk.f)[2].toLowerCase();
     if(a.k==='text'&&a.style){
       var d=styleDef(a.style);
       if(d&&d.label) return d.label.toLowerCase();
@@ -222,30 +223,59 @@
   /* What a slide has beside its boxes, and a file beside its slides, in
      the editor's words. A change to one is a difference like any other:
      two versions with other speaker notes are not the same, and going
-     back to the older takes the notes with it. */
+     back to the older takes the notes with it. Every key a file keeps
+     (deck_schema.py) is in one of these, said some other way, or no
+     difference (tests/test_history_has_a_word_for_it.py). */
   var CH_SLIDE={notes:'speaker notes',bg:'page colour',bgp:'page colour',
-    border:'page border',mast:'slide master',trans:'transition',
-    tdur:'transition',adv:'timing',advb:'timing',advc:'timing',
-    goal:'time goal',narr:'narration',sec:'section',opt:'optional',
-    label:'version name',lbl:'label',comments:'comments',
-    rord:'reading order',cuts:'custom shows',title:'title',sub:'subtitle',
-    tprops:'title',sprops:'subtitle'};
+    border:'page border',mast:'slide master',layout:'layout',lay:'layout',
+    panes:'figures',trans:'transition',tdur:'transition',adv:'timing',
+    advb:'timing',advc:'timing',goal:'time goal',narr:'narration',
+    sec:'section',opt:'optional',label:'version name',alt:'other versions',
+    lbl:'label',comments:'comments',rord:'reading order',
+    cuts:'custom shows',title:'title',sub:'subtitle',tprops:'title',
+    sprops:'subtitle',grpmeta:'group names',hidden:'code trail'};
+  /* what a slide is, and where it came from: no difference to see */
+  var CH_SLIDE_OFF=/^(sid|lk|ci|cs|cp|bibAuto)$/;
   var CH_FILE={styles:'text styles',types:'text styles',
-    tstyles:'text styles',scale:'text styles',tokens:'theme',kit:'brand kit',
-    masters:'slide masters',layouts:'layouts',head:'header and footer',
-    foot:'header and footer',wmark:'watermark',sections:'sections',
+    tstyles:'text styles',scale:'text styles',slot:'text styles',
+    tokens:'theme',kit:'brand kit',masters:'slide masters',layouts:'layouts',
+    components:'clones',head:'header and footer',foot:'header and footer',
+    lbeo:'header and footer',wmark:'watermark',showNums:'slide numbers',
+    lbpn:'page numbers',lbhn:'heading numbers',lbln:'line numbers',
+    eqno:'equation numbers',sections:'sections',ownName:'sections',
+    pzMark:'section names on slides',xfer:'transition between sections',
+    cuts:'custom shows',guides:'guides',cropMarks:'crop marks',
     notes:'notes for the talk',pad:'scratchpad',talkMins:'length of the talk',
-    auto:'timing',bib:'references',cite:'citation style',scripts:'scripts',
-    lbfn:'footnotes',lbfont:'typefaces',lbhn:'heading numbers',
-    lbpn:'page numbers',sbl:'look of the board'};
-  /* a value as text, keys in one order, without the bookkeeping in it */
+    auto:'timing',animRule:'animation rule',tapzoom:'enlarge on click',
+    lecs:'lecture ink',hideTrace:'code trail',cbIso:'code settings',
+    cbLive:'code settings',cbShowRun:'code settings',cbBtnOff:'code settings',
+    cbBtnOut:'code settings',cbDir:'data folder',scripts:'scripts',
+    live:'live links',bib:'references',cite:'citation style',
+    vals:'named values',lbfn:'footnotes',lbver:'versions of a page',
+    lbfont:'typefaces',lbhy:'hyphenation',lblang:'hyphenation',
+    lbtrack:'change tracking',lbok:'what Proofread ignores',lbwc:'word count',
+    sbl:'look of the board',sbv:'starting point',labels:'labels',
+    ntypes:'note types',nboard:'board columns',nviews:'saved views',
+    ntbl:'table columns'};
+  /* ...and what a note has, on a notes page */
+  var CH_NOTE={title:'title',th:'title',text:'words',html:'words',
+    items:'words',pics:'pictures',color:'colour',labels:'labels',
+    type:'type',num:'type',props:'fields',fields:'fields',due:'reminder',
+    day:'day',pin:'pin',span:'size',ht:'size',tpl:'template',
+    tday:'template',aliases:'other names'};
+  /* A value as text, keys in one order, without the bookkeeping in it.
+     Nothing in it ({}, [], what holds only those) is the same as none; and
+     an `at` is bookkeeping when it is a time in ms, not when it is a corner
+     or a click. */
   function chSig(v){
     if(v==null||v==='') return '';
-    if(Array.isArray(v)) return '['+v.map(chSig).join()+']';
+    if(Array.isArray(v)) return v.length?'['+v.map(chSig).join()+']':'';
     if(typeof v!=='object') return JSON.stringify(v);
-    return '{'+Object.keys(v).sort().filter(function(k){
-      return !/^(_.*|oid|fold|sig|at)$/.test(k);}).map(function(k){
-        return k+':'+chSig(v[k]);}).join()+'}';
+    var in_=Object.keys(v).sort().filter(function(k){
+      return !/^(_.*|oid|fold|sig)$/.test(k)&&!(k==='at'&&v[k]>1e11);
+    }).map(function(k){
+      var s=chSig(v[k]);return s&&k+':'+s;}).filter(Boolean).join();
+    return in_&&'{'+in_+'}';
   }
   function chOther(a,b,words){
     var out=[];
@@ -263,6 +293,46 @@
         .filter(function(id){return id&&has[id];}).join();
     }
     return ids(a,b)===ids(b,a);
+  }
+  /* What else about a box can be different, beside its fields above and its
+     place: the part of it a property is of, by the merge's name for it
+     (mgGroupOf), as said after what the box is. A part with no word here is
+     "changed" and no more. */
+  var CH_PART={result:'result','in':'animation',out:'animation',
+    motion:'animation',focus:'animation',path:'animation',step:'animation',
+    page:'animation',place:'moved',size:'resized',turn:'flipped',
+    font:'typeface',textSize:'text size',textColor:'colour',
+    textOpacity:'text opacity',textFx:'text effects',textAlign:'alignment',
+    textSpace:'spacing and lists',align:'alignment',
+    inset:'space round the words',cols:'columns',nowrap:'line wrapping',
+    fit:'AutoFit',type:'type',shape:'shape',boxFill:'fill',
+    bgOpacity:'background opacity',border:'border',shadow:'shadow',
+    opacity:'opacity',style:'named style',picture:'corrections',crop:'crop',
+    table:'look',colours:'colours',pen:'pen',eqn:'equation number',
+    click:'link',lnk:'links',clone:'clones',
+    cap:'caption',note:'linked note',name:'name',alt:'alt text',lock:'lock',
+    grp:'group',fold:'folder',wrap:'text wrapping',lbl:'label',
+    slot:'place in the layout',dec:'settings',priv:'settings',
+    lockar:'settings',sync:'settings',book:'settings',made:'settings'};
+  /* ...and what is in it, by what it is */
+  var CH_IN={text:'formatting',table:'cells',chart:'numbers',code:'code',
+    video:'clip',flip:'figures',web:'address'};
+  function chParts(a,b){
+    var hit={},out=[],own={hide:1,x:1,y:1,w:1,h:1},as=chRole(b);
+    CH_FIELDS.forEach(function(p){own[p[0]]=1;});
+    Object.keys(Object.assign({},a,b)).forEach(function(p){
+      var g=own[p]?null:mgGroupOf(p,b.k,p in b?b:a);
+      if(g&&chSig({v:a[p]})!==chSig({v:b[p]})) hit[g[1]]=1;});
+    if(hit.words) out.push(CH_IN[b.k]||'');
+    Object.keys(CH_PART).forEach(function(u){
+      if(hit[u]&&out.indexOf(CH_PART[u])<0) out.push(CH_PART[u]);});
+    return out.map(function(w){return w===as?'':w;});
+  }
+  /* how much of a code box is collapsed: all of it, lines of it, its
+     output */
+  function chShut(a){
+    return a.k!=='code'?0:(cbShut(a)?1e6:0)+(a.folds||[]).length
+      +(a.foldOut?1:0);
   }
   /* a box without its place and size, which have their own words */
   function chRest(a){
@@ -284,9 +354,26 @@
       out.push({field:'moved'});
     if(Math.abs((a.w||0)-(b.w||0))>0.4||Math.abs((a.h||0)-(b.h||0))>0.4)
       out.push({field:'resized'});
-    if(chText(a)!==chText(b)) out.push({field:'words'});
-    /* a border, a link, a crop, an animation */
+    /* (a mark's place is on its object, and its own only by hand) */
+    if(a.mk&&b.mk&&chSig(a.mk.p)!==chSig(b.mk.p)) out.push({field:'moved'});
+    if(!a.hide!==!b.hide) out.push({field:b.hide?'hidden':'shown'});
+    if(chShut(a)!==chShut(b))
+      out.push({field:chShut(b)>chShut(a)?'collapsed':'expanded'});
+    if(b.k==='code'&&layFolder(a)!==layFolder(b)) out.push({field:'folder'});
+    /* its words, which are kept with how they look; and a border, a link, a
+       crop, an animation, what is in a table or a chart */
+    var re=b.k!=='code'&&chText(a)!==chText(b);
+    if(re) out.push({field:'words'});
+    chParts(a,b).forEach(function(w){
+      if(!w||(re&&w===CH_IN.text)||out.some(function(o){
+        return o.field===w;})) return;
+      out.push({field:w});});
     if(!out.length&&chRest(a)!==chRest(b)) out.push({field:''});
+    /* a hair's nudge, when it is all there is */
+    if(!out.length) [['x','moved'],['y','moved'],['w','resized'],
+      ['h','resized']].some(function(p){
+      if(Math.abs((a[p[0]]||0)-(b[p[0]]||0))<0.01) return false;
+      out.push({field:p[1]});return true;});
     return out;
   }
   /* Pair the boxes of two versions of one slide: object ids first,
@@ -328,6 +415,22 @@
       if(a&&!usedA[i]) pairs.push({a:a,b:null});});
     return pairs;
   }
+  /* The boxes of a slide in two versions, in pairs, and each as the merge
+     reads it ({ta, tb}, mgTied): a click by its place among the clicks both
+     versions have, a line's end by the box it is tied to. So a click put in
+     before others, or a box taken out from under others, is no change to
+     them. */
+  function chTied(then,now,r){
+    var A=(r.a&&r.a.annots)||[],B=(r.b&&r.b.annots)||[],P=chPair(A,B),
+      rows=P.map(function(p){
+        return {b:null,m:p.a,t:p.b,bi:-1,mi:A.indexOf(p.a),
+          ti:B.indexOf(p.b)};}),
+      n=mgNames(rows,{ms:r.a,ts:r.b,mine:then,theirs:now});
+    P.forEach(function(p,i){
+      if(!p.a||!p.b) return;
+      p.ta=mgTied(p.a,n.m,rows[i].mi);p.tb=mgTied(p.b,n.t,rows[i].ti);});
+    return P;
+  }
   /* the paper: the file's, and a slide's or a section's own */
   function chPaper(a,b,no,name,lb){
     var out=[],nm=function(v){return v?pageById(v).label:'the file\u2019s';};
@@ -341,8 +444,36 @@
     if(!a.fp!==!b.fp) put('header and footer');
     return out;
   }
+  /* a notes page, note by note: which came, went, and what about the
+     others is different. One in the bin is gone. */
+  function chNotes(then,now){
+    var A=then.cards||[],B=now.cards||[],byA={},byB={},out=[];
+    function here(n){return !!n&&!n.bin;}
+    A.forEach(function(n){byA[n.id]=n;});
+    B.forEach(function(n){byB[n.id]=n;});
+    function put(n,verb,field){
+      out.push({no:0,id:n.id,name:jnName(n),role:'note',verb:verb,
+        field:field});}
+    B.forEach(function(b){
+      var a=byA[b.id];
+      if(!here(b)) return;
+      if(!here(a)){put(b,'added');return;}
+      chOther(a,b,CH_NOTE).forEach(function(w){put(b,'changed',w);});
+      if(!a.arch!==!b.arch) put(b,b.arch?'archived':'unarchived');
+    });
+    A.forEach(function(a){
+      if(here(a)&&!here(byB[a.id])) put(a,'removed');});
+    /* the order of those in both */
+    function ids(x,has){
+      return x.filter(function(n){return has[n.id];})
+        .map(function(n){return n.id;}).join();}
+    if(ids(A,byB)!==ids(B,byA))
+      out.push({no:0,name:'',role:'order of the notes',verb:'changed'});
+    return out;
+  }
   function deckChanges(then,now){
     var d=deckDiff(then,now),lb=presKind(now)==='logbook',
+      it=lb?'page':presKind(now)==='starboard'?'board':'slide',
       out=chPaper({pg:then.page||'16x9',m:then.lbm},
         {pg:now.page||'16x9',m:now.lbm},0,'',lb);
     if(lb){
@@ -361,51 +492,65 @@
       var no=r.b?slideNoOf(now,r.bi):slideNoOf(then,r.ai);
       var nm=lb?'':r.b?slideTitle(r.b):(r.a?slideTitle(r.a):'');
       if(r.st==='added'){
-        out.push({no:no,name:nm,role:'slide',verb:'added'});return;}
+        out.push({no:no,name:nm,role:it,verb:'added'});return;}
       if(r.st==='removed'){
-        out.push({no:no,name:nm,role:'slide',verb:'removed'});return;}
+        out.push({no:no,name:nm,role:it,verb:'removed'});return;}
       if(r.st==='moved')
-        out.push({no:no,name:nm,role:'slide',verb:'moved'});
+        out.push({no:no,name:nm,role:it,verb:'moved'});
       if(r.st!=='changed'&&r.st!=='moved') return;
+      var said=out.length;
       if(!lb&&r.a&&r.b) out=out.concat(chPaper({pg:r.a.page},{pg:r.b.page},
         no,nm));
-      chPair((r.a&&r.a.annots)||[],(r.b&&r.b.annots)||[])
-        .forEach(function(p){
-          if(p.a&&p.b){
-            annotChanges(p.a,p.b).forEach(function(c){
-              if(lb&&p.b.flow&&c.field==='text size'){
-                c.from=pt(p.a,r.a,then);c.to=pt(p.b,r.b,now);
-                if(c.from===c.to) return;
-              }
-              out.push({no:no,name:nm,role:chRole(p.b),verb:'changed',
-                field:c.field,from:c.from,to:c.to});
-            });
-          } else if(p.b){
-            out.push({no:no,name:nm,role:chRole(p.b),verb:'added'});
-          } else {
-            out.push({no:no,name:nm,role:chRole(p.a),verb:'removed'});
-          }
-        });
+      chTied(then,now,r).forEach(function(p){
+        if(p.a&&p.b){
+          annotChanges(p.ta,p.tb).forEach(function(c){
+            if(lb&&p.b.flow&&c.field==='text size'){
+              c.from=pt(p.a,r.a,then);c.to=pt(p.b,r.b,now);
+              if(c.from===c.to) return;
+            }
+            out.push({no:no,name:nm,role:chRole(p.b),verb:'changed',
+              field:c.field,from:c.from,to:c.to});
+          });
+        } else if(p.b){
+          out.push({no:no,name:nm,role:chRole(p.b),verb:'added'});
+        } else {
+          out.push({no:no,name:nm,role:chRole(p.a),verb:'removed'});
+        }
+      });
       if(!r.a||!r.b) return;
       if(!r.a.hide!==!r.b.hide)
-        out.push({no:no,name:nm,role:'slide',
+        out.push({no:no,name:nm,role:it,
           verb:r.b.hide?'hidden':'shown'});
       chOther(r.a,r.b,CH_SLIDE).concat(
         chSameOrder(r.a,r.b)?[]:['layer order']).forEach(function(w){
         out.push({no:no,name:nm,role:w,verb:'changed'});});
+      /* a hair's nudge, or what has no word of its own */
+      if(r.st==='changed'&&out.length===said&&chSlideSig(r.a)!==chSlideSig(r.b))
+        out.push({no:no,name:nm,role:it,verb:'changed'});
     });
+    if(presKind(now)==='notes') out=out.concat(chNotes(then,now));
     chOther(then,now,CH_FILE).forEach(function(w){
       out.push({no:0,name:'',role:w,verb:'changed'});});
     return out;
   }
+  /* a slide as text, without what it is and where it came from */
+  function chSlideSig(s){
+    var o={};
+    Object.keys(s||{}).forEach(function(k){
+      if(!CH_SLIDE_OFF.test(k)) o[k]=s[k];});
+    return chSig(o);
+  }
+  /* what is said as it stands, with no "changed" after it */
+  var CH_DONE=/^(moved|resized|flipped|hidden|shown|collapsed|expanded)$/;
   /* one change, as a sentence. The slide it happened on is the caller's
      to add, because that is the half the two views disagree about. */
   function chSentence(c){
     if(c.verb==='added') return c.role+' added';
     if(c.verb==='removed') return c.role+' removed';
-    if(/^(moved|hidden|shown)$/.test(c.verb)) return c.role+' '+c.verb;
+    if(/^(moved|hidden|shown|archived|unarchived)$/.test(c.verb))
+      return c.role+' '+c.verb;
     if(!c.field) return c.role+' changed';
-    if(c.field==='moved'||c.field==='resized')
+    if(CH_DONE.test(c.field))
       return c.role+' '+c.field;
     if(c.field==='words') return c.role+' reworded';
     if(c.to==null) return c.role+' '+c.field+' changed';
@@ -416,7 +561,8 @@
     var kinds={};
     list.forEach(function(c){
       var k=c.verb==='changed'?(c.field||'changed'):c.verb;
-      if(c.role==='page'&&c.verb==='changed') k='page '+k;
+      if(c.role==='page'&&c.verb==='changed'&&c.field) k='page '+k;
+      if(c.role==='note'&&c.verb==='changed'&&k!=='words') k='changed';
       kinds[k]=(kinds[k]||0)+1;
     });
     /* "1 reworded, 2 added, 1 colour change": a count reads with its verb,
@@ -424,9 +570,10 @@
     return Object.keys(kinds).slice(0,4).map(function(k){
       var n=kinds[k];
       if(k==='words') return n+' reworded';
-      if(/^(added|removed|moved|resized|changed|hidden|shown)$/.test(k))
+      if(CH_DONE.test(k)||/^(added|removed|changed|(un)?archived)$/.test(k))
         return n+' '+k;
-      return n+' '+k+(n===1?' change':' changes');}).join(', ')
+      return n+' '+(/^(text )?\w+[^s]s$/.test(k)?k.slice(0,-1):k)
+        +(n===1?' change':' changes');}).join(', ')
       +(Object.keys(kinds).length>4?', and more':'');
   }
 
@@ -597,21 +744,23 @@
   }
   /* ---- The three views ----
      By slide, by type, and the pictures: three readings of one list, so
-     they share deckChanges rather than each walking the decks again. */
+     they share deckChanges rather than each walking the decks again. A
+     notes page has the first, by note. */
   function chBySlide(body,list,lb){
-    var by={},order=[];
+    var by={},order=[],nts=presKind(pres)==='notes';
     list.forEach(function(c){
-      var k=c.no+'|'+c.name;
+      var k=c.no+'|'+(c.id||'')+'|'+c.name;
       if(!by[k]){by[k]=[];order.push(k);}
       by[k].push(c);
     });
     order.forEach(function(k){
-      var no=k.split('|')[0],nm=k.slice(no.length+1);
+      var no=by[k][0].no,nm=by[k][0].name;
       var row=document.createElement('div');
       row.className='dh-ch';
       var h=document.createElement('span');
       h.className='dh-chslide';
       h.textContent=isStarboard()?'The board'
+        :nts?nm||'The notes page'
         :+no?(lb?'Page ':'Slide ')+no+(nm?(', '+nm):'')
         :nm||(lb?'The logbook':'Every slide');
       row.appendChild(h);
@@ -759,6 +908,7 @@
       /* a logbook is its running text, which is no box of any page: its
          two versions are read as their words too */
       var lbk=presKind(older)==='logbook'||presKind(newer)==='logbook',
+        nts=presKind(newer)==='notes',
         wd=lbk?hwDiff(older,newer):null,wsay=wd?hwSay(wd):'',
         wordsOn=lbk&&histWords;
       /* ---- what this version is, and what it is being read against */
@@ -788,7 +938,8 @@
       restoreAll.addEventListener('click',function(){
         var nNow=(pres.slides||[]).length,nThen=(then.slides||[]).length;
         askYes({title:'Go back to this version?',
-          what:(lbk||isStarboard()?'The '+(lbk?'logbook':'board')
+          what:(lbk||nts||isStarboard()
+            ?'The '+(lbk?'logbook':nts?'notes page':'board')
             +' goes back to how it was at '+histLabel(ent)
             :(nNow===1?'This slide is':'These '+nNow+' slides are')
               +' replaced with '+(nThen===1?'the slide':'the '+nThen)
@@ -841,8 +992,8 @@
       }
       acts.appendChild(histAgainstPicker(ov,ent));
       body.appendChild(acts);
-      /* ---- the three readings */
-      var tabs=document.createElement('div');
+      /* ---- the three readings; a notes page has the one, by note */
+      var view=nts?'slide':histView,tabs=document.createElement('div');
       tabs.className='dh-tabs';
       if(lbk){
         var wb=document.createElement('button');
@@ -889,7 +1040,7 @@
         lab.title='Show the slides that did not change as well';
         tabs.appendChild(lab);
       }
-      body.appendChild(tabs);
+      if(!nts) body.appendChild(tabs);
       var list2=document.createElement('div');
       list2.className='dh-chlist';
       if(wordsOn){
@@ -900,7 +1051,7 @@
            newer of the two) */
         else hwDraw(list2,wd,histAgainst?null:function(key,at){
           histPanelClose();lbGoPara(at,key);});
-      } else if(!list.length&&histView!=='pic'){
+      } else if(!list.length&&view!=='pic'){
         /* an empty answer must say which two versions were compared:
            "nothing is different between these two" on a screen whose two
            ends cannot be seen makes the panel feel broken */
@@ -911,8 +1062,8 @@
             ?'These two versions are the same.'
             :'No changes since. Pick an older version.')
           +'</div>';
-      } else if(histView==='slide') chBySlide(list2,list,lbk);
-      else if(histView==='type') chByType(list2,list,lbk);
+      } else if(view==='slide') chBySlide(list2,list,lbk);
+      else if(view==='type') chByType(list2,list,lbk);
       else chSlideRows(list2,d,older,newer);
       body.appendChild(list2);
     });
@@ -1002,16 +1153,27 @@
     wrap.appendChild(sel);
     return wrap;
   }
-  /* One slide back. In place when the deck still has it, otherwise at the
-     index it used to hold. */
+  /* One slide back, from the version `then`. In place when the deck still
+     has it, otherwise at the index it used to hold; under the heading that
+     is there now. What it uses that has been deleted since comes back with
+     it (mgCarry). */
   function histRestoreSlide(r,then){
     var copy=JSON.parse(JSON.stringify(r.a));
     var at;
-    if(r.bi>=0){pres.slides[r.bi]=copy;at=r.bi;}
-    else {
+    if(r.bi>=0){
+      at=r.bi;
+      if(pres.slides[at].sec) copy.sec=pres.slides[at].sec;
+      else delete copy.sec;
+      pres.slides[at]=copy;
+    } else {
       at=Math.min(Math.max(r.ai,0),(pres.slides||[]).length);
+      if(typeof partSafeAt==='function') at=partSafeAt(at);
+      slideUnder(copy,at);
       pres.slides.splice(at,0,copy);
     }
+    mgCarry({base:then,theirs:then},pres,copy);
+    syncCustomTypes();
+    normSections();
     cur=at;selAnnot=null;selSet=[];
     /* what comes back to a board is where it was, not a new thing on it */
     if(isStarboard()) sbKnowAll();
@@ -1034,7 +1196,11 @@
     histBrChip();
     var pageWas=pres.page||null,zoomWas=lbZoomHeld();
     var copy=JSON.parse(JSON.stringify(then));
-    copy.name=pres.name;      /* the NAME is where you are, not where it was */
+    /* its name, and where it is filed, are where you are, not where it
+       was: going back does not move the file */
+    copy.name=pres.name;
+    ['folder','group'].forEach(function(k){
+      if(pres[k]) copy[k]=pres[k]; else delete copy[k];});
     pres=copy;              /* replace/delete every normPres key together */
     /* only another size of page is fitted again */
     if((pres.page||null)!==pageWas) lbZoomPut(zoomWas);
@@ -1045,6 +1211,10 @@
        entry markDirty pushes here is the deck you had. The mark lets that
        undo move the head pointer back with it (10-decks.js). */
     syncCustomTypes();
+    /* the linked presentations as they are now, as when a file is opened:
+       going back changes this file and none of theirs, so one whose slides
+       are edited here is taken as it is */
+    if(pres.sections&&partsRefresh(partEditable).length) cur=0;
     var stepWas=histSnap;   /* the undo stack holds at most 50 steps */
     markDirty();
     if(histSnap!==stepWas)
@@ -1100,6 +1270,7 @@
     histAgainst='';
     var ov=document.createElement('div');
     ov.className='deck-history';ov.id='deck-history';
+    ov.setAttribute('role','dialog');ov.setAttribute('aria-label','History');
     ov.innerHTML='<div class="dh-head">'
       +'<span class="dh-t">History of \u201c'+esc(pres.name||'Untitled')
       +'\u201d</span>'

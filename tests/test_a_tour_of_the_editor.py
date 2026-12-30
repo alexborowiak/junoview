@@ -129,12 +129,17 @@ def test_the_help_says_so():
 
 def test_the_tours_keys_stop_before_the_deck_hears_them():
     app = assets.load("js/app.js")
+    # (Help, over a tour, has the keys to itself)
     keys = app.split("    window.addEventListener('keydown',function(e){\n"
-                     "      var t=$('#tour'); if(!t||t.hidden) return;", 1)
+                     "      var t=$('#tour'); "
+                     "if(!t||t.hidden||winTop()!==t) return;", 1)
     assert len(keys) == 2, "the tour's keys are on window"
     body = keys[1].split("},true);", 1)[0]
     # Escape skips the tour and stops: the deck's Escape ladder would
     # otherwise leave the editor
     assert "if(e.key==='Escape'){e.preventDefault();e.stopPropagation();" \
         "tourEnd();}" in body
-    assert body.count("e.stopPropagation();") == 3
+    # so do Enter and the arrows, and Enter on Skip or Back presses it
+    assert body.count("e.stopPropagation();") == 4
+    # the page behind hears no other key; Tab goes round the tour's buttons
+    assert "else if(e.key!=='Tab') winHolds(e);" in body

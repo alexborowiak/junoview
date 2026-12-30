@@ -179,7 +179,9 @@ outline</span>
 <span><kbd>Ctrl</kbd>+<kbd>O</kbd></span><span>Open a notebook</span>
 <span><kbd>Ctrl</kbd>+<kbd>F</kbd></span><span>Find in this notebook,
 including inside cells the filters have folded</span>
-<span><kbd>?</kbd></span><span>This help</span>
+<span><kbd>Ctrl</kbd>+<kbd>K</kbd></span><span>Find a file by its name
+and open it</span>
+<span><kbd>F1</kbd> or <kbd>?</kbd></span><span>This help</span>
 </div>
 <p>In the presentation / poster editor:</p>
 <div class="help-keys">
@@ -252,6 +254,8 @@ the front / the back)</span>
 <span>New comment on the selected object, or on the slide</span>
 <span><kbd>Ctrl</kbd>+<kbd>S</kbd></span>
 <span>Save, even with the caret in a box</span>
+<span><kbd>F1</kbd></span>
+<span>This help. While presenting, the keys of the show</span>
 <span><kbd>Esc</kbd></span>
 <span>Drop the tool, then the selection</span>
 </div>
@@ -813,10 +817,12 @@ exported web page takes the same swipes, and a touch brings up
 <b>Back</b> and <b>End show</b>.</li>
 <li><b>Slide sorter.</b> <i>View &rsaquo; Slide sorter</i> shows every slide as
 a tile. Click to pick one, <kbd>Ctrl</kbd>+click to add or take out,
-<kbd>Shift</kbd>+click for a run, <kbd>Ctrl</kbd>+<kbd>A</kbd> for all;
-drag the picked slides to a new place (they join the section they land
-in); <b>Duplicate</b> (<kbd>Ctrl</kbd>+<kbd>D</kbd>), <b>New section</b>
-and <b>Delete</b> act on them, each one step for <kbd>Ctrl</kbd>+<kbd>Z</kbd>;
+<kbd>Shift</kbd>+click for a run, <kbd>Ctrl</kbd>+<kbd>A</kbd> for all.
+The arrow keys go from slide to slide, and <b>Find a slide</b> shows only the
+slides with those words. Drag the picked slides to a new place (they join the
+section they land in); <b>Duplicate</b> (<kbd>Ctrl</kbd>+<kbd>D</kbd>),
+<b>New section</b> and <b>Delete</b> act on them, each one step for
+<kbd>Ctrl</kbd>+<kbd>Z</kbd>;
 a double-click or <kbd>Enter</kbd> opens a slide. While presenting it is
 the overview map: a click goes to the slide.</li>
 <li><b>A chart&rsquo;s numbers.</b> <i>Edit numbers</i> (in Chart
@@ -1124,7 +1130,9 @@ Quarto read them. The list beside a logbook&rsquo;s Markdown is what
 History</i> lists a snapshot from every time you opened or saved
 this presentation, and shows the one you pick beside the presentation as it is now,
 slide by slide, marked <i>changed</i>, <i>new</i>, <i>gone</i> or
-<i>moved</i>. The small diagrams keep a long history quick; use <b>Show
+<i>moved</i>. It says what about an object changed, such as its border or its
+animation, and which setting did. A Notes page is read note by note. The small
+diagrams keep a long history quick; use <b>Show
 full slides</b> on any row to see both slides in full, read only. Slides are
 paired by their own identity rather than by
 position, so inserting one does not report everything below it as
@@ -1593,7 +1601,9 @@ lists its files in their folders; <b>double-click</b> a file to open it as a
 tab. A project opens on <b>File control</b>, which lists all of it: point at a
 file to see what is in it, and <b>double-click</b> it to open it. <b>Pin
 below</b>, on the preview, keeps it at the foot of the page, for the file
-you pick. <b>Present</b> on File control (<b>F5</b>) shows the project
+you pick. <b>Large icons</b> show one folder at a time: the arrow keys go from
+file to file, <b>Enter</b> opens one and <b>Backspace</b> goes back up.
+<b>Present</b> on File control (<b>F5</b>) shows the project
 full screen, with no ribbon: a file you open is a tab under the page, a
 presentation or a starboard is played, <b>Esc</b> goes back to File control,
 and <b>End show</b> or <b>Esc</b> on File control ends it.
@@ -1603,7 +1613,9 @@ The tabs along the top are that project&rsquo;s open files, beside the tabs of
 any other project or file you have open; click one to switch to it.
 <b>New</b>, <b>Folder</b> and <b>Add files</b> make files and
 folders in the selected folder; drag a file onto a folder to move it, or
-right-click it to open, rename, move or delete it. <b>Open</b>
+right-click it to open, rename, move or delete it. On File control
+<b>Ctrl+Z</b> takes back what you did there last (a new file, a new name, a
+move, a delete) and <b>Ctrl+Y</b> does it again. <b>Open</b>
 adds a presentation you already have: <b>Copy into project</b> (the
 original is left as it is) or <b>Move into project</b> (the original goes,
 and only the project&rsquo;s copy is left). <b>Insert &rsaquo;
@@ -1841,8 +1853,9 @@ slide on screen. <i>File &rsaquo; Contents</i>, there once a presentation has
 two sections, lists them with their slides and size. Drag a row by its handle
 to move the section, or open a row to drag its slides into another.
 <b>Link a presentation in</b>, on that page, shows another presentation&rsquo;s
-slides here, <i>read only</i>, and changes when that presentation does. Click a
-linked slide for the two ways to change it: <b>Enable edits here</b> (what you
+slides here, <i>read only</i>, and changes when that presentation does. A slide
+you hide here, or its notes, stay as you set them. Click a linked slide for
+the two ways to change it: <b>Enable edits here</b> (what you
 change here changes the original too) or <b>Make a copy here</b> (the
 slides become this one&rsquo;s own). Save&rsquo;s &#9662; can then save
 <b>Just this presentation</b> or the linked ones with it. Presenting, PDF,
@@ -1956,8 +1969,10 @@ another computer. In a project a kit can be a file of the project, which its
 new presentations start with.</li>
 <li><b>Templates of your own.</b> <i>File &rsaquo; Save as template</i> keeps
 the presentation, poster or board on screen, with the slides you pick as
-examples, in this browser or in the project. It is offered where a new one is
-made, as a picture of its first slide, with Rename and Remove under it.</li>
+examples, in this browser or in the project. The notes about the whole talk,
+the scratchpad and the lecture ink stay out of it. It is offered where a new
+one is made, as a picture of its first slide, with Rename and Remove under
+it.</li>
 <li><b>Maths in a text box.</b> Type LaTeX between dollars anywhere in
 your words (<code>$z = x - \bar{x}$</code> inside a sentence, or
 <code>$$&hellip;$$</code> on its own for a display equation) and it

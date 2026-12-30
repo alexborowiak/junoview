@@ -297,7 +297,7 @@
       var v=parseFloat(i.value);
       fn(isFinite(v)&&v>0?Math.max(lo,Math.min(hi,v)):'');});
     i.addEventListener('keydown',function(e){
-      if(e.key!=='Escape') e.stopPropagation();
+      if(e.key!=='Escape') keysHeld(e);
       if(e.key==='Enter'){e.preventDefault();i.blur();}});
   }
   /* beside what is selected and not over it where there is room for that,

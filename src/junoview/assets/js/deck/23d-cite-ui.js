@@ -449,7 +449,7 @@
       if(!(e.target.closest&&e.target.closest('input'))) e.preventDefault();});
     p.addEventListener('keydown',function(e){
       if(e.key==='Escape'){e.preventDefault();e.stopPropagation();overlayHide(p);return;}
-      e.stopPropagation();
+      keysHeld(e);
       if(e.key==='Enter'){
         var on=p.querySelector('.cp-row.on')||p.querySelector('.cp-row');
         if(on){e.preventDefault();on.click();}

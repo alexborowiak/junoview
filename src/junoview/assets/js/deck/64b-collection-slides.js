@@ -135,20 +135,39 @@
     return cpsHash(JSON.stringify(cpsWanted(model,'slides').map(function(it){
       return [it.id,it.k,it.ref||'',it.title||'',it.md||''];})));
   }
+  /* The item an object shows: `ci`. On a clone `ci` is its number in its
+     set (40 cmpMark), and the item is `cit`. */
+  function cpsItemOf(a){
+    return !a?'':a.cit||(typeof a.ci==='string'?a.ci:'');}
+  function cpsTie(a,id){if(a.cmp) a.cit=id; else a.ci=id;}
+  /* ---- Slides that are another file's, or were ----
+     What a slide shows of a collection is named by the item's id, and a
+     title slide's heading is the collection's name. Both mean something
+     only in a file made from that collection: a slide that comes into any
+     other is tied to none. A linked presentation's slides are tied by
+     their own file, which keeps them up; nothing here writes to them. */
+  function cpsColOf(d,s){
+    var l=s&&s.lk&&((d.sections||{})[s.lk]||{}).link,f=l?partSource(l.deck):d;
+    return (f&&f.col&&f.col.name)||'';
+  }
+  function cpsCome(s,col,d){
+    if(!(col&&d.col&&d.col.name===col)) cpsUnlinkSlide(s);
+  }
   /* the item a slide shows: the one it names (s.ci), else the first its
      boxes name -- a slide whose boxes you deleted is still that item's
      slide, so Update does not make it a second one */
   function cpsSlideItem(s){
-    if(s&&typeof s.ci==='string'&&s.ci) return s.ci;
-    var an=(s&&s.annots)||[];
-    for(var i=0;i<an.length;i++) if(an[i]&&an[i].ci) return an[i].ci;
+    if(!s||s.lk) return '';
+    if(typeof s.ci==='string'&&s.ci) return s.ci;
+    var an=s.annots||[];
+    for(var i=0;i<an.length;i++) if(cpsItemOf(an[i])) return cpsItemOf(an[i]);
     return '';
   }
   /* does this slide show the item -- by its own link or by a box's */
   function cpsShows(s,id){
     if(!s) return false;
     if(s.ci===id) return true;
-    return (s.annots||[]).some(function(a){return a&&a.ci===id;});
+    return (s.annots||[]).some(function(a){return cpsItemOf(a)===id;});
   }
   /* ---- What a box was given, so Update can tell edits from its own ----
      Three facts are stored on the slides:
@@ -176,7 +195,7 @@
   function cpsPartsOf(s,id){
     var has={};
     ((s&&s.annots)||[]).forEach(function(a){
-      if(a&&a.ci===id&&CPS_PART[a.cr]) has[CPS_PART[a.cr]]=1;});
+      if(cpsItemOf(a)===id&&CPS_PART[a.cr]) has[CPS_PART[a.cr]]=1;});
     return (has.t?'t':'')+(has.b?'b':'')+(has.n?'n':'');
   }
   /* the parts an item has now: a title (a note's heading), a note's words */
@@ -455,8 +474,8 @@
   function cpsHostObj(s,id){
     var an=(s&&s.annots)||[],hit=null;
     an.forEach(function(a){
-      if(!hit&&a&&a.ci===id&&/^(cell|text|note|tbox|shape|pic)$/.test(a.cr||''))
-        hit=a;});
+      if(!hit&&cpsItemOf(a)===id
+        &&/^(cell|text|note|tbox|shape|pic)$/.test(a.cr||'')) hit=a;});
     return hit;
   }
   /* rider `r` of box `h` as an object of slide `s`, where it lies on it:
@@ -1632,8 +1651,13 @@
     var rank={};
     wanted.forEach(function(it,i){rank[it.id]=i;});
     var shown={},gone=[],deadBoxes=[],writes=[],clash=[],notes=[],
-      shapes=[],ownOf={};
+      shapes=[],ownOf={},known=null;
+    if(Array.isArray(col.known)){
+      known={};col.known.forEach(function(id){known[id]=1;});}
     function live(id){return !!(id&&byId[id]&&rank[id]!=null);}
+    /* one this file never had from its collection came with a slide of
+       another file's: it is yours, not one that has gone */
+    function ours(id){return live(id)||!known||known[id]===1;}
     /* the collection's words for a box: written where the box still holds
        what it was given; where you changed them as well, asked (a clash) */
     function offer(si,ai,a,w,md){
@@ -1643,8 +1667,12 @@
       (cpsEdited(a)?clash:writes).push(x);
     }
     (deck.slides||[]).forEach(function(s,si){
+      if(s.lk){
+        wanted.forEach(function(it){if(cpsShows(s,it.id)) shown[it.id]=1;});
+        return;
+      }
       var any=false,alive=false;
-      if(typeof s.ci==='string'&&s.ci){
+      if(typeof s.ci==='string'&&s.ci&&ours(s.ci)){
         any=true;
         if(live(s.ci)){alive=true;shown[s.ci]=1;}
       }
@@ -1652,18 +1680,22 @@
       var own=cpsSlideItem(s);
       if(live(own)&&ownOf[own]==null) ownOf[own]=si;
       (s.annots||[]).forEach(function(a,ai){
-        if(a&&a.cr==='name'&&!a.ci){
+        var id=cpsItemOf(a);
+        if(a&&a.cr==='name'&&!id){
           /* the title slide's heading is the collection's name */
           offer(si,ai,a,model.name,false);
           return;
         }
-        if(!a||!a.ci) return;
+        if(!id||!ours(id)) return;
         any=true;
-        var it=byId[a.ci];
-        if(!live(a.ci)){deadBoxes.push({si:si,ai:ai});return;}
+        var it=byId[id];
+        if(!live(id)){deadBoxes.push({si:si,ai:ai});return;}
         alive=true;shown[it.id]=1;
         if(a.cr==='cell'){
-          if(it.ref&&a.ref!==it.ref) writes.push({si:si,ai:ai,ref:it.ref});
+          /* (a live link of the collection's cell stays one) */
+          if(it.ref&&a.ref!==it.ref&&!(deck.live&&deck.live[a.ref]
+             &&refCell(a.ref)===refCell(it.ref)))
+            writes.push({si:si,ai:ai,ref:it.ref});
           return;
         }
         if(a.cr==='shape'||a.cr==='pic') return;
@@ -1691,7 +1723,8 @@
       var want=cpsPartsWant(it),add=[],drop=[];
       function dropBoxes(cr){
         (s.annots||[]).forEach(function(a,ai){
-          if(a&&a.ci===id&&a.cr===cr) drop.push({ai:ai,mine:cpsEdited(a)});});
+          if(cpsItemOf(a)===id&&a.cr===cr)
+            drop.push({ai:ai,mine:cpsEdited(a)});});
       }
       if(had.indexOf('n')>=0){
         /* the whole note in one box takes its heading and words as they
@@ -1733,9 +1766,6 @@
     /* the boxes with no slide: NEW ones the deck has never seen, and
        ones it knows -- left out when it was made, declined at an update,
        or whose slide you deleted -- which are offered, never assumed */
-    var known=null;
-    if(Array.isArray(col.known)){
-      known={};col.known.forEach(function(id){known[id]=1;});}
     var fresh=[],unshown=[],ridden=[],R=colRideMap(model);
     wanted.forEach(function(it){
       if(shown[it.id]) return;
@@ -1774,11 +1804,12 @@
   /* where a slide sits in the collection's order: its own item's place,
      else its earliest live box's */
   function cpsRankOf(s,rank){
-    if(s&&typeof s.ci==='string'&&rank[s.ci]!=null) return rank[s.ci];
+    if(!s||s.lk) return -1;
+    if(typeof s.ci==='string'&&rank[s.ci]!=null) return rank[s.ci];
     var best=-1;
-    ((s&&s.annots)||[]).forEach(function(a){
-      if(!a||!a.ci||rank[a.ci]==null) return;
-      if(best<0||rank[a.ci]<best) best=rank[a.ci];
+    (s.annots||[]).forEach(function(a){
+      var r=rank[cpsItemOf(a)];
+      if(r!=null&&(best<0||r<best)) best=r;
     });
     return best;
   }
@@ -1818,7 +1849,8 @@
   }
   function cpsUnlinkBox(a){
     if(!a) return;
-    delete a.ci;delete a.cr;delete a.cs;delete a.cg;
+    if(typeof a.ci==='string') delete a.ci;   /* not a clone's number */
+    delete a.cit;delete a.cr;delete a.cs;delete a.cg;
     if(a.k!=='chart') delete a.ct;
   }
   function cpsUnlinkSlide(s){
@@ -1829,7 +1861,7 @@
   function cpsUnlink(d){
     if(!d) return;
     delete d.col;
-    (d.slides||[]).forEach(cpsUnlinkSlide);
+    (d.slides||[]).forEach(function(s){if(s&&!s.lk) cpsUnlinkSlide(s);});
   }
   /* apply what was chosen: v.add (bool), v.gone ('mark'|'remove'|'keep'),
      v.order (bool), v.mine ('keep'|'take': words changed on both sides).
@@ -1891,7 +1923,7 @@
     deck.slides.forEach(function(s,si){
       if(!goneSet[si]){
         /* a slide whose own item went but whose boxes still show one */
-        if(s.ci&&d.rank[s.ci]==null){
+        if(s.ci&&!s.lk&&d.rank[s.ci]==null){
           var keep=cpsSlideItemOfBoxes(s,d.rank);
           if(keep){s.ci=keep;s.cp=cpsPartsOf(s,keep);}
           else {delete s.ci;delete s.cp;}
@@ -1922,6 +1954,10 @@
       d.wanted.forEach(function(it,k){
         var got=by[it.id]; if(!got) return;
         var at=cpsInsertAt(deck.slides,d.wanted,k,d.rank);
+        /* under the heading of the slide they follow: with none, they would
+           take the slides after them out of it (normSections) */
+        var to=deck.slides[at-1]||deck.slides[at];
+        if(to&&to.sec&&!to.lk) got.forEach(function(s){s.sec=to.sec;});
         Array.prototype.splice.apply(deck.slides,[at,0].concat(got));
         did.added+=got.length;
       });
@@ -1957,11 +1993,12 @@
       if(dd.mine) cpsUnlinkBox(an[dd.ai]); else an.splice(dd.ai,1);});
     retieAfter(s,was,ends);
     var fresh=(it&&(x.add.length||an.some(function(a){
-      return a&&a.ci===x.id&&typeof a.cg==='string';})))
+      return cpsItemOf(a)===x.id&&typeof a.cg==='string';})))
       ?((build([it])||[])[0]||null):null;
     if(fresh){
       var have={};
-      an.forEach(function(a){if(a&&a.ci===x.id&&a.cr&&!have[a.cr]) have[a.cr]=a;});
+      an.forEach(function(a){
+        if(cpsItemOf(a)===x.id&&a.cr&&!have[a.cr]) have[a.cr]=a;});
       (fresh.annots||[]).forEach(function(f){
         if(!f||f.ci!==x.id||!f.cr) return;
         var e=have[f.cr];
@@ -1982,7 +2019,7 @@
   function cpsSlideItemOfBoxes(s,rank){
     var an=(s&&s.annots)||[];
     for(var i=0;i<an.length;i++)
-      if(an[i]&&an[i].ci&&rank[an[i].ci]!=null) return an[i].ci;
+      if(rank[cpsItemOf(an[i])]!=null) return cpsItemOf(an[i]);
     return '';
   }
   function cpsUpdateAsk(){
@@ -2275,7 +2312,8 @@
      (its first box) and {si, id, notes:1} for its speaker notes. `seen`:
      the pictures drawn as they are shown (cpsPicsShown). */
   function cpsFromDeck(deck,meta,seen){
-    var items=[],links=[],now=Date.now();
+    var items=[],links=[],now=Date.now(),
+      kept=liveNames(deck,deck.slides)||{};
     (deck.slides||[]).forEach(function(s,si){
       var boxes=cpsReading(s),first=null;
       if(!boxes.length) return;
@@ -2310,7 +2348,7 @@
           } else if(a.alt) it.title=String(a.alt).slice(0,200);
           links.push({si:si,ai:x.ai,id:it.id,cr:'pic'});
         } else if(a.k==='cell'){
-          var ref=normRef(a.ref)||a.ref;
+          var ref=kept[a.ref]||normRef(a.ref)||a.ref;
           var e=embFor(ref)||{},ri=resolveRef(ref)||{};
           it={id:colId(),k:'cell',ref:ref,src:splitRef(ref)[0]||'',
             title:String(e.title||ri.title||''),meta:meta(ref),at:now};
@@ -2439,11 +2477,11 @@
     cpsUnlink(deck);
     var byId=cpsById(model);
     links.forEach(function(l){
-      var s=deck.slides[l.si],it=byId[l.id]; if(!s||!it) return;
+      var s=deck.slides[l.si],it=byId[l.id]; if(!s||!it||s.lk) return;
       if(l.slide){s.ci=l.id;return;}
       if(l.notes){s.cs=cpsHash(cpsUnderNotes(it));return;}
       var a=s.annots[l.ai]; if(!a) return;
-      a.ci=l.id;a.cr=l.cr;
+      cpsTie(a,l.id);a.cr=l.cr;
       var w=cpsWant(it,l.cr);
       /* what it shows now is what it was given (ct); where it sits is
          yours, laid out by you, so it has no made place (cg) to go back
@@ -2451,7 +2489,7 @@
       if(w!=null){a.cs=cpsHash(w);cpsCtSet(a);}
     });
     (deck.slides||[]).forEach(function(s){
-      if(s.ci) s.cp=cpsPartsOf(s,s.ci);});
+      if(s.ci&&!s.lk) s.cp=cpsPartsOf(s,s.ci);});
     deck.col={name:model.name,under:'notes',sig:cpsColSig(model),
       known:cpsKnownIds(model,'notes')};
     return deck;

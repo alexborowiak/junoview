@@ -101,7 +101,7 @@
     if(a.i||(st&&st.i)) el.style.fontStyle='italic';
     if(a.align) el.style.textAlign=a.align;
     el.addEventListener('keydown',function(e){
-      if(e.key!=='Escape') e.stopPropagation();});
+      if(e.key!=='Escape') keysHeld(e,true);});
     return el;
   }
   function atxTable(ov){

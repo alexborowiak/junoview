@@ -99,6 +99,159 @@ def effects_js() -> str:
                          lift_fn(pick, "animStays")]) + "\n")
 
 
+def refs_js() -> str:
+    """The names of a notebook's cells (its versions, the live links) and
+    the refs a presentation shows, for a harness that lifts a function which
+    reads refs or hands slides to another file. It only declares."""
+    from junoview import assets
+    src = assets.deck_js()
+    return "\n".join(lift_fn(src, f) for f in (
+        "nsKey", "splitRef", "refCell", "refVer", "refsAs", "liveNames",
+        "liveLeft", "embRefsOf", "colRefsOf", "isColPres", "lecSlides",
+        "flipFrames", "withDeck")) + "\n"
+
+
+def along_js() -> str:
+    """What goes along with a slide into another file (55b), whole, with the
+    names of values and scripts it leans on and the way it leaves its set of
+    clones and its collection, for a harness that lifts a function which puts
+    a slide into a file. It only declares."""
+    from junoview import assets
+    vals = assets.load("js/deck/41c-values.js")
+    cols = assets.load("js/deck/64b-collection-slides.js")
+    return (assets.load("js/deck/55b-what-goes-along.js") + "\n".join(
+        [lift_var(vals, "VAL_OPEN"), lift_var(vals, "VAL_MOST"),
+         lift_fn(vals, "valTok"),
+         lift_fn(assets.load("js/deck/53e-scripts.js"), "scrUnique"),
+         lift_fn(assets.load("js/deck/40-captions-and-components.js"),
+                 "cmpUnmark"),
+         *(lift_fn(cols, f) for f in (
+             "cpsItemOf", "cpsColOf", "cpsCome", "cpsUnlinkSlide",
+             "cpsUnlinkBox"))])
+        + "\n")
+
+
+def parts_js() -> str:
+    """What changed in a linked presentation, here and in its own file, and
+    the two put together (57a), whole, with the following and the taking in
+    that ask it, for a harness that lifts a function which looks at a part.
+    It only declares; the marks are of the slides as they stand unless the
+    harness has a normPres."""
+    from junoview import assets
+    src = assets.deck_js()
+    return (assets.load("js/deck/57a-part-changes.js") + "\n".join(
+        [lift_var(src, "partWrote")]
+        + [lift_fn(src, f) for f in ("mgLcs", "partSlides", "partFollow",
+                                     "partSent", "partTakeIn")]) + "\n")
+
+
+def history_js() -> str:
+    """What two versions of a file have different and how it is said (46),
+    with the merge's reading of a box (46c), for a harness that compares two.
+    It only declares. How the slides are paired (deckDiff) and what the
+    file's own things are called is the test's; nothing is on a click unless
+    it has a timelineOf of its own."""
+    from junoview import assets
+    src = assets.deck_js()
+    return "\n".join(
+        [lift_var(src, v) for v in (
+            "CH_SLIDE", "CH_SLIDE_OFF", "CH_FILE", "CH_FIELDS", "CH_NOTE",
+            "CH_PART", "CH_IN", "CH_DONE", "CMP_FINE_FIELDS", "MG_PLACE",
+            "MG_ANIM",
+            "MG_LINK", "MG_SET", "MG_WORDS", "MG_LOOKS", "MG_OWN", "MARKS")]
+        + [lift_fn(src, f) for f in (
+            "chSig", "chOther", "chSameOrder", "chParts", "chShut", "cbShut",
+            "layFolder", "chRest",
+            "annotChanges", "chPair", "chTied", "chPaper", "chNotes",
+            "deckChanges", "chSlideSig", "chSentence", "chSummary",
+            "cmpFineGroupOf", "mgGroupOf", "mgHas", "mgNames", "mgTied",
+            "mgBare", "histBare", "mkDef", "mkOf", "mkBare", "focusBare",
+            "deep")]
+        + ["var pres=null;", "function timelineOf(){return [];}",
+           "function stepOrders(){return [];}"]) + "\n"
+
+
+#: the store of figures' kept copies: what it keeps, and its functions
+_STORE_VARS = ("EMBED", "embItems", "embSums", "frameNodeCache",
+               "cardElMemo", "viewGens", "embWeak", "embHeld", "embLooked",
+               "EMBPREV")
+_STORE_FNS = (
+    "deckViewChanged", "dropFrameCache", "embKey", "embKeyRaw", "embKeyNow",
+    "embLiveKey", "embFor", "embItem", "embIs", "embSum", "embSame",
+    "embNameFor", "embKept", "embCode", "embStore", "embWas", "embPut", "embSet",
+    "embPutBack", "embRestore", "embPlain", "nbItem", "resolveRef",
+    "normRef", "embAt", "refNamed", "refsLike", "refsNow", "refIsLive",
+    "setRefLive", "refUnlink", "refKeep", "embTaken", "embTakeOver",
+    "embMoved", "embAbsorb", "embApply", "embReadBack", "embLacks",
+    "embDiffers", "embNeedsSend", "embNoteHeld", "embWasDone",
+    "sameCardHtml", "mjxNeutral", "keptText")
+
+
+def store_js(skip: tuple[str, ...] = ()) -> str:
+    """The store of figures' kept copies (EMBED, 10-decks.js), whole, as the
+    page has it once everything kept is in. Around it are stubs: `notebook`
+    opens one, whose cards are {title, kind, html, code}; `saves` counts the
+    writes to this browser it asked for, `told` has the refs whose new copy
+    went to the other windows. `skip`: what the test has of its own."""
+    from junoview import assets
+    src = assets.deck_js()
+    pptx = assets.load("js/pptx.js")
+    table = pptx[pptx.index("  var CRC_TABLE = "):]
+    table = table[:table.index("})();") + 5]
+    return """
+var APP={order:[],mode:'app',project:null},ITEMS={},SHELLITEMS={},CARDS={};
+var window={},pres={slides:[]},cur=0,nbPres=[],projectPres=[],deckViewGen=0;
+var embLoaded=true,embBootDone=true,embIdbIn=true,embMissed=false;
+var embDirtyAt={},embSentAt={},saves=0,dirty=0,told=[];
+var stage={querySelector:function(){return null;}};
+function embSaveSoon(){saves++;}
+function embEnsure(){return embLoaded;}
+function embSettle(){}
+function markDirty(){dirty++;}
+function renderAnnots(){}
+function mediaStore(){return {};}
+function winCopyOut(key){told.push(key);}
+function deep(o){return JSON.parse(JSON.stringify(o));}
+function notebook(stem,cards){
+  if(APP.order.indexOf(stem)<0) APP.order.push(stem);
+  SHELLITEMS[stem]=[];
+  Object.keys(cards).forEach(function(a){
+    var k=stem+'::'+a,c=cards[a];
+    CARDS[k]=c;SHELLITEMS[stem].push(k);
+    ITEMS[k]={title:c.title||'',kind:c.kind||'figure',hasCode:!!c.code,
+      nb:stem,anchor:a,ns:k};});
+  dropFrameCache(stem);
+}
+function cloneBody(ref,fromLive){
+  var e=fromLive||refIsLive(ref)?null:embFor(ref),
+    c=CARDS[refCell(normRef(ref)||ref)]||embFor(ref);
+  var h=(e||c||{}).html;
+  return h?{outerHTML:h}:null;}
+function frameCode(ref){
+  var e=refIsLive(ref)?null:embFor(ref),
+    c=CARDS[refCell(normRef(ref)||ref)];
+  var h=(e&&e.code)||(c&&c.code);
+  return h?{outerHTML:h}:null;}
+""" + "var JunoPptx=(function(){" + table + lift_fn(pptx, "crc32") + """
+  return {_crc32:crc32};})();
+""" + "\n".join(
+        [lift_var(src, v) for v in _STORE_VARS if v not in skip]
+        + [lift_fn(src, f) for f in _STORE_FNS if f not in skip]) \
+        + "\n" + refs_js()
+
+
+def read_js() -> str:
+    """normPres as far as figures go, for a harness with ``store_js``: a
+    presentation read in, its kept copies into the store and its figures by
+    the names they have there."""
+    return """
+function normPres(p,stem,how){
+  var c=deep(p),names=embAbsorb(c,function(r){return r;},stem,how);
+  delete c.emb;
+  return names?refsAs(c,function(r){return names[r];}):c;}
+"""
+
+
 def run_json(code: str) -> object:
     """What a script prints, read as JSON. The test is skipped where there
     is no JS engine."""

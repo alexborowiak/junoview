@@ -6405,6 +6405,8 @@ body.light .jvn-md code,body.light .nse-help code{background:var(--chrome-1);
   border-radius:7px;padding:6px;cursor:pointer;text-align:left;
   font-family:inherit;
   display:flex;flex-direction:column;gap:4px;position:relative;}
+/* one the search does not find */
+.ovw-tile[hidden]{display:none;}
 .ovw-tile:hover{border-color:var(--cyan);background:#ffffff12;}
 .ovw-tile.cur{border-color:var(--cyan);
   box-shadow:0 0 0 1px var(--cyan) inset;}
@@ -10586,8 +10588,10 @@ body.light .strip-nav{border-left-color:var(--line);
   background:var(--surface-hover);}
 /* the window with every tile in it: the strip itself, moved in and
    wrapped, so every tile keeps its wiring; moved back on close */
-/* block, not the menu grid: the strip must have the whole width to wrap in */
-.sh-menu.strip-all{display:block;position:fixed;z-index:60;left:0;top:0;padding:8px;
+/* block, not the menu grid: the strip must have the whole width to wrap in.
+   It ranks with the ribbon, as the menus inside it do, and comes after it:
+   over the row it opens on, and over the bar of a selected text box */
+.sh-menu.strip-all{display:block;position:fixed;z-index:130;left:0;top:0;padding:8px;
   border-radius:10px;background:var(--chrome-1,#111c26);
   border:1px solid #ffffff24;box-shadow:0 12px 32px #0009;
   width:596px;max-width:calc(100vw - 16px);max-height:calc(100vh - 120px);
@@ -11778,6 +11782,10 @@ body.jv-inking .deck-toast{bottom:64px;}
 /* Focus: every word but the ones being written, in a grey that is dim
    on a dark page and on a white one (lbFocusPaint) */
 ::highlight(lb-focus){color:rgba(128,128,128,.5);}
+/* the typing line kept in the middle: room under the last page, so that
+   its last lines can come up there too */
+.deck.editing.lb-tw .deck-stage.sv::after{content:"";flex:none;
+  order:1000000;height:58%;}
 #lb-focus[aria-pressed="true"]{color:var(--chrome-ink);
   background:color-mix(in srgb,var(--cyan) 22%,transparent);
   border-color:color-mix(in srgb,var(--cyan) 60%,transparent);}
@@ -14992,11 +15000,14 @@ button.fdp-crumb:focus-visible{outline:2px solid var(--accent);
 /* A note opened over the page starts under the ribbon (59b jnOpen), whose
    Font, Styles and Paragraph are its words': the ribbon and the rows over
    it rank above the note's shade, so the menus they open are over the
-   shade and can be pressed. Only that note's shade (#jn-modal): a quick
-   note's, and the dialogs that wear the same class (Edit types, a
-   drawing), cover the ribbon, and their own buttons are not under it. */
-.deck.editing:has(>#jn-modal)>.edit-tools{z-index:220;}
-.deck:has(>#jn-modal) :is(.deck-qat,.deck-top,.rbn-tabs){z-index:221;}
+   shade and can be pressed. Only that note's shade (#jn-modal), and only
+   with nothing opened over the note: a quick note's, and the dialogs that
+   wear the same class (Edit types, a drawing), cover the ribbon, and their
+   own buttons are not under it. */
+.deck.editing:has(>#jn-modal):not(:has(>.jn-modal~.jn-modal))
+  >:is(.edit-tools,.strip-all){z-index:220;}
+.deck:has(>#jn-modal):not(:has(>.jn-modal~.jn-modal))
+  :is(.deck-qat,.deck-top,.rbn-tabs){z-index:221;}
 /* 78px rather than 84, so New stays on the row at 1100px with the project
    down the side and Days and Links on it too */
 .deck.kind-notes #edit-tools .fx-tile.big-tile{min-width:78px;}

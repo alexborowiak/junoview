@@ -149,3 +149,36 @@ def test_the_typing_line_is_kept_at_one_height(page):
     assert abs(pg.evaluate(CARET_AT) - 0.42) < 0.03
     _pick(pg, "tw")
     assert pg.evaluate("localStorage.getItem('jv-lbfocus-tw')") == ""
+
+
+def test_it_is_kept_there_to_the_foot_and_over_the_page(page):
+    """There is room under the last page for its last lines to come up, and
+    the line that starts a new page is put there again."""
+    pg, _ctx, _errors = page
+    pages = "SemApp.deckPres().slides.length"
+    room = """()=>{const s=document.getElementById('deck-stage');
+      return s.scrollHeight/s.clientHeight;}"""
+
+    def line(wait):
+        pg.keyboard.press("Enter")
+        pg.keyboard.type("Another line of words here.", delay=0)
+        time.sleep(wait)
+    _written(pg)
+    _caret_at(pg, 3, 0)
+    pg.keyboard.press("End")
+    _pick(pg, "tw")
+    for _ in range(18):
+        line(0.05)
+    assert pg.evaluate(pages) == 1
+    after = 0
+    for n in range(20):
+        line(1)
+        at = pg.evaluate(CARET_AT)
+        assert abs(at - 0.42) < 0.03, (n, pg.evaluate(pages), at)
+        after += pg.evaluate(pages) == 2
+        if after == 3:
+            break
+    assert after == 3
+    tall = pg.evaluate(room)
+    _pick(pg, "tw")
+    assert pg.evaluate(room) < tall - 0.4

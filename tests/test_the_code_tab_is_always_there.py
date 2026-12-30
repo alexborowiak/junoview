@@ -12,7 +12,7 @@ import re
 
 import pytest
 
-from helpers_js import js_engine
+from helpers_js import js_engine, lift_fn, run_json
 from junoview import assets
 from test_code_boxes import _run
 
@@ -188,6 +188,37 @@ def test_a_line_that_opens_a_block_folds_it():
                    [0, 1, 2, 4, 5], {"2": 1}, 13, 30]
 
 
+@NO_JS
+def test_collapsed_and_in_a_folder_are_two_things():
+    """a folder of Layers is a name in `fold`, on code too, and code
+    collapsed is a number there, which is where every version reads it. A box
+    that is both says the second in `foldAll`"""
+    js = assets.deck_js()
+    got = run_json(
+        "\n".join(lift_fn(js, f) for f in (
+            "layFolder", "layFolderPut", "folderNames", "cbShut",
+            "cbShutPut")) + """
+      var a={k:'code'},b={k:'text',fold:'Plots'},out=[];
+      function now(){out.push([a.fold===undefined?null:a.fold,
+        a.foldAll||0,layFolder(a),cbShut(a),folderNames({annots:[a,b]})]);}
+      cbShutPut(a,true);now();
+      layFolderPut(a,'Code');now();
+      layFolderPut(a,'Python');now();
+      cbShutPut(a,false);now();
+      cbShutPut(a,true);layFolderPut(a,'');now();
+      cbShutPut(a,false);now();
+      layFolderPut(b,'');layFolderPut(null||{},'');out.push(b);
+      console.log(JSON.stringify(out));""")
+    assert got == [
+        [1, 0, "", True, ["Plots"]],
+        ["Code", 1, "Code", True, ["Code", "Plots"]],
+        ["Python", 1, "Python", True, ["Python", "Plots"]],
+        ["Python", 0, "Python", False, ["Python", "Plots"]],
+        [1, 0, "", True, ["Plots"]],
+        [None, 0, "", False, ["Plots"]],
+        {"k": "text"}]
+
+
 def test_folding_is_drawn_everywhere_the_box_is():
     deck = assets.deck_js()
     # the face: the lines kept, each coloured as it is in the whole source,
@@ -205,9 +236,9 @@ def test_folding_is_drawn_everywhere_the_box_is():
     assert "    b.setAttribute('aria-expanded',String(!on));" in deck
     assert "an-code-foldbtn" not in deck and "cbGutSync" not in deck
     # the ribbon's Collapse code, every selected code box, one undo step
-    assert "        if(on&&cbFoldOf(x.text)) x.fold=1; else delete x.fold;}));" \
+    assert "        cbShutPut(x,on&&!!cbFoldOf(x.text));}));" in deck
+    assert "    if(fd) fd.setAttribute('aria-pressed',String(cbShut(a)));" \
         in deck
-    assert "    if(fd) fd.setAttribute('aria-pressed',String(!!a.fold));" in deck
     # the thumbnail and the .pptx, as the slide
     assert "    if(cbVis(a).cut) t.innerHTML=cbFace(a,false);" in deck
     # (those of them a walkthrough's step shows)

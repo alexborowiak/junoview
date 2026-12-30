@@ -77,7 +77,9 @@ def test_the_presenter_view_says_whether_you_are_running_late(out):
     assert "      if(any) planned=goals*60;" in out
     assert ("      else if(pres.talkMins&&shown.length)\n"
             "        planned=pres.talkMins*60*(shownAt+1)/shown.length;") in out
-    assert "      planned:Math.round(planned),slideIndex:cur};" in out
+    # (in a project's show, on from the files before this one)
+    assert ("      planned:planned?presFrom+Math.round(planned):0,"
+            "from:presFrom,\n      slideIndex:cur};") in out
     # and the readout itself
     assert "          var off=sec-st.planned;" in out
     assert ("          pc.textContent=Math.abs(off)<30?'on time'\n"

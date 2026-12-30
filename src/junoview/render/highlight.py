@@ -12,6 +12,7 @@ import html
 import io
 import keyword
 import tokenize
+import warnings
 
 # Explicitly the `builtins` module, never the `__builtins__` global: that name
 # is the module inside `__main__` but its __dict__ inside an imported module, so
@@ -32,7 +33,10 @@ def highlight_python(src: str) -> str:
     if not src.strip():
         return ""
     try:
-        toks = list(tokenize.generate_tokens(io.StringIO(src).readline))
+        # (the tokenizer has warnings about the code, for whoever runs it)
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            toks = list(tokenize.generate_tokens(io.StringIO(src).readline))
     except Exception:
         return html.escape(src)
 

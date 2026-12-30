@@ -485,7 +485,7 @@
       li.placeholder='all';li.spellcheck=false;
       li.title='Which lines to light up, such as 3-5, 8';
       li.addEventListener('keydown',function(e){
-        e.stopPropagation();
+        keysHeld(e);
         if(e.key==='Enter'){e.preventDefault();li.blur();}
       });
       li.addEventListener('change',function(){
@@ -543,7 +543,7 @@
     r.value=cwRows(a)||'';
     r.title='How many lines to show at once';
     r.addEventListener('keydown',function(e){
-      e.stopPropagation();
+      keysHeld(e);
       if(e.key==='Enter'){e.preventDefault();r.blur();}
     });
     r.addEventListener('change',function(){

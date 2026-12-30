@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers_js import js_engine, lift_fn
+from helpers_js import along_js, js_engine, lift_fn
 from junoview import assets, branding
 from junoview.notebook.presentations import (
     as_presentations,
@@ -90,6 +90,26 @@ def test_a_run_means_the_slides_it_was_made_of():
 
 
 @needs_js
+def test_a_run_shows_what_a_show_of_its_file_would():
+    out = _run(("folderRunRange", "folderRunSpan", "folderSidsOf",
+                "folderRunShown", "folderRunCount", "slideIsAltOf",
+                "altRunOf", "inCut"), """
+      var d={cuts:{k:{name:'Short'}},slides:[{sid:'a',hide:1},{sid:'b'},
+        {sid:'c',alt:'v'},{sid:'d',alt:'v'},{sid:'e',cuts:['k']},
+        {sid:'f',cuts:['no']},{sid:'g',hide:1}]},all={a:'a',b:'g'};
+      console.log(JSON.stringify([
+        folderRunShown(d,all),
+        folderRunShown(d,{a:'a',b:'g',cut:'k'}),
+        folderRunShown(d,{a:'a',b:'a'}),           // only a hidden one
+        folderRunShown(d,{a:'a',b:'g',cut:'gone'}),
+        folderRunShown(d,{a:'x',b:'y'}),
+        folderRunCount(d,all)]));
+    """)
+    # not the hidden ones, nor the second version of the third slide
+    assert out == [[1, 2, 4, 5], [1, 2, 4], [], [], [], 4]
+
+
+@needs_js
 def test_the_folder_on_disk_names_each_file_once():
     b = {"name": "Talks", "members": [
         {"deck": "Talks - Intro", "own": 1}, {"deck": "Intro"},
@@ -146,7 +166,7 @@ def test_a_slide_moved_takes_what_it_needs_with_it():
     slides = [{"mast": "m1", "lay": "L1", "panes": ["nb::fig1"],
                "annots": [{"k": "image", "media": "clip7", "cmp": "c1"},
                           {"k": "text", "text": "see [@smith2020]"}]}]
-    out = _run(("folderCarry",), "var d=" + json.dumps(dst)
+    out = _run(("folderCarry",), along_js() + "var d=" + json.dumps(dst)
                + ",s=" + json.dumps(slides)
                + ";folderCarry(" + json.dumps(src) + ",d,s);"
                "console.log(JSON.stringify([d,s]));\n")

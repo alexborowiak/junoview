@@ -11,6 +11,7 @@ from __future__ import annotations
 import ast
 import enum
 import re
+import warnings
 
 from .directives import is_directive_line
 from .outputs import RenderedOutput
@@ -33,6 +34,15 @@ class _Unparsed(enum.Enum):
 _UNPARSED = _Unparsed.token
 
 
+def _parsed(source: str) -> ast.Module:
+    """The source as a tree. Python's warnings about it (`"$\\sigma$"` in
+    a label is one) are for whoever runs the code: here they would go to
+    the terminal the app was started from."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return ast.parse(source)
+
+
 def _parse_or_none(source: str) -> ast.Module | None:
     """The source as a tree, or None. Not only a syntax error: a NUL byte
     is a ValueError in some Pythons, and an expression nested deeper than
@@ -40,7 +50,7 @@ def _parse_or_none(source: str) -> ast.Module | None:
     MemoryError. The cell still has its code and its output to show, and
     the repository trace goes on."""
     try:
-        return ast.parse(source)
+        return _parsed(source)
     except (SyntaxError, ValueError, RecursionError, MemoryError):
         return None
 

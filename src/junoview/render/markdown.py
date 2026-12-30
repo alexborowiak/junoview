@@ -758,8 +758,14 @@ def _blocks(text: str) -> Iterator[list[str] | str]:
                     more = _MD_QUOTE_RE.match(lines[k])
                     inner.append(more.group(1) if more else lines[k])
                     k += 1
-                done = f"<blockquote>{md_to_html(chr(10).join(inner))}" \
-                       "</blockquote>"
+                # quotes in quotes are taken off here and not one by one
+                # by md_to_html: a row of `>` may be hundreds long
+                deep = 1
+                while all(quoted := [_MD_QUOTE_RE.match(x) for x in inner]):
+                    inner = [m.group(1) for m in quoted if m]
+                    deep += 1
+                done = ("<blockquote>" * deep + md_to_html("\n".join(inner))
+                        + "</blockquote>" * deep)
             if done:
                 if run:
                     yield run

@@ -20,7 +20,8 @@
        - every draft written or dropped is told to the other windows of
          this browser over a BroadcastChannel, which put it in their
          DRAFTS, so the tree, the tabs, a file's name and a file opened
-         later are the latest in every window;
+         later are the latest in every window; and so is every kept copy
+         of a notebook's figure, which a draft only names;
        - one window edits a file at a time. A file already being edited in
          another window opens read only, under a bar with an Edit here
          button, which hands the file over (the other window writes what
@@ -62,6 +63,36 @@
       if(raw) winPost({t:'draft',name:nm,json:raw});
       else delete winWrote[nm];
     });
+  }
+  /* ---- The figures' copies ----
+     They are in each window's memory (EMBED) and in one record of the
+     browser's store, which the window that writes writes whole. A copy put
+     here goes to the other windows as a draft does, so none of them shows
+     the figure as missing or writes the record without it. */
+  var winCopied={},winCopyT=null;
+  var winMet=false;      /* another window has been open at the same time */
+  function winCopyOut(key){
+    if(!winCh) return;
+    winCopied[key]=Date.now();
+    if(Object.keys(winOthers).length)
+      winPost({t:'copy',key:key,e:embPlain(EMBED[key])});
+  }
+  function winCopiesAgain(){
+    var now=Date.now();
+    Object.keys(winCopied).forEach(function(k){
+      if(now-winCopied[k]<=WIN_LATE_MS&&EMBED[k])
+        winPost({t:'copy',key:k,e:embPlain(EMBED[k])});
+      else delete winCopied[k];
+    });
+  }
+  function winCopyIn(key,e){
+    if(!key||!e||typeof e.html!=='string'||!e.html) return;
+    embSet(key,e,e.was);
+    if(!pres||deckEl.hidden||!embRefsOf(pres).some(function(r){
+      return embAt(r)===key;})) return;
+    /* the figure on screen, drawn again (after words being typed) */
+    clearTimeout(winCopyT);
+    winCopyT=setTimeout(embRedraw,60);
   }
   /* the file on screen in the editor, or '' (Home, a project's page) */
   function winShown(){
@@ -239,6 +270,7 @@
     }
     /* references to another file read their numbers again */
     if(typeof refOtherChanged==='function') refOtherChanged(name);
+    if(typeof partsHeard==='function') partsHeard(name);
     winRedrawSoon();
   }
   /* saved to the project file in another window: the project's copy here
@@ -254,6 +286,7 @@
     delete DRAFTS[m.name];
     if(pres&&pres.name===m.name&&winHold!==m.name&&!draftT) winReloadSoon();
     if(typeof refOtherChanged==='function') refOtherChanged(m.name);
+    if(typeof partsHeard==='function') partsHeard(m.name);
     winRedrawSoon();
   }
   /* another window gave a presentation its file (or let it go), or chose
@@ -362,9 +395,11 @@
   function winMessage(e){
     var m=e&&e.data;
     if(!m||typeof m!=='object'||!m.w||m.w===WIN_ID) return;
+    winMet=true;
     if(m.t==='hi'){
       winOthers[m.w]={deck:'',since:0};
       winTell('here');
+      winCopiesAgain();
       winDraftsAgain();
     } else if(m.t==='here'||m.t==='edit'){
       winOthers[m.w]={deck:typeof m.deck==='string'?m.deck:'',
@@ -379,6 +414,7 @@
     } else if(m.t==='take'){
       if(m.deck&&m.deck===winHold) winGive();
     } else if(m.t==='draft') winDraftIn(m.name,m.json);
+    else if(m.t==='copy') winCopyIn(m.key,m.e);
     else if(m.t==='del') winDelIn(m.name);
     else if(m.t==='saved') winSavedIn(m);
     else if(m.t==='file') winFileIn(m);

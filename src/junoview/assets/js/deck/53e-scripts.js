@@ -418,17 +418,12 @@
   }
   /* the keys of a code box's editor (cbKey), for a script */
   function scrKey(e,ta,id,lang){
+    if(fileKey(e)){if(ta.__jvFlush) ta.__jvFlush();return;}
     e.stopPropagation();
     var mod=e.ctrlKey||e.metaKey;
     if(e.key==='Escape'){
       e.preventDefault();
       if(scrFull) scrFullSet(false); else ta.blur();
-      return;
-    }
-    if(mod&&!e.altKey&&(e.key==='s'||e.key==='S')){
-      e.preventDefault();
-      if(ta.__jvFlush) ta.__jvFlush();
-      var sb=$('#dc-save'); if(sb) sb.click();
       return;
     }
     if(e.key==='Enter'&&(e.shiftKey||mod)&&!e.altKey){

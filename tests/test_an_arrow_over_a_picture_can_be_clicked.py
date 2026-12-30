@@ -12,10 +12,9 @@ Driven on the example deck: with a curved arrow across a chart, deselected,
 a click on the visible curve selects the arrow and a click on empty chart
 along the chord selects the chart.
 
-Preview: pointing at a Line window option (route, style, weight, ends) puts
-it on the selection. Leaving, or closing the window, puts back what was
-there. A click keeps it, with one undo entry back to the state before you
-pointed.
+Preview: pointing at a Line window option (route, style, weight, ends) shows
+it on the selection. Leaving, or closing the window, shows what is there. A
+click keeps it, with one undo entry back to the state before you pointed.
 """
 
 from __future__ import annotations
@@ -43,10 +42,10 @@ def test_the_pick_follows_the_drawn_line_not_its_chord(out):
 def test_pointing_at_a_drawn_option_previews_it(out):
     assert "    o.addEventListener('mouseenter',function(){" in out
     assert "      try{onPick();}finally{fmtPreview=false;}" in out
-    assert "    o.addEventListener('mouseleave',drawnPreviewEnd);" in out
-    # the menu closing puts it back too
-    assert "if(menu.hidden) drawnPreviewEnd();" in out
-    # a click restores first, so its one undo entry is the pre-hover state
-    assert "e.stopPropagation();drawnPreviewEnd();onPick();" in out
-    # and the preview writes no history
-    assert "    quiet=quiet||fmtPreview;" in out
+    assert ("    o.addEventListener('mouseleave',function(){pvEnd(false);});"
+            in out)
+    # the menu closing ends it too
+    assert "        if(menu.hidden) pvEnd(false);});" in out
+    assert "e.stopPropagation();pvEnd(true);onPick();" in out
+    # and it is shown as a colour is: on the page, not in the file
+    assert "    if(fmtPreview){pvShow(fn);return;}" in out

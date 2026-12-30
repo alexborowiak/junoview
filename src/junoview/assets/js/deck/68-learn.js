@@ -175,7 +175,7 @@
     var turn=++learnTurn;
     learnOpening=true;
     learnCover(id,slide);
-    draftsReady().then(function(){return learnTake(id);})
+    filesReady().then(function(){return learnTake(id);})
       .then(function(nm){
         if(turn!==learnTurn) return;       /* another address since */
         learnOpening=false;

@@ -18,11 +18,13 @@ from pathlib import Path
 
 import pytest
 
-from helpers_js import js_engine, lift_fn
+from helpers_js import js_engine, lift_fn, lift_var, run_json
 from junoview import assets
+from junoview.notebook.deck_schema import DECK_KEYS
 from junoview.server import vcs
 
 NAMES = ("mgHas", "mgLcs", "mgDiff3", "mgSame", "lbMerge3", "lbMergeKeys",
+         "lbMergeNamed", "mfStrings", "mfSet",
          "lbMergeList", "lbMergeLine", "lbMergeLists", "lbMergeCut")
 
 
@@ -66,7 +68,9 @@ def test_paragraphs_merge_three_ways():
         /* nothing in common: what differs is a conflict */
         say(null,['one','two'],['one','deux']),
         /* nothing changed on the branch */
-        say(o,['one','two','3','four'],o)];
+        say(o,['one','two','3','four'],o),
+        /* one paragraph changed here and the next one there: both stay */
+        say(o,['one','TWO','three','four'],['one','two','3','four'])];
     """)
     assert got[0] == [["ONE", "two", "three", "FOUR"], 0]
     assert got[1] == [["one", "TWO", "three", "four"], 0]
@@ -74,6 +78,7 @@ def test_paragraphs_merge_three_ways():
     assert got[3] == [["one", "three", "four", "five"], 0]
     assert got[4] == [["one", "-two", "+deux"], 1]
     assert got[5] == [["one", "two", "3", "four"], 0]
+    assert got[6] == [["one", "TWO", "3", "four"], 0]
 
 
 def test_sections_divided_differently_merge_as_one_list():
@@ -135,6 +140,73 @@ def test_other_keys_merge_key_by_key():
                       "mine": 1, "theirs": 1}
     assert got[1] == {"a": 1, "c": {"p": 1, "q": 1}, "b": 1}
     assert got[2] == {"l": [1, 2]}
+
+
+def test_lists_merge_by_the_names_in_them():
+    """named values, styles and scripts are lists of things with a name:
+    what each side did to one of them stays, as with a map"""
+    got = run(r"""
+      var N={n:'N',v:'12'},S={n:'site',v:'Hobart'};
+      function vals(o,a,b){
+        return lbMergeKeys(o&&{v:o},{v:a},{v:b}).v;}
+      return [
+        /* one changed on each side, and one new on each */
+        vals([N,S],[{n:'N',v:'13'},S,{n:'mine',v:'1'}],
+          [N,{n:'site',v:'Perth'},{n:'theirs',v:'2'}]),
+        /* taken away there, and here */
+        vals([N,S],[N,S,{n:'x',v:'1'}],[S]),
+        vals([N,S],[S],[N,S,{n:'x',v:'1'}]),
+        /* the same one changed on both: this side's */
+        vals([N],[{n:'N',v:'13'}],[{n:'N',v:'14'}]),
+        /* by id, with nothing in common to go by */
+        vals(null,[{id:'s1',t:'a'}],[{id:'s2',t:'b'}]),
+        /* words: what either added, less what either took away */
+        vals(['a','b'],['a','b','c'],['b','d']),
+        /* a brand kit is one thing */
+        lbMergeKeys({kit:{a:1,b:1}},{kit:{a:2,b:1}},{kit:{a:1,b:2}}).kit];
+    """)
+    def say(rows):
+        return " ".join(f"{r['n']}={r['v']}" for r in rows)
+
+    assert say(got[0]) == "N=13 site=Perth mine=1 theirs=2"
+    assert say(got[1]) == "site=Hobart x=1" == say(got[2])
+    assert say(got[3]) == "N=13"
+    assert [r["id"] for r in got[4]] == ["s1", "s2"]
+    assert got[5] == ["b", "c", "d"]
+    assert got[6] == {"a": 2, "b": 1}
+
+
+#: The keys of a file that a merge does not take key by key, and why not.
+OTHERWISE = {
+    "flow": "its words, a paragraph at a time", "flows": "its words",
+    "slides": "what is on its pages, by its own ids",
+    "emb": "the figures come in as the branch's file is read",
+    "media": "the clips come in as the branch's file is read",
+    "pageBg": "read as the theme's page colour",
+    "name": "this file's own", "kind": "this file's own",
+    "folder": "where this one is filed", "group": "what this one opens beside",
+    "cbDir": "the folder on this computer that its code reads",
+    **dict.fromkeys(
+        ("cards", "labels", "nboard", "nviews", "ntbl", "ntypes"),
+        "a notes page's"),
+    **dict.fromkeys(("sbl", "sbv"), "a starboard's"),
+    **dict.fromkeys(("items", "layout", "play"), "a collection's"),
+    **dict.fromkeys(("nb", "filters", "style", "view"), "a saved view's"),
+    **dict.fromkeys(
+        ("animRule", "auto", "cropMarks", "cuts", "hideTrace", "layouts",
+         "lecs", "showNums", "slot", "talkMins", "tapzoom", "col", "ownName",
+         "pzMark", "xfer"), "a presentation's"),
+}
+
+
+def test_every_setting_of_a_logbook_merges_or_has_a_reason():
+    """a setting the format gains comes in from a branch too, or says here
+    why it stays"""
+    merged = run_json(lift_var(assets.deck_js(), "LB_MERGE_KEYS")
+                      + "console.log(JSON.stringify(LB_MERGE_KEYS));")
+    assert len(merged) == len(set(merged))
+    assert not set(merged) & set(OTHERWISE)
+    assert set(merged) | set(OTHERWISE) == set(DECK_KEYS)
 
 
 def test_the_door_and_the_part():

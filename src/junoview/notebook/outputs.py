@@ -73,7 +73,26 @@ _IMAGE_MIMES = ("image/jpeg", "image/webp", "image/avif", "image/bmp")
 
 
 def as_text(value: Any) -> str:
-    return "".join(value) if isinstance(value, list) else (value or "")
+    """A string of the notebook, or the list of its lines, as one. What is
+    neither says nothing: a damaged part is left out, and the rest of the
+    notebook is shown."""
+    if isinstance(value, list):
+        try:
+            return "".join(value)
+        except TypeError:
+            return "".join(v for v in value if isinstance(v, str))
+    return value if isinstance(value, str) else ""
+
+
+def as_dict(value: Any) -> dict:
+    """An object of the notebook, and an empty one for what is none."""
+    return value if isinstance(value, dict) else {}
+
+
+def as_dicts(value: Any) -> list[dict]:
+    """A list of the notebook's objects. What is none is an empty one in
+    its place: a cell is told by where it stands."""
+    return [as_dict(v) for v in value] if isinstance(value, list) else []
 
 
 #: xarray's own marks: the classes of its HTML, or its repr in a <pre>
@@ -114,8 +133,7 @@ def _b64(v) -> str:
     """A notebook base64 payload may be a str or a list of str lines. Restrict
     to the base64 alphabet so a crafted (non-base64) value cannot break out of
     the surrounding src="data:...;base64,{b64}" attribute (XSS)."""
-    s = v if isinstance(v, str) else "".join(v)
-    return _B64_STRIP_RE.sub("", s)
+    return _B64_STRIP_RE.sub("", as_text(v))
 
 
 # any embedded <script> in a cell output (never in a markdown note) is
@@ -487,7 +505,7 @@ def _whole_outputs(outputs: list[dict]) -> list[dict]:
     notebooks saves each print, and each step of a progress bar, apart. A
     Bokeh figure's script goes with its box."""
     whole: list[dict] = []
-    for out in outputs or []:
+    for out in as_dicts(outputs):
         last = whole[-1] if whole else {}
         data = out.get("data")
         if out.get("output_type") == "stream":
@@ -504,7 +522,7 @@ def _whole_outputs(outputs: list[dict]) -> list[dict]:
                 script = as_text(data["application/javascript"]).replace(
                     "</script", "<\\/script")
                 drawn = as_text(data.get("text/html", ""))
-                box = as_text((last.get("data") or {}).get("text/html", ""))
+                box = as_text(as_dict(last.get("data")).get("text/html"))
                 if not drawn and _JS_BOX_RE.search(box) \
                         and does == last.get("jv_js", does):
                     drawn = box
@@ -540,7 +558,9 @@ def render_outputs(outputs: list[dict],
                     f'<pre class="stream ot-{ot}">{html.escape(text)}</pre>',
                     ot=ot))
         elif otype in ("execute_result", "display_data"):
-            data = out.get("data", {})
+            # (a kind with nothing stored under it is not there)
+            data = {m: v for m, v in as_dict(out.get("data")).items()
+                    if isinstance(v, (str, list, dict))}
             plotly_key = "application/vnd.plotly.v1+json"
             video_key = next((m for m in ("video/mp4", "video/webm",
                                           "video/ogg") if m in data), None)
@@ -683,8 +703,11 @@ def render_outputs(outputs: list[dict],
                         ot=ot))
         elif otype == "error":
             # one saved without its traceback still says what went wrong
-            tb = (_strip_ansi("\n".join(out.get("traceback") or []))
-                  or f"{out.get('ename', '')}: {out.get('evalue', '')}")
+            said = out.get("traceback")
+            tb = (_strip_ansi("\n".join(map(as_text, said))
+                              if isinstance(said, list) else as_text(said))
+                  or f"{as_text(out.get('ename'))}: "
+                     f"{as_text(out.get('evalue'))}")
             rendered.append(RenderedOutput(
                 "error",
                 f'<pre class="error ot-error">{html.escape(tb)}</pre>',

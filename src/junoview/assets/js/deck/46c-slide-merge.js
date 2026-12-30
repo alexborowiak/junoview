@@ -92,6 +92,21 @@
   }
   function mgObjSame(x,y){
     if(!x||!y) return !x===!y;
+    return mgKeysSame(mgBare(x),mgBare(y));
+  }
+  /* An object as two versions of it are compared: a mark, and a focus on
+     words, without what was worked out from what it is on (histBare, 10),
+     which the size of a window can change. The words it is on are kept. */
+  function mgBare(a){
+    var o=histBare(a);
+    if(o===a) return a;
+    if(o.mk&&a.mk.w) o.mk.w=a.mk.w;
+    [].concat(o.focus||[]).forEach(function(f,j){
+      var w=([].concat(a.focus)[j]||{}).w;
+      if(f&&w) f.w=w;});
+    return o;
+  }
+  function mgKeysSame(x,y){
     var ks={};
     Object.keys(x).concat(Object.keys(y)).forEach(function(k){
       if(k!=='oid'&&k!=='lid') ks[k]=1;});
@@ -206,36 +221,50 @@
     mo:'motion',focus:'focus',paths:'path',tie:'in',pgAt:'page'};
   var MG_LINK={lnk:'lnk',link:'click',cmp:'clone',ci:'clone',cinst:'clone',
     cap:'cap',capOf:'cap',note:'note'};
-  var MG_SET={name:1,alt:1,dec:1,lock:1,lkLock:1,hide:1,priv:1,lbl:1,lockar:1,
-    grp:1,fold:1,wrap:1,wside:1,role:1,want:1,sync:1,fbtn:1,fside:1,fb:1,fbf:1,fbm:1,
-    cr:1,cs:1,ct:1,cg:1};
+  var MG_SET={name:'name',alt:'alt',dec:'dec',lock:'lock',lkLock:'lock',
+    hide:'hide',priv:'priv',hoh:'hoh',lbl:'lbl',lockar:'lockar',grp:'grp',
+    fold:'fold',wrap:'wrap',wside:'wrap',role:'slot',want:'slot',sync:'sync',
+    fbtn:'book',fside:'book',fb:'book',fbf:'book',fbm:'book',
+    cit:'made',cr:'made',cs:'made',ct:'made',cg:'made'};
   var MG_WORDS={text:1,html:1,pg:1,md:1,maths:1,bib:1,bibCont:1,bibN:1,ph:1};
-  var MG_LOOKS={shape:'shape',adj:'shape',va:'align',fit:'fit',tstyle:'table',
+  var MG_LOOKS={shape:'shape',adj:'shape',rings:'shape',pts:'shape',
+    ncol:'cols',cgap:'cols',ins:'inset',nowrap:'nowrap',lcol:'textSpace',
+    lsz:'textSpace',lstart:'textSpace',mar:'textSpace',tmar:'textSpace',
+    mind:'textSpace',tab:'textSpace',eqn:'eqn',flow:'flow',
+    va:'align',fit:'fit',tstyle:'table',
     band:'table',first:'table',grid:'table',ts:'table',thead:'table',crop:'crop',
     win:'crop',style:'style',bds:'border',cth:'colours',
     brush:'pen',filters:'picture'};
   var MG_OWN={k:1,oid:1,lid:1};
-  function mgGroupOf(p,k){
+  function mgGroupOf(p,k,a){
     if(MG_OWN[p]) return null;
+    /* the item of a collection it shows, under the name of a clone's number
+       (`a`: the object it is on) */
+    if(p==='ci'&&a&&typeof a.ci==='string') return ['set','made'];
+    /* what a code box's code printed, under the name others have their exit */
+    if(k==='code'&&p==='out') return ['words','result'];
+    if(k==='code'&&/^fold/.test(p)) return ['look','folded'];
+    if(k==='chart'&&(p==='ct'||p==='stack')) return ['look','type'];
     if(MG_PLACE[p]) return ['place',MG_PLACE[p]];
     if(MG_ANIM[p]) return ['anim',MG_ANIM[p]];
     /* (a chart's go with its numbers, which they are made from) */
     if(k!=='chart'&&(p==='states'||p==='gen')) return ['anim','step'];
     if(MG_LINK[p]) return ['links',MG_LINK[p]];
-    if(MG_SET[p]) return ['set',p];
+    if(MG_SET[p]) return ['set',MG_SET[p]];
     if(MG_LOOKS[p]) return ['look',MG_LOOKS[p]];
     if(k==='text'&&(MG_WORDS[p]||p==='list')) return ['words','words'];
     var g=cmpFineGroupOf(p,k);
     if(g) return ['look',g];
-    if(k==='text'||k==='rect'||k==='arrow') return ['look',p];
+    if(k==='text'||k==='rect'||k==='arrow') return ['look','other'];
     return ['words','words'];
   }
   /* what the first group is called, by what the object is */
   var MG_WHAT={text:'Words',table:'Cells',chart:'Numbers',image:'Picture',
     video:'Clip',cell:'Figure',flip:'Figures',code:'Code',html:'HTML',
     web:'Web page',draw:'Drawing',rect:'Shape',arrow:'Line'};
-  function mgGroupName(g,k){
-    return g==='words'?(MG_WHAT[k]||'Contents'):g==='place'?'Place and size'
+  function mgGroupName(g,a){
+    return g==='words'?mkOf(a)?'Mark':(MG_WHAT[a.k]||'Contents')
+      :g==='place'?'Place and size'
       :g==='look'?'Look':g==='anim'?'Animation':g==='links'?'Links'
       :'Settings';
   }
@@ -243,9 +272,10 @@
   /* A tie names an object by its index, and a build its click by a number
      that moves when another build is put before it: compared, a tie is the
      object itself, and a build the place it has among the clicks all the
-     sides have. `n`: one side of mgNames. */
+     sides have. A mark is as mgBare has it. `n`: one side of mgNames. */
   function mgTied(a,n,i){
     var o={},R=(n.rank&&n.rank[i])||{};
+    a=mgBare(a);
     Object.keys(a).forEach(function(k){o[k]=a[k];});
     ['c1','c2'].forEach(function(k){
       var c=a[k];
@@ -262,7 +292,7 @@
     }
     if(a.outfx&&a.outfx.at!=null){
       o.outfx=deep(a.outfx);o.outfx.at=at('out');
-    } else if(a.out!=null) o.out=at('out');
+    } else if(typeof a.out==='number') o.out=at('out');
     if(a.focus&&typeof a.focus==='object'){
       o.focus=deep(a.focus);
       [].concat(o.focus).forEach(function(f,j){
@@ -277,11 +307,16 @@
     }
     return o;
   }
-  /* the same, its ties and its clicks read as above */
+  /* the same, its ties and its clicks read as above. Code only run again is
+     the same code. */
   function mgAlike(r,x,y,names){
     if(!r[x]||!r[y]) return !r[x]===!r[y];
-    return mgObjSame(mgTied(r[x],names[x],r[x+'i']),
-      mgTied(r[y],names[y],r[y+'i']));
+    function read(w){
+      var o=mgTied(r[w],names[w],r[w+'i']);
+      if(o.k==='code') delete o.out;
+      return o;
+    }
+    return mgKeysSame(read(x),read(y));
   }
   /* unit -> {g, keys, b, m, t}: of one pair, every unit any side has */
   function mgUnits(r,names){
@@ -290,7 +325,7 @@
       t:mgTied(r.t,names.t,r.ti)};
     ['b','m','t'].forEach(function(w){
       Object.keys(v[w]||{}).forEach(function(p){
-        var g=mgGroupOf(p,k);
+        var g=mgGroupOf(p,k,v[w]);
         if(!g) return;
         var u=out[g[0]+'.'+g[1]]||(out[g[0]+'.'+g[1]]={g:g[0],u:g[1],keys:[]});
         if(u.keys.indexOf(p)<0) u.keys.push(p);
@@ -306,5 +341,12 @@
       else if(same(v.b,v.t)) u.st='mine';
       else u.st='both';
     });
+    /* What the code printed goes with the code it is of. Run again on both
+       sides, with the same code, the result here stays. */
+    var code=out['words.words'],res=out['words.result'];
+    if(res&&code&&code.st!=='same'){
+      code.keys=code.keys.concat(res.keys);
+      delete out['words.result'];
+    } else if(res&&res.st==='both') res.st='mine';
     return out;
   }

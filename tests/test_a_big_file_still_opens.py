@@ -22,7 +22,7 @@ def test_no_room_in_the_browser_is_not_cannot_open(out):
     assert "  function loadPresentationObj(np){" in out
     assert "    pres=np;source='draft';" in out
     # the toast names the file that opened
-    assert "      toast('Opened “'+first.name+'”'" in out
+    assert "    toast('Opened “'+first.name+'”'" in out
 
 
 def test_the_deck_that_did_not_fit_is_the_one_that_opens(out):

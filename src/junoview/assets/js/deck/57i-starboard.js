@@ -574,7 +574,7 @@
        board back to its start, and Space would pan instead of pressing
        Done. */
     if(dlgOwnKey(e)||(e.target&&e.target.closest
-       &&e.target.closest('[role="dialog"]'))) return;
+       &&e.target.closest('[role="dialog"]'))||sheetHolds(e)) return;
     /* nor is one pressed while a menu is open */
     if((overlayNow&&!overlayNow.menu.hidden)||$('#canvas-menu')) return;
     /* Escape puts the Pan tool down, as it does any other tool */

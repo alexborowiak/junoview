@@ -111,19 +111,21 @@
     d.slides.forEach(function(s){delete s.sid;delete s.lk;});
     return d;
   }
-  /* the file on screen without what is its own alone, and with the slides
-     `pick` names (every one when none is named); none picked is one empty
-     slide, in the look */
+  /* the file on screen without what is its own alone (the notes about it,
+     its scratchpad and its lectures' ink too), and with the slides `pick`
+     names (every one when none is named); none picked is one empty slide,
+     in the look */
   function tplOf(p,pick){
     var d=deep(normPres(p));
     ['name','group','col','live','cbDir','pzMark','ownName','cuts','folder',
-      'talkMins'].forEach(function(k){delete d[k];});
+      'talkMins','notes','pad','lecs','xfer'].forEach(function(k){delete d[k];});
     if(pick){
       var ix=0;
       d.slides=d.slides.filter(function(s){return pick.indexOf(ix++)>=0;});
     }
     d.slides.forEach(function(s){
       delete s.comments;delete s.sid;delete s.narr;delete s.lk;
+      cpsUnlinkSlide(s);
       if(!pick||d.slides.length) delete s.cuts;});
     if(!d.slides.length){
       var keep=pres;pres=d;

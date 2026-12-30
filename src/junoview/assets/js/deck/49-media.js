@@ -719,7 +719,7 @@
       /* the canvas owns arrows, Delete and every single-letter tool
          key; a number field has to keep its own keystrokes */
       el.addEventListener('keydown',function(e){
-        e.stopPropagation();
+        keysHeld(e);
         if(e.key==='Enter') el.blur();
       });
       el.addEventListener('change',function(){

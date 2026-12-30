@@ -58,7 +58,7 @@
   /* Where a figure came from, in one line. */
   function revFigLine(sl,a,map){
     var bits=[];
-    var nm=a.ref?String(a.ref).split('::').pop():'';
+    var nm=a.ref?refCell(a.ref).split('::').pop():'';
     bits.push(nm||(a.k==='image'?'a placed picture'
       :a.k==='flip'?'a flip book':'a frame'));
     var num=(a.cap&&map[a.cap])?map[a.cap].n:0;
@@ -246,7 +246,7 @@
         if(!isFigure(a)||a.hide||a.priv) return;
         if(reviewCaption(sl,a)) return;       /* a PUBLIC caption */
         var num=(a.cap&&map[a.cap])?map[a.cap].n:0;
-        var nm=a.ref?String(a.ref).split('::').pop():'';
+        var nm=a.ref?refCell(a.ref).split('::').pop():'';
         var named=(num&&new RegExp('\\bfig(?:ure)?\\.?\\s*'+num+'\\b','i')
           .test(all))
           ||(nm&&all.toLowerCase().indexOf(nm.toLowerCase().replace(
@@ -459,6 +459,7 @@
     var text=deckReview(),lints=reviewLints();
     var ov=document.createElement('div');
     ov.className='deck-review';ov.id='deck-review';
+    ov.setAttribute('role','dialog');ov.setAttribute('aria-label','Review');
     ov.innerHTML='<div class="rv-head">'
       +'<span class="rv-t">Words for review</span>'
       +'<span class="deck-spring"></span>'
@@ -815,7 +816,7 @@
               if(e.shiftKey&&anchor&&pres.slides.indexOf(anchor)>=0){
                 var a0=pres.slides.indexOf(anchor);
                 var lo=Math.min(a0,i),hi=Math.max(a0,i);
-                picked=pres.slides.slice(lo,hi+1);
+                picked=shown(pres.slides.slice(lo,hi+1));
               } else if(e.ctrlKey||e.metaKey){
                 var at=picked.indexOf(sl);
                 if(at>=0) picked.splice(at,1); else picked.push(sl);
@@ -858,6 +859,14 @@
       tb.file.disabled=!k||k>=pres.slides.length||isBinderPres(pres);
       tb.dup.innerHTML=bic('copy')+' Duplicate'+many;
       tb.del.innerHTML=bic('exit')+' Delete'+many;
+    }
+    /* the ones of `list` the search has left on screen. Only those are ever
+       picked: Delete would take a slide out of sight. */
+    function shown(list){
+      return list.filter(function(s){
+        var t=body.querySelector(
+          '.ovw-tile[data-i="'+pres.slides.indexOf(s)+'"]');
+        return !!t&&!t.hidden;});
     }
     function clearMarks(){
       $$('.ovw-tile.drop-before,.ovw-tile.drop-after',body)
@@ -1005,9 +1014,12 @@
       var ctrl=e.ctrlKey||e.metaKey,k=e.key;
       var stop=function(){e.preventDefault();e.stopPropagation();};
       if(k==='Delete'||k==='Backspace'){stop();act('del');return;}
-      if(k==='Enter'){stop();act('open');return;}
+      /* (on a button at the top it is that button's) */
+      if(k==='Enter'&&!head.contains(e.target)){stop();act('open');return;}
+      if(ctrl&&!e.altKey&&!e.shiftKey&&/^f$/i.test(k)){
+        stop();find.focus();find.select();return;}
       if(ctrl&&(k==='a'||k==='A')){
-        stop();picked=pres.slides.slice();anchor=picked[0]||null;paint();
+        stop();picked=shown(pres.slides);anchor=picked[0]||null;paint();
         return;}
       if(ctrl&&(k==='d'||k==='D')){stop();act('dup');return;}
       var p0=pickedIdx();
@@ -1028,13 +1040,19 @@
           return pres.slides.indexOf(s2)>=0;});
         draw();return;
       }
-      if(k==='ArrowRight'||k==='ArrowLeft'){
-        var at=pickedIdx(),i=at.length?at[at.length-1]:cur;
-        var j=Math.max(0,Math.min(pres.slides.length-1,
-          i+(k==='ArrowRight'?1:-1)));
-        stop();picked=[pres.slides[j]];anchor=picked[0];paint();
-        var tl=body.querySelector('.ovw-tile[data-i="'+j+'"]');
-        if(tl) tl.focus();
+      /* the arrows go from slide to slide and from row to row, Home and End
+         to the first and the last, past those a search has put away */
+      if(!ctrl&&!e.altKey&&!e.shiftKey&&/^(Arrow|Home$|End$)/.test(k)){
+        var tl=$$('.ovw-tile',body).filter(function(x){
+            return x.getClientRects().length>0;}),
+          at=pickedIdx(),i=at.length?at[at.length-1]:cur,
+          to=tl[fdpGridNext(tl.map(function(x){
+            var r=x.getBoundingClientRect();return {l:r.left,t:r.top};}),
+            tl.findIndex(function(x){return +x.dataset.i===i;}),k)];
+        stop();
+        if(!to) return;
+        picked=[pres.slides[+to.dataset.i]];anchor=picked[0];paint();
+        to.focus();
       }
     };
     /* Typing narrows the map. Tiles that do not match are hidden rather
@@ -1047,6 +1065,9 @@
           var w=t.querySelector('.ovw-why'); if(w) w.remove();});
         $$('.ovw-grp',ov).forEach(function(g){g.hidden=false;});
         cnt.textContent='';
+        if(sorting&&!picked.length&&pres.slides[cur])
+          picked=[anchor=pres.slides[cur]];
+        paint();
         return;
       }
       var hits={},n=0;
@@ -1070,10 +1091,11 @@
         g.hidden=!$$('.ovw-tile',g).some(function(t){return !t.hidden;});
       });
       cnt.textContent=n?(n+' slide'+(n===1?'':'s')):'nothing';
+      picked=shown(picked);paint();
     }
     find.addEventListener('input',applyFind);
     find.addEventListener('keydown',function(e){
-      e.stopPropagation();
+      keysHeld(e,true);
       if(e.key==='Escape'){
         if(find.value){find.value='';applyFind();e.preventDefault();}
         return;
@@ -1271,7 +1293,8 @@
     if(slideIsAlt(i)) return true;
     /* a hidden slide never plays, whatever the show */
     if(sl.hide) return true;
-    if(!inCut(sl,activeCut())) return true;
+    if(!(typeof folderPicks==='function'&&folderPicks())
+       &&!inCut(sl,activeCut())) return true;
     /* just enough skips only the slides it named */
     if(lateFrom>=0&&i>lateFrom&&sl.opt&&(!lateOnly||lateOnly[i]))
       return true;
@@ -1286,6 +1309,14 @@
     for(var i=from+dir;i>=0&&i<n;i+=dir)
       if(!slideSkipped(i)) return i;
     return -1;
+  }
+  /* where a show that is sent to slide `i` lands: there, or on the next
+     slide it shows, or on the one before */
+  function shownAt(i){
+    if(!slideSkipped(i)) return i;
+    var to=nextShown(i,1);
+    if(to<0) to=nextShown(i,-1);
+    return to<0?i:to;
   }
   /* One ordered answer for presenter numbering as well as playback. Raw
      deck indexes are wrong once a named cut or Running late removes
@@ -1365,8 +1396,7 @@
     if(mode!=='view'||typeof presStart!=='number'||!presStart) return null;
     var plan=planSoFar();
     if(plan==null) return null;
-    return presElapsedSec({start:presStart,paused:presPaused,
-      pauseAt:presPauseAt},Date.now())-plan;
+    return presNow()-presFrom-plan;
   }
   /* the fewest slides whose times cover `need` seconds, longest first;
      null when every one would be needed (that is Running late itself)
@@ -1571,6 +1601,30 @@
     }
     advFresh=true;
     try{go(n);}finally{advFresh=false;}
+  }
+  /* The show goes on in another file (a project's show, the Talk panel's
+     File): what go() does round a change of slide, round one of file.
+     `open` puts the file on screen and sets `cur`. `back`: it is the file
+     before, whose slide is shown as it was left, fully built. */
+  function goFile(open,back){
+    autoStop();
+    showEndSet(false);
+    toastAway();
+    /* while the file being left is still the open one */
+    captureFlip(cur);
+    rehFileOff();presFileOff();
+    open();
+    cur=shownAt(cur);
+    revealCount=back?buildsForSlide(cur):0;
+    selAnnot=null;selSet=[];
+    mediaForget();
+    rehFileOn();presFileOn();
+    partShowNote();
+    refresh();
+    playFlip();
+    narrSlideChanged();
+    setTimeout(autoArm,0);
+    presenterSync();
   }
   function go(n){
     var prev=cur;
@@ -2546,17 +2600,120 @@
     var f=$('#presentation-hub-find');
     return f?String(f.value||'').trim().toLowerCase():'';
   }
+  /* how well a file's name answers what is typed, as Go to note has it: 0
+     the name itself, 1 it starts so, 2 every word is in it, 3 it is not
+     the name that answers */
+  function hubRank(name,q){
+    var v=String(name||'').replace(/\s+/g,' ').trim().toLowerCase();
+    q=String(q||'').replace(/\s+/g,' ').trim();
+    if(v===q) return 0;
+    if(v.indexOf(q)===0) return 1;
+    return q.split(' ').every(function(w){return v.indexOf(w)>=0;})?2:3;
+  }
   /* a row the query keeps: by name, or by words on its slides -- which it
-     then carries, so the row can say how many slides matched */
+     then carries, so the row can say how many slides matched. `rank` is how
+     well it answers, for hubSort. */
   function hubMatch(p,q){
+    p.rank=0;
     if(!q) return true;
-    if(String(p.name||'').toLowerCase().indexOf(q)>=0) return true;
+    p.rank=hubRank(p.name,q);
+    if(p.rank<3) return true;
     p.hits=pvMatches(p.name,q);
     return p.hits.length>0;
   }
+  /* the best answers first; those as good keep their order */
+  function hubSort(list){
+    return list.map(function(p,i){return [p,i];}).sort(function(a,b){
+      return a[0].rank-b[0].rank||a[1]-b[1];}).map(function(x){
+        return x[0];});
+  }
+  /* the rows on screen (Recent, hidden while finding, has its rows all the
+     same) */
+  function hubRows(){
+    return $$('#presentation-hub .presentation-hub-row').filter(function(r){
+      return r.getClientRects().length>0;});
+  }
+  /* The row Enter opens and the preview begins with: the best answer, the
+     first of those as good */
+  function hubTopRow(){
+    var top=null;
+    hubRows().forEach(function(r){
+      if(!top||r.__rank<top.__rank) top=r;});
+    return top;
+  }
+  /* pointing at a row, or reaching it with the keyboard, shows what is in
+     it (each row's own __show) */
+  var hubOver=null;
+  function hubPoint(t){
+    var r=t&&t.closest?t.closest('.presentation-hub-row'):null;
+    if(r===hubOver) return;
+    hubOver=r;
+    if(r) r.__show();
+  }
+  /* Up and Down go from row to row, Home and End to the first and the last,
+     and Up from the first back to Find */
+  function hubArrow(e){
+    /* Ctrl+F is its own Find's, not the page's behind it */
+    if((e.ctrlKey||e.metaKey)&&!e.altKey&&/^f$/i.test(e.key)){
+      var fi=$('#presentation-hub-find');
+      e.preventDefault();e.stopPropagation();
+      if(fi){fi.focus();fi.select();}
+      return;
+    }
+    if(e.ctrlKey||e.metaKey||e.altKey||e.shiftKey) return;
+    var r=e.target.closest&&e.target.closest('.presentation-hub-row');
+    if(!r) return;
+    var rows=hubRows(),i=rows.indexOf(r),
+      to={ArrowDown:rows[i+1]||r,Home:rows[0],End:rows[rows.length-1],
+        ArrowUp:rows[i-1]||$('#presentation-hub-find')}[e.key];
+    if(!to) return;
+    e.preventDefault();
+    to.focus();
+  }
+  /* ---- Notebooks and repositories, found by name ----
+     The library's lists are the files made here; what is typed also finds
+     the notebooks and repositories open now, and the ones remembered, by
+     their names or their titles (app.js nbFinds). Not from a show, behind
+     which a notebook would open out of sight. */
+  function hubFinds(q){
+    if(!q||!APP.nbFinds||(!deckEl.hidden&&mode==='view')) return [];
+    return APP.nbFinds().filter(function(o){
+      o.rank=Math.min(hubRank(o.name,q),hubRank(o.title,q));
+      return o.rank<3;});
+  }
+  function hubFindRow(o){
+    var b=document.createElement('button');
+    b.type='button';b.className='presentation-hub-row';
+    b.title=(o.open?'Go to “':'Open “')+o.name+'”\n'+o.path;
+    function span(cls,txt){
+      var s=document.createElement('span');s.className=cls;
+      s.textContent=txt;return s;}
+    var ic=document.createElement('span');
+    ic.innerHTML=bic(o.repo?'repo':o.kind?'doc':'nb');
+    var tx=span('presentation-hub-row-txt','');
+    tx.appendChild(span('presentation-hub-row-name',o.name));
+    var said=[o.title,o.open?'open now':o.path].filter(Boolean).join(', ');
+    tx.appendChild(span('presentation-hub-row-sub',said));
+    b.appendChild(ic);b.appendChild(tx);
+    var word=o.repo?'repository':o.kind||'notebook';
+    b.appendChild(span('presentation-hub-row-kind',word));
+    function go(){closePresentationHub();o.go();}
+    function show(){
+      hubPvStop();
+      var host=$('#presentation-hub-pv'); if(!host) return;
+      hubPvName='nb:'+o.path;
+      host.innerHTML='';
+      host.appendChild(pvHead(o.name,said,{open:go}));
+    }
+    b.__rank=o.rank;b.__show=show;
+    b.addEventListener('click',go);
+    return b;
+  }
   var hubPvName='',hubPvT=null;
+  /* what was about to be shown is not wanted any more */
+  function hubPvStop(){clearTimeout(hubPvT);hubPvT=null;}
   function hubPreview(name,now){
-    clearTimeout(hubPvT);
+    hubPvStop();
     function go(){
       var host=$('#presentation-hub-pv'); if(!host) return;
       hubPvName=name;
@@ -2671,10 +2828,12 @@
     openDeckHandles([r.h]);
   }
   function hubDirPreview(r){
-    clearTimeout(hubPvT);
-    hubPvT=setTimeout(function(){
+    hubPvStop();
+    var mine=hubPvT=setTimeout(function(){
       hubDirDeck(r).then(function(d){
-        var host=$('#presentation-hub-pv'); if(!host) return;
+        var host=$('#presentation-hub-pv');
+        /* (another row was pointed at while the file was read) */
+        if(!host||hubPvT!==mine) return;
         hubPvName='file:'+r.name;
         renderDeckPreview(host,hubDirName(r),{deck:d,w:164,
           q:hubQuery(),sub:hubDirWords(r),open:function(){hubDirOpen(r);},
@@ -2712,17 +2871,17 @@
       kind.textContent=r.docx?'Word':r.pdf?'PDF':'PowerPoint';
       b.appendChild(kind);
     }
-    b.addEventListener('mouseenter',function(){hubDirPreview(r);});
-    b.addEventListener('focus',function(){hubDirPreview(r);});
+    b.__rank=r.rank||0;b.__show=function(){hubDirPreview(r);};
     b.addEventListener('click',function(){hubDirOpen(r);});
     return b;
   }
   /* a folder row the query keeps -- by name, or, once every file has
      been read, by its words */
   function hubDirMatch(r,q){
+    r.rank=0;
     if(!q) return true;
-    if(String(r.name).toLowerCase().indexOf(q)>=0) return true;
-    return !!(r.words&&pvMatchWords(r.words,q).length);
+    r.rank=Math.min(hubRank(r.name,q),hubRank(hubDirName(r),q));
+    return r.rank<3||!!(r.words&&pvMatchWords(r.words,q).length);
   }
   function hubDirRender(q){
     var host=$('#presentation-hub-dir'),head=$('#presentation-hub-dirhead');
@@ -2746,7 +2905,8 @@
       Promise.all(hubDirRows.map(hubDirDeck)).then(function(){
         hubDirReading=false;renderPresentationHub();});
     }
-    var rows=hubDirRows.filter(function(r){return hubDirMatch(r,q);});
+    var rows=hubSort(hubDirRows.filter(function(r){
+      return hubDirMatch(r,q);}));
     if(!rows.length) emptyPresentationList(host,
       q?'No match':'No presentations or PowerPoint files in this folder');
     rows.forEach(function(r){host.appendChild(hubDirRow(r));});
@@ -2886,9 +3046,7 @@
       });
     });
     b.appendChild(pin);
-    /* pointing at it, or tabbing to it, shows its slides */
-    b.addEventListener('mouseenter',function(){hubPreview(p.name);});
-    b.addEventListener('focus',function(){hubPreview(p.name);});
+    b.__rank=p.rank||0;b.__show=function(now){hubPreview(p.name,now);};
     b.addEventListener('click',function(e){
       if(e&&(e.ctrlKey||e.metaKey||e.shiftKey)){
         noteSessionOpen(p.name);
@@ -3055,7 +3213,9 @@
       if(!folders[f]){folders[f]=[];order.push(f);}
       folders[f].push(p);
     });
+    loose=loose.concat(hubDirOnly?[]:hubFinds(q));
     function rowFor(p){
+      if(p.go) return hubFindRow(p);
       var b=presentationLibraryRow(p,function(){
         closePresentationHub();choosePresentation(p.name);
       });
@@ -3075,21 +3235,36 @@
     }
     if(!all.length&&!order.length&&!q) emptyPresentationList(allHost,
       'None yet');
-    loose.forEach(function(p){allHost.appendChild(rowFor(p));});
-    order.sort().forEach(function(f){
-      /* a folder with nothing matching is not listed while finding */
-      if(q&&!folders[f].length) return;
+    order.sort();
+    /* While finding, the best answer is on top: a folder whose file
+       answers better than any loose one comes before those, and a folder
+       with nothing matching is not listed */
+    if(q){
+      loose=hubSort(loose);
+      order=hubSort(order.filter(function(f){return folders[f].length;})
+        .map(function(f){
+          folders[f]=hubSort(folders[f]);
+          return {f:f,rank:folders[f][0].rank};
+        })).map(function(x){return x.f;});
+    }
+    function looseRows(){
+      loose.forEach(function(p){allHost.appendChild(rowFor(p));});
+      loose=null;
+    }
+    order.forEach(function(f){
+      if(loose&&!(q&&loose.length&&folders[f][0].rank<loose[0].rank))
+        looseRows();
       allHost.appendChild(hubFolderHead(f,folders[f].length));
       folders[f].forEach(function(p){
         var r=rowFor(p);r.classList.add('infolder');allHost.appendChild(r);
       });
     });
+    if(loose) looseRows();
     /* the preview follows the rows: the one it showed if it is still
        listed, else the first that is */
     var dirRows=hubDirRender(q);
     /* found nowhere at all: said once, where the eye starts */
-    if(q&&!recent.length&&!all.length&&!dirRows.length){
-      allHost.innerHTML='';
+    if(q&&!allHost.firstChild&&!dirRows.length){
       emptyPresentationList(allHost,'No match');
     }
     /* Recent already shows every file, and there is no folder to sort them
@@ -3103,13 +3278,12 @@
           return 'file:'+r.name===hubPvName;})[0];
         if(still) return;
       }
-      /* the folder alone previews only the folder's files */
-      if(hubDirOnly){
-        if(dirRows.length) hubDirPreview(dirRows[0]);
-        else hubPreview('',true);
-      } else if(names.length||!dirRows.length)
-        hubPreview(names.indexOf(hubPvName)>=0?hubPvName:(names[0]||''),true);
-      else hubDirPreview(dirRows[0]);
+      /* (the folder alone previews only the folder's files) */
+      var top=hubTopRow();
+      if(!hubDirOnly&&hubPvName&&names.indexOf(hubPvName)>=0)
+        hubPreview(hubPvName,true);
+      else if(top) top.__show(true);
+      else hubPreview('',true);
     }
   }
   /* dropping on the column's own background takes a presentation OUT of
@@ -3152,7 +3326,8 @@
          ||(ae.getClientRects&&!ae.getClientRects().length)));
     if(root){root.hidden=true;root.classList.remove('is-folder');}
     presentationHubDeckInert(false);
-    pvForget();hubPvName='';   /* parsed copies are for one visit */
+    pvForget();   /* parsed copies are for one visit */
+    hubPvStop();hubPvName='';hubOver=null;
     hubDirRows=null;hubDirH=null;hubDirOnly=false;
     var back=hubOpener;hubOpener=null;
     if(!had) return;
@@ -3174,6 +3349,8 @@
     var folder=!!(opts&&opts.folder===true);
     hubDirOnly=folder;root.classList.toggle('is-folder',folder);
     closeDeckPresentationDrawer();
+    if(APP.topShut) APP.topShut();
+    overShut();
     pvForget();   /* what was saved since the last visit shows */
     var fq=$('#presentation-hub-find'); if(fq) fq.value='';
     if(root.hidden){   /* closePresentationHub gives the keyboard back */
@@ -3653,6 +3830,15 @@
     if(hub) hub.addEventListener('click',function(e){
       if(e.target===hub) closePresentationHub();
     });
+    if(hub){
+      /* Only a pointer that moved points at a row. One at rest is told of
+         the rows too, as they are drawn again under it, and the preview is
+         then the row Enter opens. */
+      hub.addEventListener('mousemove',function(e){
+        if(e.movementX||e.movementY) hubPoint(e.target);});
+      hub.addEventListener('focusin',function(e){hubPoint(e.target);});
+      hub.addEventListener('keydown',hubArrow);
+    }
     var newer=$('#presentation-hub-new');
     if(newer) newer.addEventListener('click',function(){
       closePresentationHub();newPresentation();
@@ -3689,21 +3875,21 @@
         field.value='';form.hidden=true;renderPresentationHub();
       }
     });
-    /* Find filters as you type; Escape clears it before it closes the
-       dialog, and Enter opens the first presentation it kept */
+    /* Find filters as you type, and the preview shows what Enter would
+       open (hubTopRow); Escape clears it before it closes the dialog */
     var find=$('#presentation-hub-find');
     if(find){
-      find.addEventListener('input',function(){renderPresentationHub();});
+      find.addEventListener('input',function(){
+        hubPvName='';renderPresentationHub();});
       find.addEventListener('keydown',function(e){
         if(e.key==='Escape'&&find.value){
           e.preventDefault();e.stopPropagation();
           find.value='';renderPresentationHub();
-        } else if(e.key==='Enter'){
-          var first=$('#presentation-hub .presentation-hub-row');
-          if(first){e.preventDefault();first.click();}
-        } else if(e.key==='ArrowDown'){
-          var r0=$('#presentation-hub .presentation-hub-row');
-          if(r0){e.preventDefault();r0.focus();}
+        } else if(e.key==='Enter'||e.key==='ArrowDown'){
+          var top=hubTopRow();
+          if(!top) return;
+          e.preventDefault();
+          if(e.key==='Enter') top.click(); else top.focus();
         }
       });
     }
@@ -4024,7 +4210,7 @@
   function newCustomView(){
     var A=window.SemApp||{};
     var stem=A.active;
-    if(!stem||!A.enterStyling){
+    if(!stem||!A.enterStyling||!A.nbOwn(stem)){
       toast('Open a notebook first');
       return;
     }
@@ -4078,6 +4264,11 @@
       +', which is not open';
     if(!go){toast(msg+': open the notebook first',8000);return;}
     toastActs(msg,[['Open '+nb,function(){viewWaits=nm;go();}]]);
+  }
+  /* Nothing on screen shows such a view, so this is said after anything a
+     file that has just opened has to say of itself. */
+  function viewNbSay(){
+    if(isViewPres(pres)&&!viewShown()) viewNbShut();
   }
   function viewNbOpened(stem){
     if(!viewWaits||!pres||pres.name!==viewWaits||pres.nb!==stem) return;
@@ -4351,8 +4542,8 @@
      citation, a reference (figSubst), not their tokens */
   function miniTok(a){
     var t=String(a.text||'');
-    return (typeof tokHas==='function'&&tokHas(t)&&typeof figSubst==='function')
-      ?figSubst(t,a):t;
+    return ((a.role==='num'||(typeof tokHas==='function'&&tokHas(t)))
+      &&typeof figSubst==='function')?figSubst(t,a):t;
   }
   function miniText(d,a,txt,cls,centred,share){
     if(!String(txt||'').trim()) return;
@@ -4686,7 +4877,7 @@
       bs.appendChild(drawShapeSvg(a.shape||'rect',strokeCol(a,s),
         miniSw(a),a,'m'+(miniSeq++),null));
       miniStroke(bs,a);
-      if(!tall||!String(a.text||'').trim()) return;
+      if(!tall||a.ph||!String(a.text||'').trim()) return;
       var r=shpRect(a),w=document.createElement('span');
       w.className='mini-it mini-shw'+(a.va==='m'?' is-mid':a.va==='b'?' is-end':'');
       var rw=Math.max(0.02,r[2]-r[0]),rh=Math.max(0.02,r[3]-r[1]);
@@ -4894,10 +5085,11 @@
     });
   }
 
-  function dgStyleRec(id){
+  /* `rec` as what this deck changes of style `id`. With nothing in it there
+     is no record: looking at a style leaves the deck as it was */
+  function dgStylePut(id,rec){
     var st=deckStyles();
-    if(!st[id]) st[id]={};
-    return st[id];
+    if(Object.keys(rec).length) st[id]=rec; else delete st[id];
   }
   /* every box wearing a named type, as {s, i, a} across the whole deck */
   function dgWearers(id){
@@ -5378,7 +5570,7 @@
     }
     inp.addEventListener('click',function(e){e.stopPropagation();});
     inp.addEventListener('keydown',function(e){
-      e.stopPropagation();
+      keysHeld(e,true);
       if(e.key==='Enter') inp.blur();
     });
     inp.addEventListener('change',function(){
@@ -5507,7 +5699,7 @@
       };
       szi.addEventListener('click',function(e){e.stopPropagation();});
       szi.addEventListener('keydown',function(e){
-        e.stopPropagation();
+        keysHeld(e,true);
         if(e.key==='Enter'){e.preventDefault();setSize();}
       });
       szw.appendChild(szi);
@@ -5625,7 +5817,7 @@
         })();
         ti.addEventListener('click',function(e){e.stopPropagation();});
         ti.addEventListener('keydown',function(e){
-          e.stopPropagation();
+          keysHeld(e,true);
           if(e.key==='Enter') ti.blur();
         });
         ti.addEventListener('change',function(){
@@ -6695,7 +6887,8 @@
     }
     if(!d){body.innerHTML='<div class="selpane-empty">Pick a style on the '
       +'left.</div>';return;}
-    var rec=dgStyleRec(id);
+    /* what this deck changes of it, for the controls below to write to */
+    var rec=(pres.styles&&pres.styles[id])||{};
     var wear=dgFamilyWearers(id);
 
     /* ---- how it looks ----
@@ -6743,7 +6936,8 @@
       b.className='dbtn dg-b';b.textContent=label;b.title=title;
       if(on!=null) b.setAttribute('aria-pressed',on?'true':'false');
       b.addEventListener('click',function(){
-        dgRestamp(id,fn);markDirty();refresh();dgRail(ov);dgBody(ov);});
+        dgRestamp(id,function(){fn();dgStylePut(id,rec);});
+        markDirty();refresh();dgRail(ov);dgBody(ov);});
       (cur_||row).appendChild(b);
       return b;
     }
@@ -6762,7 +6956,7 @@
     szIn.setAttribute('aria-label','Text size in points');
     szIn.title='Text size, in points';
     szIn.addEventListener('keydown',function(e){
-      e.stopPropagation();
+      keysHeld(e,true);
       if(e.key==='Enter'){e.preventDefault();szIn.blur();}
     });
     szIn.addEventListener('change',function(){
@@ -6770,6 +6964,7 @@
       if(!isFinite(pt)||pt<=0) return;
       dgRestamp(id,function(){
         rec.size=sizeClamp(Math.round(ptSize(pt)*100)/100);
+        dgStylePut(id,rec);
       });
       markDirty();refresh();dgRail(ov);dgBody(ov);
     });
@@ -6806,7 +7001,8 @@
       });
     fsel.addEventListener('change',function(){
       dgRestamp(id,function(){
-        if(fsel.value) rec.font=fsel.value; else delete rec.font;});
+        if(fsel.value) rec.font=fsel.value; else delete rec.font;
+        dgStylePut(id,rec);});
       markDirty();refresh();dgRail(ov);dgBody(ov);
     });
     (cur_||row).appendChild(fsel);
@@ -6827,11 +7023,13 @@
       var held=null,was=[key in rec,rec[key]];
       ci.addEventListener('input',function(){
         if(!held) held=styleHold([id]);
-        rec[key]=ci.value;held.apply();markDirty();refresh();});
+        rec[key]=ci.value;dgStylePut(id,rec);
+        held.apply();markDirty();refresh();});
       ci.addEventListener('change',function(){dgRail(ov);dgBody(ov);});
       /* the picker closed without Apply puts the colour back */
       ci.addEventListener('cancel',function(){
         if(was[0]) rec[key]=was[1]; else delete rec[key];
+        dgStylePut(id,rec);
         if(held) held.apply();
         markDirty();refresh();dgRail(ov);dgBody(ov);
       });
@@ -6843,7 +7041,8 @@
         nb.setAttribute('aria-pressed',(v==='none').toString());
         nb.addEventListener('click',function(){
           dgRestamp(id,function(){
-            if(v==='none') delete rec[key]; else rec[key]='none';});
+            if(v==='none') delete rec[key]; else rec[key]='none';
+            dgStylePut(id,rec);});
           markDirty();refresh();dgRail(ov);dgBody(ov);
         });
         wrap.appendChild(nb);
@@ -6865,7 +7064,7 @@
         var keep={};
         ['x','y','w'].forEach(function(k){
           if(st[id]&&st[id][k]!=null) keep[k]=st[id][k];});
-        st[id]=keep;
+        dgStylePut(id,keep);
       });
       markDirty();refresh();dgRail(ov);dgBody(ov);
     });
@@ -6966,6 +7165,8 @@
     dgClose();
     var ov=document.createElement('div');
     ov.className='deck-design';ov.id='deck-design';
+    ov.setAttribute('role','dialog');
+    ov.setAttribute('aria-label','Style system');
     ov.innerHTML='<div class="dh-head">'
       +'<span class="dh-t">Style system of “'+esc(pres.name||'Untitled')
       +'”</span><span class="deck-spring"></span>'
@@ -7345,16 +7546,14 @@
         ||layoutById(newLayDefault());
       if(lay) applyLayout(ns,lay);
     }
+    /* a new slide joins the section it was inserted into. Without this an
+       insert splits the run in two and grows a divider out of nowhere. */
+    slideUnder(ns,at);
     pres.slides.splice(at,0,ns);
     /* a deck that keeps an animation rule for new slides gives it to this
        one now, before the markDirty below, so the slide and its animation
        are one undo step */
     if(typeof animRuleNewSlide==='function') animRuleNewSlide(ns);
-    /* a new slide joins the section it was inserted into. Without this an
-       insert splits the run in two and grows a divider out of nowhere. */
-    var prev=pres.slides[at-1];
-    if(prev&&prev.sec&&!(typeof partLink==='function'&&partLink(prev.sec)))
-      pres.slides[at].sec=prev.sec;
     cur=at;activePane=-1;selAnnot=null;selSet=[];
     normSections();markDirty();refresh();
   }

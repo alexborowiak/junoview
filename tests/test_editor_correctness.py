@@ -1328,16 +1328,16 @@ def test_the_scratchpad(out):
 def test_layer_folders_are_filing_not_grouping(out):
     """Layer folders are filing, not grouping.
 
-    A folder is only a name on the items in it (a.fold). Selection,
+    A folder is only a name on the items in it (layFolder). Selection,
     movement and formatting are unchanged, unlike a group, which moves and
     formats its items as one.
     """
     assert "function folderNames(s){" in out
-    assert "s.annots[i].fold=nm;" in out
+    assert "if(s.annots[i]) layFolderPut(s.annots[i],nm);" in out
     # the tool's dashed-frame icon comes from SemIcons
     assert "quickTool('frame','New folder'" in out
     # an item filed in a folder must not also appear in the loose list
-    assert "if(!ann[i]||(ann[i].grp==null&&!ann[i].fold))" in out
+    assert "if(!ann[i]||(ann[i].grp==null&&!layFolder(ann[i])))" in out
 
 
 def test_lines_can_be_bent_through_corners(out):
@@ -1390,9 +1390,12 @@ def test_undo_can_see_the_whole_presentation_not_just_its_slides(out):
     # the styles come back as definitions: restyling here would overwrite
     # the restored boxes with the restored definitions
     assert "restyleAll" not in out.split("function histRestore(")[1][:1200]
-    # written on every keystroke, so deliberately not snapshotted
-    assert "notes:pres.notes" not in out
-    assert "pad:pres.pad" not in out
+    # the talk's notes and the scratchpad are in it too, typed quietly and
+    # a step when the box is left: a step for each key would push fifty
+    # edits of the slides off the end of the stack
+    assert "notes:pres.notes||undefined," in out
+    assert "pad:(pres.pad&&pres.pad.length)?pres.pad:undefined," in out
+    assert "function(){write(el.value);markDirty(true);});" in out
 
 
 def test_match_slide_moves_a_line_which_has_no_x_y_w_h(out):

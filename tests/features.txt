@@ -2777,3 +2777,4 @@ id proj-showbar
 id psb-end
 id psb-files
 id psb-tabs
+id note-dlg-h

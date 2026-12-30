@@ -916,7 +916,7 @@
         var v=animAfterSec(parseFloat(din.value))||1;
         din.value=v;setDelay(v);});
       din.addEventListener('keydown',function(e){
-        e.stopPropagation();
+        keysHeld(e);
         if(e.key==='Enter'){e.preventDefault();din.blur();}});
     }
     [['anim-by-all',''],['anim-by-para','para'],
@@ -1065,7 +1065,7 @@
     if(gin){
       gin.addEventListener('change',function(){setCascGap(gin.value);});
       gin.addEventListener('keydown',function(e){
-        e.stopPropagation();
+        keysHeld(e);
         if(e.key==='Enter'){e.preventDefault();gin.blur();}});
     }
     function setType(type){

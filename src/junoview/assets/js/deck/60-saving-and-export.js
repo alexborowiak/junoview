@@ -646,6 +646,17 @@
     list=list.filter(dlgShown);
     return list.length?list[list.length-1]:null;
   }
+  /* every dialog that is up, shut by its own Cancel or its × */
+  function dlgsShut(){
+    var d,n=0;
+    while((d=escDlgUp()||dlgTop())&&n++<9){
+      var x=d.querySelector('.aa-head .dc-icon,.eq-head .dc-icon,'
+        +'[id$="-close"],[id$="-cancel"]');
+      if(x) x.click();
+      if(!d.isConnected||d.hidden) continue;
+      if(d.id==='chart-data') d.remove(); else d.hidden=true;
+    }
+  }
   function dlgButton(d,which){
     var sel=which==='verb'?'.primary'
       :'[id$="-cancel"],[id$="-close"],[data-dlg-cancel]';
@@ -710,8 +721,10 @@
         .test(t.type||'');
     return !!(t&&t.isContentEditable);
   }
-  /* a window keeps its top where it was as its rows come and go (app.js) */
+  /* a window keeps its top where it was as its rows come and go (app.js).
+     One made after the page was is told of here, so escDlgUp looks again. */
   function dlgStill(d){
+    escDlgs=null;
     if(APP.winStill) APP.winStill(d,d.querySelector('.aa-box'));}
   function dlgKeysBoot(){
     $$('.aa-dlg').forEach(dlgStill);
@@ -770,7 +783,10 @@
         return;
       }
       if(!inside){e.stopImmediatePropagation();return;}
-      if(dlgField(t)) return;
+      /* (a field's, but for Quick note and Go to note, which would open
+         behind the dialog) */
+      if(dlgField(t)&&!(e.altKey&&e.shiftKey&&/^Key[NO]$/.test(e.code)))
+        return;
       if(e.altKey){e.stopImmediatePropagation();return;}
       dlgKeyHeld=e;
     },true);
@@ -846,8 +862,8 @@
          (a figure refreshed in another deck, a new placement), or
        - it shows a figure an open notebook could give that has no
          kept copy yet (the capture embedAssets makes), or
-       - it shows a live link, which every self-contained write re-reads
-         from its notebook, or
+       - it shows a live link whose notebook was read again since
+         (embLooked), or
        - it plays a clip the file does not hold.
      A deliberate Save still writes every deck whole. */
   function embRefsOf(p){
@@ -868,11 +884,13 @@
      notebook can give is written with that card's title and kind, the
      kept copy's body (the notebook's, for a live link or no copy yet)
      and the code facet when the card has one (kept first, then the
-     notebook's); any other is written as the copy this session holds. */
+     notebook's); any other is written as the copy this session holds. The
+     presentation it is in is the one in `pres` (embNeedsSend). */
   function embDiffers(ref,h){
     var it=resolveRef(ref),e=embFor(ref);
+    if(embLacks(ref)) return false;
     if(it&&!it.emb){
-      if(refIsLive(ref)||!e||!h) return true;
+      if(!e||!h||(refIsLive(ref)&&!embLooked[embLiveKey(ref)])) return true;
       if(h.html!==e.html||(h.title||'')!==(it.title||'')
          ||(h.kind||'')!==(it.kind||'')) return true;
       if(!it.hasCode) return !!h.code;
@@ -882,13 +900,18 @@
     return !h||h.html!==e.html||(h.code||'')!==(e.code||'')
       ||(h.title||'')!==(e.title||'')||(h.kind||'')!==(e.kind||'');
   }
+  /* a version whose own copy is not in this window shows the cell's
+     (embKeyRaw), and that one is not written in its place */
+  function embLacks(ref){
+    return !!refVer(ref)&&!EMBED[ref]&&!refIsLive(ref);
+  }
   function embNeedsSend(p){
     if(!p||!p.name||p.kind==='view') return false;
     if((embDirtyAt[p.name]||0)>(embSentAt[p.name]||0)) return true;
     var held=embHeld[p.name]||{},heldC=embHeldClips[p.name]||{};
-    var refs=embRefsOf(p);
-    for(var i=0;i<refs.length;i++)
-      if(embDiffers(refs[i],held[refs[i]])) return true;
+    if(withDeck(p,function(){
+      return embRefsOf(p).some(function(r){return embDiffers(r,held[r]);});
+    })) return true;
     var clip=false;
     (p.slides||[]).forEach(function(s){
       (s.annots||[]).forEach(function(a){
@@ -912,12 +935,25 @@
       Object.keys(p.emb).forEach(function(r){
         var e=p.emb[r]; if(e&&e.html) h[r]=e;});
       embHeld[p.name]=h;
+      embWasDone(Object.keys(h));
     }
     if(p.media&&typeof p.media==='object'){
       var c={};
       Object.keys(p.media).forEach(function(k){c[k]=1;});
       embHeldClips[p.name]=c;
     }
+  }
+  /* the file has the new copy of a figure in every presentation that shows
+     it: what it took the place of is nobody's any more (embWas) */
+  function embWasDone(keys){
+    var any=false;
+    keys.forEach(function(k){
+      var e=EMBED[k];
+      if(!e||!e.was||!Object.keys(embHeld).every(function(nm){
+        var h=embHeld[nm][k];return !h||embIs(e,h);})) return;
+      delete e.was;any=true;
+    });
+    if(any) embSaveSoon();
   }
   function shallowDeck(p){return Object.assign({},p);}
   /* test hooks: the 20-second consolidation, now, and where the copies
@@ -931,7 +967,9 @@
         .map(function(p){return p.name;}):null};
   };
   /* strip "stem::" when only one notebook is open, so decks saved from a
-     single tab stay compatible with sidecars and --embed-deck */
+     single tab stay compatible with sidecars and --embed-deck. The copies
+     are in already (embedAssets): each is looked up by the figure's whole
+     ref, as the slide on screen does */
   function plainIfSingle(list){
     if(APP.order.length!==1) return list;
     var pfx=APP.order[0]+'::';
@@ -940,7 +978,14 @@
         ?String(a).slice(pfx.length):a;
     }
     return list.map(function(p){
-      var c=deep(p);
+      /* (the copies are megabytes: carried, not copied) */
+      var emb=p.emb,media=p.media,c=Object.assign({},p);
+      delete c.emb;delete c.media;c=deep(c);
+      if(emb&&typeof emb==='object'){
+        c.emb={};
+        Object.keys(emb).forEach(function(k){c.emb[strip(k)]=emb[k];});
+      }
+      if(media) c.media=media;
       c.slides=(c.slides||[]).map(function(s){
         s.panes=(s.panes||[]).map(strip);
         (s.annots||[]).forEach(function(a){
@@ -954,12 +999,11 @@
         });
         if(Array.isArray(s.hidden)) s.hidden=s.hidden.map(strip);
         return s;});
-      /* Liveness is keyed by ref, so it has to be stripped with the refs.
-         embedAssets runs after this and keys `emb` by the now-bare ref;
-         leaving `live` namespaced would make the two halves of every
-         single-notebook .junoview.html disagree about the same figure, and
-         refIsLive would answer "kept" for a ref the author had explicitly
-         made live. */
+      /* Liveness is keyed by ref, so it has to be stripped with the refs
+         and with `emb`; leaving `live` namespaced would make the two halves
+         of every single-notebook .junoview.html disagree about the same
+         figure, and refIsLive would answer "kept" for a ref the author had
+         explicitly made live. */
       if(c.live&&typeof c.live==='object'){
         var lv={};
         Object.keys(c.live).forEach(function(k){
@@ -1061,8 +1105,10 @@
     return (+(data.changed||{})[name]||0)>Math.max(rev,projSeen[name]||0);
   }
   function projSame(a,b){
-    return !!a&&!!b
-      &&deckSaveSig(normPres(deep(a)))===deckSaveSig(normPres(deep(b)));
+    if(!a||!b) return false;
+    a=normPres(deep(a));
+    return deckSaveSig(a)
+      ===deckSaveSig(refsLike(normPres(deep(b)),a,true));
   }
   /* `t` kept in `list` under a name of its own, which is returned: "X
      (other window)", then "(other window 2)". The same version is kept
@@ -1076,7 +1122,8 @@
       var had=savedDeck(list,c.name);
       if(had&&projSame(had,c)) return c.name;
       var used=(pres&&pres.name===c.name)||loadDraft(c.name);
-      if(had&&!used&&projAdds(normPres(deep(had)),normPres(deep(c)))){
+      var np=had&&!used&&normPres(deep(had));
+      if(np&&projAdds(np,refsLike(normPres(deep(c)),np,true))){
         list[list.indexOf(had)]=c;return c.name;
       }
       if(!had&&!used&&!savedDeck(projectPres,c.name)){
@@ -1133,10 +1180,11 @@
     if(again) winReload();
   }
   /* the file's list as this window keeps it: normalised, the kept copies
-     in the store (projectPres holds no `emb`) */
+     in the store (projectPres holds no `emb`). A figure updated here that
+     the file does not have yet stays as it is here */
   function projAsKnown(list){
     return (list||[]).filter(Boolean).map(function(p){
-      return normPres(deep(p));});
+      return normPres(deep(p),null,{older:1});});
   }
   function savedDeck(list,name){
     return list.filter(function(p){return p&&p.name===name;})[0];
@@ -1682,7 +1730,7 @@
       if(sum===was[2]||fileOurs[sum]) return null;
       return fileDeckOf(nm,t).then(function(x){
         var mine=(pres&&pres.name===nm)?pres:(loadDraft(nm)||savedByName(nm));
-        return x&&mine&&!sameDeck(mine,x.d)
+        return x&&mine&&!sameDeck(mine,x.d,true)
           ?{d:x.d,t:t,at:+was[3],hist:x.hist}:null;
       });
     });
@@ -1694,12 +1742,14 @@
     try{o=parseDeckText(t);d=folderFirstDeck(o);}catch(e){d=null;}
     if(!d) return Promise.resolve(null);
     hist=folderVersionsOf(o,d);
-    d=normPres(d);d.name=nm;
     /* the pictures a project's file names, from the project's store */
     var got={};
-    return Promise.all(Object.keys(projRefsIn(d,{})).map(function(id){
-      return projBlobGet(id).then(function(b){if(b) got[id]=b;});
-    })).then(function(){
+    return filesReady().then(function(){
+      d=normPres(d);d.name=nm;
+      return Promise.all(Object.keys(projRefsIn(d,{})).map(function(id){
+        return projBlobGet(id).then(function(b){if(b) got[id]=b;});
+      }));
+    }).then(function(){
       projRefsSwap(d,got);
       return {d:d,hist:hist};
     });
@@ -1779,16 +1829,25 @@
         if(!same()) return;
         return fileGiveWay(nm,h,x).then(function(){
           if(!pres||pres.name!==nm) return;
-          var at=cur;
-          cancelDraftWrite();
-          loadPresentation(nm);
-          source='saved';
-          cur=Math.max(0,Math.min(at,pres.slides.length-1));activePane=-1;
-          status();refresh();
+          presAgain('saved');
           toast('\u201c'+deckShownName(nm)+'\u201d was changed elsewhere and '
             +'is loaded again',8000);
         });
       }).catch(function(){}).then(function(){fileLooking=false;});
+  }
+  /* The copy here of the file on screen was replaced (its file changed
+     elsewhere, or one opened took its place): shown as it is now, on the
+     slide it was on. `from`: what it was read from (`source`). */
+  function presAgain(from){
+    var at=cur;
+    cancelDraftWrite();
+    loadPresentation(pres.name);
+    if(from) source=from;
+    cur=Math.max(0,Math.min(at,(pres.slides||[]).length-1));
+    activePane=-1;selAnnot=null;selSet=[];
+    status();
+    if(!deckEl.hidden) refresh();
+    else if(isColPres(pres)) colRefresh(pres.name);
   }
   /* The page closed before a change reached the file: the copy here is
      ahead of a file nobody has touched since. It is written now, as the
@@ -1875,29 +1934,23 @@
             if(f&&f.ref) refs.push(f.ref);});
         });
       });
-      refs.forEach(function(ref){
-          if(emb[ref]) return;
-          var it=resolveRef(ref);
-          if(it&&!it.emb){
-            var b=cloneBody(ref);
-            if(!b) return;
-            var e={title:it.title||'',kind:it.kind||'',html:b.outerHTML};
-            /* html comes from cloneBody (the kept copy), so the code must
-               come from the same preference. Otherwise a save advances
-               half the snapshot, and embStore's guard, which compares only
-               html, records no way back. */
-            var cc=it.hasCode?frameCode(ref):null;
-            if(cc) e.code=cc.outerHTML;
-            emb[ref]=e;
-            embStore(normRef(ref),e);   /* keep the session copy fresh */
-          } else {
-            var e2=embFor(ref);
-            if(e2){
-              var cp={title:e2.title,kind:e2.kind,html:e2.html};
-              if(e2.code) cp.code=e2.code;
-              emb[ref]=cp;
-            }
-          }
+      /* read as this presentation's own: a live link is one file's */
+      withDeck(p,function(){
+        refs.forEach(function(ref){
+          /* (the project file's own copy of it stays: _keep_embedded) */
+          if(emb[ref]||(opts&&opts.project&&embLacks(ref))) return;
+          var it=resolveRef(ref),e=embTaken(ref);
+          if(!e) return;
+          emb[ref]=e;
+          if(!it||it.emb) return;
+          /* keep the session copy fresh; what a live link shows is no
+             step to undo */
+          var at=embAt(ref);
+          if(!refIsLive(ref)){embStore(at,e);return;}
+          if(!EMBED[at]||EMBED[at].html!==e.html
+             ||EMBED[at].code!==(e.code||'')) embPut(at,e);
+          embLooked[at]=1;
+        });
       });
       if(Object.keys(emb).length) p.emb=emb;
       /* the clips, from the session store: the only copy a self-contained
@@ -1928,7 +1981,7 @@
     return [cp];
   }
   function deckFileText(opts,d){
-    var list=embedAssets(plainIfSingle(filePresentations(d)));
+    var list=plainIfSingle(embedAssets(filePresentations(d)));
     /* A comment belongs to the working deck, never to an export. The
        standalone page carries the deck so it can be opened again, but not
        the notes people left on it. */
@@ -2967,6 +3020,10 @@
        keystroke, but it is also the last writer and would leave a
        self-contained file refs-only. So a second, lazier timer
        consolidates once typing has stopped for about 20 seconds. */
+    embedSoon();
+  }
+  var embedTimer=null;
+  function embedSoon(){
     clearTimeout(embedTimer);
     embedTimer=setTimeout(function(){
       if(saveTarget==='project'&&APP.mode==='app'&&autosaveOn){
@@ -2975,7 +3032,6 @@
       }
     },20000);
   }
-  var embedTimer=null;
   /* "15s", "1m" or "off": the File row and the bar's chip show the same
      short text */
   function autoShort(on){
@@ -3118,7 +3174,7 @@
       i.addEventListener('change',function(){pick(p[1]);});
       /* typing a number is the menu's, not the editor's shortcuts */
       i.addEventListener('keydown',function(e){
-        e.stopPropagation();
+        keysHeld(e);
         if(e.key==='Enter'){e.preventDefault();pick(p[1]);}
       });
       i.addEventListener('click',function(e){e.stopPropagation();});
@@ -3208,9 +3264,15 @@
     }
     flushTextEdits();
   }
-  function deckLeaving(){
+  /* `to`: the file that comes next. The same one loaded again is not left,
+     and what is open over it stays. */
+  function deckLeaving(to){
     /* a guide's practice slide goes before the file is left */
     if(typeof gdLeaving==='function') gdLeaving();
+    if(!(to&&pres&&pres.name===to)){
+      if(typeof jnShut==='function') jnShut();
+      if(typeof overShut==='function') overShut();
+    }
     /* a view's bar goes with the view, its last change taken first */
     if(pres&&pres.kind==='view'&&typeof window!=='undefined'
        &&window.SemApp&&window.SemApp.exitStyling) window.SemApp.exitStyling();
@@ -3528,6 +3590,7 @@
   /* resolves true when the deck may close: nothing unsaved, or saved
      now, or the loss accepted out loud */
   function closeGuard(nm){
+    if(typeof jnShut==='function') jnShut();
     flushTextEdits();
     /* a guide's practice file was never anyone's work: it just goes */
     if(typeof gdScratchHeld==='function'&&gdScratchHeld()){
@@ -3705,7 +3768,7 @@
         renderTargetBtn();
       };
       nmIn.addEventListener('keydown',function(e){
-        e.stopPropagation();
+        keysHeld(e);
         if(e.key==='Enter'){e.preventDefault();nmIn.blur();}
         else if(e.key==='Escape'){e.preventDefault();
           nmIn.value=nameOnScreen();nmIn.blur();}
@@ -4458,7 +4521,7 @@
       renderTargetBtn();renderSaveBtn();status();
       /* whether this browser has the deck, and with newer words than the
          file, is only known once its store has answered */
-      return draftsReady();
+      return filesReady();
     }).then(function(){
       return permReadOK(h).then(function(ok){
         if(ok) return h.getFile().then(function(f){return f.text();})
@@ -6733,8 +6796,9 @@
           if(g){out+=texPlain(g[0]);rest=g[1];}
           continue;
         }
-        /* a colour, and what is only there to take room */
-        if(/^(textcolor|color|phantom|hphantom|vphantom|end)$/.test(name)){
+        /* a colour, a label, and what is only there to take room */
+        if(/^(nonumber|notag)$/.test(name)) continue;
+        if(/^(textcolor|color|label|phantom|hphantom|vphantom|end)$/.test(name)){
           g=texGroup(rest);
           if(g) rest=g[1];
           continue;
@@ -7186,8 +7250,8 @@
       /* a placeholder is a hint about the shape of the slide and is drawn
          in no export. This writer does not go through renderAnnots, so
          without this check "Title" and "Body text" would go out as real
-         text. */
-      if(a.k==='text'&&a.ph) return;
+         text. A shape waiting for its words goes as the shape it is. */
+      if(a.k==='text'&&a.ph&&!isShapeText(a)) return;
       /* an item tied to a figure other than this page's does not belong
          on this page. note.frame is set by the exploding enumerator; with
          no flip book on the slide it is null and nothing is filtered. */
@@ -7248,7 +7312,7 @@
            every render path uses (figSubst), and a references box exports
            its list. */
         var _pn=(typeof textAt==='function')?textAt(s,a):0;
-        var _pg=textPage(a,_pn<0?0:_pn);
+        var _pg=a.ph?{t:'',h:''}:textPage(a,_pn<0?0:_pn);
         ti.text=a.bib&&typeof bibBoxText==='function'?bibBoxText(a,false)
           :figSubst(_pg.t,a,note.figs);
         /* as PowerPoint's own maths, or a picture of the equation */
@@ -8946,7 +9010,7 @@
       ri.addEventListener('input',function(){
         if(bgScope()!=='range') bgScopeSet('range');});
       ri.addEventListener('keydown',function(e){
-        e.stopPropagation();
+        keysHeld(e);
         if(e.key==='Enter'){e.preventDefault();ri.blur();}
         if(e.key==='Escape'){ri.blur();}
       });
@@ -8998,24 +9062,45 @@
   /* the copy here (the deck on screen, a draft's JSON, or a saved deck)
      against a deck just read from a file: the same presentation, or
      not. The deck on screen first: a Save mints slide ids into it
-     that the draft written before the click does not carry. */
-  function sameDeck(have,np){
+     that the draft written before the click does not carry. `older`:
+     whether a figure updated here since is no difference (embSame). */
+  function sameDeck(have,np,older){
     try{
       var h=typeof have==='string'?JSON.parse(have):have;
       if(np.kind==='binder')
         return h.kind==='binder'&&binderSig(h)===binderSig(np);
-      return deckSaveSig(deckNoOids(normPres(h)))
-        ===deckSaveSig(deckNoOids(np));
+      h=normPres(h);
+      var a=deckNoOids(h),b=refsLike(deckNoOids(np),h,older);
+      /* a slide's name (sid) too, where one of the two has yet to give it
+         one: a slide gets it the first time it is shown */
+      (a.slides||[]).forEach(function(s,i){
+        var t=(b.slides||[])[i];
+        if(s&&t&&!s.sid!==!t.sid){delete s.sid;delete t.sid;}});
+      return deckSaveSig(a)===deckSaveSig(b);
     }catch(e){return false;}
   }
   /* An object's id (oid) is bookkeeping the editor mints the first time it
-     shows the object, not content, and so are the empty lists of styles and
-     references it makes ready. Without this, a file that had none would
-     count as a different deck the second time it was opened. */
+     shows the object, not content, and so are a figure's name (cap) that no
+     caption or reference uses, the empty lists of styles and references it
+     makes ready, a style's record with nothing in it, where a mark was
+     drawn, which is worked out from what it is on (mgBare), and how a linked
+     presentation stood when it was last read. Without this, a file that had
+     none would count as a different deck the second time it was opened. */
   function deckNoOids(p){
-    var c=deep(p);
+    var c=deep(p),st=c.styles,used=histCapsUsed(JSON.stringify(c));
     (c.slides||[]).forEach(function(s){
-      (s&&s.annots||[]).forEach(function(a){if(a) delete a.oid;});});
+      (s&&s.annots||[]).forEach(function(a,i,l){
+        if(!a) return;
+        delete a.oid;
+        if(a.cap&&!used[a.cap]) delete a.cap;
+        l[i]=mgBare(a);
+      });});
+    if(st&&typeof st==='object') Object.keys(st).forEach(function(k){
+      var v=st[k];
+      if(v&&typeof v==='object'&&!Object.keys(v).length) delete st[k];});
+    Object.keys(c.sections||{}).forEach(function(k){
+      var l=(c.sections[k]||{}).link;
+      if(l&&typeof l==='object'){delete l.sig;delete l.at;}});
     Object.keys(c).forEach(function(k){
       var v=c[k];
       if(v&&typeof v==='object'&&k!=='slides'&&!Object.keys(v).length)
@@ -9027,49 +9112,51 @@
      in as `choice`; Cancel, Esc or the window's x opens nothing. A copy
      that is replaced stays in the deck's History. No answer (a caller that
      did not ask) keeps both. `file`: the name of the file `txt` was read
-     from. Another copy of the deck here can be merged into it (60g).
-     Resolves to how many decks were opened. */
+     from. Another copy of the deck here can be merged into it (60g). A
+     project's file is asked about in the same way, once for all of it
+     (57d binderInFile). Resolves to how many decks were opened. */
   function importDeckTextAsk(txt,file){
     /* (a deck of the same name is only seen once the store has answered) */
-    if(!draftsLoaded) return draftsReady().then(function(){
+    if(!filesHere) return filesReady().then(function(){
       return importDeckTextAsk(txt,file);});
-    var obj=parseDeckText(txt);
+    flushTextEdits();
+    var obj=parseDeckText(txt),np=null,nm='',both=false;
     var list=(obj&&Array.isArray(obj.presentations))?obj.presentations
       :Array.isArray(obj)?obj:(obj&&Array.isArray(obj.slides))?[obj]:null;
     var pr=list&&list.length===1?list[0]:null;
-    if(pr&&Array.isArray(pr.slides)){
-      var np=normPres(pr),nm=np.name||'imported';
-      var clash=(savedByName(nm)||draftGet(nm));
-      var here=(pres&&pres.name===nm)?pres:clash;
+    /* (a folder the desktop app read is not a file: folderImportObj) */
+    var pj=list&&!obj.junoviewFolder?binderInFile(list):null;
+    if(pj&&pj.differ.length) nm=pj.nm;
+    else if(!pj&&pr&&Array.isArray(pr.slides)){
+      np=normPres(pr);
+      var name=np.name||'imported',here=evrHere(name),clash=!!here;
       if(typeof here==='string'){
         /* (null: a copy that cannot be read, which is not the same) */
         try{here=JSON.parse(here);}catch(e){here=null;}
       }
       if(clash&&!sameDeck(here,np)){
-        var both=!!file&&mfCan(here,np);
-        return new Promise(function(res){
-          askYes(Object.assign({title:'\u201c'+nm+'\u201d is already here',
-            alt:'Keep both',cancel:'Cancel'},both?{
-              what:'Merge brings what changed in the file into your copy. '
-                +'Keep both opens the file under a new name.',
-              ok:'Merge',okIc:'merge',alt2:'Replace your copy'}:{
-              what:'Replace your copy with the file, or keep both and open '
-                +'the file under a new name.',
-              ok:'Replace your copy',danger:true}),
-            function(y){
-            if(both&&y===true){
-              res(mfOpen(nm,np,folderVersionsOf(obj,pr),file));return;}
-            if(y===true||y==='alt2'){
-              flushTextEdits();
-              evrKeepOld([nm],file).then(function(){
-                res(importDeckText(txt,false,'replace'));});
-            } else if(y==='alt') res(importDeckText(txt,false,'keep'));
-            else res(0);
-          });
-        });
-      }
+        nm=name;both=!!file&&mfCan(here,np);}
     }
-    return Promise.resolve(importDeckText(txt,false));
+    if(!nm) return Promise.resolve(importDeckText(txt,false));
+    function swap(){return importDeckText(txt,false,'replace');}
+    return new Promise(function(res){
+      askYes(Object.assign({title:'\u201c'+nm+'\u201d is already here',
+        alt:'Keep both',cancel:'Cancel'},both?{
+          what:'Merge brings what changed in the file into your copy. '
+            +'Keep both opens the file under a new name.',
+          ok:'Merge',okIc:'merge',alt2:'Replace your copy'}:{
+          what:'Replace your copy with the file, or keep both and open '
+            +'the file under a new name.',
+          ok:'Replace your copy',danger:true}),
+        function(y){
+        if(both&&y===true){
+          res(mfOpen(nm,np,folderVersionsOf(obj,pr),file));return;}
+        if(y===true||y==='alt2')
+          res(evrSwap(pj?pj.differ:[nm],file,swap));
+        else if(y==='alt') res(importDeckText(txt,false,'keep'));
+        else res(0);
+      });
+    });
   }
   /* the last import opened its deck as a copy under a new name: the deck
      already here keeps the file, so the copy is not bound to it (two decks
@@ -9077,8 +9164,9 @@
   var deckImportCopy=false;
   /* `quiet`: one of many files opened together (60f evrOpen). Nothing is
      said and nothing is shown, and `choice` answers for every presentation
-     in the file: 'replace', 'keep' (both), or '' for the one here. */
-  function importDeckText(txt,silent,choice,quiet){
+     in the file: 'replace', 'keep' (both), or '' for the one here.
+     `how`: normPres's. */
+  function importDeckText(txt,silent,choice,quiet,how){
     deckImportCopy=false;
     var obj=parseDeckText(txt);
     /* a .junoview folder, read by the desktop app's server */
@@ -9099,10 +9187,16 @@
     /* the versions the file carries, by the name the file gave */
     var hist=(obj&&obj.history&&typeof obj.history==='object'
       &&!Array.isArray(obj.history))?obj.history:null;
+    /* A project's file (57d binderInFile), and the names its files take
+       here. Where the project here differs: `swap`, it gives way; `skip`,
+       it stays, and nothing new comes in from the file. */
+    var pj=silent?null:binderInFile(list),odd=!!pj&&pj.differ.length>0,
+      swap=odd&&choice==='replace',skip=odd&&!!quiet&&!choice,
+      as=pj&&!skip?binderFileAs(pj,list,swap):{},again=false;
     list.forEach(function(pr){
       if(!pr||!Array.isArray(pr.slides)) return;
-      var np=normPres(pr);
-      var base=np.name||'imported',nm=base,k=1;
+      var np=normPres(pr,null,how);
+      var base=np.name||'imported',nm=as[base]||base,k=1;
       var adopt=function(to){
         if(hist&&Object.prototype.hasOwnProperty.call(hist,base))
           hfAdopt(to,hist[base]);
@@ -9116,10 +9210,11 @@
       /* The same deck is not a new deck. A file of a deck that is already
          here and unchanged opens that deck, with no question and no
          "talk-2". */
-      if(clash&&sameDeck((pres&&pres.name===nm)?pres:clash,np)
-         /* (a project whose files had to take other names is not it) */
-         &&!(np.kind==='binder'&&(np.members||[]).some(function(m){
-           return renamed[m.deck]&&renamed[m.deck]!==m.deck;}))){
+      if(clash&&sameDeck(evrHere(nm),np)
+         /* (a project whose files had to take other names is not it, and
+            the record of one that gives way is replaced too) */
+         &&!(np.kind==='binder'&&(swap||(np.members||[]).some(function(m){
+           return renamed[m.deck]&&renamed[m.deck]!==m.deck;})))){
         adopt(nm);
         imported++;renamed[base]=nm;
         if(np.kind==='binder') binders.push(nm);
@@ -9127,10 +9222,12 @@
         return;
       }
       if(clash&&quiet&&!choice){adopt(nm);renamed[base]=nm;return;}
-      if(clash&&!silent&&(list.length===1||quiet)){
+      if(skip) return;
+      if(clash&&!silent&&(list.length===1||quiet||pj)){
         if(choice==='replace'){
           np.name=nm;
           draftSet(nm,JSON.stringify(np),true);
+          if(pres&&pres.name===nm) again=true;
           adopt(nm);
           imported++;first={name:nm,pres:np,kept:true};
           renamed[base]=nm;
@@ -9173,6 +9270,8 @@
     binders.forEach(function(b){binderImported(b,renamed);
       /* a project's pictures into this browser's store */
       if(typeof projAbsorb==='function') projAbsorb(b);});
+    /* the file on screen gave way (one opened alone is shown below) */
+    if(again&&(quiet||binders.length)) presAgain();
     if(!imported){
       if(!silent&&!quiet)
         toast(dropped
@@ -9183,8 +9282,10 @@
     if(silent||quiet){renderPresTabs();return imported;}
     if(binders.length){
       projOpenOn(binders[binders.length-1]);
-      toast('Opened the project “'+binders[binders.length-1]+'”',
-        5000);
+      /* all of it goes where new files are kept, not only the one shown */
+      deckHomesOwe();
+      toast('Opened the project “'+binders[binders.length-1]+'”'
+        +(dropped?'. '+dropped+' did not fit in this browser':''),5000);
       return imported;
     }
     if(first.kept){
@@ -9197,30 +9298,32 @@
        Recent. A file opened with the editor already up skips it, so its
        tab showed only while it was the deck on screen and went the moment
        you switched away -- with no tab to come back by. */
-    if(!deckEl.hidden&&typeof notePresentationOpen==='function')
+    if((!deckEl.hidden||isViewPres(pres))
+       &&typeof notePresentationOpen==='function')
       notePresentationOpen(pres.name);
+    /* a collection and a saved view have pages of their own, and no slides
+       to edit */
+    var wasHidden=deckEl.hidden,paged=isColPres(pres)||isViewPres(pres);
+    if(isColPres(pres)) openCollection(pres.name);
+    else if(paged) openCustomView();
     /* picked from the launcher: go straight into the editor — the whole
        point of opening a file is to get back to the presentation in it */
     /* ...where openDeck has already drawn the strip and the slide
        (setUIMode) and named it in the URL: a refresh after it built
        both a second time, 170-610 ms at 4x on Create slides and every
        File > Open (critic #1b). An editor already open is drawn here. */
-    var wasHidden=deckEl.hidden;
-    if(wasHidden) openDeck('edit');
+    else if(wasHidden) openDeck('edit');
     status();
-    if(!wasHidden) refresh();
+    if(!wasHidden&&!paged) refresh();
     /* ...and the keyboard goes to it, as openDeck hands it over: File >
        Open a presentation closed its dialog before the file was chosen,
        so with the editor already up the keyboard was left on the page */
-    if(!wasHidden&&mode==='edit') deckFocusTake();
-    if(first.kept)
-      toast('Imported '+imported+' presentation'+(imported>1?'s':'')
-        +(dropped?'. '+dropped+' did not fit in this browser':''));
-    else
-      toast('Opened “'+first.name+'”'
-        +(imported>1?' and '+(imported-1)+' other presentation'
-          +(imported>2?'s':''):'')
-        +(dropped?'. '+dropped+' did not fit in this browser':''),6000);
+    if(!wasHidden&&!paged&&mode==='edit') deckFocusTake();
+    toast('Opened “'+first.name+'”'
+      +(imported>1?' and '+(imported-1)+' other file'
+        +(imported>2?'s':''):'')
+      +(dropped?'. '+dropped+' did not fit in this browser':''),6000);
+    if(!dropped) viewNbSay();
     return imported;
   }
   window.SemDeckImport=importDeckText;       /* browser-verification hook */
@@ -9274,33 +9377,24 @@
        and the file's page would not know why (saved-file.js). */
     try{src.postMessage({junoview:'ready',reads:2},'*');}catch(e){}
   }
-  /* the one deck a handed-over file holds, or null */
-  function handoffDeck(text){
-    try{
-      var obj=parseDeckText(text);
-      var list=(obj&&Array.isArray(obj.presentations))?obj.presentations
-        :Array.isArray(obj)?obj:(obj&&Array.isArray(obj.slides))?[obj]:[];
-      return list.filter(function(p){
-        return p&&Array.isArray(p.slides);})[0]||null;
-    }catch(e){return null;}
-  }
   function handoffOpen(d,reply){
-    var one=handoffDeck(d.text);
-    if(!one){
+    var f=wlFound(d.text);
+    if(!f){
       reply('declined');
       toast('That file holds no presentation Junoview can read',8000);
       return;
     }
     var file=String(d.file||'').replace(/[\\/]/g,'').slice(0,160);
-    var k=one.slides.length;
-    askYes({title:'Open \u201c'+String(one.name||'presentation')+'\u201d?',
-      what:'From '+(file||'a saved presentation file')+', '+k+' slide'
-        +(k===1?'':'s')+'. If you did not just press Open in Junoview, choose Cancel.',
+    askYes({title:'Open \u201c'+f.name+'\u201d?',
+      what:f.what+', from '+(file||'a saved presentation file')
+        +'. If you did not just press Open in Junoview, choose Cancel.',
       ok:'Open it',cancel:'Cancel'},function(y){
       if(y!==true){reply('declined');return;}
       Promise.resolve(importDeckTextAsk(d.text,file)).then(function(got){
         if(!got){reply('declined');return;}
-        handoffBind(file,String(d.path||''),one);
+        /* (a project's file is no one presentation's: folderTextIs) */
+        if(f.one&&!isBinderPres(f.deck))
+          handoffBind(file,String(d.path||''),f.deck).then(viewNbSay);
         reply('opened');
       }).catch(function(e){
         reply('declined');
@@ -9432,6 +9526,7 @@
         toast('Opened '+opened+' files',5000);
       else if(opened&&last)
         toast('Opened. Saves to '+last);
+      if(opened) viewNbSay();
     });
     /* what landing one file does, once its question (if it had one) is
        answered */
@@ -9498,10 +9593,8 @@
         var n=fileDeckCount(txt);
         var fold=typeof folderTextIs==='function'&&folderTextIs(txt);
         return importDeckTextAsk(txt,nm).then(function(got){
-          if(got&&!fold) landedInput(n,nm);});
-      }).catch(function(e){
-        toast('Import failed: '+((e&&e.message)||e));
-      });
+          if(got&&!fold){landedInput(n,nm);viewNbSay();}});
+      }).catch(function(e){toast(deckOpenFail(nm,e),9000);});
     }
     /* the input path's landing, after any question */
     function landedInput(n,nm){
@@ -9596,7 +9689,9 @@
   function discardFromFile(nm){
     var h=fileHandle,fn=fileName||'the file';
     if(!h||!h.getFile) return;
-    flushTextEdits();flushDraftWrite();   /* nothing typed is written after */
+    /* nothing typed is written after */
+    if(typeof jnShut==='function') jnShut();
+    flushTextEdits();flushDraftWrite();
     fileReadBack(nm,h).then(function(ok){
       if(!ok){toast('Could not read '+fn);return;}
       if(!pres||pres.name!==nm) return;
@@ -9648,7 +9743,10 @@
     cur=0;activePane=-1;
   }
   function discardNow(nm){
-    cancelDraftWrite();   /* a pending write would resurrect the discard */
+    /* what a note open is writing goes too, and a write still pending would
+       resurrect what is discarded */
+    if(typeof jnShut==='function') jnShut();
+    cancelDraftWrite();
     draftDel(nm);
     loadPresentation(pres.name);
     cur=0;activePane=-1;
@@ -10360,7 +10458,7 @@
     /* A match is a place in the words it was found in: once they change
        (typing, Undo, another file) the matches are found again before one
        is stepped to or replaced, and soon after in the list. */
-    var foundGen=-1,foundIn=null,soonT=0;
+    var foundGen=-1,foundIn=null,foundOf='',soonT=0;
     function fresh(){
       flushTextEdits();
       if(foundGen!==deckGen||foundIn!==pres) scan();
@@ -10377,6 +10475,8 @@
     }
     function scan(){
       hits=[];paintHit(null);
+      /* another file is looked through from its start */
+      if(pres&&foundOf!==pres.name){foundOf=pres.name;at=-1;}
       foundGen=deckGen;foundIn=pres;
       var re=rx();
       if(re) fields().forEach(function(f,fi){
@@ -10477,7 +10577,7 @@
     function step(d){
       fresh();
       if(!hits.length) return;
-      at=(at+d+hits.length)%hits.length;
+      at=at<0&&d<0?hits.length-1:(at+d+hits.length)%hits.length;
       goHit();
     }
     /* one run of a field becomes v: a text box keeps its formatting
@@ -10807,6 +10907,8 @@
        them (Ctrl+F), to go back to when Find closes with no match shown */
     var findLb=null;
     function open(q){
+      /* an open menu would stand over it */
+      popsShut();if(APP.menusShut) APP.menusShut();
       /* on a notes page, the notes' own search */
       if(typeof jnFindOpen==='function'&&jnFindOpen(q)) return;
       /* (only as it opens: asked again while open, the keys are in Find) */
@@ -10836,7 +10938,7 @@
       pop.hidden=true;at=-1;paintHit(null);}
     [qi,ri].forEach(function(el){
       el.addEventListener('keydown',function(e){
-        e.stopPropagation();
+        keysHeld(e);
         if(e.key==='Enter'){e.preventDefault();
           if(el===ri) replaceOne(); else step(e.shiftKey?-1:1);}
         else if(e.key==='Escape'){e.preventDefault();close();}
@@ -10968,8 +11070,10 @@
        with the frames */
     if(typeof figOrderMemo!=='undefined') delete figOrderMemo[e.detail.stem];
     registerShell(e.detail.stem,e.detail.data||{});
-    if(source==='auto'&&(!pres.slides||!pres.slides.length))
+    if(source==='auto'&&(!pres.slides||!pres.slides.length)){
       pres=defaultPres();
+      if(!deckEl.hidden) autoArriving();
+    }
     if(!deckEl.hidden) refresh();
     else renderPresTabs();
     /* the open panes that compare a figure with its notebook say so again */
@@ -11048,22 +11152,36 @@
      Without this, a deck imported from a self-contained file would keep
      its figures only until the tab closed, because the drafts it leaves
      behind are refs-only by design. A copy absorbed this session is
-     fresher and is never overwritten. Called from the boot sequence once
-     the project's own copies are in, and it settles embIdbDone either
-     way, which the whole-store write in embSaveSoon waits for. */
+     fresher and is never overwritten, except by the one that took its
+     place here (`was`): the window was closed before the project file had
+     that. Called from the boot sequence once the project's own copies are
+     in, and it settles embIdbDone either way, which the whole-store write
+     in embSaveSoon waits for. */
   function embRehydrate(){
     return idbGet('emb:'+SCOPE).then(function(m){
-      if(!m||typeof m!=='object') return;
-      var added=0;
-      Object.keys(m).forEach(function(k){
-        var e=m[k];
-        if(EMBED[k]||!e||typeof e.html!=='string'||!e.html) return;
-        embStore(k,e);added++;
-        /* the project's copies never arrived: theirs still win if a
-           later fetch brings them (embApply) */
-        if(!embLoaded) embWeak[k]=1;
-      });
-      if(!added) return;
+      var n=embReadBack(m);
+      if(n.late){embSaveSoon();embedSoon();}
+      if(!n.added) return;
       if(!deckEl.hidden) refresh(); else renderPresTabs();
     }).catch(function(){}).then(function(){embIdbSettle(true);});
+  }
+  /* the stored copies `m` into the store, or with `add` those it has no
+     copy for: how many, and how many of them in the place of one that was
+     there */
+  function embReadBack(m,add){
+    var n={added:0,late:0},moved=[];
+    Object.keys(m&&typeof m==='object'?m:{}).forEach(function(k){
+      var e=m[k],at=EMBED[k],late=at&&!embWeak[k];
+      if(!e||typeof e.html!=='string'||!e.html) return;
+      if(!Array.isArray(e.was)) delete e.was;
+      if(late&&(add||!(e.was&&e.was.indexOf(embSum(at))>=0))) return;
+      if(!embTakeOver(k,e,moved)) return;
+      n.added++;if(late) n.late++;
+      /* the project's copies never arrived: theirs still win if a
+         later fetch brings them (embApply) */
+      if(!embLoaded) embWeak[k]=1;
+    });
+    embMoved(moved);
+    if(embLoaded) embWeak={};
+    return n;
   }

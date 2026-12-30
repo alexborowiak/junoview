@@ -7,7 +7,8 @@
      written is the one thing lit. With "Keep the typing line in the
      middle" the page moves under the caret as a typewriter's paper does:
      the line being typed stays at one height and never sinks to the foot
-     of the window.
+     of the window. There is room under the last page for it
+     (.lb-tw, deck.css), so the page's last lines come up as well.
      The dimming is the browser's highlight ranges (as Proofread's tints
      are): one range over everything before the lit words and one over
      everything after, drawn in a dimmer colour. Nothing is added to the
@@ -123,6 +124,7 @@
     var b=$('#lb-focus'),on=!!lbFocusMode()||lbFocusTw();
     if(b) b.setAttribute('aria-pressed',String(on));
     deckEl.classList.toggle('lb-focus-on',!!lbFocusMode()&&isLogbook());
+    deckEl.classList.toggle('lb-tw',lbFocusTw()&&isLogbook());
     if(lbFocusMode()) lbFocusSoon(); else lbFocusClear();
   }
   /* another kind of file is on screen, or a logbook is back */
@@ -156,7 +158,7 @@
     var tw=item('Keep the typing line in the middle',
       '','menuitemcheckbox',function(){
         lsSet(LB_FOCUS_TW_KEY,lbFocusTw()?'':'1',true);
-        lbFocusCentre();
+        lbFocusSync();lbFocusCentre();
       });
     tw.id='lb-focus-tw';
     b.addEventListener('mousedown',function(e){e.preventDefault();});

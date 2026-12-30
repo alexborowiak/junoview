@@ -156,6 +156,8 @@ def test_ctrl_k_finds_in_the_open_dialog_as_tabs():
             "APP.deckHub({find:true});});\n"
             "        return;\n"
             "      }\n"
+            # (what covers the side panel goes first)
+            "      (APP.deckOverShut||APP.winsShut)();\n"
             "      f.focus();f.select();") in js
 
 

@@ -94,8 +94,9 @@ DECKSRC = (
 def test_what_it_says_from_targets_and_rehearsals():
     src = DECKSRC + _lift(
         "lateAhead", "planSoFar", "lateBehind", "lateEnough", "lateClock",
-        "lateNames", "lateSays", "shownSlides", "presElapsedSec") + (
-        "var off=lateSays();\n"
+        "lateNames", "lateSays", "shownSlides", "presElapsedSec",
+        "presNow") + (
+        "var presFrom=0;var off=lateSays();\n"
         "lateFrom=0;lateOnly={1:1,4:1};var on=lateSays();\n"
         "console.log(JSON.stringify([off.saves,off.behind,"
         "off.enough&&off.enough.pick.map(function(x){return x.i;}),"
@@ -110,6 +111,25 @@ def test_what_it_says_from_targets_and_rehearsals():
     # on, just enough: what the two it skips saved, and no suggestion
     assert on_saves == "saved 3:40"
     assert on_enough is None
+
+
+def test_each_file_of_a_projects_show_has_its_own_plan():
+    """One clock runs over the whole of a project's show. How far behind the
+    second file is, is asked of the time that file has had."""
+    src = DECKSRC + _lift(
+        "planSoFar", "lateBehind", "shownSlides", "presElapsedSec",
+        "presNow", "presTimerStart", "presFileOff", "presFileOn") + (
+        "var presFrom,presHad,out=[],A={name:'A',slides:[{goal:3}]},"
+        "B={name:'B',slides:[{goal:1},{goal:1}]};\n"
+        "function at(sec,to,i){NOW=1000+sec*1000;"
+        "if(to&&to!==pres){presFileOff();pres=to;presFileOn();}"
+        "cur=i||0;out.push(lateBehind());}\n"
+        "NOW=1000;pres=A;presTimerStart();\n"
+        "at(170);at(200,B);at(290,B,1);"      # A had 200 s, B 90 of 120
+        "at(300,A);at(310,B,1);\n"           # back to A for 10 s
+        "presTimerStart();out.push(lateBehind());\n"   # Reset
+        "console.log(JSON.stringify(out));\n")
+    assert _run(src) == [-10, -60, -30, 20, -20, -120]
 
 
 def test_the_doors():

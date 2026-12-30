@@ -887,7 +887,7 @@
       var i=$(id); if(!i) return;
       i.addEventListener('change',function(){fn(parseFloat(i.value),i);});
       i.addEventListener('keydown',function(e){
-        e.stopPropagation();
+        keysHeld(e);
         if(e.key==='Enter'){e.preventDefault();i.blur();}});
     }
     num('#anim-mop-dur',function(v,i){

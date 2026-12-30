@@ -55,6 +55,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from ..notebook import deck_pack
+from .listen import SmallServer
 
 API = "/live/api"
 DEFAULT_ORIGINS = ("https://junoview.com", "https://www.junoview.com")
@@ -2451,11 +2452,8 @@ def make_handler(store: LiveStore, app_dir: Path | None,
     return Handler
 
 
-class _LiveServer(http.server.ThreadingHTTPServer):
+class _LiveServer(SmallServer):
     daemon_threads = True
-    #: a room of people opens the link in the same moment, each with six
-    #: connections; past this many waiting, Windows refuses the next
-    request_queue_size = 128
 
 
 class LiveRunning:

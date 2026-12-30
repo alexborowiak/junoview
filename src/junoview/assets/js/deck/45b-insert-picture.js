@@ -172,7 +172,7 @@
           +'this slide',5000);
         picFilesOpen();
       }
-    },'image/*');
+    },'image/*',{placed:true});
   }
   /* From notebook: a frame made for it in the middle of the slide, and the
      notebook's figures to pick from (the From notebook tile's way, without
@@ -267,7 +267,7 @@
     });
     d.addEventListener('keydown',function(e){
       if(e.key==='Escape'){e.preventDefault();e.stopPropagation();overlayHide(d);return;}
-      e.stopPropagation();
+      keysHeld(e);
       if(e.key==='Enter'&&e.target.id==='pic-pick-q'){
         var t=d.querySelector('.pjt-tile');
         if(t){e.preventDefault();t.click();}
@@ -451,7 +451,7 @@
       every.hidden=!picAllIn;
     }
     q.addEventListener('input',function(){picAllQ=q.value;apply();});
-    q.addEventListener('keydown',function(e){e.stopPropagation();});
+    q.addEventListener('keydown',function(e){keysHeld(e,true);});
     sel.addEventListener('change',function(){picAllIn=sel.value;apply();});
     bar.appendChild(q);bar.appendChild(sel);bar.appendChild(every);
     bar.appendChild(n);

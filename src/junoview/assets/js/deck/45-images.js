@@ -426,7 +426,7 @@
   function figNumber(ref){
     var n=normRef(ref)||String(ref||''),pr=splitRef(n);
     if(!pr[0]) return '';
-    var ord=figOrder(pr[0]),i=ord.indexOf(n);
+    var ord=figOrder(pr[0]),i=ord.indexOf(refCell(n));
     return i<0?'':('figure '+(i+1)+' of '+ord.length);
   }
   function imgRefreshRow(r){
@@ -506,7 +506,7 @@
         live?'Keep a copy in this file instead'
           :'Read the figure from the notebook each time instead',
         function(){
-          setRefLive(ref,!refIsLive(ref));
+          if(refIsLive(ref)) refUnlink(ref); else setRefLive(ref,1);
           markDirty();
           var l=stage.querySelector('.annot-layer');
           if(l) renderAnnots(l,pres.slides[cur]);
@@ -1085,8 +1085,8 @@
       t.title='This page\u2019s name';
       t.setAttribute('aria-label','Name of page '+(i+1));
       t.addEventListener('keydown',function(e){
-        e.stopPropagation();
-        if(e.key==='Enter') t.blur();});
+        keysHeld(e);
+        if(e.key==='Enter'||fileKey(e)) t.blur();});
       /* committed on blur, not per keystroke: renaming rebuilds this
          list, and rebuilding it under the caret loses focus */
       t.addEventListener('blur',function(){
@@ -1265,8 +1265,10 @@
     else if(ar<lo/1.01&&!held.h&&!held.y) fh=bw/lo;
     else return false;
     function r2(v){return Math.round(v*100)/100;}
+    var was=[a.x,a.y,a.w,a.h];
     a.x=r2((a.x||0)+(bw-fw)/2/pw*100);a.y=r2((a.y||0)+(bh-fh)/2/ph*100);
     a.w=r2(fw/pw*100);a.h=r2(fh/ph*100);
+    histAdoptBox(a,was);
     return true;
   }
   /* ---- A page as its own object ----
@@ -1608,9 +1610,11 @@
       return ok(a)&&a.slot&&(!a.want||a.want===kind);})[0]||null;
   }
   /* what an object that takes an empty panel's place has from it: its slot,
-     its place in the order and how it moves */
+     its turn, its place in the order, how it moves, its caption, its group
+     and what it is linked to */
   function panelInto(n,p){
-    ['slot','anim','out','outfx','focus','paths','lid','oid','zk']
+    ['slot','rot','anim','out','outfx','focus','motion','mo','paths','lid',
+      'lnk','oid','zk','cap','grp']
       .forEach(function(k){if(p[k]!=null) n[k]=p[k];});
   }
   /* Aim the next picture at an empty frame: frame `a` again after a wait
@@ -2037,13 +2041,16 @@
     document.addEventListener('click',function(e){
       if(pressNow&&pressNow.e===e) pressNow.heard=true;
       if(!overlayStack.length) return;
-      /* A click whose target is no longer in the document was inside. A
-         control whose handler re-renders its surface, or closes it and
-         opens another, is detached by the time the click bubbles here, so
-         `contains` says "outside" and the new surface would be closed.
-         Nothing outside an overlay is detached by its own click, so a
-         detached target belongs to the overlay. */
-      if(e.target&&e.target.nodeType===1&&!document.contains(e.target)) return;
+      /* A control whose handler draws its surface again, or closes it and
+         opens another, is no longer in the document by the time the click
+         bubbles here, so `contains` says "outside" of whatever is open
+         now. Such a click is weighed as it was when it began (pressBoot):
+         a row of a menu was inside it, a file's tab, drawn again by its
+         own press, was not. */
+      if(e.target&&e.target.nodeType===1&&!document.contains(e.target)){
+        if(pressNow&&pressNow.e===e) overlayShut(pressNow.shut);
+        return;
+      }
       overlayShut(overlayOutsideOf(e.target));
     });
     window.addEventListener('resize',floatsSoon);
@@ -2127,7 +2134,7 @@
   function sheetClose(sh){
     var x=sh.querySelector('[id$="-close"],[id$="-done"]')
       ||[].slice.call(sh.querySelectorAll('button')).filter(function(b){
-        return /^\s*(Close|Done)\b/.test(b.textContent||'');})[0];
+        return /^\s*(Close|Done|Cancel)\b/.test(b.textContent||'');})[0];
     if(x) x.click();
     else if(sh.classList.contains('lay-ideas')&&typeof overlayHide==='function')
       overlayHide(sh);
@@ -2156,6 +2163,52 @@
       sheetClose(sh);
     },true);
   }
+  /* ---- What is open over a page goes with it ----
+     Menus and sheets are about the file under them, and two things change
+     that file or cover it without a press outside them: the browser's Back,
+     which brings another file, and F5, which starts the show. History left
+     up over the next file would put an old version of the first one into
+     it, and a show would run behind it. So deckLeaving shuts the menus and
+     the sheets (overShut), and the start of a show and Back shut Contents,
+     the Quick note, the dialogs and the page's own windows as well
+     (overShutAll), each through its own Close or Cancel. A note open and its
+     windows are jnShut's. A dialog is not shut as a file is left:
+     it may be the one that opens the next. A panel worked beside the page
+     (data-stays: Find & replace) goes on with the next file, and is shut
+     only with `all`: at the start of a show, and as the editor closes.
+     A key opens a window the same way, over whatever is up: the menus, the
+     sheets, and the page's windows drawn over the new one, go first
+     (overMakeWay), or it would come up behind them and take what is typed
+     out of sight. */
+  function overShut(all){popsShut(all);sheetsShut();}
+  /* the menus and pop-ups alone */
+  function popsShut(all){
+    if(all) overlayCloseAll(); else overlayShut(overlayOutsideOf(null));
+    (pressOffs||[]).slice().forEach(function(x){
+      try{if(x.open()) x.close();}catch(err){}
+    });
+  }
+  function sheetsShut(){
+    /* (a sheet that asks before it closes has asked already) */
+    if(dlgShown($('#ask-dlg'))) return;
+    $$(SHEETS+',.deck-overview,.deck-scroll').forEach(function(sh){
+      if(dlgShown(sh)) sheetClose(sh);});
+  }
+  function overMakeWay(){
+    if(APP.nbOverShut) APP.nbOverShut();
+    var hub=$('#presentation-hub');
+    if(hub&&!hub.hidden) closePresentationHub();
+    overShut();
+  }
+  function overShutAll(all){
+    dlgsShut();
+    $$('.col-pick,.deck-dlg,.presentation-hub').forEach(function(d){
+      if(dlgShown(d)) sheetClose(d);});
+    if(APP.winsShut) APP.winsShut();
+    if($('#deck-parts')) partsClose();
+    if(jnQuickNow) jnQuickNow.close();   /* what was written is kept */
+    overShut(all);
+  }
   /* ---- The keyboard stays with what is in front ----
      The page behind an open sheet or dialog is covered but not inert, and
      a menu or panel sits at the end of the page, far from its button in
@@ -2166,7 +2219,8 @@
      gives the keyboard back to the control it was opened from. */
   var KEY_SHEETS=SHEETS+',.aa-dlg,.eq-dlg,'
     +'.deck-overview,.deck-dlg,.col-pick,.pfp-pop,.jn-modal,'
-    +'.auto-slides-dialog,.presentation-hub,.opendlg';
+    +'.auto-slides-dialog,.presentation-hub,.opendlg,.note-dlg,'
+    +'.helpdlg,.tour';
   var keyTab=0,                    /* 1 or -1 while a Tab is being done */
     keyOut=null;                   /* the last control used behind a sheet */
   function keyStops(box){
@@ -2180,6 +2234,23 @@
   function keySheet(){
     var t=document.elementFromPoint(window.innerWidth/2,window.innerHeight/2);
     return t&&t.closest?t.closest(KEY_SHEETS):null;
+  }
+  /* ...and its keys. Delete, the arrows or Ctrl+D, pressed on one of its
+     buttons or with nothing in hand, would change what lies behind it, out
+     of sight. So everything that acts on the page for a key asks this first
+     (55, 57i, 57v, 57w, 58, 59c, 63). Not held: Escape; the file's own keys;
+     undo and redo over a sheet about the file (its history, the checks, the
+     layouts), whose changes they take back; and a new slide over the
+     sorter, which shows it. Over a show only a window that is not about the
+     file holds them: a clicker is never dead. */
+  function sheetHolds(e){
+    if(e.key==='Escape'||fileKey(e)) return false;
+    var sh=keySheet(),c=(e.ctrlKey||e.metaKey)&&!e.altKey;
+    if(!sh) return false;
+    if(sh.matches('.deck-overview'))
+      return mode==='edit'&&!(c&&/^m$/i.test(e.key));
+    return !(sh.matches(SHEETS)
+      &&(mode==='view'||(c&&/^[zy]$/i.test(e.key))));
   }
   function keyCovered(t,sheet){
     var r=t.getBoundingClientRect(),
@@ -3794,6 +3865,7 @@
      setUIMode's startingTalk branch, beside rehStart. */
   function presTimerStart(){
     presStart=Date.now();presPaused=0;presPauseAt=0;
+    presFrom=0;presHad={};
   }
   /* ...and reads 0:00 again when the talk ends, for the next one */
   function presTimerStop(){
@@ -3809,6 +3881,17 @@
     return Math.max(0,
       Math.round(((st.pauseAt||now)-st.start-st.paused)/1000));
   }
+  function presNow(){
+    return presElapsedSec({start:presStart,paused:presPaused,
+      pauseAt:presPauseAt},Date.now());
+  }
+  /* A project's show goes from file to file on one clock, and each file's
+     plan starts at nothing. presFrom is what the clock said when the file
+     on screen began, or would have, had the show been on nothing else
+     since; presHad is the time each file has had. */
+  var presFrom=0,presHad={};
+  function presFileOff(){presHad[pres.name]=presNow()-presFrom;}
+  function presFileOn(){presFrom=presNow()-(presHad[pres.name]||0);}
   function presChannel(){
     if(presCh) return presCh;
     try{
@@ -3831,8 +3914,7 @@
     else if(msg.do==='timer'){
       if(msg.act==='reset'){
         if(presPauseAt&&typeof narrPause==='function') narrPause(false);
-        presStart=Date.now();presPaused=0;presPauseAt=0;
-        rehResume();}
+        presTimerStart();rehResume();}
       else if(msg.act==='pause'&&!presPauseAt){
         presPauseAt=Date.now();rehPause();
         if(typeof narrPause==='function') narrPause(true);}
@@ -4064,7 +4146,8 @@
     presWin.__jvState={start:presStart,paused:presPaused,
       pauseAt:presPauseAt,goal:slideGoal(sl),
       talk:pres.talkMins||0,slide:shownAt,count:shown.length,
-      planned:Math.round(planned),slideIndex:cur};
+      planned:planned?presFrom+Math.round(planned):0,from:presFrom,
+      slideIndex:cur};
     /* Black screen shows its state too */
     var bk=doc.getElementById('jvp-black');
     if(bk){
@@ -4598,7 +4681,7 @@
       if(pb.textContent!==pw) pb.textContent=pw;
       var cl=d.getElementById('jvp-clock');
       cl.textContent=Math.floor(sec/60)+':'+('0'+(sec%60)).slice(-2);
-      var over=st.talk&&sec>st.talk*60;
+      var over=st.talk&&sec-st.from>st.talk*60;
       cl.classList.toggle('over',!!over);
       /* behind or ahead of where the plan says you should be */
       var pc=d.getElementById('jvp-pace');
@@ -5607,14 +5690,16 @@
   }
   /* A version's text is its pieces and its pictures, read and put
      together again; this can take a moment for a presentation of many
-     pictures. */
-  function snapRead(id){
+     pictures. `asIs`: its figures by the names it has them under, and not
+     by the ones they go by now (refsNow). */
+  function snapRead(id,asIs){
     var K=vsKey(pres.name);
     return histOps.then(function(){return vsTake(K);}).then(function(){
       return vsText(K,id);
     }).then(function(t){
       if(typeof t!=='string') return null;
-      try{return JSON.parse(t);}catch(e){return null;}
+      try{t=JSON.parse(t);}catch(e){return null;}
+      return asIs||!t||!Array.isArray(t.slides)?t:refsNow(t,pres);
     }).catch(function(){return null;});
   }
   /* A copy of presentation `name` that is about to be lost from where it
@@ -6212,9 +6297,9 @@
     /* without the oids renderAnnots mints on first showing: a slide not
        looked at since the snapshot would read as "changed", with a "Use
        the old one" button, while By slide listed nothing (the rule
-       histSlideSig also follows) */
+       histSlideSig also follows). Nor where a mark was drawn (mgBare). */
     try{return JSON.stringify(c,function(k,v){
-      return k==='oid'?undefined:v;});}
+      return k==='oid'?undefined:mgBare(v);});}
     catch(e){return '';}
   }
   /* The longest run of these places that still rises, as {index: 1}: what
@@ -6235,6 +6320,7 @@
      either version, paired by name where both versions have names. */
   function deckDiff(then,now){
     var A=(then&&then.slides)||[],B=(now&&now.slides)||[];
+    if(!A.length&&!B.length) return {rows:[],byName:true};
     var byName=A.every(function(s2){return s2&&s2.sid;})
       &&B.every(function(s2){return s2&&s2.sid;})
       &&A.length&&B.length;

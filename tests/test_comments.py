@@ -143,7 +143,8 @@ def test_the_keys_and_the_right_click_row():
     boot = lift_fn(js, "commentsBoot")
     assert "if(!(e.ctrlKey||e.metaKey)||!e.altKey) return;" in boot
     assert "e.code!=='KeyM'" in boot
-    assert "if(deckEl.hidden||mode!=='edit') return;" in boot
+    assert ("if(deckEl.hidden||mode!=='edit'||sheetHolds(e)) return;"
+            in boot)
     # on an object's menu and on the page's
     assert ("if(typeof cmtMenuRows==='function') cmtMenuRows(c.sec,c.row,c.at);"
             in lift_fn(js, "openCanvasMenu"))

@@ -163,10 +163,12 @@ def test_a_picture_follows_its_figures_and_every_edit():
     # a figure updated from its notebook (Update > Use all new versions, a
     # reload, a kept copy) is not an edit, so the slide's JSON alone would
     # keep the old figure in its picture; the strip's per-figure count
-    # (filmRefGens) is in the signature
+    # (filmRefGens) is in the signature, and so is what the page counts from
+    # the others (test_a_page_follows_what_it_counts)
     sig = PART.split("  function svSig(k,deck){")[1].split("\n  }\n")[0]
     assert "filmRefGens(s)" in sig
-    assert "+'|'+g+'|'+deck" in sig
+    assert "return k+'|'+t+'|'+g+'|'+slideNums(s,t)+'|'+svFurn(k)+'|'+deck;" \
+        in sig
     # a deck-wide change made within 250 ms of the last pass (Numbers twice,
     # a quick undo) was answered from the memo and never drawn
     deck = PART.split("  function svDeckSig(){")[1].split("\n  }\n")[0]

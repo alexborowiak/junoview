@@ -59,8 +59,10 @@ def test_a_placeholder_is_never_carried_by_change_layout(out):
 
 def test_a_placeholder_leaves_the_editor_nowhere(out):
     # placeholders are not sent to PowerPoint, names, canvas words or
-    # thumbnail words
-    assert "      if(a.k==='text'&&a.ph) return;" in out
+    # thumbnail words (a shape waiting for its words goes there as the shape,
+    # and nothing is written in it)
+    assert "      if(a.k==='text'&&a.ph&&!isShapeText(a)) return;" in out
+    assert "var _pg=a.ph?{t:'',h:''}:textPage(a,_pn<0?0:_pn);" in out
     assert "      return a.k==='text'&&a.text&&!a.ph;});" in out
     assert ("    var tx=txs.filter(function(a){return !isShapeText(a);})[0]"
             "||txs[0];") in out

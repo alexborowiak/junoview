@@ -395,7 +395,7 @@
     ck.addEventListener('change',function(){
       lsSet(LB_BMSHOW,ck.checked?'on':'',true);lbBmShow(ck.checked);});
     d.addEventListener('keydown',function(e){
-      if(e.key!=='Escape') e.stopPropagation();
+      if(e.key!=='Escape') keysHeld(e);
       if(e.key==='Enter'&&e.target===q){e.preventDefault();add();}
     });
     function shut(){overlayDrop(d);}
@@ -442,6 +442,7 @@
            inp.addEventListener('keydown',function(e){
              if(e.key==='Enter'){e.preventDefault();e.stopPropagation();take();}
              else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();draw();}
+             else if(fileKey(e)) take();
            });
            inp.addEventListener('blur',function(){
              setTimeout(function(){if(inp.isConnected) take();},0);});
@@ -505,7 +506,7 @@
     }
     q.addEventListener('input',draw);
     q.addEventListener('keydown',function(e){
-      e.stopPropagation();
+      keysHeld(e);
       if(e.key==='Enter'){
         e.preventDefault();
         var first=list.querySelector('.lb-goto-r');

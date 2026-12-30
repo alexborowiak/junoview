@@ -349,7 +349,7 @@
     }
     post.addEventListener('click',doPost);
     ta.addEventListener('keydown',function(e){
-      e.stopPropagation();
+      keysHeld(e);
       if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();doPost();}
       if(e.key==='Escape'){e.preventDefault();ta.blur();}
     });
@@ -459,7 +459,7 @@
         ec.addEventListener('click',function(){cmtEditing=null;cmtRender(true);});
         es.addEventListener('click',save);
         ea.addEventListener('keydown',function(e){
-          e.stopPropagation();
+          keysHeld(e);
           if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();save();}
           if(e.key==='Escape'){e.preventDefault();cmtEditing=null;cmtRender(true);}
         });
@@ -517,7 +517,7 @@
       }
       rp2.addEventListener('click',send);
       ra.addEventListener('keydown',function(e){
-        e.stopPropagation();
+        keysHeld(e);
         if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();send();}
         if(e.key==='Escape'){e.preventDefault();
           cmtReplyTo=null;cmtReplyDraft='';cmtRender(true);}
@@ -599,7 +599,7 @@
          on a German keyboard) and must reach the box it is typed in */
       if(e.getModifierState&&e.getModifierState('AltGraph')) return;
       if(String(e.key).toLowerCase()!=='m'&&e.code!=='KeyM') return;
-      if(deckEl.hidden||mode!=='edit') return;
+      if(deckEl.hidden||mode!=='edit'||sheetHolds(e)) return;
       e.preventDefault();e.stopPropagation();
       cmtNew(null);
     },true);

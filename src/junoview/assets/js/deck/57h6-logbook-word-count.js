@@ -335,7 +335,7 @@
     if(value) inp.value=String(value);
     inp.addEventListener('keydown',function(e){
       if(e.key==='Enter'){e.preventDefault();inp.blur();}
-      if(e.key!=='Escape') e.stopPropagation();
+      if(e.key!=='Escape') keysHeld(e);
     });
     inp.addEventListener('change',function(){
       var v=Math.floor(+inp.value);
@@ -460,7 +460,7 @@
     var m=document.createElement('div');
     m.className='sh-menu lb-wc-menu';m.id='lb-count-menu';
     m.addEventListener('keydown',function(e){
-      if(e.key!=='Escape') e.stopPropagation();});
+      if(e.key!=='Escape') keysHeld(e);});
     lbWcMenuEl=m;m._lbBtn=btn;
     flushTextEdits();
     overlayMount(btn,m);

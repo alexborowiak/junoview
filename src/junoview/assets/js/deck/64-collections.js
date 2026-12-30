@@ -201,12 +201,15 @@
   }
   /* normPres hands a collection here: the same namespacing of refs, the
      same absorbing of its embedded copies, and nothing a deck carries */
-  function colNorm(p,stem){
+  function colNorm(p,stem,how){
+    var names=null;
     function ns(a){
       if(!a) return a;
+      if(names&&names[a]) return names[a];
       if(String(a).indexOf('::')>=0) return a;
-      return stem?nsKey(stem,a):(normRef(a)||a);
+      return stem?nsKey(stem,a):refNamed(a);
     }
+    names=embAbsorb(p,ns,stem,how);
     var out={name:String(p.name||'collection'),kind:'collection',
       slides:[],items:[]};
     (Array.isArray(p.items)?p.items:[]).forEach(function(it){
@@ -215,7 +218,6 @@
     if(p.layout==='canvas') out.layout='canvas';
     var pl=colPlayNorm(p.play); if(pl) out.play=pl;
     if(typeof p.folder==='string'&&p.folder) out.folder=p.folder;
-    embAbsorb(p,ns);
     return out;
   }
   /* every cell a collection shows, for embedAssets */
@@ -265,21 +267,25 @@
     colRefresh(model.name);
   }
   /* ---- taking a cell out of a notebook ---------------------------------
-     The kept copy is captured now, from the live card (fromLive, so a
-     deck's own kept copy of the same ref is not what gets filed), the way
-     embedAssets captures a frame; the card's own facts ride in `meta`. */
-  function colCapture(ref){
-    var it=resolveRef(ref); if(!it) return false;
-    var b=cloneBody(ref,true); if(!b) return false;
+     The copy is the live card as it is now (fromLive, so a deck's own kept
+     copy of the same ref is not what gets filed), the way embedAssets
+     captures a frame; the card's own facts ride in `meta`. */
+  function colTaken(ref){
+    var it=resolveRef(ref),b=it&&cloneBody(ref,true); if(!b) return null;
     var e={title:it.title||'',kind:it.kind||'',html:b.outerHTML};
     var cc=cloneCode(ref);
     if(cc) e.code=cc.outerHTML;
-    /* the copy kept already, unchanged: 'same' (still a capture, but not
-       an update for colUpdate to count) */
-    var was=EMBED[normRef(ref)||ref];
+    return e;
+  }
+  /* Update from notebooks: in place of the copy kept already */
+  function colCapture(ref){
+    var e=colTaken(ref); if(!e) return false;
+    /* that copy, unchanged: 'same' (still a capture, but not an update
+       for colUpdate to count) */
+    var was=EMBED[embAt(ref)];
     var same=!!was&&sameCardHtml(was.html,e.html)
       &&(was.code||'')===(e.code||'')&&(was.title||'')===e.title;
-    embStore(normRef(ref)||ref,e);
+    embStore(embAt(ref),e);
     embSaveSoon();
     return same?'same':true;
   }
@@ -287,8 +293,7 @@
     if(!stem||!card||!card.dataset.anchor) return null;
     var ref=nsKey(stem,card.dataset.anchor);
     if(!resolveRef(ref)) return null;
-    colCapture(ref);
-    var d=card.dataset;
+    var e=colTaken(ref),d=card.dataset;
     var keep=[].filter.call(card.classList,function(c){
       return /^(k-|has-|ckmain-)/.test(c);});
     var meta={cls:keep.join(' ')};
@@ -310,6 +315,7 @@
       title:ti?ti.textContent.trim():'',meta:meta,at:Date.now()};
     var cap=card.querySelector(':scope>.caption');
     if(cap&&cap.innerHTML.trim()) o.cap=cap.innerHTML;
+    if(e) o.copy=e;   /* until it is in a collection (colAdd) */
     return o;
   }
   /* the cells Plot trace finds behind a figure, minus the figure itself:
@@ -338,11 +344,16 @@
       delete par.fold;   /* what you just linked is what you want to see */
     }
     var have={},n=0;
-    host.forEach(function(x){if(x.ref) have[x.ref]=1;});
+    /* a cell is in it once, whichever version */
+    host.forEach(function(x){if(x.ref) have[refCell(x.ref)]=1;});
     items.forEach(function(it){
       if(!it) return;
-      if(it.ref&&have[it.ref]) return;
-      if(it.ref) have[it.ref]=1;
+      if(it.ref&&have[refCell(it.ref)]) return;
+      if(it.ref) have[refCell(it.ref)]=1;
+      /* a collected cell is never an update: a presentation that has the
+         figure from an earlier run keeps that one (embNameFor) */
+      if(it.copy) it.ref=embKept(it.ref,it.copy);
+      delete it.copy;
       host.push(it);n++;
     });
     if(n) colCommit(model);
@@ -3494,19 +3505,27 @@
        editor's own keys stand down while it is hidden, so a collection
        open as `pres` would otherwise have an undo history and no key for
        it. Not in a field (a note being written keeps the field's own
-       undo), not under a menu or the picker, not at Home. */
+       undo), not under a menu or the picker, not at Home. Ctrl+S saves it
+       from anywhere in the tab, with the words being typed. */
     document.addEventListener('keydown',function(e){
       if(!(e.ctrlKey||e.metaKey)||e.altKey) return;
-      var k=e.key,z=(k==='z'||k==='Z'),y=(k==='y'||k==='Y');
-      if(!z&&!y) return;
+      var k=e.key,z=(k==='z'||k==='Z'),y=(k==='y'||k==='Y'),
+        s=(k==='s'||k==='S');
+      if(!z&&!y&&!s) return;
       if(!deckEl.hidden||!isColPres(pres)) return;
       var A=window.SemApp||{};
       if(A.active!==colKey(pres.name)
          ||document.body.classList.contains('welcoming')) return;
+      if(s){
+        e.preventDefault();
+        if(colWordsKeep) colWordsKeep();
+        saveNow();
+        return;
+      }
       var t=e.target||{},tag=(t.tagName||'').toLowerCase();
       if(tag==='input'||tag==='textarea'||tag==='select'
          ||t.isContentEditable) return;
-      if(colMenuEl||document.querySelector('.col-pick')) return;
+      if(colMenuEl||keySheet()) return;
       e.preventDefault();
       /* what a toast still offers to undo may be undone by this */
       docToastAway();

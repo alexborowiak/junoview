@@ -44,6 +44,7 @@ from typing import Any
 
 from .._write import replace_text
 from . import deck_pack
+from .deck_copies import cell_of
 from .deck_schema import Problem, validate_deck
 
 __all__ = ["Deck", "Slide", "Item", "open_deck"]
@@ -85,8 +86,9 @@ class Item:
     @property
     def name(self) -> str:
         """The short name a figure is known by — the anchor's last
-        segment, since refs are namespaced ``notebook::anchor``."""
-        r = self.ref
+        segment, since refs are namespaced ``notebook::anchor``, without
+        the version a copy of the presentation's own has."""
+        r = cell_of(self.ref)
         return r.rsplit("::", 1)[-1] if r else ""
 
     @property

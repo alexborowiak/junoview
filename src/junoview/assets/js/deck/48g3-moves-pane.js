@@ -431,11 +431,7 @@
     var mod=e.ctrlKey||e.metaKey;
     if(e.key==='Escape'){
       e.preventDefault();e.stopPropagation();ta.blur();return;}
-    if(mod&&!e.altKey&&(e.key==='s'||e.key==='S')){
-      e.preventDefault();e.stopPropagation();flush();
-      var sb=$('#dc-save'); if(sb) sb.click();
-      return;
-    }
+    if(fileKey(e)){flush();return;}
     keysHeld(e);
     if(e.key==='Enter'&&(e.shiftKey||mod)&&!e.altKey){
       e.preventDefault();flush();go();return;}

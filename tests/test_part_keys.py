@@ -300,6 +300,6 @@ def test_the_talk_panel_rows_and_their_wiring():
     assert "partTalkKeysSync();" in lift_fn(deck, "partKeysControlsSync")
     # the list follows the show, in a talk and in a binder
     assert "partTalkSync();" in lift_fn(deck, "partShowNote")
-    assert "partTalkSync();" in lift_fn(deck, "binderShow")
+    assert "partShowNote();" in lift_fn(deck, "goFile")
     css = assets.load("css/deck.css")
     assert ".tk-row[hidden]{display:none;}" in css

@@ -824,7 +824,7 @@ def _make_handler(state: _AppState):
                 shown = with_pictures(nb, f.parent)
                 note = note_in_place(old,
                                      parse_notebook(shown, render_raw=False),
-                                     cell_id, idx, shown)
+                                     idx, shown)
             if note:
                 warm_local(new)
                 return {**out, "ver": new.ver, "note": note}

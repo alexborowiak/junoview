@@ -14,6 +14,7 @@ import threading
 from pathlib import Path
 
 from .._write import replace_text
+from ..notebook.deck_copies import copy_named, own_copies
 from ..notebook.deck_pack import escape_surrogates
 from ..notebook.loader import is_url, stem_for, url_stem
 from ..notebook.pptx_read import is_pptx_name
@@ -110,9 +111,7 @@ class _AppState:
             return
         if not isinstance(d, dict):
             return
-        # plain: this file keeps its presentations as a list, and a packed
-        # form found here is not unpacked
-        self.presentations = plain_presentations(d.get("presentations"))
+        self.presentations = _read_presentations(d)
         for name in ("open", "recent"):
             v = d.get(name)
             setattr(self, name,
@@ -173,7 +172,7 @@ class _AppState:
                 setattr(self, name, held + [
                     x for x in (v if isinstance(v, list) else [])
                     if isinstance(x, str) and x not in held])
-        pres = plain_presentations(d.get("presentations"))
+        pres = _read_presentations(d)
         if pres != self.presentations:
             self._note_changed(pres)
             self.presentations = pres
@@ -318,6 +317,14 @@ class _AppState:
         return taken
 
 
+def _read_presentations(d: dict) -> list:
+    """A project file's presentations. Plain: this file keeps them as a
+    list, and a packed form found here is not unpacked. Where two have a copy
+    of their own of one figure, each has a ref of its own for it: the page
+    boots without the copies, and cannot tell."""
+    return own_copies(plain_presentations(d.get("presentations")))
+
+
 def _keep_embedded(old: list, new: list) -> list:
     """Carry each deck's ``emb`` block forward when the write omits it.
 
@@ -371,6 +378,14 @@ def _keep_embedded(old: list, new: list) -> list:
                        if r not in mine and r in placed(p)}
                 if gap:
                     add[f] = {**mine, **gap}
+            # a figure the page has since given a name of its own (a version
+            # of its cell) has its copy here under the name it had
+            emb, theirs = add.get("emb", p.get("emb")), held[k].get("emb")
+            if isinstance(emb, dict) and theirs:
+                late = {r: copy_named(r, theirs)
+                        for r in sorted(_placed_refs(p) - emb.keys())}
+                if any(late.values()):
+                    add["emb"] = {**emb, **{r: c for r, c in late.items() if c}}
             if add:
                 p = {**p, **add}
         out.append(p)

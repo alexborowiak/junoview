@@ -22,11 +22,14 @@
         section. Every copied object is locked, and `lkLock` records that
         the link locked it and what lock it had before, so Unlink gives
         back exactly the locks the part had.
-     3. Brought up to date when the talk opens, if the part changed since
-        it was copied: `sig` is a hash of what was copied. If the copies
-        here changed too (unlocked and edited, a slide deleted), nothing is
-        overwritten: the Parts view says both changed, and Update takes the
-        part's.
+     3. Brought up to date when the talk opens, or its window is come back
+        to after the part changed in another one (partsBack), slide by
+        slide, if the part changed since it was copied: `sig` keeps a mark
+        of each slide as it was copied (57a-part-changes.js). What was
+        changed here (a slide hidden for this talk, its notes) is never
+        overwritten, and what is on the slide still comes from the part.
+        Where both changed the same thing the Parts view says so, and Update
+        takes the part's.
      4. A part is edited in its own presentation. Edit opens it; while it
         is open the corner says which talk it is part of, one click back,
         and going back brings the talk up to date.
@@ -45,17 +48,15 @@
         own home as any closed deck is. Make a copy here is Embed. New
         presentation on Add is a new section of this one, not a
         presentation of its own linked in (partNewHere). */
-  /* what a copy may differ in without being different: the names the
-     editor mints, the locks, and which section / master it is filed
-     under here (a master is compared by what it looks like) */
-  /* and the link names (lid) and links (lnk) the talk gives its objects: a
-     link drawn to a part's object, or a Clone slide of one, is the talk's,
-     not an edit to the part, and counting it as one would stop the part's
-     updates */
-  var PART_KEYS_OFF={oid:1,sid:1,lock:1,lkLock:1,sec:1,lk:1,mast:1,
-    lid:1,lnk:1};
-  /* session only: what the last look at each part found, by section */
+  /* session only: what the last look at each part found, by section
+     (partFollow) */
   var partState={},partsDoneFor=null;
+  /* Session only too, for a part edited here: the marks of its slides when
+     they were last written back ({of, sig, text}: the file they are in, as
+     it is open, the marks and the text the part's file was given), which
+     Undo does not put back as it does the link's own `sig`; and how each of
+     them stood in the part, for one deleted here that Undo brings back. */
+  var partWrote={},partStood={};
   function partLink(id){
     var d=id&&pres&&pres.sections&&pres.sections[id];
     return (d&&d.link&&typeof d.link.deck==='string'&&d.link.deck)
@@ -68,14 +69,6 @@
   function partIds(){
     return sectionRuns().filter(function(r){return r.id&&partLink(r.id);})
       .map(function(r){return r.id;});
-  }
-  function partHash(str){
-    var h=0x811c9dc5,i;
-    for(i=0;i<str.length;i++){
-      h^=str.charCodeAt(i);
-      h=Math.imul(h,0x01000193)>>>0;
-    }
-    return h.toString(36)+'.'+str.length.toString(36);
   }
   /* A part's clone sets are its own. Clone-set ids are 'c1', 'c2' in every
      deck (nextCmpId), so without separation a linked presentation's c1
@@ -94,18 +87,6 @@
     Object.keys(m||{}).forEach(function(k){
       if(k!=='name'&&k!=='lk') o[k]=m[k];});
     return o;
-  }
-  /* one hash for a run of slides and the masters they wear */
-  function partSig(slides,masters){
-    var m=masters||{};
-    return partHash(JSON.stringify((slides||[]).map(function(s){
-      return [s,(s&&s.mast&&m[s.mast])?partMastBody(m[s.mast]):null];
-    }),function(k,v){
-      if(PART_KEYS_OFF[k]) return undefined;
-      /* the same set whether or not it wears a part's id */
-      if(k==='cmp'&&typeof v==='string') return v.replace(/^.*~/,'');
-      return v;
-    }));
   }
   /* the presentation a part names -- never the talk itself, and never a
      custom view, which has no slides to show */
@@ -143,9 +124,11 @@
     if(a.lkLock===1||a.lkLock==='1') delete a.lock; else a.lock=a.lkLock;
     delete a.lkLock;
   }
-  /* a slide of the talk's own from now on */
-  function partFree(s){
+  /* a part's slide is the file's own from now on (`d`, the file it is in:
+     this one) */
+  function partFree(s,d){
     if(!s) return;
+    if(s.lk) cpsCome(s,cpsColOf(d||pres,s),d||pres);
     delete s.lk;
     (s.annots||[]).forEach(partUnlockAnnot);
   }
@@ -153,10 +136,13 @@
      as the part's, every object locked. The part's own sections do not
      come across -- the part is one section here -- so an arrival a slide
      took from its section there is written onto the slide. Its named
-     versions (cuts) are the part's and mean nothing here. */
+     versions (cuts) are the part's and mean nothing here. A live link is a
+     copy of what it shows, and a named value is what it says there, so the
+     part follows it; where the slides are edited here the names stay, for
+     they go back with them (partWriteBack). */
   function partCopies(src,id){
-    var secs=src.sections||{};
-    return (src.slides||[]).map(function(s0){
+    var secs=src.sections||{},figs=liveNames(src,src.slides||[]);
+    var out=(src.slides||[]).map(function(s0){
       var s=deep(s0),d=s.sec&&secs[s.sec];
       if(typeof s.trans!=='string'&&d&&typeof d.trans==='string')
         s.trans=d.trans;
@@ -166,8 +152,11 @@
         partLockAnnot(a);
         if(a&&typeof a.cmp==='string') a.cmp=partCmpId(id,a.cmp);
       });
+      liveLeft([s],figs);
       return s;
     });
+    if(src.vals&&!partEditable(id)) valFlat(out,src.vals);
+    return out;
   }
   /* a master a part's slide wears comes with it -- master ids are 'm1',
      'm2' in every deck, so it is matched by what it looks like, and one
@@ -182,7 +171,7 @@
       /* under the part's own set id, so it is matched (and drawn) as the
          part's, never as the talk's set of the same number */
       var pr=deep(pm);
-      if(pid&&typeof pr.cmp==='string') pr.cmp=partCmpId(pid,pr.cmp);
+      if(pid) mastSets(pr,function(c){return partCmpId(pid,c);});
       var mm=mastStore(),body=JSON.stringify(partMastBody(pr)),id=null;
       Object.keys(mm).forEach(function(k){
         if(!id&&JSON.stringify(partMastBody(mm[k]))===body) id=k;});
@@ -241,8 +230,11 @@
     });
   }
   function partEditable(id){var l=partLink(id);return !!(l&&l.edit);}
-  /* what a part holds now, against what was copied, changing nothing */
-  function partLook(id){
+  /* what a part holds now, against what was copied, changing nothing: the
+     marks (partSigs) of its slides here (`me`: given, where they are known),
+     in its file (`now`) and as the two last agreed (`was`). Two that are the
+     same are no question, whatever the link says. */
+  function partLook(id,me){
     var l=partLink(id); if(!l) return null;
     var out={deck:l.deck,why:''};
     if(pres.name===l.deck){out.why='self';return out;}
@@ -252,70 +244,105 @@
     out.src=src;
     out.fresh=partCopies(src,id);
     if(!out.fresh.length){out.why='empty';return out;}
-    out.freshSig=partSig(out.fresh,src.masters);
-    var mine=(pres.slides||[]).filter(function(s){return s&&s.lk===id;});
+    var mine=partSlides(id),same;
+    out.now=partSigs(out.fresh,src.masters);
+    out.me=me||partSigs(mine,pres.masters,true);
+    out.was=partAgreed(id,out,mine);
+    same=partSame(out.me,out.now);
     /* a talk made before a part's sets had the part's own ids takes them
        on, as an update, the next time it looks */
     var bare=mine.some(function(s){return (s.annots||[]).some(function(a){
       return a&&typeof a.cmp==='string'&&!partCmpOwn(id,a.cmp);});});
-    out.srcChanged=out.freshSig!==l.sig||bare;
-    out.hereChanged=!!l.sig&&partSig(mine,pres.masters)!==l.sig;
+    out.srcChanged=bare||(!same&&!partSame(out.now,out.was));
+    out.hereChanged=!same&&!!l.sig&&!partSame(out.me,out.was);
     return out;
   }
+  function partSlides(id){
+    return (pres.slides||[]).filter(function(s){return s&&s.lk===id;});}
   /* the part's slides out, its fresh ones in -- where its first one was,
-     so slides of the talk's own put in its section stay where they are */
-  function partApply(id,look){
-    var sl=pres.slides,at=-1,i,keep=sl[cur],had={};
+     so slides of the talk's own put in its section stay where they are.
+     `mix` (partMix): only what changed in its file comes in, and the rest is
+     as it is here */
+  function partApply(id,look,mix){
+    var sl=pres.slides,at=-1,i,on=sl[cur],mine=partSlides(id),
+      put=mix?partPut(mix,mine,look.fresh):look.fresh,come,
+      /* where each of the slides here goes */
+      to=mix?mine.map(function(s,j){
+        return mix.put.findIndex(function(r){return r.a===j;});})
+        :partTwins(look.now,look.me);
     for(i=sl.length-1;i>=0;i--)
-      if(sl[i]&&sl[i].lk===id){
-        if(sl[i].sid) had[sl[i].sid]=sl[i].annots||[];
-        sl.splice(i,1);at=i;
-      }
-    /* the talk's link names and links on the part's objects come across to
-       their fresh copies (the same slide (sid), the same place in it, the
-       same kind), or Update would drop every link to the part */
-    look.fresh.forEach(function(s){
-      var old=s.sid&&had[s.sid]; if(!old) return;
-      (s.annots||[]).forEach(function(a,j){
-        var o=old[j]; if(!a||!o||o.k!==a.k) return;
-        if(o.lid) a.lid=o.lid;
-        if(Array.isArray(o.lnk)&&o.lnk.length) a.lnk=deep(o.lnk);
-      });
-    });
+      if(sl[i]&&sl[i].lk===id){sl.splice(i,1);at=i;}
+    /* the talk's links to the part's objects come across to their fresh
+       copies, or Update would drop every one */
+    if(!mix) to.forEach(function(t,j){if(t>=0) partCarry(mine[j],put[t]);});
+    come=put.filter(function(s){return look.fresh.indexOf(s)>=0;});
     if(at<0){
       for(i=0;i<sl.length;i++) if(sl[i]&&sl[i].sec===id){at=i;break;}
       if(at<0) at=sl.length;
     }
-    partMasters(look.fresh,look.src.masters,id);
-    partCmps(id,look.fresh,look.src);
-    if(typeof kitCarryColours==='function') kitCarryColours((look.src.tokens&&look.src.tokens.c)||{},pres,
-      look.fresh);
+    partMasters(come,look.src.masters,id);
+    partCmps(id,come,look.src);
+    if(typeof kitCarryColours==='function')
+      kitCarryColours((look.src.tokens&&look.src.tokens.c)||{},pres,put);
+    partAlong(look.src,pres,put);
     var l=partLink(id);
     /* edited here, they come unlocked */
-    if(l.edit) look.fresh.forEach(function(s){
+    if(l.edit) come.forEach(function(s){
       (s.annots||[]).forEach(partUnlockAnnot);});
-    Array.prototype.splice.apply(sl,[at,0].concat(look.fresh));
-    l.sig=look.freshSig;l.at=Date.now();
-    var k=sl.indexOf(keep);
-    cur=k>=0?k:Math.min(at,sl.length-1);
+    Array.prototype.splice.apply(sl,[at,0].concat(put));
+    l.sig=partSigOf(mix?mix.was:look.now);l.at=Date.now();
+    delete partWrote[id];
+    /* the slide on screen: one of the part's is its fresh copy, or what is
+       in its place where the part has it no more */
+    i=mine.indexOf(on);
+    if(i>=0) on=put[to[i]];
+    i=on?sl.indexOf(on):-1;
+    cur=i>=0?i:Math.max(at,Math.min(cur,at+put.length-1));
   }
-  /* every part, looked at; the ones that changed only there brought up to
-     date (`force`: the ones that changed here too). The names updated. */
+  /* The sources a part's slides cite, the values they name, the scripts
+     their buttons run and the styles they wear, from the file `src` into
+     `d`, either way. What is there under the same name or id stays: a part's
+     objects are compared with what was copied (partSigs), so nothing about
+     them changes for it. */
+  function partAlong(src,d,slides){
+    var objs=alongObjs(slides);
+    alongMarks(src,d,JSON.stringify(slides,function(k,v){
+      return k==='src'?undefined:v;}));
+    alongPut(alongOf(src,objs),d,objs,true);
+  }
+  /* One part brought up to date with its file as `look` found it, and what
+     Contents then says of it (partState). What was changed here stays, slide
+     by slide, and `force` (Discard edits made here) takes all of its file.
+     Where the two changed the same thing, the slides here are `held`: none
+     is written to that file until something more is changed here
+     (partWriteBack). True when something came in. */
+  function partFollow(id,look,force){
+    var st=partState[id]={deck:look.deck,why:look.why},mix=null,came;
+    if(look.why) return false;
+    if(!look.srcChanged&&!look.hereChanged){
+      st.why='current';
+      partAgree(id,partBoth(look.me,look.now));
+      return false;
+    }
+    if(look.hereChanged&&look.srcChanged&&look.was&&!force)
+      mix=partMix(look.was,look.me,look.now);
+    st.why=force||!look.hereChanged?'updated'
+      :look.srcChanged&&(!mix||mix.clash)?'both':'here';
+    came=st.why==='updated'||!!(mix&&mix.came);
+    if(came) partApply(id,look,mix);
+    else if(look.was) partAgree(id,(mix||look).was);
+    if(st.why==='both') st.held=partSig(partSlides(id),pres.masters,true);
+    return came;
+  }
+  /* every part, looked at and brought up to date (`force`: for every one,
+     or a function of its id). The names of those that something came in
+     from. */
   function partsRefresh(force){
     var up=[];
     partIds().forEach(function(id){
       var look=partLook(id);
-      var st=partState[id]={deck:look.deck,why:look.why};
-      if(look.why) return;
-      /* `force` is Discard edits made here, which is offered for a part
-         changed here. That case must not return on the line below when the
-         original had not changed, or the button would do nothing in the one
-         case it is shown for. */
-      if(!look.srcChanged&&!(force&&look.hereChanged)){
-        st.why=look.hereChanged?'here':'current';return;}
-      if(look.hereChanged&&!force){st.why='both';return;}
-      partApply(id,look);
-      st.why='updated';up.push(look.deck);
+      if(partFollow(id,look,typeof force==='function'?force(id):force))
+        up.push(look.deck);
     });
     if(up.length){normSections();partMastersPrune();}
     return up;
@@ -331,12 +358,14 @@
      there would look missing, and a draft written for the talk now would
      be taken for the newest one and hide the real one. */
   function partsOnLoad(){
-    partState={};
+    partState={};partWrote={};partStood={};partMarks={};partsOwed=false;
+    partLong.clear();
     if(!pres||!draftsLoaded) return false;
     partsDoneFor=pres;
     if(!pres.sections||!partLinksOf(pres).length) return false;
     var up=partsRefresh(false);
-    if(!up.length) return false;
+    /* (how each link stands is where undo starts from) */
+    if(!up.length){histAdoptIds();return false;}
     markDirty(true);
     partsTellUpdated(up);
     return true;
@@ -347,10 +376,40 @@
     partsDoneFor=pres;
     if(!pres.sections||!partLinksOf(pres).length) return;
     var up=partsRefresh(false);
-    if(!up.length) return;
+    if(!up.length){histAdoptIds();return;}
     histReset();markDirty(true);
     if(typeof refresh==='function'&&!deckEl.hidden) refresh();
     partsTellUpdated(up);
+  }
+  /* What came in is a step Undo takes back. Where the slides are edited here
+     undo starts again instead: a step back would put the older ones into
+     their file. */
+  function partsCame(up){
+    if(!up.length) return;
+    var mine=partIds().some(function(id){
+      return partEditable(id)&&up.indexOf(partLink(id).deck)>=0;});
+    markDirty(mine);
+    if(mine) histReset();
+    refresh();
+  }
+  /* ---- A linked file changed in another window ----
+     It comes in when this window is come back to, all of it at once: taken
+     as it is typed there, every pause would be a step here. Not in a show,
+     where the talk is read only here, or under words being typed: the next
+     time, then. */
+  var partsOwed=false;
+  function partsHeard(name){
+    if(pres&&pres.name!==name&&partLinksOf(pres).indexOf(name)>=0)
+      partsOwed=true;
+  }
+  function partsBack(){
+    if(!partsOwed||!pres||deckEl.hidden||mode!=='edit'||roHere()
+       ||liveEditors().length||$('#deck-parts')) return;
+    partsOwed=false;
+    flushDraftWrite();
+    var up=partsRefresh(false);
+    partsCame(up);
+    if(up.length) partsTellUpdated(up);
   }
   /* ---- the verbs --------------------------------------------------------- */
   /* whether `name` can be a part of this talk, and if not, why not */
@@ -397,8 +456,8 @@
   }
   function partUnlink(id){
     var d=pres.sections&&pres.sections[id]; if(!d||!d.link) return;
-    delete d.link;
     (pres.slides||[]).forEach(function(s){if(s&&s.lk===id) partFree(s);});
+    delete d.link;
     delete partState[id];
     normSections();partMastersPrune();markDirty();refresh();
   }
@@ -452,13 +511,16 @@
   /* everything a new presentation takes from the talk, so a part looks
      like the rest of it: the page, the colours, the types, the masters,
      the furniture. Not the slides, the sections, the named versions, the
-     notes or the rehearsal time -- those are the talk's. */
+     notes, the ink of its lectures or the rehearsal time -- those are the
+     talk's. Its live links go with the slides they are on. */
   var PART_NOT_TAKEN={slides:1,sections:1,cuts:1,notes:1,pad:1,talkMins:1,
-    guides:1,origin:1,live:1,name:1,ownName:1};
+    guides:1,origin:1,live:1,name:1,ownName:1,lecs:1};
   function partNewDeck(name,slides){
     var p={name:name,slides:slides};
     Object.keys(pres).forEach(function(k){
       if(!PART_NOT_TAKEN[k]&&pres[k]!=null) p[k]=deep(pres[k]);});
+    embRefsOf(p).forEach(function(r){
+      if(pres.live&&pres.live[r]) (p.live=p.live||{})[r]=1;});
     return p;
   }
   function partNameFree(name){
@@ -722,8 +784,8 @@
     }
     /* a key from the page under the view (the focus a click on its margin
        leaves there) is the view's, never the editor's: the editor's Delete
-       would take the slide on screen */
-    else if(!ov.contains(e.target)){
+       would take the slide on screen. The file's own keys go on */
+    else if(!ov.contains(e.target)&&!fileKey(e)){
       e.stopPropagation();
       if(e.key!=='Tab') e.preventDefault();
     }
@@ -1118,19 +1180,10 @@
     /* a door pressed again shuts it */
     if($('#deck-parts')){partsClose();return;}
     overviewClose();
-    /* what each part holds now, before it is drawn */
-    partIds().forEach(function(id){
-      var look=partLook(id),st=partState[id];
-      if(!look) return;
-      if(look.why){partState[id]={deck:look.deck,why:look.why};return;}
-      if(st&&st.why==='updated') return;
-      partState[id]={deck:look.deck,why:look.srcChanged
-        ?(look.hereChanged?'both':'current'):(look.hereChanged?'here':'current')};
-      if(look.srcChanged&&!look.hereChanged){
-        partApply(id,look);partState[id].why='updated';
-        normSections();partMastersPrune();markDirty();refresh();
-      }
-    });
+    /* what each part holds now, before it is drawn; what was just changed
+       on the slides of one edited here is in its file first */
+    flushDraftWrite();
+    if(!roHere()) partsCame(partsRefresh(false));
     /* inside the slide area, not over the whole window */
     var ov=document.createElement('div');
     ov.className='deck-parts';ov.id='deck-parts';
@@ -1185,7 +1238,7 @@
     /* a key from inside the view stops at its edge, except undo and
        redo, which undo a drag here */
     ov.addEventListener('keydown',function(e){
-      e.stopPropagation();
+      keysHeld(e,true);
       var k=(e.key||'').toLowerCase();
       if((e.ctrlKey||e.metaKey)&&!e.altKey&&(k==='z'||k==='y')
          &&!(e.target.closest&&e.target.closest('input,select,textarea'))){
@@ -1253,21 +1306,29 @@
   }
   /* then(), yes or no: the Contents page draws its choice again */
   function partEditAsk(id,then){
-    var l=partLink(id); if(!l) return;
+    var l=partLink(id),look; if(!l) return;
+    look=partLook(id);
     askYes({title:'Edit “'+l.deck+'” from here?',
       what:'Changes you make to these slides here change “'+l.deck
-        +'” too.',ok:'Enable edits'},function(y){
+        +'” too.'+(look&&look.hereChanged?' So does what you have changed '
+          +'on them already, such as a hidden slide.':''),
+      ok:'Enable edits'},function(y){
       if(y===true) partEditSet(id,true);
       if(then) then();
     });
   }
   function partEditSet(id,on){
     var l=partLink(id); if(!l) return;
+    /* what was just changed here goes back, as a save would send it */
+    if(!on) partWriteBack(id);
     if(on) l.edit=1; else delete l.edit;
     (pres.slides||[]).forEach(function(s){
       if(s&&s.lk===id)
         (s.annots||[]).forEach(on?partUnlockAnnot:partLockAnnot);
     });
+    /* a value reads as its name where the slides are edited (partCopies) */
+    var look=partLook(id);
+    if(look) partFollow(id,look);
     partNorm();markDirty();refresh();
     toast(on?('Edits here now change “'+l.deck+'” too')
       :'Read only again',5000);
@@ -1279,7 +1340,10 @@
      the section, named versions and arrival they had there (matched by
      id), and the masters they use are matched by appearance. That
      presentation is then saved like any other closed deck. `sig` is
-     updated so the next open finds nothing changed. */
+     updated so the next open finds nothing changed. What Undo or Redo puts
+     back is written there too (histRestore). What was changed in that file
+     meanwhile (it is open in another window) comes in here first, so that
+     writing it takes nothing back (partTakeIn). */
   function partsWriteBack(){
     if(!pres||!pres.sections) return [];
     var done=[];
@@ -1289,15 +1353,34 @@
     return done;
   }
   function partWriteBack(id){
-    var l=partLink(id); if(!l||!l.edit) return false;
-    var src=partSource(l.deck);
-    if(!src||partReaches(l.deck,pres.name)) return false;
-    var mine=(pres.slides||[]).filter(function(s){return s&&s.lk===id;});
-    if(!mine.length) return false;
-    var sig=partSig(mine,pres.masters);
-    if(sig===l.sig) return false;
-    var out=deep(src),secs=out.sections||{},bySid={},prev='';
-    (out.slides||[]).forEach(function(s){if(s&&s.sid) bySid[s.sid]=s;});
+    var l=partLink(id),w=partSent(id),mine,me,look,home;
+    if(!l||!l.edit) return false;
+    mine=partSlides(id); if(!mine.length) return false;
+    me=partSigs(mine,pres.masters,true);
+    if(partSame(me,partSigRead((w||l).sig))){if(w) l.sig=w.sig;return false;}
+    if((partState[id]||{}).held===partSigOf(me)) return false;
+    look=partLook(id,me);
+    if(!look||(look.why&&look.why!=='empty')) return false;
+    if(!look.why){
+      if(!look.hereChanged){
+        partAgree(id,partSame(me,look.now)?partBoth(me,look.now):me);
+        return false;
+      }
+      /* (nobody else has written it: the text is what was sent) */
+      if(look.srcChanged&&!(w&&draftGet(l.deck)===w.text)){
+        if(!partTakeIn(id,look)) return false;
+        mine=partSlides(id);me=partSigs(mine,pres.masters,true);
+        if(partSame(me,look.now)){
+          partAgree(id,partBoth(me,look.now));return false;}
+      }
+    }
+    /* where each slide is in that file */
+    home=look.now?partTwins(look.now,me):[];
+    var src=look.src,out=deep(src),secs=out.sections||{},prev='',
+      bySid=partStood[id]||(partStood[id]={});
+    (src.slides||[]).forEach(function(s){
+      if(s&&s.sid)
+        bySid[s.sid]={sec:s.sec,cuts:s.cuts,trans:s.trans,lk:s.lk};});
     var mm=out.masters||{},pm=pres.masters||{},made={};
     var cs=pres.components||{},oc=out.components||{},ocAny=false;
     /* a set used here under the part's id is written back without the
@@ -1308,20 +1391,35 @@
       if(cs[c]){oc[bare]=deep(cs[c]);delete oc[bare].lk;ocAny=true;}
       return bare;
     }
-    function bareMast(m){
-      var b=deep(m);if(typeof b.cmp==='string') b.cmp=homeCmp(b.cmp);
-      return b;
-    }
-    out.slides=mine.map(function(s0){
-      var s=deep(s0),o=s.sid&&bySid[s.sid];
+    function bareMast(m){return mastSets(deep(m),homeCmp);}
+    /* ...and a copy of what a live link of the part's shows (partCopies)
+       is that link again */
+    var links={},kept={};
+    embRefsOf(out).forEach(function(r){
+      if(out.live&&out.live[r]) links[refCell(r)]=r; else kept[r]=1;});
+    function homeRef(r){return kept[r]?null:links[refCell(r)];}
+    out.slides=mine.map(function(s0,i){
+      var own=(src.slides||[])[home[i]],s,o;
+      /* one that is here as its file has it stays as it is there */
+      if(own&&partBare(me[i])===partBare(look.now[home[i]])){
+        s=deep(own);partPairs(s0,s,partLinked);prev=s.sec||'';return s;}
+      s=deep(s0);o=own||(s.sid&&bySid[s.sid]);
+      if(own&&own.sid) s.sid=own.sid;
       delete s.lk;delete s.sec;
       (s.annots||[]).forEach(partUnlockAnnot);
       (s.annots||[]).forEach(function(a){
         if(a&&typeof a.cmp==='string') a.cmp=homeCmp(a.cmp);});
+      refsAs({slides:[s]},homeRef);
       var sec=o?(o.sec||''):prev;
       if(sec&&secs[sec]) s.sec=sec;
       prev=s.sec||'';
-      if(o&&o.cuts) s.cuts=o.cuts;
+      if(o&&o.cuts) s.cuts=deep(o.cuts); else delete s.cuts;
+      /* one that file shows from a third is still that one's */
+      if(o&&o.lk&&s.sec===o.lk){
+        s.lk=o.lk;
+        if(!((secs[o.lk]||{}).link||{}).edit)
+          (s.annots||[]).forEach(partLockAnnot);
+      }
       var d=s.sec&&secs[s.sec];
       if((!o||typeof o.trans!=='string')&&d&&s.trans===d.trans) delete s.trans;
       if(s.mast){
@@ -1343,20 +1441,67 @@
     });
     if(Object.keys(mm).length) out.masters=mm;
     if(ocAny) out.components=oc;
+    partAlong(pres,out,out.slides);
     out.name=l.deck;
-    if(!draftSet(l.deck,JSON.stringify(out),true)) return false;
+    var text=JSON.stringify(out);
+    if(!draftSet(l.deck,text,true)) return false;
     deckMetaSet(l.deck,{edited:Date.now(),slides:out.slides.length});
-    var home=typeof deckHomeOf==='function'?deckHomeOf(l.deck):'';
-    if(home==='project'&&typeof cpsColKept==='function') cpsColKept(l.deck);
-    else if(home==='file'&&typeof fileOwe==='function') fileOwe(l.deck);
+    var saved=typeof deckHomeOf==='function'?deckHomeOf(l.deck):'';
+    if(saved==='project'&&typeof cpsColKept==='function') cpsColKept(l.deck);
+    else if(saved==='file'&&typeof fileOwe==='function') fileOwe(l.deck);
     if(typeof pvForget==='function') pvForget();
-    l.sig=sig;l.at=Date.now();
+    partWrote[id]={of:pres,sig:'',text:text};
+    partAgree(id,me.map(function(m,i){
+      return home[i]>=0?partIdsBoth(m,look.now[home[i]])+partBare(m):m;}));
+    l.at=Date.now();
+    partState[id]={deck:l.deck,why:'current'};
+    return true;
+  }
+  /* what a part's slides were when this file, as it is open now, last wrote
+     them back */
+  function partSent(id){
+    var w=partWrote[id];return w&&w.of===pres?w:null;}
+  /* What was changed in a part's own file since the two were last the same
+     comes in here before that file is written. Where both changed a slide
+     the one here is kept, and the file as it was goes to its History. False
+     for not now: in a show, or where the slide whose words are being typed
+     would be another under them (it is done when they are left). The talk's
+     undo starts again, for a step back would put the older slides into that
+     file. */
+  function partTakeIn(id,look){
+    var l=partLink(id),of=pres,at=pres.slides[cur],i=partSlides(id).indexOf(at),
+      mix=look.was&&partMix(look.was,look.me,look.now),ae;
+    if(mix&&mix.came){
+      if(mode==='view') return false;
+      ae=document.activeElement;
+      if(i>=0&&ae&&ae.isContentEditable&&deckEl.contains(ae)
+         &&!mix.put.some(function(r){return r.a===i&&r.from==='a';})){
+        ae.addEventListener('blur',function(){
+          setTimeout(scheduleDraftWrite,0);},{once:true});
+        return false;
+      }
+      partApply(id,look,mix);
+      normSections();partMastersPrune();
+      if(pres.slides[cur]!==at){selAnnot=null;selSet=[];}
+      setTimeout(function(){
+        if(pres===of){histReset();embRedraw();}},0);
+    }
+    if(mix&&!mix.clash){
+      if(mix.came) partsTellUpdated([l.deck]);
+      return true;
+    }
+    histKeepCopy(l.deck,look.src,'',false,
+      'before the changes made in “'+pres.name+'”').catch(function(){});
+    toast('“'+l.deck+'” was changed in its own file too. A slide changed in '
+      +'both is as it is here, and as it was there in the History of “'
+      +l.deck+'”',9000);
     return true;
   }
   function partsBoot(){
     var b=$('#where-part');
     if(b) b.addEventListener('click',partChipClick);
     menuAction('#mi-parts',openParts);
+    window.addEventListener('focus',partsBack);
   }
   /* ---- A part opens as you reach it ----
      A part's divider is a heading of its own (secRow). As the slide on

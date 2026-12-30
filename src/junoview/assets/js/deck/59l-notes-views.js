@@ -365,6 +365,7 @@
     foot.appendChild(jnBtn(bic('tick'),'Done','Close (Esc)',shut));
     box.appendChild(foot);
     function shut(){if(sh.parentNode) sh.parentNode.removeChild(sh);jnBoardsDraw();}
+    sh.__jnShut=shut;
     sh.addEventListener('keydown',function(e){
       e.stopPropagation();
       if(jnNameBack(e)) return;

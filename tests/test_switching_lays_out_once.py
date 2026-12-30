@@ -170,8 +170,7 @@ def test_f5_reaches_the_deck_from_a_box_being_typed_in():
     refresh: the page reloaded under the words being typed. The box lets
     F5 through, the deck commits the words and presents."""
     box = assets.load("js/deck/20-notes-and-tables.js")
-    lets = ("if(e.key==='F5'&&!(typeof isLogbook==='function'&&isLogbook()))"
-            " return;")
+    lets = "if(fileKey(e)||findKey(e)) return;"   # test_the_files_own_keys
     # before the box's own keys, and before it stops what is left
     assert box.index(lets) < box.index(
         "if(pptTextKey(e)){e.preventDefault();e.stopPropagation();return;}"
@@ -180,8 +179,7 @@ def test_f5_reaches_the_deck_from_a_box_being_typed_in():
     typing = keys[keys.index("    if(e.target.isContentEditable){"):]
     typing = typing[:typing.index("\n    }\n")]
     # the deck: the words first, and no early return on the way to F5
-    f5 = ("else if(e.key==='F5'&&(mode==='edit'||mode==='create'))\n"
-          "        flushTextEdits();")
+    f5 = "if(fileKey(e)) flushTextEdits();"
     assert f5 in typing
     assert typing.index(f5) < typing.index(
         "else {if(pptTextKey(e)) e.preventDefault();return;}")
@@ -243,6 +241,7 @@ def test_going_back_to_a_deck_still_open_resumes_it():
 
 _GEN = """
 var deckViewGen=0,frameNodeCache={'nb::a::auto':1,'other::b::auto':2};
+var embLooked={'nb::a~live':1,'other::b~live':1};   /* ...with the frames */
 var cardElMemo=new Map();   /* the strip package's: dropFrameCache empties it */
 var viewGens={n:0,all:0,of:Object.create(null)};   /* ...and counts where */
 var ITEMS={},SHELLITEMS={},nbPres=[];
@@ -259,7 +258,7 @@ def test_whatever_reaches_a_hidden_deck_moves_the_view_generation():
                       "unregisterShell", "filmStampKey"), r"""
       var out={},k0=filmStampKey();
       dropFrameCache('nb');out.drop=deckViewGen;
-      out.kept=Object.keys(frameNodeCache);
+      out.kept=Object.keys(frameNodeCache);out.looked=Object.keys(embLooked);
       registerShell('nb',{items:[{anchor:'a',kind:'figure'}]});
       out.reg=deckViewGen;
       unregisterShell('nb');out.unreg=deckViewGen;
@@ -269,6 +268,7 @@ def test_whatever_reaches_a_hidden_deck_moves_the_view_generation():
       console.log(JSON.stringify(out));
     """)
     assert got["drop"] == 1 and got["kept"] == ["other::b::auto"]
+    assert got["looked"] == ["other::b~live"]
     assert got["reg"] == 2 and got["unreg"] == 3 and got["all"] == 4
     # the strip's reuse key moves with it, and only with it
     assert got["keyMoved"] and got["keyStill"]
@@ -279,9 +279,11 @@ def test_every_hidden_deck_branch_counts_its_change():
     one that moves deckViewGen (directly or through dropFrameCache)."""
     src = assets.deck_js()
     from helpers_js import lift_fn
-    # embedded copies (embPut -> dropFrameCache), notebooks
+    # embedded copies (embSet -> dropFrameCache; what a live link shows
+    # counts for the cell it is of), notebooks
     # opened/reloaded/closed, a version's cards arriving
-    assert "dropFrameCache(key);" in lift_fn(src, "embPut")
+    assert ("dropFrameCache(refVer(key)==='~live'?refCell(key):key);"
+            in lift_fn(src, "embSet"))
     # (the strip package names where: the notebook, or the card)
     for fn in ("registerShell", "unregisterShell"):
         assert "deckViewChanged(stem);" in lift_fn(src, fn)

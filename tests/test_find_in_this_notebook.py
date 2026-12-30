@@ -68,10 +68,13 @@ def test_the_current_match_is_the_one_you_can_see():
     assert "mark.jv-hit.on{background:#cf9a4e;color:#16202b;" in css
 
 
-def test_ctrl_f_opens_it_unless_the_deck_owns_the_window():
+def test_ctrl_f_opens_it_unless_no_notebook_is_on_screen():
     app = assets.app_js()
     assert "      if(!(e.ctrlKey||e.metaKey)||e.key!=='f') return;" in app
-    assert "      if(document.body.classList.contains('deck-open')) return;" in app
+    # the editor has a Find of its own; Home and a tab group's page have no
+    # notebook to look in, and the browser's find is left to them
+    assert ("      if(cl.contains('deck-open')||cl.contains('welcoming')\n"
+            "        ||cl.contains('group-viewing')) return;") in app
     assert ("        if(e.key==='Enter'){e.preventDefault();"
             "findGo(e.shiftKey?-1:1);}") in app
 

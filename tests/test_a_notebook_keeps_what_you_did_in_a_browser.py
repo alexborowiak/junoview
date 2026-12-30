@@ -15,10 +15,13 @@ Opt-in like the other browser checks (they need Playwright's Chromium): set
    count the note's source, which is not shown.
 7. A figure's module script runs, once.
 8. The Filters and View rows fit the window at every width.
+9. A note saved in a notebook whose cells have no ids is shown, and has
+   none either.
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 
 import pytest
@@ -43,10 +46,10 @@ CELLS = [
 WIDTHS = (1300, 1000, 768, 600, 390)
 
 
-@pytest.fixture
-def app(browser, tmp_path):  # noqa: F811
+@contextlib.contextmanager
+def _app_on(browser, tmp_path, nb):  # noqa: F811
     f = tmp_path / "report.ipynb"
-    f.write_text(json.dumps({"cells": CELLS}), encoding="utf-8")
+    f.write_text(json.dumps(nb), encoding="utf-8")
     (tmp_path / _PROJECT_FILE).write_text(json.dumps(
         {"presentations": [], "open": [str(f)], "recent": [str(f)]}),
         encoding="utf-8")
@@ -56,6 +59,12 @@ def app(browser, tmp_path):  # noqa: F811
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+@pytest.fixture
+def app(browser, tmp_path):  # noqa: F811
+    with _app_on(browser, tmp_path, {"cells": CELLS}) as a:
+        yield a
 
 
 def _card(cell: str) -> str:
@@ -98,6 +107,29 @@ def test_the_note_window_keeps_its_words(app):
     assert window("says") == ""
     ctx.close()
     assert errors == []
+
+
+def test_a_note_in_a_notebook_without_ids_is_shown(browser, tmp_path):  # noqa: F811
+    cells = [{**c, "metadata": {}} for c in CELLS]
+    for c in cells:
+        del c["id"]
+    nb = {"nbformat": 4, "nbformat_minor": 2, "metadata": {},
+          "cells": cells}
+    with _app_on(browser, tmp_path, nb) as app:
+        ctx, pg, errors = _page(app)
+        # after a code cell in the middle: the ones after it move down
+        _press(pg, _card("p2") + " .card-addnote")
+        pg.fill("#note-dlg-src", "Words of mine")
+        pg.click("#note-dlg-save")
+        new = '.nbshell:not([hidden]) .content .card[data-noteidx="3"]'
+        pg.wait_for_selector(new + ".target-flash")
+        assert "Words of mine" in pg.inner_text(new)
+        ctx.close()
+        assert errors == []
+    kept = json.loads((tmp_path / "report.ipynb").read_text("utf-8"))
+    assert kept["cells"][3] == {"cell_type": "markdown", "metadata": {},
+                                "source": "Words of mine"}
+    assert [c for c in kept["cells"] if c is not kept["cells"][3]] == cells
 
 
 def test_a_cell_hidden_while_find_is_open_stays_hidden(app):

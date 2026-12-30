@@ -241,7 +241,7 @@
     sel.value=val;
     sel.addEventListener('change',function(){fn(sel.value);});
     sel.addEventListener('keydown',function(e){
-      if(e.key!=='Tab'&&e.key!=='Escape') e.stopPropagation();});
+      if(e.key!=='Tab'&&e.key!=='Escape') keysHeld(e);});
     lab.appendChild(sel);
     return lab;
   }

@@ -466,8 +466,8 @@
     lsSet(BINDER_AT_KEY,JSON.stringify(o),true);
   }
   /* member `deck` on screen, in the mode you are in: the editor, or the
-     show, which goes on with it */
-  function binderShow(deck,slide){
+     show, which goes on with it (`back`: it goes back to it, goFile) */
+  function binderShow(deck,slide,back){
     var nm=binderCtx&&binderCtx.name;
     if(!nm) return;
     /* a folder in the folder opens as itself */
@@ -477,35 +477,30 @@
     var viewing=(mode==='view'&&!deckEl.hidden);
     if(((presFacts(nm)||{}).own||[]).indexOf(deck)>=0) binderTabDrop(deck);
     var same=(deck===pres.name);
-    if(!same){
-      if(A.exitStyling) A.exitStyling();
-      if(pres&&pres.name){
-        noteOpenSlide(pres.name,cur);
-        if(!viewing&&typeof deckViewNote==='function') deckViewNote(pres.name);
+    function put(){
+      if(!same){
+        if(A.exitStyling) A.exitStyling();
+        if(pres&&pres.name){
+          noteOpenSlide(pres.name,cur);
+          if(!viewing&&typeof deckViewNote==='function')
+            deckViewNote(pres.name);
+        }
+        lsSet(PFX+'last',deck);
+        loadPresentation(deck);
+        activePane=-1;
       }
-      lsSet(PFX+'last',deck);
-      loadPresentation(deck);
-      activePane=-1;
+      var n=(pres.slides||[]).length;
+      /* the slide asked for; else where it was left -- and the member on
+         screen already stays on the slide it is on */
+      cur=(typeof slide==='number')?Math.max(0,Math.min(n-1,slide))
+        :same?Math.max(0,Math.min(n-1,cur)):openSlideOf(deck,n);
+      binderFoldRule(nm,deck);
+      /* remembered here, not written into the binder, which would make
+         every switch a change to save */
+      if(binderAt(nm)!==deck) binderAtSet(nm,deck);
     }
-    var n=(pres.slides||[]).length;
-    /* the slide asked for; else where it was left -- and the member on
-       screen already stays on the slide it is on */
-    cur=(typeof slide==='number')?Math.max(0,Math.min(n-1,slide))
-      :same?Math.max(0,Math.min(n-1,cur)):openSlideOf(deck,n);
-    binderFoldRule(nm,deck);
-    /* remembered here, not written into the binder, which would make
-       every switch a change to save */
-    if(binderAt(nm)!==deck) binderAtSet(nm,deck);
-    if(viewing){
-      revealCount=0;selAnnot=null;selSet=[];
-      refresh();
-      setTimeout(autoArm,0);
-      if(typeof presenterSync==='function') presenterSync();
-      /* the Talk panel's list follows */
-      var tp=$('#talkpane');
-      if(tp&&!tp.hidden&&typeof partTalkSync==='function') partTalkSync();
-      return;
-    }
+    if(viewing){goFile(put,back);return;}
+    put();
     openDeck('edit');
     /* its zoom and place as they were left this visit */
     if(!same&&typeof deckViewPut==='function') deckViewPut(deck);
@@ -859,6 +854,7 @@
     /* the originals of the files moved in are removed (57w-projects.js) */
     if(moved.length&&typeof projMoveIn==='function')
       moved.forEach(function(x){projMoveIn(nm,x[0],x[1]);});
+    else if(!move) projMadeDecks(nm,added);
     toast(added.length+' file'+(added.length===1?'':'s')
       +(move?' moved into “':copy?' copied into “':' linked into “')+nm+'”'
       +(ro?', read only':''),5000);
@@ -1010,15 +1006,28 @@
     return (n||0)+' '+fdpUnit(it.kind,n||0);
   }
   /* what tells one project from another of the same name: the files it
-     holds and where they are, its folders, its pictures and references, and
-     its custom shows. Not what a copy of it changes (which file was open
-     last, whether a file is its own). */
+     holds and where they are, its folders, its pictures and references,
+     what is written about a picture, its photo albums and its custom shows.
+     Not what a copy of it changes (which file was open last, whether a file
+     is its own, the ids of its pictures). */
   function binderSig(p){
-    var b=binderNorm(p);
+    var b=binderNorm(p),path={},notes=b.pnotes||{};
+    (b.files||[]).forEach(function(f){path[f.id]=f.path;});
     return JSON.stringify([b.members.map(function(m){
       return m.deck+'\n'+(m.loc||'');}).sort(),(b.dirs||[]).slice().sort(),
-      (b.files||[]).map(function(f){return f.path+'\n'+(f.size||0);}).sort(),
-      b.shows||[]]);
+      (b.files||[]).map(function(f){
+        return [f.path,f.size||0,f.text||''].join('\n');}).sort(),
+      b.shows||[],
+      Object.keys(notes).map(function(k){
+        /* (a note opened and left empty is no note) */
+        var said=notes[k].filter(function(t){return t.text;}).map(
+          function(t){return [t.name,t.text];});
+        return said.length?JSON.stringify([
+          k.indexOf('f:')===0&&path[k.slice(2)]||k,said]):'';
+      }).filter(Boolean).sort(),
+      (b.albums||[]).map(function(a){
+        return [a.name,a.loc||'',a.pics.map(function(id){return path[id];})];
+      })]);
   }
   /* ---- one file with all of it --------------------------------------- */
   function binderDownload(nm){
@@ -1081,6 +1090,82 @@
         if(fs&&fs.length) rec.files=fs;
         return junoviewFileHtml(decks.concat([rec]));
       });
+  }
+  /* ---- A project's file, opened ----
+     The file holds the project's presentations and, last, its record. When
+     the project here is no different, the file is that project. When they
+     differ the person says which (60 importDeckTextAsk, 60f evrOpen): the
+     file's takes the place of the one here, or opens beside it. */
+  /* The project in what a file holds, `list`, or null: {rec, nm: its name,
+     here: the project here so called, or null, differ: what of that one
+     the file has otherwise (its presentations, and itself), fresh:
+     something in the file is not here at all} */
+  function binderInFile(list){
+    var bs=list.filter(function(p){
+      return isBinderPres(p)&&Array.isArray(p.slides);}),rec=bs.pop();
+    if(!rec) return null;
+    var r=binderNorm(rec),nm=r.name,here=folderIsOne(nm)?binderRec(nm):null;
+    function has(b,n){return b.members.some(function(m){return m.deck===n;});}
+    /* (several projects in one file: it is not one of them) */
+    if(bs.some(function(b){return !has(r,binderNorm(b).name);})) return null;
+    var pj={rec:rec,nm:nm,here:here,differ:[],fresh:!here};
+    if(here) list.forEach(function(p){
+      if(!p||!Array.isArray(p.slides)) return;
+      var np=normPres(p),h=evrHere(np.name);
+      if(!h) pj.fresh=true;
+      else if((p===rec||has(here,np.name))&&!sameDeck(h,np))
+        pj.differ.push(np.name);
+    });
+    if(pj.differ.length&&pj.differ.indexOf(nm)<0) pj.differ.push(nm);
+    return pj;
+  }
+  /* What the file holds made ready to come in, `swap`: in the place of the
+     project here. Returns {name in the file: name here}.
+     In its place, what only the record here says stays: which files are
+     linked, what each copy was made from, where the project is on Home. A
+     picture that is not the one here gets a new id, so the old one is still
+     there for Undo. Beside it, every file gets a free name and every
+     picture a new id: a file or a picture two projects had for their own
+     would go from both when one was deleted.
+     A file here that is not the project's is never replaced. When it is the
+     same and no project has it for its own, it is that file; else the one
+     in the file gets a free name. */
+  function binderFileAs(pj,list,swap){
+    var was=pj.here,rec=pj.rec,same=!!was&&!pj.differ.length,
+      beside=!!was&&!same&&!swap,to=pj.nm,ids={},by={},moved=false,
+      listed={};   /* the files of the project here, unless it stays too */
+    if(was&&!beside) was.members.forEach(function(m){listed[m.deck]=m;});
+    if(!same){
+      var more={};
+      if(was&&swap){
+        (rec.members||[]).forEach(function(m){
+          var w=m&&listed[m.deck];
+          if(w&&!w.own) delete m.own;
+          if(w&&w.src) m.src=w.src;});
+        if(was.folder) rec.folder=was.folder;
+        if(was.gone) rec.gone=was.gone;
+        (rec.files||[]).forEach(function(f){
+          if(f&&f.data&&(was.files||[]).some(function(w){
+            return w.id===f.id&&!(f.size&&['size','w','h'].every(
+              function(k){return f[k]===w[k];}));})) more[f.id]=1;});
+      } else to=binderFreeName(to);
+      ids=folderIdClash(to,rec.files,more);
+      moved=Object.keys(ids).length>0;
+      folderRecIds(rec,ids);
+      if(was&&swap) projDirtyBy(to,was,rec);
+    }
+    list.forEach(function(p){
+      if(!p||p===rec||!Array.isArray(p.slides)) return;
+      if(moved) projEachImage(p,function(a){
+        if(ids[a.pf]) a.pf=ids[a.pf];});
+      var np=normPres(p);
+      by[np.name]=np;
+    });
+    var names=folderNamesAs(pj.nm,to,Object.keys(by),function(n){
+      var h=beside?null:evrHere(n);
+      return !!h&&(!!listed[n]||(!binderOwnOf(n)&&sameDeck(h,by[n])));});
+    names[pj.nm]=to;
+    return names;
   }
   /* an imported file's binder names its decks as the file did; the ones
      the import had to rename are followed (importDeckText) */

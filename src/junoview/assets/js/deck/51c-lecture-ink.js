@@ -104,7 +104,7 @@
   }
   /* what a saved file says (normPres; runs as the file is read, so it
      leans on nothing but functions) */
-  function lecNorm(list,stem){
+  function lecNorm(list,stem,how){
     var out=[];
     (Array.isArray(list)?list:[]).forEach(function(L){
       if(!L||typeof L!=='object'
@@ -124,7 +124,7 @@
           &&b.some(function(x){return x.sid===id;});});
       o.sl={};
       if(ids.length) normPres({name:'-',
-        slides:ids.map(function(id){return sl[id];})},stem).slides
+        slides:ids.map(function(id){return sl[id];})},stem,how).slides
         .forEach(function(s,i){s.sid=ids[i];o.sl[ids[i]]=s;});
       out.push(o);
     });

@@ -121,7 +121,8 @@ var took=[];
 function deckFocusTake(){took.push('editor');}
 function presentationHubDeckInert(){}
 function pvForget(){}
-var hubPvName='',hubDirRows=null,hubDirH=null,hubDirOnly=false;
+function hubPvStop(){}
+var hubPvName='',hubDirRows=null,hubDirH=null,hubDirOnly=false,hubOver=null;
 var root={hidden:false,kids:[],
   classList:{remove:function(){},toggle:function(){}},
   contains:function(e){
@@ -188,6 +189,7 @@ def test_the_dialog_remembers_who_opened_it_only_as_it_opens():
 _OPEN = r"""
 var document={activeElement:null,body:{id:'BODY'}};
 function closeDeckPresentationDrawer(){}
+function overShut(){}
 function pvForget(){}
 function renderPresentationHub(){}
 function presentationHubDeckInert(){}

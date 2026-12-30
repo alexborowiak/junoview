@@ -3010,16 +3010,17 @@
   function provOf(a){
     var ref=provRef(a);
     if(!ref) return null;
-    var live=ITEMS[ref]||null;
-    if(!live&&String(ref).indexOf('::')<0){
+    /* the notebook's own cell, whichever version of it the ref is */
+    var pr0=splitRef(ref),tab0=pr0[0]?nbTabOf(pr0[0]):'';
+    var live=pr0[0]?ITEMS[nsKey(pr0[0],pr0[1])]||null:null;
+    if(!live&&!pr0[0]){
       for(var i=0;i<APP.order.length;i++){
-        var k=nsKey(APP.order[i],ref);
+        var k=nsKey(APP.order[i],pr0[1]);
         if(ITEMS[k]){live=ITEMS[k];break;}
       }
     }
     /* the card of the tab holding the notebook's newest version (nbTabOf);
        the ref itself keeps the notebook's own name */
-    var pr0=splitRef(ref),tab0=pr0[0]?nbTabOf(pr0[0]):'';
     if(tab0&&tab0!==pr0[0]) live=ITEMS[nsKey(tab0,pr0[1])]||null;
     var saved=embFor(ref)||null;
     var it=resolveRef(ref);
@@ -3243,7 +3244,7 @@
           if(!resyncFigure(p.a,p.ref)) return;
           n++;
           if(p.a&&p.a.k==='chart') return;
-          var k=normRef(p.ref||provRef(p.a));
+          var k=embAt(p.ref||provRef(p.a));
           if(k&&touched.indexOf(k)<0) touched.push(k);
           var s0=splitRef(k||'')[0];
           if(s0&&unread[nbTabOf(s0)]) old++;
@@ -3583,21 +3584,26 @@
         +(files.length===1?'the file':'the files')
       :'the notebook as Junoview last read '+nm)+'.'+keep;
   }
-  /* A cell has one kept copy for every file in this browser, so a new
-     version of it is a new version in each: their names, for the question
-     asked first. A draft is searched as the text it is. */
+  /* The files that show the same kept copy share it, so a new version of
+     it is a new version in each: their names, for the question asked
+     first. A draft is read only when its text has the figure's name. */
   function figAlsoIn(refs){
-    var out=[],here=pres.name,want=refs.map(function(r){
-      return JSON.stringify(normRef(r)||r);});
+    /* (a live link's copy is its own file's: embAt) */
+    var out=[],here=pres.name,want=refs.filter(function(r){
+      return !refIsLive(r);}).map(function(r){
+        return JSON.stringify(embAt(r));});
+    function shows(p){
+      return embRefsOf(p).some(function(r){
+        return !(p.live&&p.live[r])
+          &&want.indexOf(JSON.stringify(embAt(r)))>=0;});
+    }
     draftNames().forEach(function(nm){
       var raw=nm===here?'':String(draftGet(nm)||'');
-      if(raw&&want.some(function(w){return raw.indexOf(w)>=0;})) out.push(nm);
+      if(raw&&want.some(function(w){return raw.indexOf(w)>=0;})
+         &&shows(loadDraft(nm)||{})) out.push(nm);
     });
     projectPres.forEach(function(p){
-      if(!p||p.name===here||out.indexOf(p.name)>=0) return;
-      if(embRefsOf(p).some(function(r){
-        return want.indexOf(JSON.stringify(normRef(r)||r))>=0;}))
-        out.push(p.name);
+      if(p&&p.name!==here&&out.indexOf(p.name)<0&&shows(p)) out.push(p.name);
     });
     return out;
   }
@@ -3829,7 +3835,7 @@
      by updPaneAgain) */
   function figOneDone(r,a,ref,after){
     r=r||{};
-    var msg=figOneSays(r),k=normRef(ref||provRef(a));
+    var msg=figOneSays(r),k=embAt(ref||provRef(a));
     var long=/\. /.test(msg);
     function again(){
       if(typeof after==='function') after();
@@ -4040,17 +4046,24 @@
      embStore writes memory only; embSaveSoon is what reaches IndexedDB.
      Both halves live here, so there is one answer to "is this kept". */
   function embedCapture(ref,live){
-    if(!ref||!live) return 0;
-    var html=liveCardHtml(ref);
-    if(!html) return 0;
-    /* the same record shape the save path writes, keyed the same way —
-       one snapshot format, not two */
+    var e=embedRecord(ref,live);
+    if(!e) return 0;
+    var at=embAt(ref),was=embFor(ref);
+    /* (one that shows another name's copy so far has it to go back to) */
+    if(was&&!EMBED[at]) embPut(at,was);
+    embStore(at,e);
+    embSaveSoon();
+    return 1;
+  }
+  /* the card `live` of `ref`, in the same record shape the save path
+     writes: one snapshot format, not two */
+  function embedRecord(ref,live){
+    var html=ref&&live?liveCardHtml(ref):'';
+    if(!html) return null;
     var e={title:live.title||'',kind:live.kind||'',html:html};
     var cc=live.hasCode?cloneCode(ref):null;
     if(cc) e.code=cc.outerHTML;
-    embStore(normRef(ref)||ref,e);
-    embSaveSoon();
-    return 1;
+    return e;
   }
   /* Placement, and every other moment the deck first learns of a ref.
      Deliberately does not overwrite a copy we already hold: dropping
@@ -4105,6 +4118,31 @@
       return;
     }
     put(a,provRef(a));
+  }
+  /* The name a cell goes by as it is put on a slide of the presentation on
+     screen. A cell the presentation shows already is the figure its other
+     slides have: the version of it, where they show one (10-decks.js, "A
+     version of a cell"). */
+  function refHere(ref){
+    if(!ref||refVer(ref)) return ref;
+    var cell=refCell(normRef(ref)||ref),ver='',plain=false;
+    embRefsOf(pres).forEach(function(r){
+      if(refCell(normRef(r)||r)!==cell) return;
+      if(refVer(r)) ver=ver||r; else plain=true;
+    });
+    return plain?ref:ver||refNew(ref);
+  }
+  /* ...and one that is new to it, or to a presentation being made from the
+     notebooks, is the card as it is now. A copy kept here from an earlier
+     run is some other file's, and stays that file's (embKept), unless
+     `shown`, a function of the ref, says that none has it. */
+  function refNew(ref,shown){
+    var p=provOf({k:'cell',ref:ref}),e=p&&embedRecord(p.ref,p.live);
+    if(!e) return ref;
+    var at=normRef(ref)||ref;
+    if(!shown||!EMBED[at]||embIs(EMBED[at],e)||shown(at)) return embKept(at,e);
+    embPut(at,e);embSaveSoon();
+    return at;
   }
   function embedIfAbsent(a){
     noteSource(a);
@@ -4448,8 +4486,8 @@
   }
   function geoKeys(el){
     el.addEventListener('keydown',function(e){
-      e.stopPropagation();
-      if(e.key==='Enter') el.blur();
+      keysHeld(e);
+      if(e.key==='Enter'||fileKey(e)) el.blur();
     });
     el.addEventListener('blur',geoCommit);
   }
@@ -4711,7 +4749,7 @@
     var ci2=resolveRef(pref),po=provOf(a);
     var ff=(a.k==='flip')?(flipFrames(a)[a.at||0]||{}):{};
     return a.nbpath||ff.nbpath||(ci2&&(ci2.nbpath||ci2.stem||ci2.nb))
-      ||(po&&po.saved&&po.saved.nbpath)||String(pref);
+      ||(po&&po.saved&&po.saved.nbpath)||refCell(pref);
   }
   /* Shows what the object is, then only what is true of this object: a row
      saying "Locked: no" or "Animation: none" is noise. Links are shown as a
@@ -4777,7 +4815,7 @@
     if(lockedAll(a)) row('Locked','Fully');
     else if(pinned(a)) row('Locked','Position');
     if(a.grp!=null) row('Group','In a group');
-    if(a.fold) row('Folder',a.fold);
+    if(layFolder(a)) row('Folder',layFolder(a));
     if(a.hide) row('Hidden','Hidden on the '+(isLogbook()?'page':'slide'));
     if(hohOf(a)) row('In '+hohWhere(),hohSay(hohOf(a)));   /* handouts */
     if(a.op!=null&&+a.op<1) row('Opacity',Math.round(+a.op*100)+'%');

@@ -128,7 +128,7 @@
       if(sizeSelection(pt)) miniSize();
     }
     inp.addEventListener('keydown',function(e){
-      e.stopPropagation();
+      keysHeld(e);
       if(e.key==='Enter'){e.preventDefault();typed();}
       if(e.key==='Escape'){e.preventDefault();miniHide();}
     });
@@ -160,7 +160,7 @@
     fsel.title='Font';
     var fKeep=null;
     fsel.addEventListener('mousedown',function(){fKeep=fontRunKeep();});
-    fsel.addEventListener('keydown',function(e){e.stopPropagation();
+    fsel.addEventListener('keydown',function(e){keysHeld(e);
       if(e.key==='Escape'){e.preventDefault();miniHide();}});
     fsel.addEventListener('change',function(){
       var v=fsel.value,k=fKeep;fKeep=null;
@@ -202,8 +202,7 @@
         e.stopPropagation();
         var rr=miniRange(),box=(rr&&rr!=='keep')
           ?rr.getBoundingClientRect():null;
-        var menu=cpDoorFromBar(door,target);
-        if(menu) miniBeside(menu,box);
+        cpDoorFromBar(door,target,function(menu){miniBeside(menu,box);});
       });
       g.appendChild(door);
       return g;
@@ -619,8 +618,11 @@
         rr=fwd?vis[vis.length-1]:vis[0];
       }
     }
+    /* below the ribbon, and below what lies between it and the slide: the
+       story's buttons are for the object the bar is over */
     var bar=$('#edit-tools');
-    var floor=bar?bar.getBoundingClientRect().bottom+4:0;
+    var floor=Math.max(bar?bar.getBoundingClientRect().bottom+4:0,
+      mv.own?0:view.top);
     if(bub){
       /* the bubble, at the end of the highlighted words: above the line,
          or below it with no room above */
@@ -673,7 +675,7 @@
        their resize handle, and a button there could not be pressed */
     var edge=mv.own?8:view.left+4;
     left=Math.max(Math.max(8,edge),Math.min(left,window.innerWidth-w-8));
-    /* never over the ribbon or the tabs above it */
+    /* never over the ribbon, the tabs above it or the story */
     top=Math.max(Math.max(8,floor),Math.min(top,window.innerHeight-h-8));
     m.style.left=Math.round(left)+'px';m.style.top=Math.round(top)+'px';
   }

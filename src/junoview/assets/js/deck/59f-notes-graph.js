@@ -441,7 +441,7 @@
         var op=jnEl('option','',o[1]);op.value=o[0];s.appendChild(op);});
       s.value=cur;
       s.addEventListener('change',function(){fn(s.value);});
-      s.addEventListener('keydown',function(e){e.stopPropagation();});
+      s.addEventListener('keydown',keysHeld);
       w.appendChild(s);el.appendChild(w);
       return s;
     }

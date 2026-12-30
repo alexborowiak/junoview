@@ -32,7 +32,7 @@ import sys
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
-from .classify import _parse_or_none, _strip_magics
+from .classify import _parse_or_none, _parsed, _strip_magics
 
 Reader = Callable[[str], "str | None"]
 
@@ -399,7 +399,7 @@ def _module_from_text(path: str, text: str) -> _Module | str:
     if path.lower().endswith(".ipynb"):
         return _module_from_notebook(path, text)
     try:
-        tree = ast.parse(text)
+        tree = _parsed(text)
     except SyntaxError as e:
         return (f"{path} is not valid Python (line {e.lineno}), so the "
                 "trace does not follow its code.")

@@ -22,7 +22,8 @@ def test_editing_opens_a_sorter_presenting_the_map():
 
 def test_picking_is_by_slide_object():
     ov = _ov()
-    assert "picked=pres.slides.slice(lo,hi+1);" in ov     # Shift
+    # Shift, past the slides a search has put away
+    assert "picked=shown(pres.slides.slice(lo,hi+1));" in ov
     assert "if(at>=0) picked.splice(at,1); else picked.push(sl);" in ov
     assert "return picked.map(function(s){return pres.slides.indexOf(s);})" \
         in ov

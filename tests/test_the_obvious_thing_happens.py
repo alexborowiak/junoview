@@ -32,7 +32,9 @@ def test_ctrl_p_prints_the_deck_not_the_editor(out):
     and File > Print already called it."""
     assert ("    else if((e.ctrlKey||e.metaKey)&&(e.key==='p'||e.key==='P')\n"
             "            &&!deckEl.hidden){") in out
-    assert "      if(typeof printDeck==='function') printDeck();" in out
+    # a notes page prints its notes, as its own File > Print does
+    assert ("      else if(jnUp()) jnPrint();\n"
+            "      else printDeck();") in out
     # guarded on the deck: Ctrl+P over the notebook still prints the
     # notebook, which is the right answer there
     assert "&&!deckEl.hidden){" in out

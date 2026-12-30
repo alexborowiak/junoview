@@ -165,6 +165,83 @@ def test_a_presentation_opens_the_merge_screen(page):
     assert _deck(pg)["slides"] == before["slides"]
 
 
+def test_paragraphs_side_by_side_both_come_in(page):
+    """one changed the first paragraph and the other the next: nothing to
+    settle, in a box and in the speaker notes"""
+    pg = page
+
+    def d(one, two, *notes, end="End"):
+        return {"name": "Ice talk", "slides": [
+            {"sid": sid, "layout": "blank", "notes": said, "annots": [
+                {"oid": "a", "k": "text", "x": 5, "y": 5, "w": 60,
+                 "text": words}]}
+            for sid, words, said in (
+                ("s1", f"{one}\n{two}\nThe end", "\n".join(notes)),
+                ("s2", end, ""))]}
+
+    here, there = _two(
+        d("Ice", "Sea", "Say hi", "Wait"),
+        d("Ice, here", "Sea", "Say hi", "Wait, here"),
+        d("Ice", "Sea, there", "Say hi, there", "Wait", end="End, there"))
+    pg.here(here)
+    pg.open_file(there)
+    pg.wait_for_selector("#deck-merge .mg-sl")
+    pg.wait_for_timeout(600)
+    assert _rail(pg) == ["Changed in both", "Changed in the file"]
+    pg.click("#mg-all")
+    pg.wait_for_function(
+        "/^Took/.test(document.querySelector('#mg-say').textContent)")
+    pg.wait_for_timeout(600)
+    s = _deck(pg)["slides"][0]
+    assert s["annots"][0]["text"] == "Ice, here\nSea, there\nThe end"
+    assert s["notes"] == "Say hi, there\nWait, here"
+    assert _rail(pg) == ["Changed here only"]
+
+
+def test_what_code_printed_comes_with_the_code(page):
+    """new code over the old result says something that was never so; its
+    plots are the file's and come too"""
+    pg = page
+    png = ("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ"
+           "AAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==")
+
+    def d(first, second, x=5, **k):
+        return {"name": "Ice talk", "slides": [
+            {"sid": sid, "layout": "blank", "annots": [
+                {"oid": "a", "k": "code", "lang": "python", "x": at, "y": 5,
+                 "w": 60, "text": text, "run": 1, "out": out}]}
+            for sid, at, (text, out) in (("s1", x, first),
+                                         ("s2", 5, second))], **k}
+
+    one, two = {"ok": True, "t": "1"}, {"ok": True, "t": "2"}
+    plot = {"ok": True, "t": "", "img": [{"k": "mTheirs"}]}
+    here, there = _two(
+        d(("print(1)", one), ("draw()", one)),
+        d(("print(1)", one), ("draw()", one), x=9),
+        d(("print(2)", two), ("draw()", plot),
+          media={"mTheirs": {"src": png, "mime": "image/png"}}))
+    pg.here(here)
+    pg.open_file(there)
+    pg.wait_for_selector("#deck-merge .mg-sl")
+    pg.wait_for_timeout(600)
+    pg.click("#deck-merge .mg-sl[data-sid='s2']")
+    pg.wait_for_function(
+        "/what the code printed/.test("
+        "document.querySelector('#mg-list').textContent)")
+    pg.click("#mg-all")
+    pg.wait_for_function(
+        "/^Took/.test(document.querySelector('#mg-say').textContent)")
+    pg.wait_for_timeout(600)
+    a, b = (s["annots"][0] for s in _deck(pg)["slides"])
+    assert (a["text"], a["out"], a["x"]) == ("print(2)", two, 9)
+    assert (b["text"], b["out"]) == ("draw()", plot)
+    pg.click("#mg-close")
+    pg.evaluate("SemApp.deckGo(1)")
+    pg.wait_for_function(
+        "s=>[...document.querySelectorAll('.annot-layer img')]"
+        ".some(i=>i.src===s&&i.naturalWidth>0)", arg=png)
+
+
 def test_a_file_that_only_shares_the_name_is_not_merged(page):
     pg = page
     mine = {"name": "Ice talk", "slides": _slides._mine()}
@@ -189,6 +266,8 @@ def test_a_copy_that_is_replaced_stays_in_history(page):
                                   "w": 30, "text": text}]}]}
     here, there = _two(d("One"), d("One here"), d("One there"))
     pg.here(here)
+    # a change since, which no version of it has yet
+    pg.evaluate("SemApp.deckPres().slides[0].annots[0].text='One here now'")
     pg.open_file(there, "#ask-alt2")
     pg.wait_for_function("SemApp.deckPres().slides[0].annots[0].text"
                          "==='One there'")
@@ -206,7 +285,7 @@ def test_a_copy_that_is_replaced_stays_in_history(page):
     pg.wait_for_selector("#ask-dlg:not([hidden])")
     pg.click("#ask-ok")
     pg.wait_for_function("SemApp.deckPres().slides[0].annots[0].text"
-                         "==='One here'", timeout=15_000)
+                         "==='One here now'", timeout=15_000)
 
 
 def test_a_logbook_is_merged_a_paragraph_at_a_time(page):

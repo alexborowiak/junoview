@@ -22,13 +22,13 @@ import http.server
 import json
 import secrets
 import socket
-import socketserver
 import threading
 import time
 import urllib.parse
 from typing import Any
 
 from .. import assets
+from .listen import SmallServer
 from .live import lan_address
 
 PORT = 8790          # tried first, so the address is the same most days
@@ -190,18 +190,8 @@ def make_handler(state: RemoteState) -> type:
     return Handler
 
 
-class _RemoteServer(http.server.ThreadingHTTPServer):
-    """No reverse-DNS lookup at bind, and room for more connections to
-    wait (see app.py's _Server)."""
-
+class _RemoteServer(SmallServer):
     daemon_threads = True
-    request_queue_size = 128
-
-    def server_bind(self) -> None:
-        socketserver.TCPServer.server_bind(self)
-        host, port = self.server_address[:2]
-        self.server_name = str(host)
-        self.server_port = int(port)
 
 
 class RemoteRunning:

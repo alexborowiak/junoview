@@ -89,7 +89,7 @@
     navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
       narrWait=false;
       var mt=narrMime();
-      narrRec={stream:stream,mime:mt,base:narrBase(mt),deck:pres,
+      narrRec={stream:stream,mime:mt,base:narrBase(mt),
         takes:new Map(),cur:null,paused:false,pending:[],seq:0,
         slideNo:0};
       var b=$('#dc-play');
@@ -139,8 +139,9 @@
       :new MediaRecorder(R.stream);}
     catch(e){toast('The recording could not start: '+(e&&e.name||e));
       return;}
-    var t={slide:slide,mr:mr,chunks:[],t0:performance.now(),off:0,
-      pauseAt:0,seq:++R.seq,clk:[],n0:revealCount|0};
+    var t={slide:slide,deck:pres,at:cur,mr:mr,chunks:[],
+      t0:performance.now(),off:0,pauseAt:0,seq:++R.seq,clk:[],
+      n0:revealCount|0};
     mr.ondataavailable=function(e){if(e.data&&e.data.size) t.chunks.push(e.data);};
     t.done=new Promise(function(res){
       mr.onstop=function(){res();};
@@ -168,7 +169,7 @@
         var had=R.takes.get(t.slide);
         if(had&&had.seq>t.seq) return;
         R.takes.set(t.slide,{seq:t.seq,dur:Math.round(dur*10)/10,
-          clk:t.clk.slice(),n0:t.n0,
+          deck:t.deck,at:t.at,clk:t.clk.slice(),n0:t.n0,
           rec:{src:src,mime:R.base,name:'Narration'}});
       });
     }).catch(function(){}));
@@ -253,7 +254,6 @@
   function narrShowStart(){
     var R=narrRec;
     if(R){
-      R.deck=pres;
       narrTakeStart(R,pres.slides[cur]);
       narrBar(true);
       return;
@@ -365,17 +365,21 @@
         narrAsked=null;
         if(v==='alt'){toast('Narration discarded');return;}
         /* Keep, and Escape too: nothing recorded is lost to a key */
-        narrKeep(R,takes);
+        narrKeep(takes);
       });
     var c=$('#ask-cancel'); if(c) c.hidden=true;
   }
-  function narrKeep(R,takes){
-    /* the deck it was recorded on, even when another is open now */
-    var deck=R.deck||pres;
-    var n=0;
+  /* Each take goes into the file it was recorded in, even when another is
+     open now: the Talk panel's File takes a show from file to file. A file
+     the show came back to was read again, and its last reading is it. */
+  function narrKeep(takes){
+    var n=0,into=[],as={};
+    takes.sort(function(a,b){return a[1].seq-b[1].seq;});
+    takes.forEach(function(t){as[t[1].deck.name]=t[1].deck;});
+    if(as[pres.name]) as[pres.name]=pres;
     takes.forEach(function(t){
-      var s=t[0],v=t[1];
-      if((deck.slides||[]).indexOf(s)<0) return;
+      var v=t[1],deck=as[v.deck.name],s=narrSlideOf(deck,t[0],v.at);
+      if(!s) return;
       var k=mediaKeyNew();
       mediaPut(k,v.rec);
       s.narr={vkey:k,dur:v.dur};
@@ -383,19 +387,19 @@
       s.narr.clk=(v.clk||[]).slice();
       if(v.n0>0) s.narr.n0=v.n0;
       n++;
+      if(into.indexOf(deck)<0) into.push(deck);
     });
     if(!n) return;
-    if(deck!==pres){
-      talkKeepInto(deck);
-      toast('Narration kept on '+n+' slide'+(n===1?'':'s')+' of \u201c'
-        +(deck.name||'untitled')+'\u201d');
-      return;
+    into.forEach(function(deck){if(deck!==pres) talkKeepInto(deck);});
+    if(into.indexOf(pres)>=0){
+      markDirty();
+      if(!deckEl.hidden&&mode!=='view'&&typeof renderFilm==='function')
+        renderFilm();
+      if(typeof renderNotesPane==='function') renderNotesPane();
     }
-    markDirty();
-    if(!deckEl.hidden&&mode!=='view'&&typeof renderFilm==='function')
-      renderFilm();
-    if(typeof renderNotesPane==='function') renderNotesPane();
-    toast('Narration kept on '+n+' slide'+(n===1?'':'s'));
+    toast('Narration kept on '+n+' slide'+(n===1?'':'s')
+      +(into.length>1?' of '+into.length+' presentations'
+        :into[0]===pres?'':' of \u201c'+(into[0].name||'untitled')+'\u201d'));
   }
   /* ---- The recording bar ----
      On the page, not the stage (which is rebuilt on every build), at the

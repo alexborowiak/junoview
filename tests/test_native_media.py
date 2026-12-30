@@ -266,7 +266,7 @@ def test_the_bytes_never_sit_in_pres_but_ride_every_save(out):
     # 49-media.js's own line has run
     assert "  var MEDIA;\n  function mediaStore(){return MEDIA||(MEDIA={});}" in out
     assert "MEDIA[" not in out.split("function mediaStore(){")[1]
-    norm = out.split("function normPres(p,stem){")[1].split(
+    norm = out.split("function normPres(p,stem,how){")[1].split(
         "\n  function registerShell(")[0]
     assert "mediaAbsorb(p);" in norm
     emb = out.split("function embedAssets(list,opts){")[1].split("\n  }")[0]

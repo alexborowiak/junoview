@@ -14,6 +14,7 @@ from pathlib import Path
 
 from ..branding import icons
 from ..notebook.model import Document
+from ..notebook.outputs import as_dicts, as_text
 from ..notebook.parser import parse_notebook
 from ..render.items import (
     payload_item,
@@ -27,15 +28,38 @@ def _new_cell_id() -> str:
     return secrets.token_hex(4)
 
 
+def _cell_lists(nb: dict) -> list[list]:
+    """Where the notebook keeps its cells: one list, or in an old one
+    (nbformat 3) one for each worksheet, read one after another."""
+    if "cells" in nb or not isinstance(nb.get("worksheets"), list):
+        return [nb.setdefault("cells", [])]
+    held = [ws["cells"] for ws in as_dicts(nb["worksheets"])
+            if isinstance(ws.get("cells"), list)]
+    if not held:
+        held = [[]]
+        nb["worksheets"].append({"cells": held[0], "metadata": {}})
+    return held
+
+
+def _cells_have_ids(nb: dict) -> bool:
+    """Whether a cell has an id in this notebook's format: from 4.5 on.
+    Before that Jupyter calls a notebook with one in it damaged."""
+    major, minor = nb.get("nbformat", 4), nb.get("nbformat_minor", 5)
+    return (isinstance(major, int) and isinstance(minor, int)
+            and (major, minor) >= (4, 5))
+
+
 def insert_note_cell(nb: dict, after_anchor: str, source: str,
                      doc: Document | None = None) -> tuple[dict, int, str]:
     """Insert a markdown cell into notebook JSON right after the cell(s)
     that render the card `after_anchor` (append at the end when the anchor
     is empty or unknown). Pure — file IO stays with the caller.
     `doc` is the notebook as parsed already, when the caller has it.
-    Returns (nb, insert_index, new_cell_id)."""
-    cells = nb.setdefault("cells", [])
-    idx = len(cells)                       # default: append at the end
+    Returns (nb, insert_index, new_cell_id): the index counts the cells as
+    the parser does, and the id is empty where cells have none."""
+    held = _cell_lists(nb)
+    count = sum(map(len, held))
+    idx = count                            # default: append at the end
     if after_anchor:
         # structural parse only — the caller re-parses via load_doc for
         # the fresh shell anyway, so don't render the raw view twice
@@ -51,13 +75,19 @@ def insert_note_cell(nb: dict, after_anchor: str, source: str,
         if target is not None:
             if target.members:             # code card: after its last cell
                 idx = max(m["idx"] for m in target.members) + 1
-            elif 0 <= target.note_index < len(cells):
+            elif 0 <= target.note_index < count:
                 # a markdown note, by its place: cells had no ids before
                 # nbformat 4.5
                 idx = target.note_index + 1
-    new_id = _new_cell_id()
-    cells.insert(idx, {"cell_type": "markdown", "id": new_id,
-                       "metadata": {}, "source": source})
+    new_id = _new_cell_id() if _cells_have_ids(nb) else ""
+    cells, at = held[0], idx
+    for more in held[1:]:                  # with the cell before it
+        if at <= len(cells):
+            break
+        cells, at = more, at - len(cells)
+    cells.insert(at, {"cell_type": "markdown",
+                      **({"id": new_id} if new_id else {}),
+                      "metadata": {}, "source": source})
     return nb, idx, new_id
 
 
@@ -70,7 +100,7 @@ def _item_sig(sec_id: str, it) -> tuple:
             None if it.is_note else it.item_id)
 
 
-def note_in_place(old: Document, new: Document, cell_id: str, idx: int,
+def note_in_place(old: Document, new: Document, idx: int,
                   nb: dict) -> dict | None:
     """What the page needs to show a note just added without re-mounting
     the notebook -- or None when anything else it shows would change.
@@ -99,14 +129,12 @@ def note_in_place(old: Document, new: Document, cell_id: str, idx: int,
             != [(s.section_id, s.title, s.level, s.number)
                 for s in new.sections]):
         return None
-    anchor = f"cell:{cell_id}"
     placed = [(s, k, it) for s in new.sections
-              for k, it in enumerate(s.items) if it.anchor == anchor]
+              for k, it in enumerate(s.items)
+              if it.is_note and it.note_index == idx]
     if len(placed) != 1:
         return None
     sec, k, item = placed[0]
-    if not item.is_note:
-        return None
     old_items = [(s.section_id, it) for s in old.sections for it in s.items]
     if not any(it.is_note for _, it in old_items):
         return None
@@ -125,11 +153,8 @@ def note_in_place(old: Document, new: Document, cell_id: str, idx: int,
                  if it.is_note and it is not item]
     renames = [[a, b] for a, b in zip(old_notes, new_notes, strict=True)
                if a != b]
-    cells = nb.get("cells", [])
+    cells = as_dicts(nb.get("cells"))
     cell = cells[idx] if idx < len(cells) else {}
-    md_src = cell.get("source", "")
-    if isinstance(md_src, list):
-        md_src = "".join(md_src)
     # the raw view renders the markdown and code cells, in order
     rawpos = sum(1 for c in cells[:idx]
                  if c.get("cell_type") in ("markdown", "code"))
@@ -142,7 +167,8 @@ def note_in_place(old: Document, new: Document, cell_id: str, idx: int,
         "card": icons(render_item(item, sec.section_id, sec.title)),
         "nav": icons(render_navitem(item)),
         "item": payload_item(sec, item),
-        "raw": icons(render_raw_md(str(md_src), cell.get("attachments"))),
+        "raw": icons(render_raw_md(as_text(cell.get("source")),
+                                   cell.get("attachments"))),
         "rawpos": rawpos,
         "rawcount": rawcount,
         "renames": renames,

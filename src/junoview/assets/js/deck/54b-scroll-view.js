@@ -51,17 +51,11 @@
   var svLastCur=-1,svFromScroll=false,svIgnoreUntil=0,svPointer=false;
   var svSettleT=null,svNearT=null,svFrame=0;
   var svDeckSigAt=0,svDeckSigWas='',svDeckSigGen=-1,svDeckSigOf=null;
-  /* what every slide wears, so a change to one of these redraws them all */
-  var SV_DECK_KEYS=['page','pageBg','tokens','styles','types','masters',
-    'showNums','scale','pad','wmark','head','foot','sections','cite','bib',
-    'name','components',
-    /* the presentation's name in a corner, and its numbers */
-    'pzMark','ownName',
-    /* a logbook's page numbers; odd and even pages */
-    'lbpn','lbeo','lbhy','lblang','lbln',
-    /* a section's own page set-up and columns */
-    'lbsp',
-    'eqno'];
+  /* What every page wears (presLook, 55) redraws them all when it
+     changes, but for these: a logbook's words are their own section's
+     (lbPicSig), the guides are the live page's, and a script, the ink of
+     a lecture and the kit the colours came from are on no page */
+  var SV_NOT={flow:1,flows:1,guides:1,scripts:1,lecs:1,kit:1};
   function svActive(){
     /* a logbook is always its pages one under the next, like paper; a
        board is never a column */
@@ -111,9 +105,8 @@
        last pass left every picture drawn the old way, for good */
     if(now-svDeckSigAt<250&&svDeckSigGen===deckGen&&svDeckSigOf===pres)
       return svDeckSigWas;
-    var o={};
-    SV_DECK_KEYS.forEach(function(k){if(pres[k]!==undefined) o[k]=pres[k];});
-    try{svDeckSigWas=JSON.stringify(o);}catch(e){svDeckSigWas=String(now);}
+    numsFresh();
+    try{svDeckSigWas=presLook(SV_NOT);}catch(e){svDeckSigWas=String(now);}
     svDeckSigAt=now;svDeckSigGen=deckGen;svDeckSigOf=pres;
     return svDeckSigWas;
   }
@@ -127,7 +120,17 @@
     var g=(typeof filmRefGens==='function')?filmRefGens(s):'';
     /* a logbook page's words are its section's, not the slide's */
     if(typeof isLogbook==='function'&&isLogbook()) g+='|'+lbPicSig(k);
-    try{return k+'|'+slideText(s)+'|'+g+'|'+deck;}catch(e){return '';}
+    try{
+      var t=slideText(s);
+      return k+'|'+t+'|'+g+'|'+slideNums(s,t)+'|'+svFurn(k)+'|'+deck;
+    }catch(e){return '';}
+  }
+  /* page k's number, and its header, footer and watermark as they read
+     there: a slide added, skipped or moved changes the others' */
+  function svFurn(k){
+    return (pres.showNums?(isLogbook()?lbPageNoOf(k).text:pzPageNo(k)):'')+'|'
+      +furnText(JSON.stringify([pres.head||0,pres.foot||0,pres.wmark||0]),k)
+      +'|'+(citeCfg().foot?citeFootFor(pres.slides[k]):'');
   }
   function svSlot(k){
     var sl=svSlots[k];

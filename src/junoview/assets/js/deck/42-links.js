@@ -618,7 +618,7 @@
           b.lnk=list;
         });
       }
-      mem.forEach(function(a){delete a.cmp;delete a.ci;delete a.cinst;});
+      mem.forEach(cmpUnmark);
       delete st[id];
     });
   }
@@ -1201,8 +1201,7 @@
         if(done.indexOf(key)>=0) return;
         done.push(key);
         (sl.annots||[]).forEach(function(a){
-          if(a&&a.cmp===c.id&&a.cinst===c.b.inst){
-            delete a.cmp;delete a.ci;delete a.cinst;}});
+          if(a&&a.cmp===c.id&&a.cinst===c.b.inst) cmpUnmark(a);});
         n++;
         return;
       }

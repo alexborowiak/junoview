@@ -260,6 +260,9 @@
   mediaBoot();                /* video and audio: Insert, pane, drop */
   autoDeckBoot();             /* slides from the notebook viewer */
   rlBoot();                   /* the global references and the References page: Home's tab draws it, the editor never entered */
+  /* F5, Save and Print are the file's, not the browser's; first, as any
+     below may keep a key */
+  fileKeysBoot();
   cpWellBoot();               /* every colour well opens the picker; before the two below, as its Escape is first */
   overlayBoot();              /* the one outside-click + Escape closer for every transient menu */
   sheetBoot();                /* a press outside a work view's sheet closes it */

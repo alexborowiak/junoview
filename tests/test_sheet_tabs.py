@@ -139,12 +139,13 @@ function renderPresTabs(){}
 function renderPresentationHub(){}
 function partIds(){return Object.keys(pres.sections).filter(function(k){
   return pres.sections[k].link;});}
-var pres={name:'Thesis',
+function partSource(n){return {name:n,col:{name:'climate'}};}
+var pres={name:'Thesis',col:{name:'climate'},
   sections:{s1:{name:'Methods',link:{deck:'methods',sig:'x'}},
             s2:{name:'Results'}},
   masters:{m1:{name:'A'},m2:{name:'B',lk:1}},
   slides:[{sec:'',annots:[{k:'text',lock:1}]},
-          {sec:'s1',lk:'s1',annots:[{k:'text',lock:1,lkLock:1},
+          {sec:'s1',lk:'s1',ci:'b1',annots:[{k:'text',lock:1,lkLock:1},
                                     {k:'rect',lock:'pos',lkLock:'pos'}]},
           {sec:'s1',annots:[{k:'text'}]},
           {sec:'s2',annots:[]}]};
@@ -155,9 +156,13 @@ console.log(JSON.stringify({made:made,copy:stored[made],opened:opened,
 """
 
 
+_FREE = ("partsUnlinkedCopy", "partFree", "partUnlockAnnot", "cpsColOf",
+         "cpsCome", "cpsUnlinkSlide", "cpsUnlinkBox")
+
+
 @needs_js
 def test_a_copy_with_every_part_unlinked_leaves_the_talk_linked():
-    out = _run(("partsUnlinkedCopy", "partFree", "partUnlockAnnot"), _STUB)
+    out = _run(_FREE, _STUB)
     # the first free name: "(embedded)" is taken, so "(embedded) 2";
     # "embedded" is the word for a part made the talk's own
     assert out["made"] == "Thesis (embedded) 2"
@@ -171,6 +176,12 @@ def test_a_copy_with_every_part_unlinked_leaves_the_talk_linked():
     assert cp["slides"][1]["annots"] == [{"k": "text"},
                                          {"k": "rect", "lock": "pos"}]
     assert cp["slides"][0]["annots"] == [{"k": "text", "lock": 1}]
+    # made from the collection this talk is made from, its slide still is;
+    # made from another, it shows nothing of this one's
+    assert cp["slides"][1]["ci"] == "b1"
+    other = _run(_FREE, _STUB.replace("{name:n,col:{name:'climate'}}",
+                                      "{name:n,col:{name:'ocean'}}"))
+    assert "ci" not in other["copy"]["slides"][1]
     # a master a part brought is the copy's own now
     assert cp["masters"] == {"m1": {"name": "A"}, "m2": {"name": "B"}}
     # open beside the talk, which is untouched and still linked
@@ -180,7 +191,7 @@ def test_a_copy_with_every_part_unlinked_leaves_the_talk_linked():
 @needs_js
 def test_a_talk_with_no_parts_is_told_so():
     body = _STUB.replace("link:{deck:'methods',sig:'x'}", "x:1")
-    out = _run(("partsUnlinkedCopy", "partFree", "partUnlockAnnot"), body)
+    out = _run(_FREE, body)
     assert out["made"] == "" and "no linked slides" in out["said"]
 
 

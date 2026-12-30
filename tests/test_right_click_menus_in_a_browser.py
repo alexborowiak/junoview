@@ -227,6 +227,44 @@ def test_the_arrow_keys_go_through_a_menu_and_its_lists(open_deck):
     assert not pg.evaluate("!!document.getElementById('canvas-menu')")
 
 
+@pytest.mark.parametrize("on", [SHAPE, None])
+def test_a_key_that_acts_on_the_slide_shuts_its_menu(open_deck, on):
+    """The menu is about the slide as it was: after Delete it would stay up
+    for an object that is gone."""
+    pg = open_deck(DECK)
+    up = "!!document.getElementById('canvas-menu')"
+    left = ("SemDeckParse(SemDeckFileHtml()).presentations[0].slides[0]"
+            ".annots.length")
+    pg.mouse.click(*(_middle(pg, _item(SHAPE)) if on == SHAPE
+                     else _page_at(pg, .5, .55)))
+    for key, n in (("Control+c", 4), ("ArrowRight", 4), ("Control+z", 4),
+                   ("PageDown", 4), ("Delete", 3)):
+        if n == 3 and on is None:
+            continue
+        _open(pg, on)
+        # a modifier by itself is the start of a key, not one
+        pg.keyboard.down("Control")
+        pg.keyboard.up("Control")
+        assert pg.evaluate(up), key
+        pg.keyboard.press(key)
+        pg.wait_for_timeout(250)
+        assert not pg.evaluate(up), key
+        assert pg.evaluate(left) == n, key
+        if key == "PageDown":
+            pg.keyboard.press("PageUp")
+            pg.wait_for_timeout(250)
+    # a key of the menu's own does not: Down goes into it, Enter presses
+    pg.mouse.click(*_page_at(pg, .5, .55))
+    _open(pg, WORDS)
+    pg.keyboard.press("ArrowDown")
+    pg.keyboard.press("End")
+    assert pg.evaluate(up)
+    pg.keyboard.press("Home")
+    pg.keyboard.press("Enter")
+    pg.wait_for_timeout(250)
+    assert not pg.evaluate(up)
+
+
 ADD = ["Paste", "Text box", "Heading", "Image", "Shape", "Icon", "Line",
        "Arrow", "Draw", "Table", "Chart", "More to add"]
 

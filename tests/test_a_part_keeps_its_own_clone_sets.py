@@ -19,21 +19,32 @@ from pathlib import Path
 
 import pytest
 
-from helpers_js import js_engine, lift_fn, lift_var, shapes_js
+from helpers_js import (
+    along_js,
+    js_engine,
+    lift_fn,
+    lift_var,
+    parts_js,
+    refs_js,
+    shapes_js,
+)
 from junoview import assets
 
 FNS = ("partCopies", "partLockAnnot", "lockMode", "partMasters",
-       "partMastBody", "partSig", "partHash", "partCmpId", "partCmpOwn",
+       "partMastBody", "partCmpId", "partCmpOwn",
        "partCmps", "partMastersPrune", "partUnlockAnnot", "partWriteBack",
+       "partLook", "partEditable",
+       "partAlong",
        "mastStore", "nextMastId", "cmpStore", "cmpInstances", "cmpPush",
-       "cmpSyncAll", "cmpLinks", "cmpHasPlace", "cmpCarry", "cmpCarries",
+       "cmpSyncAll", "cmpLinks", "cmpHasPlace", "cmpOwn", "cmpMark",
+       "cmpCarry", "cmpCarries",
        "cmpGroupOf", "cmpFineGroupOf", "cmpPlaceOne", "cmpShift", "cmpSeed",
        "cmpLookOf", "cmpCopyField", "mastContent", "mastPlace",
        "mastSynth")
 VARS = ("MATCH_PROPS", "CMP_SKIP", "CMP_FIELDS", "CMP_FINE_FIELDS",
-        "CMP_OWN", "CMP_LOOK", "CMP_EDGES", "CMP_NOT_COPIED", "PART_KEYS_OFF")
+        "CMP_OWN", "CMP_LOOK", "CMP_EDGES", "CMP_NOT_COPIED")
 STUBS = """
-var cur=-1,stage=null,pres,SAVED=null,LINK={deck:'Methods',edit:1};
+var partState={},cur=-1,stage=null,pres,SAVED=null,LINK={deck:'Methods',edit:1};
 function nextAnimOrder(){return 1;}function refStripEq(){}
 function retieAfter(){}function cmpRepaint(){}
 function markDirty(){}function refresh(){}function lnkApply(){}
@@ -65,8 +76,8 @@ pres={name:'Talk',
 var fresh=partCopies(METHODS,'sP');
 partMasters(fresh,METHODS.masters,'sP');partCmps('sP',fresh,METHODS);
 pres.slides=pres.slides.concat(fresh);
-function partSlides(){return pres.slides.filter(function(s){return s.lk==='sP';});}
-var sigAtAdd=partSig(partSlides(),pres.masters);
+var sigAtAdd=partSig(partSlides('sP'),pres.masters);
+LINK.sig=sigAtAdd;
 """
 
 
@@ -76,7 +87,7 @@ def _run(script: str):
         pytest.skip("no JS engine")
     cmd, env = eng
     src = assets.deck_js()
-    lifted = shapes_js() + "\n".join(
+    lifted = shapes_js() + refs_js() + along_js() + parts_js() + "\n".join(
         [lift_var(src, v) for v in VARS] + [lift_fn(src, f) for f in FNS])
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "run.js"
@@ -104,7 +115,7 @@ def test_editing_the_talk_s_clone_leaves_the_part_alone():
       out({part:pres.slides[2].annots.map(function(a){
              return [a.bg,a.w,a.h];}),
            other:pres.slides[1].annots[0].bg,
-           changed:partSig(partSlides(),pres.masters)!==sigAtAdd});""")
+           changed:partSig(partSlides('sP'),pres.masters)!==sigAtAdd});""")
     assert got["part"] == [["#00f", 30, 9], ["#00f", 15, 18], ["#00f", 15, 18]]
     assert got["other"] == "#0a0"          # the talk's own clone still follows
     assert got["changed"] is False

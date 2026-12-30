@@ -507,14 +507,16 @@
     });
     if(head){
       var h=deep(head);
-      delete h.oid;delete h.lbl;delete h.html;delete h.lnk;delete h.cmp;
+      delete h.oid;delete h.lbl;delete h.html;delete h.lnk;
+      cmpUnmark(h);cpsUnlinkBox(h);
       h.text=String(head.text||'').split('\n')[0].replace(/\s*\(cont\.\)\s*$/,'')
         +' (cont.)';
       h.bibTitle=1;
       ns.annots.push(h);
     }
     var b=deep(a);
-    delete b.oid;delete b.lbl;delete b.bibN;delete b.lnk;delete b.cmp;
+    delete b.oid;delete b.lbl;delete b.bibN;delete b.lnk;
+    cmpUnmark(b);cpsUnlinkBox(b);
     b.bibCont=1;
     ns.annots.push(b);
     pres.slides.splice(si+1,0,ns);

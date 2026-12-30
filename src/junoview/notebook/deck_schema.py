@@ -336,10 +336,24 @@ DECK_KEYS: dict[str, tuple[type | tuple[type, ...], str]] = {
                        "section's own colour when the author chose one; "
                        "without it a box wearing '@section' takes the "
                        "section's turn in the built-in cycle. `link` makes "
-                       "the section a PART: {deck, sig, at} names another "
-                       "presentation whose slides this section shows, as "
-                       "copies brought up to date when the deck opens -- "
-                       "`sig` is a hash of what was copied, `at` when."),
+                       "the section a PART: {deck, sig, at, edit} names "
+                       "another presentation whose slides this section "
+                       "shows, as copies brought up to date when the deck "
+                       "opens -- `sig` is a mark of each slide as it was "
+                       "copied, `at` when, and `edit` 1 when what is "
+                       "changed here is changed there too."),
+    "ownName": (str, "What the deck's own slides are called beside the parts "
+                     "copied into it, when that is not the deck's name."),
+    "pzMark": (dict, "In a deck of several presentations, what each one's "
+                     "slides carry: {at, renum}. `at` is the corner its name "
+                     "is drawn in ('bl', 'br', 'tl' or 'tr'; absent, "
+                     "none); `renum` 1 when its slide numbers start again "
+                     "at 1."),
+    "xfer": (dict, "In a deck of several presentations, how the show goes "
+                   "from one into the next: {tr, card}. `tr` is the "
+                   "transition of the first slide of each that has none of "
+                   "its own; `card` 1 shows the presentation's name in the "
+                   "corner for a few seconds."),
     "guides": (dict, "The guides you drew on this page: {x, y} lists of "
                      "line positions and `b` of [x, y, w, h] boxes, all "
                      "in page percentages. An editing aid -- never "
@@ -350,6 +364,16 @@ DECK_KEYS: dict[str, tuple[type | tuple[type, ...], str]] = {
     "foot": (dict, "Running footer; a logbook's may carry `even`, its even "
                   "pages', and `first`, its first page's."),
     "styles": (dict, "This deck's overrides of the named text types."),
+    "slot": (dict, "{type: type}: the text type a layout's box gets "
+                   "instead of its own, so a variation chosen for one "
+                   "is what the next new slide has."),
+    "tstyles": (dict, "This deck's own looks for the word and paragraph "
+                      "styles: {id: {b, i, u, color, bg, font, size}}, only "
+                      "what it changed. `id` is a word's (em, term, code: "
+                      "`data-cs` in the words) or a paragraph's (title, "
+                      "subtitle, h1, h2, h3, quote, pre: `data-st`); b, i and "
+                      "u 1 or 0, `color` and `bg` a colour or an '@name', "
+                      "`size` in em of the box's own size."),
     "scale": (dict, "The page's type scale: {type: size}, in page-height "
                     "percent, seeded by the poster template that made "
                     "the page. Read under `styles`, so a size set by "
@@ -420,7 +444,10 @@ DECK_KEYS: dict[str, tuple[type | tuple[type, ...], str]] = {
                    "45-minute version and a 5-minute one in the same "
                    "file. Membership is the slide's `cuts` list."),
     "emb": (dict, "The deck's own copy of every placed card, so it shows "
-                  "its figures with no notebook and no network."),
+                  "its figures with no notebook and no network. A ref that "
+                  "ends ~v and seven letters or digits is a version of its "
+                  "cell: another copy of it, which keeps this name when it "
+                  "is updated."),
     "bib": (dict, "{cite key: {type, author, year, title, journal, "
                   "doi, ...}}. The deck's own bibliography, read from a "
                   "BibTeX file or looked up by DOI. A citation `[@key]` "
@@ -760,8 +787,16 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
     "maths": (int, "1 when this text box was built by the equation "
                    "editor: its words are LaTeX between $ or $$ "
                    "delimiters, typeset after every edit."),
-    "ci": (str, "The collection box this object shows: the id of "
-                "an item in the collection the deck's `col` names."),
+    "cmp": (str, "The set of clones this object is in: an id in the "
+                 "deck's `components`."),
+    "cinst": (str, "Which of the set's clones it is part of: the objects "
+                   "of one clone have the same."),
+    "ci": ((str, int), "The collection box this object shows: the id of "
+                       "an item in the collection the deck's `col` names. "
+                       "On a clone (one with `cmp`) it is a number instead: "
+                       "which of the set's `items` it is."),
+    "cit": (str, "On a clone, the collection box it shows, as `ci` is on "
+                 "any other object."),
     "cr": (str, "What of that box it shows: 'title' (its title or a "
                 "note's heading), 'text' (a note's words under its "
                 "heading), 'note' (a note's whole Markdown), 'cell' (a "
@@ -775,7 +810,8 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                 "yours until then."),
     "ct": (str, "A hash of the words this object was GIVEN by its box "
                 ": words that no longer hash to it are words you "
-                "typed, and Update asks before it replaces them."),
+                "typed, and Update asks before it replaces them. (A "
+                "chart's `ct` is its type.)"),
     "cg": (str, "Where Make or Update put this object: "
                 "'x,y,w,h,fh'. One still there is laid out again when its "
                 "box gains or loses a part; one you moved or sized stays "
@@ -975,6 +1011,10 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                   "Selection Pane of an exported .pptx, and anywhere "
                   "else it has to be listed. Absent means the object is "
                   "described by its kind and its content."),
+    "fold": (str, "The folder of Layers this object is filed in, by its "
+                  "name: a folder is there while an object names it. It "
+                  "changes nothing on the slide. On a code box the number 1 "
+                  "is its collapse instead (see `code`)."),
     "flow": (int, "1 on a logbook page's text box: it shows that page's "
                   "share of the deck's running text (`flow`), sits in the "
                   "margins and holds no words of its own."),
@@ -1223,10 +1263,12 @@ ANNOT_KINDS: dict[str, tuple[tuple[str, ...], str]] = {
                          "an animation step still runs, as in older "
                          "files, and any other is coloured "
                          "code that does not run. `fold` 1 shows it "
-                         "collapsed: its first line with anything "
-                         "on it and a count of the rest; `foldOut` 1 its "
-                         "output as one line saying what it holds "
-                         ". It "
+                         "collapsed to its first line with anything "
+                         "on it (`foldAll` 1 does "
+                         "when `fold` is the name of the folder it is in); "
+                         "`folds` the lines, from 0, whose block is "
+                         "collapsed under them; `foldOut` 1 "
+                         "collapses its output. It "
                          "grows with its lines, so it has no required h, "
                          "and exports as a .pptx text box with a coloured "
                          "run a token."),

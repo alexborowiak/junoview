@@ -214,10 +214,14 @@ def test_only_a_show_of_the_project_goes_on_into_another_file():
     # nothing to go on to unless that show is running
     on = lift_fn(deck, "folderPlayOn")
     assert "if(!folderPlay||mode!=='view') return false;" in on
-    # switching presentation in the show keeps the show going
-    show = lift_fn(deck, "binderShow")
-    assert "if(viewing){" in show and "refresh();" in show
-    assert "presenterSync()" in show
+    # switching presentation in the show keeps the show going, and does what
+    # a change of slide does
+    assert "if(viewing){goFile(put,back);return;}" in lift_fn(
+        deck, "binderShow")
+    on = lift_fn(deck, "goFile")
+    for bit in ("open();", "refresh();", "presenterSync();", "playFlip();",
+                "mediaForget();", "narrSlideChanged();"):
+        assert bit in on, bit
 
 
 def test_one_file_holds_the_binder_and_a_copy_of_each():
@@ -403,11 +407,11 @@ def test_the_picker():
     assert '.bp-row[aria-selected="true"] .bp-box::after{' in css
     # and the Parts view: a key from the page under it is its own
     pk = lift_fn(deck, "partsKey")
-    assert "else if(!ov.contains(e.target)){" in pk
+    assert "else if(!ov.contains(e.target)&&!fileKey(e)){" in pk
     # undo and redo still reach the editor from it
     op = lift_fn(deck, "openParts")
     assert ("ov.addEventListener('keydown',function(e){\n"
-            "      e.stopPropagation();") in op
+            "      keysHeld(e,true);") in op
     assert "if(k==='y'||e.shiftKey) redo(); else undo();" in op
 
 

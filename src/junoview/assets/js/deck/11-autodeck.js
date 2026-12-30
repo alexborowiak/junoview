@@ -293,11 +293,7 @@
       toast('No markdown or figures in '+where,5000);
       return 0;
     }
-    pr.slides.forEach(function(s){
-      (s.annots||[]).forEach(function(a){
-        if(a.k==='cell'&&typeof embedIfAbsent==='function') embedIfAbsent(a);
-      });
-    });
+    figsNew(pr);
     /* animations asked for by a rule the dialog named (a presentation that
        keeps one for new slides), in place of the plain one per click. Never
        the rule of whichever deck the editor had last, as nothing on screen

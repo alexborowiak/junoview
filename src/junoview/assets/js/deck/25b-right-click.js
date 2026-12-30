@@ -204,6 +204,23 @@
     e.preventDefault();e.stopPropagation();
     return true;
   }
+  /* Is the key the open menu's own: one that moves in it or presses a row,
+     one typed in a field of it, the first letter of the box that the page's
+     menu can begin (55, data-types), or Shift or Ctrl by itself? Any other
+     acts on the page, and the menu, which is about the page as it was, goes
+     (55 floatAt): Delete would leave it up for an object that is gone. */
+  function cmOwnKey(e,m){
+    var a=document.activeElement,k=e.key,inn=!!a&&m.contains(a);
+    if(/^(Shift|Control|Alt|AltGraph|Meta|OS|CapsLock|Dead|Unidentified)$/
+      .test(k)) return true;
+    if(inn&&(a.isContentEditable
+       ||/^(input|select|textarea)$/i.test(a.tagName))) return true;
+    if(e.ctrlKey||e.metaKey||e.altKey) return false;
+    if(k==='ArrowUp'||k==='ArrowDown') return true;
+    if(inn&&/^(Enter| |Tab|Home|End|Arrow.*)$/.test(k)) return true;
+    return k.length===1&&k!==' '&&!!$('[data-types]',m)
+      &&!$('.cm-fly:not([hidden])',m);
+  }
 
   /* ---- An object's menu ----
      The catalogue first: every row that applies to what is selected, in

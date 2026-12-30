@@ -98,14 +98,18 @@ var btn={id:'app-file',addEventListener:on(L.btn),
   getBoundingClientRect:function(){return {left:14,top:40,bottom:64};},
   contains:function(t){return t===btn;},
   focus:function(){document.activeElement=btn;}};
-function row(id){return {id:id,closest:function(s){
-  return s==='.dc-mi'?this:null;}};}
+function row(id){return {id:id,tagName:'BUTTON',tabIndex:0,
+  getClientRects:function(){return [1];},
+  focus:function(){document.activeElement=this;},
+  closest:function(s){return s==='.dc-mi'?this:null;}};}
 var theme=row('scheme-btn'),newRow=row('new');
 var menu={hidden:true,style:{},offsetWidth:214,offsetHeight:399,
   addEventListener:on(L.menu),
   contains:function(t){return t===menu||t===theme||t===newRow;}};
 var page={id:'page',closest:function(){return null;}};
 function $(s){return s==='#app-file'?btn:s==='#app-file-menu'?menu:null;}
+function $$(s,root){return root===menu?[newRow,theme]:[];}
+var appOffs=[];
 /* a click: window and document capture, the menu's own capture when it
    is inside, then the target's listeners */
 function click(t){
@@ -136,7 +140,9 @@ function state(){return {open:!menu.hidden,aria:aria,
 
 def _menu(steps: str) -> list:
     from helpers_js import lift_fn
-    fn = lift_fn(assets.app_js(), "fileMenuBoot")
+    app = assets.app_js()
+    fn = "\n".join(lift_fn(app, f) for f in (
+        "appPressOff", "appPressOffMenu", "menuKeyWalk", "fileMenuBoot"))
     return _run(_PAGE + fn + "\nfileMenuBoot();var out=[state()];\n"
                 + steps + "\nconsole.log(JSON.stringify(out));")
 
@@ -151,7 +157,7 @@ def test_a_click_opens_it_under_its_button_and_another_shuts_it():
     assert shut == {"open": False, "aria": "false", "listening": 0,
                     "focus": None}
     assert opened["open"] and opened["aria"] == "true"
-    assert opened["listening"] == 2          # a click outside, and Escape
+    assert opened["listening"] == 2          # a click outside, and the keys
     # floated under File, as the editor's floatMenu places its menus
     assert placed == ["fixed", "14px", "68px", "240"]
     assert again == shut
@@ -172,6 +178,27 @@ def test_escape_shuts_it_goes_no_further_and_gives_file_the_keyboard():
     assert got[2] == [True, True]
     # shut, Escape is nobody's business here
     assert got[3] == [False]
+
+
+def test_the_arrows_walk_its_rows():
+    walk = ["ArrowDown", "ArrowDown", "ArrowDown", "End", "Home", "ArrowUp",
+            "ArrowUp", "p"]
+    got = _menu("click(btn);btn.focus();" + json.dumps(walk) + ".forEach("
+                "function(k){var e=key(k);"
+                "out.push([state().focus,e.prevented]);});")
+    # New's row and Theme's, round and round; another key is not the menu's
+    assert got[1:] == [["new", True], ["scheme-btn", True], ["new", True],
+                       ["scheme-btn", True], ["new", True],
+                       ["scheme-btn", True], ["new", True], ["new", False]]
+
+
+def test_a_key_that_opens_a_window_shuts_it():
+    # menusShut goes through the register, and gives the keyboard to `btn`
+    got = _menu("click(btn);out.push([appOffs.length,"
+                "appOffs[0].open()===menu,appOffs[0].btn.id]);"
+                "appOffs[0].close();out.push(state());"
+                "out.push([appOffs[0].open()]);")
+    assert got[1:] == [[1, True, "app-file"], got[0], [None]]
 
 
 def test_a_pick_shuts_it_before_the_row_acts():

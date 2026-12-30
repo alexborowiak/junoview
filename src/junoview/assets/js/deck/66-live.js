@@ -171,10 +171,11 @@
     var one=list[list.length-1];
     return one&&Array.isArray(one.slides)?one:null;
   }
-  /* ...normalised (its pictures absorbed) */
+  /* ...normalised (its pictures absorbed). A live deck's refs are its
+     names on every computer, so they stay as they come (embAbsorb) */
   function liveDeckOf(txt){
     var one=liveOneOf(txt);
-    return one?normPres(one):null;
+    return one?normPres(one,null,{first:1}):null;
   }
   /* ...and brought into this browser as a deck of its own: that one
      presentation, never the file's others */
@@ -182,7 +183,7 @@
     var one=liveOneOf(txt);
     if(!one){toast('That live presentation could not be read',8000);return 0;}
     return importDeckText(JSON.stringify({junoview:1,presentations:[one]}),
-      false,'keep');
+      false,'keep',false,{first:1});
   }
   /* Merge by slide, and within a slide by object. `base` is the deck both
      sides started from, `mine` and `theirs` what each made of it. Theirs
@@ -528,7 +529,7 @@
     if(!op.v||typeof op.r!=='string') return;
     var one={};one[op.r]=op.v;
     if(op.k==='emb'&&typeof embAbsorb==='function')
-      embAbsorb({emb:one},function(){return '';});
+      embAbsorb({emb:one},function(){return '';},'',{first:1});
     else if(op.k==='media'&&typeof mediaAbsorb==='function')
       mediaAbsorb({media:one});
     L.carried[op.k+':'+op.r]=1;
@@ -545,7 +546,7 @@
   /* ...and the ones the deck on screen places that it does not: sent as
      changes of their own (E) before the change that places them */
   function liveCarriedOps(L){
-    var probe={slides:[]},asked=[];
+    var probe={slides:[],live:pres.live},asked=[];
     function need(k){
       if(L.carried[k]) return false;
       asked.push(k);return true;

@@ -46,16 +46,18 @@ def _part(name: str) -> str:
 
 
 def _run(prelude: str, fns: tuple[str, ...], script: str):
-    from helpers_js import js_engine, lift_fn
+    from helpers_js import js_engine, lift_fn, lift_var, refs_js
     eng = js_engine()
     if eng is None:
         pytest.skip("no node or VS Code Electron on this machine")
     cmd, env = eng
     src = assets.deck_js()
-    body = "\n".join(lift_fn(src, f) for f in fns)
+    body = "\n".join([lift_var(src, "LOOK_NOT")] * ("presLook" in fns)
+                     + [lift_fn(src, f) for f in fns])
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "run.js"
-        p.write_text(prelude + "\n" + body + "\n" + script, encoding="utf-8")
+        p.write_text(refs_js() + prelude + "\n" + body + "\n" + script,
+                     encoding="utf-8")
         r = subprocess.run(cmd + [str(p)], capture_output=True, text=True,
                            encoding="utf-8", env=env, timeout=60)
         assert r.returncode == 0, r.stderr[:2000]
@@ -148,7 +150,7 @@ function flipFrames(a){return (a&&Array.isArray(a.frames))?a.frames:[];}
 
 
 def test_the_deck_key_counts_empty_as_absent_and_leaves_out_what_no_row_draws():
-    got = _run(_KEY, ("filmKeyBase", "filmThumbKey", "filmRowKey",
+    got = _run(_KEY, ("presLook", "filmKeyBase", "filmThumbKey", "filmRowKey",
                       "filmRefGens", "refViewGen"), r"""
       var out={};
       pres={name:'d',slides:[{a:1}],styles:{h1:{size:4}},tokens:{c:{page:'#fff'}}};
@@ -169,6 +171,12 @@ def test_the_deck_key_counts_empty_as_absent_and_leaves_out_what_no_row_draws():
       pres.sections={sa:{name:'A',fold:1}};out.fold=filmKeyBase('thumb')===k1;
       pres.sections={sa:{name:'A',color:'#ff0000'}};
       out.secColour=filmKeyBase('thumb')!==k1;
+      // nor does when a linked presentation was last read
+      pres.sections={sa:{name:'A',link:{deck:'B',sig:'1',at:1}}};
+      var k2=filmKeyBase('thumb');
+      pres.sections.sa.link.sig='2';pres.sections.sa.link.at=9;
+      out.linkRead=filmKeyBase('thumb')===k2;
+      pres.sections.sa.link.deck='C';out.linkTo=filmKeyBase('thumb')!==k2;
       delete pres.sections;
       // the figures are counted per row (filmRefGens), not for the deck
       deckViewGen++;viewGens.all=++viewGens.n;
@@ -243,7 +251,7 @@ Row.prototype.querySelector=function(){return this.t;};
 
 
 def test_the_sorter_copies_only_a_thumbnail_drawn_from_what_the_slide_is_now():
-    got = _run(_COPY, ("filmKeyBase", "filmThumbKey", "filmRowKey",
+    got = _run(_COPY, ("presLook", "filmKeyBase", "filmThumbKey", "filmRowKey",
                        "filmThumbSource", "filmRefGens", "refViewGen",
                        "filmSecOrds"), r"""
       var base=filmKeyBase('thumb');
@@ -276,7 +284,7 @@ def test_the_sorter_copies_only_a_thumbnail_drawn_from_what_the_slide_is_now():
 
 
 _CARD = r"""
-var deckViewGen=0,cardElMemo=new Map(),frameNodeCache={},asked=0;
+var deckViewGen=0,cardElMemo=new Map(),frameNodeCache={},embLooked={},asked=0;
 function deckViewChanged(){deckViewGen++;}
 function Card(anchor){this.a=anchor;this.isConnected=true;}
 Card.prototype.getAttribute=function(){return this.a;};
@@ -343,7 +351,7 @@ def test_a_figure_that_changed_redraws_the_rows_that_show_it():
     base = base[:base.index("\n  }\n")]
     assert "return [miniHNow+'/'+(pres.page||''),fv,mode,activeCut()||''," in base
     thumb = film[film.index("  function filmThumbKey(base,s,sord){"):]
-    assert "+'\\u0001'+filmRefGens(s);" in thumb[:200]
+    assert "+'\\u0001'+filmRefGens(s);" in thumb[:300]
     stamp = film[film.index("  function filmStampKey(){"):]
     assert "lateFrom,filmGen,deckViewGen," in stamp[:600]
     decks = _part("10-decks")
@@ -372,6 +380,7 @@ def test_a_change_counts_for_the_figures_it_reaches_and_no_other():
         words:{annots:[{k:'text',text:'x'}]},title:{layout:'title'},
         flip:{annots:[{k:'flip',frames:[{ref:'nb::a2'},{src:'data:x'}]}]},
         alias:{annots:[cell('nb::slug')]},bare:{annots:[cell('a1')]},
+        ver:{annots:[cell('nb::a1~v0k3x9qz')]},
         hidden:{annots:[{k:'cell',ref:'nb::a1',hide:1}]}};
       function sigs(){var o={};Object.keys(S).forEach(function(k){
         o[k]=filmRefGens(S[k]);});return o;}
@@ -381,6 +390,7 @@ def test_a_change_counts_for_the_figures_it_reaches_and_no_other():
       out.none=[k0.words,k0.title];
       deckViewChanged('nb');var k1=sigs();out.stem=moved(k0,k1);
       deckViewChanged('nb::a1');var k2=sigs();out.card=moved(k1,k2);
+      deckViewChanged('nb::a1~v0k3x9qz');out.version=moved(k2,k2=sigs());
       deckViewChanged('other::b');var k3=sigs();out.other=moved(k2,k3);
       deckViewChanged('nb::a2');var k4=sigs();out.frame=moved(k3,k4);
       deckViewChanged();var k5=sigs();out.all=moved(k4,k5);
@@ -389,13 +399,16 @@ def test_a_change_counts_for_the_figures_it_reaches_and_no_other():
     """)
     assert got["none"] == ["", ""]
     # a notebook: every figure of it, however it is named
-    assert got["stem"] == "alias,bare,fig,flip,hidden"
-    # one card: as written, as its notebook files it, and a bare anchor
-    assert got["card"] == "alias,bare,fig,hidden"
+    assert got["stem"] == "alias,bare,fig,flip,hidden,ver"
+    # one card: as written, as its notebook files it, a bare anchor, and
+    # every version of it, which is drawn from the card until it has a copy
+    assert got["card"] == "alias,bare,fig,hidden,ver"
+    # one version's own copy: that version alone
+    assert got["version"] == "bare,ver"
     assert got["other"] == "bare,other"
     assert got["frame"] == "bare,flip"
-    assert got["all"] == "alias,bare,fig,flip,hidden,other"
-    assert got["stillMoves"] == 5
+    assert got["all"] == "alias,bare,fig,flip,hidden,other,ver"
+    assert got["stillMoves"] == 6
 
 
 def test_a_row_reads_its_place_off_the_row():
@@ -476,12 +489,11 @@ def test_opening_a_file_draws_the_editor_once():
     a second time -- 170-610 ms at 4x on Create slides and File > Open. An
     editor that was already open is still drawn."""
     save = _part("60-saving-and-export")
-    imp = save[save.index("  function importDeckText(txt,silent,choice,quiet){"):]
-    imp = imp[:imp.index("    if(first.kept)\n      toast(")]
-    assert ("    var wasHidden=deckEl.hidden;\n"
-            "    if(wasHidden) openDeck('edit');\n"
+    imp = save[save.index("  function importDeckText(txt,silent,choice,quiet,"):]
+    imp = imp[:imp.index("    toast('Opened “'+first.name+'”'\n")]
+    assert ("    else if(wasHidden) openDeck('edit');\n"
             "    status();\n"
-            "    if(!wasHidden) refresh();") in imp
+            "    if(!wasHidden&&!paged) refresh();") in imp
     assert "status();refresh();" not in imp
 
 
@@ -524,7 +536,7 @@ function cardEl(r){return ITEMS[r]?{img:r==='nb::f1'}:null;}
 function $(q,c){return c&&c.img?{}:null;}
 function flipFrames(a){return a.frames;}
 var asked=[];function framePart(r,p){asked.push(r+':'+(p||''));}
-""", ("filmPrime",), r"""
+""", ("filmPrime", "nbItem"), r"""
 function cell(ref,x){var a={k:'cell',ref:ref};for(var k in x) a[k]=x[k];return a;}
 filmPrime({annots:[
   cell('nb::n1',{part:'output'}),   /* a live note: cloned */

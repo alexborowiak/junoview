@@ -1,7 +1,8 @@
 """What Ctrl+Z brings back, and what a key leaves alone, in a browser.
 
 The only slide of a presentation cut and undone; a starboard, which has no
-slide for a key or the right-click menu to take or add; a logbook's Contents
+slide for a key or the right-click menu to take or add; an object deleted,
+back and selected, in a talk with headings as without; a logbook's Contents
 and endnote as one step each, and nothing typed coming back past the first
 step; a note turned into a checklist and back, with its headings; a flip book
 copied with the words on its pages.
@@ -53,6 +54,32 @@ def test_the_only_slide_cut_comes_back(browser, tmp_path):
         for key, want in (("z", [2]), ("y", [0]), ("z", [2])):
             _key(pg, f"Control+{key}")
             assert pg.evaluate(COUNT) == want
+
+
+PICKED = """[...document.querySelectorAll('#deck-stage .an-item.sel')]
+  .map(e=>+e.dataset.idx)"""
+
+
+@pytest.mark.parametrize("sections", [None, {"q": {"name": "Part one"}}],
+                         ids=["no headings", "headings"])
+def test_what_comes_back_is_selected(browser, tmp_path, sections):
+    slide = _slide(TEXT, RECT)
+    rec = {"name": "talk", "slides": [slide, _slide(TEXT)]}
+    if sections:
+        rec["sections"] = sections
+        for s in rec["slides"]:
+            s["sec"] = "q"
+    with app(browser, tmp_path, [rec]) as pg:
+        at = pg.evaluate("""()=>{const r=document.querySelector(
+          '#deck-stage .an-item[data-idx="1"]').getBoundingClientRect();
+          return [r.x+r.width/2,r.y+r.height/2];}""")
+        pg.mouse.click(*at)
+        pg.wait_for_timeout(300)
+        assert pg.evaluate(PICKED) == [1]
+        _key(pg, "Delete")
+        assert pg.evaluate(COUNT) == [1, 1] and pg.evaluate(PICKED) == []
+        _key(pg, "Control+z")
+        assert pg.evaluate(COUNT) == [2, 1] and pg.evaluate(PICKED) == [1]
 
 
 def test_a_starboard_has_no_slide_to_take_or_add(browser, tmp_path):

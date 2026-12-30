@@ -14,14 +14,17 @@ import re
 
 from helpers_js import lift_fn
 from junoview import assets
+from test_one_talk_made_of_parts import _TALK, _run
 
 
 def test_discard_edits_made_here_reverts_a_part_changed_only_here():
+    got = _run(_TALK + """
+      pres.slides[1].annots[0].text='mine';
+      console.log(JSON.stringify([partsRefresh(false),words(),
+        partsRefresh(true),words()]));""")
+    assert got == [[], ["title", "*mine", "*m2", "questions"],
+                   ["Methods"], ["title", "*m1", "*m2", "questions"]]
     out = assets.deck_js()
-    fn = lift_fn(out, "partsRefresh")
-    assert "if(!look.srcChanged&&!(force&&look.hereChanged)){" in fn
-    assert fn.index("&&!(force&&look.hereChanged)") < fn.index(
-        "partApply(id,look);")
     # one action, one name, in Contents and in Combine's Settings
     assert "partBtn('reload','Discard edits made here'," in out
     assert "'Undo changes here'" not in out

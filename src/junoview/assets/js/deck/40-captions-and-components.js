@@ -389,10 +389,14 @@
      one slide, the per-object switches, and the geometry the Size and
      Position switches place. Nor a label: references point at one thing,
      and a clone kept in step is another. */
-  var CMP_OWN=['k','cmp','ci','cinst','cap','capOf','grp','oid','fb','fbf',
-    'fbm','tie','c1','c2','anch','hide','priv','hoh','name','fold','lock',
-    'lkLock','sync','cr','cs','ct','cg','lockar','fh','fit','shape','adj',
+  var CMP_OWN=['k','cmp','ci','cinst','cit','cap','capOf','grp','oid','fb',
+    'fbf','fbm','tie','c1','c2','anch','hide','priv','hoh','name','fold','foldAll',
+    'lock','lkLock','sync','cr','cs','ct','cg','lockar','fh','fit','shape','adj',
     'x','y','w','h','x1','y1','x2','y2','mid','lid','lnk','lbl'];
+  /* (a chart's `ct` is its type, where others have what a collection gave
+     them) */
+  function cmpOwn(p,k){
+    return CMP_OWN.indexOf(p)>=0&&!(p==='ct'&&k==='chart');}
   /* the look a definition keeps: MATCH_PROPS minus the geometry, plus the
      effects a look has gained since */
   var CMP_LOOK=MATCH_PROPS.filter(function(p){return !CMP_SKIP[p];})
@@ -584,7 +588,9 @@
       Object.keys(src).concat(Object.keys(a)).forEach(function(p){
         keys[p]=1;});
       Object.keys(keys).forEach(function(p){
-        if(CMP_OWN.indexOf(p)>=0||cmpGroupOf(p,a.k)) return;
+        /* (a code box's `out` is what its code printed, not its exit) */
+        var res=p==='out'&&a.k==='code'&&typeof (src.out||a.out)!=='number';
+        if(cmpOwn(p,a.k)||(!res&&cmpGroupOf(p,a.k))) return;
         cmpCopyField(src,a,p);
       });
     }
@@ -667,15 +673,26 @@
        thing you were looking at is a component now rather than a copy of
        one sitting beside it */
     var inst=nextCinst();
-    boxes.forEach(function(x,n){
-      var a=s2.annots[x.i];
-      a.cmp=id;a.ci=n;a.cinst=inst;
-    });
+    boxes.forEach(function(x,n){cmpMark(s2.annots[x.i],id,n,inst);});
     if(opts.quiet) return id;
     markDirty();
     var l=stage.querySelector('.annot-layer');
     if(l){renderAnnots(l,s2);paintSel(l);}
     return id;
+  }
+  /* An object of a set: which set, its number in it and which clone it is
+     part of. `ci` has two meanings. It names the item of a collection an
+     object shows too (64b), and an object that is both has that name in
+     `cit` while it is in the set (cpsItemOf reads either). */
+  function cmpMark(a,id,n,inst){
+    var it=cpsItemOf(a);
+    a.cmp=id;a.ci=n;a.cinst=inst;
+    if(it) a.cit=it;
+  }
+  function cmpUnmark(a){
+    var it=cpsItemOf(a);
+    delete a.cmp;delete a.ci;delete a.cinst;delete a.cit;
+    if(it) a.ci=it;
   }
   var cinstSeq=0;
   function nextCinst(){
@@ -1019,7 +1036,7 @@
     var animOn=!!cmpLinks(def).anim;   /* whether the animation switch is on */
     (def.items||[]).forEach(function(it,n){
       var a=cmpSeed(srcBy[n],it);
-      a.cmp=id;a.ci=n;a.cinst=inst;
+      cmpMark(a,id,n,inst);
       Object.keys(it.props||{}).forEach(function(p){
         a[p]=(typeof it.props[p]==='object'&&it.props[p])
           ?deep(it.props[p]):it.props[p];});
@@ -2148,10 +2165,9 @@
       var a=s.annots[i];
       if(!a.cmp) return;
       (s.annots||[]).forEach(function(b){
-        if(b&&b.cmp===a.cmp&&b.cinst===a.cinst&&b!==a){
-          delete b.cmp;delete b.ci;delete b.cinst;objs++;}
+        if(b&&b.cmp===a.cmp&&b.cinst===a.cinst&&b!==a){cmpUnmark(b);objs++;}
       });
-      delete a.cmp;delete a.ci;delete a.cinst;objs++;
+      cmpUnmark(a);objs++;
     });
     if(!n&&!objs){toast('Nothing selected is a clone or linked');return;}
     cmpDoorSync();
@@ -2481,7 +2497,7 @@
           /* a member the set gained starts as that member of the clone
              that changed, as a placed clone does (cmpSeed) */
           var na=cmpSeed(srcBy[k],it);
-          na.cmp=id;na.ci=k;na.cinst=g.inst;
+          cmpMark(na,id,k,g.inst);
           Object.keys(it.props||{}).forEach(function(p){
             na[p]=(typeof it.props[p]==='object'&&it.props[p])
               ?deep(it.props[p]):it.props[p];});
@@ -2511,7 +2527,7 @@
     mastKeep();
     (sl.annots||[]).forEach(function(a){
       if(!a||a.cinst!==inst) return;
-      delete a.cmp;delete a.ci;delete a.cinst;n++;});
+      cmpUnmark(a);n++;});
     if(!n) return 0;
     markDirty();
     var l=stage.querySelector('.annot-layer');
@@ -2567,7 +2583,8 @@
         nm.className='ar-name';nm.type='text';nm.value=a.label||'';
         nm.title='Rename this layout';
         nm.setAttribute('aria-label','Name');
-        nm.addEventListener('keydown',keysHeld);
+        nm.addEventListener('keydown',function(e){
+          keysHeld(e);if(fileKey(e)) nm.blur();});
         nm.addEventListener('blur',function(){
           var v=nm.value.trim(); if(!v||v===a.label) return;
           var l=arrList();

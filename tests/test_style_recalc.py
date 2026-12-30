@@ -607,16 +607,18 @@ def test_the_builder_edge_drag_writes_what_it_moves():
 def test_home_does_not_rewrite_the_header_height():
     app = assets.app_js()
     mc = lift_fn(app, "measureChrome")
-    home = mc.index("if(document.body.classList.contains('welcoming')){")
-    assert mc.index("fb.style.setProperty('--chrome-h',h+'px');") > home
-    assert mc.index("return;", home) < mc.index(
-        "document.documentElement.style.setProperty(")
+    home = mc.index(
+        "if(document.body.classList.contains('welcoming')) return;")
+    assert home < mc.index("document.documentElement.style.setProperty(")
     rc = lift_fn(app, "refreshChrome")
     assert ("if(wasWelcoming&&!welcoming&&APP.measureChrome) "
             "APP.measureChrome();") in rc
-    # what reads --chrome-h at Home: only the Find bar (the rest is
-    # covered by the welcome screen or set aside by `welcoming` rules)
+    # nothing reads --chrome-h at Home: the welcome screen covers it, the
+    # rules for `welcoming` set it aside, and the Find bar and the Variables
+    # pane, which are a notebook's, are put away with it
     css = assets.app_css()
+    assert ("body:is(.welcoming,.group-viewing,.slide-editing)\n"
+            "  :is(.docfind,.selpane.varspane){display:none;}" in css)
     assert "body.welcoming{padding-top:0;}" in css
     assert "body.welcoming .welcome{top:0;}" in css
     assert "body.welcoming .welcome-top{min-height:calc(100vh - 30px);}" in css

@@ -12,7 +12,7 @@ from http.server import ThreadingHTTPServer
 import pytest
 
 import junoview.assets as assets
-from helpers_js import js_engine, lift_fn, lift_var
+from helpers_js import js_engine, lift_fn, lift_var, read_js, store_js
 from junoview.server.routes import _in_words, _make_handler
 from junoview.server.state import _AppState
 from test_collections import _node
@@ -90,9 +90,7 @@ console.log(JSON.stringify(r));
 def test_a_presentation_changed_in_two_windows_is_kept_twice():
     js = assets.deck_js()
     out = _node("\n".join([
-        "function deep(o){return JSON.parse(JSON.stringify(o));}",
-        "function normPres(p){var c=deep(p);delete c.emb;return c;}",
-        "var pres={name:'talk',notes:'mine'},projSeen={};",
+        store_js(), read_js(), "var projSeen={};pres={name:'talk',notes:'mine'};",
         *(lift_fn(js, f) for f in (
             "deckSaveSig", "savedDeck", "projNew", "projSame", "projClash")),
         """
@@ -102,23 +100,30 @@ function ask(at,rev,t){
     'talk',rev,pres);}
 var r=[ask(3,2),ask(2,2),ask(3,2,{name:'talk',notes:'mine'}),
   projClash({presentations:[theirs]},'talk',0,pres)];
-projSeen.talk=3;r.push(ask(3,2));
+projSeen.talk=3;r.push(ask(3,2));projSeen={};
+/* the same words round another picture is another version; one this window
+   has just updated is not */
+function fig(h){return {name:'talk',slides:[{annots:[{k:'cell',ref:'nb::a'}]}],
+  emb:{'nb::a':{title:'',kind:'',html:h,code:''}}};}
+pres=normPres(fig('<i>ONE</i>'));
+r.push(ask(3,2,fig('<i>ONE</i>')),!!ask(3,2,fig('<i>TWO</i>')));
+embStore('nb::a',{html:'<i>TWO</i>'});r.push(ask(3,2,fig('<i>ONE</i>')));
 console.log(JSON.stringify(r));
 """]))
     # changed by both: kept, with its figures' copies; not when this
     # window had seen the change, or the two say the same
     assert out == [{"name": "talk", "notes": "theirs",
-                    "emb": {"r": {"html": "x"}}}, None, None, None, None]
+                    "emb": {"r": {"html": "x"}}}, None, None, None, None,
+                   None, True, None]
 
 
 @js_only
 def test_each_version_kept_from_another_window_has_its_own_name():
     js = assets.deck_js()
     out = _node("\n".join([
-        "function deep(o){return JSON.parse(JSON.stringify(o));}",
-        "function normPres(p){var c=deep(p);delete c.emb;return c;}",
+        store_js(), read_js(),
         "function loadDraft(n){return DRAFTS[n]||null;}",
-        "var DRAFTS={},pres={name:'talk'},projectPres=[];",
+        "var DRAFTS={};pres={name:'talk'};",
         *(lift_fn(js, f) for f in (
             "deckSaveSig", "savedDeck", "projSame", "projAdds",
             "projKeep")),
@@ -150,12 +155,11 @@ console.log(JSON.stringify([said.map(function(n){
 def test_what_the_file_has_new_is_shown_or_kept_for_later():
     js = assets.deck_js()
     out = _node("\n".join([
-        "function deep(o){return JSON.parse(JSON.stringify(o));}",
-        "function normPres(p){return deep(p);}",
+        store_js(), read_js(),
         "function draftDel(n){delete DRAFTS[n];}",
         "function loadDraft(n){return DRAFTS[n]||null;}",
         "function winReload(){shown=savedDeck(projectPres,pres.name).v;}",
-        "var DRAFTS={},projSeen={},projLater={},shown,pres,projectPres;",
+        "var DRAFTS={},projSeen={},projLater={},shown;",
         *(lift_fn(js, f) for f in (
             "deckSaveSig", "savedDeck", "projAsKnown", "projNew",
             "projSame", "projMeet")),

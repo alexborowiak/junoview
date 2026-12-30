@@ -141,7 +141,7 @@ OPEN = """
   var log=[],answer='',pres=null,XTRA_KIND='xk',asked=null;
   var HERE={Same:'1',Old:'1','P - Talk':'1',P:'1'};
   function flushTextEdits(){} function flushDraftWrite(){}
-  function draftsReady(){return Promise.resolve();}
+  function filesReady(){return Promise.resolve();}
   function normPres(p){return p;}
   function parseDeckText(t){return JSON.parse(t);}
   function evrHere(n){return HERE[n]||null;}
@@ -150,8 +150,14 @@ OPEN = """
   function evrKeepOld(l,f){
     log.push('kept old: '+l.join()+' before '+f);return Promise.resolve();}
   function evrOwe(n){log.push('owed: '+n);}
+  function folderUndoPush(t,l){log.push('undo: '+t+' '+l.join());}
+  function toastUndo(){} function fdpUndoThis(){}
+  var deckEl={hidden:true};
   function importDeckText(t,s,c,q){log.push('in '+c+' '+q);return 1;}
-  function isBinderPres(){return false;} function loadPresentation(){}
+  function isBinderPres(p){return p.kind==='binder';}
+  function binderNorm(p){return p;}
+  function folderIsOne(n){return n==='P';}
+  function binderRec(){return {name:'P',members:[{deck:'P - Talk'}]};}
   function xtraTake(){log.push('extras');return Promise.resolve(3);}
   function deckHomesBoot(){} function evrHome(){} function renderPresTabs(){}
   var said=null;function toast(t){said=t;}
@@ -168,7 +174,8 @@ OPEN = """
 
 
 def test_a_zip_is_opened_with_one_question_for_all_of_it():
-    got = run_json(OPEN + _lift("evrDecksIn", "evrOpen") + """
+    got = run_json(OPEN + _lift("evrDecksIn", "binderInFile", "evrSwap",
+                                "evrOpen") + """
       (async function(){
         var out=[];
         async function go(a,b){answer=a;log=[];asked=null;said=null;
@@ -180,7 +187,8 @@ def test_a_zip_is_opened_with_one_question_for_all_of_it():
         await go('');
         /* the same file, a new one, one that differs, and a project whose
            talk differs */
-        var P={name:'P',kind:'binder',slides:[],v:'1'};
+        var P={name:'P',kind:'binder',slides:[],v:'1',
+          members:[{deck:'P - Talk',own:1}]};
         FILES={'Same.junoview.html':txt(one('Same','1')),
           'New.junoview.html':txt(one('New','1')),
           'Old.junoview.html':txt(one('Old','2')),
@@ -199,10 +207,12 @@ def test_a_zip_is_opened_with_one_question_for_all_of_it():
     assert skip[1] == swap[1] == both[1] == ["Old", "P"]
     assert skip[0] == 1 and skip[3] == "Opened 1 file from all.zip"
     assert skip[2] == ["in  true"] * 4 + ["extras"]
-    # what is replaced is kept as a version first, and its file is written
-    assert swap[2] == (["kept old: Old,P - Talk before all.zip"]
+    # what is replaced is kept as a version first, and its file is written;
+    # a project that is replaced is one step for File control's Undo
+    assert swap[2] == (["kept old: Old,P - Talk,P before all.zip",
+                        "undo: Opening of “all.zip” Old,P - Talk,P"]
                        + ["in replace true"] * 4
-                       + ["owed: Old", "owed: P - Talk", "extras"])
+                       + ["owed: Old", "owed: P - Talk", "owed: P", "extras"])
     assert swap[0] == 3 and swap[3] == "Opened 3 files from all.zip"
     assert both[2] == ["in keep true"] * 4 + ["extras"] and both[0] == 3
     assert same == [0, [], ["in keep true"],
@@ -214,17 +224,33 @@ def test_a_project_is_told_from_another_of_the_same_name():
       function binderNorm(p){return p;}
       """ + _lift("binderSig") + """
       var a={members:[{deck:'P - A',loc:''},{deck:'P - B',loc:'wk1'}],
-        dirs:['x','y'],files:[{path:'refs.bib',size:3}],at:'P - A'};
+        dirs:['x','y'],at:'P - A',
+        files:[{id:'b',path:'refs.bib',size:3,text:'one'},
+          {id:'m',path:'map.png',size:9}],
+        pnotes:{'f:m':[{id:'n',name:'Notes',text:'Too dark'}]},
+        albums:[{id:'al',name:'Best',pics:['m']}]};
       function but(o){return Object.assign({},a,o);}
       var s=binderSig(a);
       console.log(JSON.stringify([
         /* the order it lists them in, and the file open last */
         binderSig(but({members:a.members.slice().reverse(),at:'P - B',
           dirs:['y','x']}))===s,
+        /* its pictures under other ids, and a note opened and left empty */
+        binderSig(but({files:[a.files[0],{id:'q',path:'map.png',size:9}],
+          pnotes:{'f:q':[{id:'z',name:'Notes',text:'Too dark'},
+            {id:'y',name:'More',text:''}],
+            's:1a':[{id:'x',name:'Notes',text:''}]},
+          albums:[{id:'zz',name:'Best',pics:['q']}]}))===s,
         binderSig(but({members:a.members.slice(0,1)}))===s,
-        binderSig(but({files:[{path:'refs.bib',size:4}]}))===s,
+        binderSig(but({files:[a.files[1],
+          {id:'b',path:'refs.bib',size:4,text:'four'}]}))===s,
+        /* as long as it was, and not the same words */
+        binderSig(but({files:[a.files[1],
+          {id:'b',path:'refs.bib',size:3,text:'two'}]}))===s,
+        binderSig(but({pnotes:{}}))===s,
+        binderSig(but({albums:[{id:'al',name:'Best',pics:[]}]}))===s,
         binderSig(but({shows:[{name:'Short'}]}))===s]));""")
-    assert got == [True, False, False, False]
+    assert got == [True, True] + [False] * 6
 
 
 def test_every_way_of_opening_a_file_takes_the_zip():

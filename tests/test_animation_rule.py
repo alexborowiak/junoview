@@ -421,7 +421,8 @@ def test_new_slide_create_slides_and_duplicate(out):
 
 
 def test_the_rule_is_kept_by_save_undo_and_python(out):
-    assert ("    if(p.animRule&&typeof p.animRule==='object') "
+    assert ("    if(p.animRule&&typeof p.animRule==='object'\n"
+            "       &&Object.keys(p.animRule).length) "
             "out.animRule=deep(p.animRule);") in out
     assert "      animRule:pres.animRule||null," in out
     assert ("    if(d.animRule) pres.animRule=d.animRule; "
@@ -908,12 +909,22 @@ def test_a_strip_row_survives_a_change_of_clicks_alone():
     differs from this one only in its objects' entrances, exits and focuses
     is the same picture, and is kept."""
     src = assets.deck_js()
-    fns = "\n".join(lift_fn(src, f) for f in ("filmSameBut", "filmPicJson"))
-    base = "\u0001".join(["40", "pic", "edit", "", "{}"])
+    fns = "\n".join(
+        [lift_var(src, v) for v in ("LOOK_NOT", "FILM_AT")]
+        + [lift_fn(src, f) for f in (
+            "filmSameBut", "filmPicJson", "presLook", "filmKeyBase",
+            "filmThumbKey", "filmRowKey")]
+        + ["""var pres={name:'d',page:'16x9',slides:[]},miniHNow=40,mode='edit';
+           function activeCut(){return '';}
+           /* a logbook on Auto has the app's colours in its key as well */
+           function lbPageFollowsApp(){return true;}
+           function appPaper(){return {page:'#fff'};}
+           function filmRefGens(){return '';}
+           function rowKey(s,place){
+             return filmRowKey(filmKeyBase('pic'),s,'',place||'0,0,,');}"""])
 
     def key(slide, place="0,0,,"):
-        return (base + "\u0001" + json.dumps(slide, separators=(",", ":"))
-                + "\u0001\u0001" + "\u0002" + place)
+        return ("rowKey(" + json.dumps(slide) + "," + json.dumps(place) + ")")
     plain = {"annots": [TITLE, BULLETS, FIG]}
     rule = {"annots": [TITLE, dict(BULLETS, anim={"type": "fade",
                                                   "by": "para"}),
@@ -921,19 +932,17 @@ def test_a_strip_row_survives_a_change_of_clicks_alone():
     worded = {"annots": [TITLE, dict(BULLETS, text="one\ntwo"), FIG]}
     cmd, env = js_engine()
     script = (lift_var(src, "FILM_ANIM_KEYS") + "\n" + fns + "\n"
-              + "var row={_fk:" + json.dumps(key(plain)) + ",_pj:null};"
-              + "var r2={_fk:" + json.dumps(key(plain)) + ",_pj:null};"
-              + "var r3={_fk:" + json.dumps(key(plain)) + ",_pj:null};"
+              + "var row={_fk:" + key(plain) + ",_pj:null};"
+              + "var r2={_fk:" + key(plain) + ",_pj:null};"
+              + "var r3={_fk:" + key(plain) + ",_pj:null};"
               + "var r4={_fk:null};"
               + "var rule=" + json.dumps(rule) + ",worded="
               + json.dumps(worded) + ";"
-              + "var a=filmSameBut(row," + json.dumps(key(rule)) + ",rule);"
-              + "var b=filmSameBut(r2," + json.dumps(key(worded))
-              + ",worded);"
-              + "var c=filmSameBut(r3," + json.dumps(key(rule, "1,0,,"))
-              + ",rule);"
-              + "var d=filmSameBut(r4," + json.dumps(key(rule)) + ",rule);"
-              + "var e=filmSameBut(row," + json.dumps(key(plain)) + ","
+              + "var a=filmSameBut(row," + key(rule) + ",rule);"
+              + "var b=filmSameBut(r2," + key(worded) + ",worded);"
+              + "var c=filmSameBut(r3," + key(rule, "1,0,,") + ",rule);"
+              + "var d=filmSameBut(r4," + key(rule) + ",rule);"
+              + "var e=filmSameBut(row," + key(plain) + ","
               + json.dumps(plain) + ");"
               + "console.log(JSON.stringify([a,!!row._pj,b,c,d,e,"
               + "rule.annots[2].anim.type]));")
@@ -955,7 +964,7 @@ def test_a_strip_row_survives_a_change_of_clicks_alone():
     # a redrawn picture is never kept this way
     assert "row._key=null;row._fk=null;row._pj=null;" in assets.deck_js()
     # and the rule a deck keeps for new slides draws nothing on a row
-    assert "if(k==='animRule') return;" in strip
+    assert "animRule:1" in lift_var(src, "LOOK_NOT")
 
 
 def test_the_door_takes_the_shape_of_its_group():

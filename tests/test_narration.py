@@ -91,7 +91,7 @@ def test_escape_keeps_and_only_discard_throws_away():
     ask = lift_fn(js, "narrAsk")
     assert "ok:'Keep narration',alt:'Discard'" in ask
     assert "if(v==='alt'){toast('Narration discarded');return;}" in ask
-    assert "narrKeep(R,takes);" in ask
+    assert "narrKeep(takes);" in ask
     assert "var c=$('#ask-cancel'); if(c) c.hidden=true;" in ask
     # one question at a time: after the ink's
     assert "if(d&&!d.hidden){setTimeout(function(){narrAsk(R);},300);" \
@@ -99,9 +99,10 @@ def test_escape_keeps_and_only_discard_throws_away():
     keep = lift_fn(js, "narrKeep")
     assert keep.count("markDirty()") == 1
     assert "s.narr={vkey:k,dur:v.dur};" in keep
-    # into the deck it was recorded on, even when another is open now
-    assert "var deck=R.deck||pres;" in keep
-    assert "talkKeepInto(deck);" in keep
+    # each into the file it was recorded in, even when another is open now
+    assert "deck=as[v.deck.name],s=narrSlideOf(deck,t[0],v.at);" in keep
+    assert "into.forEach(function(deck){if(deck!==pres) talkKeepInto(deck);});" \
+        in keep
 
 
 def test_takes_are_split_by_slide_and_short_ones_are_not_takes():

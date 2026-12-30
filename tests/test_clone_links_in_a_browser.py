@@ -10,7 +10,8 @@ rules themselves are run in a JS engine by tests/test_clone_link_switches.py.
 3. A set with the old "Same place" kind shows Size and Position pressed;
    switched to Rotation only, a resize stays put and a turn follows.
 The Clones pane keeps its source while the author travels to another
-slide, and can add more than one copy there.
+slide, and can add more than one copy there. A chart's type follows between
+clones, in a set and on a cloned slide.
 """
 
 from __future__ import annotations
@@ -72,7 +73,10 @@ def _deck():
         {"layout": "blank", "sid": "s0", "annots": [
             text("Question 1", 5, 5, "i1"), pic(5, 45, "j1", {"t": 10}),
             box(70, 80, "k1"),
-            {"k": "text", "x": 35, "y": 70, "w": 20, "text": "Source"}]},
+            {"k": "text", "x": 35, "y": 70, "w": 20, "text": "Source"},
+            {"k": "chart", "x": 50, "y": 40, "w": 15, "h": 25, "ct": "bar",
+             "cats": ["a", "b"], "series": [{"name": "s", "ys": [1, 2]},
+                                            {"name": "t", "ys": [2, 1]}]}]},
         {"layout": "blank", "sid": "s1", "annots": [
             text("Question 2", 50, 20, "i2"), pic(60, 45, "j2", {"b": 25}),
             box(70, 80, "k2")]}]
@@ -274,3 +278,32 @@ def test_a_source_survives_slide_changes_and_adds_repeated_copies(pg):
         "[...document.querySelectorAll('#linkpane .lp-set')]"
         ".find(s=>s.textContent.includes('Source'))"
         ".querySelectorAll('.lp-copy').length") == 3
+
+
+@pytest.mark.parametrize("how", ["Clone slide", "Make clones of this"])
+def test_a_charts_type_follows_between_its_clones(pg, how):
+    def press(words):
+        pg.evaluate("w=>[...document.querySelectorAll('button')].find(b=>"
+                    "b.textContent.trim().includes(w)).click()", words)
+        pg.wait_for_timeout(500)
+
+    def charts():
+        return pg.evaluate("()=>SemApp.deckPres().slides.flatMap(s=>s.annots)"
+                           ".filter(a=>a.k==='chart').map(a=>[a.ct,"
+                           "a.stack||0,a.series.length])")
+    _pick(pg, "chart")
+    if how == "Clone slide":
+        press(how)
+    else:
+        pg.click('.pane-tab[data-pane="linkpane"]')
+        press(how)
+        press("Add a clone")
+    assert charts() == [["bar", 0, 2]] * 2
+    _pick(pg, "chart")
+    pg.dblclick(".annot-layer .an-chart >> nth=0")
+    pg.wait_for_timeout(500)
+    pg.evaluate("document.querySelector('#fmt-chart').click()")
+    pg.wait_for_timeout(400)
+    pg.click('#chartpane-body .ck-tile[data-kind="area-s"]')
+    pg.wait_for_timeout(600)
+    assert charts() == [["area", 1, 2]] * 2

@@ -1328,7 +1328,8 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
     </div>
   </section>
 </div>
-<div class="helpdlg" id="helpdlg" hidden>
+<div class="helpdlg" id="helpdlg" role="dialog" aria-modal="true"
+  aria-label="Help" hidden>
   <div class="help-box">
     <div class="help-head">
       <span class="help-title">Help</span>
@@ -1355,12 +1356,13 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
           title="Find words in Help"></label>
       <span class="help-find-n" id="help-find-n" aria-live="polite"></span>
     </div>
-    <div class="help-body">
+    <div class="help-body" tabindex="-1">
       {help_html}
     </div>
   </div>
 </div>
-<div class="tour" id="tour" hidden>
+<div class="tour" id="tour" role="dialog" aria-modal="true"
+  aria-labelledby="tour-title" aria-describedby="tour-text" hidden>
   <div class="tour-hole" id="tour-hole"></div>
   <div class="tour-tip" id="tour-tip">
     <div class="tour-tip-h">
@@ -1376,7 +1378,8 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
     </div>
   </div>
 </div>
-<div class="opendlg" id="opendlg" hidden>
+<div class="opendlg" id="opendlg" role="dialog" aria-modal="true"
+  aria-label="Open" hidden>
   <div class="odlg-box">
     <div class="odlg-head">
       <button class="dbtn" id="odlg-up" title="Go to the folder above">&#8593; Up</button>
@@ -1431,7 +1434,8 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
 <div class="drophint" id="drophint" hidden>Drop to open</div>
 <!-- Full screen for looking closely at a plot. The bar has words and
      icons like every other bar; the wheel and a drag zoom without it. -->
-<div class="figmax" id="figmax" hidden>
+<div class="figmax" id="figmax" role="dialog" aria-modal="true"
+  aria-label="Enlarged figure" hidden>
   <div class="figmax-bar" id="figmax-bar">
     <button class="figmax-b" id="figmax-zout" type="button"
       title="Zoom out (−)" aria-label="Zoom out"
@@ -1478,9 +1482,10 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
   <button class="vx-item" type="button" role="menuitem" id="vx-print"
     title="Print, or save a PDF from the print window"><i data-ic="doc"></i><span>Print or PDF</span></button>
 </div>
-<div class="note-dlg" id="note-dlg" hidden>
+<div class="note-dlg" id="note-dlg" role="dialog" aria-modal="true"
+  aria-labelledby="note-dlg-h" hidden>
   <div class="note-dlg-box">
-    <div class="note-dlg-h">Add a markdown note</div>
+    <div class="note-dlg-h" id="note-dlg-h">Add a markdown note</div>
     <div class="note-dlg-sub" id="note-dlg-sub"></div>
     <textarea id="note-dlg-src" rows="6" spellcheck="true"
       placeholder="Markdown"></textarea>

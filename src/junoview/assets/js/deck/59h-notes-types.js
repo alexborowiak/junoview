@@ -580,7 +580,7 @@
       i.placeholder='Add a sub-task: its title, then Enter';
       i.setAttribute('aria-label','The title of a new sub-task');
       i.addEventListener('keydown',function(e){
-        if(e.key!=='Enter'){if(e.key!=='Escape') e.stopPropagation();return;}
+        if(e.key!=='Enter'){if(e.key!=='Escape') keysHeld(e);return;}
         e.preventDefault();e.stopPropagation();
         var title=String(i.value||'').trim();
         if(!title) return;
@@ -652,7 +652,7 @@
     var fr=jnEl('div','jn-fa-foot');fr.appendChild(go);m.appendChild(fr);
     [nm,ks,ops].concat(who?[who]:[]).forEach(function(el){
       el.addEventListener('keydown',function(e){
-        e.stopPropagation();
+        keysHeld(e);
         if(e.key==='Escape'){e.preventDefault();overlayDrop(m);}
         else if(e.key==='Enter'&&el.tagName==='INPUT'){e.preventDefault();add();}
       });
@@ -750,7 +750,7 @@
          the open note, or the page */
       if(e.key==='Escape'||(jnUndoKey(e)&&(el.tagName==='SELECT'
          ||el.type==='checkbox'))) return;
-      e.stopPropagation();
+      keysHeld(e);
     });
     return el;
   }
@@ -791,7 +791,7 @@
     }
     q.addEventListener('input',draw);
     q.addEventListener('keydown',function(e){
-      e.stopPropagation();
+      keysHeld(e);
       if(e.key==='Escape'){e.preventDefault();overlayDrop(m);}
       else if(e.key==='Enter'){
         e.preventDefault();
@@ -1122,7 +1122,7 @@
         flt.addEventListener('keydown',function(e){
           if(e.key==='Escape'&&flt.value){e.preventDefault();flt.value='';
             st.f[c.id]='';rows();}
-          e.stopPropagation();
+          keysHeld(e);
         });
         fc.appendChild(flt);
       }
@@ -1372,7 +1372,7 @@
               } else if(e.key==='Escape'&&ti.value!==tn){
                 e.preventDefault();e.stopPropagation();
                 ti.value=tn;return;}
-              if(e.key!=='Escape') e.stopPropagation();
+              if(e.key!=='Escape') keysHeld(e);
             });
             ti.addEventListener('change',function(){
               var v=String(ti.value||'').slice(0,2000);
@@ -1435,7 +1435,7 @@
           }
           if(e.key==='Escape'&&i.value){
             e.preventDefault();e.stopPropagation();i.value='';return;}
-          if(e.key!=='Escape') e.stopPropagation();
+          if(e.key!=='Escape') keysHeld(e);
         });
         lab.appendChild(i);td.appendChild(lab);tr.appendChild(td);
         body.appendChild(tr);
@@ -1909,6 +1909,7 @@
       }
     }
     function shut(){sh.remove();if(jnTypesDlg===sh) jnTypesDlg=null;jnBoardsDraw();}
+    sh.__jnShut=shut;
     sh.addEventListener('keydown',function(e){
       e.stopPropagation();
       if(e.defaultPrevented||jnNameBack(e)) return;
@@ -2130,7 +2131,7 @@
     });
     i.addEventListener('keydown',function(e){
       if(e.key==='Enter'){e.preventDefault();i.blur();}
-      if(e.key!=='Escape') e.stopPropagation();
+      if(e.key!=='Escape') keysHeld(e);
     });
     row.appendChild(i);
     var d=jnBtn(bic('today'),'For daily notes','Start each day’s note from this template',function(){

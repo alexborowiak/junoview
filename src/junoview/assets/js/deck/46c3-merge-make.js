@@ -71,6 +71,11 @@
       (e.words=e.words||{})[w.chunk]=how;
       return;
     }
+    /* a mark comes as it is drawn there, which it is not compared by
+       (mgBare); how thick a highlighter is goes by what it is on */
+    if(w.keys.indexOf('mk')>=0) mgTakeKeys(o,t,['x','y','w','h','rot','pts',
+      'pw','more'].concat([o,t].some(function(a){
+        return a.mk&&a.mk.f==='hl';})?['sw','brush']:[]));
     mgTakeKeys(o,t,w.keys);
     if(w.keys.indexOf('c1')>=0||w.keys.indexOf('c2')>=0) e.ties='t';
     if(w.keys.indexOf('grp')>=0) e.grpT=1;
@@ -92,6 +97,22 @@
     if(String(e.o.text||'').trim()) delete e.o.ph;
     else if(e.r.t.ph) e.o.ph=e.r.t.ph;
   }
+  /* A mark, or a focus, on words of box `e` is on the same ones as on the
+     other branch when the box now says just what it does there. With
+     passages of both it finds its words itself (48q2 mkFind). */
+  function mgOnWords(list,e){
+    var o=e.o,t=e.r&&e.r.t,say=mgWordsOf(o);
+    if(e.src!=='m'||o.k!=='text'||!t||say===mgWordsOf(e.r.m)
+       ||say!==mgWordsOf(t)) return;
+    if(o.focus&&t.focus&&mgSame(mgBare(o).focus,mgBare(t).focus))
+      o.focus=deep(t.focus);
+    list.forEach(function(x){
+      var m=mkOf(x.o),n=mkOf(x.r&&x.r.t);
+      if(!m||!n||!m.t||!n.t||m.w!==n.w||mkIds(m).indexOf(o.oid)<0) return;
+      m.t=n.t.slice();
+      if(n.k) m.k=n.k; else delete m.k;
+    });
+  }
   function mgMake(c,cmp,pick){
     if(pick.whole) return mgMakeWhole(c,cmp);
     var s=deep(c.ms),took=0;
@@ -108,6 +129,7 @@
     });
     list.forEach(function(e){if(e.words) mgWordsMake(e);});
     mgOids(list);
+    list.forEach(function(e){mgOnWords(list,e);});
     s.annots=list.map(function(e){return e.o;});
     cmp.slide.forEach(function(w){
       if(!mgPicked(pick,w.id)) return;
@@ -125,6 +147,13 @@
       if(ls.join('').trim()) s.notes=ls.join('\n'); else delete s.notes;
     }
     mgGroups(c,s,list);
+    cmp.slide.forEach(function(w){
+      if(w.g!=='groups'||!mgPicked(pick,w.id)) return;
+      s.grpmeta=s.grpmeta||{};
+      w.grps.forEach(function(g){
+        var m=c.ts.grpmeta&&c.ts.grpmeta[g[0]];
+        if(m) s.grpmeta[g[1]]=deep(m); else delete s.grpmeta[g[1]];});
+    });
     mgTies(c,s,list);
     mgCaptions(c,s,list);
     mgBuilds(c,s,list);
@@ -162,11 +191,16 @@
     mgComments(c,s,list,false);
     return {slide:s,took:1,list:list,whole:1};
   }
-  /* a name each, the one it has here where it has one */
+  /* a name each: the one it has here, or else there */
   function mgOids(list){
     var seen={},was={};
     list.forEach(function(e){
       if(e.src==='m'&&e.o.oid) seen[e.o.oid]=1;});
+    list.forEach(function(e){
+      var id=((e.r&&e.r.t)||{}).oid;
+      if(e.src!=='m'||e.o.oid||!id||seen[id]) return;
+      e.o.oid=id;seen[id]=1;
+    });
     list.forEach(function(e){
       if(e.src==='m') return;
       var old=e.o.oid;
@@ -292,33 +326,39 @@
     });
     timelineWrite(s,out);
   }
-  /* the comments pinned to what was taken, and, asked for, every new one */
+  /* what was done there to the comments pinned to what was taken, and, asked
+     for, to every one (mgCmts) */
   function mgComments(c,s,list,all){
-    var here={},oids={};
+    var here={},oids={},gone={};
     list.forEach(function(e){
       var t=e.r&&e.r.t;
       if(t&&t.oid) oids[t.oid]=e;
     });
     (s.comments||[]).forEach(function(x){if(x&&x.id) here[x.id]=x;});
     var out=(s.comments||[]).slice();
-    mgNewComments(c.ms,c.ts,c.bs).forEach(function(x){
-      var e=x.oid?oids[x.oid]:null;
+    mgCmts(c.ms,c.ts,c.bs).forEach(function(w){
+      var x=w.x,e=x&&x.oid?oids[x.oid]:null;
       if(!all&&!(e&&e.got)) return;
-      var old=here[x.id];
+      var old=here[(x||w.m).id];
+      if(!x){gone[w.m.id]=1;return;}
       if(old){
-        var have={};
-        (old.re||[]).forEach(function(q){have[q.t+'|'+q.text]=1;});
-        var re=(old.re||[]).concat((x.re||[]).filter(function(q){
-          return !have[q.t+'|'+q.text];}));
-        re.sort(function(p,q){return (p.t||0)-(q.t||0);});
-        if(re.length) old.re=deep(re);
-        if(x.done) old.done=1;
+        mgReplies(old,x).forEach(function(r){
+          if(r.old){r.old.text=r.q.text;r.old.ed=r.q.ed;}
+          else old.re=(old.re||[]).concat([deep(r.q)]);
+        });
+        if(old.re) old.re.sort(function(p,q){return (p.t||0)-(q.t||0);});
+        if(w.how.indexOf('done')>=0){
+          if(x.done) old.done=1; else delete old.done;}
+        if(w.how.indexOf('ed')>=0){
+          old.text=x.text;
+          if(x.ed) old.ed=x.ed; else delete old.ed;}
         return;
       }
       var y=deep(x);
       if(y.oid){if(e) y.oid=e.o.oid; else delete y.oid;}
       out.push(y);
     });
+    out=out.filter(function(x){return !(x&&gone[x.id]);});
     /* pinned to an object the merge took off: the slide's */
     var live={},was={};
     list.forEach(function(e){if(e.o.oid) live[e.o.oid]=1;});
@@ -354,57 +394,48 @@
      thing on both branches if it was there when they parted or is the
      same in both. One that is not here comes along. One made on each
      branch under one id (the ids are counted, so they meet) is brought
-     under an id of its own. The references cited come too. */
+     under an id of its own. The references cited and the values named
+     come too. */
   function mgCarry(c,d,s){
     var B=c.base||{},T=c.theirs||{},txt=JSON.stringify(s);
-    function same(store,id,v){
-      var bs=B[store]&&B[store][id],mine=d[store]&&d[store][id];
-      return !!mine&&(!!bs||mgSame(mine,v));
-    }
-    function bring(store,id,next){
-      var v=T[store]&&T[store][id];
-      if(!v) return id;
-      if(same(store,id,v)) return id;
-      if(!d[store]||typeof d[store]!=='object') d[store]={};
-      var to=id;
-      if(d[store][id]){
-        Object.keys(d[store]).some(function(k){
-          if(!mgSame(d[store][k],v)) return false;
-          to=k;return true;});
-        if(to!==id) return to;
+    /* (`fit`: the thing by what the things it names are called here) */
+    function bring(store,id,next,fit){
+      var v=T[store]&&T[store][id],mine=d[store]&&d[store][id],to=id;
+      if(!v||(mine&&B[store]&&B[store][id])) return id;
+      if(fit) v=fit(deep(v));
+      if(mine){
+        if(mgSame(mine,v)) return id;
+        to=Object.keys(d[store]).filter(function(k){
+          return mgSame(d[store][k],v);})[0];
+        if(to) return to;
         to=next(d[store]);
       }
+      if(!d[store]||typeof d[store]!=='object') d[store]={};
       d[store][to]=deep(v);
       return to;
     }
+    /* was the layout or the style of this id there when they parted? */
+    function known(store){return function(id){
+      return (Array.isArray(B[store])?B[store]:[]).some(function(x){
+        return !!x&&x.id===id;});};}
     function count(p){return function(st){
       var n=1;
       while(st[p+n]) n++;
       return p+n;
     };}
     function cmp(id){return bring('components',id,count('c'));}
+    function mast(id){
+      var to=bring('masters',id,count('m'),function(m){
+        return mastSets(m,cmp);});
+      return d.masters&&d.masters[to]?to:'';
+    }
     (s.annots||[]).forEach(function(a){
       if(a&&typeof a.cmp==='string'&&a.cmp) a.cmp=cmp(a.cmp);});
-    if(s.mast){
-      s.mast=bring('masters',s.mast,count('m'));
-      var m=d.masters&&d.masters[s.mast];
-      if(!m) delete s.mast;
-      else if(m.cmp) m.cmp=cmp(m.cmp);
-    }
+    if(s.mast) s.mast=mast(s.mast);
+    if(!s.mast) delete s.mast;
     if(Array.isArray(s.cuts)) s.cuts=s.cuts.map(function(id){
       return id===CUT_NONE?id:bring('cuts',id,count('k'));});
-    ['layouts','types'].forEach(function(store){
-      var L=Array.isArray(T[store])?T[store]:[];
-      L.forEach(function(x){
-        if(!x||!x.id) return;
-        var uses=store==='layouts'?s.lay===x.id
-          :(s.annots||[]).some(function(a){return a&&a.style===x.id;});
-        if(!uses) return;
-        if(!Array.isArray(d[store])) d[store]=[];
-        if(!d[store].some(function(y){return y&&y.id===x.id;}))
-          d[store].push(deep(x));
-      });
-    });
+    alongLay(alongLayOf(T,s),d,s,mast,known('layouts'));
     /* a colour of the deck's own by name */
     var tc=T.tokens&&T.tokens.c;
     if(tc) Object.keys(tc).forEach(function(k){
@@ -415,12 +446,8 @@
       d.tokens=d.tokens||{};d.tokens.c=d.tokens.c||{};
       d.tokens.c[k]=tc[k];
     });
-    (Array.isArray(T.scripts)?T.scripts:[]).forEach(function(x){
-      if(!x||!x.id||txt.indexOf(JSON.stringify(x.id))<0) return;
-      if(!Array.isArray(d.scripts)) d.scripts=[];
-      if(!d.scripts.some(function(y){return y&&y.id===x.id;}))
-        d.scripts.push(deep(x));
-    });
+    alongPut(alongOf(T,s.annots),d,s.annots,known('types'));
+    alongMarks({vals:T.vals},d,txt);
     var cited={};
     citeTextsOf(s).forEach(function(w){
       citeKeysIn(w).forEach(function(k){cited[k]=1;});});

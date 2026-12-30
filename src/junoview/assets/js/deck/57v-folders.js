@@ -72,14 +72,18 @@
     }
     return folderRunRange(folderSidsOf(d),run);
   }
-  function folderRunCount(d,run){
-    var g=folderRunSpan(d,run);
-    if(!g) return 0;
-    if(!run.cut) return g[1]-g[0]+1;
-    var n=0;
-    for(var i=g[0];i<=g[1];i++) if(inCut(d.slides[i],run.cut)) n++;
-    return n;
+  /* the slides of a run that are shown: not a hidden one, nor a version
+     beside the one in use */
+  function folderRunShown(d,run){
+    var g=folderRunSpan(d,run),out=[];
+    for(var i=g?g[0]:0;g&&i<=g[1];i++){
+      var s=d.slides[i];
+      if(s&&!s.hide&&!slideIsAltOf(d,i)&&(!run.cut||inCut(s,run.cut)))
+        out.push(i);
+    }
+    return out;
   }
+  function folderRunCount(d,run){return folderRunShown(d,run).length;}
   /* the slides' names, as stored -- '' for a slide not named yet */
   function folderSidsOf(d){
     return ((d&&d.slides)||[]).map(function(s){return (s&&s.sid)||'';});
@@ -181,35 +185,40 @@
      slideSkipped asks folderSkip, so the counter, the presenter and the
      arrows all follow the run. The play state ends with the show
      (setUIModeRun). */
-  var folderPlay=null;   /* {folder, runs, i} */
+  var folderPlay=null;   /* {folder, show, runs, i} */
+  /* the run the file on screen is played as, or null */
+  function folderRunNow(){
+    var r=folderPlay&&pres&&folderPlay.runs[folderPlay.i];
+    return r&&r.deck===pres.name?r:null;
+  }
   function folderSkip(i){
-    if(!folderPlay||!pres) return false;
-    var r=folderPlay.runs[folderPlay.i];
-    if(!r||r.deck!==pres.name) return false;
+    var r=folderRunNow();
+    if(!r) return false;
     var g=folderRunSpan(pres,r);
     if(!g||i<g[0]||i>g[1]) return true;
     return !!(r.cut&&!inCut(pres.slides[i],r.cut));
   }
+  /* the project's custom show says which slides of this file are shown, so
+     the custom show the file was last played as does not (slideSkipped) */
+  function folderPicks(){return !!(folderPlay&&folderPlay.show&&folderRunNow());}
   function folderPlayOn(dir){
     if(!folderPlay||mode!=='view') return false;
     for(var j=folderPlay.i+dir;j>=0&&j<folderPlay.runs.length;j+=dir){
-      var r=folderPlay.runs[j],d=folderDeck(r.deck);
-      if(!d) continue;
-      var g=folderRunSpan(d,r);
-      if(!g) continue;
+      var r=folderPlay.runs[j],d=folderDeck(r.deck),
+        shown=d?folderRunShown(d,r):[];
+      if(!shown.length) continue;
       folderPlay.i=j;
-      var at=dir>0?g[0]:g[1];
-      if(binderCtx&&binderHas(binderCtx.name,r.deck)) binderShow(r.deck,at);
-      else if(r.deck===pres.name){cur=at;revealCount=0;refresh();
-        setTimeout(autoArm,0);}
-      else {
+      var at=shown[dir>0?0:shown.length-1];
+      if(binderCtx&&binderHas(binderCtx.name,r.deck))
+        binderShow(r.deck,at,dir<0);
+      else goFile(function(){
         /* a file of a folder in this one: shown as itself */
-        noteOpenSlide(pres.name,cur);
-        loadPresentation(r.deck);activePane=-1;
-        cur=at;revealCount=0;selAnnot=null;selSet=[];refresh();
-        setTimeout(autoArm,0);
-        if(typeof presenterSync==='function') presenterSync();
-      }
+        if(r.deck!==pres.name){
+          noteOpenSlide(pres.name,cur);
+          loadPresentation(r.deck);activePane=-1;
+        }
+        cur=at;
+      },dir<0);
       return true;
     }
     return false;
@@ -253,18 +262,23 @@
        were the show's arrows */
     folderShowsClose();
     var first=null;
+    /* from the first of the runs with something to show */
+    function play(runs,show){
+      runs.some(function(r,j){
+        var d=folderDeck(r.deck),shown=d?folderRunShown(d,r):[];
+        if(!shown.length) return false;
+        folderPlay={folder:nm,show:show,runs:runs,i:j};
+        first={deck:r.deck,at:shown[0]};
+        return true;
+      });
+      return !!first;
+    }
     if(showId){
       var sh=(b.shows||[]).filter(function(s){return s.id===showId;})[0];
       if(!sh){toast('That custom show was deleted',5000);return;}
-      folderPlay={folder:nm,runs:sh.runs.slice(),i:-1};
-      for(var j=0;j<sh.runs.length&&!first;j++){
-        var r=sh.runs[j],d=folderDeck(r.deck),g=d&&folderRunSpan(d,r);
-        if(g){folderPlay.i=j;first={deck:r.deck,at:g[0]};}
-      }
-      if(!first){
-        folderPlay=null;
-        toast('“'+sh.name+'” has no slides yet. Pick slides and choose Add to a '
-          +'custom show',7000);
+      if(!play(sh.runs.slice(),showId)){
+        toast('“'+sh.name+'” has no slides to show yet. Pick slides and choose '
+          +'Add to a custom show',7000);
         return;
       }
     } else if(deck){
@@ -283,10 +297,8 @@
         var sids=folderSids(x.deck);
         runs.push({deck:x.deck,a:sids[0],b:sids[sids.length-1]});
       });
-      if(!runs.length){toast('The project has no slides to show yet',5000);
-        return;}
-      folderPlay={folder:nm,runs:runs,i:0};
-      first={deck:runs[0].deck,at:0};
+      if(!play(runs,'')){
+        toast('The project has no slides to show yet',5000);return;}
     }
     folderPlayFrom=$('#deck-folder')?{nm:nm,empty:projPageKey==='empty',
       tabs:projTabsRaw(nm,projRec(nm)),deck:pres.name,at:cur}:null;
@@ -459,10 +471,15 @@
   /* ---- Moving slides between files ----
      A slide takes with it what it needs: its pictures and figures (emb),
      its clips and plots (media), its master, the sets its linked copies
-     belong to, the layout it names and the references it cites. A slide
-     copied from a linked part becomes the file's own (partFree); its
-     heading is the one it lands under. */
+     belong to, the layout it names, and the values, sources, scripts and
+     text styles it uses (55b). A set, a master or a layout that is another
+     one there under the same id gets an id of its own. A slide copied from
+     a linked part becomes the file's own (partFree); its heading is the one
+     it lands under, and it follows a collection only where `dst` is made
+     from the same one (cpsCome). `slides` are changed, and `dst` is a file
+     they go into. */
   function folderCarry(src,dst,slides){
+    slides.forEach(function(s){cpsCome(s,(src.col&&src.col.name)||'',dst);});
     var txt=JSON.stringify(slides);
     if(typeof kitCarryColours==='function')
       kitCarryColours((src.tokens&&src.tokens.c)||{},dst,slides);
@@ -475,48 +492,45 @@
         if(!dst[k][key]) dst[k][key]=deep(m[key]);
       });
     });
-    var sc=src.components||{};
+    var sc=src.components||{},cmap={};
     function cmp(id){
-      if(typeof id!=='string'||!sc[id]) return;
+      if(typeof id!=='string'||!sc[id]) return id;
+      if(cmap[id]) return cmap[id];
       if(!dst.components||typeof dst.components!=='object') dst.components={};
-      if(!dst.components[id]) dst.components[id]=deep(sc[id]);
+      var st=dst.components,want=JSON.stringify(sc[id]),to=id,n=1;
+      if(st[id]&&JSON.stringify(st[id])!==want){
+        to=Object.keys(st).filter(function(k){
+          return JSON.stringify(st[k])===want;})[0]||'';
+        while(!to) if(!st['c'+(++n)]) to='c'+n;
+      }
+      if(!st[to]) st[to]=deep(sc[id]);
+      return (cmap[id]=to);
     }
     var sm=src.masters||{},mmap={};
-    slides.forEach(function(s){
-      (s.annots||[]).forEach(function(a){if(a) cmp(a.cmp);});
-      if(!s.mast) return;
-      if(mmap[s.mast]){s.mast=mmap[s.mast];return;}
-      var m=sm[s.mast];
-      if(!m){delete s.mast;return;}
+    function mast(id){
+      var m=sm[id],to=mmap[id]||'',n=1;
+      if(to||!m) return to;
       if(!dst.masters||typeof dst.masters!=='object') dst.masters={};
-      var want=JSON.stringify(m),to='';
+      m=mastSets(deep(m),cmp);
+      var want=JSON.stringify(m);
       Object.keys(dst.masters).forEach(function(k){
         if(!to&&JSON.stringify(dst.masters[k])===want) to=k;});
       if(!to){
-        to=s.mast;
-        var n=1;
+        to=id;
         while(dst.masters[to]) to='m'+(++n);
-        dst.masters[to]=deep(m);
+        dst.masters[to]=m;
       }
-      cmp(m.cmp);
-      mmap[s.mast]=to;s.mast=to;
-    });
-    var ls=Array.isArray(src.layouts)?src.layouts:[];
-    slides.forEach(function(s){
-      if(!s.lay) return;
-      var L=ls.filter(function(x){return x&&x.id===s.lay;})[0];
-      if(!L) return;
-      if(!Array.isArray(dst.layouts)) dst.layouts=[];
-      if(!dst.layouts.some(function(x){return x&&x.id===s.lay;}))
-        dst.layouts.push(deep(L));
-    });
-    if(src.bib&&typeof src.bib==='object'){
-      Object.keys(src.bib).forEach(function(k){
-        if(txt.indexOf(k)<0) return;
-        if(!dst.bib||typeof dst.bib!=='object') dst.bib={};
-        if(!dst.bib[k]) dst.bib[k]=deep(src.bib[k]);
-      });
+      return (mmap[id]=to);
     }
+    slides.forEach(function(s){
+      (s.annots||[]).forEach(function(a){if(a&&a.cmp) a.cmp=cmp(a.cmp);});
+      if(s.mast) s.mast=mast(s.mast);
+      if(!s.mast) delete s.mast;
+      alongLay(alongLayOf(src,s),dst,s,mast);
+    });
+    alongMarks(src,dst,txt);
+    var objs=alongObjs(slides);
+    alongPut(alongOf(src,objs),dst,objs);
   }
   /* the slides named `sids` of `from` into `to`, before the slide named
      `before` (its end when none); copied when `copy`. '' when done, else
@@ -529,12 +543,15 @@
      rename, a delete and a move within the project are its steps too:
      a step is the files as they were (`snaps`) and as it left them
      (`did`), or a `run` that puts one back. Only what the step changed
-     goes back: what was done since stays (folderUndoPuts).
+     goes back: what was done since stays (folderUndoPuts). What a step
+     made (a new file, a copy, files added) is taken away again (`made`:
+     57w projUnmake).
      While the page is up, Undo is only this (10-decks.js histOnFiles):
-     the file behind it may be another project's. A step undone comes back
-     with Redo, when every file it was of is there both before and after
-     (a move, a new folder; not a delete, nor a `run`). */
-  var folderUndos=[],folderRedos=[],folderUndoHold=0;
+     the file behind it may be another project's. A step undone leaves one
+     that does it over again, for Redo (folderUndo). */
+  var folderUndos=[],folderRedos=[],folderUndoHold=0,
+    folderAgain=0,   /* a step is being done over again: Redo keeps the rest */
+    folderStays='';   /* what the last undo left there, and why */
   function folderSnap(name){
     if(pres&&pres.name===name) return JSON.stringify(pres);
     var raw=draftGet(name);
@@ -552,11 +569,23 @@
   }
   function folderUndoKeep(u){
     if(folderUndoHold) return;
-    folderRedos=[];
+    if(!folderAgain) folderRedos=[];
     folderUndos.push(u);
     if(folderUndos.length>20) folderUndos.shift();
     folderUndoDid(u);
     updateUndoBtns();
+  }
+  /* The step of `l` (folderUndos or folderRedos) to take next: the last
+     one of the project on the page, or of any while no page is up. A step
+     is of every project whose list, or whose file, it changed: a move
+     between two is of both. -1 for none. */
+  function folderUndoNext(l){
+    var bn=fdpName(),b=bn&&binderRec(bn),i=l.length-1;
+    function here(n){
+      return n===bn||b.members.some(function(m){return m.deck===n;});}
+    while(b&&i>=0&&!Object.keys(l[i].snaps||{}).concat(l[i].names||[])
+      .some(here)) i--;
+    return i;
   }
   /* the files as the step leaves them, read once it is done (a delete is
      kept before it is made) */
@@ -581,7 +610,9 @@
     function to(n){
       return n===old?nm
         :pre&&n.indexOf(pre)===0?nm+n.slice(old.length):n;}
-    folderUndos.concat(folderRedos).forEach(function(u){
+    var all=folderUndos.concat(folderRedos);
+    all.concat(all.map(function(u){return u.again;}).filter(Boolean))
+      .forEach(function(u){
       /* (the step deleted the file so called: this is a newer one) */
       if(u.did&&u.did[old]==='') return;
       ['snaps','did'].forEach(function(k){
@@ -698,23 +729,53 @@
     });
     return puts;
   }
-  function folderUndo(redo){
-    var u=(redo?folderRedos:folderUndos).pop();
+  /* `step`: the one to take back, when it is not the next (a message's
+     Undo). A step undone leaves the one that does it over again, for Redo,
+     and that one leaves another for Undo: the files as they are now
+     (`snaps`), what takes away what came back (`made`), or the action
+     itself (`run`: true, or a promise, once it is done, or the step the
+     other way). */
+  function folderUndo(redo,step){
+    var l=redo?folderRedos:folderUndos,
+      i=step?l.indexOf(step):folderUndoNext(l),
+      u=i<0?null:l.splice(i,1)[0];
+    folderStays='';
     if(!u) return '';
+    function other(x){
+      if(!x) return;
+      (redo?folderUndos:folderRedos).push(x);
+      folderUndoDid(x);
+      updateUndoBtns();
+    }
+    updateUndoBtns();
+    if(u.made){
+      var back=projUnmake(u);
+      other(back);
+      return back?u.label:'';
+    }
     if(u.run){
-      folderRedos=[];updateUndoBtns();
-      try{u.run(u);}catch(e){}return u.label;}
-    if(u.before&&u.before(u)===false){updateUndoBtns();return '';}
+      var ran=null,over=function(){folderAgain--;};
+      folderAgain++;
+      try{ran=u.run(u);}catch(e){}
+      Promise.resolve(ran).then(over,over);
+      if(ran&&ran.run) other(ran);
+      return ran?u.label:'';
+    }
+    if(u.before&&u.before(u)===false) return '';
     var now={},names=Object.keys(u.snaps);
     /* (a slide made since may have no name of its own yet) */
     names.forEach(function(n){folderSids(n);now[n]=folderSnap(n);});
-    var puts=folderUndoPuts(u,now);
-    if(!u.then&&names.every(function(n){return now[n]&&puts[n];})){
-      var again={label:u.label,snaps:now};
-      (redo?folderUndos:folderRedos).push(again);
-      folderUndoDid(again);
-    } else folderRedos=[];
-    updateUndoBtns();
+    var puts=folderUndoPuts(u,now),
+      all=names.every(function(n){return puts[n];}),
+      came=u.again||u.then?[]:Object.keys(puts).filter(function(n){
+        return !now[n];});   /* deleted by the step */
+    /* what Undo took away is there again, to be taken away as before
+       (under a name a newer file has by now, it is not) */
+    if(all&&u.again) other(u.again);
+    else if(all&&u.redo)
+      other({label:u.label,names:u.names.slice(),run:u.redo});
+    else if(all&&!u.then&&!came.length) other({label:u.label,snaps:now});
+    else if(!came.length&&!u.again){folderRedos=[];updateUndoBtns();}
     Object.keys(puts).forEach(function(n){
       var d=puts[n];
       if(pres&&pres.name===n){
@@ -725,7 +786,10 @@
         draftSet(n,JSON.stringify(d),true);
         folderOweDeck(n);
         /* a project kept on disk writes its record, and its files, again */
-        if(isBinderPres(d)){folderOweFiles(n);folderOwe(n);}
+        if(isBinderPres(d)){
+          projDirtyBy(n,now[n]?JSON.parse(now[n]):null,d);
+          folderOweFiles(n);folderOwe(n);
+        }
       }
     });
     /* The step changed the project's copy of each file as well
@@ -740,6 +804,12 @@
     if(typeof pvForget==='function') pvForget();
     if(u.bytes) u.bytes.then(projFilesBack);
     if(u.then) u.then(u);
+    if(came.length){
+      var bn=names.filter(function(n){
+        return now[n]&&isBinderPres(puts[n]);})[0];
+      if(bn) other(projGoneStep(u.label,bn,came,JSON.parse(now[bn])));
+      else {folderRedos=[];updateUndoBtns();}
+    }
     return u.label;
   }
   function folderMoveSlides(from,sids,to,before,copy){
@@ -785,7 +855,7 @@
     var moving=idx.map(function(i){
       var c=deep(src.slides[i]);
       delete c.sec;delete c.cuts;delete c.alt;
-      if(typeof partFree==='function') partFree(c);
+      if(typeof partFree==='function') partFree(c,src);
       if(copy) delete c.sid;
       /* A copy must not take the labels its source keeps, or every \ref to
          the slide and its figures would point at the copy. Every label is
@@ -807,12 +877,13 @@
     var map=Object.create(null),lost=0;
     moving.forEach(function(c,j){map[have[idx[j]]||'']=c.sid;});
     function into(d){
-      folderCarry(src,d,moving);
+      /* (run on each copy kept of that file, with the slides as they were) */
+      var add=deep(moving);
+      folderCarry(src,d,add);
       var list=Array.isArray(d.slides)?d.slides:(d.slides=[]);
       var bi=before?folderSidsOf(d).indexOf(before):-1;
       var at=bi<0?list.length:bi;
       var sec=at>0?list[at-1].sec:(list[0]&&list[0].sec);
-      var add=deep(moving);
       add.forEach(function(s){if(sec) s.sec=sec;capsOfCopy(s,list);});
       /* a copy in the same file goes where the slide it is of does */
       if(from!==to) lost=linksHere(add,map,list);
@@ -883,7 +954,8 @@
      onto: footnotes, page versions, values, sources and text styles. A name
      both files have for different things is changed in the words of `d`, and
      so is a label or a bookmark both have, so each mark still finds its
-     own. Returns the copy of `d` to join. */
+     own. Its scripts come too, all of them: any code of its may use one.
+     Returns the copy of `d` to join. */
   function folderJoinTake(out,d){
     d=deep(d);
     var to={},mine=folderMarks(d),held=folderMarks(out),vals={},old={};
@@ -955,6 +1027,8 @@
       if(d.styles&&d.styles[t.id]){
         out.styles=out.styles||{};out.styles[t.id]=d.styles[t.id];}
     });
+    if(Array.isArray(d.scripts)&&d.scripts.length)
+      alongPut({scripts:d.scripts},out,[]);
     return d;
   }
   /* The files Join into one would join: those ticked in File control, else
@@ -1023,8 +1097,8 @@
             if(!firstSec) firstSec=id;
           }
           c.sec=map[old];
-          delete c.cuts;delete c.lk;
-          if(typeof partFree==='function') partFree(c);
+          delete c.cuts;
+          if(typeof partFree==='function') partFree(c,d);
           return c;
         });
         if(gi>0) folderCarry(d,out,slides);
@@ -1039,6 +1113,7 @@
         toast('This browser had no room for the joined file',8000);return;}
       projectKeepNew(np);
       binderEdit(nm,function(r){r.members.push({deck:v,own:1});});
+      projMade(nm,'Joining '+got.length+' files',['d:'+v]);
       fdpTicks={};
       projTabShow(nm,'d:'+v);
       toast('Joined '+got.length+' files into “'+binderShort(nm,{deck:v})
@@ -1173,6 +1248,7 @@
         if(!added.length){toast('That file holds no presentation',6000);
           return;}
         binderEdit(nm,function(b){b.members=b.members.concat(added);});
+        projMadeDecks(nm,added);
         toast(added.length+' file'+(added.length===1?'':'s')+' copied into '
           +'the project “'+nm+'”'+(ro?', read only':''),6000);
         if(binderOn()!==nm) binderOpen(nm,added[0].deck);
@@ -2294,25 +2370,38 @@
       });
     });
   }
-  /* what folderReadDir read, as project `to`: its files are named for the
-     project ("Thesis - Plan"), and one whose name another file here has
-     gets a free name */
-  function folderRecAs(x,to){
-    var pre=x.rec.name+' - ',names={},decks={},bind={},hist={};
-    (x.rec.members||[]).forEach(function(m){
-      if(!m||typeof m.deck!=='string'||!m.deck||!m.own) return;
-      var was=m.deck,nm=was.indexOf(pre)===0
-        ?to+' - '+was.slice(pre.length):was;
-      if(binderMemberHere(nm)) nm=binderFreeName(nm);
-      names[was]=nm;
-      if(x.decks[was]) decks[nm]=x.decks[was];
-      if(x.bind[was]) bind[nm]=x.bind[was];
-      if(x.hist[was]) hist[nm]=x.hist[was];
+  /* {name: its name now} for the files `names` of a project called `was`,
+     taken in as the project `to`. They are named for the project ("Thesis -
+     Plan"), and one whose name another file here has gets a free name.
+     `mine(name)`: the one here is that very file, and keeps it. */
+  function folderNamesAs(was,to,names,mine){
+    var pre=was+' - ',out={},used={};
+    used[to]=1;
+    names.forEach(function(n){if(mine&&mine(n)) used[out[n]=n]=1;});
+    names.forEach(function(n){
+      if(out[n]) return;
+      var base=n.indexOf(pre)===0?to+' - '+n.slice(pre.length):n,nm=base,k=1;
+      while(used[nm]||binderMemberHere(nm)||draftUnread(nm))
+        nm=base+' '+(++k);
+      used[out[n]=nm]=1;
     });
+    return out;
+  }
+  /* what folderReadDir read, as project `to` */
+  function folderRecAs(x,to){
+    var names=folderNamesAs(x.rec.name,to,(x.rec.members||[]).filter(
+      function(m){return m&&typeof m.deck==='string'&&m.deck&&m.own;})
+      .map(function(m){return m.deck;}));
+    function named(o){
+      var out={};
+      Object.keys(names).forEach(function(n){if(o[n]) out[names[n]]=o[n];});
+      return out;
+    }
     x.subs.forEach(function(s){
       if(names[s.rec.name]) s.rec.name=names[s.rec.name];});
     folderRecNames(x.rec,function(n){return names[n]||n;});
-    x.rec.name=to;x.decks=decks;x.bind=bind;x.hist=hist;
+    x.rec.name=to;
+    x.decks=named(x.decks);x.bind=named(x.bind);x.hist=named(x.hist);
   }
   /* a folder opened from what the browser keeps: read again only if a
      file in it changed. A changed file that is on screen is left as it
@@ -2627,7 +2716,8 @@
      and the same for each folder kept in it (`subs`, deepest first) */
   function folderReadDir(dh,depth){
     var files=null;
-    return folderEntries(dh).then(function(f){
+    return filesReady().then(function(){return folderEntries(dh);})
+    .then(function(f){
       files=f;
       var g=files['group.junoview.html']||files['group.junoview'];
       return g?folderReadText(g).then(function(t){return parseDeckText(t);})
@@ -2723,30 +2813,15 @@
        same folder opened under two names, or a copy of it) gets a new id.
        Bytes and source handles are stored by id, so they are copied, and
        every use in this project's presentations follows the new id. */
-    var remap=folderIdClash(nm,rec.files);
-    var files=Object.keys(remap).length?(rec.files||[]).map(function(f){
-      if(!f||!remap[f.id]) return f;
-      var o={};for(var k in f) o[k]=f[k];
-      o.id=remap[f.id];
-      return o;
-    }):rec.files;
-    /* the pictures' notes and the photo albums name files by id too */
-    var pnotes={},albums=(rec.albums||[]).map(function(a){
-      if(!a||!Array.isArray(a.pics)) return a;
-      return Object.assign({},a,{pics:a.pics.map(function(id){
-        return remap[id]||id;})});
-    });
-    Object.keys(rec.pnotes||{}).forEach(function(k){
-      var id=k.indexOf('f:')===0&&remap[k.slice(2)];
-      pnotes[id?'f:'+id:k]=rec.pnotes[k];
-    });
+    var remap=folderIdClash(nm,rec.files),moved=Object.keys(remap).length>0;
+    folderRecIds(rec,remap);
     (rec.members||[]).forEach(function(m){
       if(!m||typeof m.deck!=='string'||!m.deck) return;
       var d=decks[m.deck];
       if(m.own&&d){
         var np=normPres(d);np.name=m.deck;
-        if(files!==rec.files&&typeof projEachImage==='function')
-          projEachImage(np,function(a){if(a.pf&&remap[a.pf]) a.pf=remap[a.pf];});
+        if(moved) projEachImage(np,function(a){
+          if(remap[a.pf]) a.pf=remap[a.pf];});
         var have=loadDraft(m.deck)||savedByName(m.deck);
         if(hist&&hist[m.deck]) hfAdopt(m.deck,hist[m.deck]);
         if(!(have&&sameDeck(have,np))){
@@ -2769,7 +2844,7 @@
     });
     var r=binderNorm({name:nm,kind:'binder',members:members,at:rec.at,
       play:rec.play,shows:rec.shows,one:rec.one,dirs:rec.dirs,
-      files:files,kit:rec.kit,pnotes:pnotes,albums:albums,
+      files:rec.files,kit:rec.kit,pnotes:rec.pnotes,albums:rec.albums,
       folder:was&&was.folder,gone:was&&was.gone});
     var have=loadDraft(nm)||savedByName(nm);
     if(!(have&&JSON.stringify(binderNorm(have))===JSON.stringify(r))){
@@ -2807,12 +2882,31 @@
     return !!fileOwed[nm]
       ||(+m.edited||0)>Math.max(+m.saved||0,+n[3]||0);
   }
+  /* the record `rec` of a project with its files under the new ids `ids`:
+     in its list, the pictures' notes and the photo albums. (projEachImage
+     goes through the pictures on slides.) */
+  function folderRecIds(rec,ids){
+    function to(id){return ids[id]||id;}
+    rec.files=(rec.files||[]).map(function(f){
+      return f&&ids[f.id]?Object.assign({},f,{id:ids[f.id]}):f;});
+    rec.albums=(rec.albums||[]).map(function(a){
+      return a&&Array.isArray(a.pics)
+        ?Object.assign({},a,{pics:a.pics.map(to)}):a;});
+    var notes={};
+    Object.keys(rec.pnotes||{}).forEach(function(k){
+      notes[k.indexOf('f:')===0?'f:'+to(k.slice(2)):k]=rec.pnotes[k];});
+    rec.pnotes=notes;
+  }
   /* {old id: new id} for the files of `files` whose id another project
-     than `nm` has; each new id's bytes and source handle copied over */
-  function folderIdClash(nm,files){
-    var mine={},theirs={},out={};
+     than `nm` has, and for the ids in `more`. Each new id gets the old
+     one's bytes, unless the file brings its own (`data`), and its source
+     handle. */
+  function folderIdClash(nm,files,more){
+    var mine={},theirs=Object.assign({},more),brings={},out={};
     (Array.isArray(files)?files:[]).forEach(function(f){
-      if(f&&typeof f.id==='string') mine[f.id]=1;});
+      if(!f||typeof f.id!=='string') return;
+      mine[f.id]=1;
+      if(f.data) brings[f.id]=1;});
     if(!Object.keys(mine).length||typeof projNewId!=='function') return out;
     savedNameList().concat(draftNames()).forEach(function(n){
       if(n===nm) return;
@@ -2824,8 +2918,8 @@
     Object.keys(theirs).forEach(function(id){
       var nid=projNewId();
       out[id]=nid;
-      projBlobGet(id).then(function(d){if(d) return projBlobPut(nid,d);})
-        .catch(function(){});
+      if(!brings[id]) projBlobGet(id).then(function(d){
+        if(d) return projBlobPut(nid,d);}).catch(function(){});
       projSrcHandle(id).then(function(h){return projSrcHandlePut(nid,h);})
         .catch(function(){});
     });
@@ -2842,22 +2936,30 @@
      shows, each a list of runs of slides, played from here. Drags use
      pointer events, because the browser's drag and drop does not work
      with a mouse in a list here. */
-  var fdpPick=null,fdpDrag=null,fdpSay='',fdpSayUndo=false;
+  var fdpPick=null,fdpDrag=null,fdpSay='',fdpSayUndo=false,
+    fdpSaid={say:'',undo:false,at:0,of:''};   /* what it said last */
   function fdpRedo(){fdpUndo(true);}
-  function fdpUndo(redo){
+  function fdpUndo(redo,step){
     redo=redo===true;
-    var l=folderUndo(redo),did=redo?'Redone: ':'Undone: ';
+    var l=folderUndo(redo,step),did=redo?'Redone: ':'Undone: ';
     fdpPick=null;
     /* what it undid said something was done that no longer is */
     toastAway();
-    fdpSay=l?did+l:'Nothing to '+(redo?'redo':'undo')+' on this page';
+    var said=[l&&did+l,folderStays].filter(Boolean).join('. ');
+    fdpSay=said||'Nothing to '+(redo?'redo':'undo')+' on this page';
     if($('#deck-folder')) folderPageDraw();
     else {
       /* (a picture, an album: the project's own pages, 57w) */
       if(projPageKey) projPageDraw();
-      if(l) toast(did+l);
+      if(said) toast(said);
       fdpSay='';renderPresTabs();
     }
+  }
+  /* the Undo of a message about the step just kept: that step, whatever
+     page is up when it is pressed */
+  function fdpUndoThis(){
+    var u=folderUndos[folderUndos.length-1];
+    return function(){fdpUndo(false,u);};
   }
   function folderPageClose(){
     fdpPeekHide();
@@ -2937,19 +3039,42 @@
      '#proj-showbar'].forEach(
       function(sel){var e=$(sel);if(e) fdpRO.observe(e);});
   }
+  /* Large icons stand in lines: the tile a key goes to from the one at
+     `at`. Left and Right are the one before and the one after, Up and Down
+     the nearest of the line above or below (a last line is often short),
+     Home and End the first and the last. With none picked, the first.
+     `boxes` is each tile's left and top, in their order; -1 for none that
+     way. */
+  function fdpGridNext(boxes,at,key){
+    var last=boxes.length-1;
+    if(at<0||key==='Home') return last<0?-1:0;
+    if(key==='End') return last;
+    if(key==='ArrowLeft') return at-1;
+    if(key==='ArrowRight') return at<last?at+1:-1;
+    var o=boxes[at],d=key==='ArrowDown'?1:-1,line=null,best=-1;
+    for(var i=at+d;i>=0&&i<=last;i+=d){
+      var b=boxes[i];
+      if(Math.abs(b.t-o.t)<2) continue;
+      if(line===null) line=b.t;
+      else if(Math.abs(b.t-line)>=2) break;
+      if(best<0||Math.abs(b.l-o.l)<Math.abs(boxes[best].l-o.l)) best=i;
+    }
+    return best;
+  }
   /* ---- The keys of the picked row ----
      F2 renames it, Delete deletes it (or the ticked files; asked first),
-     Enter opens it, Up and Down pick the next, and Ctrl+Y or Ctrl+Shift+Z
-     is Redo: wherever on the page the focus is, since a press on a row
-     draws the list again and leaves the focus on none. True when the key
-     was one of these. */
+     Enter opens it, Up and Down pick the next (Large icons: every arrow
+     key, Home and End), and Ctrl+Y or Ctrl+Shift+Z is Redo: wherever on the
+     page the focus is, since a press on a row draws the list again and
+     leaves the focus on none. True when the key was one of these. */
   function fdpRowKey(e){
     var t=e.target,k=e.key,nm=fdpName();
     if(!nm||fdpPick||fdpDrag||e.altKey) return false;
     if(t&&t.closest&&t.closest('input:not(.fdp-tick),textarea,select,'
       +'[contenteditable="true"],summary')) return false;
     if(e.ctrlKey||e.metaKey){
-      if(k.toLowerCase()!==(e.shiftKey?'z':'y')||!folderRedos.length) return false;
+      if(k.toLowerCase()!==(e.shiftKey?'z':'y')
+         ||folderUndoNext(folderRedos)<0) return false;
       fdpRedo();return true;
     }
     if(e.shiftKey) return false;
@@ -2964,10 +3089,19 @@
     /* a row the Tab key stands on has the keys, not the one picked */
     var key=(own&&own.dataset.key)||pjtSel;
     rows.forEach(function(r,i){if(r.dataset.key===key) at=i;});
+    if(icons&&/^(Arrow|Home$|End$)/.test(k)){
+      /* (a button's or a tab's arrows are its own) */
+      if(!own&&t&&t.closest&&t.closest('button,a,[role="tab"]')) return false;
+      var q=rows[fdpGridNext(rows.map(function(x){
+        return {l:x.offsetLeft,t:x.offsetTop};}),at,k)];
+      if(q){
+        q.focus({preventScroll:true});fdpPicked(q.dataset.key);
+        q.scrollIntoView({block:'nearest'});
+      }
+      return true;
+    }
     if(at<0) return false;
     if(k==='ArrowDown'||k==='ArrowUp'){
-      /* (large icons stand in a grid, where Up is not the one before) */
-      if(icons) return false;
       var r=rows[at+(k==='ArrowDown'?1:-1)];
       if(!r) return true;
       var go=r.tabIndex>=0?r:r.querySelector('.ct-go');
@@ -3012,6 +3146,7 @@
     /* a menu open over the page (a row's More) takes its own
        keys, so Escape closes the menu and not the page */
     if(typeof overlayStack!=='undefined'&&overlayStack.length) return;
+    if(sheetHolds(e)) return;
     /* a note being written, or the notes' own search, has its own keys */
     if(e.target&&e.target.closest&&e.target.closest('.jn-ed,.jn-q')) return;
     /* ...and so does a dialog over the page: typing in the Find box of its
@@ -3027,6 +3162,8 @@
     if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
        &&(e.key||'').toLowerCase()==='f'&&typeof cmdFindWords==='function'){
       e.preventDefault();e.stopPropagation();cmdFindWords('');return;}
+    /* Save and Print are the deck's handler's (55) */
+    if(fileKey(e)) return;
     if(e.key!=='Escape'&&fdpRowKey(e)){
       e.preventDefault();e.stopPropagation();return;}
     if(e.key==='Escape'){
@@ -3049,7 +3186,7 @@
       /* Ctrl+Z with the focus off the page (a menu just closed) */
       var k=(e.key||'').toLowerCase();
       if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&k==='z'
-         &&folderUndos.length) fdpUndo();
+         &&folderUndoNext(folderUndos)>=0) fdpUndo();
     }
   }
   /* File control is a place of its own, left by opening a file. Escape
@@ -3080,6 +3217,7 @@
     var nm=(typeof nmFor==='string'&&nmFor)||binderOn();
     if(!nm||!pres) return;
     if($('#deck-folder')) return;
+    if(typeof jnShut==='function') jnShut();
     /* a file of several presentations, a file for each (folderOneEach) */
     folderOneEach(nm);
     fdpFor=nm;
@@ -3116,12 +3254,12 @@
     var st=$('#sht-contents');
     if(st) st.setAttribute('aria-pressed','true');
     ov.addEventListener('keydown',function(e){
-      e.stopPropagation();
+      keysHeld(e,true);
       /* a move between files is undone here, both files at once */
       var k=(e.key||'').toLowerCase();
       if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&k==='z'
          &&!(e.target.closest&&e.target.closest('input,select,textarea'))
-         &&folderUndos.length){
+         &&folderUndoNext(folderUndos)>=0){
         e.preventDefault();fdpUndo();return;
       }
       if(fdpPick&&!(e.target.closest&&e.target.closest('input,select,textarea'))){
@@ -3182,7 +3320,7 @@
     if(!ov||deckEl.hidden) return;
     var t=e.target;
     if(t&&t.closest&&t.closest('input,textarea,[contenteditable="true"],'
-      +'.deck-dlg,.aa-dlg,.bnd-pick,#ask-dlg')) return;
+      +'.deck-dlg,.aa-dlg,.bnd-pick,#ask-dlg')||keySheet()) return;
     var nm=fdpName();
     if(!nm||!projRec(nm)) return;
     /* the page's, whatever it holds: the slide under it is not pasted on */
@@ -3391,6 +3529,11 @@
     /* no back-to-file button: Esc, the file's tab and the File control
        button do that */
     col.appendChild(head);
+    /* what was said a moment ago stays, when the page is only drawn again
+       after the change it is about */
+    if(fdpSay) fdpSaid={say:fdpSay,undo:fdpSayUndo,at:Date.now(),of:nm};
+    else if(fdpSaid.of===nm&&Date.now()-fdpSaid.at<1000){
+      fdpSay=fdpSaid.say;fdpSayUndo=fdpSaid.undo;}
     var say=fdpEl('div','prt-say',fdpSay);
     say.id='fdp-say';say.hidden=!fdpSay;say.setAttribute('role','status');
     if(fdpSay&&fdpSayUndo&&folderUndos.length){
@@ -3810,9 +3953,15 @@
       if(!p) return;
       var b=projRec(nm);
       if(!b) return;
-      if((b.dirs||[]).indexOf(p)<0)
-        projEdit(nm,function(r){r.dirs=projDirsNorm(r.dirs.concat([p]));});
-      fdpTickMove(nm,p);
+      /* the folder and what goes in it are one step */
+      projStep(nm,'New folder “'+p+'”',function(){
+        folderUndoHold++;
+        try{
+          if((b.dirs||[]).indexOf(p)<0)
+            projEdit(nm,function(r){r.dirs=projDirsNorm(r.dirs.concat([p]));});
+          fdpTickMove(nm,p);
+        } finally{folderUndoHold--;}
+        return true;});
     });
   }
   /* the same, as rows of a menu (a ticked row's right-click) */
@@ -3841,13 +3990,16 @@
         return m.own&&m.deck===k.slice(2);});});
   }
   function fdpTickDup(nm){
-    var keys=fdpTickedDup(nm),n=0;
+    var keys=fdpTickedDup(nm),n=0,of=[],made=[];
     keys.reduce(function(p,k){
       return p.then(function(){
-        return k.indexOf('d:')===0?projDupDeck(nm,k.slice(2))
-          :projDupFile(nm,k.slice(2));
-      }).then(function(made){if(made) n++;});
+        return k.indexOf('d:')===0?projDupDeck(nm,k.slice(2),true)
+          :projDupFile(nm,k.slice(2),true);
+      }).then(function(x){
+        if(x){n++;of.push(k);made.push(k.slice(0,2)+x);}});
     },Promise.resolve()).then(function(){
+      /* (one step for all of them) */
+      projMade(nm,'Duplicate of '+projKeysSay(nm,of),made);
       if(keys.length>1&&n) toast('Duplicated '+n+' file'+(n===1?'':'s')
         +', each beside its original',5000);
       fdpTicks={};
@@ -3897,12 +4049,12 @@
           deletePresByName(m.deck,binderShort(nm,m));
         });
       });
-      files.forEach(function(f){projDeleteFile(nm,f.id,true);});
+      projFilesDrop(nm,files.map(function(f){return f.id;}));
       fdpTicks={};
       /* one message for all of them (each file's own named only the last) */
       var said='Deleted '+names.slice(0,4).map(function(x){
         return '“'+x+'”';}).join(', ')+(n>4?' and '+(n-4)+' more':'');
-      toastUndo(said,'Undo',fdpUndo);
+      toastUndo(said,'Undo',fdpUndoThis());
       setTimeout(folderPageDraw,0);
     });
   }
@@ -4780,12 +4932,20 @@
     });
     folderUndoKeep({label:'Taking “'+binderShort(nm,m)+'” out of the project',
       snaps:snaps,names:[nm,now,deck],freed:now,before:fdpTakeBack,
-      then:function(){renderPresTabs();}});
+      then:function(){renderPresTabs();},redo:fdpTakeAgain});
+    var back=fdpUndoThis();
     toastUndo('“'+(m.own?now:binderShort(nm,m))+'” is out of the project'
       +(m.own?', among your files on Home':''),'Undo',function(){
-        fdpUndo();if(then) then();});
+        back();if(then) then();});
     setTimeout(folderPageDraw,0);
     if(then) then();
+  }
+  /* ...over again, for Redo: the project, and the file by its name there */
+  function fdpTakeAgain(u){
+    var b=binderRec(u.names[0]),m=b&&b.members.filter(function(x){
+      return x.deck===u.names[1];})[0];
+    if(m) fdpTakeOut(u.names[0],m);
+    return !!m;
   }
   /* what its Undo does before the project's list goes back: the file has
      the name it had in the project again (the one it was given since, if
@@ -4802,6 +4962,7 @@
       folderRecNames(r,function(n){return n===u.names[2]?as:n;});
       u.snaps[bn]=JSON.stringify(r);
     }
+    u.names[1]=as;
     return renamePresByName(now,as,true)===true;
   }
   /* a file that was the project's own, now yours: by the name it had in the
@@ -4845,12 +5006,13 @@
         flushTextEdits();
         /* the project and the file as they were: Undo puts both back */
         folderUndoPush('Delete of “'+sn+'”',[nm,m.deck]);
+        var back=fdpUndoThis();
         projFilesGo(nm,[m.deck],function(){
           binderRemove(nm,m.deck,true);
           deletePresByName(m.deck,sn);
         });
         toastUndo('Deleted \u201c'+sn+'\u201d','Undo',function(){
-          fdpUndo();if(then) then();});
+          back();if(then) then();});
         setTimeout(folderPageDraw,0);
         if(then) then();
       });
@@ -4883,16 +5045,29 @@
           if(why&&typeof why==='string') toast(why,6000);
           else if(why!==false) toast('Renamed to “'
             +binderShort(nm,{deck:to})+'”');
-          if(typeof why!=='string') folderUndoKeep({label:'Rename of “'+sn+'”',
-            names:[to,from],run:function(u){
-              renamePresByName(u.names[0],u.names[1],true);
-              if(typeof renderPresTabs==='function') renderPresTabs();
-            }});
+          if(why===true) folderUndoKeep({label:'Rename of “'+sn+'”',
+            names:[to,from],run:fdpNameBack});
           folderPageDraw();
           if(typeof renderPresTabs==='function') renderPresTabs();
         }
         if(then&&how!=='replaced') then();
       });
+  }
+  /* A rename taken back, or done over again: the file with the step's
+     first name takes the second. Returns the step the other way, or null
+     when it could not be renamed, which the page says. */
+  function fdpNameBack(u){
+    var from=u.names[0],to=u.names[1],bn=binderOwnOf(from);
+    function short(n){
+      return '“'+(bn?binderShort(bn,{deck:n}):n)+'”';}
+    if(renamePresByName(from,to,true)!==true){
+      folderStays=folderSnap(from)&&folderSnap(to)
+        ?'Another file is called '+short(to)+' now, so '+short(from)
+          +' keeps its name':'';
+      return null;
+    }
+    if(typeof renderPresTabs==='function') renderPresTabs();
+    return {label:u.label,names:[to,from],run:fdpNameBack};
   }
   /* A file's slides, as the strip draws them, to pick and drag. The first
      are drawn at once and the rest a few at a time, so picking a long
@@ -5794,7 +5969,7 @@
      folder… to bring them in (the editor is opened under it) */
   function folderPageAlone(nm){
     binderCtx=null;
-    if(deckEl.hidden&&typeof openDeck==='function') openDeck('edit');
+    projEditorUnder(nm);
     setTimeout(function(){
       if($('#deck-folder')) folderPageClose();
       folderPage(nm);

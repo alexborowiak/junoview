@@ -1165,7 +1165,7 @@
       if(cmdHits.length) cmdPaint();
     });
     inp.addEventListener('keydown',function(e){
-      e.stopPropagation();
+      keysHeld(e,true);
       /* Ctrl+F here is Find with what is typed; left alone, it would open
          the browser's own find, because no key leaves this box */
       if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
@@ -1197,7 +1197,7 @@
     document.addEventListener('keydown',function(e){
       if(deckEl.hidden||mode!=='edit') return;
       if(e.altKey&&!e.ctrlKey&&!e.metaKey&&(e.key==='q'||e.key==='Q'
-         ||e.code==='KeyQ')){
+         ||e.code==='KeyQ')&&!sheetHolds(e)){
         e.preventDefault();e.stopPropagation();
         paraHintNote();
         inp.focus();inp.select();

@@ -118,10 +118,8 @@ def test_stepping_a_slide_across_a_divider_retags_both(out):
     """
     assert "var sj=far(j,d),si=far(i,-d);" in out
     # an inserted slide joins the run it was inserted into, or it splits the
-    # section and grows a divider out of nowhere, unless that run is a part,
-    # whose slides are another presentation's
-    assert ("    if(prev&&prev.sec&&!(typeof partLink==='function'"
-            "&&partLink(prev.sec)))\n      pres.slides[at].sec=prev.sec;") in out
+    # section and grows a divider out of nowhere (slideUnder)
+    assert "    slideUnder(ns,at);\n    pres.slides.splice(at,0,ns);" in out
 
 
 def test_sections_survive_normpres_and_the_python_rebuild(out):
@@ -170,7 +168,7 @@ def test_the_fold_flag_is_saved_but_never_undone(out):
     assert "function secNames(){" in out
     assert "sections:secNames()," in out
     assert "markDirty(true);renderFilm();" in out          # foldSection
-    assert "if(was[k]&&was[k].fold) pres.sections[k].fold=1;" in out
+    assert "if(secWas[k]&&secWas[k].fold) pres.sections[k].fold=1;" in out
 
 
 # ----------------------------------------------------------- custom types
@@ -187,7 +185,7 @@ def test_a_deck_can_invent_its_own_text_types(out):
     # style-registry initialisers. The canonical built-in list must already
     # exist there or a saved custom type aborts the assembled editor.
     ids = "var BUILTIN_STYLE_IDS=["
-    assert out.index(ids) < out.index("function normPres(p,stem){")
+    assert out.index(ids) < out.index("function normPres(p,stem,how){")
     assert "function syncCustomTypes(){" in out
     assert "function styleOrder(){" in out
     for fn in ("customTypes", "mintTypeId", "addCustomType",
@@ -706,7 +704,10 @@ def test_a_cut_filter_belongs_to_one_deck_and_one_run(out):
     assert "runFilterPres=pres;lateFrom=-1;" in active
     assert "showCut=lsGet(showKey())||'';" in active
     assert "if(showCut&&!hasCut(showCut)) showCut='';" in active
-    assert "if(!inCut(sl,activeCut())) return true;" in out
+    # (a project's custom show names its own slides, whatever show is
+    # chosen here)
+    assert ("if(!(typeof folderPicks==='function'&&folderPicks())\n"
+            "       &&!inCut(sl,activeCut())) return true;") in out
 
     start = out.index("function setUIMode(m){")
     mode = out[start:out.index("  function refresh(){", start)]
@@ -851,7 +852,13 @@ def test_the_animation_is_flip_so_there_is_no_second_renderer(out):
     assert "function captureFlip(fromIdx){" in out
     assert "function playFlip(){" in out
     assert "captureFlip(prev);" in out
-    assert out.index("captureFlip(prev);") < out.index("playFlip();")
+    go = out[out.index("  function go(n){"):]
+    assert go.index("captureFlip(prev);") < go.index("refreshNav();") \
+        < go.index("playFlip();")
+    # and into the next file of a project's show, before that file is there
+    go = out[out.index("  function goFile(open,back){"):]
+    assert go.index("captureFlip(cur);") < go.index("open();") \
+        < go.index("playFlip();")
 
 
 def test_the_flip_composes_with_rotation_rather_than_erasing_it(out):

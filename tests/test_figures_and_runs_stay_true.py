@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers_js import js_engine, lift_fn
+from helpers_js import js_engine, lift_fn, store_js
 from junoview import assets
 from junoview.notebook.outputs import _printed
 
@@ -66,6 +66,7 @@ def test_a_live_frame_is_not_lent_to_a_file_that_keeps_a_copy():
     got = _js(["framePart"], """
       var frameNodeCache={},live=true,built=[];
       function normRef(r){return r;}
+      function embAt(r){return r;}
       function refIsLive(){return live;}
       function cellFacets(){return {figure:1};}
       function autoPart(){return 'figure';}
@@ -135,22 +136,38 @@ def test_a_figure_placed_from_an_older_copy_says_so():
 
 
 def test_an_update_names_the_other_files_that_show_the_figure():
-    got = _js(["figAlsoIn", "figAlsoSays"], """
+    got = _js(["figAlsoIn", "figAlsoSays"], store_js() + """
+      function deck(n,ref,live){
+        var d={name:n,slides:[{annots:[{k:'cell',ref:ref}]}]};
+        if(live) d.live=live;
+        return d;}
       var drafts={
-        'Talk one':JSON.stringify({slides:[{annots:[{k:'cell',ref:'n::a'}]}]}),
-        'Talk two':JSON.stringify({slides:[{annots:[{k:'cell',ref:'n::ab'}]}]}),
-        'Open':JSON.stringify({slides:[{annots:[{k:'cell',ref:'n::a'}]}]})};
-      var pres={name:'Open'},projectPres=[
-        {name:'Talk one',refs:['n::a']},{name:'Saved',refs:['n::a']},
-        {name:'Other',refs:['n::z']}];
+        'Talk one':JSON.stringify(deck('Talk one','n::a')),
+        'Talk two':JSON.stringify(deck('Talk two','n::ab')),
+        /* the figure there is a live link, and a link of another figure */
+        'Linked':JSON.stringify(deck('Linked','n::a',{'n::a':1})),
+        'Both':JSON.stringify(deck('Both','n::a',{'n::z':1})),
+        'Open':JSON.stringify(deck('Open','n::a'))};
+      pres=deck('Open','n::a');projectPres=[deck('Talk one','n::a'),
+        deck('Saved','n::a'),deck('Other','n::z'),
+        /* another version of the cell, and a live link of it */
+        deck('Older','n::a~v0k3x9qz'),deck('Follows','n::a',{'n::a':1})];
       function draftNames(){return Object.keys(drafts);}
       function draftGet(n){return drafts[n];}
-      function normRef(r){return r;}
-      function embRefsOf(p){return p.refs;}
+      function loadDraft(n){return JSON.parse(drafts[n]);}
+      ['n::a','n::a~v0k3x9qz'].forEach(function(r,i){
+        embPut(r,{html:'<i>'+i+'</i>'});});
+      var linked=deck('Open','n::a',{'n::a':1});
       say([figAlsoIn(['n::a']),figAlsoIn(['n::q']),
+        figAlsoIn(['n::a~v0k3x9qz']),
+        withDeck(linked,function(){return figAlsoIn(['n::a']);}),
         figAlsoSays([],1),figAlsoSays(['A'],1),figAlsoSays(['A','B'],2),
         figAlsoSays(['A','B','C','D','E'],1)]);""")
-    assert got[:2] == [["Talk one", "Saved"], []]
+    assert got[:2] == [["Talk one", "Both", "Saved"], []]
+    # one that keeps an older version of the cell keeps it, and a live link
+    # is its own file's: neither changes with the other
+    assert got[2] == ["Older"] and got[3] == []
+    got = got[2:]
     assert got[2] == ""
     assert got[3] == (" \u201cA\u201d shows this figure too and changes "
                       "with the new version.")

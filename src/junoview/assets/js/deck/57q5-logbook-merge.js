@@ -38,11 +38,24 @@
     });
     return {out:out,n:n};
   }
+  /* a list of things with a name of their own (a script's or a style's
+     `id`, a value's `n`) as a map of them by it, in their order; null for
+     any other list, and for what is none */
+  function lbMergeNamed(l){
+    var m={};
+    return Array.isArray(l)&&l.every(function(x){
+      var k=x&&typeof x==='object'&&(x.id||x.n);
+      if(typeof k!=='string') return false;
+      m['k'+k]=x;return true;
+    })?m:null;
+  }
   /* Keys merged one by one: a key only the branch changed takes the
      branch's value (or goes, when the branch took it away), and one
      changed here keeps this one. Where both changed a map (an object of
-     keys), its keys are merged the same way, one level in. `o` null:
-     nothing in common, so what only one side has comes in. */
+     keys), its keys are merged the same way, one level in, and so are the
+     things of a list by their names; a list of words is what either side
+     added without what either took away. A brand kit is one thing. `o`
+     null: nothing in common, so what only one side has comes in. */
   function lbMergeKeys(o,a,b,flat){
     o=o||{};
     var out={},ks=[],seen={};
@@ -56,20 +69,33 @@
       var ov=has(o,k)?o[k]:undefined,av=has(a,k)?a[k]:undefined,
         bv=has(b,k)?b[k]:undefined,v=av;
       if(mgSame(av,ov)) v=bv;
-      else if(!flat&&map(av)&&map(bv)&&(ov===undefined||map(ov))
-              &&!mgSame(bv,ov))
-        v=lbMergeKeys(ov,av,bv,true);
+      else if(!flat&&!mgSame(bv,ov)&&k!=='kit'){
+        var la=lbMergeNamed(av),lb=la&&lbMergeNamed(bv);
+        if(map(av)&&map(bv)&&(ov===undefined||map(ov)))
+          v=lbMergeKeys(ov,av,bv,true);
+        else if(lb){
+          la=lbMergeKeys(lbMergeNamed(ov),la,lb,true);
+          v=Object.keys(la).map(function(x){return la[x];});
+        }
+        else if(mfStrings(av)&&mfStrings(bv))
+          v=mfSet(mfStrings(ov)?ov:null,av,bv);
+      }
       if(v!==undefined) out[k]=v;
     });
     return out;
   }
 
   /* the logbook's keys that merge key by key: each is in the undo
-     snapshot (histState), so one Ctrl+Z puts them back with the words */
+     snapshot (histState), so one Ctrl+Z puts them back with the words.
+     (Not `bibg`, copies of sources, which every save writes afresh.)
+     Every key a logbook keeps is here, merged with the words, or its own
+     here: where it is filed, the folder its code reads. */
   var LB_MERGE_KEYS=['lbfn','lbver','lbpn','lbsp','lbm','lbeo','lbhy','lblang',
-    'lbln','eqno','lbhn','lbfont','lbok','lbwc','vals','sections','cite',
-    'bib','styles','scale','types','tokens','tstyles','components',
-    'masters','guides','head','foot','wmark','page'];
+    'lbln','eqno','lbhn','lbfont','lbok','lbwc','lbtrack','vals','sections',
+    'cite','bib','bibg','styles','scale','types','tokens','tstyles','kit',
+    'components','masters','guides','head','foot','wmark','page','live',
+    'scripts','cbIso','cbLive','cbShowRun','cbBtnOff','cbBtnOut','notes',
+    'pad'];
   /* the sections of a logbook held as data, in order, by their key ('' is
      the part before any section; a logbook not yet laid out on pages is
      that part alone) */
@@ -383,7 +409,11 @@
               +'” in junoview_project.json',7000);
             return;
           }
-          var r=lbMergeApply(j.base||null,j.theirs);
+          return Promise.all([j.base?mgDeckOf(j.base):null,
+            mgDeckOf(j.theirs)]);
+        }).then(function(two){
+          if(!two||!pres||pres.name!==name||!isLogbook()) return;
+          var r=lbMergeApply(two[0],two[1]);
           /* the column was settled into the model: it is drawn again
              from it either way */
           if(!r.changed){

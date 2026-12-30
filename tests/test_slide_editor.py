@@ -960,7 +960,7 @@ def test_layers_can_be_renamed(out):
     """
     assert "if(a.name) return a.name;" in out
     assert 'inp.className=\'sp-rename\';' in out
-    assert "if(v) a3.name=v; else delete a3.name;" in out
+    assert "if(v) now.name=v; else delete now.name;" in out
 
 
 def test_no_group_is_a_heading_over_one_button(out):
@@ -2438,7 +2438,8 @@ def test_updating_one_figure_leaves_its_geometry_alone(out):
     # the capture is in embedCapture, which resyncFigure and the
     # place-a-figure path share: one snapshot format, and one place that
     # remembers to persist it
-    assert "embStore(normRef(ref)||ref,e);" in out
+    assert "    var at=embAt(ref),was=embFor(ref);" in out
+    assert "    embStore(at,e);" in out
     assert "    if(!embedCapture(p.ref,p.live)) return 0;" in out
     # the same record shape the save path writes -- one snapshot format
     assert "var cc=live.hasCode?cloneCode(ref):null;" in out

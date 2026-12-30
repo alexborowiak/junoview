@@ -284,6 +284,7 @@
       if(delB) delB.hidden=!(tabs.length>1||ta.value||tab.name!=='Notes');
     });
     ta.addEventListener('blur',pnFlush);
+    ta.addEventListener('keydown',function(e){if(fileKey(e)) pnFlush();});
     ed.appendChild(ta);
     acts.appendChild(pfBtn(bic('pen'),'Rename tab','',function(){pnTabRename(bn,r,cid,again);}));
     var delB=pfBtn(bic('trash'),'Delete tab','Delete this tab and its notes',function(){pnTabDelete(bn,r,cid,again);},'warn');
@@ -490,6 +491,7 @@
       if(taken.indexOf(nm.toLowerCase())>=0){
         toast('There is a photo album called “'+nm+'” already');return;}
       var id='a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+      folderUndoPush('New photo album “'+nm+'”',[bn]);
       projEdit(bn,function(r){
         var o={id:id,name:nm,pics:[]};
         if(dir){
@@ -544,7 +546,7 @@
     albEdit(bn,id,function(al){
       al.pics=al.pics.filter(function(x){return x!==fid;});});
     toastUndo((f?'“'+projBase(f.path)+'”':'The picture')+' is out of the album “'
-      +a.name+'”. It is still in the project','Undo',fdpUndo,5000);
+      +a.name+'”. It is still in the project','Undo',fdpUndoThis(),5000);
     albPicDraw();
   }
   function albRename(bn,id,then){
@@ -594,7 +596,7 @@
       pjtRender();
       toastUndo('Deleted the photo album “'+a.name+'”. '
         +(a.pics.length?'Its pictures are still in the project':''),
-        'Undo',fdpUndo);
+        'Undo',fdpUndoThis());
     }
     if(!a.pics.length){go();return;}
     askYes({title:'Delete the photo album “'+a.name+'”?',what:'Its '
@@ -722,7 +724,7 @@
     count();
     d.addEventListener('keydown',function(e){
       if(e.key==='Escape'){e.preventDefault();e.stopPropagation();overlayHide(d);return;}
-      e.stopPropagation();
+      keysHeld(e);
     });
     (deckEl||document.body).appendChild(d);
     setTimeout(function(){

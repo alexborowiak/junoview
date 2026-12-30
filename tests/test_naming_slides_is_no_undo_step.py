@@ -14,7 +14,10 @@ get names made from what is on them, the same at every opening, and they are
 written with its first change or when something asks to keep them.
 
 Objects are named (``oid``) in every snapshot too, by histState itself, so
-that the step Ctrl+Z goes back to holds them named.
+that the step Ctrl+Z goes back to holds them named. So is where a title
+slide's two texts stand, which drawing the slide writes down as well, and the
+box of a flip book, fitted to its pictures once they are read
+(histAdoptBox): neither may be found in a later step.
 
 The shipped history functions are run here (histState, histPush, undo, redo,
 markDirty, ensureSids, histAdoptSids, ensureOids), lifted out of the
@@ -39,7 +42,9 @@ FNS = ("histState", "histJson", "histHasBig", "histBigRep", "histParse",
        "histPush", "histMarksShift", "histBigPrune", "undo", "redo",
        "markDirty", "deckChanged", "deckEdited", "ensureSids", "sidLooked",
        "chcHash", "histAdoptSids",
-       "histAdoptIds", "histNoIds", "ensureOids", "mintOid")
+       "histAdoptIds", "histNoIds", "histLinkBare", "ensureOids", "mintOid",
+       "titleProps",
+       "histAdoptBox")
 VARS = ("HIST_BIG", "histBigLast", "oidSeq", "sidsOwed")
 
 PRELUDE = """
@@ -53,6 +58,7 @@ function histOnFiles(){return false;}
 function toastAway(){}
 function presentRowsSync(){}
 function histHeadTo(){}
+function histEmbPut(){}function histEmbCut(){}
 function histIdleTick(){}
 function scheduleDraftWrite(){}
 function scheduleAutosave(){autosaves++;}
@@ -252,6 +258,61 @@ out.d=depth();
     assert all(got["named"]) and len(set(got["named"])) == 2
     assert got["back"] == got["named"]
     assert got["d"] == [1, 1]
+
+
+def test_a_new_title_slides_places_are_in_its_first_step():
+    got = _run("""
+reset({name:'t',slides:[{layout:'blank',annots:[{k:'text',text:'one'}]}]});
+pres.slides.push({layout:'title',title:'Part two',sub:''});markDirty();
+out.places=[pres.slides[1].tprops,pres.slides[1].sprops];
+/* drawn: the places are read, and nothing is new */
+titleProps(pres.slides[1],'t');titleProps(pres.slides[1],'s');
+out.baseline=histSnap===histState();
+histPush();out.d=depth();
+/* one with places of its own keeps them */
+pres.slides.push({layout:'title',title:'x',tprops:{x:20,y:30,size:4}});
+markDirty();
+out.own=pres.slides[2].tprops;
+""")
+    assert got["places"] == [{"x": 50, "y": 42, "size": 6},
+                             {"x": 50, "y": 58, "size": 2.6,
+                              "color": "@quiet"}]
+    assert got["baseline"]
+    assert got["d"] == [1, 0]
+    assert got["own"] == {"x": 20, "y": 30, "size": 4}
+
+
+def test_a_box_fitted_to_its_pictures_is_no_change_of_a_later_step():
+    """The step after it holds the box as fitted. A resize still to be a
+    step is not taken into the baseline with it, and an object that is not in
+    the snapshot yet leaves the snapshot alone."""
+    got = _run("""
+function fit(a){var was=[a.x,a.y,a.w,a.h];a.x+=5;a.w-=10;histAdoptBox(a,was);}
+function box(a){return [a.x,a.y,a.w,a.h];}
+reset({name:'f',slides:[{layout:'blank',annots:[
+  {k:'flip',x:10,y:10,w:60,h:30}]},{layout:'blank',annots:[
+  {k:'text',text:'a'}]}]});
+var book=function(){return pres.slides[0].annots[0];};
+fit(book());
+out.same=histSnap===histState();
+pres.slides[1].annots[0].text='b';markDirty();
+undo();
+out.undone=[box(book()),pres.slides[1].annots[0].text];
+/* resized, and fitted before the resize is a step */
+book().w=80;fit(book());markDirty();
+out.resized=box(book());
+undo();out.back=box(book());
+/* an object not in the snapshot */
+var snap=histSnap;
+fit({k:'flip',oid:'new',x:1,y:1,w:20,h:20});
+fit({k:'flip',x:1,y:1,w:20,h:20});
+out.left=histSnap===snap;
+""")
+    assert got["same"]
+    assert got["undone"] == [[15, 10, 50, 30], "a"]
+    assert got["resized"] == [20, 10, 70, 30]
+    assert got["back"] == [15, 10, 50, 30]
+    assert got["left"]
 
 
 def test_a_stored_file_only_looked_at_is_named_but_not_changed():

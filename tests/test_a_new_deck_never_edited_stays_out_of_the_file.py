@@ -107,6 +107,7 @@ function histUnchanged(){return false;}
 function histSeed(){return Promise.resolve();}
 function histReset(){}
 function histArrive(){}
+function autoArriving(){}
 function dropPick(){}
 function setUIMode(){}
 function routeSync(){}
@@ -140,6 +141,7 @@ clearTimeout=function(){};
 var requestIdleCallback=function(f){I.push(f);};
 var window={requestIdleCallback:requestIdleCallback,
   SemApp:{active:'nb',enterStyling:function(){},
+    nbOwn:function(){return true;},
     layoutSnapshot:function(){return {};}}};
 /* The consolidation's slices run at once here, and its body
    goes as the object it is (test_the_project_save_in_slices.py

@@ -297,7 +297,7 @@
         inp.type='number';inp.step='0.5';inp.min='0';inp.max='100';
         inp.value=(it2[pr[0]]!=null?it2[pr[0]]:10);
         inp.addEventListener('keydown',function(e){
-          e.stopPropagation();
+          keysHeld(e);
           if(e.key==='Enter') inp.blur();
         });
         inp.addEventListener('change',function(){
@@ -319,7 +319,7 @@
     nm.className='lb-name';nm.type='text';nm.value=lbName;
     nm.placeholder='Layout name';
     nm.setAttribute('aria-label','Layout name');
-    nm.addEventListener('keydown',function(e){e.stopPropagation();});
+    nm.addEventListener('keydown',keysHeld);
     nm.addEventListener('input',function(){lbName=nm.value;});
     foot.appendChild(nm);
     /* a layout belongs to a master: the slides made from it wear it, and
@@ -427,9 +427,9 @@
   function slotMake(i,kind){
     var s=pres.slides[cur],a=s&&(s.annots||[])[i];
     if(!a||a.k!=='cell'||a.ref) return;
-    var n,want=kind||a.want;
+    var n,want=kind||a.want,at=anchorPos(a,a.w,a.h);
     if(want==='text'){
-      n=textBorn({x:a.x,y:a.y});
+      n=textBorn({x:at.x,y:at.y});
       n.w=a.w;
       panelInto(n,a);
       s.annots[i]=n;
@@ -439,12 +439,12 @@
       return;
     }
     if(want==='table'){
-      n={k:'table',x:a.x,y:a.y,w:a.w,h:a.h,size:bornSize('small',2.2),
+      n={k:'table',x:at.x,y:at.y,w:a.w,h:a.h,size:bornSize('small',2.2),
         thead:1,grid:1,sw:1,
         rows:[['','',''],['','',''],['','','']]};
     } else if(want==='chart'){
       var d=deep(CHART_SAMPLE);
-      n={k:'chart',ct:'bar',x:a.x,y:a.y,w:a.w,h:a.h,cats:d.cats,
+      n={k:'chart',ct:'bar',x:at.x,y:at.y,w:a.w,h:a.h,cats:d.cats,
         series:d.series};
     } else return;
     panelInto(n,a);

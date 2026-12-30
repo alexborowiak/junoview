@@ -352,7 +352,7 @@
       var i=$(p[0]); if(!i) return;
       i.addEventListener('change',function(){advSet(p[1],advSec(i.value));});
       i.addEventListener('keydown',function(e){
-        e.stopPropagation();
+        keysHeld(e);
         if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();i.blur();}
       });
     });
@@ -375,7 +375,7 @@
       i.addEventListener('change',function(){
         var o={};o[p[1]]=advSec(i.value);advAutoPut(o);advAutoMenu();});
       i.addEventListener('keydown',function(e){
-        e.stopPropagation();
+        keysHeld(e);
         if(e.key==='Enter'){e.preventDefault();i.blur();}
       });
     });

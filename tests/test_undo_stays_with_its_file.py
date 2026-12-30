@@ -27,7 +27,8 @@ from helpers_js import js_engine, lift_fn, lift_var
 FNS = ("histState", "histJson", "histHasBig", "histBigRep", "histParse",
        "histBigForget", "histBigPrune", "histMarksShift", "histReset",
        "histPush", "histAdoptIds", "histNoIds", "histKeep", "histBack",
-       "histArrive", "histForget", "histSame", "ensureOids", "mintOid")
+       "histArrive", "histForget", "histSame", "histLinkBare", "ensureOids",
+       "mintOid")
 VARS = ("HIST_BIG", "histBigLast", "oidSeq", "UNDO_KEEP")
 
 PRELUDE = """
@@ -183,7 +184,7 @@ def test_a_picture_comes_back_with_the_step_that_took_it_away():
 def test_every_door_is_wired():
     js = assets.deck_js()
     load = lift_fn(js, "loadPresentation")
-    assert load.index("deckLeaving();") < load.index("histReset();") \
+    assert load.index("deckLeaving(name);") < load.index("histReset();") \
         < load.index("histBack();") < load.index("deckArriving();")
     assert "partsOnLoad()) histReset();" in load[:load.index("histBack();")]
     assert "histKeep();" in lift_fn(js, "deckLeaving")

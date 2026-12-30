@@ -1,9 +1,10 @@
-"""Rehearsals follow a rename, and each custom show keeps its own.
+"""Rehearsals follow a rename, and each file and custom show keeps its own.
 
 Rehearsal history is kept under the presentation's name, so a rename must
 not orphan every run. A run says which custom show it played, so the
-averages do not mix a 5-minute cut with the 45-minute talk. Run here,
-lifted out of the deck as it ships.
+averages do not mix a 5-minute cut with the 45-minute talk. A project's show
+goes from file to file, and each file's part of it is a run of that file.
+Run here, lifted out of the deck as it ships.
 """
 
 from __future__ import annotations
@@ -36,7 +37,8 @@ def _run(script: str):
     src = assets.deck_js()
     lifted = "\n".join(lift_fn(src, f) for f in
                        ("rehKey", "rehRenamed", "rehShow", "rehRuns",
-                        "rehStats"))
+                        "rehStats", "rehSave", "rehMark", "rehSlideChanged",
+                        "rehStart", "rehFileOn", "rehFileOff", "rehStop"))
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "run.js"
         p.write_text(STUBS + lifted + "\n" + script, encoding="utf-8")
@@ -65,8 +67,56 @@ def test_each_custom_show_is_averaged_on_its_own():
     assert got == [1, 1500, 1, 1, 200, 1]
 
 
+SHOW = """
+var rehOn,rehAt,rehSpent,rehSid,rehCut,rehLeft,cur=0,REH_KEEP=12,
+  REH_MIN_SEC=30,NOW=1e12,said=[],PICKS='',folderPlay={show:'s1'};
+Date.now=function(){return NOW;};
+function folderPicks(){return PICKS;}
+function ensureSids(){} function renderReh(){} function renderNotesPane(){}
+function fmtMins(m){return m.toFixed(1)+' min';}
+function toast(t){said.push(t);}
+function file(n){return {name:n,slides:[{sid:n+'0'},{sid:n+'1'},{sid:n+'2'}]};}
+/* sec seconds on the slide on screen, then on to slide i, of file d */
+function on(sec,i,d){
+  NOW+=sec*1000;
+  if(d){rehFileOff();pres=d;cur=i;rehFileOn();}
+  else {cur=i;rehSlideChanged();}
+}
+function end(sec){NOW+=sec*1000;rehStop();}
+function had(n){return JSON.parse(LS['jvreh:p:'+n]||'[]').map(function(r){
+  return [r.total,r.s,r.cut||''];});}
+"""
+
+
+def test_each_file_of_a_projects_show_is_its_own_rehearsal():
+    got = _run(SHOW + """
+      pres=file('A');rehStart();
+      on(20,1);on(25,0,file('B'));on(30,1);
+      on(5,1,file('A'));                 // back into A for a while
+      on(10,1,file('B'));on(40,0,file('C'));
+      end(100);                          // C: never left its first slide
+      out([had('A'),had('B'),had('C'),said]);""")
+    # the time on a file's last slide is its own, not the next one's
+    assert got[0] == [[55, {"A0": 20, "A1": 35}, ""]]
+    assert got[1] == [[75, {"B0": 30, "B1": 45}, ""]]
+    assert got[2] == []
+    assert got[3] == ["Rehearsal: 2.2 min, 4 slides"]
+
+
+def test_a_projects_custom_show_is_not_the_whole_talk():
+    got = _run(SHOW + """
+      pres=file('A');PICKS=1;SHOW='k1';rehStart();on(20,1);
+      PICKS=0;                           // the show is over by the time
+      end(20);                           // its rehearsal is written
+      SHOW='';rehStart();on(1,1);end(2); // a look at two slides
+      var all=rehStats();
+      out([had('A').map(function(r){return r[2];}),all.runs.length,
+           all.other,said.length]);""")
+    assert got == [["project:s1"], 0, 1, 1]
+
+
 def test_both_renames_and_the_recorder_are_wired():
     out = assets.deck_js()
     assert out.count("if(typeof rehRenamed==='function') rehRenamed(old,nm);"
                      ) == 2
-    assert "if(sc) run.cut=sc;" in out
+    assert "if(f.cut) run.cut=f.cut;" in out

@@ -69,7 +69,7 @@ def test_a_slide_is_found_by_every_word_it_shows():
 
 
 def test_a_row_is_kept_by_its_name_or_by_its_slides():
-    got = _run(("pvMatchWords", "hubMatch"), """
+    got = _run(("pvMatchWords", "hubRank", "hubMatch"), """
       var WORDS={'Lab meeting':['progress','revise the enso composite'],
                  'Thesis':['heatwaves']};
       function pvMatches(n,q){return pvMatchWords(WORDS[n]||[],q);}
@@ -84,6 +84,30 @@ def test_a_row_is_kept_by_its_name_or_by_its_slides():
     assert got["enso"] == [True, True, False]
     # the row carries how many slides matched, to say so
     assert got["hits"] == [1]
+
+
+def test_the_best_answer_comes_first():
+    """The name itself, then names that start so, then names with every
+    word, then files found by what is on their slides; and two as good as
+    each other stay in the order they came in."""
+    got = _run(("pvMatchWords", "hubRank", "hubMatch", "hubSort"), """
+      var WORDS={'Thesis':['the talk about heat']};
+      function pvMatches(n,q){return pvMatchWords(WORDS[n]||[],q);}
+      function find(q,names){
+        return hubSort(names.map(function(n){return {name:n};})
+          .filter(function(p){return hubMatch(p,q);}))
+          .map(function(p){return p.name;});}
+      console.log(JSON.stringify({
+        talk:find('talk',['Thesis','A lab talk','Talks','My talk','Talk']),
+        words:find('lab  heat',['heat','Heat in the lab','lab']),
+        none:find('',['b','a','c']),
+        rank:[hubRank(' Lab   talk ','lab talk'),hubRank('Lab talk 2','lab talk'),
+          hubRank('talk of the lab','lab talk'),hubRank('talk','lab talk')]}));
+    """)
+    assert got["talk"] == ["Talk", "Talks", "A lab talk", "My talk", "Thesis"]
+    assert got["words"] == ["Heat in the lab"]
+    assert got["none"] == ["b", "a", "c"]
+    assert got["rank"] == [0, 1, 2, 3]
 
 
 # ------------------------------------------------------------- the paint
@@ -117,9 +141,13 @@ def test_the_open_dialog_finds_and_previews(out):
     assert 'id="presentation-hub-dirbtn"' in page
     row = out.split("  function presentationLibraryRow(p,click){")[1] \
         .split("\n  }\n")[0]
-    assert ("    b.addEventListener('mouseenter',function(){"
-            "hubPreview(p.name);});") in row
-    assert "    b.addEventListener('focus',function(){hubPreview(p.name);});" in row
+    # every row has its preview (__show), shown once for a row the pointer or
+    # the keyboard comes to; rows drawn again under a resting pointer are not
+    # pointed at
+    assert "b.__show=function(now){hubPreview(p.name,now);};" in row
+    assert "if(e.movementX||e.movementY) hubPoint(e.target);});" in out
+    assert ("hub.addEventListener('focusin',function(e){hubPoint(e.target);});"
+            in out)
     # Ctrl+K (as tabs) lands in Find
     assert "APP.deckHub({find:true})" in assets.app_js()
     assert ":(opts&&opts.find)?'#presentation-hub-find':" in out

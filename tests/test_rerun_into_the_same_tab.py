@@ -980,7 +980,7 @@ def test_every_door_reads_the_newest_tab_and_the_refs_keep_their_name():
     assert "return Promise.all(tabs.map(function(st){" in resync
     # each copy taken under the figure's own ref
     assert "if(!resyncFigure(p.a,p.ref)) return;" in resync
-    assert "var k=normRef(p.ref||provRef(p.a));" in resync
+    assert "var k=embAt(p.ref||provRef(p.a));" in resync
     # a refused read is said as "allow reading", not "choose"
     assert ("asRead.push({stem:r.stem,file:updFileOf(r.stem,sourcePaths),\n"
             "            reason:r.reason});") in resync

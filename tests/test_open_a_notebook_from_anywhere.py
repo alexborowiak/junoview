@@ -38,10 +38,12 @@ def test_a_door_shows_only_where_a_notebook_can_open():
 
 def test_ctrl_o_opens_one_from_the_editor():
     app = assets.load("js/app.js")
-    assert ("    if(b.contains('doc-presenting')||b.contains('picking')) "
-            "return;\n"
-            "    if(b.contains('deck-open')&&!b.contains('slide-editing')) "
-            "return;\n"
+    # not during a talk or a pick, which the browser's own Open File must
+    # not cover either
+    assert ("    if(b.contains('doc-presenting')||b.contains('picking')\n"
+            "       ||(b.contains('deck-open')"
+            "&&!b.contains('slide-editing'))){\n"
+            "      e.preventDefault();return;}\n"
             "    if(!openBtn||openBtn.hidden) return;\n") in app
     # the library's own door, when the library is up (it sits over the
     # Open dialog); otherwise the Open door itself
@@ -52,10 +54,14 @@ def test_ctrl_o_opens_one_from_the_editor():
 
 def test_escape_over_the_open_dialog_keeps_the_editor():
     app = assets.load("js/app.js")
-    assert ("      if(e.key!=='Escape'||!dlg||dlg.hidden) return;\n") in app
+    # (and Open a repository's: one listener has the Escape of both, unless
+    # Help or another window is over them)
+    assert ("      var w=e.key==='Escape'?winTop():null;\n"
+            "      if(!w||(w!==dlg&&w.id!=='repodlg')) return;\n") in app
     # a question asked over it ("That did not open") has its own Escape
     assert ("      var ask=$('#ask-dlg'); if(ask&&!ask.hidden) return;\n"
-            "      e.preventDefault();e.stopPropagation();hideDlg();\n"
+            "      e.preventDefault();e.stopPropagation();\n"
+            "      if(w===dlg) hideDlg(); else rpdHide();\n"
             "    },true);") in app
     assert "if(e.key==='Escape'&&dlg&&!dlg.hidden) hideDlg();" not in app
 

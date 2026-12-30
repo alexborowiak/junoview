@@ -41,6 +41,10 @@ SAID = {
     r"\begin{vmatrix} a & b \\ c & d \\ \end{vmatrix} = 0":
         "|a, b; c, d| = 0",
     r"\begin{aligned} x &= 1 \\ y &= 2 \end{aligned}": " x = 1   y = 2 ",
+    # a line's label and its missing number say nothing
+    r"x = 1\label{eq:one}": "x = 1",
+    r"\begin{align} a &= b \label{eq:a} \\ c \nonumber \end{align}":
+        " a = b    c  ",
     # half written, as it is typed
     r"\underbrace": "",
     r"\begin{pmatrix} 1 & 2": " 1  2",

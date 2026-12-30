@@ -113,8 +113,10 @@ def test_the_door_is_in_the_font_group():
 
 
 def test_the_column_stays_open_while_the_panel_is_up():
-    blur = DECK.split("el.addEventListener('blur',function(){")[1]
-    assert "if(el.__tfxHold) return;" in blur[:1200]
+    # (the column's own: other fields write when they are left too)
+    column = assets.load("js/deck/20-notes-and-tables.js")
+    assert any("if(el.__tfxHold) return;" in blur[:1200] for blur in
+               column.split("el.addEventListener('blur',function(){")[1:])
     assert "el.__tfxHold=1;" in lift_fn(DECK, "tfxOpen")
     done = lift_fn(DECK, "tfxLbDone")
     assert "el.__tfxHold=0;" in done

@@ -2549,8 +2549,19 @@
   function ribbonLostMenus(bar){
     if(typeof overlayStack==='undefined') return [];
     return overlayStack.filter(function(o){
-      return o.seen&&bar.contains(o.btn)&&!o.btn.getClientRects().length;
+      return o.seen&&bar.contains(o.btn)&&!o.btn.getClientRects().length
+        &&!ribbonFoldedAway(o.btn);
     }).map(function(o){return o.menu;});
+  }
+  /* A button whose group this fit folded has not gone: it is in the group's
+     closed pop-up. Its menu may be what asked for the fit (an effect picked
+     from the list puts more controls on the row), and stays. */
+  function ribbonFoldedAway(b){
+    var m=b.closest('.rbn-foldmenu');
+    if(!m||!m.parentNode.getClientRects().length) return false;
+    for(;b&&b!==m;b=b.parentNode)
+      if(getComputedStyle(b).display==='none') return false;
+    return m.hidden;
   }
   /* ---- A fold pop-up being worked in ----
      The last press or key was in a fold button's pop-up, or in a menu
@@ -3971,12 +3982,45 @@
     /* the Versions strip button repaints itself from the pane state */
     if(typeof syncStripBtn==='function') syncStripBtn();
   }
-  /* A pane or a field that keeps its keys from the slide's shortcuts lets
-     these through: F5, Save and Find are the file's, and left alone the
-     browser would answer them, with a reload or its own windows. */
-  function keysHeld(e){
-    if(e.key==='F5'||((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
-       &&/^[sfh]$/i.test(e.key))) return;
+  /* ---- The keys that are the file's ----
+     F5, Ctrl+S and Ctrl+P are the file's wherever the keyboard is. Left to
+     the browser they load the page again, save it as a web page, and print
+     the window, ribbon and all. fileKeysBoot takes them from the browser as
+     they are pressed, before a dialog or a screen that keeps every key; what
+     they do is the deck's own handler's (55), so whatever keeps its keys
+     from the slide lets these go on to it (keysHeld). A logbook and a notes
+     page have no Present, and F5 there is left as the browser's. */
+  function fileKey(e){
+    var c=e.ctrlKey||e.metaKey;
+    if(e.altKey) return false;
+    if(e.key==='F5') return !c&&(projUp()==='files'
+      ||!/^(logbook|notes)$/.test(presKind(pres)));
+    return c&&/^[sp]$/i.test(e.key||'');
+  }
+  /* Find, and Word's key for Replace */
+  function findKey(e){
+    return (e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
+      &&/^[fh]$/i.test(e.key||'');
+  }
+  function fileKeysBoot(){
+    window.addEventListener('keydown',function(e){
+      if(deckEl.hidden||document.body.classList.contains('doc-presenting'))
+        return;
+      if(fileKey(e)) e.preventDefault();
+      /* F1 is Help, as in Office, wherever the caret is and over any sheet
+         or dialog, and in the show it lists the show's keys. The browser
+         would open its own help. */
+      if(e.key!=='F1'||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey) return;
+      e.preventDefault();e.stopImmediatePropagation();
+      if(mode==='view') talkKeys();
+      else if(APP.showHelp){popsShut();APP.showHelp();}
+    },true);
+  }
+  /* A pane, a menu or a field that keeps its keys from the slide's
+     shortcuts lets the file's own through, and Find. `over`: it covers the
+     page, where the browser's own find is the one that sees its words. */
+  function keysHeld(e,over){
+    if(fileKey(e)||(over!==true&&findKey(e))) return;
     e.stopPropagation();
   }
   /* A pane that builds its controls again after each change. It waits for
@@ -4027,11 +4071,20 @@
     },true);
     return {soon:soon,held:function(){return down||!!due;}};
   }
+  /* The folder an object is filed in is a name on it, `fold`. On a code box
+     a number there is something else, its collapse (53b cbShut). */
+  function layFolder(a){return a&&typeof a.fold==='string'?a.fold:'';}
+  function layFolderPut(a,name){
+    var shut=cbShut(a);
+    if(name) a.fold=name; else delete a.fold;
+    cbShutPut(a,shut);
+  }
   /* every folder name in use on this slide, in the order items appear */
   function folderNames(s){
-    var seen={},out=[];
+    var out=[];
     ((s&&s.annots)||[]).forEach(function(a){
-      if(a&&a.fold&&!seen[a.fold]){seen[a.fold]=1;out.push(a.fold);}});
+      var nm=layFolder(a);
+      if(nm&&out.indexOf(nm)<0) out.push(nm);});
     return out;
   }
   /* The Layers pane is also the timeline. It is already open while
@@ -4092,6 +4145,56 @@
     ((typeof deckEl!=='undefined'&&deckEl)||document.body).appendChild(m);
     spActMenu=m;spActBtn=btn;
     overlayShow(btn,m);floatMenu(btn,m);
+  }
+  /* ---- An object's name, typed in its row ----
+     A double-click on the name. Its first press selects, and the tools for
+     what is selected come up over the list and push it down, so the second
+     press is on another row or on one of those tools. The list takes both
+     presses, and they are about the name the first one was on. */
+  var spPress=-1;
+  function spNamePress(e){
+    var t=e.target.closest&&e.target.closest('.sp-row .sp-t');
+    if(e.detail<2||e.ctrlKey||e.metaKey){
+      spPress=t&&!e.ctrlKey&&!e.metaKey?+t.dataset.obj:-1;
+      return;
+    }
+    if(spPress<0) return;
+    e.preventDefault();e.stopPropagation();
+    spRename(spPress,t);
+  }
+  /* Clearing the name puts the one its kind gives it back, rather than
+     leaving a blank row. */
+  function spRename(i,at){
+    var list=$('#selpane-list');
+    function obj(){return ((pres.slides[cur]||{}).annots||[])[i];}
+    var a=obj();
+    if(!a||!list||list.querySelector('.sp-rename')) return;
+    var t=at&&+at.dataset.obj===i?at
+      :list.querySelector('.sp-t[data-obj="'+i+'"]');
+    if(!t) return;
+    var inp=document.createElement('input');
+    inp.className='sp-rename';inp.type='text';
+    inp.value=a.name||'';
+    inp.placeholder=annotLabel(a);
+    inp.setAttribute('aria-label','Name of the object');
+    t.replaceWith(inp);inp.focus();inp.select();
+    var done=false;
+    function commit(ok){
+      if(done) return; done=true;
+      var now=obj(),v=inp.value.trim();
+      if(ok&&now&&now.oid===a.oid&&v!==(now.name||'')){
+        if(v) now.name=v; else delete now.name;
+        markDirty();
+      }
+      renderSelPane();
+    }
+    inp.addEventListener('blur',function(){commit(true);});
+    inp.addEventListener('keydown',function(e){
+      keysHeld(e);
+      if(e.key==='Enter'){e.preventDefault();commit(true);}
+      else if(fileKey(e)) commit(true);
+      else if(e.key==='Escape'){e.preventDefault();commit(false);}
+    });
   }
   function renderSelPane(){
     var pane=$('#selpane'),list=$('#selpane-list');
@@ -4165,34 +4268,7 @@
       var t=document.createElement('span');t.className='sp-t';
       t.textContent=annotLabel(a);
       t.title='Double-click to rename';
-      /* double-click to rename, the way the group folders above already
-         work. Clearing it puts the kind-derived name back rather than
-         leaving a blank row. */
-      t.addEventListener('dblclick',function(e){
-        e.stopPropagation();
-        var inp=document.createElement('input');
-        inp.className='sp-rename';inp.type='text';
-        inp.value=(liveAnnot(i)||{}).name||'';
-        inp.placeholder=annotLabel(a);
-        t.replaceWith(inp);inp.focus();inp.select();
-        var done=false;
-        function commit(ok){
-          if(done) return; done=true;
-          var a3=liveAnnot(i);
-          if(ok&&a3){
-            var v=inp.value.trim();
-            if(v) a3.name=v; else delete a3.name;
-            markDirty();
-          }
-          renderSelPane();
-        }
-        inp.addEventListener('blur',function(){commit(true);});
-        inp.addEventListener('keydown',function(e2){
-          e2.stopPropagation();
-          if(e2.key==='Enter'){e2.preventDefault();commit(true);}
-          else if(e2.key==='Escape'){e2.preventDefault();commit(false);}
-        });
-      });
+      t.dataset.obj=i;   /* spNamePress */
       r.appendChild(t);
       var eye=document.createElement('button');
       eye.className='sp-act'+(a.hide?' on':'');eye.type='button';
@@ -4313,7 +4389,8 @@
       function(nm){
         if(nm===null) return;
         nm=nm.trim(); if(!nm) return;
-        selN.forEach(function(i){if(s.annots[i]) s.annots[i].fold=nm;});
+        selN.forEach(function(i){
+          if(s.annots[i]) layFolderPut(s.annots[i],nm);});
         markDirty();renderSelPane();
         toast(selN.length+' object'+(selN.length===1?'':'s')+' filed under '
           +'“'+nm+'”');
@@ -4321,7 +4398,7 @@
     }
     function outFolder(){
       selN.forEach(function(i){
-        if(s.annots[i]) delete s.annots[i].fold;});
+        if(s.annots[i]) layFolderPut(s.annots[i],'');});
       markDirty();renderSelPane();
     }
     /* there only while the selection can use it */
@@ -4336,7 +4413,7 @@
       function(){dupAnnots(selN);});
     quickTool('frame','New folder','Put the selected objects in a folder',selN.length>=1,newFolder);
     quickTool('exit','Out of folder','',
-      selN.some(function(i){return s.annots[i]&&s.annots[i].fold;}),outFolder);
+      selN.some(function(i){return !!layFolder(s.annots[i]);}),outFolder);
     /* Everything else is a row of the one menu: these are reuse and
        inspection verbs, not everyday Layers filing. */
     var acts=[];
@@ -4432,8 +4509,7 @@
         if(nm===null) return;
         nm=nm.trim();
         (s.annots||[]).forEach(function(a){
-          if(a&&a.fold===fname){
-            if(nm) a.fold=nm; else delete a.fold;}});
+          if(layFolder(a)===fname) layFolderPut(a,nm);});
         markDirty();renderSelPane();
         });
       });
@@ -4447,7 +4523,7 @@
         e.stopPropagation();
         var hit=[];
         (s.annots||[]).forEach(function(a,i){
-          if(a&&a.fold===fname&&!lockedAll(a)) hit.push(i);});
+          if(layFolder(a)===fname&&!lockedAll(a)) hit.push(i);});
         if(!hit.length) return;
         selSet=hit;selAnnot=hit[hit.length-1];
         var l2=stage.querySelector('.annot-layer');
@@ -4457,7 +4533,7 @@
       fw.appendChild(fsel);
       list.appendChild(fw);
       (s.annots||[]).forEach(function(a,i){
-        if(!a||a.fold!==fname) return;
+        if(layFolder(a)!==fname) return;
         var r=rowEl(a,i);r.classList.add('sp-infold');
         list.appendChild(r);
       });
@@ -4567,7 +4643,7 @@
       });
       list.appendChild(f);
       for(var i2=ann.length-1;i2>=0;i2--)
-        if(ann[i2]&&ann[i2].grp===g&&!ann[i2].fold){
+        if(ann[i2]&&ann[i2].grp===g&&!layFolder(ann[i2])){
           var r2=rowEl(ann[i2],i2);
           r2.classList.add('sp-ing');
           r2.style.borderLeftColor=meta.color||GRP_COLORS[0];
@@ -4577,7 +4653,7 @@
     /* and finally everything filed nowhere. An item already listed under
        a named folder above must not appear twice. */
     for(var i=ann.length-1;i>=0;i--)
-      if(!ann[i]||(ann[i].grp==null&&!ann[i].fold))
+      if(!ann[i]||(ann[i].grp==null&&!layFolder(ann[i])))
         list.appendChild(rowEl(ann[i],i));
   }
   /* ---- What the build column says ----
@@ -4798,6 +4874,8 @@
   (function(){
     var ob=$('#objects-btn');
     if(ob) ob.addEventListener('click',function(){dockToggle('selpane');});
+    var ls=$('#selpane-list');
+    if(ls) ls.addEventListener('click',spNamePress,true);
   })();
   (function(){
     var lb=$('#lay-btn'),lm=$('#lay-menu'),ld=$('#lay-drop');

@@ -49,7 +49,7 @@
     var s=pres.slides[cur],a=s&&(s.annots||[])[picking];
     if(!a||a.k!=='flip') return;
     a.frames=flipFrames(a).slice();
-    a.frames.push({ref:ref});
+    a.frames.push({ref:refHere(ref)});
     /* land on the frame just added, so Done leaves you looking at it */
     a.at=a.frames.length-1;
     /* keep its pixels, like every other placement path: provRef reads the
@@ -69,13 +69,13 @@
          pickAdd above and the strip's click-to-place), and all of them
          must capture the pixels. */
       if(a&&a.k==='cell'){
-        a.ref=ref;
+        a.ref=refHere(ref);
         if(typeof embedIfAbsent==='function') embedIfAbsent(a);
         markDirty();
       }
       else if(a&&a.k==='flip'){
         a.frames=flipFrames(a).slice();
-        a.frames.push({ref:ref});
+        a.frames.push({ref:refHere(ref)});
         a.at=a.frames.length-1;
         if(typeof embedIfAbsent==='function') embedIfAbsent(a);
         markDirty();
@@ -382,7 +382,7 @@
     rg.addEventListener('input',function(){put(rg.value,false);});
     rg.addEventListener('change',function(){fmtApply(function(){});});
     nb.addEventListener('keydown',function(e){
-      e.stopPropagation();if(e.key==='Enter'){e.preventDefault();nb.blur();}});
+      keysHeld(e);if(e.key==='Enter'){e.preventDefault();nb.blur();}});
     nb.addEventListener('input',function(){
       if(nb.value!=='') put(nb.value,false);});
     nb.addEventListener('change',function(){fmtApply(function(){});});
@@ -483,10 +483,9 @@
       if(!armed){armed=true;document.addEventListener('pointerdown',onPress,true);}
       o.put(v,false);
     }
-    /* a gesture starts: another row's preview is a step first; a Fill
-       menu's hover preview is put back (its capture click would put the
-       whole object back from its snapshot, gesture and all), and the
-       picker stops previewing */
+    /* a gesture starts: another row's preview is a step first; a colour
+       pointed at in a Fill menu goes from the page, and the picker stops
+       previewing */
     function begin(){
       if(fxPending&&!mine()) fxSettle();
       if(typeof pvEnd==='function') pvEnd(false);
@@ -536,7 +535,7 @@
       num.select();
     }
     num.addEventListener('keydown',function(e){
-      e.stopPropagation();
+      keysHeld(e);
       if(e.key==='Enter'){
         e.preventDefault();
         if(mine()) fxSettle();
@@ -688,16 +687,12 @@
     menu.appendChild(ob);
   }
   /* ---- Live preview ----
-     Hovering a swatch shows the colour on the page and leaving puts it
-     back. Every selected object is kept as it was, changed for the render
-     only and restored. markDirty is never called, so autosave and undo
-     never see a hover. ---- */
-  /* the objects being previewed on, each with its own copy: null, or
-     [object, copy] pairs. The restore goes back into those objects, never
-     into whatever is selected by then: a press on another object moves the
-     selection on pointerdown, before the click that closes a colour menu
-     puts the preview back. */
-  var pvSnap=null;
+     Pointing at a colour or a drawn option shows it on the page, and
+     leaving draws the page as it is. The selected objects wear it only
+     while they are drawn: they are as they were before anything else can
+     run. So a key that moves one, a save or Undo while the pointer rests
+     on a swatch never meets a colour nobody chose. ---- */
+  var pvOn=false;   /* a preview is on the page */
   /* a copy that shares its strings: a picture's are megabytes */
   function pvCopy(v){
     if(!v||typeof v!=='object') return v;
@@ -723,6 +718,11 @@
     paintSel(l);
     showFmt();
   }
+  /* `a` holds what `o` holds, in the same order */
+  function pvPut(a,o){
+    Object.keys(a).forEach(function(k){delete a[k];});
+    Object.assign(a,o);
+  }
   /* `fits`: the objects it is about, where that is not all of them */
   function pvShow(mut,fits){
     /* a highlighted run inside a text box is recoloured through the
@@ -732,23 +732,21 @@
     var on=selIdxs().map(function(i){return an[i];})
       .filter(function(a){return a&&(!fits||fits(a));});
     if(!on.length) return;
-    /* other objects than the ones kept: those are put back first */
-    if(pvSnap!=null&&(pvSnap.length!==on.length
-       ||pvSnap.some(function(p,i){return p[0]!==on[i];}))) pvEnd(true);
-    if(pvSnap==null) pvSnap=on.map(function(a){return [a,pvCopy(a)];});
-    on.forEach(function(a){mut(a);});
-    pvRender();
+    var was=on.map(function(a){
+      var o=Object.assign({},a);
+      pvPut(a,pvCopy(a));
+      return [a,o];});
+    pvOn=true;
+    try{
+      on.forEach(function(a){mut(a);});
+      pvRender();
+    }finally{was.forEach(function(p){pvPut(p[0],p[1]);});}
   }
-  /* silent=true when a real apply follows immediately: it re-renders
-     anyway, so the restore only has to fix the MODEL */
+  /* silent=true when a real apply follows at once, which draws the page */
   function pvEnd(silent){
     pvLiveOff();
-    if(pvSnap==null) return;
-    pvSnap.forEach(function(p){
-      Object.keys(p[0]).forEach(function(k){delete p[0][k];});
-      Object.keys(p[1]).forEach(function(k){p[0][k]=p[1][k];});
-    });
-    pvSnap=null;
+    if(!pvOn) return;
+    pvOn=false;
     if(!silent) pvRender();
   }
   /* ---- The preview in a box being typed in ----
@@ -867,10 +865,16 @@
       if(!menu.hidden){overlayHide(menu);pvEnd(false);return;}
       open(btn);
     });
-    /* from whichever button opened it (the mini toolbar has one), and
-       drawn again in place while a gradient is being edited (redraw),
-       against the button it was opened from */
-    var lastAnchor=null;
+    /* from whichever button opened it (the mini toolbar has one, and a
+       shape's Fill, whose own `btn` is hidden), and drawn again in the
+       same place, by a tab (drawMode) or while a gradient is being edited
+       (redraw). `lastPlace`: what the mini toolbar does to it after that,
+       to put it beside the bar. */
+    var lastAnchor=null,lastPlace=null;
+    function putMenu(){
+      floatMenu(lastAnchor||btn,menu);
+      if(lastPlace) lastPlace(menu);
+    }
     cpDoors[target]={menu:menu,open:open,redraw:redraw};
     /* a menu drawn again under a pointer that has not moved does
        not preview what the new layout put under it: the first colour
@@ -885,15 +889,13 @@
       ptStill=null;
     },true);
     /* the menu drawn again for the selection as it is now, kept
-       open, floated against the button that opened it (drawMode floats it
-       against the door's own button, which a shape hides), at the same
-       scroll, and the focus on `focusSel` -- else where it was */
+       open, at the same scroll, and the focus on `focusSel` -- else where
+       it was */
     function redraw(focusSel){
       var st=menu.scrollTop,ae=document.activeElement;
       var had=!!menu.querySelector('#fmt-grad-block');
       ptStill=ptNow;
       drawMode(cpNext?cpNext.a:annotByIdx(pres.slides[cur],selAnnot));
-      if(lastAnchor) floatMenu(lastAnchor,menu);
       menu.scrollTop=st;
       /* a gradient just made shows its stops. The block
          comes in at the top of the menu, and focusing the chip that made
@@ -993,7 +995,7 @@
         fsb=fsb&&fsb.closest('.bx-block');
         if(fsb&&cpEl&&cpEl.parentNode===menu) menu.insertBefore(fsb,cpEl);
       }
-      floatMenu(btn,menu);
+      putMenu();
     }
     function open(anchor,opt){
       /* Code > Style's buttons say which tab, and with no code box
@@ -1008,7 +1010,7 @@
         var ps=pres.slides[cur],pa=ps&&annotByIdx(ps,selAnnot);
         if(fpOf(pa)) mode='paint'; else if(mode==='paint') mode='fill';
       }
-      lastAnchor=anchor;
+      lastAnchor=anchor;lastPlace=(opt&&opt.place)||null;
       /* Delete and the arrows on a focused chip or swatch
          stop at the Fill menu whatever is selected -- not only once a
          gradient's rows, whose sliders install the guard, were built in it */
@@ -1016,11 +1018,11 @@
       var hs=pres.slides[cur],ha=cpNext?cpNext.a:(hs&&annotByIdx(hs,selAnnot));
       drawMode(ha);
       overlayShow(anchor,menu);    /* on the overlay stack */
-      floatMenu(anchor,menu);
+      putMenu();
     }
-    /* Capture phase: any click inside the menu restores the hover preview
-       before a swatch's own apply handler runs, or the apply would land on
-       the previewed state and then be clobbered by the restore */
+    /* Capture phase: any click inside the menu ends the hover preview
+       before a swatch's own apply handler runs, or the end of it would be
+       a second drawing of what was applied */
     menu.addEventListener('click',function(){pvEnd(false);},true);
     menu.addEventListener('click',function(e){
       var rc=e.target.closest&&e.target.closest('.sw-rc');
@@ -1269,52 +1271,25 @@
     o.setAttribute('aria-pressed','false');
     o.dataset.optKey=key;
     o.appendChild(node);
-    /* Pointing shows it. The option goes on the selection while the
-       pointer is on it; leaving, or the menu closing, puts back what was
-       there. A click keeps it, applied after the original is put back, so
-       its one undo entry returns to what you had before pointing. */
+    /* Pointing shows it on the selection; leaving, or the menu closing,
+       shows what is there. A click keeps it. */
     o.addEventListener('mouseenter',function(){
       if(o.disabled) return;
-      drawnPreviewStart();
       fmtPreview=true;
       try{onPick();}finally{fmtPreview=false;}
     });
-    o.addEventListener('mouseleave',drawnPreviewEnd);
+    o.addEventListener('mouseleave',function(){pvEnd(false);});
     if(!menu._pvWatch&&window.MutationObserver){
       menu._pvWatch=new MutationObserver(function(){
-        if(menu.hidden) drawnPreviewEnd();});
+        if(menu.hidden) pvEnd(false);});
       menu._pvWatch.observe(menu,{attributes:true,attributeFilter:['hidden']});
     }
     o.addEventListener('click',function(e){
-      e.stopPropagation();drawnPreviewEnd();onPick();
+      e.stopPropagation();pvEnd(true);onPick();
       overlayHide(menu);   /* through the overlay stack, so no dead entry is left on it */
     });
     menu.appendChild(o);
     return o;
-  }
-  /* the selection's items as they were before the pointer arrived, put
-     back in place (same objects: nothing that holds one goes stale) */
-  var drawnPrev=null;
-  function drawnPreviewStart(){
-    if(drawnPrev) return;
-    var s=pres.slides[cur]; if(!s) return;
-    var ids=selSet.filter(function(i){return typeof i==='number';});
-    if(!ids.length&&typeof selAnnot==='number') ids=[selAnnot];
-    drawnPrev={s:s,sel:selSet.slice(),items:ids.map(function(i){
-      return [s.annots[i],deep(s.annots[i])];})};
-  }
-  function drawnPreviewEnd(){
-    var p=drawnPrev; drawnPrev=null;
-    if(!p||p.s!==pres.slides[cur]) return;
-    p.items.forEach(function(q){
-      if(!q[0]) return;
-      Object.keys(q[0]).forEach(function(k){delete q[0][k];});
-      Object.keys(q[1]).forEach(function(k){q[0][k]=q[1][k];});
-    });
-    var l=stage.querySelector('.annot-layer'); if(!l) return;
-    renderAnnots(l,p.s);
-    if(p.sel.length>1){selSet=p.sel;paintSel(l);showFmt();}
-    else selectAnnot(l,selAnnot);
   }
   function menuHead(menu,text){
     var h=document.createElement('div');
@@ -1991,7 +1966,7 @@
       paint();
       if(moved){
         reorder();pos.sync();
-        if(pvSnap==null&&cpEl&&menu.contains(cpEl)) cpRefill('fill');
+        if(!pvOn&&cpEl&&menu.contains(cpEl)) cpRefill('fill');
       }
       var n=gradSelIdx(a)+1,fh2=$('#fmt-fill-head'),ch=$('#cp-head');
       if(fh2) fh2.textContent='Colour of gradient stop '+n;
@@ -2626,7 +2601,7 @@
     inp.setAttribute('aria-label',label+(unit?' in '+unit:''));
     inp.addEventListener('click',function(e){e.stopPropagation();});
     inp.addEventListener('keydown',function(e){
-      e.stopPropagation();
+      keysHeld(e);
       if(e.key==='Enter'){e.preventDefault();inp.blur();}
     });
     inp.addEventListener('change',function(){
@@ -4348,15 +4323,15 @@
   /* ---- The colour menus, from outside the ribbon ----
      The same menus as the ribbon's, for the mini toolbar and the right-click
      menu. They live in the ribbon, which may be on another tab or folded, so
-     one is lent to the deck while it is open from here. */
-  function cpDoorFromBar(door,mode){
+     one is lent to the deck while it is open from here. `place` puts it
+     somewhere else than under `door`. */
+  function cpDoorFromBar(door,mode,place){
     var d=(mode==='fill'||mode==='border')?cpDoors.fill:cpDoors.text;
-    if(!d) return null;
-    if(!d.menu.hidden){overlayHide(d.menu);return null;}
+    if(!d) return;
+    if(!d.menu.hidden){overlayHide(d.menu);return;}
     d.menu._cpHome=d.menu.parentNode;
     deckEl.appendChild(d.menu);
-    d.open(door,{mode:mode||'text'});
-    return d.menu;
+    d.open(door,{mode:mode||'text',place:place});
   }
   /* Holding A+ or A- keeps sizing: after a pause the button clicks itself
      every so often until it is let go. The click the release would make
@@ -4455,31 +4430,8 @@
      button. A browser colour well cannot do this: it is opaque only and
      cannot hold a token. */
   var cpFor=null;   /* {head, cur(), mut(c)->fn(a), tokens, opaque, fallback} */
-  /* A press off the picker puts its preview back first. The picker
-     previews in the model (pvShow), and the close that puts the colour
-     back runs on a click, after the canvas has selected on pointerdown and
-     after a row of the menu under the picker has acted on that click. A
-     press on another object, or a Shadow preset clicked while a colour was
-     previewing, would then do its work over the preview: the preset would
-     be undone by the close, and a step taken then would hold a colour that
-     was never applied. So, in capture, a pointerdown or a click anywhere
-     outside the picker puts the model back before anything else hears it.
-     The page is drawn again when the picker has closed (cpForRedraw), not
-     here: a redraw now would swap the node under the press. */
-  var cpForOn=false,cpForRedraw=false;
-  function cpForPress(e){
-    if(cpTarget!=='for'||!cpEl||cpEl.hidden||pvSnap==null) return;
-    var t=e.target;
-    if(t&&t.nodeType===1&&cpEl.contains(t)) return;
-    pvEnd(true);cpForRedraw=true;
-  }
   function cpOpenFor(anchor,o){
     if(!cpEl||!anchor||!o) return;
-    if(!cpForOn){
-      cpForOn=true;
-      document.addEventListener('pointerdown',cpForPress,true);
-      document.addEventListener('click',cpForPress,true);
-    }
     o.anchor=anchor;
     cpFor=o;
     if(o.tokens){
@@ -4640,7 +4592,7 @@
     },true);
   }
   function cpApply(){
-    pvEnd(true);          /* commit lands on the real state, not the preview */
+    pvEnd(true);
     if(cpWell){cpWellApply();return;}
     var str=toStr(cpRGBA);
     if(cpTarget==='for'){
@@ -4721,11 +4673,7 @@
        either way the preview is put back */
     if(cpEl) new MutationObserver(function(){
       if(cpEl.hidden){
-        /* a press off the picker put the model back and
-           left the page to be drawn now (cpForPress) */
-        var redraw=cpForRedraw&&pvSnap==null;cpForRedraw=false;
         pvEnd(false);cpWellEnd();
-        if(redraw) pvRender();
         /* the field's turn is over */
         cpFor=null;cpEl.classList.remove('cp-opaque');
         var tk=cpEl.querySelector('.cp-tokrow'); if(tk) tk.hidden=true;
@@ -4985,8 +4933,9 @@
   if(opNumEl&&opNumEl.tagName==='INPUT'){
     var opTyped=false;
     opNumEl.addEventListener('keydown',function(e){
-      e.stopPropagation();
+      keysHeld(e);
       if(e.key==='Enter'){e.preventDefault();opNumEl.blur();}
+      else if(fileKey(e)) opNumEl.blur();
     });
     opNumEl.addEventListener('input',function(){
       var v=parseFloat(opNumEl.value); if(!isFinite(v)) return;
@@ -5282,8 +5231,7 @@
       var cp=s.annots[j];
       if(!cp||!cp.cmp) return;
       var def=cmpStore()[cp.cmp];
-      if(def&&cmpHasPlace(def)){
-        delete cp.cmp;delete cp.ci;delete cp.cinst;freed++;}
+      if(def&&cmpHasPlace(def)){cmpUnmark(cp);freed++;}
     });
     markDirty();
     var l=stage.querySelector('.annot-layer');
@@ -5354,7 +5302,9 @@
      the same. */
   var clipDeck=null,clipOwn=[],clipTok=null,
     clipStep=[],              /* which of its steps each was at (47c) */
-    clipNeed=null;            /* the sources and values they name */
+    clipNeed=null,            /* the sources and values they name */
+    clipAlong=null,           /* the scripts and styles they use (55b) */
+    clipFigs=null;            /* ...and their live links (liveNames) */
   /* and what a style holds besides (STYLE_MORE), so a box's own shadow or
      underline survives a theme or a paste as its colour does */
   var STYLE_BAKED=['size','b','i','font','color','align','lh','pspace',
@@ -5721,6 +5671,8 @@
     clipDeck=pres.name;
     clipTok=deep((pres.tokens&&pres.tokens.c)||{});
     clipNeed=marksNeed(clipBuf);
+    clipAlong=alongOf(pres,clipBuf);
+    clipFigs=liveNames(pres,[{annots:clipBuf}]);
     clipOwn=clipBuf.map(styleOwnFields);
     clipGrpMeta={};
     clipBuf.forEach(function(a){
@@ -6091,16 +6043,18 @@
     if(otherDeck) linksLost(linksHere(copies,null,pres.slides));
     if(otherDeck&&clipTok) kitCarryColours(clipTok,pres,copies);
     if(otherDeck&&clipTok) needsPut(clipNeed);
+    if(otherDeck&&clipTok) alongPut(clipAlong,pres,copies);
+    if(otherDeck&&clipTok) liveLeft([{annots:copies}],clipFigs);
     if(linked) lnkPasteJoin(copies,clipBuf);
     else copies.forEach(function(cp){
       delete cp.lnk;delete cp.lid;
-      delete cp.cmp;delete cp.ci;delete cp.cinst;
+      cmpUnmark(cp);cpsUnlinkBox(cp);
     });
     /* a clone set is its own deck's (ids are c1, c2 everywhere), so Paste
        with links into another presentation keeps the links among the
        copies but not a set id that would join a stranger's set */
     if(linked&&otherDeck) copies.forEach(function(cp){
-      delete cp.cmp;delete cp.ci;delete cp.cinst;});
+      cmpUnmark(cp);cpsUnlinkBox(cp);});
     animAnew(s,copies);
     copies.forEach(function(cp,n){
       if(otherDeck) restampStyle(cp,clipOwn[n]);
@@ -6803,22 +6757,23 @@
     s.annots=s.annots||[];
     var sel=(typeof selAnnot==='number')?s.annots[selAnnot]:null;
     var fbi=(typeof flipSelIdx==='function')?flipSelIdx():null;
-    var a=null,idx=-1;
-    if(sel&&sel.k==='cell'&&!sel.ref){a=sel;a.ref=ref;idx=selAnnot;}
+    var a=null,idx=-1,to=refHere(ref);
+    if(sel&&sel.k==='cell'&&!sel.ref){a=sel;a.ref=to;idx=selAnnot;}
     else if(fbi!==null&&s.annots[fbi]){
       a=s.annots[fbi];idx=fbi;
       a.frames=flipFrames(a).slice();
-      a.frames.push({ref:ref});
+      a.frames.push({ref:to});
       a.at=a.frames.length-1;
     } else {
       var w=46,h=40,pt=(how==='here'&&(at||pointerPct()))||{x:50,y:50};
       var x=pageKeep(pt.x-w/2,0,100-w);
       var y=pageKeep(pt.y-h/2,0,100-h);
       if(how!=='here') s.annots.forEach(function(b){
-        if(b&&b.k==='cell'&&b.ref===ref&&Math.abs(b.x-x)<0.5
+        if(b&&b.k==='cell'&&b.ref&&refCell(b.ref)===refCell(ref)
+           &&Math.abs(b.x-x)<0.5
            &&Math.abs(b.y-y)<0.5){x=Math.min(100-w,x+3);y=Math.min(100-h,y+3);}
       });
-      a={k:'cell',x:x,y:y,w:w,h:h,ref:ref};
+      a={k:'cell',x:x,y:y,w:w,h:h,ref:to};
       s.annots.push(a);idx=s.annots.length-1;
     }
     if(typeof embedIfAbsent==='function') embedIfAbsent(a);
@@ -6899,7 +6854,8 @@
     /* nothing is pasted onto a slide the Style system or All text is
        covering (words pasted into All text's boxes are that box's) */
     if(document.getElementById('deck-design')
-       ||document.getElementById('deck-alltext')) return;
+       ||document.getElementById('deck-alltext')
+       ||(!e.target.isContentEditable&&keySheet())) return;
     var pic=clipboardImage(e);
     var cc=cellClipOf(e.clipboardData);   /* before any picture */
     var mk='',hk='';

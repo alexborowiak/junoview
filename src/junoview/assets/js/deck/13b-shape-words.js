@@ -469,7 +469,7 @@
     var inp=$('#fmt-rad');
     if(inp){
       inp.addEventListener('keydown',function(e){
-        e.stopPropagation();
+        keysHeld(e);
         if(e.key==='Enter'){e.preventDefault();inp.blur();}
         if(e.key==='Escape'){e.preventDefault();inp.value='';inp.blur();}
       });
@@ -604,7 +604,7 @@
     f.addEventListener('click',function(e){e.stopPropagation();});
     f.addEventListener('keydown',function(e){
       if(e.key==='Escape') return;
-      e.stopPropagation();
+      keysHeld(e);
       if(e.key!=='Enter') return;
       var first=null;
       heads.forEach(function(x){x[2].forEach(function(o){

@@ -30,7 +30,7 @@ from pathlib import Path
 import pytest
 
 from helpers_js import js_engine, lift_fn
-from junoview import assets, web
+from junoview import assets, cli, web
 from junoview.render.page import WELCOME_REVEAL, render_page
 from junoview.web import EXAMPLE_URL, build_web, service_worker, web_parse
 
@@ -181,6 +181,14 @@ def test_a_build_without_the_example_opens_it_as_before(tmp_path,
     sw = (tmp_path / "sw.js").read_text(encoding="utf-8")
     assert "/*__JV_WARM__*/" not in sw and ".shell." not in sw
     assert "'example_climate_analysis.ipynb'" not in sw
+
+
+def test_the_build_says_where_its_page_is(tmp_path, monkeypatch, capsys):
+    """...as this system writes a path."""
+    monkeypatch.setattr(cli, "build_web", lambda out: None)
+    assert cli.main(["--build-web", str(tmp_path / "site")]) == 0
+    assert capsys.readouterr().out.splitlines()[0] == (
+        f"wrote web app to {tmp_path / 'site' / 'index.html'}")
 
 
 def test_the_runtime_is_in_the_page_and_its_old_file_goes(built):

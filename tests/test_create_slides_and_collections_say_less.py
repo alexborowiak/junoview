@@ -235,7 +235,7 @@ def test_the_toast_after_create_is_short():
       var N=14;
       function autoDeckMake(){var s=[];for(var i=0;i<N;i++) s.push({annots:[]});
         return {slides:s};}
-      function embedIfAbsent(){} function deckMadeNew(){}
+      function figsNew(){} function deckMadeNew(){}
       function importDeckText(){return 1;}
       function animRuleForNew(){return 1;} function animRuleOfDeck(){return {};}
       autoDeckImport({scopeLabel:'the whole notebook'});

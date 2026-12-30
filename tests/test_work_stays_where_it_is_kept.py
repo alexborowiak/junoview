@@ -42,6 +42,7 @@ function folderVersionsOf(){return null;}
 function projRefsIn(){return {};}
 function projRefsSwap(){}
 function projBlobGet(){return Promise.resolve(null);}
+function filesReady(){return Promise.resolve();}
 function loadPresentation(n){pres=drafts[n]||project[n]||null;source='draft';}
 function deckNone(){pres={name:'nothing',slides:[]};source='auto';}
 function bindFileOf(n,h){bound.push([n,h.name]);fileHandles[n]=h;}
@@ -137,7 +138,7 @@ def test_a_file_handed_over_is_the_file_written():
 
 
 def test_a_step_back_is_an_edit():
-    r = _run(("undo", "redo"), (), """
+    r = _run(("undo", "redo", "histEmbCut"), (), """
       var ro=false,said=0,put=[],undoStack=[],redoStack=[],histSnap='now',
         histHeadMarks=[];
       function histOnFiles(){return false;}

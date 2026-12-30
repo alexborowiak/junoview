@@ -269,7 +269,7 @@
       function put(){var v=parseFloat(i.value);if(v>0) set(v);}
       i.addEventListener('change',put);
       i.addEventListener('keydown',function(e){
-        e.stopPropagation();
+        keysHeld(e);
         if(e.key==='Enter'){e.preventDefault();i.blur();i.focus();i.select();}
       });
       var u=document.createElement('span');u.className='cm-unit';
@@ -300,7 +300,7 @@
           pushRecentColor(ref);sevSet(fits,mut(ref));});
         box.appendChild(b);
         m._sync.push(function(){
-          b.classList.toggle('on',pvSnap==null&&sevOf(fits).every(
+          b.classList.toggle('on',!pvOn&&sevOf(fits).every(
             function(a){return (now(a)||'')===ref;}));});
       });
       btn(h,'More \u25be','See every colour',

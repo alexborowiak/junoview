@@ -218,7 +218,7 @@
   }
   function evrOpen(file){
     flushTextEdits();flushDraftWrite();
-    return draftsReady().then(function(){return file.arrayBuffer();})
+    return filesReady().then(function(){return file.arrayBuffer();})
       .then(dxiUnzip).then(null,function(){return null;}).then(function(z){
       if(!z){toast('Could not read '+file.name,7000);return 0;}
       /* `differ`: the presentations that are not as they are here. `said`
@@ -239,11 +239,15 @@
         }catch(e){decks=null;}
         if(!decks||!decks.length) return;
         texts.push(txt);
-        var proj=decks.filter(function(p){return p.kind==='binder';})[0];
-        decks.forEach(function(p){
-          var np=normPres(p),h=evrHere(np.name),as=proj?proj.name:np.name;
-          if(!h) put(fresh,as);
-          else if(!sameDeck(h,np)){put(differ,np.name);put(said,as);}
+        var pj=binderInFile(decks);
+        if(pj){
+          pj.differ.forEach(function(n){put(differ,n);});
+          if(pj.differ.length) put(said,pj.nm);
+          else if(pj.fresh) put(fresh,pj.nm);
+        } else decks.forEach(function(p){
+          var np=normPres(p),h=evrHere(np.name);
+          if(!h) put(fresh,np.name);
+          else if(!sameDeck(h,np)){put(differ,np.name);put(said,np.name);}
         });
       });
       if(!texts.length&&!extra){
@@ -251,20 +255,16 @@
         return 0;
       }
       return evrDiffer(said).then(function(choice){
-        var swap=choice==='replace',more=0;
-        return (swap?evrKeepOld(differ,file.name)
-          :Promise.resolve()).then(function(){
-          var on=pres&&pres.name||'';
-          texts.forEach(function(t){importDeckText(t,false,choice,true);});
-          if(swap){
-            differ.forEach(evrOwe);
-            /* the one on screen, replaced */
-            if(differ.indexOf(on)>=0&&!isBinderPres(pres))
-              loadPresentation(on);
-          }
+        var more=0;
+        function take(){
+          texts.forEach(function(t){importDeckText(t,false,choice,true);});}
+        return Promise.resolve(choice==='replace'
+          ?evrSwap(differ,file.name,take):take()).then(function(){
           return extra?xtraTake(extra):0;
         }).then(function(n){
           more=n;deckHomesBoot();evrHome();renderPresTabs();
+          /* and what lists the files of the project on screen */
+          if(!deckEl.hidden){shtWas='';shtRender();folderPageLive();pjtRender();}
           if(choice) said.forEach(function(x){put(fresh,x);});
           var k=fresh.length;
           toast(k?'Opened '+k+' file'+(k===1?'':'s')+' from '+file.name
@@ -295,13 +295,33 @@
         function(y){res(y===true?'replace':y==='alt'?'keep':'');});
     });
   }
-  /* one replaced here is written to the file it has on the computer */
+  /* The files here called `names` give way to those in `file`, which `put`
+     opens. A presentation is kept among its versions first. A project has
+     none, so where one gives way it is a step for File control's Undo. */
+  function evrSwap(names,file,put){
+    return evrKeepOld(names,file).then(function(){
+      var proj=names.filter(folderIsOne);
+      /* (what the step did is read once `put` is done) */
+      if(proj.length) folderUndoPush('Opening of '
+        +(file?'\u201c'+file+'\u201d':'a file'),names);
+      var n=put();
+      names.forEach(evrOwe);
+      if(proj.length)
+        toastUndo('Replaced the project \u201c'+proj[0]+'\u201d','Undo',
+          fdpUndoThis());
+      return n;
+    });
+  }
+  /* one replaced here is written to the file it has on the computer, the
+     one on screen by its own autosave */
   function evrOwe(nm){
-    var bn=binderOwnOf(nm);
+    var bn=binderOwnOf(nm),home=deckMeta(nm).home;
     if(bn) folderOwe(bn);
+    if(folderIsOne(nm)) folderOweFiles(nm);
     folderOwe(nm);
-    if(fileHandles[nm]||deckMeta(nm).home==='file') fileOwe(nm);
-    else if(deckMeta(nm).home==='project') cpsColKept(nm);
+    if(pres&&pres.name===nm) scheduleAutosave(1500);
+    else if(fileHandles[nm]||home==='file') fileOwe(nm);
+    else if(home==='project'||savedDeck(projectPres,nm)) cpsColKept(nm);
   }
   /* the copies here, before the ones in `file` take their place */
   function evrKeepOld(names,file){

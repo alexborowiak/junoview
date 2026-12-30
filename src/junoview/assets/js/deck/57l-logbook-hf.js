@@ -424,9 +424,8 @@
     ed.addEventListener('input',function(){
       clearTimeout(typeT);typeT=setTimeout(keep,900);});
     ed.addEventListener('keydown',function(e){
-      /* (Save is the file's, not the header's) */
-      if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.key==='s'||e.key==='S')){
-        keep();return;}
+      /* (Save, Print and Find are the file's, not the header's) */
+      if(fileKey(e)||findKey(e)){keep();return;}
       e.stopPropagation();
       if(e.key==='Escape'||(e.key==='Enter'&&!e.shiftKey)){
         e.preventDefault();lbHfDone();}

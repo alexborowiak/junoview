@@ -182,6 +182,47 @@ def test_insert_note_cell_lands_after_the_cards_cells():
     assert _i6 == 1
 
 
+def test_a_note_has_an_id_where_the_format_has_them():
+    """Cells have ids from format 4.5 on. In an older notebook (Colab and
+    VS Code write those) one with an id is not valid, and Jupyter says so
+    each time it is opened."""
+    for minor, has in ((0, False), (2, False), (4, False), (5, True)):
+        nb = {"nbformat": 4, "nbformat_minor": minor, "metadata": {},
+              "cells": []}
+        nb, _, cid = insert_note_cell(nb, "", "x")
+        assert nb["cells"] == [{"cell_type": "markdown",
+                                **({"id": cid} if has else {}),
+                                "metadata": {}, "source": "x"}]
+        assert bool(cid) == has
+
+
+def test_a_note_goes_among_an_old_notebooks_own_cells():
+    """Format 3 keeps its cells in worksheets. With a list of its own the
+    note would be all that is read of the notebook from then on."""
+    def sheet(*names):
+        return {"metadata": {}, "cells": [
+            {"cell_type": "code", "language": "python", "metadata": {},
+             "input": f"{n} = 1", "outputs": []} for n in names]}
+
+    def names(nb):
+        return [i.caption or i.steps[0].code
+                for s in parse_notebook(nb).sections for i in s.items]
+
+    for after, where, at in (("", (2, 2), 3), ("cell:p0", (3, 1), 1),
+                             ("cell:p1", (3, 1), 2), ("cell:p2", (2, 2), 3)):
+        nb = {"nbformat": 3, "nbformat_minor": 0, "metadata": {},
+              "worksheets": [sheet("a", "b"), sheet("c")]}
+        nb, idx, cid = insert_note_cell(nb, after, "words")
+        assert "cells" not in nb and cid == "" and idx == at
+        assert tuple(len(w["cells"]) for w in nb["worksheets"]) == where
+        want = ["a = 1", "b = 1", "c = 1"]
+        want.insert(at, "words")
+        assert names(nb) == want
+    # one with no sheet in it gets one
+    nb, _, _ = insert_note_cell({"nbformat": 3, "worksheets": []}, "", "x")
+    assert "cells" not in nb and names(nb) == ["x"]
+
+
 def test_notes_are_a_deliberately_small_markdown(out):
     """There is no build step or bundler, so a markdown library would be the
     first vendored dependency in the frontend, carried on every page for the

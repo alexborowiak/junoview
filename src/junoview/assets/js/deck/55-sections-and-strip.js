@@ -767,7 +767,7 @@
         var cand=byIdx[i];
         if(cand&&!taken.has(cand)&&filmSameBut(cand,key,s)){
           kept=cand;kept._key=key;kept._fk=key;
-          if(kept._ph) kept._js=key.split('\u0001')[5];
+          if(kept._ph) kept._js=key.split('\u0001')[FILM_AT];
           filmMarks(kept,s);
         }
       }
@@ -975,6 +975,7 @@
     list.scrollTop=keepTop;list.scrollLeft=keepLeft;
     if(anchor) filmAnchorPut(list,anchor);
     filmKeepCurrent(list);
+    filmNums=numsNow('by');
     var car=altRun(cur);
     filmStamp={list:list,pres:pres,slides:pres.slides,
       ids:pres.slides.slice(),key:filmStampKey(),cur:cur,
@@ -1120,7 +1121,9 @@
                        key an undo deleted, is not a change);
        filmThumbKey -- with the base, all a thumbnail is drawn from: the
                        slide as JSON, its section's turn in the colour
-                       cycle, and what each of its figures is drawn from
+                       cycle, what it counts from the other slides
+                       (slideNums, 41: a citation's number, a figure's),
+                       and what each of its figures is drawn from
                        (filmRefGens: a notebook opened, reloaded or
                        closed, a kept copy stored, a link made or cut, a
                        version's card come, counted where it happened so a
@@ -1134,23 +1137,30 @@
      figures, the size), so a new input there must join a key here, or a
      kept row will show the old one. */
   var filmRows=new Map(),FILM_NEAR=6,filmIO=null,filmIOList=null;
-  function filmKeyBase(fv){
+  /* Everything beside its own slide that a page may be drawn from, as
+     text: the whole file but its slides and what draws nothing (LOOK_NOT,
+     and `not`, the caller's own). A key added to the file is in it from
+     the start, so nothing kept of a page shows the old one. */
+  var LOOK_NOT={slides:1,notes:1,pad:1,emb:1,media:1,
+    animRule:1};   /* what new slides get */
+  function presLook(not){
     var o={};
     Object.keys(pres).sort().forEach(function(k){
-      if(k==='slides'||k==='notes'||k==='pad'||k==='emb'||k==='media') return;
-      /* the rule new slides get draws nothing on any row */
-      if(k==='animRule') return;
+      if(LOOK_NOT[k]||(not&&not[k])) return;
       var v=pres[k];
       if(v==null||(typeof v==='object'&&!Object.keys(v).length)) return;
       /* whether a section is folded is the strip's place, not what any
          row draws (a peeking row says so in its own key): folding one
-         keeps every row it does not hide */
+         keeps every row it does not hide. Nor does how a linked
+         presentation stood when it was last read. */
       if(k==='sections'){
         var u={};
         Object.keys(v).forEach(function(id){
           var e=v[id],c={};
           if(e&&typeof e==='object') Object.keys(e).forEach(function(f){
-            if(f!=='fold') c[f]=e[f];});
+            if(f==='link'&&e.link&&typeof e.link==='object')
+              c.link=[e.link.deck,e.link.edit?1:0];
+            else if(f!=='fold') c[f]=e[f];});
           else c=e;
           u[id]=c;
         });
@@ -1158,20 +1168,50 @@
       }
       o[k]=v;
     });
+    /* a logbook on Auto is drawn in the app's theme */
+    return JSON.stringify(o)
+      +((typeof lbPageFollowsApp==='function'&&lbPageFollowsApp())
+        ?JSON.stringify(appPaper()):'');
+  }
+  /* (five parts: the slide is the sixth, FILM_AT) */
+  function filmKeyBase(fv){
+    if(typeof numsFresh==='function') numsFresh();
     /* the deck's page is the shape of every thumbnail with none of its
        own */
-    /* a logbook on Auto is drawn in the app's theme */
-    var ap=(typeof lbPageFollowsApp==='function'&&lbPageFollowsApp())
-      ?JSON.stringify(appPaper()):'';
     return [miniHNow+'/'+(pres.page||''),fv,mode,activeCut()||'',
-      JSON.stringify(o),ap]
-      .join('\u0001');
+      presLook()].join('\u0001');
   }
   /* (the slide as slideText writes it, a picture by a short name;
      typeof: tests lift the key alone) */
+  var FILM_AT=5;
+  /* An edit draws the thumbnail of the slide it is on again and no other
+     (refreshThumb, 10). A slide that counts something from that one -- a
+     citation's number, a figure's -- follows in a moment: in the strip,
+     whose build keeps every row that reads as it did, in the scrolling
+     column and in the row of thumbnails under it. */
+  var filmNums=null,numsFollowT=null;   /* what the rows were drawn from */
+  function numsFollowSoon(){
+    clearTimeout(numsFollowT);
+    numsFollowT=setTimeout(function(){
+      if(!pres||deckEl.hidden||mode==='view') return;
+      if(filmNumsOff()) renderFilm();
+      if(svActive()) svNearSoon();
+      if(svRailOn()) railPaintSoon(svRail);
+    },160);
+  }
+  function filmNumsOff(){
+    var off=false,on=pres.slides[cur];
+    if(!filmNums||!filmNums.size) return off;
+    numsFresh();
+    filmNums.forEach(function(was,s){
+      if(!off&&s!==on&&pres.slides.indexOf(s)>=0
+         &&slideNums(s,slideText(s))!==was) off=true;});
+    return off;
+  }
   function filmThumbKey(base,s,sord){
-    return base+'\u0001'+(typeof slideText==='function'?slideText(s)
-      :JSON.stringify(s))+'\u0001'+sord
+    var t=typeof slideText==='function'?slideText(s):JSON.stringify(s);
+    return base+'\u0001'+t+'\u0001'+sord
+      +'\u0001'+(typeof slideNums==='function'?slideNums(s,t):'')
       +'\u0001'+filmRefGens(s);
   }
   /* every figure a thumbnail draws -- miniDiagram's cell and flip
@@ -1197,7 +1237,7 @@
   function refViewGen(ref){
     var g=viewGens,r=String(ref),at=r.indexOf('::');
     if(at<0) return g.n;
-    var it=ITEMS[r],nr=(it&&it.ns)?String(it.ns):r;
+    var c=refCell(r),it=ITEMS[c],nr=(it&&it.ns)?String(it.ns):c;
     return Math.max(g.all,g.of[r]||0,g.of[r.slice(0,at)]||0,g.of[nr]||0);
   }
   /* each section's turn in the colour cycle ('@section') for every id at
@@ -1218,8 +1258,8 @@
   /* whether this row, filed under `fk`, draws what `key` (the slide `s` as
      it is now) would, but for the slide's animations: every part of the
      keys is the same, and the slides are the same once their objects'
-     entrances, exits and focuses are set aside (the slide is the sixth
-     part; the base is five). The row's own slide, so set aside, is worked
+     entrances, exits and focuses are set aside (the slide is part
+     FILM_AT). The row's own slide, so set aside, is worked
      out once and kept on it (_pj) for next time, so an undo straight after
      an apply reads strings it already has rather than parsing every slide
      again. */
@@ -1228,11 +1268,11 @@
     var fk=row._fk;
     if(!fk||!key) return false;
     var a=fk.split('\u0001'),b=key.split('\u0001');
-    if(a.length!==b.length||a.length<8) return false;
-    for(var k=0;k<a.length;k++) if(k!==5&&a[k]!==b[k]) return false;
+    if(a.length!==b.length||a.length<=FILM_AT) return false;
+    for(var k=0;k<a.length;k++) if(k!==FILM_AT&&a[k]!==b[k]) return false;
     var was=row._pj;
     if(was==null){
-      try{was=filmPicJson(JSON.parse(a[5]));}catch(e){return false;}
+      try{was=filmPicJson(JSON.parse(a[FILM_AT]));}catch(e){return false;}
       row._pj=was;
     }
     var now=filmPicJson(s);
@@ -1253,8 +1293,8 @@
         var row=$('#film-list .film-row[data-idx="'+left.shift()+'"]');
         if(!row||!row._fk||row._pj!=null) continue;
         var a=row._fk.split('\u0001');
-        if(a.length<8) continue;
-        try{row._pj=filmPicJson(JSON.parse(a[5]));}catch(e){}
+        if(a.length<=FILM_AT) continue;
+        try{row._pj=filmPicJson(JSON.parse(a[FILM_AT]));}catch(e){}
       }
       if(left.length) ric(step,{timeout:2000});
     }
@@ -1439,10 +1479,7 @@
         if(ff&&!ff.src&&ff.ref){ref=ff.ref;part=ff.part;}
       }
       if(!ref) return;
-      var it=ITEMS[ref];
-      if(!it&&String(ref).indexOf('::')<0)
-        for(var k=0;k<APP.order.length&&!it;k++)
-          it=ITEMS[nsKey(APP.order[k],ref)];
+      var it=nbItem(ref);
       if(!it||frameSnaps[it.ns]) return;
       if(!refIsLive(ref)&&(!embLoaded||EMBED[embKeyRaw(ref)])) return;
       var c=cardEl(ref); if(!c) return;
@@ -2027,7 +2064,8 @@
     /* a menu opened low down that would fit on screen is moved up until
        it does, rather than cut to a scrolling strip below the pointer */
     menuFitUp(m);
-    /* outside click or Escape; both tear down both listeners */
+    /* outside click, Escape, or a key that acts on the page (cmOwnKey);
+       each tears down both listeners */
     function off(e){
       if(m.contains(e.target)) return;
       shut();
@@ -2035,13 +2073,20 @@
     function esc(e){
       /* a row's press has closed it: the key is the page's */
       if(!m.isConnected){shut();return;}
-      if(e.key!=='Escape'){menuArrowKey(e,m,null);return;}
+      if(e.key!=='Escape'){
+        menuArrowKey(e,m,null);
+        if(!cmOwnKey(e,m)) back();
+        return;
+      }
       if(cmFlyKey(e,m)) return;   /* out of a flyout, into its menu */
       e.preventDefault();e.stopPropagation();
+      back();
+    }
+    /* shut, and the keyboard goes back to what opened it (a logbook's words
+       take it by themselves, 57o) */
+    function back(){
       var had=m.contains(document.activeElement);
       shut();
-      /* the keyboard goes back to what opened it (a logbook's words take
-         it by themselves, 57o) */
       if(had&&!lbCaretBack()&&from&&from.isConnected&&!from.isContentEditable
          &&from.getClientRects().length) from.focus();
     }
@@ -2349,11 +2394,21 @@
        inside a part: it goes after it */
     if(typeof partFree==='function'){
       if(cp.lk) partFree(cp);
-      if(cp.sec&&partLink(cp.sec)) delete cp.sec;
       at=partSafeAt(at);
     }
+    slideUnder(cp,at);
     pres.slides.splice(at,0,cp);
     return at;
+  }
+  /* The slide `s`, put at `at`, goes under the heading of the slide it
+     follows, not under the one it had: normSections files the slides after
+     it with it. A part takes in a slide only while its slides are edited
+     here. */
+  function slideUnder(s,at){
+    var by=pres.slides[at-1]||pres.slides[at],sec=by&&by.sec;
+    if(sec&&typeof partLink==='function'&&partLink(sec)&&!partEditable(sec))
+      sec='';
+    if(sec) s.sec=sec; else delete s.sec;
   }
   /* several slides ({s: the slide, was: what it is a copy of}) copied in
      after slide i, in their order; the versions of one stay its versions,
@@ -2379,12 +2434,17 @@
     var p=filmMeant(i);
     return p.length>1?filmWithAlts(p):p;
   }
+  /* what the slide `s` of the file on screen needs of it: `sets` are the
+     clone sets its master draws, by their ids here */
   function slideCameFrom(s){
-    var sm=s.mast&&pres.masters&&pres.masters[s.mast];
-    return {deck:pres.name,master:sm?deep(sm):null,need:marksNeed(s),
-      tok:deep((pres.tokens&&pres.tokens.c)||{}),
-      comp:(sm&&sm.cmp&&pres.components&&pres.components[sm.cmp])
-        ?deep(pres.components[sm.cmp]):null};
+    var sm=s.mast&&pres.masters&&pres.masters[s.mast],sets={};
+    if(sm) mastSets(Object.assign({},sm),function(id){
+      if(pres.components&&pres.components[id])
+        sets[id]=deep(pres.components[id]);
+      return id;});
+    return {deck:pres.name,col:cpsColOf(pres,s),master:sm?deep(sm):null,sets:sets,
+      need:marksNeed(s),along:alongOf(pres,s.annots),lay:alongLayOf(pres,s),
+      figs:liveNames(pres,[s]),tok:deep((pres.tokens&&pres.tokens.c)||{})};
   }
   /* what was done to the slides on the clipboard, in words */
   function slideClipSaid(verb){
@@ -2456,40 +2516,51 @@
     normSections();markDirty();refresh();
     return true;
   }
-  /* A slide moving between decks. Its clone ties belong to its old deck
-     and are left behind (an object pasted across decks is the same). Its
-     master comes along by what it looks like: the same master here is
-     worn, else it is copied in, with the clone set it draws under a set
-     id of this deck's own. */
+  /* A slide moving between decks. Its clone ties and its custom shows
+     belong to its old deck and are left behind (an object pasted across
+     decks is the same), and so is the collection it shows, unless this one
+     is made from it too. `from` is slideCameFrom's. */
   function slideForThisDeck(s,from){
     var cp=deep(s);
+    delete cp.cuts;
     needsPut(from.need);
+    alongPut(from.along,pres,cp.annots);
+    liveLeft([cp],from.figs);
     if(from.tok&&typeof kitCarryColours==='function')
       kitCarryColours(from.tok,pres,[cp]);
-    (cp.annots||[]).forEach(function(a){
-      if(a){delete a.cmp;delete a.ci;delete a.cinst;}});
+    (cp.annots||[]).forEach(function(a){if(a) cmpUnmark(a);});
+    cpsCome(cp,from.col,pres);
     if(typeof projPicUntie==='function') projPicUntie([cp]);
-    if(!cp.mast) return cp;
-    if(!from.master){delete cp.mast;return cp;}
-    var m=deep(from.master),st=cmpStore(),mm=mastStore(),hit='';
+    if(cp.mast&&from.master) cp.mast=slideMastHere(from);
+    else delete cp.mast;
+    alongLay(from.lay,pres,cp,function(id){
+      return id===s.mast?cp.mast:'';});
+    return cp;
+  }
+  /* A slide's master comes along by what it looks like: the same master
+     here is worn, else it is copied in, with the clone sets it draws under
+     set ids of this deck's own. */
+  function slideMastHere(from){
+    var m=deep(from.master),st=cmpStore(),mm=mastStore(),hit='',
+      sets=from.sets||{};
     delete m.lk;
-    var want=JSON.stringify(partMastBody(Object.assign({},m,{cmp:''}))),
-      wantDef=from.comp?JSON.stringify(from.comp):'';
+    /* a master with what its sets draw in place of their ids */
+    function drawn(x,of){
+      var o=partMastBody(x);
+      ['cmp','cmp2'].forEach(function(k){o[k]=(x[k]&&of[x[k]])||'';});
+      return JSON.stringify(o);
+    }
+    var want=drawn(m,sets);
     Object.keys(mm).forEach(function(k){
-      if(hit) return;
-      var o=mm[k];
-      if(JSON.stringify(partMastBody(Object.assign({},o,{cmp:''})))!==want)
-        return;
-      var od=o.cmp&&st[o.cmp]?JSON.stringify(st[o.cmp]):'';
-      if(od===wantDef) hit=k;
-    });
+      if(!hit&&drawn(mm[k],st)===want) hit=k;});
     if(!hit){
-      if(m.cmp&&from.comp){var nid=nextCmpId();st[nid]=deep(from.comp);m.cmp=nid;}
-      else delete m.cmp;
+      mastSets(m,function(id){
+        if(!sets[id]) return '';
+        var nid=nextCmpId();
+        st[nid]=deep(sets[id]);return nid;});
       hit=nextMastId();mm[hit]=m;
     }
-    cp.mast=hit;
-    return cp;
+    return hit;
   }
   /* ---- Reuse slides ----
      Your presentations are listed down the side (a file kept in a binder
@@ -2702,16 +2773,12 @@
     return o;
   }
   function rsSlideFor(s,src,keepLook){
-    var cp,keep=pres,need;
-    /* the sources and values it names, as its own file has them */
-    pres=src;
-    try{need=marksNeed(s);} finally {pres=keep;}
-    needsPut(need);
+    /* what it needs, as its own file has it */
+    var cp,from=withDeck(src,function(){return slideCameFrom(s);});
     if(keepLook){
-      var sm=s.mast&&src.masters&&src.masters[s.mast];
-      cp=slideForThisDeck(s,{deck:src.name,master:sm?deep(sm):null,
-        comp:(sm&&sm.cmp&&src.components&&src.components[sm.cmp])
-          ?deep(src.components[sm.cmp]):null});
+      /* (its colours are written out below) */
+      delete from.tok;
+      cp=slideForThisDeck(s,from);
       var look=rsLookOf(src);
       rsBake(cp,look.c);
       var mb=cp.mast&&mastStore()[cp.mast]&&mastStore()[cp.mast].bg;
@@ -2725,23 +2792,23 @@
       });
     } else {
       cp=deep(s);
+      needsPut(from.need);
+      alongPut(from.along,pres,cp.annots);
+      alongLay(from.lay,pres,cp,function(){return '';});
       if(typeof projPicUntie==='function') projPicUntie([cp]);
-      kitCarryColours((src.tokens&&src.tokens.c)||{},pres,[cp]);
-      delete cp.mast;delete cp.bg;
+      kitCarryColours(from.tok,pres,[cp]);
+      delete cp.mast;delete cp.bg;delete cp.cuts;
       (cp.annots||[]).forEach(function(a){
         if(!a) return;
-        delete a.cmp;delete a.ci;delete a.cinst;
+        cmpUnmark(a);
         var d=a.style&&styleDef(a.style);
         if(!d) return;
         if(d.font) a.font=d.font; else delete a.font;
         if(d.color) a.color=d.color; else delete a.color;
       });
+      cpsCome(cp,from.col,pres);
     }
-    /* into the heading the slide on screen is under, never the source's */
-    delete cp.sec;
-    var here0=pres.slides[cur];
-    if(here0&&here0.sec&&!(typeof partLink==='function'&&partLink(here0.sec)))
-      cp.sec=here0.sec;
+    liveLeft([cp],from.figs);
     return cp;
   }
   function rsInsert(){
@@ -2791,40 +2858,61 @@
   }
   /* ---- An empty copy of a slide ----
      The same boxes in the same places and looks, with nothing in them: a
-     text box keeps its style and says it as a prompt (faint, never shown
-     or exported, as a layout's are), a figure's frame lets go of its
-     figure, a picture becomes an empty frame where it was, a table keeps
-     its rows and columns with no words in them, a code box no code.
-     Shapes, lines and arrows are the slide's design and stay. Every box
-     stays where it was in the list, so an empty clone can link each to its
-     original. */
+     text box and a shape wait for their words (a prompt, never shown or
+     exported, as a layout's are), a table keeps its rows and columns with
+     no words in them, a code box no code, an HTML box no HTML. What shows
+     something made or kept elsewhere (a notebook's figure, a picture, a
+     clip, a chart, a web page) is an empty frame where it was. Shapes,
+     lines, arrows and drawings are the slide's design and stay, as its
+     number does. What was said about it goes: its notes, its comments, its
+     narration, and the collection it was made from. Every box stays where
+     it was in the list, so an empty clone can link each to its original. */
+  /* what each kind has from what was in it; `all`, what ties any object to
+     another one's contents, to its set of clones or to a collection */
+  var EMPTY_GONE={all:'tie fb fbf fbm cmp ci cinst cit cr cs ct cg',
+    text:'html paras runs pg at note bib bibCont bibN bibTitle link',
+    cell:'ref part lockver emb crop win pfx flipH flipV alt dec autoNote '
+      +'nbpath nbfile nbtitle link',
+    table:'fills inks bolds fps link',
+    code:'out walk sliders folds foldOut link',
+    html:'js net link'};
+  /* what an empty frame has from the object it stands in for */
+  var EMPTY_FRAME='x y w h anch rot grp fold slot cap zk hide priv hoh anim '
+    +'out outfx focus motion mo paths oid lid lnk';
   function slideEmptied(s){
+    function drop(o,keys){
+      keys.split(' ').forEach(function(p){delete o[p];});}
     (s.annots||[]).forEach(function(a,n){
-      if(!a) return;
+      if(!a||a.role==='num') return;
+      drop(a,EMPTY_GONE.all+' '+(EMPTY_GONE[a.k]||''));
+      /* its steps, when there are words in them */
+      if((a.states||[]).some(function(st){
+        return st&&(st.text!=null||st.html!=null||st.pg!=null);}))
+        drop(a,'states gen');
       if(a.k==='text'){
         var sd=a.style?styleDef(a.style):null;
-        a.text=(sd&&sd.label)||'Text';a.ph=1;
-        delete a.html;delete a.paras;delete a.runs;delete a.note;
-      } else if(a.k==='cell'){
-        delete a.ref;delete a.part;delete a.lockver;delete a.emb;
-      } else if(a.k==='image'||a.k==='flip'||a.k==='media'){
-        var f={k:'cell',x:a.x,y:a.y,w:a.w,h:a.h};
-        ['anch','rot','grp','anim','out','outfx','focus','motion','mo','paths',
-          'oid','lnk','lid','hide'].forEach(function(p){
-          if(a[p]!=null) f[p]=a[p];});
-        s.annots[n]=f;
+        a.text=(a.maths||a.md)?'':(sd&&sd.label)||'Text';a.ph=1;
       } else if(a.k==='table'&&Array.isArray(a.rows)){
         a.rows=a.rows.map(function(r){
           return Array.isArray(r)?r.map(function(){return '';}):r;});
-        delete a.fills;
-      } else if(a.k==='code'){a.text='';delete a.out;}
+        (a.groups||[]).forEach(function(g){if(g) g.text='';});
+      } else if(a.k==='code'){a.text='';cbShutPut(a,false);}
+      else if(a.k==='html') a.html='';
+      else if(/^(image|flip|video|web|chart)$/.test(a.k)){
+        var f={k:'cell'},want=a.k==='chart'?'chart':slotWantAt(s,a);
+        EMPTY_FRAME.split(' ').forEach(function(p){
+          if(a[p]!=null) f[p]=a[p];});
+        if(want) f.want=want;
+        s.annots[n]=f;
+      }
     });
-    delete s.notes;
+    drop(s,'notes comments narr hidden ci cs cp bibAuto');
+    if(s.layout==='title') s.title=s.sub='';
     return s;
   }
   /* Duplicate, empty: this slide's layout as a new slide after it */
   function dupSlideEmpty(i){
-    var s=pres.slides[i]; if(!s) return;
+    var s=pres.slides[i]; if(!s||slideNone('duplicate')) return;
     var at=slideCopyAt(s,i);if(at<0) return;
     slideEmptied(pres.slides[at]);
     cur=at;activePane=-1;selAnnot=null;selSet=[];
@@ -2836,7 +2924,7 @@
     'textAlign','textSpace','boxFill','bgOpacity','border','opacity',
     'shadow','turn','w','h','x','y'];
   function cloneSlideEmpty(i){
-    var s=pres.slides[i]; if(!s) return;
+    var s=pres.slides[i]; if(!s||slideNone('duplicate')) return;
     var at=slideCopyAt(s,i);if(at<0) return;
     slideEmptied(pres.slides[at]);
     var n=lnkLinkSlideCopies(i,at,LNK_EMPTY_KEYS);
@@ -2848,7 +2936,7 @@
      join only the object pairs that exist now. New objects on either slide
      are deliberately outside this relationship. */
   function cloneSlide(i){
-    var s=pres.slides[i]; if(!s) return;
+    var s=pres.slides[i]; if(!s||slideNone('duplicate')) return;
     var at=slideCopyAt(s,i);if(at<0) return;
     var n=lnkLinkSlideCopies(i,at);
     cur=at;activePane=-1;selAnnot=null;selSet=[];
@@ -2982,6 +3070,10 @@
        and the slide's own render empties the stage first. */
     flushTextEdits();
     if(m!=='edit'&&typeof chartDlgLeave==='function') chartDlgLeave();
+    if(m!=='edit'&&typeof jnShut==='function') jnShut();
+    /* F5 starts the show with a menu or a sheet open over the slide */
+    if(m==='view'&&mode!=='view'&&typeof overShutAll==='function')
+      overShutAll(true);
     routeFlush();   /* a talk's address, if its last click is still due */
     if(m==='edit'||m==='create') initEditorTools();
     var startingTalk=(m==='view'&&mode!=='view');
@@ -3520,6 +3612,7 @@
       notePresentationOpen((typeof binderOn==='function'&&binderOn())
         ||pres.name);
     if(!resume){
+      autoArriving();
       histArrive();
       /* one snapshot on arrival, so "how it was when I sat down" is always
          reachable (the same rule the notebook's own snapshots follow), and
@@ -3627,6 +3720,7 @@
     /* a folder's page goes with the editor (its keys with it) */
     if(typeof folderPageClose==='function') folderPageClose();
     if(typeof chartDlgLeave==='function') chartDlgLeave();
+    if(typeof overShut==='function') overShut(true);
     /* A tab button lets go first. The deck's tab or its X still holds the
        keyboard after the click that closes it, and the rebuild below takes
        it off the page. A focused node removed after the deck has gone makes
@@ -3759,6 +3853,9 @@
   /* opening one is the rail's own action, so a deck, a poster and a
      custom view each land where they belong */
   window.SemApp.deckChoose=function(nm){choosePresentation(nm);};
+  /* Back brings another page: what is open over this one is shut */
+  window.SemApp.deckOverShut=overShutAll;
+  window.SemApp.deckSheetsShut=function(){overShut();};
   /* what is stored under a name, as this browser keeps it (the tests
      read a binder's record back) */
   window.SemApp.deckRecord=function(nm){
@@ -5087,10 +5184,10 @@
   /* The first open box of the three modal kinds, in page order: what
      `$('.aa-dlg:not([hidden]),.eq-dlg:not([hidden]),.ts-dlg:not([hidden])')`
      would answer, without walking every element of every open notebook on
-     each Escape. The boxes are the page's own markup; the list is taken
-     once and again only if one of them has left the page, and the open
-     ones are put in page order as they are now (the question box moves
-     between the editor and the body). */
+     each Escape. The list is taken once, and again only if one of them has
+     left the page or another was made (dlgStill), and the open ones are put
+     in page order as they are now (the question box moves between the
+     editor and the body). */
   var escDlgs=null;
   function escDlgUp(){
     if(!escDlgs||escDlgs.some(function(d){return !d.isConnected;}))
@@ -5120,42 +5217,39 @@
     if((tag==='input'||tag==='select')&&e.target.matches
        &&e.target.matches('.fx-range,.fmt-range,.grad-stop,select,'
          +'[type=checkbox],[type=radio],[type=color],[type=range]')
-       &&(e.ctrlKey||e.metaKey)&&!e.altKey&&mode!=='view'&&/^[zy]$/i.test(e.key)){
+       &&(e.ctrlKey||e.metaKey)&&!e.altKey&&mode!=='view'&&/^[zy]$/i.test(e.key)
+       &&!sheetHolds(e)){
       e.preventDefault();fxSettle();
       if(e.key==='y'||e.key==='Y'||e.shiftKey) redo(); else undo();
       return;
     }
     /* The style system is over the slide. With the focus on one of its
        buttons, Delete would remove the object left selected underneath and
-       the arrows would move it. Only undo, redo, save and print reach past
-       it; a tick or a colour well there holds no words to undo, either. */
+       the arrows would move it. Only undo, redo and the file's own keys
+       reach past it; a tick or a colour well there holds no words to undo,
+       either. */
     var dgUp=!!document.getElementById('deck-design');
-    if(dgUp&&!((e.ctrlKey||e.metaKey)&&/^[zysp]$/i.test(e.key))
-       &&e.key!=='Escape') return;
+    if(dgUp&&!((e.ctrlKey||e.metaKey)&&/^[zy]$/i.test(e.key))
+       &&!fileKey(e)&&e.key!=='Escape') return;
     if(dgUp&&/^(checkbox|color)$/.test(e.target.type||'')) tag='';
-    /* F1 opens Help, as in Office, wherever the caret is. Left to the
-       browser it opens the browser's own help. */
-    if(e.key==='F1'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey
-       &&mode!=='view'&&window.SemApp&&window.SemApp.showHelp){
-      e.preventDefault();window.SemApp.showHelp();return;
-    }
     /* F6 and Shift+F6: the ribbon, the thumbnails, the slide (deckF6) */
     if(e.key==='F6'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&mode==='edit'
-       &&deckF6(e.shiftKey)){e.preventDefault();return;}
-    /* F5 and Ctrl+S in a box of the ribbon or the notes: what is typed is
-       taken (leaving a box commits it), and the show starts or the file is
-       saved. The browser would reload the page, or save it as a web page. */
-    if((tag==='input'||tag==='select'||tag==='textarea')&&mode==='edit'
-       &&!escDlgUp()&&((e.key==='F5'&&!isLogbook())
-         ||((e.ctrlKey||e.metaKey)&&!e.altKey&&/^s$/i.test(e.key)))){
+       &&!sheetHolds(e)&&deckF6(e.shiftKey)){e.preventDefault();return;}
+    /* The file's own keys in a box of the ribbon, a pane, a sheet or the
+       notes: what is typed is taken (leaving a box commits it; a tick or a
+       list was taken as it was changed), and the show starts, or the file
+       is saved or printed. Over a dialog they do nothing. */
+    var box=(tag==='input'||tag==='select'||tag==='textarea');
+    if(box&&fileKey(e)&&mode!=='view'&&!escDlgUp()){
       if(e.key==='F5') e.target.blur();
-      else e.target.dispatchEvent(new Event('change',{bubbles:true}));
+      else if(tag!=='select'&&dlgField(e.target))
+        e.target.dispatchEvent(new Event('change',{bubbles:true}));
       tag='';
     }
-    /* Find and Replace likewise, from a box */
-    if((tag==='input'||tag==='select'||tag==='textarea')&&mode==='edit'
-       &&!escDlgUp()&&(e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
-       &&/^[fh]$/i.test(e.key)&&window.SemDeckFind){
+    /* Find and Replace likewise, from a box (one in a sheet over the page
+       is left the browser's find, which sees the sheet's words) */
+    if(box&&findKey(e)&&mode==='edit'&&!escDlgUp()&&window.SemDeckFind
+       &&!sheetHolds(e)){
       e.preventDefault();window.SemDeckFind();return;
     }
     if(tag==='input'||tag==='select'||tag==='textarea') return;
@@ -5171,36 +5265,32 @@
        &&toolPlaceMiddle(document.activeElement)){
       e.preventDefault();return;
     }
-    /* Before the early return: Ctrl+S while a caret is in a text box was
-       not handled here at all, so it was not preventDefault'ed either and
-       the browser's own "Save page as..." dialog opened over the editor,
-       saving nothing. Flush first, then let the save branch below run. */
+    /* The file's own keys with the caret in some words (their box lets them
+       through, 20): the words are kept, and the save, the print or the
+       show below goes on. Every other key is the words'. */
     if(e.target.isContentEditable){
-      if((e.ctrlKey||e.metaKey)&&(e.key==='s'||e.key==='S')) flushTextEdits();
-      /* F5 with the caret in some words (their box lets the key through,
-         20): the words are kept and the talk starts, as below. The early
-         return would leave the key to the browser, which refreshes the
-         page. */
-      else if(e.key==='F5'&&(mode==='edit'||mode==='create'))
-        flushTextEdits();
+      if(fileKey(e)) flushTextEdits();
       /* Ctrl+F with the caret in some words. The early return below would
          leave it to the browser, whose own find sees one slide; in a
          logbook, where the caret is in the words nearly all the time,
          Ctrl+F would never open Find and Replace. Ctrl+H is Word's key
          for Replace: left to the browser it opens its history. */
-      else if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
-              &&/^[fh]$/i.test(e.key)&&mode!=='view'){
+      else if(findKey(e)&&mode!=='view'&&!sheetHolds(e)){
         e.preventDefault();
         if(window.SemDeckFind) window.SemDeckFind();
         return;
       }
       else {if(pptTextKey(e)) e.preventDefault();return;}
     }
+    /* a note open over the file has its keys (59b) */
+    if(jnFrontKey(e)) return;
     /* "?" with no words being typed is Help, as it is in the reader */
     if(e.key==='?'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&mode==='edit'
        &&window.SemApp&&window.SemApp.showHelp){
       e.preventDefault();window.SemApp.showHelp();return;
     }
+    /* from here on a key acts on the page */
+    if(sheetHolds(e)) return;
     /* Enter keeps the crop, as Escape does (on a button it is the
        button's own) */
     if(e.key==='Enter'&&mode==='edit'&&cropMode
@@ -5313,9 +5403,13 @@
          root (every slide at the page's true size, crop marks, the
          background forced through print-color-adjust) and File > Print
          already calls it. Guarded on the deck being open, so Ctrl+P over
-         the notebook still prints the notebook. */
+         the notebook still prints the notebook. A notes page prints its
+         notes, as its own File > Print does. A page of a project's own has
+         no sheets, and the file under it is not what is on screen. */
       e.preventDefault();
-      if(typeof printDeck==='function') printDeck();
+      if(projUp()) toast('Open a file to print it');
+      else if(jnUp()) jnPrint();
+      else printDeck();
     }
     else if((e.ctrlKey||e.metaKey)&&e.key==='F1'&&mode==='edit'){
       /* PowerPoint's own shortcut for the same thing */
@@ -5766,7 +5860,8 @@
     /* a Plot-trace tab's cards are clones — resolve to the real notebook */
     var ref=nsKey(shellEl.dataset.src||shellEl.dataset.nb,
       card.dataset.anchor);
-    if(slideCells(s).some(function(c){return c.a.ref===ref;})){
+    if(slideCells(s).some(function(c){
+      return c.a.ref&&refCell(c.a.ref)===ref;})){
       e.preventDefault();e.stopPropagation();
       toast('That output is already on this slide');
       card.classList.add('target-flash');
@@ -5804,7 +5899,7 @@
       }
     }
     e.preventDefault();e.stopPropagation();
-    target.ref=ref;
+    target.ref=refHere(ref);
     /* keep the pixels now, while the notebook is definitely open: this
        click is the only moment we can be sure of that */
     if(typeof embedIfAbsent==='function') embedIfAbsent(target);
@@ -6135,8 +6230,8 @@
        action; see renamePresentation. */
   });
   if(presName) presName.addEventListener('keydown',function(e){
-    if(e.key==='Enter'||e.key==='Escape') this.blur();
-    e.stopPropagation();
+    if(e.key==='Enter'||e.key==='Escape'||fileKey(e)) this.blur();
+    keysHeld(e);
   });
   if(presName) presName.addEventListener('blur',function(){
     this.hidden=true;

@@ -20,7 +20,7 @@ import urllib.parse
 from ..branding import icon_svg as _ic
 from ..notebook.deck_pack import escape_surrogates, script_safe
 from ..notebook.model import Document, Item, Section
-from ..notebook.outputs import as_text, render_outputs
+from ..notebook.outputs import as_dict, as_dicts, as_text, render_outputs
 from ..notebook.repo_trace import card_imports
 from .graph import build_graph_svg
 from .highlight import highlight_python
@@ -653,11 +653,12 @@ def render_raw(nb: dict, outputs_by_idx: dict[int, list] | None = None,
     point is showing them.
     """
     parts: list[str] = []
-    for idx, cell in enumerate(nb.get("cells", [])):
+    for idx, cell in enumerate(as_dicts(nb.get("cells"))):
         ctype = cell.get("cell_type")
-        source = as_text(cell.get("source", ""))
+        source = as_text(cell.get("source"))
         if ctype == "markdown":
-            parts.append(render_raw_md(source, cell.get("attachments")))
+            parts.append(render_raw_md(source,
+                                       as_dict(cell.get("attachments"))))
         elif ctype == "raw" and source.strip():
             parts.append('<div class="rawcell"><span class="rawtag">raw</span>'
                          f'<pre class="code">{html.escape(source)}</pre></div>')
@@ -671,7 +672,7 @@ def render_raw(nb: dict, outputs_by_idx: dict[int, list] | None = None,
             if outputs_by_idx is not None and idx in outputs_by_idx:
                 rendered = outputs_by_idx[idx]
             else:
-                rendered = render_outputs(cell.get("outputs", []))
+                rendered = render_outputs(as_dicts(cell.get("outputs")))
             outs = "".join(
                 f'<div class="rawph" data-jvout="{o.key}"></div>'
                 if card_keys and o.key and o.key in card_keys

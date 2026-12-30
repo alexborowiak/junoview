@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 import junoview.assets as assets
-from helpers_js import js_engine, lift_fn, lift_var
+from helpers_js import history_js, js_engine, lift_fn, lift_var
 
 COMMON = """
 function deep(o){return JSON.parse(JSON.stringify(o));}
@@ -88,6 +88,7 @@ function projRefsSwap(){}
 function projBlobGet(){return Promise.resolve(null);}
 function loadDraft(n){return DR[n]?JSON.parse(DR[n]):null;}
 function savedByName(){return null;}
+function filesReady(){return Promise.resolve();}
 function draftSet(n,j){DR[n]=j;}
 function histKeepCopy(n,d,br){kept.push([n,words(d),br]);
   return Promise.resolve('v'+kept.length);}
@@ -370,10 +371,10 @@ def test_what_somebody_else_put_in_the_folder_joins_the_project():
 
 
 def test_a_second_project_of_one_name_opens_beside_the_first():
-    got = _run(("folderRecNames", "folderRecAs"), (), """
+    got = _run(("folderRecNames", "folderNamesAs", "folderRecAs"), (), """
       var here={'Thesis 2 - Plan':1};
       function binderMemberHere(n){return !!here[n];}
-      function binderFreeName(n){return n+' (2)';}
+      function draftUnread(){return false;}
     """, """
       var x={rec:{name:'Thesis',at:'Thesis - Plan',members:[
           {deck:'Thesis - Plan',own:1},{deck:'Thesis - Notes',own:1},
@@ -388,12 +389,12 @@ def test_a_second_project_of_one_name_opens_beside_the_first():
     """)["x"]
     assert got["rec"]["name"] == "Thesis 2"
     assert [m["deck"] for m in got["rec"]["members"]] == [
-        "Thesis 2 - Plan (2)", "Thesis 2 - Notes", "Shared talk"]
-    assert got["rec"]["at"] == "Thesis 2 - Plan (2)"
+        "Thesis 2 - Plan 2", "Thesis 2 - Notes", "Shared talk"]
+    assert got["rec"]["at"] == "Thesis 2 - Plan 2"
     assert [q["deck"] for q in got["rec"]["shows"][0]["runs"]] == [
-        "Thesis 2 - Plan (2)", "Shared talk"]
-    assert got["decks"] == {"Thesis 2 - Plan (2)": 1, "Thesis 2 - Notes": 2}
-    assert got["bind"] == {"Thesis 2 - Plan (2)": 3}
+        "Thesis 2 - Plan 2", "Shared talk"]
+    assert got["decks"] == {"Thesis 2 - Plan 2": 1, "Thesis 2 - Notes": 2}
+    assert got["bind"] == {"Thesis 2 - Plan 2": 3}
     assert got["hist"] == {"Thesis 2 - Notes": 4}
     assert got["subs"][0]["rec"]["name"] == "Thesis 2 - Notes"
 
@@ -468,10 +469,7 @@ def test_a_file_named_like_an_internal_key_is_kept_like_any_other():
 def test_a_change_beside_the_words_is_a_difference():
     """Two versions with other speaker notes are not "no difference": going
     back to the older one takes the notes with it."""
-    got = _run(
-        ("chSig", "chOther", "chSameOrder", "chRest", "annotChanges",
-         "chPair", "chPaper", "deckChanges", "chSentence", "chSummary"),
-        ("CH_SLIDE", "CH_FILE", "CH_FIELDS"), """
+    got = _run((), (), history_js() + """
       function presKind(){return '';}
       function pageById(v){return {label:v,mm:[1,1]};}
       function secName(k){return k;}
@@ -504,7 +502,7 @@ def test_a_change_beside_the_words_is_a_difference():
     assert got["page"][0] == "page colour changed"
     assert got["hidden"][0] == "slide hidden"
     assert got["order"][0] == "layer order changed"
-    assert got["border"][0] == "shape changed"
+    assert got["border"][0] == "shape border changed"
     assert got["theme"][0] == "theme changed"
     assert got["moved"][0] == "shape moved"
     for k, v in got.items():

@@ -80,7 +80,7 @@
     return histIndex().then(function(ix){
       var from=mgBaseId(ix,histHead,id,MF_ALL),
         e=ix.filter(function(x){return x.id===id;})[0]||{};
-      return Promise.all([mgDeckRead(id),from?mgDeckRead(from):null,e]);
+      return Promise.all([mgDeckRead(id,true),from?mgDeckRead(from):null,e]);
     }).then(function(r){
       var theirs=r[0],base=r[1],name=mgBranchName(r[2].br);
       if(!theirs||!pres||pres.name!==nm) return 0;

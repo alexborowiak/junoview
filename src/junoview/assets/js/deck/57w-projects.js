@@ -334,6 +334,17 @@
     if(!bn||!id||typeof folderFilesDirty==='undefined') return;
     (folderFilesDirty[bn]||(folderFilesDirty[bn]={}))[id]=1;
   }
+  /* Project `bn`'s record goes from `was` to `now` all at once (its file
+     opened in its place, an undo). A file is written again in the folder
+     when its words are others, or when another file had its place there;
+     one with nothing at its place is written anyway. */
+  function projDirtyBy(bn,was,now){
+    var at={};
+    ((was&&was.files)||[]).forEach(function(f){at[f.path]=f;});
+    ((now&&now.files)||[]).forEach(function(f){
+      var w=at[f.path];
+      if(w&&(w.id!==f.id||(w.text||'')!==(f.text||''))) projDirty(bn,f.id);});
+  }
 
   /* ---- A picture's bytes, kept in this browser's store by its id -------- */
   var projBlobs={};
@@ -1378,6 +1389,8 @@
       binderOpen(bn,name);
       projEmptyOpen(bn);
     }
+    projMade(bn,NEW_SAYS[kind]+' “'+binderShort(bn,{deck:name})+'”',
+      ['d:'+name]);
     projShowRow(bn,'d:'+name);
   }
   /* the file just made: a logbook opened the first time takes the caret,
@@ -1412,6 +1425,7 @@
       r.files.push({id:id,path:path,type:PROJ_TYPES[projExt(path)]||'text/plain',
         size:text.length,text:text});});
     projDirty(bn,id);
+    projMade(bn,'New file “'+projBase(path)+'”',['f:'+id]);
     pjtSel='f:'+id;
     projTabShow(bn,'f:'+id);
   }
@@ -1431,7 +1445,9 @@
       var b=projRec(bn),path=projJoin(parent,nm);
       if((b.dirs||[]).indexOf(path)>=0){
         toast('There is a folder “'+path+'” already');return;}
-      projEdit(bn,function(r){r.dirs=projDirsNorm(r.dirs.concat([path]));});
+      projStep(bn,'New folder “'+nm+'”',function(){
+        projEdit(bn,function(r){r.dirs=projDirsNorm(r.dirs.concat([path]));});
+        return true;});
       if(parent) pjtShutSet(bn,parent,false);
       pjtSel='p:'+path;
       pjtRender();
@@ -1439,14 +1455,185 @@
       if(row) pjtSelect(row,true);
     });
   }
-  /* what is in a folder, everything under it: members, files, folders */
+  /* what is in a folder, everything under it: members, files, folders,
+     photo albums */
   function projUnder(b,path){
     var pre=path+'/';
     function inIt(p){return p===path||p.indexOf(pre)===0;}
     return {
       members:b.members.filter(function(m){return inIt(m.loc||'');}),
       files:(b.files||[]).filter(function(f){return inIt(projParent(f.path));}),
-      dirs:(b.dirs||[]).filter(function(d){return d!==path&&inIt(d);})};
+      dirs:(b.dirs||[]).filter(function(d){return d!==path&&inIt(d);}),
+      albums:(b.albums||[]).filter(function(a){return inIt(a.loc||'');})};
+  }
+  /* A change of the project's record as a step of File control's Undo (57v
+     folderUndos), called `label`. `fn` makes it; nothing true from it is
+     nothing done. */
+  function projStep(bn,label,fn){
+    var was=folderSnap(bn),ok=fn();
+    if(ok&&was){var sn={};sn[bn]=was;
+      folderUndoKeep({label:label,snaps:sn});}
+    return ok;
+  }
+  /* ---- What a step made, taken away again ----
+     A new file, a copy, files added and a file linked in are steps of File
+     control's Undo as well. Undo takes away what the step made, as a row's
+     Delete does (a file linked in only leaves the project), and Redo
+     brings it back as the undo of a delete does. What was changed since,
+     or is in use, stays, and the page says so (57v folderStays). */
+  /* The rows `keys` of project `bn` made by the step called `label`.
+     `o.also`: another project it is a step of; `o.dirs`: the folders made
+     for them. */
+  function projMade(bn,label,keys,o){
+    var b=projRec(bn),u={label:label,made:1,names:[bn],was:[''],files:{},
+      cites:{},dirs:(o&&o.dirs)||[]};
+    if(!b||!keys.length) return;
+    if(o&&o.also){u.names.push(o.also);u.was.push('');}
+    keys.forEach(function(k){
+      if(k.indexOf('d:')!==0) return;
+      u.names.push(k.slice(2));u.was.push(folderSnap(k.slice(2)));});
+    (b.files||[]).forEach(function(f){
+      if(keys.indexOf('f:'+f.id)<0) return;
+      u.files[f.id]=projFileSum(b,f);
+      if(projKindOf(f)==='bib') u.cites=projCites(b);
+    });
+    folderUndoKeep(u);
+  }
+  /* ...the same, for the presentations just put in its list */
+  function projMadeDecks(bn,members){
+    var ks=members.map(function(m){return 'd:'+m.deck;});
+    projMade(bn,'Adding '+projKeysSay(bn,ks),ks);
+  }
+  /* “map.png”, or "3 files" */
+  function projKeysSay(bn,keys){
+    if(keys.length!==1) return keys.length+' files';
+    var n=keys[0].slice(2),f=keys[0].indexOf('f:')===0&&projFile(bn,n);
+    return '“'+(f?projBase(f.path):binderShort(bn,{deck:n}))+'”';
+  }
+  /* what a file of the project is, to know it again: its size, its words
+     and its notes */
+  function projFileSum(b,f){
+    return JSON.stringify([f.size,f.w,f.h,f.text,
+      (b.pnotes||{})['f:'+f.id]]);
+  }
+  /* the references the project's files cite, by key */
+  function projCites(b){
+    var out={};
+    b.members.forEach(function(m){
+      citeKeysIn(folderSnap(m.deck)).forEach(function(k){out['@'+k]=1;});});
+    return out;
+  }
+  /* The undo of a delete brought back the presentations `came`, and what
+     files the record `was` did not have: the step that deletes them over
+     again. What is in use goes with it, as it went the first time (`gone`),
+     and a file linked in is deleted. */
+  function projGoneStep(label,bn,came,was){
+    var b=projRec(bn),u={label:label,made:1,gone:1,names:[bn].concat(came),
+      was:[''].concat(came.map(function(n){return folderSnap(n);})),
+      files:{},cites:{},dirs:[]};
+    if(!b) return null;
+    (b.files||[]).forEach(function(f){
+      if(!(was.files||[]).some(function(x){return x.id===f.id;}))
+        u.files[f.id]=projFileSum(b,f);});
+    return u;
+  }
+  /* Why presentation `n` stays: another file or a custom show shows it
+     ('used', no reason to a step that is `gone`), or it is no longer as it
+     was made, `was` ('changed'; opening it changes nothing that counts,
+     sameDeck). '' when it may go. */
+  function projDeckStays(b,n,was,gone){
+    var now=folderSnap(n);
+    if(!gone&&((b.shows||[]).some(function(s){
+      return s.runs.some(function(r){return r.deck===n;});})
+      ||savedNameList().concat(draftNames()).some(function(x){
+        var f=presFacts(x);
+        return !!f&&((f.parts||[]).indexOf(n)>=0
+          ||(x!==b.name&&(f.members||[]).indexOf(n)>=0));}))) return 'used';
+    if(now===was) return '';
+    try{
+      var d=normPres(JSON.parse(now)),w=JSON.parse(was);
+      w.name=d.name;
+      return sameDeck(w,d)?'':'changed';
+    }catch(e){return 'changed';}
+  }
+  /* why each picture, references or text file of step `u` stays, by id */
+  function projFilesStay(bn,u){
+    var b=projRec(bn),out={},used={},now=null,other={};
+    projImageRows(bn,true).forEach(function(r){
+      if(r.k==='file'&&r.uses.length) used[r.f.id]=1;});
+    (b.albums||[]).forEach(function(a){
+      a.pics.forEach(function(id){used[id]=1;});});
+    function keys(f){
+      return Object.keys(bibParse(f.text||'').entries).map(function(k){
+        return '@'+k;});}
+    (b.files||[]).forEach(function(f){
+      if(!(f.id in u.files)&&projKindOf(f)==='bib')
+        keys(f).forEach(function(k){other[k]=1;});});
+    (b.files||[]).forEach(function(f){
+      if(!(f.id in u.files)) return;
+      /* cited since, with no other file here to read the reference from */
+      if(projKindOf(f)==='bib'&&keys(f).some(function(k){
+        now=now||projCites(b);
+        return now[k]&&!u.cites[k]&&!other[k];})) used[f.id]=1;
+      out[f.id]=used[f.id]&&!u.gone?'used'
+        :projFileSum(b,f)!==u.files[f.id]?'changed':'';
+    });
+    return out;
+  }
+  /* `stay`: [name, why] of each */
+  function projStaySays(stay){
+    if(!stay.length) return '';
+    var one=stay.length===1,all=stay.map(function(x){return x[1];}),
+      says=[all.indexOf('used')>=0&&'in use',
+        all.indexOf('changed')>=0&&'changed since'].filter(Boolean);
+    return projNamesSay(stay.map(function(x){return '“'+x[0]+'”';}))+' '
+      +(one?says[0]==='in use'?'is':'was':says[0]==='in use'?'are':'were')+' '
+      +says.join(' or ')+', so '+(one?'it stays':'they stay');
+  }
+  /* The undo of such a step: the step that brings it all back (Redo), or
+     null when nothing could go. */
+  function projUnmake(u){
+    flushTextEdits();
+    var bn=u.names[0],b=projRec(bn),decks=[],stay=[],ids=[],back;
+    function goes(m){return m.own||u.gone;}
+    if(!b) return null;
+    u.names.forEach(function(n,i){
+      var m=u.was[i]&&b.members.filter(function(x){return x.deck===n;})[0];
+      if(!m) return;
+      var why=goes(m)?projDeckStays(b,n,u.was[i],u.gone):'';
+      if(why) stay.push([binderShort(bn,m),why]); else decks.push(m);
+    });
+    if(Object.keys(u.files).length){
+      var whys=projFilesStay(bn,u);
+      (b.files||[]).forEach(function(f){
+        if(whys[f.id]) stay.push([projBase(f.path),whys[f.id]]);
+        else if(f.id in whys) ids.push(f.id);});
+    }
+    folderStays=projStaySays(stay);
+    if(!decks.length&&!ids.length) return null;
+    back={label:u.label,snaps:{},names:u.names.slice()};
+    if(!u.gone) back.again=u;
+    [bn].concat(decks.filter(goes).map(function(m){
+      return m.deck;})).forEach(function(n){back.snaps[n]=folderSnap(n);});
+    if(ids.length) back.bytes=projFilesHold(ids);
+    if(decks.length) projFilesGo(bn,decks.map(function(m){return m.deck;}),
+      function(){
+        decks.forEach(function(m){
+          binderRemove(bn,m.deck,true);
+          if(goes(m)) deletePresByName(m.deck,binderShort(bn,m));
+        });
+      });
+    if(ids.length) projFilesDrop(bn,ids);
+    /* the folders made for them, the empty ones, inner ones first */
+    if(u.dirs.length) projEdit(bn,function(r){
+      var n=r.dirs.length;
+      u.dirs.slice().sort().reverse().forEach(function(d){
+        var x=projUnder(r,d);
+        if(!x.members.length&&!x.files.length&&!x.dirs.length&&!x.albums.length)
+          r.dirs=r.dirs.filter(function(y){return y!==d;});});
+      return r.dirs.length<n;
+    });
+    return back;
   }
   /* a folder renamed or moved: everything under it follows */
   function projMoveDir(bn,from,to){
@@ -1459,6 +1646,13 @@
     if((b.dirs||[]).indexOf(to)>=0||(b.files||[]).some(function(f){
       return f.path.toLowerCase()===to.toLowerCase();})){
       toast('There is something called “'+to+'” there already');return false;}
+    /* Folded or open as it was, and each folder in it; picked, and on
+       screen in Large icons, under its new name. Before the edit, which
+       draws the list. */
+    Object.keys(pjtShut(bn)).forEach(function(p){
+      if(re(p)!==p){pjtShutSet(bn,p,false);pjtShutSet(bn,re(p),true);}});
+    if(pjtSel.indexOf('p:')===0) pjtSel='p:'+re(pjtSel.slice(2));
+    if(fdpIconAt.nm===bn) fdpIconAt.dir=re(fdpIconAt.dir);
     projEdit(bn,function(r){
       r.dirs=projDirsNorm(r.dirs.map(re).concat([to]).filter(function(d){
         return d!==from;}));
@@ -1469,23 +1663,15 @@
       r.members.forEach(function(m){if(m.loc) m.loc=re(m.loc);});
       (r.albums||[]).forEach(function(a){if(a.loc) a.loc=re(a.loc);});
     });
-    var sh=pjtShut(bn);
-    if(sh[from]){pjtShutSet(bn,from,false);pjtShutSet(bn,to,true);}
-    if(pjtSel==='p:'+from) pjtSel='p:'+to;
     return true;
   }
   /* a file or member to folder `dir` ('' the top); `dir` 'a:'+id is a
      photo album, which a picture goes into and stays where it is (a
      folder's path never holds a colon) */
-  /* a move is a step of File control's undo: the project's record as it
-     was (57v folderUndos) */
   function projMoveTo(bn,key,dir){
     /* (into a photo album: a step of its own, 57y2 albAdd) */
     if(String(dir||'').indexOf('a:')===0) return projMoveDo(bn,key,dir);
-    var was=folderSnap(bn),ok=projMoveDo(bn,key,dir);
-    if(ok&&was){var sn={};sn[bn]=was;
-      folderUndoKeep({label:'Move',snaps:sn});}
-    return ok;
+    return projStep(bn,'Move',function(){return projMoveDo(bn,key,dir);});
   }
   function projMoveDo(bn,key,dir){
     if(dir&&dir.indexOf('a:')===0)
@@ -1537,7 +1723,8 @@
         var nm=projPathNorm(v||'');
         if(!nm||nm===projBase(from)) return;
         if(nm.indexOf('/')>=0){toast('A name, without a slash');return;}
-        projMoveDir(bn,from,projJoin(projParent(from),nm));
+        projStep(bn,'Rename of the folder “'+projBase(from)+'”',function(){
+          return projMoveDir(bn,from,projJoin(projParent(from),nm));});
       });
       return;
     }
@@ -1561,9 +1748,11 @@
             +'disk already',7000);
           return;
         }
-        projDirty(bn,id);
-        projEdit(bn,function(r){
-          r.files.forEach(function(x){if(x.id===id) x.path=to;});});
+        projStep(bn,'Rename of “'+projBase(f.path)+'”',function(){
+          projDirty(bn,id);
+          projEdit(bn,function(r){
+            r.files.forEach(function(x){if(x.id===id) x.path=to;});});
+          return true;});
         renderPresTabs();
         if(projPageKey==='f:'+id) projPageDraw();
       });
@@ -1584,29 +1773,37 @@
       return x.data?projBlobPut(x.id,x.data).catch(function(){}):null;
     })).then(projAfterDup);
   }
-  function projDeleteFile(bn,id,quiet){
+  /* files of the project gone, all in one change of its record: their
+     tabs, their bytes, and where each was taken from */
+  function projFilesDrop(bn,ids){
+    if(!ids.length) return;
+    /* a tab goes first, while the file is still there to find it by
+       (projTabs leaves out a file that is gone); under File control the
+       page behind goes too, and File control stays */
+    var fc=!!$('#deck-folder'),tabs=projTabs(bn);
+    ids.forEach(function(id){
+      var key='f:'+id;
+      if(tabs.indexOf(key)<0) return;
+      if(fc&&projPageKey===key) projPageClose(true);
+      projTabClose(bn,key,fc);
+    });
+    projEdit(bn,function(r){
+      r.files=r.files.filter(function(x){return ids.indexOf(x.id)<0;});});
+    ids.forEach(function(id){
+      delete projBlobs[id];
+      idbDel(projBlobKey(id)).catch(function(){});
+      projSrcHandleDel(id);
+    });
+    albPicDraw();
+  }
+  function projDeleteFile(bn,id){
     var f=projFile(bn,id);
     if(!f) return;
     function go(){
-      if(!quiet) folderUndoPush('Delete of “'+projBase(f.path)+'”',[bn],[id]);
-      /* its tab goes first, while the file is still there to find it by
-         (projTabs leaves out a file that is gone); under File control
-         the page behind goes too, and File control stays */
-      var key='f:'+id;
-      if(projTabs(bn).indexOf(key)>=0){
-        var fc=!!$('#deck-folder');
-        if(fc&&projPageKey===key) projPageClose(true);
-        projTabClose(bn,key,fc);
-      }
-      projEdit(bn,function(r){
-        r.files=r.files.filter(function(x){return x.id!==id;});});
-      delete projBlobs[id];
-      idbDel(projBlobKey(id)).catch(function(){});
-      projSrcHandleDel(id);   /* and where it was taken from */
-      if(!quiet) toastUndo('Deleted “'+f.path+'”','Undo',fdpUndo);
-      albPicDraw();
+      folderUndoPush('Delete of “'+projBase(f.path)+'”',[bn],[id]);
+      projFilesDrop(bn,[id]);
+      toastUndo('Deleted “'+f.path+'”','Undo',fdpUndoThis());
     }
-    if(quiet){go();return;}
     var uses=projKindOf(f)==='image'?projUsesOf(bn,id).length:0;
     askYes({title:'Delete “'+projBase(f.path)+'”?',
       what:(uses?('It is used in '+uses+' place'+(uses===1?'':'s')
@@ -1629,7 +1826,7 @@
     function go(){
       folderUndoPush('Delete of the folder “'+projBase(path)+'”',[bn],
         u.files.map(function(f){return f.id;}));
-      u.files.forEach(function(f){projDeleteFile(bn,f.id,true);});
+      projFilesDrop(bn,u.files.map(function(f){return f.id;}));
       projEdit(bn,function(r){
         var pre=path+'/';
         r.dirs=r.dirs.filter(function(d){return d!==path&&d.indexOf(pre)!==0;});
@@ -1646,7 +1843,7 @@
       var said='Deleted the folder “'+path+'”'+(u.members.length?('. '
         +u.members.length+' file'+(u.members.length===1?'':'s')
         +' moved up a folder'):'');
-      toastUndo(said,'Undo',fdpUndo);
+      toastUndo(said,'Undo',fdpUndoThis());
     }
     if(!u.files.length&&!u.members.length&&!u.dirs.length){go();return;}
     askYes({title:'Delete the folder “'+projBase(path)+'”?',
@@ -1924,8 +2121,9 @@
   }
   /* ---- Duplicate ------------------------------------------------------- */
   /* a presentation, logbook or starboard copied into the project, under
-     the original, in the same folder: "Talk copy" */
-  function projDupDeck(bn,deck){
+     the original, in the same folder: "Talk copy". `many`: one of several,
+     whose one step the caller keeps. */
+  function projDupDeck(bn,deck,many){
     var b=projRec(bn);
     var mm=b&&b.members.filter(function(x){return x.deck===deck;})[0];
     if(!mm) return '';
@@ -1944,13 +2142,15 @@
       var o={deck:nm,own:1};if(mm.loc) o.loc=mm.loc;
       r.members.splice(at+1,0,o);
     });
+    if(!many) projMade(bn,'Duplicate of '+projKeysSay(bn,['d:'+deck]),
+      ['d:'+nm]);
     toast('Duplicated: “'+binderShort(bn,{deck:nm})+'” is beside '
       +'the original',5000);
     projAfterDup();
     return nm;
   }
   /* a picture, references or text file copied beside itself: "map 2.png" */
-  function projDupFile(bn,id){
+  function projDupFile(bn,id,many){
     var f=projFile(bn,id);
     if(!f) return Promise.resolve('');
     var nid=projNewId();
@@ -1972,6 +2172,8 @@
           r.files.push(o);
         });
         projDirty(bn,nid);
+        if(!many) projMade(bn,'Duplicate of '+projKeysSay(bn,['f:'+id]),
+          ['f:'+nid]);
         toast('Duplicated as '+path,5000);
         projAfterDup();
         return nid;
@@ -1981,7 +2183,8 @@
   /* ---- To another project ----------------------------------------------
      A presentation, logbook, starboard or notes page of the project's own,
      or a picture, references or text file, copied or moved into another
-     project, at its top. A move is one step of File control's Undo. */
+     project, at its top: one step of File control's Undo, in either
+     project. */
   function projOthers(bn){
     var seen={},out=[];
     savedNameList().concat(draftNames()).forEach(function(n){
@@ -2017,11 +2220,12 @@
   /* what Undo puts back after a move: both projects and the file as they
      were, and the copy made gone. `names`: the files the step names, kept
      up with renames; `before` reads what was done to the copy since into
-     the step. */
-  function projSendUndo(label,snaps,names,before,after){
+     the step; `redo` moves it over again. */
+  function projSendUndo(label,snaps,names,before,after,redo){
     folderUndoKeep({label:label,snaps:snaps,names:names,before:before,
-      then:function(u){after(u);projAfterDup();}});
+      then:function(u){after(u);projAfterDup();},redo:redo});
   }
+  /* (`true`, or a promise from the next one, when there is such a file) */
   function projSendDeck(bn,deck,to,move){
     var b=projRec(bn);
     var mm=b&&b.members.filter(function(x){return x.deck===deck;})[0];
@@ -2044,17 +2248,24 @@
         binderRemove(bn,deck,true);
         deletePresByName(deck,sn);
       });
-      projSendUndo('Move of “'+sn+'” to “'+to+'”',snaps,[nm,deck],
+      projSendUndo('Move of “'+sn+'” to “'+to+'”',snaps,[nm,deck,bn,to],
         function(u){
           var c=folderSnap(u.names[0]),w=u.snaps[u.names[1]];
           if(!c||!w) return;
           c=JSON.parse(c);w=JSON.parse(w);
           c.name=u.names[1];if(w.origin) c.origin=w.origin;
           u.snaps[c.name]=JSON.stringify(c);
-        },function(u){deletePresByName(u.names[0],u.names[0]);});
-      toastUndo('Moved “'+sn+'” to the project “'+to+'”'+as,'Undo',fdpUndo);
-    } else toast('Copied “'+sn+'” to the project “'+to+'”'+as,5000);
+        },function(u){deletePresByName(u.names[0],u.names[0]);},
+        function(u){
+          return projSendDeck(u.names[2],u.names[1],u.names[3],true);});
+      toastUndo('Moved “'+sn+'” to the project “'+to+'”'+as,'Undo',
+        fdpUndoThis());
+    } else {
+      projMade(to,'Copy of “'+sn+'” to “'+to+'”',['d:'+nm],{also:bn});
+      toast('Copied “'+sn+'” to the project “'+to+'”'+as,5000);
+    }
     projAfterDup();
+    return true;
   }
   function projSendFile(bn,id,to,move){
     var f=projFile(bn,id);
@@ -2064,7 +2275,7 @@
     var notes=(projRec(bn).pnotes||{})['f:'+id];
     var snaps={};
     [bn,to].forEach(function(n){var j=folderSnap(n);if(j) snaps[n]=j;});
-    (pic?projBlobGet(id):Promise.resolve(null)).then(function(d){
+    return (pic?projBlobGet(id):Promise.resolve(null)).then(function(d){
       if(pic&&!d){toast('This picture is not stored in this browser',6000);return;}
       return Promise.resolve(d?projBlobPut(nid,d):null).then(function(){
         var path='';
@@ -2077,7 +2288,7 @@
         });
         projDirty(to,nid);
         if(move){
-          projDeleteFile(bn,id,true);
+          projFilesDrop(bn,[id]);
           projSendUndo('Move of “'+projBase(f.path)+'” to “'+to+'”',snaps,
             [bn,to],function(u){
               var g=projFile(u.names[1],nid),r=u.snaps[u.names[0]];
@@ -2090,8 +2301,10 @@
               if(d) projBlobPut(id,d);
               delete projBlobs[nid];
               idbDel(projBlobKey(nid)).catch(function(){});
-            });
-        }
+            },function(u){
+              return projSendFile(u.names[0],id,u.names[1],true);});
+        } else projMade(to,'Copy of “'+projBase(f.path)+'” to “'+to+'”',
+          ['f:'+nid],{also:bn});
         toast((move?'Moved ':'Copied ')+projBase(f.path)+' to the project “'
           +to+'”'+(projBase(path)===projBase(f.path)?''
             :' as '+projBase(path)),5000);
@@ -2447,20 +2660,21 @@
     /* the address is the project's now, not the file under the page */
     if(typeof routeSync==='function') routeSync();
   }
-  /* A project with no file of its own to load (a new, empty one) is made
-     the project in hand on File control, over whatever the editor holds. */
-  function projEmptyHand(bn){
-    if(!bn||!projRec(bn)) return;
-    var before=deckEl.hidden?rawOpenNames().slice():null,
-      tabs=before?projTabsAll():null;
-    if(deckEl.hidden&&typeof openDeck==='function') openDeck('edit');
+  /* The editor, opened under a project's page with whatever it holds. A
+     collection or a saved view is put down first: it has no slides, and
+     the editor would give it one. */
+  function projEditorUnder(bn){
+    if(!deckEl.hidden) return;
+    var before=rawOpenNames().slice(),tabs=projTabsAll();
+    if(isColPres(pres)||isViewPres(pres)){deckLeaving();deckNone();}
+    openDeck('edit');
     /* (nor is a file of another project a tab of that project) */
-    if(tabs) lsSet(PROJ_TABS_KEY,JSON.stringify(tabs),true);
+    lsSet(PROJ_TABS_KEY,JSON.stringify(tabs),true);
     /* What the editor loaded under the page is not opened by this: no
        tab for the last file used (another project's, say), and the empty
        presentation a first visit starts with (in no store yet) is not
        kept. */
-    if(before) rawOpenNames().forEach(function(n){
+    rawOpenNames().forEach(function(n){
       if(n===bn||before.indexOf(n)>=0) return;
       closeOpenPresentation(n);
       if(pres&&pres.name===n&&!savedByName(n)
@@ -2473,6 +2687,12 @@
         deckMetaDrop(n);
       }
     });
+  }
+  /* A project with no file of its own to load (a new, empty one) is made
+     the project in hand on File control, over whatever the editor holds. */
+  function projEmptyHand(bn){
+    if(!bn||!projRec(bn)) return;
+    projEditorUnder(bn);
     noteSessionOpen(bn);
     /* the file under the page, so that opening another one ends it */
     binderCtx={name:bn,under:pres&&pres.name};
@@ -2488,6 +2708,7 @@
   function projPageOpen(bn,key){
     if(!bn) return;
     if(key==='empty'){projEmptyOpen(bn);return;}
+    if(typeof jnShut==='function') jnShut();
     if(typeof folderPageClose==='function'&&$('#deck-folder')) folderPageClose();
     if(typeof overviewClose==='function') overviewClose();
     var ov=$('#deck-pfile');
@@ -2496,7 +2717,7 @@
       ov.className='deck-parts deck-pfile';ov.id='deck-pfile';
       ov.setAttribute('role','region');
       ov.hidden=true;
-      ov.addEventListener('keydown',function(e){e.stopPropagation();});
+      ov.addEventListener('keydown',function(e){keysHeld(e,true);});
       deckEl.appendChild(ov);
       document.addEventListener('keydown',projPageKeyCap,true);
       window.addEventListener('resize',projPageFit);
@@ -2537,15 +2758,18 @@
   }
   /* a key from outside the page never reaches the slide under it (Delete
      took the picture you could not see); typing in the tree, the tabs
-     and any field still works, and Ctrl+S still saves */
+     and any field still works, and so do the file's own keys */
   function projPageKeyCap(e){
     var ov=$('#deck-pfile');
     if(!ov||ov.hidden){document.removeEventListener('keydown',projPageKeyCap,true);return;}
+    /* File control, up over the page, has the keys: Undo taken here and
+       there would be two steps (57v folderPageKey) */
+    if($('#deck-folder')) return;
     var t=e.target,k=String(e.key).toLowerCase();
     /* Undo is the project's own here (10 histOnFiles) */
     if((e.ctrlKey||e.metaKey)&&!e.altKey&&(k==='z'||k==='y')
        &&!(t&&t.closest&&t.closest('input,textarea,select,[role="dialog"],'
-         +'[contenteditable="true"]'))){
+         +'[contenteditable="true"]'))&&!sheetHolds(e)){
       e.preventDefault();e.stopPropagation();
       if(k==='y'||e.shiftKey) redo(); else undo();
       return;
@@ -2553,13 +2777,13 @@
     if(ov.contains(t)) return;
     if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"],'
       +'#filespane,#top-tabstrip,#deck-sheets,.presrail,#ask-dlg,.sh-menu,.deck-overview,'
-      +'#rbn-tabs,#deck-top-bar,#proj-showbar')) return;
+      +'[role="dialog"],#rbn-tabs,#deck-top-bar,#proj-showbar')) return;
     /* in the project's show (57v) Escape goes back to File control */
     if(e.key==='Escape'&&!e.defaultPrevented&&typeof pjShowOn==='function'
        &&pjShowOn()&&!(typeof overlayStack!=='undefined'&&overlayStack.length)){
       e.preventDefault();e.stopPropagation();pjShowBack();return;
     }
-    if((e.ctrlKey||e.metaKey)&&k==='s') return;
+    if(fileKey(e)) return;
     e.stopPropagation();
   }
   function pfEl(tag,cls,words){
@@ -3296,7 +3520,8 @@
         lastModified:file.lastModified||Date.now()});}catch(e){f2=file;}
     }
     var deck=pres&&pres.name;
-    projUploadMany(bn,'images',[{file:f2}],{paste:true}).then(function(keys){
+    projUploadMany(bn,'images',[{file:f2}],{paste:true,placed:true})
+      .then(function(keys){
       var k=(keys||[]).filter(function(x){return x.indexOf('f:')===0;})[0];
       if(!k) return;
       /* the file on screen is still the one pasted into */

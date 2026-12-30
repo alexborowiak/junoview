@@ -96,17 +96,23 @@ def test_a_pop_up_is_in_use_while_a_menu_of_its_own_is_open():
 def test_a_fit_closes_a_menu_whose_button_has_gone():
     # The buttons are {bar, shows}. `then`: shows as its menu opened. All
     # shapes opens its window from a button that is never on show, and the
-    # window stays.
+    # window stays. `fold`: its group has been folded since, and is on the
+    # row or not; `off`: the button itself has gone from the group.
     lost = """function lost(list){
       var bar={contains:function(b){return b.bar;}};
       var overlayStack=[],i=0;
       function overlayCloseOne(){} function overlaySync(){}
-      function getComputedStyle(){return {position:'fixed'};}
+      function getComputedStyle(e){
+        return {position:'fixed',display:e.off?'none':'flex'};}
       """ + lift_fn(assets.load("js/deck/45-images.js"), "overlayShow") + """
       """ + lift_fn(_src(), "ribbonLostMenus") + """
+      """ + lift_fn(_src(), "ribbonFoldedAway") + """
       list.forEach(function(x){
         var now=x.then,menu={n:i++,contains:function(){return true;}};
-        var btn=x.btn===0?null:{bar:x.bar,getClientRects:function(){
+        var door=x.fold&&{hidden:true,parentNode:{getClientRects:function(){
+          return x.fold==='row'?[{}]:[];}}};
+        var btn=x.btn===0?null:{bar:x.bar,off:x.off,parentNode:door,
+          closest:function(){return door||null;},getClientRects:function(){
           return now?[{}]:[];}};
         overlayShow(btn,menu);now=x.now;});
       return ribbonLostMenus(bar).map(function(m){return m.n;});}"""
@@ -116,8 +122,13 @@ def test_a_fit_closes_a_menu_whose_button_has_gone():
         {"bar": True, "then": False, "now": False},    # All shapes
         {"bar": False, "then": True, "now": False},    # not the ribbon's
         {"btn": 0},                                    # a menu at the pointer
+        # an effect picked, and the group with the button folded for it
+        {"bar": True, "then": True, "now": False, "fold": "row"},
+        # folded, and gone from the row or from the group
+        {"bar": True, "then": True, "now": False, "fold": "gone"},
+        {"bar": True, "then": True, "now": False, "fold": "row", "off": 1},
     ]]])
-    assert got == [[1]]
+    assert got == [[1, 6, 7]]
 
 
 def test_a_choice_inside_a_dropdown_is_not_a_door_s_readout():

@@ -116,6 +116,65 @@ def test_a_box_selected_brings_it_up_for_the_whole_box(open_deck):
     assert not _bar(pg)
 
 
+def test_every_layout_opens_over_the_bar(open_deck):
+    """The window with all the layouts opens over the bar of the selected
+    text box, and over the foot of the ribbon, as the ribbon's menus do:
+    every one can be seen and pressed."""
+    pg = open_deck(DECK)
+    _click(pg, 1)
+    pg.wait_for_timeout(300)
+    assert _bar(pg)
+    pg.evaluate("document.getElementById('rbn-tab-home').click()")
+    pg.wait_for_timeout(300)
+    pg.click("#layout-strip-more")
+    pg.wait_for_timeout(300)
+    got = pg.evaluate("""()=>{
+      const all=document.getElementById('layout-strip-all'),
+        bar=document.getElementById('mini-tb'),a=all.getBoundingClientRect(),
+        b=bar.getBoundingClientRect(),
+        own=(x,y)=>all.contains(document.elementFromPoint(x,y)),
+        mid=e=>{const r=e.getBoundingClientRect();
+          return [r.left+r.width/2,r.top+r.height/2];},
+        tiles=[...all.querySelectorAll('.dbtn.lay')].filter(t=>t.offsetWidth);
+      return {over:!bar.hidden&&b.left<a.right&&b.right>a.left
+          &&b.top<a.bottom&&b.bottom>a.top,
+        tiles:tiles.length,hid:tiles.filter(t=>!own(...mid(t))).length,
+        edge:own(a.left+a.width/2,a.top+3)};}""")
+    assert got["over"] and got["tiles"] > 8
+    assert got["hid"] == 0 and got["edge"]
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(300)
+    assert not pg.is_visible("#layout-strip-all") and _bar(pg)
+
+
+def test_it_stays_clear_of_the_story(open_deck):
+    """The story lies between the ribbon and the slide, and its buttons are
+    for the object that is picked: the bar of a box high on the slide goes
+    under the box, not over them."""
+    pg = open_deck([{"layout": "blank", "sid": "s0", "annots": [
+        {"k": "image", "x": 70, "y": 40, "w": 20, "h": 35.56, "src": SQUARE,
+         "anim": {"type": "fade", "order": 1}},
+        {"k": "text", "x": 10, "y": 20, "w": 40, "size": 3, "text": "High"}]}])
+    pg.evaluate("document.getElementById('rbn-tab-animation').click()")
+    pg.wait_for_timeout(200)
+    pg.evaluate("[...document.querySelectorAll('#edit-tools button')]"
+                ".find(b=>b.textContent.trim()==='Story').click()")
+    pg.wait_for_selector(".story-strip")
+    # (the story's cards are small copies of the slide)
+    pg.click('#deck-stage .annot-layer .an-item[data-idx="1"]')
+    pg.wait_for_timeout(400)
+    assert _bar(pg)
+    got = pg.evaluate("""()=>{
+      const r=s=>document.querySelector(s).getBoundingClientRect(),
+        s=r('.story-strip'),b=r('#mini-tb'),
+        o=r('#deck-stage .annot-layer .an-item.sel');
+      return {strip:s.bottom,bar:b.top,box:o.bottom,
+        room:o.top-b.height-10,ribbon:r('#edit-tools').bottom};}""")
+    # above the box there is room under the ribbon, and none under the story
+    assert got["ribbon"] + 4 < got["room"] < got["strip"]
+    assert got["bar"] >= got["box"] > got["strip"]
+
+
 def test_it_stands_aside_for_a_picture_but_not_a_caret(open_deck):
     pg = open_deck(DECK)
     _click(pg, 0)                                # a picture

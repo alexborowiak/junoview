@@ -17,8 +17,8 @@ or something says it happened.
   overlay owner, which closes it on an outside click and on Escape.
 * **Import success.** `lsSet` returns a boolean so that `importDeckText`
   can tell when nothing was stored. Once the draft budget is full the toast
-  must not claim "Imported N presentations" or switch to a deck that is not
-  stored.
+  must not claim the presentations were kept, or switch to a deck that is
+  not stored.
 * **Opening a deck in Firefox or Safari.** The `<input type=file>` fallback
   must not set `saveTarget='file'` on the promise that the first Save asks
   where: asking requires a save picker, which those browsers lack, so Save

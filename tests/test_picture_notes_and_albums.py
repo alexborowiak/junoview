@@ -265,7 +265,7 @@ def test_the_folder_on_disk_holds_the_notes_and_the_albums():
     assert got["pnotes"] == rec["pnotes"]
     deck = _deck()
     adopt = lift_fn(deck, "folderAdopt")
-    assert "pnotes:pnotes,albums:albums" in adopt
+    assert "pnotes:rec.pnotes,albums:rec.albums" in adopt
     one = lift_fn(deck, "binderFileText")
     assert "rec.pnotes=deep(b.pnotes)" in one
     assert "rec.albums=deep(b.albums)" in one

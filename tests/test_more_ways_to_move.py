@@ -322,7 +322,7 @@ def test_selection_and_object_after_the_second_pass(out):
             "s the") in out
     assert "    el.addEventListener('blur',geoCommit);" in out
     # a duplicate of a place-linked clone is a free object
-    assert "        delete cp.cmp;delete cp.ci;delete cp.cinst;freed++;}" in out
+    assert "if(def&&cmpHasPlace(def)){cmpUnmark(cp);freed++;}" in out
     # one answer for the whole selection: B/I/U/S and the lock
     assert "  function setFromPrimary(key){" in out
     assert "    var pin=!(a0&&lockMode(a0)==='pos');" in out
@@ -384,8 +384,10 @@ def test_saving_and_export_after_the_second_pass(out):
     assert "There is no saved copy to go back to" in out
     assert "  function fileRestore(txt,forName,force){" in out
     assert "          if(!fileRestore(txt,nm,true)){" in out
-    # the .pptx says the page's words and the numbers; the tallies count sources
-    assert "        var _pg=textPage(a,_pn<0?0:_pn);" in out
+    # the .pptx says the page's words and the numbers, and a prompt box none;
+    # the tallies count sources
+    assert ("        var _pg=a.ph?{t:'',h:''}:textPage(a,_pn<0?0:_pn);"
+            ) in out
     assert "          :figSubst(_pg.t,a,note.figs);" in out
     assert "        flipForce=ent.f;" in out
     # Markdown and rich boxes travel as runs; a link is named
@@ -807,7 +809,7 @@ def test_undo_and_history_after_the_third_pass_19_to_22(out):
     # ...and the live deck is compared in the form a version is stored in
     assert "      var then=got[0],now=histAgainst?got[1]:normPres(pres);" in out
     sig = out.split("  function slideSig(sl){")[1].split("\n  }")[0]
-    assert "return k==='oid'?undefined:v;" in sig
+    assert "return k==='oid'?undefined:mgBare(v);" in sig
     # [21] "so this is undoable" is true: the stack is kept across a
     #      whole-deck restore, and the head pointer moves with an undo
     restore = out[out.index("function histRestoreDeck(then"):
@@ -818,10 +820,10 @@ def test_undo_and_history_after_the_third_pass_19_to_22(out):
     assert "  var undoStack=[],redoStack=[],histSnap=null,histHeadMarks=[];" in out
     assert "    if(undoStack.length>50){undoStack.shift();histMarksShift();}" in out
     assert "      if(m.depth!==undoStack.length+1) return;" in out
-    assert ("      if(m.emb) histEmbPut(m.emb.was,true); "
-            "else histHeadTo(m.from);});") in out
+    assert ("      if(m.emb){put.push(m.emb.was);histEmbPut(m.emb.was);}\n"
+            "      else histHeadTo(m.from);});") in out
     assert "      if(m.depth!==undoStack.length) return;" in out
-    assert ("      if(m.emb) histEmbPut(m.emb.now,false); "
+    assert ("      if(m.emb) histEmbPut(m.emb.now); "
             "else histHeadTo(m.to);});") in out
     assert "    histSnap=histState();undoStack=[];redoStack=[];histHeadMarks=[];" in out
     # [22] the strip's Section button is one entry: a quiet creation,

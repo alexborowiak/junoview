@@ -670,3 +670,43 @@ def test_ctrl_z_takes_back_a_colour_applied_from_the_hex_box(open_deck):
     pg.wait_for_timeout(500)
     assert RED not in _runs(pg).values()
     assert "Plain words here" in pg.evaluate(TX + ".textContent")
+
+
+# ---- where the menu is --------------------------------------------------
+
+
+@pytest.mark.parametrize("box, door, menu", [
+    (1, "#fmt-fillstyle", "#fmt-fillcol-menu"),
+    (2, "#mini-txcol", "#fmt-txcol-menu"),
+    (2, "#mini-boxcol", "#fmt-fillcol-menu"),
+])
+def test_a_tab_of_the_menu_leaves_it_where_it_opened(open_deck, box, door,
+                                                     menu):
+    """A shape's Fill and the pop-up bar's More open the menu of a ribbon
+    button that is not on show. The menu's own tabs then put it under that
+    one: in the window's corner, with the tabs behind the file's."""
+    pg = open_deck([{"layout": "blank", "annots": [
+        {"k": "image", "x": 60, "y": 60, "w": 30, "h": 30, "src": SQUARE},
+        {"k": "rect", "x": 60, "y": 12, "w": 20, "h": 20, "stroke": "#c33"},
+        {"k": "text", "x": 8, "y": 12, "w": 40, "size": 3, "text": "Words"},
+    ]}])
+    _click(pg, box)
+    _style(pg)
+    pg.click(door)
+    pg.wait_for_timeout(250)
+    at = ("s=>{const r=document.querySelector(s).getBoundingClientRect();"
+          "return [r.left,r.top].map(Math.round)}")
+    left, top = pg.evaluate(at, menu)
+    tabs = pg.evaluate("s=>document.querySelectorAll(s+' .sw-target')"
+                       ".length", menu)
+    assert tabs > 1
+    for n in range(1, tabs + 1):
+        pg.click(f"{menu} .sw-target:nth-child({n})")
+        pg.wait_for_timeout(200)
+        now = pg.evaluate(at, menu)
+        # (one beside the pop-up bar goes up where it is taller)
+        assert now[0] == left and 90 < now[1] <= top + 250, (n, now)
+        assert pg.evaluate(
+            "s=>{const b=document.querySelector(s+' .sw-target.on'),"
+            "r=b.getBoundingClientRect();return document.elementFromPoint("
+            "r.left+r.width/2,r.top+r.height/2)===b}", menu)

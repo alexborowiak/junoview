@@ -424,13 +424,13 @@
        several plot columns but is one step to the user) */
     var counted={},nHidden=0;
     groups.forEach(function(g){g.steps.forEach(function(st){
-      if(hidden[st.ns]&&!counted[st.ns]){counted[st.ns]=1;nHidden++;}});});
+      if(hidden[refCell(st.ns)]&&!counted[st.ns]){counted[st.ns]=1;nHidden++;}});});
     var showHidden=spec.showHiddenRef.v;
     /* the visible groups drive both the plot strip and the columns, so
        they always line up even when a whole plot's trace is hidden */
     var visGroups=groups.map(function(g){
       return {g:g,vis:g.steps.filter(function(st){
-        return showHidden||!hidden[st.ns];})};
+        return showHidden||!hidden[refCell(st.ns)];})};
     }).filter(function(x){return x.vis.length;});
     var multi=visGroups.length>1;
     if(traceSel>=visGroups.length) traceSel=0;
@@ -527,9 +527,9 @@
           function(e){
             e.stopPropagation();
             var hid=hiddenSet({hidden:spec.list()});
-            var anyVis=nss.some(function(ns){return !hid[ns];});
-            nss.forEach(function(ns){
-              if(anyVis?!hid[ns]:hid[ns]) spec.toggle(ns);});
+            var anyVis=nss.some(function(c){return !hid[c];});
+            nss.forEach(function(c){
+              if(anyVis?!hid[c]:hid[c]) spec.toggle(c);});
             doRebuild();
           });
       }
@@ -578,14 +578,14 @@
           }
           lastSub=sub;
         }
-        secNs.push(st.ns);
+        secNs.push(refCell(st.ns));
         secBody.appendChild(
-          traceStep(st,k,g,multi,!!hidden[st.ns],spec,doRebuild));
+          traceStep(st,k,g,multi,!!hidden[refCell(st.ns)],spec,doRebuild));
       });
       wireSecEye();                            /* finish the final section */
       cols.appendChild(col);
       traceRepoTrail(col,g,function(st){
-        return traceStep(st,0,g,multi,!!hidden[st.ns],spec,doRebuild);});
+        return traceStep(st,0,g,multi,!!hidden[refCell(st.ns)],spec,doRebuild);});
     });
     v.appendChild(cols);
     applyTraceFilter(v);   /* reflect the current trail filters on rebuild */
@@ -5727,6 +5727,8 @@
     if(!(pres.slides||[])[notesEdIdx]) return;
     var ov=document.createElement('div');
     ov.className='deck-notesed';ov.id='deck-notesed';
+    ov.setAttribute('role','dialog');
+    ov.setAttribute('aria-label','Speaker notes');
     ov.innerHTML='<div class="nse-head">'
       +'<span class="nse-t"></span><span class="deck-spring"></span>'
       +'<button class="dbtn" id="nse-prevs">'+bic('prev')
@@ -5825,18 +5827,22 @@
       try{localStorage.removeItem(rehKey(old));}catch(e){}
   }
   /* the custom show a run played ('' = the whole talk), so a 5-minute cut
-     and the 45-minute talk are never averaged together */
+     and the 45-minute talk are never averaged together. A project's custom
+     show is one of its own, whichever of theirs its files have on. */
   function rehShow(){
+    if(typeof folderPicks==='function'&&folderPicks())
+      return 'project:'+folderPlay.show;
     return (typeof activeCut==='function'&&activeCut())||'';
   }
-  function rehRuns(){
+  /* (of the file `nm`, else the open one) */
+  function rehRuns(nm){
     try{
-      var v=JSON.parse(lsGet(rehKey())||'[]');
+      var v=JSON.parse(lsGet(rehKey(nm))||'[]');
       return Array.isArray(v)?v:[];
     }catch(e){return [];}
   }
-  function rehSave(runs){
-    try{lsSet(rehKey(),JSON.stringify(runs.slice(-REH_KEEP)));}
+  function rehSave(runs,nm){
+    try{lsSet(rehKey(nm),JSON.stringify(runs.slice(-REH_KEEP)));}
     catch(e){}
   }
   /* A stored file may only be looked at (`look`: the version taken as it
@@ -5879,7 +5885,11 @@
     } else if(minted.length||sidsOwed===pres&&!deckEdited()){
       sidsOwed=null;markDirty(true);}
   }
-  var rehOn=false,rehAt=0,rehSpent=null,rehSid='',rehSeen=0;
+  var rehOn=false,rehAt=0,rehSpent=null,rehSid='',rehCut='';
+  /* A project's show goes from file to file, and each file's part of it is
+     a rehearsal of that file: [{nm, cut, s: {sid: seconds}}], one for each
+     time the show was on a file. */
+  var rehLeft=[];
   function rehMark(){
     if(!rehOn||!rehAt) return;
     var dt=Math.max(0,Math.round((Date.now()-rehAt)/1000));
@@ -5893,35 +5903,58 @@
     rehMark();
     var sl=(pres.slides||[])[cur];
     rehSid=(sl&&sl.sid)||'';
-    if(rehSid&&!rehSpent[rehSid]) rehSeen++;
   }
   function rehStart(){
     if(rehOn) return;
+    rehOn=true;rehLeft=[];rehAt=Date.now();
+    rehFileOn();
+  }
+  /* the file on screen is the one timed... */
+  function rehFileOn(){
+    if(!rehOn) return;
     ensureSids();          /* lazily, so a deck that never rehearses
                               never grows the field */
-    rehOn=true;rehSpent={};rehSeen=1;rehAt=Date.now();
+    rehSpent={};rehCut=rehShow();
     var sl=(pres.slides||[])[cur];
     rehSid=(sl&&sl.sid)||'';
+  }
+  /* ...until the show leaves it, or ends */
+  function rehFileOff(){
+    if(!rehOn) return;
+    rehMark();
+    rehLeft.push({nm:pres.name,cut:rehCut,s:rehSpent});
+    rehSpent={};rehSid='';
   }
   function rehPause(){rehMark();rehAt=0;}
   function rehResume(){if(rehOn) rehAt=Date.now();}
   function rehStop(){
     if(!rehOn) return;
-    rehMark();
-    rehOn=false;
-    var spent=rehSpent||{};rehSpent=null;rehAt=0;
-    var total=0;
-    Object.keys(spent).forEach(function(k){total+=spent[k];});
-    /* a run that never left the first slide, or lasted under half a minute,
-       is a look at the slides, not a rehearsal, and is dropped unsaid */
-    if(rehSeen<2||total<REH_MIN_SEC) return;
-    var runs=rehRuns();
-    var run={at:Date.now(),total:total,s:spent},sc=rehShow();
-    if(sc) run.cut=sc;
-    runs.push(run);
-    rehSave(runs);
-    toast('Rehearsal: '+fmtMins(total/60)+', '
-      +rehSeen+' slide'+(rehSeen===1?'':'s'));
+    rehFileOff();
+    rehOn=false;rehSpent=null;rehAt=0;
+    var files=[],secs=0,seen=0;
+    rehLeft.forEach(function(p){
+      /* a file the show came back to is one run */
+      var f=files.filter(function(x){
+        return x.nm===p.nm&&x.cut===p.cut;})[0];
+      if(!f) files.push(f={nm:p.nm,cut:p.cut,s:{}});
+      Object.keys(p.s).forEach(function(k){f.s[k]=(f.s[k]||0)+p.s[k];});
+    });
+    rehLeft=[];
+    files.forEach(function(f){
+      var ids=Object.keys(f.s),total=0;
+      ids.forEach(function(k){total+=f.s[k];});
+      /* a run that never left the first slide, or lasted under half a
+         minute, is a look at the slides, not a rehearsal, and is dropped
+         unsaid */
+      if(ids.length<2||total<REH_MIN_SEC) return;
+      var runs=rehRuns(f.nm),run={at:Date.now(),total:total,s:f.s};
+      if(f.cut) run.cut=f.cut;
+      runs.push(run);
+      rehSave(runs,f.nm);
+      secs+=total;seen+=ids.length;
+    });
+    if(!seen) return;
+    toast('Rehearsal: '+fmtMins(secs/60)+', '+seen+' slides');
     /* renderNotesPane deliberately does not own tab bodies. Refresh the
        history itself so that an open Timing tab lists this run as soon
        as it lands. */

@@ -8,10 +8,30 @@
   var SHELLITEMS={};   /* stem -> [ns, ...] in document order */
   var nbPres=[];       /* presentations embedded in notebooks (namespaced) */
   function nsKey(stem,anchor){return stem+'::'+anchor;}
+  /* [its notebook or null, its cell]. A version (below) is left out: the
+     notebook has the one cell */
   function splitRef(ref){
-    var i=String(ref).indexOf('::');
-    return i<0?[null,String(ref)]:[String(ref).slice(0,i),String(ref).slice(i+2)];
+    ref=String(ref).replace(/~(v[0-9a-z]{7}(-\d+)?|live)$/,'');
+    var i=ref.indexOf('::');
+    return i<0?[null,ref]:[ref.slice(0,i),ref.slice(i+2)];
   }
+  /* ---- A version of a cell ----
+     A ref names one kept copy (EMBED, below), and files that show the same
+     copy share it. A file can also bring a copy of its own: the figure as
+     it was when that file was last updated. That copy goes under a ref of
+     its own, the cell's with a version at the end
+     ("sea_ice::cell:p3~v01k2j3f"), and the file's refs are read as that one
+     (embAbsorb; the server does it for the desktop app's project file,
+     notebook/deck_copies.py). It is a ref like any other from then on: it goes
+     with a slide wherever the slide goes, and is written in the file. What
+     asks the notebook asks for its cell (refCell).
+     What a live link last showed is a copy too, under the cell's name with
+     "~live" at the end: no ref is ever that one (embKeyNow). */
+  function refCell(ref){
+    var p=splitRef(ref);
+    return p[0]==null?p[1]:nsKey(p[0],p[1]);
+  }
+  function refVer(ref){return String(ref).slice(refCell(ref).length);}
   /* ---------- Embedded snapshots: the deck's own copy of its cards ----
      Saving writes each placed card's rendered body into the file
      (`p.emb`, figures already data: URIs), so a deck opens with its
@@ -24,6 +44,7 @@
      autosave. IndexedDB holds them between sessions. */
   var EMBED={};          /* ns -> {title,kind,html,code} */
   var embItems={};       /* ns -> the virtual item resolveRef hands out */
+  var embSums=new WeakMap();   /* copy -> embSum of it */
   var embSaveT=null;
   /* the prepared-frame caches (see the invalidation note above
      dropFrameCache). They are declared here, not beside their functions,
@@ -83,10 +104,11 @@
      (embBootDone), because normPres runs over the lean decks there and
      fetching then would defeat the purpose.
 
-     Order: a copy absorbed before they arrive (a notebook's own deck, a
-     file opened at boot) is weak and gives way to the project's, while
-     anything the user did since boot is fresher and stays. IndexedDB's
-     copies come after both. */
+     Order: a copy absorbed before they arrive (a notebook's own deck) is
+     weak and gives way to the project's (embMoved), while anything the
+     user did since boot is fresher and stays. IndexedDB's copies come
+     after both, and a weak one gives way to them too. A file waits for all
+     of them (filesReady). */
   var embLazy=!!(APP.mode==='app'&&APP.project&&APP.project.lazyEmb);
   var embLoaded=!embLazy;      /* the project's copies are in EMBED */
   var embBootDone=false;       /* set by the boot sequence */
@@ -102,7 +124,7 @@
     if(s.narr&&s.narr.vkey&&st[s.narr.vkey]&&st[s.narr.vkey].src) n++;
     return n;
   }
-  var embWeak={};              /* keys absorbed before the project's */
+  var embWeak={};              /* keys absorbed before those kept here */
   /* what the project file is known to hold, per deck: {ref: copy} and
      {vkey: 1}. Read off /api/emb, kept current by every embedded save,
      and what the idle consolidation asks before re-sending a deck
@@ -114,10 +136,15 @@
   /* the IndexedDB copies have been read back (or there were none): the
      whole-store write in embSaveSoon waits for this, so a write made
      before the read cannot replace the stored set with a smaller one */
-  var embIdbSettle=null,embIdbDone=new Promise(function(r){embIdbSettle=r;});
+  var embIdbIn=false,embIdbSettle=null;
+  var embIdbDone=new Promise(function(r){embIdbSettle=r;});
+  embIdbDone.then(function(){embIdbIn=true;});
+  /* the live links whose copy is the notebook's card as it is now
+     (embedAssets), until the notebook is read again */
+  var embLooked={};
   function embApply(j){
     if(embLoaded) return;
-    var snaps=(j&&j.snaps)||[],clips=(j&&j.clips)||[];
+    var snaps=(j&&j.snaps)||[],clips=(j&&j.clips)||[],moved=[];
     ((j&&j.decks)||[]).forEach(function(d){
       if(!d||!d.name) return;
       var p={name:d.name,emb:{},media:{}},held={},heldC={};
@@ -130,19 +157,43 @@
         if(c&&typeof c.src==='string'&&c.src){p.media[k]=c;heldC[k]=1;}
       });
       embHeld[d.name]=held;embHeldClips[d.name]=heldC;
-      /* the key the eval-time absorb used: ITEMS was still empty then,
-         so a namespaced ref is itself and a plain one finds its
-         namespace among the copies absorbed before it */
+      /* under the refs the presentations were read with (a bare one stayed
+         as it is: refNamed) */
+      var own=typeof projectPres==='undefined'?null
+        :projectPres.filter(function(q){return q&&q.name===d.name;})[0];
+      var live=(own&&own.live)||{};
       Object.keys(p.emb).forEach(function(k){
-        var e=p.emb[k],key=embKeyRaw(k)||k;
+        var e=p.emb[k],key=live[k]?refCell(k)+'~live':k;
         if(EMBED[key]&&EMBED[key].html&&!embWeak[key]) return;
-        embPut(key,e);
+        embTakeOver(key,e,moved);
       });
       if(typeof mediaAbsorb==='function') mediaAbsorb(p);
     });
-    embLoaded=true;embWeak={};
+    embLoaded=true;
+    embMoved(moved);
     embSettle(true);
     embSaveSoon();
+  }
+  /* the copy `e` that is kept here, at `key`, where a weak one may be.
+     Answers whether it is there now */
+  function embTakeOver(key,e,moved){
+    var at=EMBED[key],stem=embWeak[key];
+    /* (the one there took the place of `e`) */
+    if(at&&at.was&&at.was.indexOf(embSum(e))>=0) return false;
+    if(at&&typeof stem==='string'&&!embIs(at,e))
+      moved.push({key:key,e:at,stem:stem});
+    embSet(key,e,e.was);
+    return true;
+  }
+  /* a notebook's own presentation keeps the figure it came with, under a
+     version of the cell */
+  function embMoved(moved){
+    moved.forEach(function(m){
+      var n=embKept(m.key,m.e);
+      nbPres.concat(typeof pres!=='undefined'?pres:null).forEach(function(d){
+        if(d&&d.origin===m.stem) refsAs(d,function(r){
+          return r===m.key?n:null;});});
+    });
   }
   function embUrl(){
     return '/api/emb?t='+encodeURIComponent(APP.token||'');
@@ -209,21 +260,102 @@
     if(!ref) return null;
     if(EMBED[ref]) return ref;
     /* plain legacy anchor: find it under any namespace, like resolveRef */
-    if(String(ref).indexOf('::')>=0) return null;
-    var suf='::'+ref,ks=Object.keys(EMBED);
-    for(var i=0;i<ks.length;i++)
-      if(ks[i].slice(-suf.length)===suf) return ks[i];
-    return null;
-  }
-  function embFor(ref){var k=embKey(ref);return k?EMBED[k]:null;}
-  function embItem(ref){
-    var k=embKey(ref); if(!k) return null;
-    if(!embItems[k]){
-      var e=EMBED[k],pr=splitRef(k);
-      embItems[k]={title:e.title||'',kind:e.kind||'note',
-        hasCode:!!e.code,nb:pr[0]||'',anchor:pr[1],ns:k,emb:true};
+    if(String(ref).indexOf('::')<0){
+      var suf='::'+ref,ks=Object.keys(EMBED);
+      for(var i=0;i<ks.length;i++)
+        if(ks[i].slice(-suf.length)===suf) return ks[i];
     }
-    return embItems[k];
+    /* a version whose own copy is not here shows the cell's */
+    return refVer(ref)?embKeyRaw(refCell(ref)):null;
+  }
+  /* The copy a ref shows. A live link is its own file's: what it last
+     showed is kept apart (embLiveKey), so the files that keep the figure
+     keep the copy they have. A figure with no copy and no notebook to draw
+     it shows that one too, which is better than a blank. */
+  function embKeyNow(ref){
+    var k=embKey(ref),l=refIsLive(ref)||(!k&&!nbItem(ref))
+      ?embLiveKey(ref):'';
+    return l&&EMBED[l]?l:k;
+  }
+  function embLiveKey(ref){
+    var k=refCell(ref||'')+'~live';
+    return EMBED[k]?k:refCell(normRef(ref)||'')+'~live';
+  }
+  function embFor(ref){var k=embKeyNow(ref);return k?EMBED[k]:null;}
+  function embItem(ref){
+    var k=embKeyNow(ref); if(!k) return null;
+    /* (a version that shows the cell's copy is still that version) */
+    var own=refVer(k)===refVer(ref);
+    if(own&&embItems[k]) return embItems[k];
+    var e=EMBED[k],pr=splitRef(k);
+    var it={title:e.title||'',kind:e.kind||'note',
+      hasCode:!!e.code,nb:pr[0]||'',anchor:pr[1],
+      ns:refCell(k)+refVer(ref),emb:true};
+    if(own) embItems[k]=it;
+    return it;
+  }
+  /* ---- The name a file's copy goes by ----
+     A file's copies are taken into the store as it is read (embAbsorb).
+     Where the store holds another copy of the cell, the file's gets a
+     version of its own rather than being dropped, or the file would open
+     with another file's figure and be saved with it. */
+  /* one copy or two: its card as sameCardHtml tells it, and its code when
+     both have it. Two different pictures are told apart first, without
+     reading the rest */
+  function embIs(a,b){
+    if(!a||!b||!a.html||!b.html) return false;
+    if(a.code&&b.code&&a.code!==b.code) return false;
+    if(a.html===b.html) return true;
+    function pic(h){var m=/\ssrc="(data:[^"]*)"/.exec(h);return m?m[1]:'';}
+    return pic(a.html)===pic(b.html)&&sameCardHtml(a.html,b.html);
+  }
+  /* what a copy is, in seven letters: the same in every window and in the
+     server (notebook/deck_copies.py) */
+  function embSum(e){
+    var s=embSums.get(e);
+    if(!s) embSums.set(e,s=('000000'+JunoPptx._crc32(new TextEncoder().encode(
+      String(e.html||'')+'\u0001'+String(e.code||''))).toString(36)).slice(-7));
+    return s;
+  }
+  /* ...or, with `older`, one copy and what it was before: a figure that is
+     updated takes the place of its older self (`was`, embPut) in every file
+     that shows it, and what is read next can be a moment behind this
+     window (the desktop app's project file, a file on disk) */
+  function embSame(a,b,older){
+    function was(x,y){return !!x.was&&x.was.indexOf(embSum(y))>=0;}
+    return embIs(a,b)||!!(older&&a&&b&&a.html&&b.html&&(was(a,b)||was(b,a)));
+  }
+  /* The name for copy `e` of the ref `key`: that ref when it is the copy
+     kept there or a version nothing else has, else the name the copy has
+     here already, else that ref if it is free, else a new version of the
+     cell. `older`: embSame's. */
+  function embNameFor(key,e,older){
+    var at=EMBED[key];
+    if(embSame(at,e,older)||(refVer(key)&&(!at||!at.html))) return key;
+    var cell=refCell(key),has=Object.keys(EMBED).filter(function(x){
+      return x!==key&&x.slice(0,cell.length)===cell&&refCell(x)===cell
+        &&refVer(x)!=='~live'&&embSame(EMBED[x],e,older);})
+      .sort(function(x,y){return x.length-y.length;})[0];
+    if(has) return has;
+    if(!at||!at.html) return key;
+    var n=cell+'~v'+embSum(e),k=n,i=1;
+    while(EMBED[k]&&EMBED[k].html) k=n+'-'+(++i);
+    return k;
+  }
+  /* ...and `e` kept under it from now on */
+  function embKept(key,e){
+    var n=embNameFor(key,e);
+    if(!EMBED[n]||!EMBED[n].html){embPut(n,e);embSaveSoon();}
+    else embCode(n,e);
+    return n;
+  }
+  /* the copy at `n`, if it was kept without any code, takes that of `e`,
+     the same figure */
+  function embCode(n,e){
+    var at=EMBED[n];
+    if(!e.code||at.code||!embIs(at,e)) return;
+    embPut(n,Object.assign({},at,{code:e.code}),at.was);
+    embSaveSoon();
   }
   /* ---- A kept copy runs nothing ----
      A card's kept copy is HTML from a file that may be anybody's: an <img
@@ -381,19 +513,51 @@
        &&!sameCardHtml(EMBED[key].html,String(e.html||'')))
       EMBPREV[key]={title:EMBED[key].title,kind:EMBED[key].kind,
         html:EMBED[key].html,code:EMBED[key].code||''};
-    embPut(key,e);
+    embPut(key,e,embWas(key,e));
   }
-  /* the store itself, with no step to undo: what embStore does after its
-     EMBPREV bookkeeping, and how the project's copies take the place of a
-     weak one (embApply) */
-  function embPut(key,e){
+  /* What a copy put at `key` takes the place of: the sums (embSum) of the
+     one there and of those before it. Kept with it until the desktop app's
+     project file has it (embNoteHeld), so that a window closed before then
+     comes back with the new one (embRehydrate). */
+  function embWas(key,e){
+    var at=EMBED[key];
+    if(!at||!at.html) return null;
+    var sum=embSum(e),l=[embSum(at)].concat(at.was||[]);
+    return l.filter(function(s,i){
+      return s!==sum&&l.indexOf(s)===i;}).slice(0,8);
+  }
+  /* with no step to undo: what embStore does after its EMBPREV
+     bookkeeping. This browser's other windows are told (57x-windows.js).
+     `was`: embWas's */
+  function embPut(key,e,was){
+    embSet(key,e,was);
+    if(typeof winCopyOut==='function') winCopyOut(key);
+  }
+  /* the store itself, and how the copies kept here come into it */
+  function embSet(key,e,was){
     delete embWeak[key];
     EMBED[key]={title:String(e.title||''),kind:String(e.kind||''),
       html:String(e.html||''),code:typeof e.code==='string'?e.code:''};
+    if(was&&was.length) EMBED[key].was=was;
     delete embItems[key];
     /* invalidation point 3 (see frameNodeCache): a frame rendered from
        the OLD embedded copy of this ref must rebuild from the new one */
-    dropFrameCache(key);
+    dropFrameCache(refVer(key)==='~live'?refCell(key):key);
+  }
+  /* `e`, which was replaced, at `k` again. Answers how many live links it
+     cut: one draws from the notebook, and what it showed (~live) is a kept
+     copy of its file from now on */
+  function embPutBack(k,e){
+    if(refVer(k)!=='~live'){
+      embPut(k,e,embWas(k,e));
+      if(!refIsLive(k)) return 0;
+      setRefLive(k,0);
+      return 1;
+    }
+    var refs=Object.keys((pres&&pres.live)||{}).filter(function(r){
+      return embLiveKey(r)===k;});
+    refs.forEach(function(r){refKeep(r,e);});
+    return refs.length;
   }
   /* the other half: put back what the named refs replaced. Returns
      {n, unlinked}: how many actually had something to go back to (so a
@@ -410,11 +574,7 @@
     var n=0,unlinked=0;
     (keys||Object.keys(EMBPREV)).forEach(function(k){
       var p=EMBPREV[k]; if(!p||!p.html) return;
-      delete embWeak[k];
-      EMBED[k]={title:p.title,kind:p.kind,html:p.html,code:p.code||''};
-      delete embItems[k];
-      if(refIsLive(k)){setRefLive(k,0);unlinked++;}
-      dropFrameCache(k);
+      unlinked+=embPutBack(k,p);
       delete EMBPREV[k];
       n++;
     });
@@ -426,23 +586,33 @@
     }
     return {n:n,unlinked:unlinked};
   }
+  /* a plain copy: the cached _node is a DOM element and would make the
+     structured clone throw */
+  function embPlain(e){
+    var p={title:e.title,kind:e.kind,html:e.html,code:e.code||''};
+    if(e.was) p.was=e.was;
+    return p;
+  }
   function embSaveSoon(now){
     clearTimeout(embSaveT);
+    function all(){
+      var out={};
+      Object.keys(EMBED).forEach(function(k){out[k]=embPlain(EMBED[k]);});
+      return out;
+    }
     function write(){
       embSaveT=null;
       /* the whole store replaces the stored one, so it waits until the
          stored one has been read back into it (embRehydrate) -- and,
-         through that, until the project's copies are in too */
+         through that, until the project's copies are in too. Where other
+         windows write it as well, one that is in it and not here is read
+         back first; a page that is going has no time for that. */
       embIdbDone.then(function(){
-        /* plain copies only — the cached _node is a DOM element and
-           would make the structured clone throw */
-        var plain={};
-        Object.keys(EMBED).forEach(function(k){
-          var e=EMBED[k];
-          plain[k]={title:e.title,kind:e.kind,html:e.html,code:e.code||''};
-        });
-        idbPut('emb:'+SCOPE,plain).catch(function(){});
-      });
+        return !now&&typeof winMet!=='undefined'&&winMet
+          ?idbEdit('emb:'+SCOPE,function(m){
+            embReadBack(m,true);return all();})
+          :idbPut('emb:'+SCOPE,all());
+      }).catch(function(){});
     }
     if(now) write(); else embSaveT=setTimeout(write,1000);
   }
@@ -450,37 +620,183 @@
      figure placed or updated a moment before would come back old, or
      missing */
   function embFlush(){if(embSaveT) embSaveSoon(true);}
+  /* the open notebooks' card for a ref: a version of a cell is that cell's
+     card, under the version's own name, and a bare ref is looked for in
+     each of them */
+  function nbItem(ref){
+    var it=ITEMS[ref]||null;
+    if(!it&&refVer(ref)&&ITEMS[refCell(ref)])
+      it=Object.assign({},ITEMS[refCell(ref)],{ns:String(ref)});
+    if(!it&&String(ref).indexOf('::')<0)
+      for(var s=0;s<APP.order.length&&!it;s++)
+        it=nbItem(nsKey(APP.order[s],ref));
+    return it;
+  }
   function resolveRef(ref){
     if(!ref) return null;
-    if(ITEMS[ref]) return ITEMS[ref];
-    if(String(ref).indexOf('::')>=0) return embItem(ref);
-    for(var s=0;s<APP.order.length;s++){
-      var k=nsKey(APP.order[s],ref);
-      if(ITEMS[k]) return ITEMS[k];
-    }
-    return embItem(ref);
+    var it=nbItem(ref);
+    if(!it) return embItem(ref);
+    /* drawn from the copy it has under this very name, if it has one: its
+       file was opened before the notebook was */
+    return it.ns!==ref&&EMBED[ref]?Object.assign({},it,{ns:String(ref)}):it;
   }
+  /* the cell's whole name: in the notebook that is open, or as a copy of
+     it is kept */
   function normRef(ref){
     if(!ref) return null;
-    var it=resolveRef(ref);
-    return it?it.ns:String(ref);
+    var it=nbItem(ref),k=it?null:embKey(ref);
+    return it?it.ns:k?refCell(k)+refVer(ref):String(ref);
+  }
+  /* where the copy a ref shows is kept, and written: a live link's apart,
+     another's under the ref itself when it has one there (embKeyRaw looks
+     there first) */
+  function embAt(ref){
+    return refIsLive(ref)?embLiveKey(ref)
+      :EMBED[ref]?String(ref):(normRef(ref)||ref);
+  }
+  /* a bare ref as the open notebook that has the cell names it, for a file
+     being read. The copy kept under the bare one goes along, so it stays
+     as it is until every copy kept here is in the store */
+  function refNamed(ref){
+    if(!embIdbIn||(!embLoaded&&!embEnsure())) return ref;
+    var n=normRef(ref)||ref,e=n!==ref&&EMBED[ref];
+    return e&&e.html?embKept(n,e):n;
+  }
+  /* `p`, which is to be compared with `to`: its figures by the names `to`
+     has for the same copies. `older`: embSame's */
+  function refsLike(p,to,older){
+    var by=Object.create(null);
+    embRefsOf(to).forEach(function(r){
+      var c=refCell(r);(by[c]=by[c]||[]).push(r);});
+    return refsAs(p,function(r){
+      var l=by[refCell(r)],e=l&&l.indexOf(r)<0?embFor(r):null;
+      return e&&l.filter(function(m){
+        return embSame(embFor(m),e,older);})[0];
+    });
+  }
+  /* A version of `now` that History has, by the names `now` goes by. A
+     version holds refs and no pictures, and those of a file whose figures
+     were given names as it was read (embAbsorb) still have the plain ones:
+     each is the version of the cell that `now` shows, where that is one */
+  function refsNow(p,now){
+    var by=Object.create(null);
+    embRefsOf(now).forEach(function(r){
+      var c=refCell(r);by[c]=by[c]==null||by[c]===r?r:'';});
+    return refsAs(p,function(r){return refVer(r)?null:by[refCell(r)];});
+  }
+  /* the cells and flip pages of `p`, each ref read as `fn` names it
+     (nothing: as it is). In place */
+  function refsAs(p,fn){
+    function one(o){var n=o&&o.ref&&fn(o.ref);if(n) o.ref=n;}
+    (p.slides||[]).concat(lecSlides(p)).forEach(function(s){
+      ((s&&s.annots)||[]).forEach(function(a){
+        if(!a) return;
+        if(a.k==='cell') one(a);
+        else if(a.k==='flip'&&Array.isArray(a.frames)) a.frames.forEach(one);
+      });
+    });
+    (p.items||[]).forEach(function(it){
+      one(it);((it&&it.under)||[]).forEach(one);});
+    if(p.live&&typeof p.live==='object') Object.keys(p.live)
+      .forEach(function(k){
+        var n=fn(k);
+        if(n&&n!==k){p.live[n]=p.live[k];delete p.live[k];}});
+    return p;
   }
   /* The built-in ids are kept here, before the style registry fragment, so
      normPres never reaches an as-yet undefined BUILTIN_STYLE_IDS (and there
      is one canonical list). */
   var BUILTIN_STYLE_IDS=[
     'title','subtitle','h1','h2','h3','body','small','caption'];
-  function normPres(p,stem){
+  /* ---- A file's parts, made safe to draw ----
+     A file may come from a script, another program or a merge done by hand.
+     One value of another kind (`"text": 2024`, an object that is null) kept
+     the whole file from opening, or its slide from being drawn. So a number
+     where words belong is its words, and what cannot be read is left out,
+     as the project file's reader leaves out a slide or an object that is
+     none (presentations.py). A null says "none" and stays, and a number
+     stays whatever it is. What a key holds is deck_schema.py's to say, and a
+     test holds these lists to it. */
+  var ANN_WORDS=('text html title label name alt style shape color fillc txcol '
+      +'font align lang src url ref vkey poster motion blend ct').split(' '),
+    ANN_NUMS=('x y w h fh x1 y1 x2 y2 size rot op '
+      +'after chs txop bgop lh pspace paft posterT').split(' '),
+    ANN_OBJS=('gen note win mo crop fp fps pfx adj grad tol tsh tgl walk film '
+      +'mmd tie link anim outfx mk').split(' '),
+    ANN_LISTS=('rows cats pts states lnk paths rings sliders pgAt '
+      +'series frames more groups').split(' '),
+    /* a table's own: a chart's `cols` is a table of colours */
+    TBL_LISTS='cols ctype calc rules merge fills inks bolds'.split(' ');
+  function isObj(v){return !!v&&typeof v==='object'&&!Array.isArray(v);}
+  function fileObjs(v){return Array.isArray(v)?v.filter(isObj):[];}
+  function fileWords(v){
+    return typeof v==='string'?v
+      :typeof v==='number'||typeof v==='boolean'?String(v):'';}
+  function annRead(list){
+    return fileObjs(list).map(function(a){
+      function each(keys,ok,made){
+        keys.forEach(function(k){
+          if(a[k]==null||ok(a[k])) return;
+          var v=made?made(a[k]):'';
+          if(v==='') delete a[k]; else a[k]=v;
+        });
+      }
+      function str(v){return typeof v==='string';}
+      function num(v){return typeof v==='number';}
+      each(ANN_WORDS,str,fileWords);
+      each(ANN_NUMS,num,function(v){
+        return str(v)&&v.trim()&&isFinite(+v)?+v:'';});
+      each(ANN_OBJS,isObj);
+      each(ANN_LISTS,Array.isArray);
+      if(a.k==='table'){
+        each(TBL_LISTS,Array.isArray);
+        /* (a row of colours that is none keeps its place) */
+        ['fills','inks','bolds'].forEach(function(k){
+          if(a[k]) a[k]=a[k].map(function(r){
+            return Array.isArray(r)?r:[];});});
+      }
+      if(a.rows) a.rows=a.rows.filter(Array.isArray).map(function(r){
+        return r.map(fileWords);});
+      if(a.cats) a.cats=a.cats.map(fileWords);
+      ['series','frames','states','paths','sliders','lnk','more','groups']
+        .forEach(function(k){if(a[k]) a[k]=annRead(a[k]);});
+      if(a.grad&&a.grad.stops) a.grad.stops=fileObjs(a.grad.stops);
+      if(a.pts) a.pts=a.pts.filter(function(p){
+        return Array.isArray(p)&&num(p[0])&&num(p[1]);});
+      return a;
+    });
+  }
+  /* a table of objects by name (the masters, the components), or a list of
+     them (the layouts), each with its own `items` or none */
+  function fileTable(t){
+    Object.keys(t).forEach(function(k){
+      if(!isObj(t[k])) delete t[k];
+      else if(t[k].items) t[k].items=annRead(t[k].items);
+    });
+    return t;
+  }
+  /* the guides drawn on a page: lines at x and y, boxes [x, y, w, h] */
+  function guidesRead(g){
+    function num(v){return typeof v==='number'&&isFinite(v);}
+    ['x','y','b'].forEach(function(k){
+      if(!(k in g)) return;
+      g[k]=(Array.isArray(g[k])?g[k]:[]).filter(function(v){
+        return k!=='b'?num(v):Array.isArray(v)&&v.length>3&&v.every(num);});
+    });
+    return g;
+  }
+  function normPres(p,stem,how){
     /* deep-copy a presentation, namespacing plain anchors (against
        `stem` when it came from one notebook, else best-effort);
        folder, title-slide text and free annotations ride along.
-       Legacy grid-pane slides convert to preset cell-frame layouts. */
+       Legacy grid-pane slides convert to preset cell-frame layouts.
+       `how`: what embAbsorb makes of its copies. */
     /* A custom view has no slides to normalise — and it must keep kind /
        nb / style / view or it comes back as a plain deck and clicking its
        row opens the slide editor instead (that was the bug where a custom
        view "took you to the presentation below it"). */
     /* a collection is cells and notes, not slides (64-collections) */
-    if(p&&p.kind==='collection') return colNorm(p,stem);
+    if(p&&p.kind==='collection') return colNorm(p,stem,how);
     /* a binder names presentations and has no slides of its own
        (57d-binders.js; typeof because a test lifts this alone) */
     if(p&&p.kind==='binder'&&typeof binderNorm==='function')
@@ -493,19 +809,23 @@
       if(typeof p.folder==='string'&&p.folder) v.folder=p.folder;
       return v;
     }
+    /* what its refs are called here, by its own copies: read first */
+    var names=null;
     function ns(a){
       if(!a) return null;
+      if(names&&names[a]) return names[a];
       if(String(a).indexOf('::')>=0) return a;
-      return stem?nsKey(stem,a):(normRef(a)||a);
+      return stem?nsKey(stem,a):refNamed(a);
     }
+    names=embAbsorb(p,ns,stem,how);
     /* a length in seconds or minutes: a number above zero, and not the
        Infinity JSON.parse makes of 1e999 (presentations.py _above_zero).
        A talk of Infinity minutes is written as null */
     function len(v){v=+v;return v>0&&isFinite(v)?v:0;}
     var out={name:String(p.name||'presentation'),
-      slides:(p.slides||[]).map(function(s){
+      slides:fileObjs(p.slides).map(function(s){
         var o={layout:s.layout,
-          panes:(s.panes||[]).map(ns)};
+          panes:(Array.isArray(s.panes)?s.panes:[]).map(ns)};
         /* Applying a template turns the old pane skeleton into free
            annotations (`layout: blank`). `lay` is the template id the
            gallery needs to keep its applied card selected after reload. */
@@ -540,6 +860,9 @@
         /* hidden: in the deck, never played (PowerPoint's Hide Slide). Not
            the same as optional, which plays unless running late. */
         if(s.hide) o.hide=1;
+        /* made for the rest of a references box, and taken away again when
+           the list fits (bibFit) */
+        if(s.bibAuto) o.bibAuto=1;
         /* which version group this slide belongs to: the first of a
            contiguous run is the main, so nothing else is stored */
         if(typeof s.alt==='string'&&s.alt) o.alt=s.alt;
@@ -620,9 +943,15 @@
           o.title=String(s.title||'');o.sub=String(s.sub||'');
           if(s.tprops) o.tprops=deep(s.tprops);
           if(s.sprops) o.sprops=deep(s.sprops);
+          /* where the two stand when the file does not say. Filled in as
+             it is read: filled in as the slide is drawn, they would be a
+             change to a file that was only looked at (typeof because a
+             test lifts this alone) */
+          if(typeof titleProps==='function'){
+            titleProps(o,'t');titleProps(o,'s');}
         }
         if(Array.isArray(s.annots)&&s.annots.length)
-          o.annots=deep(s.annots);
+          o.annots=annRead(deep(s.annots));
         (o.annots||[]).forEach(function(a){
           if(a.k==='cell'&&a.ref) a.ref=ns(a.ref);
           /* a flip book's frames hold the same kind of ref, one per
@@ -848,7 +1177,7 @@
         if(!l||typeof l!=='object'||!l.id) return;
         if(!Array.isArray(l.items)) return;
         if(LAYOUTBYID&&LAYOUTBYID[l.id]) return;
-        lys.push(deep(l));
+        l=deep(l);l.items=annRead(l.items);lys.push(l);
       });
       if(lys.length) out.layouts=lys;
     }
@@ -910,11 +1239,19 @@
     ['wmark','head','foot','styles','tokens',
      'components','cuts','guides','masters','bib','bibg','cite','slot','scale']
       .forEach(function(k){
-      if(p[k]&&typeof p[k]==='object') out[k]=deep(p[k]);
+      /* an empty one is nothing. Opening the references makes one to put
+         them in, and a file only looked at is the file it was */
+      if(p[k]&&typeof p[k]==='object'&&!Array.isArray(p[k])
+         &&Object.keys(p[k]).length) out[k]=deep(p[k]);
     });
+    if(out.guides) guidesRead(out.guides);
+    ['masters','components','cuts'].forEach(function(k){
+      if(out[k]) fileTable(out[k]);});
+    if(out.tokens&&out.tokens.c&&!isObj(out.tokens.c)) delete out.tokens.c;
     if(typeof lbEvenNorm==='function'){lbEvenNorm(out.head);lbEvenNorm(out.foot);}
     /* the deck's word and paragraph styles */
-    if(p.tstyles&&typeof p.tstyles==='object') out.tstyles=deep(p.tstyles);
+    if(p.tstyles&&typeof p.tstyles==='object'
+       &&Object.keys(p.tstyles).length) out.tstyles=deep(p.tstyles);
     /* presenting: the way into each presentation in it */
     if(p.xfer&&typeof p.xfer==='object'){
       var xf={};
@@ -931,13 +1268,14 @@
       if(pm.at||pm.renum) out.pzMark=pm;
     }
     /* the animation rule New slide gives the slides it makes */
-    if(p.animRule&&typeof p.animRule==='object') out.animRule=deep(p.animRule);
+    if(p.animRule&&typeof p.animRule==='object'
+       &&Object.keys(p.animRule).length) out.animRule=deep(p.animRule);
     /* the brand kit it uses, whole */
     var bkit=typeof kitNorm==='function'?kitNorm(p.kit):null;
     if(bkit) out.kit=bkit;
     /* the ink kept of its lectures */
     var lecs=(Array.isArray(p.lecs)&&p.lecs.length
-      &&typeof lecNorm==='function')?lecNorm(p.lecs,stem):[];
+      &&typeof lecNorm==='function')?lecNorm(p.lecs,stem,{names:names}):[];
     if(lecs.length) out.lecs=lecs;
     /* a saved pres.pageBg becomes the page token. It was a second store
        for one colour and won over the token at render time, so it takes
@@ -961,12 +1299,8 @@
        &&Object.keys(out.tokens.c).join()==='page'
        &&String(out.tokens.c.page).toLowerCase()==='#ffffff')
       delete out.tokens;
-    /* embedded card snapshots ride the FILE, not the object: they are
-       absorbed into the session store (and IndexedDB) here, so frames
-       still render when the notebook never opens — while drafts written
-       on every edit stay ref-sized. Keys are namespaced like refs are. */
     /* which figures are live links. Ref-keyed and namespaced as the emb
-       keys below are, so the two agree about what "this figure" means
+       keys are, so the two agree about what "this figure" means
        after a notebook is re-registered. Absence means kept: decks written
        before live links hold snapshots, and rendering those is the point
        of having them. */
@@ -974,7 +1308,6 @@
     if(p.live&&typeof p.live==='object')
       Object.keys(p.live).forEach(function(k){
         if(p.live[k]) out.live[ns(k)||k]=1;});
-    embAbsorb(p,ns);
     /* the clips ride the same rule as `emb`: absorbed into the session
        store and IndexedDB on the way in, never kept on `out` */
     if(p.media&&typeof p.media==='object'&&typeof mediaAbsorb==='function')
@@ -985,30 +1318,45 @@
     if(typeof lnkSplitOld==='function') lnkSplitOld(out);
     return out;
   }
-  /* a saved thing's embedded copies into the session store -- a deck's
-     (normPres) and a collection's (colNorm) by the one rule */
-  function embAbsorb(p,ns){
-    if(p.emb&&typeof p.emb==='object'){
-      /* a copy this session already holds is the fresher one. EMBED is
-         session-global and keyed by ref, not per deck, so absorbing
-         without an existence check would silently replace the user's kept
-         pixels with the file's whenever an imported .junoview shares a ref
-         with an open deck, and even for a deck that is not imported (a
-         startup restore of one already held, or one the localStorage
-         budget dropped). The IndexedDB rehydrate, its sibling, follows the
-         same rule. */
-      Object.keys(p.emb).forEach(function(k){
-        var e=p.emb[k];
-        if(!e||typeof e.html!=='string'||!e.html) return;
-        var key=ns(k)||k;
-        if(EMBED[key]&&EMBED[key].html) return;
-        embStore(key,e);
-        /* absorbed ahead of the project's copies, which this order used
-           to put first: theirs wins when they arrive (embApply) */
-        if(!embLoaded) embWeak[key]=1;
-      });
-      embSaveSoon();
-    }
+  /* A saved thing's embedded copies into the session store: a deck's
+     (normPres) and a collection's (colNorm) by the one rule. They ride the
+     file and not the object, so frames still render when the notebook never
+     opens, while drafts written on every edit stay ref-sized.
+     Answers what its refs are called here, {its ref: the name}, or null
+     when they stay as they are. A copy this session holds is never written
+     over: EMBED is shared by every file, so another copy of the same cell
+     is kept under a version of its own (embNameFor) and the file's refs are
+     read as that version.
+     `how`: `older`, a copy the one here took the place of counts as that
+     one; `first`, the refs keep their names whatever is here, for a live
+     session, whose changes name them on every computer; `names`, the names
+     settled already, for the slides kept of a deck's lectures. */
+  function embAbsorb(p,ns,stem,how){
+    how=how||{};
+    var names=how.names||null;
+    if(!p.emb||typeof p.emb!=='object') return names;
+    /* nothing is compared with a store the project's copies are not in */
+    if(embBootDone) embEnsure();
+    Object.keys(p.emb).forEach(function(k){
+      var e=p.emb[k];
+      if(!e||typeof e.html!=='string'||!e.html) return;
+      var key=ns(k)||k,live=!!(p.live&&p.live[k]);
+      /* a bare ref only a kept copy answered for, and with another figure:
+         that copy is of some other notebook's cell */
+      if(key!==k&&!stem&&!ITEMS[refCell(key)]&&EMBED[key]
+         &&!embIs(EMBED[key],e)) key=k;
+      var n=how.first?key:live?refCell(key):embNameFor(key,e,how.older);
+      if(!names) names=Object.create(null);
+      names[k]=names[key]=n;
+      if(live) n=refCell(key)+'~live';
+      if(EMBED[n]&&EMBED[n].html){embCode(n,e);return;}
+      embStore(n,e);
+      /* absorbed ahead of the copies kept here: those win when they
+         arrive (embApply, embRehydrate) */
+      if(!embIdbIn) embWeak[n]=stem||1;
+    });
+    embSaveSoon();
+    return names;
   }
   function registerShell(stem,data){
     deckViewChanged(stem);   /* its cards are what a frame resolves to */
@@ -1334,6 +1682,20 @@
       if(draftsLoaded) res(); else draftsWait.push(res);
     });
   }
+  /* ...and a file that is read in waits for the kept copies of figures too
+     (the project's, then this browser's own): it is compared with them, and
+     where it has another copy of a cell it is given a name of its own
+     (embAbsorb). A store that does not answer keeps nobody waiting for
+     long. */
+  var filesHere=false,filesWait=null;
+  function filesReady(){
+    if(!filesWait) filesWait=draftsReady().then(function(){
+      if(embBootDone) embEnsure();
+      return Promise.race([embIdbDone,
+        new Promise(function(r){setTimeout(r,4000);})]);
+    }).then(function(){filesHere=true;});
+    return filesWait;
+  }
   /* the router asks this before it gives up on a #/pres route: a
      browser-kept deck is invisible to deckOpen until the store answers */
   APP.draftsPending=function(){return !draftsLoaded;};
@@ -1428,6 +1790,22 @@
         /* nothing more is coming: a write begun as the page goes ends
            without waiting for a reply the page will not be there for */
         try{if(t.commit) t.commit();}catch(e){}
+      });
+    });
+  }
+  /* what is at `k` written again as `fn` makes it of that, and nothing
+     written there by another window in between */
+  function idbEdit(k,fn,store){
+    store=store||'handles';
+    return idbDo(function(db){
+      return new Promise(function(res,rej){
+        var t=db.transaction(store,'readwrite'),os=t.objectStore(store);
+        var q=os.get(k);
+        q.onsuccess=function(){
+          try{os.put(fn(q.result),k);}catch(e){rej(e);}};
+        t.oncomplete=function(){res();};
+        t.onerror=function(){rej(t.error);};
+        t.onabort=function(){rej(t.error);};
       });
     });
   }
@@ -2219,11 +2597,57 @@
      autoSlides read it to build these refs. */
   function defaultPres(){
     var p={name:'presentation',slides:autoSlides(false)};
-    (p.slides||[]).forEach(function(s){
-      (s.annots||[]).forEach(function(a){
-        if(typeof embedIfAbsent==='function') embedIfAbsent(a);});
-    });
+    autoMade=p;
+    /* The page's first one is made as the page starts, before what this
+       browser keeps is read. Captured then, its figures would be put over
+       the copies that files here have from an earlier run. */
+    if(embIdbIn) figsKeep(p);
+    else embIdbDone.then(function(){if(pres===p) figsKeep(p);});
     return p;
+  }
+  function figsKeep(p){
+    (p.slides||[]).forEach(function(s){
+      (s.annots||[]).forEach(function(a){embedIfAbsent(a);});});
+  }
+  /* The figures of a presentation just made from the open notebooks are the
+     cards as they are now, whatever is kept here of them. `shown`:
+     refNew's */
+  function figsNew(p,shown){
+    refsAs(p,function(r){return refNew(r,shown);});
+    figsKeep(p);
+  }
+  /* ...and so are the automatic one's, as it is opened. It is in no list,
+     and is made again with the page: a copy that no file shows gives way to
+     the new one, or a page made each day would keep each day's. */
+  var autoMade=null;      /* the last one made, until it is opened */
+  function autoArriving(){
+    var p=autoMade,has=null;
+    autoMade=null;
+    if(!p||p!==pres||source!=='auto') return;
+    function take(){
+      figsNew(p,function(ref){
+        has=has||cellsShown();
+        return has[splitRef(ref)[1]];});
+    }
+    if(embIdbIn){take();return;}
+    embIdbDone.then(function(){
+      if(p!==pres||source!=='auto') return;
+      take();
+      histSnap=histState();
+      if(!deckEl.hidden) refresh();
+    });
+  }
+  /* the cells that the files kept here show, {cell: 1} */
+  function cellsShown(){
+    var has=Object.create(null);
+    function add(ref){has[splitRef(ref)[1]]=1;}
+    projectPres.concat(nbPres).forEach(function(p){
+      embRefsOf(p).forEach(add);});
+    draftNames().forEach(function(nm){
+      var re=/"ref":("(?:[^"\\]|\\.)*")/g,t=String(draftGet(nm)||''),m;
+      while((m=re.exec(t))) add(JSON.parse(m[1]));
+    });
+    return has;
   }
 
   var pres=null, source='auto', mode='view', cur=0, activePane=0;
@@ -2235,7 +2659,7 @@
     histHead=null;histBranch='';
     /* a deck or collection left with edits its home has not had is
        written on its own, not stranded in the drafts */
-    if(typeof deckLeaving==='function') deckLeaving();
+    if(typeof deckLeaving==='function') deckLeaving(name);
     saveStamp=null;saveKind='';saveWhere='';   /* this deck's, not the last one's */
     deckZoom=0;   /* zoom is per-session, reset per presentation */
     /* then the new deck's stored head is read back, through the history
@@ -2270,7 +2694,7 @@
      loadPresentation, minus the read from localStorage. */
   function loadPresentationObj(np){
     flushDraftWrite();
-    if(typeof deckLeaving==='function') deckLeaving();
+    if(typeof deckLeaving==='function') deckLeaving(np&&np.name);
     histHead=null;histBranch='';
     deckZoom=0;
     histSeed();
@@ -2446,6 +2870,7 @@
     function onKey(e){
       if(e.key==='Enter'){e.preventDefault();commit(true);}
       else if(e.key==='Escape'){e.preventDefault();commit(false);}
+      else if(fileKey(e)) commit(true);
     }
     function commit(ok){
       if(done) return; done=true;
@@ -2761,6 +3186,7 @@
     /* ...and the full-screen view, if that is the one open */
     var ohv=$('#oh-ov');
     if(!quiet&&ohv&&!ohv.hidden) renderObjHistOverview();
+    if(typeof numsFollowSoon==='function') numsFollowSoon();
     refreshThumb(cur);
   }
   /* A new deck is a change to the project. A deck made and kept (the
@@ -2862,12 +3288,7 @@
      type further each time. Page size and page background are another:
      annots are stored in percentages, so changing either leaves this
      object identical, histPush's "nothing actually changed" guard fires,
-     and no undo entry is created.
-
-     pres.notes and pres.pad stay out deliberately: they are written on
-     every keystroke, so snapshotting them would fill the 50-entry stack
-     with single characters and evict the slide edits undo is for.
-     Per-slide notes live on the slide and are covered. */
+     and no undo entry is created. */
   /* ---- A picture is named in the snapshot, not copied ----
      A pasted picture is a data: URL inside the slide, so every snapshot
      (one per committed edit, fifty deep) would carry every picture in the
@@ -3002,13 +3423,20 @@
        and they would come back under new ones: the selection undo finds by
        name would be dropped, and Object history and a live share's merge
        would lose track of them. Minting is idempotent and invisible, so it
-       is not an edit. */
-    (pres.slides||[]).forEach(function(s){ensureOids(s);});
+       is not an edit. Nor is writing down where a new title slide's two
+       texts stand, which drawing it does too (titleProps). */
+    (pres.slides||[]).forEach(function(s){
+      ensureOids(s);
+      if(s&&s.layout==='title'){titleProps(s,'t');titleProps(s,'s');}
+    });
     return histJson({slides:pres.slides||[],
       layouts:pres.layouts||[],
       talkMins:pres.talkMins||0,auto:pres.auto||null,
       showNums:pres.showNums||0,tapzoom:pres.tapzoom||0,
       pzMark:pres.pzMark||null,
+      /* the way into each presentation when presenting (left out when it
+         is the usual, as an older step has it) */
+      xfer:pres.xfer||undefined,
       hideTrace:pres.hideTrace||0,wmark:pres.wmark||null,
       cbIso:pres.cbIso||0,
       cbLive:pres.cbLive||0,
@@ -3086,6 +3514,10 @@
       lbhy:pres.lbhy||undefined,lblang:pres.lblang||undefined,
       lbln:pres.lbln||undefined,
       eqno:pres.eqno||undefined,
+      /* the notes about the whole talk, and the scratchpad (padField types
+         into them; a slide's own notes are in `slides`) */
+      notes:pres.notes||undefined,
+      pad:(pres.pad&&pres.pad.length)?pres.pad:undefined,
       /* its two switches. If they were left out, a press of one would make
          no step, and Ctrl+Z after it would take back whatever was done
          before */
@@ -3161,6 +3593,16 @@
     /* (a picture by its name: slideText) */
     return JSON.stringify(s||null,function(k,v){
       return k==='oid'?undefined:sameBigRep(k,histBare(v));});
+  }
+  /* where the slide at `i` of `a` is in `b`, which has as many: another
+     place when the same slides are in another order (its section, which a
+     move can change, left out), else its own */
+  function histPlace(a,b,i){
+    function sig(s){return histSlideSig(Object.assign({},s,{sec:undefined}));}
+    var x=a.map(sig),y=b.map(sig);
+    if(x.slice().sort().join('\n')!==y.slice().sort().join('\n')) return i;
+    for(var k=0;k<y.length;k++) if(y[k]===x[i]&&x[k]!==y[k]) return k;
+    return i;
   }
   /* a mark (48q) without where it was drawn, which is worked out from what
      it is on */
@@ -3264,7 +3706,7 @@
       if(!v||typeof v!=='object') return v;
       var o={};
       Object.keys(v).sort().forEach(function(k){
-        var x=k==='oid'?null:bare(v[k]);
+        var x=k==='oid'?null:bare(histLinkBare(k,v[k]));
         if(x&&(typeof x!=='object'||Object.keys(x).length)) o[k]=x;
       });
       return o;
@@ -3274,15 +3716,22 @@
       ===JSON.stringify(bare(JSON.parse(b)));}
     catch(e){return false;}
   }
+  /* the link of a section that shows another presentation, without how that
+     was when it was last read: a write of its slides brings that up to date,
+     which is no step */
+  function histLinkBare(k,v){
+    return k==='link'&&v&&typeof v.deck==='string'
+      ?{deck:v.deck,edit:v.edit}:v;}
   function histPush(){
     /* what a master draws is kept with the step that changed it, never
        after it: a change of its own would be a step, and end the redo */
     if(typeof mastKeep==='function') mastKeep();
     var st=histState();
     if(st===histSnap) return;         /* nothing actually changed */
-    /* nor when only names were minted (an oid, a figure's id), or only a
-       logbook's layout moved (lbHistSame): a step holding only those was
-       an undo that did nothing */
+    /* nor when only names were minted (an oid, a figure's id) or a link
+       brought up to date (histLinkBare), or only a logbook's layout moved
+       (lbHistSame): a step holding only those was an undo that did
+       nothing */
     if(histSnap!=null&&(Math.abs(st.length-histSnap.length)<2000||histDrawn)){
       histDrawn=false;
       try{
@@ -3364,7 +3813,8 @@
   function histNoIds(snap){
     var used=histCapsUsed(snap);
     return JSON.stringify(JSON.parse(snap),function(k,v){
-      return k==='oid'||(k==='cap'&&!used[v])?undefined:histBare(v);});
+      return k==='oid'||(k==='cap'&&!used[v])?undefined
+        :histBare(histLinkBare(k,v));});
   }
   /* The figure ids (cap) a caption or a reference names. Numbering the
      figures gives every picture on screen one as it is drawn
@@ -3380,6 +3830,28 @@
     var st=histState();
     if(st===histSnap) return;
     try{if(histNoIds(st)===histNoIds(histSnap)) histSnap=st;}catch(e){}
+  }
+  /* ---- A box fitted to its pictures goes into the baseline ----
+     A flip book's box is fitted once its pictures have been read (45
+     flipHug), after the step that put it there. That is no edit: it goes
+     into the snapshot the next step starts from, or undoing that step
+     would put the old box back and show the book's slide instead of the
+     one that was changed. `was`: the box before, [x, y, w, h], which the
+     snapshot must still hold (a resize on its way is an edit). */
+  function histAdoptBox(a,was){
+    if(!pres||histSnap==null||!a.oid) return;
+    var ks=['x','y','w','h'];
+    try{
+      var d=JSON.parse(histSnap),hit=0;
+      (d.slides||[]).forEach(function(s){
+        (s&&s.annots||[]).forEach(function(b){
+          if(!b||b.oid!==a.oid||ks.some(function(k,i){
+            return b[k]!==was[i];})) return;
+          ks.forEach(function(k){b[k]=a[k];});hit=1;
+        });
+      });
+      if(hit) histSnap=JSON.stringify(d);
+    }catch(e){}
   }
   /* ---- Slide ids from ensureSids go into the baseline ----
      A slide is given an id (sid) the first time something needs one (a
@@ -3455,18 +3927,22 @@
     histHeadMarks.push({depth:undoStack.length,emb:{was:was,now:now}});
     updateUndoBtns();
   }
-  /* copies put back by an undo or redo across that mark. A live link
-     draws from the notebook, so one put back by undo is a kept copy
-     again, as Put the old figures back leaves it (embRestore) */
-  function histEmbPut(map,back){
+  /* copies put back by an undo or redo across that mark, before the deck
+     is drawn again */
+  function histEmbPut(map){
     Object.keys(map).forEach(function(k){
-      var e=map[k];
-      delete embWeak[k];delete embItems[k];
-      EMBED[k]={title:e.title,kind:e.kind,html:e.html,code:e.code||''};
-      if(back&&refIsLive(k)) setRefLive(k,0);
-      dropFrameCache(k);
-    });
+      embPut(k,map[k],embWas(k,map[k]));});
     embSaveSoon();
+  }
+  /* ...and once an undo has the deck back: a live link draws from the
+     notebook, so one whose figure was put back is a kept copy again, as Put
+     the old figures back leaves it (embRestore) */
+  function histEmbCut(map){
+    var cut=0;
+    Object.keys(map).forEach(function(k){cut+=embPutBack(k,map[k]);});
+    if(!cut) return;
+    histSnap=histState();
+    refresh();
   }
   function histHeadTo(p){
     histHead=p.h||null;histBranch=p.br||'';
@@ -3481,9 +3957,12 @@
     /* Where the change was, and what was selected. Undo moves `cur` to the
        first slide that differs between the current deck and the one coming
        back, as PowerPoint does, so a change on another slide is not undone
-       out of sight. The selected items are remembered by oid and selected
-       again where they survive on the slide we land on, so the ribbon stays
-       on the Object tab and arrow keys keep nudging them. */
+       out of sight. When the slide on screen is among those that differ
+       (a text style, the equation numbers: many at once), it stays on
+       screen, and one that was moved is followed. The selected items are
+       remembered by oid and selected again where they survive on the slide
+       we land on, so the ribbon stays on the Object tab and arrow keys keep
+       nudging them. */
     var was=pres.slides||[],keepOids=[],sWas=was[cur];
     if(sWas&&sWas.annots) selIdxs().forEach(function(i){
       var a=sWas.annots[i]; if(a&&a.oid) keepOids.push(a.oid);});
@@ -3492,6 +3971,9 @@
     var jump=-1,nSl=Math.max(was.length,pres.slides.length);
     for(var si=0;si<nSl&&jump<0;si++)
       if(histSlideSig(was[si])!==histSlideSig(pres.slides[si])) jump=si;
+    if(jump>=0&&sWas&&was.length===pres.slides.length
+       &&histSlideSig(sWas)!==histSlideSig(pres.slides[cur]))
+      jump=histPlace(was,pres.slides,cur);
     /* a slide taken away (an added slide undone): back on the slide it
        was added after, where you were */
     var gone=jump>0?was.length-pres.slides.length:0;
@@ -3500,6 +3982,7 @@
     if(jump>=0) cur=jump;
     if(d.showNums) pres.showNums=1; else delete pres.showNums;
     if(d.pzMark) pres.pzMark=d.pzMark; else delete pres.pzMark;
+    if(d.xfer) pres.xfer=d.xfer; else delete pres.xfer;
     if(d.tapzoom) pres.tapzoom=1; else delete pres.tapzoom;
     if(d.hideTrace) pres.hideTrace=1; else delete pres.hideTrace;
     if(d.cbIso) pres.cbIso=1; else delete pres.cbIso;
@@ -3557,6 +4040,8 @@
     if(d.talkMins) pres.talkMins=d.talkMins; else delete pres.talkMins;
     if(d.auto) pres.auto=d.auto; else delete pres.auto;
     if(d.ownName) pres.ownName=d.ownName; else delete pres.ownName;
+    if(d.notes) pres.notes=d.notes; else delete pres.notes;
+    if(d.pad) pres.pad=d.pad; else delete pres.pad;
     /* types are restored separately because the registry has to be
        re-grafted as soon as the list changes: every menu, every specimen
        row and applyStyleTo read STYLE_DEFAULTS, not pres.types, so
@@ -3575,7 +4060,7 @@
        every section on every undo. Names come from the snapshot; whether
        a section is open stays exactly as you left it. */
     if(d.sections){
-      var was=pres.sections||{};
+      var secWas=pres.sections||{};
       pres.sections={};
       Object.keys(d.sections).forEach(function(k){
         var v=d.sections[k];
@@ -3586,7 +4071,7 @@
         if(!pres.sections[k].trans) delete pres.sections[k].trans;
         if(!pres.sections[k].color) delete pres.sections[k].color;
         if(!pres.sections[k].link) delete pres.sections[k].link;
-        if(was[k]&&was[k].fold) pres.sections[k].fold=1;
+        if(secWas[k]&&secWas[k].fold) pres.sections[k].fold=1;
       });
     } else delete pres.sections;
     if(cur>=pres.slides.length) cur=Math.max(0,pres.slides.length-1);
@@ -3650,6 +4135,8 @@
     /* persist without recording a new history entry */
     source='draft';
     deckChanged();    /* a change all the same: see deckGen */
+    /* linked slides edited here: their file goes back too */
+    if(typeof partsWriteBack==='function') partsWriteBack();
     draftSet(pres.name||'untitled',JSON.stringify(pres));
     /* a change like any other to a copy that is ahead of its file */
     deckMetaSet(pres.name||'untitled',{edited:Date.now(),
@@ -3695,7 +4182,7 @@
         ||document.getElementById('deck-pfile'));
   }
   function undo(){
-    if(histOnFiles()){if(folderUndos.length) fdpUndo();return;}
+    if(histOnFiles()){if(folderUndoNext(folderUndos)>=0) fdpUndo();return;}
     /* read only here: a step back is an edit too */
     if(typeof roHere==='function'&&roHere()){roSay();return;}
     if(typeof nudgeSettle==='function') nudgeSettle();
@@ -3709,13 +4196,17 @@
     redoStack.push(histSnap);histSnap=undoStack.pop();
     /* stepping back over a whole-deck restore moves the head back; over
        an Update, the figures' old copies come back */
+    var put=[];
     histHeadMarks.forEach(function(m){
       if(m.depth!==undoStack.length+1) return;
-      if(m.emb) histEmbPut(m.emb.was,true); else histHeadTo(m.from);});
-    updateUndoBtns();histRestore(histSnap);presentRowsSync();
+      if(m.emb){put.push(m.emb.was);histEmbPut(m.emb.was);}
+      else histHeadTo(m.from);});
+    updateUndoBtns();histRestore(histSnap);
+    put.forEach(histEmbCut);
+    presentRowsSync();
   }
   function redo(){
-    if(histOnFiles()){if(folderRedos.length) fdpRedo();return;}
+    if(histOnFiles()){if(folderUndoNext(folderRedos)>=0) fdpRedo();return;}
     if(typeof roHere==='function'&&roHere()){roSay();return;}
     if(typeof nudgeSettle==='function') nudgeSettle();
     if(typeof jnSettle==='function') jnSettle();
@@ -3724,14 +4215,14 @@
     undoStack.push(histSnap);histSnap=redoStack.pop();
     histHeadMarks.forEach(function(m){
       if(m.depth!==undoStack.length) return;
-      if(m.emb) histEmbPut(m.emb.now,false); else histHeadTo(m.to);});
+      if(m.emb) histEmbPut(m.emb.now); else histHeadTo(m.to);});
     updateUndoBtns();histRestore(histSnap);presentRowsSync();
   }
   function updateUndoBtns(){
     var u=$('#dc-undo'),r=$('#dc-redo');
     if(histOnFiles()){
-      if(u) u.disabled=!folderUndos.length;
-      if(r) r.disabled=!folderRedos.length;
+      if(u) u.disabled=folderUndoNext(folderUndos)<0;
+      if(r) r.disabled=folderUndoNext(folderRedos)<0;
       return;
     }
     /* (a note being written has steps of its own: 59b) */
@@ -3898,10 +4389,11 @@
     deckViewChanged(stemOrRef);
     cardElMemo.clear();  /* and a card may stand elsewhere: see its
                             declaration beside frameNodeCache */
-    if(stemOrRef==null){frameNodeCache={};return;}
+    if(stemOrRef==null){frameNodeCache={};embLooked={};return;}
     var pfx=stemOrRef+'::';
-    Object.keys(frameNodeCache).forEach(function(k){
-      if(k.indexOf(pfx)===0) delete frameNodeCache[k];});
+    [frameNodeCache,embLooked].forEach(function(l){
+      Object.keys(l).forEach(function(k){
+        if(k.indexOf(pfx)===0) delete l[k];});});
   }
   /* A figure is a kept copy unless a live link is asked for. cloneBody
      reads the deck's own copy first and the open card only as a fallback,
@@ -3926,6 +4418,54 @@
        it was built from is exactly what just changed */
     dropFrameCache(k);
     if(k!==ref) dropFrameCache(ref);
+  }
+  /* A live link cut: from now on the figure is a kept copy, of what it
+     shows (refUnlink) or of `e`, and this file's own where others keep
+     another (embNameFor) */
+  function refUnlink(ref){refKeep(ref,embTaken(ref));}
+  function refKeep(ref,e){
+    var at=normRef(ref)||ref;
+    setRefLive(ref,0);
+    var n=e?embKept(at,e):at;
+    if(n!==at) refsAs(pres,function(r){return r===ref||r===at?n:null;});
+  }
+  /* A live link is its file's, so what goes to another file has a kept
+     copy of what it showed instead: the ref of each live link on these
+     `slides` of presentation `p`, with the name of that copy; or null */
+  function liveNames(p,slides){
+    var out=null;
+    if(!p||!p.live) return out;
+    withDeck(p,function(){
+      embRefsOf({slides:slides}).forEach(function(r){
+        var e=!(out&&out[r])&&refIsLive(r)&&embTaken(r);
+        if(e) (out=out||{})[r]=embKept(normRef(r)||r,e);
+      });
+    });
+    return out;
+  }
+  /* ...and copies of those slides, by those names */
+  function liveLeft(slides,names){
+    if(names) refsAs({slides:slides},function(r){return names[r];});
+  }
+  /* A figure as a save writes it: the copy it is drawn from or, for a live
+     link and a figure with no copy yet, the notebook's card. */
+  function embTaken(ref){
+    var it=resolveRef(ref),e;
+    if(it&&!it.emb){
+      var b=cloneBody(ref); if(!b) return null;
+      e={title:it.title||'',kind:it.kind||'',html:b.outerHTML};
+      /* html comes from cloneBody (the kept copy), so the code must come
+         from the same preference. Otherwise a save advances half the
+         snapshot, and embStore's guard, which compares only html, records
+         no way back. */
+      var cc=it.hasCode?frameCode(ref):null;
+      if(cc) e.code=cc.outerHTML;
+      return e;
+    }
+    var had=embFor(ref); if(!had) return null;
+    e={title:had.title,kind:had.kind,html:had.html};
+    if(had.code) e.code=had.code;
+    return e;
   }
   /* `fromLive` asks the notebook, not the frame. The staleness comparison,
      the capture it feeds, and a chart re-reading its table need that and
@@ -3972,8 +4512,7 @@
        fromLive=1 to answer the staleness question, and that must not take
        a snapshot: the probe is not a render and must not leave a trail, or
        Previous figure would show a picture the slide never showed. */
-    var it=resolveRef(ref);
-    if(it&&!fromLive) frameSnaps[it.ns]=b.outerHTML;
+    if(!fromLive&&resolveRef(ref)) frameSnaps[normRef(ref)]=b.outerHTML;
     return b;
   }
   /* The code facet prefers the deck's kept copy, as the figure does, so
@@ -4061,10 +4600,12 @@
        outerHTML snapshot — now runs only when the cache was dropped,
        i.e. on first sight or after the source card actually changed.
        See the invalidation list on frameNodeCache above. */
-    /* a live link is one file's: its frame is not the one another file
-       draws from the kept copy */
-    var key=(normRef(ref)||String(ref||''))+'::'+(part||'auto')
-      +(refIsLive(ref)?'::live':'');
+    /* by where its copy is kept: a bare ref with a copy of its own is not
+       drawn as the notebook's card. A live link is one file's: its frame is
+       not the one another file draws from the kept copy */
+    var live=refIsLive(ref);
+    var key=((live?normRef(ref):embAt(ref))||String(ref||''))+'::'
+      +(part||'auto')+(live?'::live':'');
     var hit=frameNodeCache[key];
     if(hit) return hit.cloneNode(true);
     var f=cellFacets(ref);
@@ -4395,13 +4936,16 @@
   var traceView='cells';   /* 'cells' list or 'tree' (docs tree, reused) */
   var TRACE_COLORS=['#39a9c0','#ff6b57','#f0a848','#46a892',
     '#c98fd0','#5b8dd6'];
+  /* a hidden step is a cell, whichever version of it a slide shows */
   function hiddenSet(s){
-    var h={};(s&&s.hidden||[]).forEach(function(r){h[r]=1;});return h;
+    var h={};
+    (s&&s.hidden||[]).forEach(function(r){h[refCell(r)]=1;});
+    return h;
   }
   function toggleHidden(s,ns){
     if(!s) return;
     s.hidden=s.hidden||[];
-    var i=s.hidden.indexOf(ns);
+    var i=s.hidden.map(refCell).indexOf(refCell(ns));
     if(i>=0) s.hidden.splice(i,1); else s.hidden.push(ns);
     markDirty();
   }
@@ -4429,7 +4973,7 @@
   }
   /* one lineage group for a SINGLE plot/item (the docs popup) */
   function lineageForItem(ns){
-    var it=ITEMS[ns]; if(!it) return null;
+    var it=nbItem(ns); if(!it) return null;
     var steps=[],seen={};
     (it.chain||[]).forEach(function(anchor){
       var up=ITEMS[nsKey(it.nb,anchor)];
@@ -5346,7 +5890,7 @@
         var up=ITEMS[ns];
         if(up&&up.hasCode&&!seen2[ns]){seen2[ns]=1;steps.push(up);}
       });
-      if(f.it.hasCode&&!seen2[f.it.ns]) steps.push(f.it);
+      if(f.it.hasCode&&!seen2[refCell(f.it.ns)]) steps.push(f.it);
       if(steps.length)
         groups.push({it:f.it,steps:steps,
           color:TRACE_COLORS[groups.length%TRACE_COLORS.length]});

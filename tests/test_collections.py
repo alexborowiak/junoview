@@ -44,11 +44,13 @@ def test_it_is_a_deck_part():
 
 def test_the_store_knows_the_kind():
     decks = assets.load("js/deck/10-decks.js")
-    norm = decks.split("  function normPres(p,stem){")[1]
-    assert "if(p&&p.kind==='collection') return colNorm(p,stem);" in norm
+    norm = decks.split("  function normPres(p,stem,how){")[1]
+    assert "if(p&&p.kind==='collection') return colNorm(p,stem,how);" in norm
     # one rule for absorbing embedded copies, a deck's and a collection's
-    assert "  function embAbsorb(p,ns){" in decks
-    assert "    embAbsorb(p,ns);\n" in norm
+    assert "  function embAbsorb(p,ns,stem,how){" in decks
+    assert "    names=embAbsorb(p,ns,stem,how);\n" in norm
+    assert "embAbsorb(p,ns,stem,how);" in lift_fn(
+        assets.load("js/deck/64-collections.js"), "colNorm")
     # (the summary reads the deck's facts -- presFacts, its item count
     # among them -- rather than the whole deck)
     assert "col:isColPres(p),items:isColPres(p)?p.items:0," in decks
@@ -179,10 +181,11 @@ def test_it_opens_as_its_own_tab():
 
 def test_the_feed_keeps_copies_and_links():
     js = _js()
-    # a collected cell's picture is the deck's kept copy, taken now
+    # a collected cell's picture is a kept copy, taken now
+    assert "cloneBody(ref,true)" in lift_fn(js, "colTaken")
     cap = lift_fn(js, "colCapture")
-    assert "var b=cloneBody(ref,true);" in cap
-    assert "embStore(normRef(ref)||ref,e);" in cap
+    assert "var e=colTaken(ref); if(!e) return false;" in cap
+    assert "embStore(embAt(ref),e);" in cap
     # the card's own facts ride along so the filters read it the same
     item = lift_fn(js, "colItemFromCard")
     for k in ("'kind','role','note','noout','labelled','ck'",

@@ -294,7 +294,7 @@ def test_the_page_drops_the_same_numbers():
 
     import pytest
 
-    from helpers_js import js_engine, lift_fn
+    from helpers_js import js_engine, lift_fn, lift_var
     from junoview import assets
 
     eng = js_engine()
@@ -326,8 +326,9 @@ function splitRef(r){return r.split('::');}
 function colId(){return 'x';} function jnId(){return 'x';}
 function embAbsorb(){} function jnColor(){return ['none'];}
 Date.now=function(){return 7;};
-""" + "\n".join(lift_fn(src, f) for f in (
-        "normPres", "advSec", "advAutoNorm",
+""" + lift_var(src, "ANN_WORDS") + "\n".join(lift_fn(src, f) for f in (
+        "normPres", "isObj", "fileObjs", "fileWords", "annRead",
+        "guidesRead", "advSec", "advAutoNorm",
         "colNorm", "colNormItem", "colRideNorm", "colBoxNorm",
         "colBoxMin", "colPlayNorm", "colPlayFxs", "colPlayDef", "colFin",
         "colIsFurn", "colShapeIds", "colAnimFxs", "colMotionIds", "colHex",

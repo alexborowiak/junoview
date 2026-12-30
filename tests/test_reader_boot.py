@@ -453,7 +453,7 @@ def test_plotly_for_a_notebook_not_shown_yet_loads_when_idle():
 
 def test_a_plain_note_goes_in_place_named_as_a_fresh_load_names_it():
     old, new, nb, idx, cid = _insert(NB, "load", "Fresh words.")
-    got = note_in_place(old, new, cid, idx, nb)
+    got = note_in_place(old, new, idx, nb)
     assert got is not None
     assert got["after"] == "load" and got["index"] == idx == 3
     # notes are numbered in order: the new one is the second, and the two
@@ -469,35 +469,41 @@ def test_a_plain_note_goes_in_place_named_as_a_fresh_load_names_it():
     # the raw view renders markdown and code cells, in order
     assert got["rawpos"] == 3 and got["rawcount"] == 7
     # first in its section: after nothing
-    old, new, nb, idx, cid = _insert(NB, "", "Appended.")
-    tail = note_in_place(old, new, cid, idx, nb)
+    old, new, nb, idx, _cid = _insert(NB, "", "Appended.")
+    tail = note_in_place(old, new, idx, nb)
     assert tail is not None and tail["after"] == "cell:end"
     assert tail["item"]["card"] == "note-4" and tail["renames"] == []
 
 
 def test_anything_more_than_one_note_re_mounts_instead():
     # a heading opens a section
-    old, new, nb, idx, cid = _insert(NB, "load", "## A new section\n\ntext")
-    assert note_in_place(old, new, cid, idx, nb) is None
+    old, new, nb, idx, _cid = _insert(NB, "load", "## A new section\n\ntext")
+    assert note_in_place(old, new, idx, nb) is None
     # a #### kicker regroups the outline rows after it
-    old, new, nb, idx, cid = _insert(NB, "load", "#### Kicker\n\ntext")
-    assert note_in_place(old, new, cid, idx, nb) is None
+    old, new, nb, idx, _cid = _insert(NB, "load", "#### Kicker\n\ntext")
+    assert note_in_place(old, new, idx, nb) is None
     # the first note of a notebook adds the outline key's markdown dot
     bare = {"cells": [c for c in NB["cells"] if c["cell_type"] == "code"]}
-    old, new, nb, idx, cid = _insert(bare, "load", "First note.")
-    assert note_in_place(old, new, cid, idx, nb) is None
+    old, new, nb, idx, _cid = _insert(bare, "load", "First note.")
+    assert note_in_place(old, new, idx, nb) is None
     # cells with no id are anchored by position (code) or by their order
     # (notes): a note inserted before them moves them
     noid = copy.deepcopy(NB)
     for c in noid["cells"]:
         c.pop("id", None)
     noid["cells"][2]["source"] = "load()"
-    old, new, nb, idx, cid = _insert(noid, "cell:p2", "Between.")
+    old, new, nb, idx, _cid = _insert(noid, "cell:p2", "Between.")
     assert idx == 3
-    assert note_in_place(old, new, cid, idx, nb) is None
+    assert note_in_place(old, new, idx, nb) is None
     # ...while one added after all of them moves nothing
+    old, new, nb, idx, _cid = _insert(noid, "", "At the end.")
+    assert note_in_place(old, new, idx, nb) is not None
+    # ...and in a notebook whose format has no ids it has none either
+    noid.update(nbformat=4, nbformat_minor=2)
     old, new, nb, idx, cid = _insert(noid, "", "At the end.")
-    assert note_in_place(old, new, cid, idx, nb) is not None
+    got = note_in_place(old, new, idx, nb)
+    assert cid == "" and got is not None
+    assert f'data-noteidx="{idx}"' in got["card"] and idx == got["index"]
 
 
 def test_the_route_sends_it_only_while_the_page_matches_the_disk(tmp_path):

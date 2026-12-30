@@ -201,9 +201,9 @@ def test_every_real_rehearsal_exit_records_and_repaints(out):
     """
     start = out.index("function rehStop(){")
     stop = out[start:out.index("  function rehStats(){", start)]
-    assert "rehSave(runs);" in stop
+    assert "rehSave(runs,f.nm);" in stop
     assert "renderReh();" in stop
-    assert stop.index("rehSave(runs);") < stop.index("renderReh();")
+    assert stop.index("rehSave(runs,f.nm);") < stop.index("renderReh();")
 
     start = out.index("function lastChance(e){")
     leave = out[start:out.index("  function editableText(", start)]
@@ -308,9 +308,9 @@ def test_not_every_run_counts_as_a_rehearsal(out):
     The kept run says so in a few words. One that is dropped says nothing:
     nobody who looked at two slides asked to be timed.
     """
-    assert "    if(rehSeen<2||total<REH_MIN_SEC) return;" in out
+    assert "      if(ids.length<2||total<REH_MIN_SEC) return;" in out
     assert "Too short to count" not in out
-    assert "toast('Rehearsal: '+fmtMins(total/60)+', '" in out
+    assert "toast('Rehearsal: '+fmtMins(secs/60)+', '" in out
 
 
 def test_the_clock_starts_and_stops_where_present_mode_does(out):

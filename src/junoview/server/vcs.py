@@ -20,7 +20,7 @@ from pathlib import Path
 
 from ..notebook.directives import split_directives
 from ..notebook.model import Document, Item
-from ..notebook.outputs import as_text, render_outputs
+from ..notebook.outputs import as_dict, as_dicts, as_text, render_outputs
 from ..notebook.parser import parse_notebook
 from ..notebook.presentations import plain_presentations
 from ..render.markdown import md_to_html
@@ -373,11 +373,8 @@ def _output_stub(out: dict) -> dict:
                 "text": "x" if as_text(out.get("text", "")).strip() else ""}
     if kind == "error":
         return {"output_type": kind, "traceback": []}
-    data = out.get("data", {})
-    if not isinstance(data, dict):
-        return {"output_type": kind, "data": {}}
     stub: dict = {}
-    for mime, value in data.items():
+    for mime, value in as_dict(out.get("data")).items():
         if mime == "text/html":
             # The short marker keeps xarray/interactive HTML classified the
             # same way as its full payload, without copying it into markup.
@@ -407,14 +404,11 @@ def _output_stub(out: dict) -> dict:
 def _light_document(nb: dict) -> Document:
     """Use the real parser's group/stack/primary rules with tiny outputs."""
     cells = []
-    for cell in nb["cells"]:
-        if not isinstance(cell, dict):
-            continue
+    for cell in as_dicts(nb["cells"]):
         copy = dict(cell)
         if cell.get("cell_type") == "code":
             copy["outputs"] = [
-                _output_stub(out) for out in cell.get("outputs", [])
-                if isinstance(out, dict)]
+                _output_stub(out) for out in as_dicts(cell.get("outputs"))]
         cells.append(copy)
     # Saved decks in notebook metadata can also carry images. The cell
     # parser needs no deck metadata to decide a card's anchor.
@@ -492,9 +486,7 @@ def _history_output_html(output: dict) -> str:
     Keep the renderer's safe image/text/Plotly forms, but allowlist arbitrary
     HTML. SVG is an inert image URL here, never inline document markup.
     """
-    data = output.get("data", {})
-    if not isinstance(data, dict):
-        data = {}
+    data = as_dict(output.get("data"))
     if ("image/svg+xml" in data and not any(mime in data for mime in (
             "application/vnd.plotly.v1+json", "video/mp4", "video/webm",
             "video/ogg", "image/png", "image/gif", "image/jpeg"))):
@@ -550,9 +542,9 @@ def _git_cell_version(f: Path, commit: str, anchor: str,
     # The parser's `stack:` steps are not members; include only the
     # specifically referenced cells, in the same order as the card.
     by_id: dict[str, int] = {}
-    for i, cell in enumerate(old["cells"]):
-        if isinstance(cell, dict) and cell.get("cell_type") == "code":
-            src = as_text(cell.get("source", ""))
+    for i, cell in enumerate(as_dicts(old["cells"])):
+        if cell.get("cell_type") == "code":
+            src = as_text(cell.get("source"))
             directives, _ = split_directives(src)
             if directives.get("id"):
                 by_id.setdefault(directives["id"], i)
@@ -567,9 +559,7 @@ def _git_cell_version(f: Path, commit: str, anchor: str,
     blocks: list[str] = []
     for i in indices:
         cell = old["cells"][i]
-        outputs = cell.get("outputs", [])
-        if not isinstance(outputs, list):
-            continue
+        outputs = as_dicts(cell.get("outputs"))
         serialized = json.dumps(outputs, ensure_ascii=False)
         total += len(serialized.encode("utf-8"))
         if total > CELL_HISTORY_OUTPUT_CAP:

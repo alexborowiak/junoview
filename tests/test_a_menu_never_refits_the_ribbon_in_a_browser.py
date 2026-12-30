@@ -187,6 +187,11 @@ def _annots(pg):
     return pg.evaluate("SemApp.deckPres().slides[0].annots||[]")
 
 
+def _drawn(pg):
+    return pg.evaluate("document.querySelector("
+                       "'#deck-stage .annot-layer>.an-item').outerHTML")
+
+
 @pytest.mark.parametrize("obj,tab,ctl,picks", [
     (_TEXT, "style", "#fmt-tfx", ["#tfx-sp-loose", "#tfx-sp-tight"]),
     (_CODE, "code", "#cb-bgbtn", ["#cp-alpha", "#cp-alpha"]),
@@ -201,7 +206,7 @@ def test_a_pick_in_a_folded_group_leaves_its_menu_open(
     _open_folded(pg, obj, tab, ctl)
     # the first pick, then a later one, further back along a slider
     for pick, along in zip(picks, (0.6, 0.3), strict=True):
-        was = _annots(pg)
+        was, drew = _annots(pg), _drawn(pg)
         x, y, w, h = pg.evaluate(
             "s=>{const e=document.querySelector(s);"
             "e.scrollIntoView({block:'nearest'});"
@@ -209,7 +214,9 @@ def test_a_pick_in_a_folded_group_leaves_its_menu_open(
             "return [r.x,r.y,r.width,r.height]}", pick)
         pg.mouse.click(x + w * along, y + h / 2)
         _settle(pg)
-        assert _annots(pg) != was, (pick, along, "changed nothing")
+        assert _drawn(pg) != drew, (pick, along, "changed nothing")
+        # a colour of the picker is only shown until Apply is pressed
+        assert (_annots(pg) == was) == (pick == "#cp-alpha"), (pick, along)
         # the control is in the pop-up and what was picked is in the menu
         assert (_shows(pg, ctl), _shows(pg, pick)) == (True, True), (
             pick, along)
