@@ -73,8 +73,8 @@ text-shadow:0 1px 3px #000}
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#15130f">
 <link rel="stylesheet" href="core.7b06503b6895b92c.css">
-<link rel="stylesheet" href="app.4b30151c8fb72f4e.css">
-<link rel="stylesheet" href="deck.84cb137fdeeeedc5.css">
+<link rel="stylesheet" href="app.358c649530519e3d.css">
+<link rel="stylesheet" href="deck.aaf95ca287244b98.css">
 <script>
 /* An inline $..$ is maths when its dollars touch the formula ($x$, $5x$)
    or what is between them reads as TeX (a command, a power or a
@@ -129,7 +129,7 @@ window.MathJax = {
 </script>
 <script async id="jv-mathjax" data-src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js" onload="this.setAttribute('data-state','loaded')" onerror="this.setAttribute('data-state','failed')"></script>
 
-<meta name="junoview-build" content="2e755b3fab36">
+<meta name="junoview-build" content="cb6ef6d1b427">
 <script>/* The generated application is already on the page. This bridge is
    installed before app.js (build_web writes it into the page's <head>,
    where a separate file would cost a round trip before the body could
@@ -247,7 +247,7 @@ window.MathJax = {
     else window.addEventListener('load',idle);
   }
   settled(function(){idleDue=true;if(!holds) start();});
-  window.__jvBuild='2e755b3fab36';
+  window.__jvBuild='cb6ef6d1b427';
   window.__jvUpdateBar=function(says){
     if(document.getElementById('jv-newbuild')||!document.body) return;
     var bar=document.createElement('div');bar.id='jv-newbuild';
@@ -1061,13 +1061,13 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
       <!-- the wordmark is the page's heading, below (lp-hero) -->
       <!-- The version stays on Home's first screen, alone in the window's
            top right corner, out of the wordmark's way. -->
-      <span class="lp-ver"><span class="welcome-ver" title="Last updated 29 Dec 2026 at 14:33 (commit e5c03631)">v0.2.0 build 2128</span></span>
+      <span class="lp-ver"><span class="welcome-ver" title="Last updated 30 Dec 2026 at 18:43 (commit 61b712ba)">v0.2.0 build 2132</span></span>
       <div class="welcome-id">
         <div class="welcome-hero"><svg class="jv-logo" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Junoview"><g stroke="#1D9E75" stroke-width="2.5" stroke-linecap="round" opacity="0.8"><line x1="169.55" y1="118.64" x2="186.93" y2="123.29"/><line x1="150.91" y1="150.91" x2="163.64" y2="163.64"/><line x1="118.64" y1="169.55" x2="123.29" y2="186.93"/><line x1="81.36" y1="169.55" x2="76.71" y2="186.93"/><line x1="49.09" y1="150.91" x2="36.36" y2="163.64"/><line x1="30.45" y1="118.64" x2="13.07" y2="123.29"/><line x1="30.45" y1="81.36" x2="13.07" y2="76.71"/><line x1="49.09" y1="49.09" x2="36.36" y2="36.36"/><line x1="81.36" y1="30.45" x2="76.71" y2="13.07"/><line x1="118.64" y1="30.45" x2="123.29" y2="13.07"/><line x1="150.91" y1="49.09" x2="163.64" y2="36.36"/><line x1="169.55" y1="81.36" x2="186.93" y2="76.71"/></g><circle cx="100" cy="100" r="66" fill="#0F6E56"/><circle cx="100" cy="100" r="66" fill="none" stroke="#EF9F27" stroke-width="3.5"/><circle cx="100" cy="100" r="42" fill="#185FA5"/><circle cx="100" cy="100" r="18" fill="#04342C"/><circle cx="100" cy="12" r="7.5" fill="#EF9F27"/><circle cx="176.21" cy="144" r="7.5" fill="#EF9F27"/><circle cx="23.79" cy="144" r="7.5" fill="#EF9F27"/></svg></div>
         <!-- The build field is the version and build number, with the date
              the app last changed as its tooltip. Empty in a rendered
              notebook; see build_info.py. -->
-        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 29 Dec 2026 at 14:33 (commit e5c03631)">v0.2.0 build 2128</span></div>
+        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 30 Dec 2026 at 18:43 (commit 61b712ba)">v0.2.0 build 2132</span></div>
       </div>
       <!-- Start here, whichever "here" is meant. The front door offers
            ways to open a notebook and also to make or open a
@@ -2544,7 +2544,8 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
     </div>
   </section>
 </div>
-<div class="helpdlg" id="helpdlg" hidden>
+<div class="helpdlg" id="helpdlg" role="dialog" aria-modal="true"
+  aria-label="Help" hidden>
   <div class="help-box">
     <div class="help-head">
       <span class="help-title">Help</span>
@@ -2574,7 +2575,7 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
           title="Find words in Help"></label>
       <span class="help-find-n" id="help-find-n" aria-live="polite"></span>
     </div>
-    <div class="help-body">
+    <div class="help-body" tabindex="-1">
       
 <h3>What this is</h3>
 <p><b>A new way to present ideas.</b> A free presentation editor for
@@ -2756,7 +2757,9 @@ outline</span>
 <span><kbd>Ctrl</kbd>+<kbd>O</kbd></span><span>Open a notebook</span>
 <span><kbd>Ctrl</kbd>+<kbd>F</kbd></span><span>Find in this notebook,
 including inside cells the filters have folded</span>
-<span><kbd>?</kbd></span><span>This help</span>
+<span><kbd>Ctrl</kbd>+<kbd>K</kbd></span><span>Find a file by its name
+and open it</span>
+<span><kbd>F1</kbd> or <kbd>?</kbd></span><span>This help</span>
 </div>
 <p>In the presentation / poster editor:</p>
 <div class="help-keys">
@@ -2829,6 +2832,8 @@ the front / the back)</span>
 <span>New comment on the selected object, or on the slide</span>
 <span><kbd>Ctrl</kbd>+<kbd>S</kbd></span>
 <span>Save, even with the caret in a box</span>
+<span><kbd>F1</kbd></span>
+<span>This help. While presenting, the keys of the show</span>
 <span><kbd>Esc</kbd></span>
 <span>Drop the tool, then the selection</span>
 </div>
@@ -3390,10 +3395,12 @@ exported web page takes the same swipes, and a touch brings up
 <b>Back</b> and <b>End show</b>.</li>
 <li><b>Slide sorter.</b> <i>View &rsaquo; Slide sorter</i> shows every slide as
 a tile. Click to pick one, <kbd>Ctrl</kbd>+click to add or take out,
-<kbd>Shift</kbd>+click for a run, <kbd>Ctrl</kbd>+<kbd>A</kbd> for all;
-drag the picked slides to a new place (they join the section they land
-in); <b>Duplicate</b> (<kbd>Ctrl</kbd>+<kbd>D</kbd>), <b>New section</b>
-and <b>Delete</b> act on them, each one step for <kbd>Ctrl</kbd>+<kbd>Z</kbd>;
+<kbd>Shift</kbd>+click for a run, <kbd>Ctrl</kbd>+<kbd>A</kbd> for all.
+The arrow keys go from slide to slide, and <b>Find a slide</b> shows only the
+slides with those words. Drag the picked slides to a new place (they join the
+section they land in); <b>Duplicate</b> (<kbd>Ctrl</kbd>+<kbd>D</kbd>),
+<b>New section</b> and <b>Delete</b> act on them, each one step for
+<kbd>Ctrl</kbd>+<kbd>Z</kbd>;
 a double-click or <kbd>Enter</kbd> opens a slide. While presenting it is
 the overview map: a click goes to the slide.</li>
 <li><b>A chart&rsquo;s numbers.</b> <i>Edit numbers</i> (in Chart
@@ -3701,7 +3708,9 @@ Quarto read them. The list beside a logbook&rsquo;s Markdown is what
 History</i> lists a snapshot from every time you opened or saved
 this presentation, and shows the one you pick beside the presentation as it is now,
 slide by slide, marked <i>changed</i>, <i>new</i>, <i>gone</i> or
-<i>moved</i>. The small diagrams keep a long history quick; use <b>Show
+<i>moved</i>. It says what about an object changed, such as its border or its
+animation, and which setting did. A Notes page is read note by note. The small
+diagrams keep a long history quick; use <b>Show
 full slides</b> on any row to see both slides in full, read only. Slides are
 paired by their own identity rather than by
 position, so inserting one does not report everything below it as
@@ -4170,7 +4179,9 @@ lists its files in their folders; <b>double-click</b> a file to open it as a
 tab. A project opens on <b>File control</b>, which lists all of it: point at a
 file to see what is in it, and <b>double-click</b> it to open it. <b>Pin
 below</b>, on the preview, keeps it at the foot of the page, for the file
-you pick. <b>Present</b> on File control (<b>F5</b>) shows the project
+you pick. <b>Large icons</b> show one folder at a time: the arrow keys go from
+file to file, <b>Enter</b> opens one and <b>Backspace</b> goes back up.
+<b>Present</b> on File control (<b>F5</b>) shows the project
 full screen, with no ribbon: a file you open is a tab under the page, a
 presentation or a starboard is played, <b>Esc</b> goes back to File control,
 and <b>End show</b> or <b>Esc</b> on File control ends it.
@@ -4180,7 +4191,9 @@ The tabs along the top are that project&rsquo;s open files, beside the tabs of
 any other project or file you have open; click one to switch to it.
 <b>New</b>, <b>Folder</b> and <b>Add files</b> make files and
 folders in the selected folder; drag a file onto a folder to move it, or
-right-click it to open, rename, move or delete it. <b>Open</b>
+right-click it to open, rename, move or delete it. On File control
+<b>Ctrl+Z</b> takes back what you did there last (a new file, a new name, a
+move, a delete) and <b>Ctrl+Y</b> does it again. <b>Open</b>
 adds a presentation you already have: <b>Copy into project</b> (the
 original is left as it is) or <b>Move into project</b> (the original goes,
 and only the project&rsquo;s copy is left). <b>Insert &rsaquo;
@@ -4418,8 +4431,9 @@ slide on screen. <i>File &rsaquo; Contents</i>, there once a presentation has
 two sections, lists them with their slides and size. Drag a row by its handle
 to move the section, or open a row to drag its slides into another.
 <b>Link a presentation in</b>, on that page, shows another presentation&rsquo;s
-slides here, <i>read only</i>, and changes when that presentation does. Click a
-linked slide for the two ways to change it: <b>Enable edits here</b> (what you
+slides here, <i>read only</i>, and changes when that presentation does. A slide
+you hide here, or its notes, stay as you set them. Click a linked slide for
+the two ways to change it: <b>Enable edits here</b> (what you
 change here changes the original too) or <b>Make a copy here</b> (the
 slides become this one&rsquo;s own). Save&rsquo;s &#9662; can then save
 <b>Just this presentation</b> or the linked ones with it. Presenting, PDF,
@@ -4533,8 +4547,10 @@ another computer. In a project a kit can be a file of the project, which its
 new presentations start with.</li>
 <li><b>Templates of your own.</b> <i>File &rsaquo; Save as template</i> keeps
 the presentation, poster or board on screen, with the slides you pick as
-examples, in this browser or in the project. It is offered where a new one is
-made, as a picture of its first slide, with Rename and Remove under it.</li>
+examples, in this browser or in the project. The notes about the whole talk,
+the scratchpad and the lecture ink stay out of it. It is offered where a new
+one is made, as a picture of its first slide, with Rename and Remove under
+it.</li>
 <li><b>Maths in a text box.</b> Type LaTeX between dollars anywhere in
 your words (<code>$z = x - \bar{x}$</code> inside a sentence, or
 <code>$$&hellip;$$</code> on its own for a display equation) and it
@@ -4901,7 +4917,8 @@ writes or resembles and implies no endorsement.</small></p>
     </div>
   </div>
 </div>
-<div class="tour" id="tour" hidden>
+<div class="tour" id="tour" role="dialog" aria-modal="true"
+  aria-labelledby="tour-title" aria-describedby="tour-text" hidden>
   <div class="tour-hole" id="tour-hole"></div>
   <div class="tour-tip" id="tour-tip">
     <div class="tour-tip-h">
@@ -4917,7 +4934,8 @@ writes or resembles and implies no endorsement.</small></p>
     </div>
   </div>
 </div>
-<div class="opendlg" id="opendlg" hidden>
+<div class="opendlg" id="opendlg" role="dialog" aria-modal="true"
+  aria-label="Open" hidden>
   <div class="odlg-box">
     <div class="odlg-head">
       <button class="dbtn" id="odlg-up" title="Go to the folder above">&#8593; Up</button>
@@ -4972,7 +4990,8 @@ writes or resembles and implies no endorsement.</small></p>
 <div class="drophint" id="drophint" hidden>Drop to open</div>
 <!-- Full screen for looking closely at a plot. The bar has words and
      icons like every other bar; the wheel and a drag zoom without it. -->
-<div class="figmax" id="figmax" hidden>
+<div class="figmax" id="figmax" role="dialog" aria-modal="true"
+  aria-label="Enlarged figure" hidden>
   <div class="figmax-bar" id="figmax-bar">
     <button class="figmax-b" id="figmax-zout" type="button"
       title="Zoom out (−)" aria-label="Zoom out"
@@ -5019,9 +5038,10 @@ writes or resembles and implies no endorsement.</small></p>
   <button class="vx-item" type="button" role="menuitem" id="vx-print"
     title="Print, or save a PDF from the print window"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.4 2.4h6l3.2 3.2v8a.8.8 0 0 1-.8.8H3.4a.8.8 0 0 1-.8-.8V3.2a.8.8 0 0 1 .8-.8Z"/><path d="M9.2 2.4v3.4h3.4"/><path d="M5.4 9h5.2M5.4 11.4h3.4"/></svg><span>Print or PDF</span></button>
 </div>
-<div class="note-dlg" id="note-dlg" hidden>
+<div class="note-dlg" id="note-dlg" role="dialog" aria-modal="true"
+  aria-labelledby="note-dlg-h" hidden>
   <div class="note-dlg-box">
-    <div class="note-dlg-h">Add a markdown note</div>
+    <div class="note-dlg-h" id="note-dlg-h">Add a markdown note</div>
     <div class="note-dlg-sub" id="note-dlg-sub"></div>
     <textarea id="note-dlg-src" rows="6" spellcheck="true"
       placeholder="Markdown"></textarea>
@@ -12274,7 +12294,7 @@ With the keyboard: the arrows go along the list, Enter opens, F2 renames and Del
      runtime. Must come before app.js/deck.js so their bic() helpers
      see it at load (see the icon-set comment in branding.py). -->
 <script src="icons.62d28a321bc45575.js"></script>
-<script src="app.9fc68a50bd4de466.js"></script>
+<script src="app.204ff7def0a14b08.js"></script>
 <script src="pptx.6c8411c220933435.js"></script>
 <!-- what a saved .junoview.html runs when it is opened: inert text here,
      read by the save and written into the file -->
@@ -12459,6 +12479,6 @@ With the keyboard: the arrows go along the list, Enter opens, F2 renames and Del
   open(0,true);
 })();
 </script>
-<script src="deck.9e8c40d772462fac.js"></script>
+<script src="deck.69480bf822a8bf25.js"></script>
 </body>
 </html>

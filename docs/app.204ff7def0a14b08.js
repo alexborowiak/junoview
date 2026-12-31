@@ -53,13 +53,14 @@
     appOffs.push(x);
     if(sig&&sig.signal) sig.signal.addEventListener('abort',function(){
       appOffs=appOffs.filter(function(y){return y!==x;});});
+    return x;
   }
   /* ...a menu shown and hidden with its `hidden`, opened by `btn` */
   function appPressOffMenu(menu,btn,shut){
     if(!menu) return;
     appPressOff(function(){return menu.hidden?null:menu;},
       function(t){return menu.contains(t)||!!btn&&btn.contains(t);},
-      shut||function(){menu.hidden=true;});
+      shut||function(){menu.hidden=true;}).btn=btn;
   }
   document.addEventListener('click',function(e){
     var t=e.target;
@@ -1697,6 +1698,7 @@
         jvDeck.then(function(){if(APP.deckHub) APP.deckHub({find:true});});
         return;
       }
+      (APP.deckOverShut||APP.winsShut)();
       f.focus();f.select();
     });
   })();
@@ -1864,11 +1866,12 @@
      this keeps the same rules by itself. The menu is floated under its
      button (the bar scrolls) and closed by a pick, by a click anywhere
      else (in capture, so a menu button that stops its click still closes
-     it), and by Escape, which goes no further (the editor's Escape ladder
-     can be under it, beside the side panel) and gives the keyboard back
-     to File. aria-expanded follows the menu however it closes: a New row
-     hides it through the editor's owner. Nothing is listened for while it
-     is shut. */
+     it), by a key that opens a window (menusShut), and by Escape, which
+     goes no further (the editor's Escape ladder can be under it, beside the
+     side panel) and gives the keyboard back to File. The arrows walk its
+     rows (menuKeyWalk). aria-expanded follows the menu however it closes: a
+     New row hides it through the editor's owner. Nothing is listened for
+     while it is shut. */
   function fileMenuBoot(){
     var btn=$('#app-file'),menu=$('#app-file-menu');
     if(!btn||!menu) return;
@@ -1877,13 +1880,13 @@
       var t=e.target;
       if(!menu.contains(t)&&!btn.contains(t)) shut();
     }
-    function esc(e){
-      if(e.key!=='Escape'||menu.hidden) return;
+    function key(e){
+      if(menu.hidden) return;
+      if(e.key!=='Escape'){menuKeyWalk(e,btn,menu,true);return;}
       /* ...unless the keyboard has gone on into something opened over the
-         menu (Ctrl+K's Open dialog covers it): that Escape is the
-         dialog's, and the menu under it just goes with it. Handling it
-         here would shut a menu nobody can see and put the keyboard on File
-         behind the dialog. */
+         menu: that Escape is the dialog's, and the menu under it just goes
+         with it. Handling it here would shut a menu nobody can see and put
+         the keyboard on File behind the dialog. */
       var ae=document.activeElement;
       var mine=!ae||ae===document.body||menu.contains(ae)||btn.contains(ae);
       shut();
@@ -1898,9 +1901,10 @@
       btn.setAttribute('aria-expanded',open?'true':'false');
       var f=open?'addEventListener':'removeEventListener';
       document[f]('click',outside,true);
-      window[f]('keydown',esc,true);
+      window[f]('keydown',key,true);
     }
     function shut(){menu.hidden=true;sync();}
+    appPressOffMenu(menu,btn,shut);
     /* as floatMenu (45-images.js) places the editor's */
     function place(){
       var s=menu.style;
@@ -5608,7 +5612,8 @@
     var shown=$('#open-pop .op-tab[aria-selected="true"]');
     if(!p.hidden&&opFrom===(btn||null)
        &&(!want||(shown&&shown.dataset.op===want))){opShut(true);return;}
-    opShut(false);
+    topShut();hideDlg();
+    if(APP.deckSheetsShut) APP.deckSheetsShut();
     opFrom=btn||null;
     if(btn) btn.setAttribute('aria-expanded','true');
     var t=want||opTab();
@@ -5701,7 +5706,7 @@
     });
     var nf=$('#op-nb-file');
     if(nf) nf.addEventListener('click',function(){
-      opShut(false);
+      opShut(true);
       /* the browser's picker; the app's own folder list */
       if(APP.mode==='web') webPickFiles();
       else showDlg();
@@ -5752,6 +5757,7 @@
        replaces, so Back is never one entry per slide. The first stamp on
        load replaces too. */
     var view=viewOf(h),push=!applyingRoute&&lastView!==null&&view!==lastView;
+    if(push) nbOverShut();
     lastView=view;
     var url=location.pathname+location.search+(h==='#/'?'':h);
     try{ if(push&&history.pushState) history.pushState(null,'',url);
@@ -6126,7 +6132,10 @@
     /* Back and Forward land on an entry this code already stamped: the
        view it names is now the last one, so the next change compares
        against it and not against where you were before you went back */
+    var was=lastView;
     lastView=viewOf(location.hash||'#/');
+    /* what is open over the page was about the one being left */
+    if(lastView!==was) (APP.deckOverShut||APP.winsShut)();
     /* ...and nothing the route applies may push: the entry exists */
     applyingRoute=true;
     try{applyHash(location.hash);}finally{applyingRoute=false;}
@@ -6773,8 +6782,11 @@
     /* a collection is not a notebook: it has no raw cells, no tree of how
        its cells connect and no sections of its own to page through */
     var col=!!(sh&&sh.collection);
-    ['#ab-look','#ab-pages'].forEach(function(s){
+    ['#ab-look','#ab-pages','#ab-saveview'].forEach(function(s){
       var g=$(s);if(g) g.hidden=col;});
+    /* a view is of a notebook: not of a code trail or an earlier version */
+    var nv=$('#ab-newview');
+    if(nv) nv.hidden=!!sh&&!nbOwnTab(sh);
     /* On a collection, Present shows it full screen with the tools put
        away, and its canvas's Play is the show: the header's door is named
        by what it does there */
@@ -7420,20 +7432,26 @@
       });
   }
   /* An open menu sits at the end of the page, far from its button in
-     Tab's order: Tab goes round the two, and Up and Down (`arrows`) step
-     through the menu's own controls. */
+     Tab's order: Tab goes round the two. Up and Down (`arrows`) step
+     through the menu's own controls, and Home and End go to the first and
+     the last, as in the editor's menus (menuArrowKey, 45-images.js). */
   function menuKeyWalk(e,btn,menu,arrows){
     var tab=e.key==='Tab',a=document.activeElement,
-      up=tab?e.shiftKey:e.key==='ArrowUp';
+      up=tab?e.shiftKey:e.key==='ArrowUp',
+      end={Home:'Home',End:'End'}[e.key];
     if(e.ctrlKey||e.altKey||e.metaKey) return;
-    if(!tab&&!(arrows&&(up||e.key==='ArrowDown'))) return;
+    if(!tab&&!(arrows&&(up||end||e.key==='ArrowDown'))) return;
     var inn=menu.contains(a),st=$$('button,a[href],input,select,[tabindex]',
       menu).filter(function(n){return !n.disabled&&n.tabIndex>=0
         &&n.getClientRects().length;}),i=st.indexOf(a);
     if(!st.length||(!inn&&a!==btn&&a!==document.body)) return;
     if(!tab&&/^(SELECT|TEXTAREA)$/.test(a.tagName)) return;
+    /* (words being typed have these for themselves) */
+    if(end&&(!inn||(a.tagName==='INPUT'
+       &&!/^(radio|checkbox|button)$/.test(a.type)))) return;
     if(tab&&inn&&i!==(up?0:st.length-1)) return;
-    var to=!inn?st[up?st.length-1:0]:tab?btn
+    var to=end?st[end==='Home'?0:st.length-1]
+      :!inn?st[up?st.length-1:0]:tab?btn
       :st[(i+(up?-1:1)+st.length)%st.length];
     if(!to) return;
     e.preventDefault();e.stopPropagation();
@@ -7818,7 +7836,8 @@
       if(e.key!=='F1'||!(e.ctrlKey||e.metaKey)) return;
       var b=document.body.classList;
       if(b.contains('deck-open')||b.contains('doc-presenting')) return;
-      e.preventDefault();set(panel.hidden);
+      e.preventDefault();
+      if(!winOver(e)) set(panel.hidden);
     });
     show(lsGet(TAB_KEY)==='view'?'view':'filters');
     if(lsGet(FOLD_KEY)==='1') set(false);
@@ -8007,6 +8026,18 @@
       return html;
     });
   }
+  /* A page in a frame of its own, to the print dialog. The frame has the
+     keyboard for that; then it goes back to where it was, or no key would
+     reach the page before the next click. */
+  APP.framePrint=function(f){
+    var was=document.activeElement;
+    try{f.contentWindow.focus();f.contentWindow.print();}
+    finally{
+      window.focus();f.blur();
+      if(was&&was!==document.body&&was.isConnected)
+        try{was.focus({preventScroll:true});}catch(e){}
+    }
+  };
   /* the same page, in a frame of its own, to the print dialog */
   function viewExportPrint(stem,noDialog){
     return viewExportHtml(stem,true).then(function(html){
@@ -8020,7 +8051,7 @@
       return new Promise(function(res){
         f.onload=function(){
           if(noDialog){res(f);return;}
-          try{f.contentWindow.focus();f.contentWindow.print();}catch(e){}
+          try{APP.framePrint(f);}catch(e){}
           res(f);
         };
         f.srcdoc=html;
@@ -10163,6 +10194,7 @@
   }
   function findOpen(on){
     var bar=$('#docfind'); if(!bar) return;
+    if(on) (APP.deckOverShut||APP.winsShut)();
     bar.hidden=!on;
     /* the notebook's first lines move down clear of the bar (app.css
        body.find-open); further down the page the words stay where they
@@ -10242,8 +10274,13 @@
     document.addEventListener('keydown',function(e){
       if(!(e.ctrlKey||e.metaKey)||e.key!=='f') return;
       /* the deck editor has its own Find and owns the window while
-         it is open */
-      if(document.body.classList.contains('deck-open')) return;
+         it is open; at Home and on a tab group's page there is no
+         notebook to find in, and the key is the browser's own */
+      var cl=document.body.classList,hub=$('#presentation-hub');
+      if(cl.contains('deck-open')||cl.contains('welcoming')
+        ||cl.contains('group-viewing')) return;
+      /* (over the list of files too: they are its words) */
+      if(hub&&!hub.hidden) return;
       e.preventDefault();
       if(!repoFind()) findOpen(true);
     });
@@ -10621,20 +10658,32 @@
       /* a collection has no raw cells and no tree (renderFilterExtras) */
       var look=el.closest('#ab-look');
       if(look&&look.hidden) return;
+      /* behind a window they would change what nobody sees; Help and Open,
+         windows themselves, come over it */
+      if(combo!=='?'&&combo!=='Ctrl+O'&&winOver(e)) return;
       e.preventDefault();el.click();
       return;
     }
   });
+  /* F1 is Help too, on Home and in a notebook as in the editor, which
+     answers it first (05 fileKeysBoot). Left to the browser it opens the
+     browser's own. */
+  document.addEventListener('keydown',function(e){
+    if(e.key!=='F1'||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey) return;
+    e.preventDefault();
+    if(!document.body.classList.contains('doc-presenting')) showHelp();
+  });
 
   /* Ctrl+O opens a notebook from the slide editor too. APP_KEYS stands
      down while a deck is open, so the key would otherwise reach the
-     browser's Open File. Not during a talk or a pick. */
+     browser's Open File. During a talk or a pick it does nothing. */
   document.addEventListener('keydown',function(e){
     if(e.defaultPrevented||e.altKey||e.shiftKey) return;
     if(!(e.ctrlKey||e.metaKey)||String(e.key).toLowerCase()!=='o') return;
     var b=document.body.classList;
-    if(b.contains('doc-presenting')||b.contains('picking')) return;
-    if(b.contains('deck-open')&&!b.contains('slide-editing')) return;
+    if(b.contains('doc-presenting')||b.contains('picking')
+       ||(b.contains('deck-open')&&!b.contains('slide-editing'))){
+      e.preventDefault();return;}
     if(!openBtn||openBtn.hidden) return;
     /* the library (z 240) would sit over the Open dialog (z 130): its
        own notebook door closes it first */
@@ -10841,7 +10890,7 @@
       &&document.body.classList.contains('slide-editing'));
     var home=!ed&&(which==='home'||(which!=='notebook'
       &&document.body.classList.contains('welcoming')));
-    var hd=$('#helpdlg'); if(hd) hd.hidden=true;
+    hideHelp();
     /* (the editor's own guides need the editor booted) */
     if(ed&&jvDeck.pending()){jvDeck.then(function(){tourStart(which);});
       return;}
@@ -10856,9 +10905,11 @@
       ||EDITOR_TOUR_STEPS):home?HOME_TOUR_STEPS:TOUR_STEPS;
     tourKey=ed?EDITOR_TOUR_KEY:home?'':'plotline-tour';
     tourI=0;tourShow(0);
+    if(!$('#tour').hidden) winKeys($('#tour'),$('#tour-next'));
   }
   function tourEnd(){
-    var t=$('#tour'); if(t) t.hidden=true;
+    var t=$('#tour'); if(!t||t.hidden) return;
+    t.hidden=true;winKeysBack(t);
     /* Home's tour has no flag: nothing shows it by itself */
     if(tourKey) try{localStorage.setItem(tourKey,'1');}catch(e){}
   }
@@ -10871,15 +10922,20 @@
     /* Listens in capture on window and stops the keys it answers. The
        deck's Escape handler listens on document and ignores
        defaultPrevented, so skipping the tour with Escape would otherwise
-       also leave the editor. */
+       also leave the editor. Every other key stops here too (winHolds). */
     window.addEventListener('keydown',function(e){
-      var t=$('#tour'); if(!t||t.hidden) return;
+      var t=$('#tour'); if(!t||t.hidden||winTop()!==t) return;
       if(e.key==='Escape'){e.preventDefault();e.stopPropagation();tourEnd();}
+      /* (Enter on Skip or Back is that button's) */
+      else if(e.key==='Enter'&&e.target!==$('#tour-next')
+        &&t.contains(e.target)&&e.target.tagName==='BUTTON')
+        e.stopPropagation();
       else if(e.key==='ArrowRight'||e.key==='Enter'){
         e.preventDefault();e.stopPropagation();
         if(tourI>=tourSteps.length-1) tourEnd(); else tourShow(tourI+1);}
       else if(e.key==='ArrowLeft'){
         e.preventDefault();e.stopPropagation();tourShow(tourI-1);}
+      else if(e.key!=='Tab') winHolds(e);
     },true);
     window.addEventListener('resize',function(){
       var t=$('#tour'); if(t&&!t.hidden) tourShow(tourI);});
@@ -10991,7 +11047,7 @@
       b.setAttribute('data-guide',g[0]);
       b.addEventListener('click',function(){
         guidePanelShut();
-        var hd=$('#helpdlg'); if(hd) hd.hidden=true;
+        hideHelp();
         jvDeck.load();
         jvDeck.then(function(){
           if(APP.guideStart) APP.guideStart(g[0]);});
@@ -11010,7 +11066,7 @@
         b.setAttribute('data-deck',x[0]);
         b.addEventListener('click',function(){
           guidePanelShut();
-          var hd=$('#helpdlg'); if(hd) hd.hidden=true;
+          hideHelp();
           location.hash='#/pres/'+encodeURIComponent(x[0]);
         });
         m.appendChild(b);
@@ -11042,6 +11098,96 @@
     if(first) first.focus();
   }
   APP.guidePanel=guidePanel;
+  /* ---- What is open over the page goes with it ----
+     A press outside a menu shuts it, and a window covers what is under it.
+     A key does neither: Back, or a file chosen with Ctrl+K, brings another
+     page with what was about the last one still over it, and a window that
+     a key opens comes up behind one drawn over it. So what is about the
+     notebook on screen (the menus of its ribbon, its cells and its
+     figures, the enlarged figure, a cell's history, the note window, whose
+     words are kept, and Create slides) is shut as the page changes
+     (setHash, hashchange) and as such a window opens, and Help with it. */
+  function nbOverShut(){
+    topShut();closeNoteDlg();autoSlidesDialogClose();
+  }
+  /* those drawn over the list of files and the Open panel */
+  function topShut(){
+    menusShut();hideHelp();tourEnd();closeFigMax();
+    if(cellHistoryDialog) cellHistoryDialog.close();
+  }
+  /* the menus and small panels a press elsewhere shuts. One that has the
+     keyboard gives it back to its button, for the window that opens to give
+     it back there in turn. */
+  function menusShut(){
+    function has(m){return !!m&&m.contains(document.activeElement);}
+    appOffs.slice().forEach(function(x){
+      try{
+        var m=x.open(),had=has(m);
+        if(m) x.close();
+        if(had&&x.btn) x.btn.focus({preventScroll:true});
+      }catch(err){}});
+    qClose(false);guidePanelShut();tmShut(has(tmEl));
+    if(tgPanelId){tgProjRename(tgPanelId);tgPanelShut(has($('#tg-panel')));}
+    if(schemeMenu) schemeMenu._jvClose(has(schemeMenu));
+    opShut(has($('#open-pop')));
+  }
+  APP.nbOverShut=nbOverShut;APP.topShut=topShut;APP.menusShut=menusShut;
+  /* ...and with it the windows that stand over any page: Back has brought
+     another, or a show starts (the editor's overShutAll) */
+  APP.winsShut=function(){nbOverShut();hideDlg();rpdHide();};
+  /* ---- A window over the page has the keyboard ----
+     The page behind a window is covered, not gone. So a window takes the
+     keyboard as it opens, or Page Down would scroll the page behind Help,
+     and gives it back as it closes (winKeys, winKeysBack); Tab goes round
+     its controls; and a key pressed in it, or with nothing in hand while
+     it covers the page, is not the page's (winOver). The editor's sheets
+     and dialogs: 45-images keySheet. */
+  function winKeys(win,to){
+    var a=document.activeElement;
+    if(a&&!win.contains(a)) win.__jvFrom=a;
+    if(to) try{to.focus({preventScroll:true});}catch(e){}
+  }
+  function winKeysBack(win){
+    var a=document.activeElement,f=win.__jvFrom;
+    win.__jvFrom=null;
+    if((!a||a===document.body||win.contains(a))&&f&&f.isConnected
+      &&f.getClientRects().length) try{f.focus({preventScroll:true});}catch(e){}
+  }
+  function winOver(e){
+    var q='[role="dialog"],dialog',t=e.target,
+      m=document.elementFromPoint(window.innerWidth/2,window.innerHeight/2);
+    return !!(t&&t.closest&&t.closest(q))||!!(m&&m.closest(q));
+  }
+  /* the page's own windows, the one drawn over the others first */
+  var WINS=['#helpdlg','#tour','#figmax','#note-dlg','#auto-slides-dialog',
+    '#repodlg','#opendlg'];
+  function winTop(){
+    for(var i=0;i<WINS.length;i++){
+      var w=$(WINS[i]); if(w&&!w.hidden) return w;}
+    return null;
+  }
+  /* Help and the tour stand over every window, and some of those hear a key
+     before anything in these does. So a key stops here, all but the file's
+     own and those that open something else, which shuts Help. */
+  function winHolds(e){
+    var c=e.ctrlKey||e.metaKey,k=String(e.key).toLowerCase();
+    if(e.key==='F5'||(c&&!e.altKey&&/^[spko]$/.test(k))
+      ||(e.altKey&&e.shiftKey&&/^Key[NO]$/.test(e.code))) return;
+    if(e.key==='F1') e.preventDefault();
+    e.stopImmediatePropagation();
+  }
+  window.addEventListener('keydown',function(e){
+    if(e.key!=='Tab'||e.ctrlKey||e.altKey||e.metaKey) return;
+    var w=winTop(),hub=$('#presentation-hub'); if(!w) return;
+    if(w!==$('#helpdlg')&&hub&&!hub.hidden) return;
+    var st=$$('button,a[href],input,select,textarea,iframe,[tabindex]',w)
+      .filter(function(n){
+        return !n.disabled&&n.tabIndex>=0&&n.getClientRects().length;}),
+      a=document.activeElement,i=st.indexOf(a),end=e.shiftKey?0:st.length-1;
+    /* (from the window itself, or its text, the browser finds the next) */
+    if(!st.length||(i<0?w.contains(a):i!==end)) return;
+    e.preventDefault();st[e.shiftKey?st.length-1:0].focus();
+  },true);
   document.addEventListener('pointerdown',function(e){
     if(gdListEl&&!gdListEl.contains(e.target)
        &&!(gdListFor&&gdListFor.contains(e.target))) guidePanelShut();
@@ -11170,6 +11316,7 @@
      id, so it opens at the top. */
   function showHelp(id){
     if(!helpDlg) return;
+    menusShut();
     helpDlg.hidden=false;
     helpNavBoot();
     helpReportSync();
@@ -11183,6 +11330,7 @@
     /* Go to names the part it opened at */
     var toc=$('#help-toc'),at=h?helpHeads().indexOf(h):-1;
     if(toc&&at>=0) toc.value=String(at);
+    winKeys(helpDlg,$('.help-body',helpDlg));
   }
   APP.showHelp=showHelp;
   /* ---- Help's Report a problem ----
@@ -11205,7 +11353,7 @@
      marks every paragraph and row with all the words typed, goes to the
      first, and Enter goes on to the next. */
   function helpHeads(){return $$('.help-body h3',helpDlg);}
-  var helpNavDone=false,helpHits=[],helpAt=-1;
+  var helpNavDone=false,helpHits=[],helpAt=-1,helpNext=null;
   function helpNavBoot(){
     if(helpNavDone) return;
     helpNavDone=true;
@@ -11247,14 +11395,15 @@
     }
     var ft=0;
     fi.addEventListener('input',function(){clearTimeout(ft);ft=setTimeout(find,180);});
-    fi.addEventListener('keydown',function(e){
-      if(e.key!=='Enter') return;
-      e.preventDefault();
+    helpNext=function(back){
       if(!helpHits.length){find();return;}
-      go((helpAt+(e.shiftKey?helpHits.length-1:1))%helpHits.length);
-    });
+      go((helpAt+(back?helpHits.length-1:1))%helpHits.length);
+    };
   }
-  function hideHelp(){if(helpDlg) helpDlg.hidden=true;}
+  function hideHelp(){
+    if(!helpDlg||helpDlg.hidden) return;
+    helpDlg.hidden=true;winKeysBack(helpDlg);
+  }
   /* Two ways in: the app bar's Help, and the deck editor's. Editing hides
      the app bar, so without the second the help would be unreachable from
      inside a presentation. */
@@ -11298,10 +11447,18 @@
   if(helpClose) helpClose.addEventListener('click',hideHelp);
   if(helpDlg) helpDlg.addEventListener('click',function(e){
     if(e.target===helpDlg) hideHelp();});
-  document.addEventListener('keydown',function(e){
-    if(e.key==='Escape'&&helpDlg&&!helpDlg.hidden){
-      e.stopPropagation();hideHelp();
-    }
+  /* Escape shuts Help and nothing under it, Ctrl+F goes to its own Find,
+     and Enter there to the next place. (Its list of guides, over it, has
+     its own keys.) */
+  window.addEventListener('keydown',function(e){
+    if(!helpDlg||helpDlg.hidden||gdListEl) return;
+    var fi=$('#help-find'),f=(e.ctrlKey||e.metaKey)&&!e.altKey
+      &&/^f$/i.test(e.key);
+    if(e.key==='Escape') hideHelp();
+    else if(f&&fi){fi.focus();fi.select();}
+    else if(e.key==='Enter'&&fi&&e.target===fi) helpNext(e.shiftKey);
+    else {winHolds(e);return;}
+    e.preventDefault();e.stopImmediatePropagation();
   },true);
 
   /* ---- ☰ toggles the section sidebar (TOC). Desktop: body.tocshow
@@ -11537,19 +11694,13 @@
          requirements as well as its width */
       fitRibbon();
       var h=Math.ceil(top.getBoundingClientRect().height);
-      /* Not on the page at Home. Home shows only the tabs row of this
-         header, and the only thing over the welcome screen that reads
-         --chrome-h is the Find bar. Setting the short header's height on
-         <html> would mean restoring the tall one on the way out, restyling
-         the whole page twice, because the property is inherited. So at
-         Home it goes on the Find bar alone, and refreshChrome measures the
-         header again on the way out. */
-      var fb=$('#docfind');
-      if(document.body.classList.contains('welcoming')){
-        if(h>0&&fb) fb.style.setProperty('--chrome-h',h+'px');
-        return;
-      }
-      if(fb) fb.style.removeProperty('--chrome-h');
+      /* Not at Home, which shows only the tabs row of this header and
+         has nothing on screen that reads --chrome-h. Setting the short
+         header's height on <html> would mean restoring the tall one on the
+         way out, restyling the whole page twice, because the property is
+         inherited. refreshChrome measures the header again on the way
+         out. */
+      if(document.body.classList.contains('welcoming')) return;
       if(h>0) document.documentElement.style.setProperty(
         '--chrome-h',h+'px');
     },0);
@@ -11806,7 +11957,11 @@
      anything else keeps its first line only. Shared with the editor. */
   APP.openFailSays=function(name,e){
     var m=String((e&&e.message)||e||''),nm=String(name||'');
-    if(/Traceback|JSON|Unexpected (end|token)|SyntaxError|BadZip|zip file/i
+    /* a script that met something it could not read says what it met (and
+       a fetch that failed is a TypeError too) */
+    var met=(e instanceof TypeError||e instanceof RangeError)
+      &&!/fetch|network|load failed/i.test(m);
+    if(met||/Traceback|JSON|Unexpected (end|token)|SyntaxError|BadZip|zip file/i
        .test(m)){
       if(/\.ipynb$/i.test(nm)) return nm+' is not a complete notebook file.';
       if(/\.pptx$/i.test(nm))
@@ -11917,7 +12072,8 @@
   var noteDrafts={};
   function noteKey(c){return c.path+'\n'+c.anchor;}
   function closeNoteDlg(drop){
-    var e=noteEls(); if(e.dlg) e.dlg.hidden=true;
+    var e=noteEls(); if(!e.dlg||e.dlg.hidden) return;
+    e.dlg.hidden=true;winKeysBack(e.dlg);
     if(noteCtx&&e.src){
       if(drop===true||!e.src.value.trim()) delete noteDrafts[noteKey(noteCtx)];
       else noteDrafts[noteKey(noteCtx)]=e.src.value;
@@ -11932,7 +12088,7 @@
     e.sub.textContent='after “'+title+'”';
     e.src.value=noteDrafts[noteKey(ctx)]||'';e.err.textContent='';
     e.gitrow.hidden=true;e.commit.checked=false;
-    e.dlg.hidden=false;e.src.focus();
+    e.dlg.hidden=false;winKeys(e.dlg,e.src);
     api('/api/gitstate',{path:sh.path}).then(function(g){
       if(g&&g.repo&&noteCtx===ctx){
         e.gitrow.hidden=false;
@@ -11995,8 +12151,9 @@
           :api('/api/open',{path:j.path,stem:j.stem})).then(function(k){
           mountShellHTML(k.shell,k.path||j.path);
           var sh2=APP.shells[j.stem];
+          /* (by its place: an older notebook's cells have no ids) */
           noteFlash(sh2&&sh2.el.querySelector(
-            '.card[data-anchor="cell:'+j.cell+'"]'));
+            '.card[data-note="1"][data-noteidx="'+j.index+'"]'));
         }).catch(function(err){
           if(window.console) console.warn('note: could not show the '
             +'notebook again',err);
@@ -13526,6 +13683,7 @@
     var fsc=document.fullscreenElement;
     (fsc||document.body).appendChild(host);
     host.hidden=false;
+    winKeys(host,$('#figmax-close'));
     /* an image only has a size once it has decoded, and a live embed only
        after it has laid itself out, so the fit is measured again on both */
     fmFit();
@@ -13536,8 +13694,8 @@
   }
   function closeFigMax(){
     var host=$('#figmax'),sc=$('#figmax-scale');
-    if(!host) return;
-    host.hidden=true;
+    if(!host||host.hidden) return;
+    host.hidden=true;winKeysBack(host);
     if(sc){sc.innerHTML='';
       sc.style.removeProperty('width');sc.style.removeProperty('height');}
     fmZoom=1;fmApply();
@@ -14355,7 +14513,8 @@
     }
     function keepIn(e){
       var t=e.target;
-      if(!t||t===document||t===window||dialog.contains(t)) return;
+      if(!t||t===document||t===window||dialog.contains(t)
+        ||(helpDlg&&helpDlg.contains(t))) return;
       var stops=backward?tabStops():[];
       var c=stops.length?stops[stops.length-1]:dialog.querySelector('.ch-close');
       if(c){
@@ -16297,7 +16456,8 @@
   }
   function autoSlidesDialogClose(){
     var d=$('#auto-slides-dialog'),b=$('#doc-autoslides');
-    if(d) d.hidden=true;
+    if(!d||d.hidden) return;
+    d.hidden=true;winKeysBack(d);
     if(b) b.setAttribute('aria-expanded','false');
   }
   function autoSlidesDialogSummary(){
@@ -19665,6 +19825,7 @@
   function nbOwnTab(sh){
     return !!sh&&!sh.trace&&!sh.collection&&!sh.version&&!sh.repo;
   }
+  APP.nbOwn=function(stem){return nbOwnTab(APP.shells[stem]);};
   /* what a tab was read from: its file's name, else its path or link */
   function nbHeld(sh){return (sh&&(sh.local?sh.local.name:sh.path))||'';}
   /* the open notebook tab a file of this name is the same notebook as:
@@ -20910,6 +21071,31 @@
     return pins.concat(repoRecent().filter(free).slice(0,3),
       rec.filter(free).slice(0,n));
   }
+  /* what the Open dialog's Find looks through beside the files made here
+     (50-review-and-overview.js): the notebooks and repositories that are
+     open, named as their tabs are, then the ones remembered. [{name, title,
+     path, repo, kind, open, go}] */
+  APP.nbFinds=function(){
+    var out=[],seen={};
+    tabList().forEach(function(k){
+      var sh=APP.shells[k];
+      if(!sh||sh.collection||(sh.trace&&!sh.repo)) return;
+      var where=sh.repo?repoWhere(sh.repo):String(sh.path||'');
+      seen[sh.repo||where]=1;
+      out.push({name:sh.repo?sh.title:sh.label||k,
+        title:sh.repo?'':String(sh.title||''),path:where,repo:!!sh.repo,
+        kind:sh.kind||'',open:true,go:function(){activate(k);}});
+    });
+    recentWithPins(40).forEach(function(p){
+      if(!p||seen[p]) return;
+      seen[p]=1;
+      var repo=isRepoKey(p),sp=splitPath(p);
+      out.push({name:repo?repoLabel(p):sp.name,title:'',
+        path:repo?repoWhere(p):sp.path,repo:repo,kind:'',open:false,
+        go:function(){if(repo) openRepo(p); else openPath(p);}});
+    });
+    return out;
+  };
   /* what opens a notebook that is not open now, by its tab's name, from the
      recent and pinned ones; null for one this browser does not know */
   APP.nbAgain=function(stem){
@@ -22250,11 +22436,13 @@
     var i=$('#rpd-input');
     if(i) i.value='';
     rpdRender(err||'',out);
+    winKeys(d);
     if(i) setTimeout(function(){try{i.focus();}catch(e){}},30);
   }
   function rpdHide(){
     var d=$('#repodlg');
-    if(d) d.hidden=true;
+    if(!d||d.hidden) return;
+    d.hidden=true;winKeysBack(d);
   }
   /* `out`: a file just found to be in no repository, so its own is not
      offered again */
@@ -22778,8 +22966,6 @@
     var d=$('#repodlg');
     if(d){
       d.addEventListener('click',function(e){if(e.target===d) rpdHide();});
-      d.addEventListener('keydown',function(e){
-        if(e.key==='Escape'){e.stopPropagation();rpdHide();}});
     }
     var x=$('#rpd-close');
     if(x) x.addEventListener('click',rpdHide);
@@ -22811,7 +22997,10 @@
   /* ================= open dialog (server file browser) ================= */
   var dlg=$('#opendlg'), dlgList=$('#odlg-list'), dlgPath=$('#odlg-path');
   var dlgDir='';
-  function hideDlg(){if(dlg) dlg.hidden=true;}
+  function hideDlg(){
+    if(!dlg||dlg.hidden) return;
+    dlg.hidden=true;winKeysBack(dlg);
+  }
   /* remembered files: name-over-path, reopen anything you've had open */
   function splitPath(p){
     var s=String(p||'');
@@ -22866,9 +23055,11 @@
   };
   function showDlg(){
     if(!dlg) return;
+    nbOverShut();
     dlg.hidden=false;
     renderDlgRecent();
     var inp=$('#odlg-input'); if(inp) inp.value='';
+    winKeys(dlg,inp);
     var up=$('#odlg-up'), fb=$('#odlg-files');
     if(APP.mode==='web'){
       webWarmPython();
@@ -23939,18 +24130,10 @@
     });
     appPressOffMenu(menu,btn,shut);
     document.addEventListener('keydown',function(e){
-      if(e.key==='Escape'&&!menu.hidden){shut();btn.focus();}
-      /* Up and Down step through the rows, as in any menu; left to the
-         page they scrolled Home behind the open menu */
-      if((e.key==='ArrowDown'||e.key==='ArrowUp')&&!menu.hidden){
-        var rows=$$('.wj-exitem:not([hidden])',menu),
-          i=rows.indexOf(document.activeElement);
-        if(!rows.length) return;
-        e.preventDefault();
-        i=(i<0?(e.key==='ArrowUp'?rows.length-1:0)
-          :i+(e.key==='ArrowDown'?1:rows.length-1))%rows.length;
-        rows[i].focus();
-      }
+      if(menu.hidden) return;
+      if(e.key==='Escape'){shut();btn.focus();}
+      /* (left to the page, the arrows would scroll Home behind the menu) */
+      else menuKeyWalk(e,btn,menu,true);
     });
     return shut;
   }
@@ -25269,11 +25452,13 @@
        document and ignores defaultPrevented, so a press that closed this
        over the editor would also leave the editor */
     window.addEventListener('keydown',function(e){
-      if(e.key!=='Escape'||!dlg||dlg.hidden) return;
+      var w=e.key==='Escape'?winTop():null;
+      if(!w||(w!==dlg&&w.id!=='repodlg')) return;
       /* a question over this dialog ("That did not open") is inner to
          it: its Escape is the question's, and the typed path stays */
       var ask=$('#ask-dlg'); if(ask&&!ask.hidden) return;
-      e.preventDefault();e.stopPropagation();hideDlg();
+      e.preventDefault();e.stopPropagation();
+      if(w===dlg) hideDlg(); else rpdHide();
     },true);
 
     /* ---- drag & drop .ipynb anywhere on the window ---- */
