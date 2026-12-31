@@ -1,1 +1,1 @@
-{"name": "xarray", "learn": ["xarray-beginner", "xarray-intermediate", "xarray-advanced", "xarray-notes"]}
+{"name": "xarray", "about": "Three presentations, beginner to advanced, and a page of short notes to copy from. The code runs on the slides, on 35 years of sea temperatures.", "learn": ["xarray-beginner", "xarray-intermediate", "xarray-advanced", "xarray-notes"]}

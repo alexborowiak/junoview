@@ -47,12 +47,13 @@
  and figures from your Jupyter notebooks. No sign-up.">
 <!-- A link to one of the site's presentations: the slide's picture is on
      the root element (web-runtime.js), and the page is hidden behind it
-     until the show is up. -->
+     until the show is up. A project has the page's own colour there. -->
 <style>
 html.jv-learn>body{visibility:hidden}
 html.jv-learn::after{content:"Opening\2026";position:fixed;right:18px;
 bottom:14px;font:500 14px/1.4 system-ui,sans-serif;color:#e9e3d6;
 text-shadow:0 1px 3px #000}
+html.jv-learn.jv-light::after{color:#3b4a58;text-shadow:none}
 </style>
 <!-- Visit counts for junoview.com (Cloudflare Web Analytics). Only the web
      build reads this head, so a local app or an exported file never
@@ -74,7 +75,7 @@ text-shadow:0 1px 3px #000}
 <meta name="theme-color" content="#15130f">
 <link rel="stylesheet" href="core.7b06503b6895b92c.css">
 <link rel="stylesheet" href="app.358c649530519e3d.css">
-<link rel="stylesheet" href="deck.aaf95ca287244b98.css">
+<link rel="stylesheet" href="deck.340066b8a63a9de1.css">
 <script>
 /* An inline $..$ is maths when its dollars touch the formula ($x$, $5x$)
    or what is between them reads as TeX (a command, a power or a
@@ -129,7 +130,7 @@ window.MathJax = {
 </script>
 <script async id="jv-mathjax" data-src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js" onload="this.setAttribute('data-state','loaded')" onerror="this.setAttribute('data-state','failed')"></script>
 
-<meta name="junoview-build" content="cb6ef6d1b427">
+<meta name="junoview-build" content="159dd3ec3e86">
 <script>/* The generated application is already on the page. This bridge is
    installed before app.js (build_web writes it into the page's <head>,
    where a separate file would cost a round trip before the body could
@@ -215,22 +216,33 @@ window.MathJax = {
      68-learn.js): the slide's picture fills the window from the first paint
      until the show is up, and the file is asked for now, beside the page's
      own scripts. web-loader.html has the rules that hide the page behind
-     it. A link's own page adds ?l=, which keeps a service worker from
-     answering with an earlier build's page (sw.js); it has done its work. */
+     it. A project's page, the site's or a link's (#/open/, 60h), is drawn
+     for the window, so there is no picture of it (`n` is 0): the page's own
+     colour stands there. A link's own page adds ?l=, which keeps a service
+     worker from answering with an earlier build's page (sw.js); it has done
+     its work. */
   window.__jvCover=function(id,n){
-    var root=document.documentElement,
-      pic=id?'learn/'+id+'/'+(n||1)+'.webp':'';
+    var root=document.documentElement,light=false,
+      pic=id&&n!==0?'learn/'+id+'/'+(n||1)+'.webp':'';
+    try{light=localStorage.getItem('plotline-theme')==='light';}catch(e){}
     root.classList.toggle('jv-learn',!!id);
-    root.style.background=id
-      ?'#100e0b url("'+pic+'") center/contain no-repeat fixed':'';
+    root.classList.toggle('jv-light',!!id&&!pic&&light);
+    root.style.background=!id?''
+      :pic?'#100e0b url("'+pic+'") center/contain no-repeat fixed'
+      :light?'#fff':'#100e0b';
     /* asked for now, not when the stylesheets are in */
-    if(id){var im=new Image();im.fetchPriority='high';im.src=pic;}
+    if(pic){var im=new Image();im.fetchPriority='high';im.src=pic;}
   };
   if(/^\?l=/.test(location.search))
     history.replaceState(null,'',location.pathname+location.hash);
-  var learn=/^#\/learn\/([a-z0-9-]{1,60})(?:\/s(\d{1,3}))?$/.exec(location.hash);
+  var learn=/^#\/learn\/([a-z0-9-]{1,60})(?:\/([a-z0-9-]{1,60}))??(?:\/s(\d{1,3}))?$/
+      .exec(location.hash),
+    sets=' xarray '.split(' ');       /* the projects (web_learn.py) */
+  if(/^#\/open\/https?[:%]/i.test(location.hash)) window.__jvCover('link',0);
   if(learn){
-    window.__jvCover(learn[1],+(learn[2]||1));
+    var set=sets.indexOf(learn[1])>=0;
+    window.__jvCover(set&&learn[2]||learn[1],
+      set&&!learn[2]?0:+(learn[3]||1));
     window.__jvLearn={id:learn[1],
       file:fetch('learn/'+learn[1]+'/deck.json',{cache:'no-cache'})};
     window.__jvLearn.file.catch(function(){});
@@ -247,7 +259,7 @@ window.MathJax = {
     else window.addEventListener('load',idle);
   }
   settled(function(){idleDue=true;if(!holds) start();});
-  window.__jvBuild='cb6ef6d1b427';
+  window.__jvBuild='159dd3ec3e86';
   window.__jvUpdateBar=function(says){
     if(document.getElementById('jv-newbuild')||!document.body) return;
     var bar=document.createElement('div');bar.id='jv-newbuild';
@@ -1061,13 +1073,13 @@ document.documentElement.style.removeProperty('--chrome-h');}}catch(e){}</script
       <!-- the wordmark is the page's heading, below (lp-hero) -->
       <!-- The version stays on Home's first screen, alone in the window's
            top right corner, out of the wordmark's way. -->
-      <span class="lp-ver"><span class="welcome-ver" title="Last updated 30 Dec 2026 at 18:43 (commit 61b712ba)">v0.2.0 build 2132</span></span>
+      <span class="lp-ver"><span class="welcome-ver" title="Last updated 31 Dec 2026 at 18:47 (commit 29a40a3)">v0.2.0 build 2095</span></span>
       <div class="welcome-id">
         <div class="welcome-hero"><svg class="jv-logo" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Junoview"><g stroke="#1D9E75" stroke-width="2.5" stroke-linecap="round" opacity="0.8"><line x1="169.55" y1="118.64" x2="186.93" y2="123.29"/><line x1="150.91" y1="150.91" x2="163.64" y2="163.64"/><line x1="118.64" y1="169.55" x2="123.29" y2="186.93"/><line x1="81.36" y1="169.55" x2="76.71" y2="186.93"/><line x1="49.09" y1="150.91" x2="36.36" y2="163.64"/><line x1="30.45" y1="118.64" x2="13.07" y2="123.29"/><line x1="30.45" y1="81.36" x2="13.07" y2="76.71"/><line x1="49.09" y1="49.09" x2="36.36" y2="36.36"/><line x1="81.36" y1="30.45" x2="76.71" y2="13.07"/><line x1="118.64" y1="30.45" x2="123.29" y2="13.07"/><line x1="150.91" y1="49.09" x2="163.64" y2="36.36"/><line x1="169.55" y1="81.36" x2="186.93" y2="76.71"/></g><circle cx="100" cy="100" r="66" fill="#0F6E56"/><circle cx="100" cy="100" r="66" fill="none" stroke="#EF9F27" stroke-width="3.5"/><circle cx="100" cy="100" r="42" fill="#185FA5"/><circle cx="100" cy="100" r="18" fill="#04342C"/><circle cx="100" cy="12" r="7.5" fill="#EF9F27"/><circle cx="176.21" cy="144" r="7.5" fill="#EF9F27"/><circle cx="23.79" cy="144" r="7.5" fill="#EF9F27"/></svg></div>
         <!-- The build field is the version and build number, with the date
              the app last changed as its tooltip. Empty in a rendered
              notebook; see build_info.py. -->
-        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 30 Dec 2026 at 18:43 (commit 61b712ba)">v0.2.0 build 2132</span></div>
+        <div class="welcome-wordmark">Junoview<span class="welcome-ver" title="Last updated 31 Dec 2026 at 18:47 (commit 29a40a3)">v0.2.0 build 2095</span></div>
       </div>
       <!-- Start here, whichever "here" is meant. The front door offers
            ways to open a notebook and also to make or open a
@@ -4182,9 +4194,15 @@ below</b>, on the preview, keeps it at the foot of the page, for the file
 you pick. <b>Large icons</b> show one folder at a time: the arrow keys go from
 file to file, <b>Enter</b> opens one and <b>Backspace</b> goes back up.
 <b>Present</b> on File control (<b>F5</b>) shows the project
-full screen, with no ribbon: a file you open is a tab under the page, a
-presentation or a starboard is played, <b>Esc</b> goes back to File control,
-and <b>End show</b> or <b>Esc</b> on File control ends it.
+full screen, for people to look at: its name and its files, with no ribbon
+and nothing to change. <b>Look</b> on File control&rsquo;s <b>Present</b> tab
+is how that page looks: <b>Cards</b> has a picture of each file,
+<b>Contents</b> is a contents page, and <b>Spotlight</b> has the names beside
+one large picture. <b>About</b> there writes a line to show under the
+project&rsquo;s name. A file you open is a tab under the page: a presentation
+or a starboard is played, and any other file is there to read. <b>Esc</b>
+goes back to File control, and <b>End show</b> or <b>Esc</b> on File control
+ends it.
 A project&rsquo;s file opened from Home opens by itself; the button with the
 project&rsquo;s name, beside Save, opens the project around it.
 The tabs along the top are that project&rsquo;s open files, beside the tabs of
@@ -4856,6 +4874,14 @@ does not store the file: each person&rsquo;s browser reads the file from where
 you put it. Upload a newer copy with the same name, and the same link opens the
 newer copy. Some websites do not let other pages read their files, and
 <b>Share a link</b> says so when you paste such an address.</li>
+<li><b>Share a project, read only.</b> On File control, <b>Share a link</b>
+(in <b>File</b> and on the <b>Present</b> tab) makes a link to the whole
+project. The link opens the project as you present it: people play and read
+its files, and change nothing. <b>Copy to my files</b>, under the page, gives
+them a copy of their own to change, and yours stays as it is. The address
+follows the file and the slide on screen, so you can also send a link to one
+of them. If you keep the project as a folder in a public GitHub repository,
+paste the address of that folder, and the link shows what you push to it.</li>
 <li>Presentations are robust to notebook edits: slides reference cells by
 <b>stable ids</b>, never position. Re-upload an edited notebook
 and everything still resolves; a deleted cell just leaves an empty
@@ -5643,7 +5669,7 @@ writes or resembles and implies no endorsement.</small></p>
         <div class="dc-mhead">share</div>
         <!-- a link that opens a copy the person has put online
              (60h-share-a-link.js) -->
-        <button class="dc-mi dc-mfile" id="mi-weblink"
+        <button class="dc-mi" id="mi-weblink"
           title="Make a link that opens this presentation">Share a link</button>
         <!-- Live share, a prototype, labelled so on the row -->
         <button class="dc-mi dc-mfile" id="mi-live"
@@ -7527,6 +7553,38 @@ writes or resembles and implies no endorsement.</small></p>
                 ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 3.8h4.6"/><path d="M5.7 8h4.6"/><path d="M9 12.2h4.6"/></svg><span>Custom shows</span></button>
             </span>
             <span class="rbn-lab">Project</span>
+          </span>
+          <!-- how a project's page looks when it is presented (57z2) -->
+          <span class="rbn-grp rbn-projlook" data-tab="present"
+            data-fold-ic="cover" id="pr-look" hidden>
+            <span class="rbn-row">
+              <button class="fx-tile big-tile rbn-tall" data-look=""
+                id="pr-look-cards" aria-pressed="false"
+                title="Show each file as a picture with its name under it"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M5.4 2.4v11.2M10.6 2.4v11.2"/><path d="M2.4 5.4h11.2M2.4 10.6h11.2"/></svg><span>Cards</span></button>
+              <button class="fx-tile big-tile rbn-tall" data-look="list"
+                id="pr-look-list" aria-pressed="false"
+                title="Show the files as a contents page"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.6 3.2h1.6v3.2M2.6 6.4h1.6M2.4 9.6h2.2l-2.2 2.6h2.4"/><path d="M6.6 4.6h7M6.6 11.4h7"/></svg><span>Contents</span></button>
+              <button class="fx-tile big-tile rbn-tall" data-look="spot"
+                id="pr-look-spot" aria-pressed="false"
+                title="Show the names, and a large picture of one at a time"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M7 12.4H2.6a.8.8 0 0 1-.8-.8V4.4a.8.8 0 0 1 .8-.8H7"/><rect x="7" y="2.2" width="7.4" height="11.6" rx=".8"/><path d="M12.6 8H9M10.6 6.2 8.8 8l1.8 1.8"/></svg><span>Spotlight</span></button>
+              <button class="fx-tile big-tile rbn-tall" id="pr-about"
+                title="Write a line to show under the project’s name"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M2.4 13.6c2.6.4 4-1 4.6-2.4"/><path d="m5.6 10.4 5.8-5.8a1.6 1.6 0 0 1 2.3 2.3l-5.8 5.8z"/></svg><span>About</span></button>
+            </span>
+            <span class="rbn-lab">Look</span>
+          </span>
+          <!-- a link that shows the project to people (60h) -->
+          <span class="rbn-grp rbn-projshare" data-tab="present"
+            data-fold-ic="link" id="pr-share" hidden>
+            <span class="rbn-row">
+              <button class="fx-tile big-tile rbn-tall" id="pr-weblink"
+                title="Make a link that shows this project"
+                ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M6.9 9.1a2.9 2.9 0 0 1 0-4.1l1.6-1.6a2.9 2.9 0 0 1 4.1 4.1l-.9.9"/><path d="M9.1 6.9a2.9 2.9 0 0 1 0 4.1l-1.6 1.6a2.9 2.9 0 0 1-4.1-4.1l.9-.9"/></svg><span>Share a link</span></button>
+            </span>
+            <span class="rbn-lab">Share</span>
           </span>
           <span class="rbn-grp rbn-talk" data-tab="present" data-fold-ic="theme">
             <span class="rbn-row">
@@ -11331,7 +11389,8 @@ With the keyboard: the arrows go along the list, Enter opens, F2 renames and Del
   </div>
   <!-- The project, presented (Present on File control): File control
        and the project's open files as tabs under the page, and the way
-       out. 57v-folders.js draws the tabs. -->
+       out. A project somebody shared has a copy to make and Home in its
+       place. 57z2-project-show.js and 57z3-project-visit.js draw it. -->
   <div class="proj-showbar" id="proj-showbar" hidden>
     <button class="dbtn psb-files" id="psb-files" type="button"
       aria-pressed="false" title="List the project’s files"
@@ -11339,6 +11398,11 @@ With the keyboard: the arrows go along the list, Enter opens, F2 renames and Del
     <div class="sht-tabs sht-project-tabs psb-tabs" id="psb-tabs"
       role="tablist" aria-label="Open project files"></div>
     <span class="deck-spring"></span>
+    <button class="dbtn primary psb-copy" id="psb-copy" type="button" hidden
+      ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><rect x="5.6" y="5.6" width="8.2" height="8.2" rx="1.2"/><path d="M10.4 2.4H3.6a1.2 1.2 0 0 0-1.2 1.2v6.8"/></svg> <span>Copy to my files</span></button>
+    <button class="dbtn psb-home" id="psb-home" type="button" hidden
+      title="Go to Junoview&rsquo;s home page"
+      ><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m2.4 7.6 5.6-4.8 5.6 4.8"/><path d="M4 6.6v6.6h8V6.6"/></svg> Home</button>
     <button class="dbtn psb-end" id="psb-end" type="button"
       title="End the show (Esc)"><svg class="bic" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13.2 3.6v2.6a3 3 0 0 1-3 3H3.4"/><path d="M6.2 6.3 3.3 9.2l2.9 2.9"/></svg> End show</button>
   </div>
@@ -12289,12 +12353,12 @@ With the keyboard: the arrows go along the list, Enter opens, F2 renames and Del
   </div>
 </div>
 
-<script type="application/json" id="app-data">{"mode": "web", "token": "", "root": "", "project": {"presentations": [], "rev": 0, "recent": []}, "web": {"demos": 1, "learn": {"xarray-beginner": "xarray 1, Beginner", "xarray-intermediate": "xarray 2, Intermediate", "xarray-advanced": "xarray 3, Advanced", "xarray-notes": "Quick array notes", "numpy": "NumPy for environmental science", "xarray": "xarray"}, "pre": {"example_climate_analysis.ipynb": {"shell": "example_climate_analysis.shell.2fa51d05256c5d99.html", "stem": "example_climate_analysis", "math": 1, "decks": ["Junoview showcase", "Showcase part: what the notebook found", "Overview", "Runnable code", "Animation", "Typewriter and highlight", "Projects", "Logbooks", "Notes", "Starboards", "Layers", "Refreshing figures"]}}}}</script>
+<script type="application/json" id="app-data">{"mode": "web", "token": "", "root": "", "project": {"presentations": [], "rev": 0, "recent": []}, "web": {"demos": 1, "learn": {"xarray-beginner": "xarray 1, Beginner", "xarray-intermediate": "xarray 2, Intermediate", "xarray-advanced": "xarray 3, Advanced", "xarray-notes": "Quick array notes", "numpy": "NumPy for environmental science", "xarray": "xarray"}, "sets": ["xarray"], "pre": {"example_climate_analysis.ipynb": {"shell": "example_climate_analysis.shell.2fa51d05256c5d99.html", "stem": "example_climate_analysis", "math": 1, "decks": ["Junoview showcase", "Showcase part: what the notebook found", "Overview", "Runnable code", "Animation", "Typewriter and highlight", "Projects", "Logbooks", "Notes", "Starboards", "Layers", "Refreshing figures"]}}}}</script>
 <!-- window.SemIcons — the branding.py icon table for DOM built at
      runtime. Must come before app.js/deck.js so their bic() helpers
      see it at load (see the icon-set comment in branding.py). -->
-<script src="icons.62d28a321bc45575.js"></script>
-<script src="app.204ff7def0a14b08.js"></script>
+<script src="icons.7881b3dc8976ec7e.js"></script>
+<script src="app.86a5c35dfb28b638.js"></script>
 <script src="pptx.6c8411c220933435.js"></script>
 <!-- what a saved .junoview.html runs when it is opened: inert text here,
      read by the save and written into the file -->
@@ -12333,10 +12397,14 @@ With the keyboard: the arrows go along the list, Enter opens, F2 renames and Del
 
   /* where to try, in order: the Junoview this was saved from, then the
      one on the web. A file saved from a page opened off disk has a
-     file: address, which a new tab can still open. */
-  var targets=[];
+     file: address, which a new tab can still open. On a website the file
+     is opened by other people, and an address on the computer it was saved
+     on is nothing to them. */
+  var targets=[],HERE=/^(file:|https?:\/\/(localhost|127\.0\.0\.1)[:\/])/i;
+  var site=/^https?:/i.test(location.href)&&!HERE.test(location.href);
   function add(u){
     u=String(u||'').split('#')[0];
+    if(site&&HERE.test(u)) return;
     if(/^(https?|file):/i.test(u)&&targets.indexOf(u)<0) targets.push(u);
   }
   add(cfg.app);add(cfg.web);
@@ -12479,6 +12547,6 @@ With the keyboard: the arrows go along the list, Enter opens, F2 renames and Del
   open(0,true);
 })();
 </script>
-<script src="deck.69480bf822a8bf25.js"></script>
+<script src="deck.90f5156e1ce790bb.js"></script>
 </body>
 </html>
