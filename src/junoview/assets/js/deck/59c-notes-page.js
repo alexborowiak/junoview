@@ -828,43 +828,52 @@
     return out;
   }
   function jnPrint(){
-    var gs=jnTargets().map(function(x){return jnFind(x.id,x.page);})
-      .filter(Boolean);
-    var l=gs.map(function(g){return g.note;});
-    if(!l.length){toast('There are no notes to print');return;}
-    var f=document.createElement('iframe');
-    f.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;';
-    f.setAttribute('aria-hidden','true');
-    f.id='jn-print';
-    document.body.appendChild(f);
-    var d=f.contentDocument,h='';
-    l.forEach(function(n,ix){
-      var w=jnWash(n.color);
+    jnPrintNotes(jnTargets().map(function(x){return jnFind(x.id,x.page);})
+      .filter(Boolean),pres.name);
+  }
+  /* `gs`: [{note, page}]; `name`: the printed page's */
+  function jnPrintNotes(gs,name){
+    if(!gs.length){toast('There are no notes to print');return;}
+    var h='';
+    gs.forEach(function(g){
+      var n=g.note,w=jnWash(n.color);
       h+='<div class="n"'+(w?' style="background:'+w+'"':'')+'>'
         +(n.pics||[]).map(function(q){
           return '<img src="'+esc(q.src).replace(/"/g,'&quot;')+'">';}).join('')
         +(String(n.title||'').trim()?'<h3>'+esc(n.title)+'</h3>':'')
-        +jnPrintMore(gs[ix])
+        +jnPrintMore(g)
         +(n.items?'<ul class="c">'+n.items.map(function(i){
           return '<li'+(i.l?' class="s"':'')+'>'+(i.c?'☑ ':'☐ ')+esc(i.t)+'</li>';
-        }).join('')+'</ul>':jnParasMarkup(jnPrintParas(n,gs[ix].page)))
+        }).join('')+'</ul>':jnParasMarkup(jnPrintParas(n,g.page)))
         +((n.labels||[]).length||n.due?'<p class="l">'+esc([n.due
           ?jnDueSay(n.due):''].concat(n.labels||[]).filter(Boolean).join(', '))
           +'</p>':'')+'</div>';
     });
-    d.open();
-    d.write('<!doctype html><meta charset="utf-8"><title>'+esc(pres.name||'notes')
-      +'</title><style>@page{margin:14mm}body{margin:0;font:11pt/1.45 system-ui,'
-      +'sans-serif;color:#1f2328;columns:2;column-gap:8mm;-webkit-print-color-adjust:'
-      +'exact;print-color-adjust:exact}.n{break-inside:avoid;border:1px solid #cfd5da;'
+    pagePrint('jn-print',name||'notes','body{columns:2;column-gap:8mm}'
+      +'.n{break-inside:avoid;border:1px solid #cfd5da;'
       +'border-radius:8px;padding:9px 12px;margin:0 0 6mm;overflow-wrap:anywhere}'
       +'h3{margin:0 0 4px;font-size:12.5pt}img{max-width:100%;border-radius:4px;'
       +'margin-bottom:6px}ul,ol{margin:2px 0;padding-left:1.4em}.c{list-style:none;'
       +'padding:0}.s{padding-left:1.4em}.l{margin:6px 0 0;font-size:9pt;color:#59636e}'
       +'.t{margin:0 0 3px;font-size:9pt;color:#59636e}.f{display:grid;'
       +'grid-template-columns:auto 1fr;gap:1px 10px;margin:2px 0 6px;font-size:10pt}'
-      +'.f dt{color:#59636e}.f dd{margin:0}'
-      +'</style>'+h);
+      +'.f dt{color:#59636e}.f dd{margin:0}',h);
+  }
+  /* A page of its own to the print window, printed and gone: `html` on it,
+     in `css`. `id`: the frame's. */
+  function pagePrint(id,name,css,html){
+    var f=document.createElement('iframe');
+    f.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;';
+    f.setAttribute('aria-hidden','true');
+    f.id=id;
+    document.body.appendChild(f);
+    var d=f.contentDocument;
+    d.open();
+    /* (the title is what the browser calls a PDF of it) */
+    d.write('<!doctype html><meta charset="utf-8"><title>'+esc(visitPlain(name))
+      +'</title><style>@page{margin:14mm}body{margin:0;font:11pt/1.45 system-ui,'
+      +'sans-serif;color:#1f2328;-webkit-print-color-adjust:'
+      +'exact;print-color-adjust:exact}'+css+'</style>'+html);
     d.close();
     var im=[].slice.call(d.images);
     Promise.all(im.map(function(x){

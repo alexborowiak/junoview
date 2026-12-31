@@ -205,7 +205,8 @@ The site also carries ready presentations (`examples/learn/`), so that a link
 in a forum opens one with its code ready to run. `web_learn.py` writes a page
 for each at `learn/<id>/`, with its own title and picture for the link's
 preview, and that page goes straight on to `#/learn/<id>/s<n>` in the app,
-where `deck/68-learn.js` opens the file as one of the reader's own. After
+where `deck/68-learn.js` opens the file as one of the reader's own. A project
+of them (`learn_sets`) opens read only instead, as a visit (below). After
 changing one, `tools/learn_shots.py` takes its pictures again.
 
 ## Testing
@@ -354,6 +355,13 @@ Things that are load-bearing and easy to break by accident:
     comes back is held for that show and never kept.
   - TeX: MathJax with `ui/safe` (html/mathjax.html), which sets no
     `javascript:` link and no class, id or style of the page's own.
+- **A shared project is looked at and never kept.** One of the site's, or one
+  behind a link, opens as a *visit* (deck/57z3): the project's show, with
+  nothing in it to change. It is in the page's memory only. The names of a
+  visit end in a mark nobody types (`visitMark`), and each door to a store
+  (`lsSet`, `ssSet`, `draftSet`, `idbPut`, `mediaPut`, `embSaveSoon`) asks
+  the visit first, so none of it is written among the reader's own files. A
+  new door asks too. Copy to my files is the one way in.
 - **The local server is not a web server.** It binds to localhost and guards
   mutating requests with a per-session token, because it can read and write
   files anywhere the user can. The phone remote (`server/remote.py`) is a

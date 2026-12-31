@@ -65,6 +65,10 @@
       var al=albNorm(p&&p.albums,b.files||[]);
       if(al.length) b.albums=al;
     }
+    /* how File control is shown to people, and the line under the
+       project's name there (57z2) */
+    if(p&&(p.look==='list'||p.look==='spot')) b.look=p.look;
+    if(p&&typeof p.about==='string'&&p.about) b.about=p.about;
     /* a folder's custom shows */
     if(p&&Array.isArray(p.shows)&&typeof folderShowsNorm==='function'){
       var sh=folderShowsNorm(p.shows);
@@ -125,7 +129,8 @@
   function binderShort(bn,m){
     var p=bn+' - ',n=m.deck;
     while(n.indexOf(p)===0&&n.length>p.length) n=n.slice(p.length);
-    var k=n.replace(/\s+-\s+(logbook|starboard)$/i,'');
+    /* (a visited file's name goes on with its mark: 57z3 visitMark) */
+    var k=n.replace(/\s+-\s+(?:logbook|starboard)(\u2060*)$/i,'$1');
     return k.trim()?k:n;
   }
   /* a change to the binder's record -- never the deck on screen, so it
@@ -147,6 +152,8 @@
       if(b.dirs&&b.dirs.length) d.dirs=b.dirs; else delete d.dirs;
       if(b.files&&b.files.length) d.files=b.files; else delete d.files;
       if(b.kit) d.kit=b.kit; else delete d.kit;
+      if(b.look) d.look=b.look; else delete d.look;
+      if(b.about) d.about=b.about; else delete d.about;
       /* a file deleted in the same change takes its notes and its place in
          the albums with it */
       var pn=typeof pnNorm==='function'?pnNorm(b.pnotes,b.files||[]):{};
@@ -1007,7 +1014,8 @@
   }
   /* what tells one project from another of the same name: the files it
      holds and where they are, its folders, its pictures and references,
-     what is written about a picture, its photo albums and its custom shows.
+     what is written about a picture, its photo albums, its custom shows,
+     and how it is shown to people.
      Not what a copy of it changes (which file was open last, whether a file
      is its own, the ids of its pictures). */
   function binderSig(p){
@@ -1027,7 +1035,7 @@
       }).filter(Boolean).sort(),
       (b.albums||[]).map(function(a){
         return [a.name,a.loc||'',a.pics.map(function(id){return path[id];})];
-      })]);
+      }),b.look||'',b.about||'']);
   }
   /* ---- one file with all of it --------------------------------------- */
   function binderDownload(nm){
@@ -1047,10 +1055,11 @@
     });
     toast('Downloaded '+fname,5000);
   }
-  /* resolves to that file's text; '' when there is no such project */
-  function binderFileText(nm){
+  /* What the one file of project `nm` holds, as a list: its presentations,
+     and the project's own record last ([], there is no such project) */
+  function binderFileList(nm){
     var b=binderRec(nm);
-    if(!b) return Promise.resolve('');
+    if(!b) return Promise.resolve([]);
     var decks=[];
     b.members.forEach(function(m){
       var d=(pres&&pres.name===m.deck)?pres
@@ -1075,6 +1084,8 @@
         return o;})};
     if(b.shows&&b.shows.length) rec.shows=deep(b.shows);
     if(b.kit) rec.kit=b.kit;   /* what its new files start with */
+    if(b.look) rec.look=b.look;   /* how it is shown to people */
+    if(b.about) rec.about=b.about;
     /* the project's folders, and its files with their bytes, so the one
        file opens as the whole project */
     if(b.dirs&&b.dirs.length) rec.dirs=b.dirs.slice();
@@ -1082,14 +1093,21 @@
     if(b.albums&&b.albums.length) rec.albums=deep(b.albums);
     var carry=(typeof projFilesCarry==='function')
       ?projFilesCarry(b):Promise.resolve(null);
-    /* each member's versions ride along, loaded first with the
-       presentation the versions' pictures are judged against */
-    return Promise.all(decks.map(function(d){return hfLoad(d.name,d);}))
-      .catch(function(){}).then(function(){return carry;})
-      .then(function(fs){
-        if(fs&&fs.length) rec.files=fs;
-        return junoviewFileHtml(decks.concat([rec]));
-      });
+    return carry.then(function(fs){
+      if(fs&&fs.length) rec.files=fs;
+      return decks.concat([rec]);
+    });
+  }
+  /* resolves to that file's text; '' when there is no such project */
+  function binderFileText(nm){
+    return binderFileList(nm).then(function(list){
+      if(!list.length) return '';
+      /* each member's versions ride along, loaded first with the
+         presentation the versions' pictures are judged against */
+      return Promise.all(list.slice(0,-1).map(function(d){
+        return hfLoad(d.name,d);})).catch(function(){})
+        .then(function(){return junoviewFileHtml(list);});
+    });
   }
   /* ---- A project's file, opened ----
      The file holds the project's presentations and, last, its record. When

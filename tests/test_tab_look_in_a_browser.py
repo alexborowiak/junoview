@@ -302,6 +302,34 @@ def test_the_files_and_the_notes_beside_it_stay(project):
         assert _look(pg) is None
 
 
+def test_the_words_of_a_look_are_the_size_they_are_on_the_slide(project):
+    """The look draws the slide at its own size and then zooms it to the
+    window, so in a small window its words are small with it, no smaller."""
+    pg = project
+    pg.set_viewport_size({"width": 1000, "height": 620})
+    time.sleep(0.8)
+    share = """q=>{const t=[...document.querySelectorAll(q+' .an-text')]
+        .filter(e=>e.getClientRects().length&&/Slide 1 of 6/
+          .test(e.textContent))[0];
+      const w=document.createTreeWalker(t,NodeFilter.SHOW_TEXT);let n;
+      while((n=w.nextNode())&&!/Slide 1/.test(n.nodeValue));
+      const r=document.createRange();r.selectNodeContents(n);
+      return 100*r.getClientRects()[0].height
+        /t.closest('.slide').getBoundingClientRect().height;}"""
+    slide = pg.evaluate(share, "#deck-stage")
+    c = _tab(pg, TOP, "Logbook")
+    pg.mouse.click(c[0], c[1])
+    pg.wait_for_function(
+        f"()=>SemApp.deckPres().name==={json.dumps(P + 'Logbook')}")
+    _away(pg)
+    time.sleep(0.5)
+    _rest(pg, TOP, "Talk")
+    assert "Slide 1 of 6" in (_look(pg) or "")
+    look = pg.evaluate(share, "#tab-look")
+    assert abs(look - slide) < 0.15, (look, slide)
+    _away(pg)
+
+
 def test_passing_over_a_press_and_a_key(project):
     pg = project
     _away(pg)

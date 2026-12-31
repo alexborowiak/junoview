@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from helpers_js import lift_fn, run_json
 from junoview import assets
 
 _STUB = r"""
@@ -46,14 +47,16 @@ function clearTimeout(){}
 """
 
 
-def _run(cfg: dict, script: str, block: bool = False):
+def _run(cfg: dict, script: str, block: bool = False, at: str = ""):
     from helpers_js import js_engine
     eng = js_engine()
     if eng is None:
         pytest.skip("no node or VS Code Electron on this machine")
     cmd, env = eng
     pre = (_STUB.replace("__CFG__", json.dumps(cfg))
-           .replace("__BLOCK__", "true" if block else "false"))
+           .replace("__BLOCK__", "true" if block else "false")
+           .replace("file:///C:/talks/My%20talk.junoview.html",
+                    at or "file:///C:/talks/My%20talk.junoview.html"))
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "run.js"
         p.write_text(pre + assets.saved_file_js() + "\n" + script,
@@ -114,6 +117,22 @@ def test_the_app_on_this_computer_hands_over_to_the_web():
       console.log(JSON.stringify(opened));
     """)
     assert got == ["https://junoview.com/#junoview-handoff"]
+
+
+def test_a_file_on_a_website_never_goes_to_the_computer_it_was_saved_on():
+    """Whoever opens it there is somebody else."""
+    show = "console.log(JSON.stringify(opened));"
+    site = "https://example.org/talks/My%20talk.junoview.html"
+    for app in ("http://127.0.0.1:8811/", "http://localhost/jv/",
+                "file:///C:/notes/analysis.html"):
+        assert _run({**WEB, "app": app}, show, at=site) == [
+            "https://junoview.com/#junoview-handoff"]
+        # ...where the file itself is on that computer, it does
+        assert _run({**WEB, "app": app}, show, at="http://localhost:9000/x"
+                    ) == [app + "#junoview-handoff"]
+    # another site's Junoview is tried first, as from anywhere
+    assert _run({**WEB, "app": "https://lab.example.org/"}, show, at=site
+                ) == ["https://lab.example.org/#junoview-handoff"]
 
 
 def test_a_silent_first_place_moves_the_same_tab_on():
@@ -282,8 +301,10 @@ def test_the_file_page_has_the_button_the_list_and_no_whole_closing_tag(out):
     body = out.split("function junoviewFileHtml(d,fname,how){")[1].split(
         "\n  }\n")[0]
     assert "'class=\"jv-primary\">Open in Junoview</button></p>'" in body
-    # one deck's slides are listed; a binder's file lists none
-    assert "var names=Array.isArray(d)?[]:savedSlideNames(d);" in body
+    # it says what the file is, and lists what that has
+    assert "var says=savedFileSays(d,slides),names=says.names;" in body
+    assert "<title>'+name+' — Junoview '+says.w+'</title>'" in body
+    assert "This file <i>is</i> the '+says.w+'. Press" in body
     assert "id=\"junoview-open\">'+cfg" in body
     # a preview that runs no script still says what to do
     assert "aria-live=\"polite\">If the button does nothing, this is a " \
@@ -295,6 +316,56 @@ def test_the_file_page_has_the_button_the_list_and_no_whole_closing_tag(out):
     assert "    if(APP.mode==='app') return '';" in fn
 
 
+def test_the_file_page_says_what_kind_of_file_it_is(out):
+    """A project is not a presentation of all its slides, and a notes page is
+    not a slide with nothing on it."""
+    got = run_json("\n".join(lift_fn(out, n) for n in (
+        "savedFileSays", "savedHeadings", "presKind", "binderShort",
+        "projBase", "jnName", "lkWith")) + """
+      var pres=null,paintSlide=null;
+      function pageOf(){return {poster:!!pres.big};}
+      function jnPick(cards){return cards.filter(function(c){return !c.bin;});}
+      function savedSlideNames(d){return d.slides.map(function(s){
+        return s.t;});}
+      function lbSecList(){return [{id:''},{id:'b'}];}
+      function lbFlowOf(id){return {html:pres.flows[id],text:''};}
+      function parasFrom(f){return f.html;}
+      function paraPlain(h){return h;}
+      function valSubst(t){return t.replace('{n}','12');}
+      function two(k){return {kind:k,slides:[{t:'One'},{t:'Two'}]};}
+      var log=two('logbook');
+      log.flows={'':[{st:'title',h:'Diary'},{h:'Words'},{st:'h1',h:'Day {n}'}],
+        b:[{st:'h3',h:'A detail'},{st:'h2',h:'Tides'}]};
+      var talk=two(),big={big:1,slides:[{t:'Reef'}]};
+      function rec(m){return {name:'Reef',kind:'binder',slides:[],
+        members:m,files:[{path:'photos/dive.png'}]};}
+      console.log(JSON.stringify([
+        savedFileSays(talk,2),savedFileSays(big,1),savedFileSays(log,2),
+        savedFileSays({kind:'starboard',slides:[{}]},1),
+        savedFileSays({kind:'notes',slides:[{}],cards:[{title:'Tides'},
+          {text:'Ask Jo\\nabout it'},{title:'Gone',bin:1}]},1),
+        savedFileSays([talk,log,rec([{deck:'Reef - Talk',own:1},
+          {deck:'Reef - Diary',own:1}])],4),
+        savedFileSays([rec([{deck:'Reef - Talk',own:1,file:'t.html'}])],0),
+        savedFileSays([talk,big],3),pres]));""")
+    assert got[0] == {"w": "presentation", "n": "2 slides",
+                      "names": ["One", "Two"]}
+    assert got[1] == {"w": "poster", "n": "", "names": []}
+    assert got[2] == {"w": "logbook", "n": "2 pages",
+                      "names": ["Diary", "Day 12", "Tides"]}
+    assert got[3] == {"w": "starboard", "n": "", "names": []}
+    assert got[4] == {"w": "notes page", "n": "2 notes",
+                      "names": ["Tides", "Ask Jo"]}
+    assert got[5] == {"w": "project", "n": "3 files", "apart": False,
+                      "names": ["Talk", "Diary", "dive.png"]}
+    # one kept as a folder holds none of them: they are beside it
+    assert got[6] == {"w": "project", "n": "2 files", "apart": True,
+                      "names": ["Talk", "dive.png"]}
+    assert got[7] == {"w": "presentation", "n": "3 slides", "names": []}
+    # ...and the presentation on screen is the one that was
+    assert got[8] is None
+
+
 def test_the_app_takes_a_deck_only_from_its_opener_once_after_asking(out):
     boot = out.split("function handoffBoot(){")[1].split("\n  }\n")[0]
     assert "if(!/^#junoview-handoff/.test(String(location.hash||''))) return;" in boot
@@ -302,8 +373,13 @@ def test_the_app_takes_a_deck_only_from_its_opener_once_after_asking(out):
     assert "      if(handoffTaken||e.source!==src) return;" in boot
     ready = out.split("function handoffReady(src,n){")[1].split("\n  }\n")[0]
     assert "APP.draftsPending&&APP.draftsPending()&&n<80" in ready
-    opener = out.split("function handoffOpen(d,reply){")[1].split("\n  }\n")[0]
+    opener = out.split("function handoffOpen(d,reply,from){")[1].split(
+        "\n  }\n")[0]
     assert "askYes({title:'Open \\u201c'" in opener
+    # ...but for a project on a website, of which nothing is kept
+    # (test_share_a_link); the browser says which site the page is on
+    assert opener.index("wlHanded(d.path,from,f)") < opener.index("askYes(")
+    assert "},e.origin);" in boot
     assert "if(y!==true){reply('declined');return;}" in opener
     assert "Promise.resolve(importDeckTextAsk(d.text,file))" in opener
     # it runs before the route, whose hash it clears

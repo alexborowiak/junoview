@@ -33,10 +33,14 @@
 
   /* where to try, in order: the Junoview this was saved from, then the
      one on the web. A file saved from a page opened off disk has a
-     file: address, which a new tab can still open. */
-  var targets=[];
+     file: address, which a new tab can still open. On a website the file
+     is opened by other people, and an address on the computer it was saved
+     on is nothing to them. */
+  var targets=[],HERE=/^(file:|https?:\/\/(localhost|127\.0\.0\.1)[:\/])/i;
+  var site=/^https?:/i.test(location.href)&&!HERE.test(location.href);
   function add(u){
     u=String(u||'').split('#')[0];
+    if(site&&HERE.test(u)) return;
     if(/^(https?|file):/i.test(u)&&targets.indexOf(u)<0) targets.push(u);
   }
   add(cfg.app);add(cfg.web);

@@ -12,6 +12,8 @@ real app:
   title;
 * the files of a folder are found with the rest, and one that is slow to read
   does not take the preview from the row pointed at since;
+* it is there on File control and on a picture's page of a project, and shut
+  it leaves the keyboard on File control;
 * a file that has no date is given none.
 
 Opt-in like every Chromium check (``JUNOVIEW_BROWSER_TESTS=1``).
@@ -201,6 +203,8 @@ def _point(pg, name: str) -> None:
           '.presentation-hub-row-name').textContent===n)[0]
         .getBoundingClientRect();
       return [r.left+r.width/2,r.top+r.height/2];}""", name)
+    # (the first move in a page says that it moved by nothing)
+    pg.mouse.move(x - 3, y)
     pg.mouse.move(x, y)
 
 
@@ -242,3 +246,52 @@ def test_a_file_with_no_date_is_given_none(browser, tmp_path):
         assert pg.evaluate(ROWS) == ["Undated"]
         assert "1970" not in pg.evaluate(
             "()=>document.getElementById('presentation-hub').textContent")
+
+
+#: a project of two files and a picture
+PROJECT = [
+    _talk("Reef - Diary", at=3), _talk("Reef - Talk", at=2),
+    {"name": "Reef", "kind": "binder", "slides": [], "at": "Reef - Talk",
+     "members": [{"deck": "Reef - Diary", "own": 1},
+                 {"deck": "Reef - Talk", "own": 1}],
+     "files": [{"id": "f1", "path": "dive.png", "type": "image/png",
+                "data": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAA"
+                        "ABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAA"
+                        "BJRU5ErkJggg=="}]}]
+
+
+def test_a_file_is_found_from_file_control(browser, tmp_path):
+    up = "()=>!!document.getElementById('deck-folder')"
+    with app(browser, tmp_path, RECORDS + PROJECT, name="Reef") as pg:
+        pg.wait_for_function(up)
+        pg.wait_for_timeout(500)
+        _find(pg, "results")
+        assert pg.evaluate(ROWS)[0] == "Results"
+        # shut, the list under it has the keyboard, not the slide it covers
+        pg.keyboard.press("Escape")
+        pg.keyboard.press("Escape")
+        pg.wait_for_timeout(300)
+        assert pg.evaluate("document.activeElement.id") == "fdp-col"
+        assert pg.evaluate(up)
+        # a notebook's own dialog comes too, and a picture's page has both
+        for page in ("File control", "a picture"):
+            if page == "a picture":
+                c = pg.evaluate("""()=>{const r=document.querySelector(
+                  '#deck-folder [data-key="f:f1"]').getBoundingClientRect();
+                  return [r.left+90,r.top+r.height/2];}""")
+                pg.mouse.dblclick(c[0], c[1])
+                pg.wait_for_function(
+                    "()=>{const p=document.getElementById('deck-pfile');"
+                    "return !!p&&!p.hidden;}")
+                pg.wait_for_timeout(300)
+                assert not pg.evaluate(up)
+            pg.keyboard.press("Control+o")
+            pg.wait_for_timeout(400)
+            assert pg.evaluate("()=>document.getElementById('open-pop')"
+                               ".getClientRects().length>0"), page
+            pg.keyboard.press("Escape")
+            pg.wait_for_timeout(300)
+        _find(pg, "diary")
+        pg.keyboard.press("Enter")
+        pg.wait_for_timeout(900)
+        assert pg.evaluate(OPEN) == "Reef - Diary"

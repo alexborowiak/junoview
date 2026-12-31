@@ -653,6 +653,18 @@ deleted presentation) keeps the slides as last copied.
 In a project, a presentation stays a file of its own: **File control** lists the
 files and opens them.
 
+### A project to show people
+
+**Present** on File control shows a page made for people to look at: the
+project's name, its files with a picture of each, and nothing to press but the
+files. A presentation, a poster or a board plays; a logbook, notes, a picture,
+references or any other file is there to read. Nothing can be changed there.
+
+**Look** on File control's **Present** tab has three of them. **Cards** has a
+picture of each file, **Contents** is a contents page, and **Spotlight** has
+the names beside one large picture. **About** writes the line under the
+project's name.
+
 ## Present and rehearse
 
 **Present** plays the chosen version full-screen. Arrow keys and clicks move
@@ -753,6 +765,13 @@ too, and the copy you had stays in History.
 **File > Share a link** makes a link that opens a presentation you have put
 online, in a public GitHub repository for example. Whoever follows the link
 presents the talk or opens a copy, and Junoview stores nothing.
+
+On File control the link is to the whole project, which opens as **Present**
+shows it, read only. **Copy to my files** there makes the reader a copy of
+their own to change, and yours stays as it is. The address follows the file and
+slide on screen, so a link can be to one of them. A project kept as a folder in
+a public GitHub repository needs no copy put online: make the link from the
+address of its folder, and it shows what you push there.
 
 **Download a copy** always produces a portable `.junoview` file. The format is
 plain JSON and stores embedded copies of placed notebook content. A sidecar

@@ -132,9 +132,11 @@ def test_a_presentation_opened_lets_a_waiting_notebooks_address_go():
     presentation opened meanwhile was closed a moment after the next
     notebook arrived, the address applied at last."""
     got = _run(("routeParse", "updateHash"), """
-var routeReady=true,pendingRoute='#/doc/sea_ice-2',said=[],deck=null,
-  atServers=false,atRefs=false,atHome=false,atGroup='',
+var routeReady=true,routeGoing=false,routeOwed=false,
+  pendingRoute='#/doc/sea_ice-2',said=[],deck=null,atServers=false,
+  atRefs=false,atHome=false,atGroup='',
   APP={order:[],shells:{},active:'',deckState:function(){return deck;}};
+function hashComing(){return false;}
 function setHash(h){said.push(h);}
 var out=[];
 // a notebook's own stamp leaves the address waiting

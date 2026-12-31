@@ -539,7 +539,7 @@
         <div class="dc-mhead">share</div>
         <!-- a link that opens a copy the person has put online
              (60h-share-a-link.js) -->
-        <button class="dc-mi dc-mfile" id="mi-weblink"
+        <button class="dc-mi" id="mi-weblink"
           title="Make a link that opens this presentation">Share a link</button>
         <!-- Live share, a prototype, labelled so on the row -->
         <button class="dc-mi dc-mfile" id="mi-live"
@@ -2423,6 +2423,38 @@
                 ><i data-ic="stagger"></i><span>Custom shows</span></button>
             </span>
             <span class="rbn-lab">Project</span>
+          </span>
+          <!-- how a project's page looks when it is presented (57z2) -->
+          <span class="rbn-grp rbn-projlook" data-tab="present"
+            data-fold-ic="cover" id="pr-look" hidden>
+            <span class="rbn-row">
+              <button class="fx-tile big-tile rbn-tall" data-look=""
+                id="pr-look-cards" aria-pressed="false"
+                title="Show each file as a picture with its name under it"
+                ><i data-ic="grid"></i><span>Cards</span></button>
+              <button class="fx-tile big-tile rbn-tall" data-look="list"
+                id="pr-look-list" aria-pressed="false"
+                title="Show the files as a contents page"
+                ><i data-ic="numlist"></i><span>Contents</span></button>
+              <button class="fx-tile big-tile rbn-tall" data-look="spot"
+                id="pr-look-spot" aria-pressed="false"
+                title="Show the names, and a large picture of one at a time"
+                ><i data-ic="cover"></i><span>Spotlight</span></button>
+              <button class="fx-tile big-tile rbn-tall" id="pr-about"
+                title="Write a line to show under the project’s name"
+                ><i data-ic="pen"></i><span>About</span></button>
+            </span>
+            <span class="rbn-lab">Look</span>
+          </span>
+          <!-- a link that shows the project to people (60h) -->
+          <span class="rbn-grp rbn-projshare" data-tab="present"
+            data-fold-ic="link" id="pr-share" hidden>
+            <span class="rbn-row">
+              <button class="fx-tile big-tile rbn-tall" id="pr-weblink"
+                title="Make a link that shows this project"
+                ><i data-ic="link"></i><span>Share a link</span></button>
+            </span>
+            <span class="rbn-lab">Share</span>
           </span>
           <span class="rbn-grp rbn-talk" data-tab="present" data-fold-ic="theme">
             <span class="rbn-row">
@@ -6227,7 +6259,8 @@ With the keyboard: the arrows go along the list, Enter opens, F2 renames and Del
   </div>
   <!-- The project, presented (Present on File control): File control
        and the project's open files as tabs under the page, and the way
-       out. 57v-folders.js draws the tabs. -->
+       out. A project somebody shared has a copy to make and Home in its
+       place. 57z2-project-show.js and 57z3-project-visit.js draw it. -->
   <div class="proj-showbar" id="proj-showbar" hidden>
     <button class="dbtn psb-files" id="psb-files" type="button"
       aria-pressed="false" title="List the project’s files"
@@ -6235,6 +6268,11 @@ With the keyboard: the arrows go along the list, Enter opens, F2 renames and Del
     <div class="sht-tabs sht-project-tabs psb-tabs" id="psb-tabs"
       role="tablist" aria-label="Open project files"></div>
     <span class="deck-spring"></span>
+    <button class="dbtn primary psb-copy" id="psb-copy" type="button" hidden
+      ><i data-ic="copy"></i> <span>Copy to my files</span></button>
+    <button class="dbtn psb-home" id="psb-home" type="button" hidden
+      title="Go to Junoview&rsquo;s home page"
+      ><i data-ic="home"></i> Home</button>
     <button class="dbtn psb-end" id="psb-end" type="button"
       title="End the show (Esc)"><i data-ic="return"></i> End show</button>
   </div>

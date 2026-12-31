@@ -83,22 +83,33 @@
      68-learn.js): the slide's picture fills the window from the first paint
      until the show is up, and the file is asked for now, beside the page's
      own scripts. web-loader.html has the rules that hide the page behind
-     it. A link's own page adds ?l=, which keeps a service worker from
-     answering with an earlier build's page (sw.js); it has done its work. */
+     it. A project's page, the site's or a link's (#/open/, 60h), is drawn
+     for the window, so there is no picture of it (`n` is 0): the page's own
+     colour stands there. A link's own page adds ?l=, which keeps a service
+     worker from answering with an earlier build's page (sw.js); it has done
+     its work. */
   window.__jvCover=function(id,n){
-    var root=document.documentElement,
-      pic=id?'learn/'+id+'/'+(n||1)+'.webp':'';
+    var root=document.documentElement,light=false,
+      pic=id&&n!==0?'learn/'+id+'/'+(n||1)+'.webp':'';
+    try{light=localStorage.getItem('plotline-theme')==='light';}catch(e){}
     root.classList.toggle('jv-learn',!!id);
-    root.style.background=id
-      ?'#100e0b url("'+pic+'") center/contain no-repeat fixed':'';
+    root.classList.toggle('jv-light',!!id&&!pic&&light);
+    root.style.background=!id?''
+      :pic?'#100e0b url("'+pic+'") center/contain no-repeat fixed'
+      :light?'#fff':'#100e0b';
     /* asked for now, not when the stylesheets are in */
-    if(id){var im=new Image();im.fetchPriority='high';im.src=pic;}
+    if(pic){var im=new Image();im.fetchPriority='high';im.src=pic;}
   };
   if(/^\?l=/.test(location.search))
     history.replaceState(null,'',location.pathname+location.hash);
-  var learn=/^#\/learn\/([a-z0-9-]{1,60})(?:\/s(\d{1,3}))?$/.exec(location.hash);
+  var learn=/^#\/learn\/([a-z0-9-]{1,60})(?:\/([a-z0-9-]{1,60}))??(?:\/s(\d{1,3}))?$/
+      .exec(location.hash),
+    sets=' __JV_SETS__ '.split(' ');       /* the projects (web_learn.py) */
+  if(/^#\/open\/https?[:%]/i.test(location.hash)) window.__jvCover('link',0);
   if(learn){
-    window.__jvCover(learn[1],+(learn[2]||1));
+    var set=sets.indexOf(learn[1])>=0;
+    window.__jvCover(set&&learn[2]||learn[1],
+      set&&!learn[2]?0:+(learn[3]||1));
     window.__jvLearn={id:learn[1],
       file:fetch('learn/'+learn[1]+'/deck.json',{cache:'no-cache'})};
     window.__jvLearn.file.catch(function(){});

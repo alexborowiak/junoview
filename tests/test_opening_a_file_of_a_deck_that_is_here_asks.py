@@ -23,7 +23,7 @@ def test_the_one_question(out):
     assert "      if(clash&&!silent&&(list.length===1||quiet||pj)){" in fn
     # the question is asked before the import, in the editor's own dialog,
     # and comes back as `choice`; no answer keeps both
-    ask = out.split("  function importDeckTextAsk(txt,file){")[1] \
+    ask = out.split("  function importDeckTextAsk(txt,file,first){")[1] \
         .split("\n  }")[0]
     assert "alt:'Keep both',cancel:'Cancel'}," in ask
     assert "ok:'Replace your copy',danger:true})," in ask

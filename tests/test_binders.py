@@ -230,8 +230,9 @@ def test_one_file_holds_the_binder_and_a_copy_of_each():
     assert "if(Array.isArray(d)) return d.map(" in fp
     html = lift_fn(deck, "junoviewFileHtml")
     assert "var main=Array.isArray(d)?d[d.length-1]:d;" in html
-    dl = lift_fn(deck, "binderFileText")
-    assert "junoviewFileHtml(decks.concat([rec]))" in dl
+    assert "junoviewFileHtml(list)" in lift_fn(deck, "binderFileText")
+    dl = lift_fn(deck, "binderFileList")
+    assert "return decks.concat([rec]);" in dl
     assert "{deck:d.name,own:1}" in dl
     imp = lift_fn(deck, "importDeckText")
     assert imp.count("renamed[base]=nm;") == 4

@@ -23,6 +23,7 @@ from pathlib import Path
 import pytest
 
 import pptx_fixture
+from helpers_js import lift_fn, run_json
 from junoview import assets
 from junoview.notebook.pptx_read import read_pptx
 
@@ -372,7 +373,45 @@ def test_exports_carry_the_clip(out):
     el = out.split("function mediaElement(a,i,editing,inline){")[1].split(
         "\n  }")[0]
     assert "if(inline){if(rec) v.src=rec.src;}" in el
-    assert "v.controls=!editing&&a.ctrl!==0;" in el
+    assert "v.controls=!editing&&!still&&a.ctrl!==0;" in el
     # trim is enforced by the element's own clock, and a rebuild resumes
     assert "if(tr.e<Infinity&&v.currentTime>=tr.e){" in el
-    assert "var key=cur+':'+i,st=mediaState[key];" in el
+    assert "var key=cur+':'+i,st=still?null:mediaState[key];" in el
+
+
+STILL = """
+  var printAll=0,cur=0,pres={slides:[{}]},mediaState={},
+    document={createElement:function(){return {on:{},isConnected:true,
+      paused:true,currentTime:0,plays:0,setAttribute:function(){},
+      addEventListener:function(k,f){this.on[k]=f;},
+      closest:function(){return null;},
+      play:function(){this.plays++;this.paused=false;
+        return Promise.resolve();}};}};
+  function mediaStore(){return {k:{src:'x'}};}
+  function mediaBlobUrl(){return 'blob:x';}
+  function mediaTrimOf(){return {s:0,e:Infinity};}
+  function animGoing(){return false;}
+  function mediaAutoOf(a){return a.auto;}
+  /* drawn, loaded and watched as far as `t` seconds */
+  function watch(all,t){
+    printAll=all;
+    var v=mediaElement({vkey:'k',auto:true},3,false,false);
+    v.on.loadedmetadata();v.currentTime=t;v.on.timeupdate();
+    return [v.controls,v.plays,(mediaState['0:3']||{}).t||0];}
+"""
+
+
+def test_a_clip_on_a_picture_of_a_page_is_a_still(out):
+    """A file's card, a hover preview and the scroll view draw a clip's page
+    while another is on screen. The clip there has no controls, starts
+    nothing, and leaves the place of the one being watched as it was."""
+    got = run_json(lift_fn(out, "mediaElement") + STILL + """
+      console.log(JSON.stringify([watch(1,7),watch(0,4),watch(1,9)]));""")
+    assert got == [[False, 0, 0], [True, 1, 4], [False, 0, 4]]
+
+
+def test_a_show_plays_its_clips_from_their_start(out):
+    """Where a clip had got to is for the drawings of one slide: the next
+    show, of this presentation or another, begins afresh."""
+    begins = lift_fn(out, "setUIModeRun").split("    if(startingTalk){")[1]
+    assert "mediaForget();" in begins[:begins.index("lateFrom=-1;")]

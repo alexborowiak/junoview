@@ -644,7 +644,7 @@
       var pan=!!g&&g.getAttribute('data-tab')==='panel';
       if(pan&&kindHere()!=='deck') return;
       var tab=g&&g.getAttribute('data-tab');
-      if(up&&!fdpTab(tab)&&!(g&&g.id==='pr-folder')) return;
+      if(up&&!fdpTab(tab)&&!(g&&/^pr-(folder|look)$/.test(g.id))) return;
       var tb=tab&&$('#rbn-tab-'+tab);
       var where=(tb?tb.textContent.replace(/\s+/g,' ').trim()
         :pan?'Animation panel':'Ribbon')

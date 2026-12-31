@@ -6,9 +6,11 @@ carry:
 
 * a link opens the show on the slide it names, with no question, tour or
   editor in the way, and that slide's first step comes by itself;
-* the file is the reader's from then on: coming back opens the same one, a
-  project takes it as it is, and the last slide leads to the next one in the
-  same window;
+* the file is the reader's from then on: coming back opens the same one, and
+  the last slide leads to the next one in the same window;
+* a project of them opens to be looked at, and a copy of it takes the files
+  the reader has as they are (test_a_shared_project_in_a_browser.py has the
+  rest of it);
 * the site's newer file takes the place of one nobody edited, and never of
   one somebody did;
 * a wrong address says so;
@@ -198,11 +200,17 @@ def test_the_file_is_there_once_however_it_is_opened(reader):
     r.up()
     assert r.now()["name"] == "xarray 2, Intermediate"
     assert len(r.ctx.pages) == 1
-    # the project has both as they are, and opens on its files
+    # the project opens on its files, and keeps nothing here
     r.follow("?l=xarray#/learn/xarray")
     now = r.now()
-    assert now["at"] == "#/pres/xarray/files" and now["open"] == []
-    names = {i: k["n"] for i, k in now["kept"].items()}
+    assert now["at"] == "#/learn/xarray" and now["open"] == []
+    assert sorted(now["kept"]) == ["xarray-beginner", "xarray-intermediate"]
+    # a copy of it has both as they are
+    r.page.click("#psb-copy")
+    r.page.wait_for_function(
+        "()=>location.hash==='#/pres/xarray/files'", timeout=10000)
+    r.page.wait_for_timeout(500)
+    names = {i: k["n"] for i, k in r.now()["kept"].items()}
     assert names == {
         "xarray-beginner": "xarray 1, Beginner",
         "xarray-intermediate": "xarray 2, Intermediate",

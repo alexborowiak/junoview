@@ -10,8 +10,9 @@ has that picture alone. tools/learn_shots.py takes the pictures.
 there has the presentation's own title, words and picture, which is what a
 forum or a chat shows for the link, and goes straight on to the slides in
 Junoview (``#/learn/<id>``, deck/68-learn.js). ``#7`` on its address is the
-seventh slide. A project's page and ``learn/`` itself stay where they are and
-show what there is to open.
+seventh slide. A project's page goes on to its files there, to look at and to
+copy (deck/57z3-project-visit.js). ``learn/`` itself stays where it is and
+shows what there is to open.
 
 Like the home page's stills they are not package data, so ``junoview.zip``
 does not carry them, and a build from an installed wheel has none.
@@ -45,6 +46,15 @@ def find_learn() -> Path | None:
     return None
 
 
+def learn_sets() -> list[str]:
+    """The addresses that are projects: several presentations as one."""
+    src = find_learn()
+    if not src:
+        return []
+    told = json.loads((src / "learn.json").read_text(encoding="utf-8"))
+    return list(told["projects"])
+
+
 def read_deck(path: Path) -> dict:
     """The presentation in a file: the first Junoview saved there, or a file
     that is the presentation itself."""
@@ -68,11 +78,18 @@ def _counter() -> tuple[str, str]:
         "document.head.appendChild(s);")
 
 
-def _go_on(deck_id: str) -> str:
+def _go_on(deck_id: str, project: bool = False) -> str:
     """The script of a presentation's page. In a window of its own the page
     shows the slide's picture and goes on to the slide. Opened by Junoview,
     out of sight, it counts the visit, and nothing else. The first hands the
-    second the address the reader came from, which only it is told."""
+    second the address the reader came from, which only it is told. A project
+    has files where a presentation has slides, and no picture of them."""
+    look = ("var c='#100e0b';\n"
+            "try{if(localStorage.getItem('plotline-theme')==='light')"
+            " c='#fff';}catch(e){}\n"
+            "r.style.background=c;\n" if project else
+            "r.style.background='#100e0b url('+(n?n[1]:1)"
+            "+'.webp) center/contain no-repeat fixed';\n")
     return (
         "<script>\n(function(){\n"
         "var n=/^#s?(\\d{1,3})$/.exec(location.hash),"
@@ -81,8 +98,7 @@ def _go_on(deck_id: str) -> str:
         "var K='junoview:from',from=null;\n"
         "if(window===window.top){\n"
         "try{sessionStorage.setItem(K,document.referrer);}catch(e){}\n"
-        "r.style.background='#100e0b url('+(n?n[1]:1)"
-        "+'.webp) center/contain no-repeat fixed';\n"
+        + look +
         f"location.replace('../../?l={deck_id}#/learn/{deck_id}'"
         "+(n?'/s'+n[1]:''));\nreturn;}\n"
         "try{from=sessionStorage.getItem(K);sessionStorage.removeItem(K);}"
@@ -189,14 +205,13 @@ def write_learn(outdir: Path) -> dict[str, str]:
             raise ValueError(f"learn.json: {i!r} is not an address")
         names[i] = s["name"]
         put(i, "deck.json", json.dumps(
-            {"name": s["name"], "learn": s["files"]}).encode("utf-8"))
+            {"name": s["name"], "about": s["about"],
+             "learn": s["files"]}).encode("utf-8"))
         put(i, "card.jpg", (src / i / "card.jpg").read_bytes())
-        # what stands in the window while the project opens
-        put(i, "1.webp", (src / s["files"][0] / "1.webp").read_bytes())
-        page(i, s["title"], s["about"], f"learn/{i}/card.jpg", count,
-             _tiles(s["files"], decks, "../")
-             + f'\n<p class="all"><a class="go" href="../../?l={i}#/learn/{i}">'
-             "Open them as one project</a></p>")
+        page(i, s["title"], s["about"], f"learn/{i}/card.jpg",
+             _go_on(i, project=True), _tiles(s["files"], decks, "../")
+             + f'\n<p class="all"><a class="go" href="../../#/learn/{i}">'
+             "Open them in Junoview</a></p>")
     # all of it: each project's presentations under its name, then the rest
     # under theirs
     rest: dict[str, list[str]] = {}

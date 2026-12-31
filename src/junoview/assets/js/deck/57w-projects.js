@@ -822,14 +822,19 @@
   function projTabShow(bn,key){
     if(!bn||!key) return;
     if(projFileDoor(bn,key)) return;
-    /* in the project's show (57v): what is read leaves the file's show
+    /* in the project's show (57z2): what is read leaves the file's show
        it would open in, and what is played is played */
     var show=typeof pjShowOn==='function'&&pjShowOn();
     if(show) pjShowRest(key);
+    /* (read, a file or a note is a page drawn from it, not opened) */
+    if(show&&pjShowReads(key)){
+      projPageOpen(bn,key);
+      pjShowLaid();
+      return;
+    }
     /* a note: its page opens, and the note on it as a page */
     if(key.indexOf('n:')===0){
       jnTabShow(key);
-      if(show) pjShowLaid();
       return;
     }
     projTabAdd(bn,key);
@@ -840,7 +845,8 @@
          draws the file loaded behind it, which would get a tab) */
       if(typeof folderPageClose==='function'&&$('#deck-folder')) folderPageClose();
       if(projPageKey) projPageClose(true);
-      if(binderCtx&&binderCtx.name===bn&&!deckEl.hidden) binderShow(deck);
+      if(binderCtx&&binderCtx.name===bn&&!deckEl.hidden)
+        binderShow(deck,show?pjShowFrom(deck):undefined);
       else binderOpen(bn,deck);
       renderPresTabs();
       if(projJustMade===deck){
@@ -851,7 +857,6 @@
       return;
     }
     projPageOpen(bn,key);
-    if(show) pjShowLaid();
   }
   /* a tab closed: the one beside it comes forward, or -- the last one
      gone -- the page that says how to open one */
@@ -859,8 +864,9 @@
   function projTabClose(bn,key,stay){
     var t=projTabs(bn),i=t.indexOf(key);
     if(i<0) return;
-    /* a note's tab: the note goes back to its board, which is a tab */
-    if(key.indexOf('n:')===0){
+    /* a note's tab: the note goes back to its board, which is a tab (read
+       in the project's show, it is a page like any other) */
+    if(key.indexOf('n:')===0&&projPageKey!==key){
       if(!stay&&jnTabCur()===key) jnPgNow.close();
       projTabsSet(bn,projTabsRaw(bn,projRec(bn)).filter(function(k){
         return k!==key;}));
@@ -973,7 +979,7 @@
      the list -- the same two skins presItem draws, beside them */
   function projAssetTabs(host,top){
     var bn=projOn();
-    if(!bn||!host) return;
+    if(!bn||!host||visitIs(bn)) return;
     /* Keep the project group reachable after its last file is closed. */
     if(top&&projPageKey==='empty'){
       var lead=document.createElement('div');
@@ -2627,6 +2633,8 @@
   function projUpSync(){
     var up=projUp();
     deckEl.classList.toggle('proj-up',!!up);
+    /* the slide under it is out of sight, and Tab does not go there */
+    stage.inert=!!up;
     /* (a notes page's rules hide the stage these pages are placed by) */
     deckEl.classList.toggle('kind-notes',!up&&presKind(pres)==='notes');
     /* File control up: the project's name is the tab on screen (app.js
@@ -2715,7 +2723,7 @@
     if(!ov){
       ov=document.createElement('div');
       ov.className='deck-parts deck-pfile';ov.id='deck-pfile';
-      ov.setAttribute('role','region');
+      ov.setAttribute('role','region');ov.tabIndex=-1;
       ov.hidden=true;
       ov.addEventListener('keydown',function(e){keysHeld(e,true);});
       deckEl.appendChild(ov);
@@ -2736,7 +2744,7 @@
   }
   function projPageClose(quiet){
     var ov=$('#deck-pfile');
-    if(ov) ov.remove();
+    if(ov){pjReadOff(ov);ov.remove();}
     document.removeEventListener('keydown',projPageKeyCap,true);
     window.removeEventListener('resize',projPageFit);
     deckEl.classList.remove('pfp-open','pfp-images-open','pfp-empty');
@@ -2755,6 +2763,7 @@
     ov.style.position='fixed';
     ov.style.left=left+'px';ov.style.width=Math.max(200,right-left)+'px';
     ov.style.top=top+'px';ov.style.height=Math.max(160,bottom-top)+'px';
+    pjReadFit();
   }
   /* a key from outside the page never reaches the slide under it (Delete
      took the picture you could not see); typing in the tree, the tabs
@@ -2765,24 +2774,22 @@
     /* File control, up over the page, has the keys: Undo taken here and
        there would be two steps (57v folderPageKey) */
     if($('#deck-folder')) return;
-    var t=e.target,k=String(e.key).toLowerCase();
+    /* in the project's show the page is read (57z2) */
+    if(typeof pjShowOn==='function'&&pjShowOn()){pjReadKey(e);return;}
+    var t=e.target,k=String(e.key).toLowerCase(),
+      free=!(t&&t.closest&&t.closest('input,textarea,select,[role="dialog"],'
+        +'[contenteditable="true"]'))&&!sheetHolds(e);
     /* Undo is the project's own here (10 histOnFiles) */
-    if((e.ctrlKey||e.metaKey)&&!e.altKey&&(k==='z'||k==='y')
-       &&!(t&&t.closest&&t.closest('input,textarea,select,[role="dialog"],'
-         +'[contenteditable="true"]'))&&!sheetHolds(e)){
+    if((e.ctrlKey||e.metaKey)&&!e.altKey&&(k==='z'||k==='y')&&free){
       e.preventDefault();e.stopPropagation();
       if(k==='y'||e.shiftKey) redo(); else undo();
       return;
     }
+    if(free&&openKey(e)) return;
     if(ov.contains(t)) return;
     if(t&&t.closest&&t.closest('input,textarea,select,[contenteditable="true"],'
       +'#filespane,#top-tabstrip,#deck-sheets,.presrail,#ask-dlg,.sh-menu,.deck-overview,'
-      +'[role="dialog"],#rbn-tabs,#deck-top-bar,#proj-showbar')) return;
-    /* in the project's show (57v) Escape goes back to File control */
-    if(e.key==='Escape'&&!e.defaultPrevented&&typeof pjShowOn==='function'
-       &&pjShowOn()&&!(typeof overlayStack!=='undefined'&&overlayStack.length)){
-      e.preventDefault();e.stopPropagation();pjShowBack();return;
-    }
+      +'[role="dialog"],#rbn-tabs,#deck-top-bar')) return;
     if(fileKey(e)) return;
     e.stopPropagation();
   }
@@ -2810,6 +2817,13 @@
     /* with every file closed the last file's slides would stay down the
        side; with no file open there are no slides */
     var alb=key.indexOf('a:')===0;
+    /* read, in the project's show (57z2): drawn, with nothing to change */
+    if(key!=='empty'&&pjReadGot(bn,key)){
+      deckEl.classList.remove('pfp-empty');
+      pjReadDraw(ov,bn,key);
+      return;
+    }
+    pjReadOff(ov);
     deckEl.classList.toggle('pfp-empty',key==='empty'
       ||(key!=='g:images'&&!alb&&!projFile(bn,key.slice(2))));
     if(key==='empty'){
@@ -2905,6 +2919,43 @@
     return head;
   }
 
+  /* ---- A page of the project's own, on paper ----
+     Ctrl+P on one, in the editor and in the show, where a logbook and
+     notes are such a page too (57z2) and print as they do in the editor. A
+     picture has a sheet to itself, and an album's go one under the other. */
+  function projPagePrint(bn,key){
+    var k=key.slice(0,2),id=key.slice(2),d=k==='d:'?folderDeck(id):null,
+      one=k==='n:'?jnTabNote(key):null,f=k==='f:'?projFile(bn,id):null,
+      pic=!!f&&projKindOf(f)==='image',alb=k==='a:'?albGet(bn,id):null,p;
+    if(d&&presKind(d)==='logbook'){
+      lkWith(d,function(){printDeck();});return;}
+    if(d||one){
+      jnPrintNotes((one?[one]:pjReadNotes(d)).map(function(n){
+        return {note:n,page:d?d.name:jnTabParse(key).page};}),
+        d?binderShort(bn,{deck:d.name}):jnName(one));
+      return;
+    }
+    if(pic||alb||key==='g:images'){
+      Promise.all((pic?[{f:f}]:alb?alb.pics.map(function(x){
+        return {f:projFile(bn,x)};}):projImageRows(bn)).map(function(r){
+          return r.src||(r.f?projBlobGet(r.f.id):'');})).then(function(l){
+        l=l.filter(Boolean);
+        if(!l.length){toast('There are no pictures to print');return;}
+        pagePrint('pfp-print',pic?projBase(f.path):alb?alb.name:'All images',
+          'img{display:block;margin:0 auto 6mm;max-width:100%;max-height:'
+          +(pic?'97vh':'46vh')+';break-inside:avoid}',l.map(function(s){
+            return '<img src="'+esc(s).replace(/"/g,'&quot;')+'">';}).join(''));
+      });
+      return;
+    }
+    p=f&&!kitIsFile(f)&&!tplIsFile(f)&&(f.text||'').trim()
+      &&pjReadPart(bn,key,null,null);
+    if(!p){toast('There is nothing on this page to print');return;}
+    pagePrint('pfp-print',p.name,'body{overflow-wrap:anywhere}'
+      +'pre{white-space:pre-wrap;font:10pt/1.5 ui-monospace,monospace}'
+      +'a{color:inherit}h1:first-child{margin-top:0}',
+      '<h1>'+esc(p.name)+'</h1>'+p.el.innerHTML);
+  }
   /* ---- A picture's page ---------------------------------------------- */
   function projImagePage(col,bn,f){
     var uses=projUsesOf(bn,f.id);

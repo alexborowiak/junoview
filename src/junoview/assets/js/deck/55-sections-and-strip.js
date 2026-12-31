@@ -3087,6 +3087,8 @@
       /* so does where the show has been in each part (a new show starts
          every part at its start) and the keys the slide's buttons name */
       if(typeof partShowReset==='function'){partShowReset();partKeysTitles();}
+      /* and how far each clip had got, in this file or another one */
+      if(typeof mediaForget==='function') mediaForget();
       lateFrom=-1;
       if(slideSkipped(cur)){
         var to=nextShown(cur,1);
@@ -3496,9 +3498,9 @@
   /* ---- F6: the ribbon, the slides, the slide ----
      As in PowerPoint, F6 moves the keyboard between three areas, Shift+F6
      back: the ribbon's tab on screen, the current slide in the
-     thumbnails, the slide itself. In the thumbnails the arrows walk the
-     slides (the deck's own keys, which bring the focus along) and Enter
-     picks one, as a click does. */
+     thumbnails, the slide itself or the page over it (deckOver). In the
+     thumbnails the arrows walk the slides (the deck's own keys, which bring
+     the focus along) and Enter picks one, as a click does. */
   function filmFocusCur(){
     var lb=deckEl.querySelector('.film-list .film-row.current .film-label');
     if(!lb||!lb.getClientRects().length) return false;
@@ -3507,20 +3509,20 @@
     return document.activeElement===lb;
   }
   function deckF6(back){
-    var a=document.activeElement;
+    var a=document.activeElement,page=deckOver()||stage;
     var areas=[function(){
       var t=deckEl.querySelector('.rbn-tabs .rbn-tab[aria-selected="true"]');
       if(!t||!t.getClientRects().length) return false;
       t.focus();return document.activeElement===t;
     },filmFocusCur,function(){
-      try{stage.focus({preventScroll:true});}catch(e){}
-      return document.activeElement===stage;
+      try{page.focus({preventScroll:true});}catch(e){}
+      return document.activeElement===page;
     }];
     var at=-1;
     if(a&&a.closest){
       if(a.closest('.rbn-tabs,#edit-tools')) at=0;
       else if(a.closest('.deck-create')) at=1;
-      else if(a===stage||stage.contains(a)) at=2;
+      else if(page.contains(a)) at=2;
     }
     var base=at<0?(back?3:-1):at;
     for(var k=1;k<=3;k++){
@@ -3528,6 +3530,12 @@
       if(areas[j]()) return true;
     }
     return false;
+  }
+  /* what covers the slide and has its keys: File control, or a page of the
+     project's own (the box in it that scrolls, when it is read) */
+  function deckOver(){
+    var o=$('#fdp-col')||$('#deck-pfile>.pjr-box')||$('#deck-pfile');
+    return o&&o.getClientRects().length?o:null;
   }
   function deckFocusTake(){
     var held=document.activeElement;
@@ -3543,6 +3551,11 @@
        #deck-exit, so Space after F5 from the canvas would end the talk
        instead of advancing it. tabindex -1 in deck.html makes the stage
        focusable but outside the Tab order. */
+    var over=deckOver();
+    if(over){
+      try{over.focus({preventScroll:true});}catch(err){}
+      if(document.activeElement===over) return;
+    }
     /* a notes page has no slide on screen: its notes have the keys */
     if(typeof jnFocusTake==='function'&&jnFocusTake()) return;
     if(stage&&stage.getClientRects().length){
@@ -3777,6 +3790,8 @@
       deckEl.classList.remove('creating');
       deckEl.classList.remove('editing');
     }
+    /* a visited project goes with the editor (57z3) */
+    if(typeof visitSweep==='function') visitSweep();
     renderPresTabs();
     /* Back to the collection whose tab is the active one already has the
        tab's own activate, which includes the address and the chrome,
@@ -3801,10 +3816,15 @@
     return st;
   };
   /* Where the address points (app.js updateHash). A project with File
-     control up and no file open is the project's own place: the file the
-     editor loaded under the page is no place to go Back to. */
+     control up and no file open is the project's own place, from the moment
+     it is opened (folderPageSoon has the page a task later): the file the
+     editor loaded under the page is no place to go Back to. A visited
+     project has an address of its own, `hash` (57z3). */
   window.SemApp.deckWhere=function(){
     if(deckEl.hidden) return null;
+    if(visitOn()&&visitWhere()) return visitWhere();
+    if(deckEl.classList.contains('pj-veil')&&projRec(binderOn()))
+      return {name:binderOn(),files:true};
     if(typeof projPageKey!=='undefined'&&projPageKey==='empty'&&projPageBn)
       return {name:projPageBn,files:true};
     return {name:pres.name,slide:cur};
@@ -5390,10 +5410,11 @@
     }
     else if((e.ctrlKey||e.metaKey)&&(e.key==='s'||e.key==='S')){
       /* saves to wherever "Saved to" points, exactly like the Save button.
-         Present mode still swallows it so the browser's save dialog never
-         covers a talk. */
+         A show, a file's or a project's, still swallows it so the browser's
+         save dialog never covers a talk. */
       e.preventDefault();
-      if(mode!=='view'){var sb2=$('#dc-save');if(sb2) sb2.click();}
+      if(mode!=='view'&&!(typeof pjShowOn==='function'&&pjShowOn())){
+        var sb2=$('#dc-save');if(sb2) sb2.click();}
     }
     else if((e.ctrlKey||e.metaKey)&&(e.key==='p'||e.key==='P')
             &&!deckEl.hidden){
@@ -5404,10 +5425,12 @@
          background forced through print-color-adjust) and File > Print
          already calls it. Guarded on the deck being open, so Ctrl+P over
          the notebook still prints the notebook. A notes page prints its
-         notes, as its own File > Print does. A page of a project's own has
-         no sheets, and the file under it is not what is on screen. */
+         notes, as its own File > Print does. A page of a project's own
+         prints what is on it, and not the file under it. */
       e.preventDefault();
-      if(projUp()) toast('Open a file to print it');
+      if(projUp()==='page'&&projPageKey!=='empty')
+        projPagePrint(projPageBn,projPageKey);
+      else if(projUp()) toast('Open a file to print it');
       else if(jnUp()) jnPrint();
       else printDeck();
     }

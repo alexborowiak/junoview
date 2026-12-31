@@ -52,7 +52,7 @@ SLIDES = [
         _box(5 + 20 * i, 5, w, grp=1) for i, w in enumerate("FGH")]
         + [_box(8, 40, "I"), _box(50, 62, "J"),
            {"k": "rect", "shape": "roundRect", "x": 76, "y": 50, "w": 18,
-            "h": 30, "sw": 3, "color": "#39a9c0", "adj": [20]}]}]
+            "h": 30, "sw": 3, "color": "#39a9c0", "adj": {"adj": 20000}}]}]
 
 
 @pytest.fixture
@@ -396,9 +396,9 @@ def test_the_corners_box_shows_the_corner_it_has(pg):
     pg.keyboard.press("Delete")
     pg.keyboard.press("Escape")
     pg.wait_for_timeout(300)
-    assert was
+    assert was == "20"
     assert pg.evaluate("document.querySelector('#fmt-rad').value") == was
-    assert _annots(pg)[5]["adj"] == [20]
+    assert _annots(pg)[5]["adj"] == {"adj": 20000}
 
 
 # ------------------------------------------------ words, one for several

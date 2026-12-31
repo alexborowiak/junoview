@@ -136,26 +136,28 @@ def test_a_page_is_about_its_own_presentation(tmp_path):
     page = (tmp_path / "learn" / "numpy" / "index.html").read_text("utf-8")
     alts = re.findall(r'<img src="\d+\.webp"[^>]*alt="([^"]*)"', page)
     assert len(alts) == len(_deck("numpy")["slides"]) and all(alts)
-    # the project holds its files' addresses, and the list has them all
+    # the project holds its files' addresses and the line about it, and the
+    # list has them all
     held = json.loads((tmp_path / "learn/xarray/deck.json").read_text("utf-8"))
     assert held == {"name": "xarray",
+                    "about": TOLD["projects"]["xarray"]["about"],
                     "learn": TOLD["projects"]["xarray"]["files"]}
     top = (tmp_path / "learn" / "index.html").read_text("utf-8")
     assert all(f'<a href="{i}/">' in top for i in names)
 
 
 def test_the_visit_is_counted_once_for_each_page(tmp_path):
-    """A presentation's page goes on to the slides, so Junoview opens it out
-    of sight to count: the tag itself would count the reader twice."""
+    """The page of a presentation, or of a project, goes on to Junoview, so
+    Junoview opens it out of sight to count: the tag itself would count the
+    reader twice. The list stays where it is."""
     web_learn.write_learn(tmp_path)
     tag, script = web_learn._counter()
     assert tag in assets.web_loader()
-    for i in IDS:
+    for i in (*IDS, *TOLD["projects"]):
         page = (tmp_path / "learn" / i / "index.html").read_text("utf-8")
         assert tag not in page and page.count(script) == 1
-    for i in ("", *TOLD["projects"]):
-        page = (tmp_path / "learn" / i / "index.html").read_text("utf-8")
-        assert page.count(tag) == 1 and script not in page
+    page = (tmp_path / "learn" / "index.html").read_text("utf-8")
+    assert page.count(tag) == 1 and script not in page
 
 
 def test_a_link_goes_on_to_the_slide_it_names(tmp_path):
@@ -260,13 +262,25 @@ def test_home_offers_them_only_where_the_build_has_them():
 def test_an_address_says_the_presentation_and_the_slide(tmp_path):
     app, part = assets.app_js(), assets.load("js/deck/68-learn.js")
     got = _run_js(tmp_path, r"""
-var APP={mode:'web',web:{learn:{numpy:'NumPy',xarray:'xarray'}}};
+var APP={mode:'web',web:{learn:{numpy:'NumPy',xarray:'xarray'},
+  sets:['xarray']}},visitSt=null;
 var location={hash:''};
 """ + "\n".join([lift_fn(app, "routeSlide"), lift_fn(app, "learnNamed"),
-                 lift_fn(part, "learnIds"), lift_fn(part, "learnFollow")])
+                 lift_fn(part, "learnIds"), lift_fn(part, "learnIsSet"),
+                 lift_fn(part, "learnFollow")])
                   + r"""
 function go(u){location.hash='';return [learnFollow(u),location.hash];}
+function within(from,u){
+  visitSt={from:from,has:{learn:['numpy']}};
+  var r=go(u);visitSt=null;return r;}
 console.log(JSON.stringify({
+  sets:['xarray','numpy','x'].map(learnIsSet),
+  /* a link on a slide of a project that is looked at, to a file of the
+     project, stays in it; any other goes where it says */
+  in:[within({id:'xarray'},'https://junoview.com/learn/numpy/#4'),
+    within({id:'xarray'},'https://junoview.com/learn/xarray/'),
+    within({id:'other'},'https://junoview.com/learn/xarray/'),
+    within({u:'https://x.org/p.html'},'https://junoview.com/learn/xarray/')],
   slides:['s7','s1','S12','s0','files','',undefined].map(routeSlide),
   names:['NumPy','xarray','toString','mine'].map(learnNamed),
   go:['https://junoview.com/learn/numpy/','https://junoview.com/learn/numpy',
@@ -276,6 +290,10 @@ console.log(JSON.stringify({
 """)
     assert got["slides"] == [6, 0, 11, 0, 0, 0, 0]
     assert got["names"] == ["numpy", "xarray", "", ""]
+    assert got["sets"] == [True, False, False]
+    assert got["in"] == [
+        [True, "#/learn/xarray/numpy/s4"], [True, "#/learn/xarray"],
+        [True, "#/learn/xarray"], [True, "#/learn/xarray"]]
     assert got["go"] == [
         [True, "#/learn/numpy"], [True, "#/learn/numpy"],
         [True, "#/learn/numpy/s4"], [True, "#/learn/numpy/s4"],
@@ -300,6 +318,62 @@ console.log(JSON.stringify({shown:shown,stamped:stamped}));
 """)
     assert got["shown"] == [["numpy", 0], ["numpy", 6], ["numpy", 2]]
     assert got["stamped"] == 1               # a name nobody has: the view
+
+
+def test_the_address_of_a_project_says_which_of_its_files():
+    from test_the_showcase_has_a_door import _run
+    got = _run(r"""
+var shown=[];
+APP.web.learn={xarray:'xarray'};
+APP.learnOpen=function(){shown.push([].slice.call(arguments));};
+jvDeck.then=function(f){f();};
+['#/learn/xarray','#/learn/xarray/xarray-beginner',
+  '#/learn/xarray/xarray-beginner/s3','#/learn/xarray/~g%3Aimages',
+  '#/learn/xarray/s4'].forEach(applyHash);
+console.log(JSON.stringify({shown:shown}));
+""")
+    assert got["shown"] == [
+        ["xarray", 0, ""], ["xarray", 0, "xarray-beginner"],
+        ["xarray", 2, "xarray-beginner"], ["xarray", 0, "~g:images"],
+        ["xarray", 3, ""]]
+
+
+def test_an_address_that_could_not_be_read_is_there_to_reload(tmp_path):
+    """Over Home the address stays, since what is said is to reload. Over a
+    file of the reader's it is that file's again."""
+    part = assets.load("js/deck/68-learn.js")
+    got = _run_js(tmp_path, r"""
+var learnOpening=false,learnTurn=0,said=[],wrote=0,why,
+  APP={web:{sets:['xarray']}},deckEl={hidden:true},pres=null,mode='edit',
+  window={SemApp:{updateHash:function(){wrote++;}}};
+function visitAt(){return false;}
+function learnHad(){return null;}
+function learnCover(){}
+function filesReady(){return Promise.resolve();}
+function learnTake(){return Promise.reject(why);}
+function toast(t){said.push([t,wrote]);}
+function presKind(){return '';}
+""" + lift_fn(part, "learnIsSet") + "\n" + lift_fn(part, "learnOpen") + r"""
+function open(id,e,over){
+  why=e;wrote=0;deckEl.hidden=!over;learnOpen(id,0,'');
+  return new Promise(function(r){setTimeout(r,5);});}
+(async function(){
+  var gone=new Error('404');gone.gone=true;
+  await open('xarray',new TypeError('Failed to fetch'));
+  await open('numpy',new TypeError('Failed to fetch'));
+  await open('numpy',new TypeError('Failed to fetch'),true);
+  await open('nothing',gone);
+  console.log(JSON.stringify(said.concat(learnOpening)));
+})();
+""")
+    assert got == [
+        ["That project could not be opened. Check the connection and reload",
+         0],
+        ["That presentation could not be opened. Check the connection and "
+         "reload", 0],
+        ["That presentation could not be opened. Check the connection and "
+         "try again", 1],
+        ["There is no presentation at that address", 1], False]
 
 
 def test_only_the_sites_own_code_starts_by_itself(tmp_path):

@@ -1247,7 +1247,6 @@ id jn-new-list
 id jn-new-note
 id jn-new-pic
 id jn-nq
-id jn-print
 id jn-q
 id jn-sec-
 id jn-sel-lab
@@ -2778,3 +2777,12 @@ id psb-end
 id psb-files
 id psb-tabs
 id note-dlg-h
+id pr-about
+id pr-look
+id pr-look-cards
+id pr-look-list
+id pr-look-spot
+id pr-share
+id pr-weblink
+id psb-copy
+id psb-home

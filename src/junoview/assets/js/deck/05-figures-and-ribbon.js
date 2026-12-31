@@ -1342,12 +1342,12 @@
   }
   function tabHasContent(t){
     var bar=$('#edit-tools'); if(!bar) return false;
-    /* on a project's page Present holds the project's shows and nothing
-       else (deck.css puts the slides' own groups away) */
-    if(t==='present'&&deckEl.classList.contains('fdp-open')){
-      var fp=$('#pr-folder');
-      return !!fp&&!fp.hidden;
-    }
+    /* on a project's page Present holds the project's shows, the look of
+       its page and its link, and nothing else (deck.css puts the slides'
+       own groups away) */
+    if(t==='present'&&deckEl.classList.contains('fdp-open'))
+      return $$('#pr-folder,#pr-look,#pr-share').some(function(g){
+        return !g.hidden;});
     var gs=$$('.rbn-grp[data-tab="'+t+'"]',bar);
     for(var i=0;i<gs.length;i++) if(!gs[i].hidden) return true;
     return false;
@@ -4001,6 +4001,18 @@
   function findKey(e){
     return (e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey
       &&/^[fh]$/i.test(e.key||'');
+  }
+  /* Ctrl+K finds a file by its name and Ctrl+O opens a notebook on
+     File control and a project's other pages too. They keep every key from
+     the file that is under them, so they ask this first. True: taken. */
+  function openKey(e){
+    if(!(e.ctrlKey||e.metaKey)||e.altKey||e.shiftKey) return false;
+    var k=String(e.key).toLowerCase(),nb=$('#tab-open');
+    if(k==='k'&&APP.findFile) APP.findFile();
+    else if(k==='o'&&nb&&!nb.hidden) nb.click();
+    else return false;
+    e.preventDefault();e.stopPropagation();
+    return true;
   }
   function fileKeysBoot(){
     window.addEventListener('keydown',function(e){

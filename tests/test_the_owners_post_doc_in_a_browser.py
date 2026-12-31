@@ -247,7 +247,7 @@ def test_post_doc_opens_as_its_binder_a_row_each(page):
     pr = pg.evaluate("""()=>[...document.querySelectorAll(
       '#edit-tools .rbn-grp[data-tab="present"]')].filter(g=>g.offsetParent)
       .map(g=>g.id)""")
-    assert pr == ["pr-folder"], pr
+    assert pr == ["pr-folder", "pr-look", "pr-share"], pr
     # a file that is open says so on its row, with a close of its own; the
     # list keeps its order
     click(pg, "#rbn-tab-folder")

@@ -1501,7 +1501,7 @@
   function projDropDirAt(x,y,target){
     var el=(typeof x==='number'&&typeof y==='number')?document.elementFromPoint(x,y):null;
     el=el||target;
-    if(!el||!el.closest) return null;
+    if(!el||!el.closest||pjShowOn()) return null;
     if(el.closest('#pjt-list')){
       var bn=projOn();
       if(!bn) return null;
@@ -1579,6 +1579,8 @@
     var dt=e&&e.dataTransfer;
     var t=dt?projDropDirAt(e.clientX,e.clientY,e.target):null;
     projDropMark(null);
+    /* nothing goes into a project being shown (57z2), nor opens over it */
+    if(pjShowOn()) return true;
     if(!t||!dt) return false;
     var items=[].slice.call(dt.items||[]).filter(function(it){return it.kind==='file';});
     var files=[].slice.call(dt.files||[]);

@@ -238,7 +238,7 @@
       renderPresTabs();
     },0);
   }
-  /* is there anything of the project to show? */
+  /* is there anything of the project for Present > All files to play? */
   function folderShows(nm){
     return folderFlat(nm).some(function(x){
       var f=presFacts(x.deck);
@@ -249,7 +249,7 @@
      show */
   function folderPresentHere(){
     var nm=fdpName();
-    if(projUp()!=='files'||!nm||!folderShows(nm)) return;
+    if(projUp()!=='files'||!nm||!pjfAny(nm)) return;
     pjShowStart(nm);
   }
   /* the show starts: `showId` a custom show, '' every file in order,
@@ -313,160 +313,6 @@
     } else binderShow(first.deck,first.at);
     var p=$('#dc-play');
     if(p) p.click();
-  }
-  /* ---- The project, presented ----
-     Present on File control shows the project: File control fills the
-     screen with nothing of the editor over it, and a file opened from it
-     is shown the same way, as a tab in the row under the page
-     (#proj-showbar). A presentation or a board is played; a logbook, a
-     notes page and the project's own pages are read. Escape, or the end of
-     a file's show, goes back to File control. Escape there, End show or
-     leaving full screen ends the project's show, on File control.
-     It is one show: started In a window, or put in the window with F while
-     a file is played (showWin, 51), it stays in the window from file to
-     file. */
-  /* {nm: the project, had: it began while the editor filled the screen} */
-  var pjShowSt=null;
-  /* while the project's show itself changes mode, which is not the end
-     of a file's show */
-  var pjShowBusy=false;
-  function pjShowOn(){return !!pjShowSt;}
-  /* what is played: a presentation or a board with a slide. `f`: a
-     file's facts (presFacts). */
-  function pjShowPlays(f){
-    return !!f&&f.kind!=='notes'&&f.kind!=='logbook'&&f.kind!=='binder'
-      &&f.slides>0;
-  }
-  function pjShowMode(m){
-    pjShowBusy=true;
-    try{setUIMode(m);}finally{pjShowBusy=false;}
-  }
-  function pjShowStart(nm){
-    if(pjShowSt||!nm||deckEl.hidden) return;
-    flushTextEdits();
-    var full=!!document.fullscreenElement;
-    /* an editor that filled the screen gives the show its screen, and has
-       it again afterwards, as with a file's show (showHadFull) */
-    pjShowSt={nm:nm,had:editFull&&full&&!showWin};
-    deckEl.classList.add('proj-show');
-    if(editFull){
-      editFull=false;deckEl.classList.remove('editfull');syncViewBtns();}
-    try{
-      if(showWin){if(full) document.exitFullscreen().catch(function(){});}
-      /* Escape is the show's, as in a file's show */
-      else if(full) showHoldEsc();
-      else if(fullTarget().requestFullscreen) showFillScreen();
-    }catch(err){}
-    pjShowLaid();
-  }
-  /* The show's state let go, with what is on screen left as it is: the
-     editor closing, or a file's show that went on into a file outside
-     the project, which is that file's show from there. */
-  function pjShowDrop(){
-    var st=pjShowSt;
-    if(!st) return;
-    pjShowSt=null;
-    deckEl.classList.remove('proj-show');
-    if(mode!=='view'||deckEl.hidden){
-      showWin=false;
-      try{
-        if(st.had&&mode==='edit'&&!deckEl.hidden
-           &&document.fullscreenElement){
-          editFull=true;deckEl.classList.add('editfull');syncViewBtns();}
-        if(document.fullscreenElement&&!editFull)
-          document.exitFullscreen().catch(function(){});
-        showFreeEsc();
-      }catch(err){}
-    }
-    pjShowLaid();
-  }
-  function pjShowEnd(){
-    var st=pjShowSt;
-    if(!st) return;
-    /* a file's show ends with the project's */
-    if(mode==='view'&&!deckEl.hidden) pjShowMode('edit');
-    pjShowDrop();
-    /* it ends where it began */
-    if(!deckEl.hidden&&binderOn()===st.nm&&!$('#deck-folder')){
-      folderPage(st.nm);pjShowLaid();}
-  }
-  /* back to File control, the show going on */
-  function pjShowBack(){
-    var st=pjShowSt;
-    if(!st||deckEl.hidden||binderOn()!==st.nm) return;
-    if(mode==='view') pjShowMode('edit');
-    if(!$('#deck-folder')) folderPage(st.nm);
-    pjShowLaid();
-  }
-  /* A tab coming forward in the show (`key`; '' for none): a logbook, a
-     notes page, a note or a page of the project's own is not opened
-     inside another file's show. */
-  function pjShowRest(key){
-    if(!pjShowSt||mode!=='view') return;
-    if(key.indexOf('d:')===0&&pjShowPlays(presFacts(key.slice(2)))) return;
-    pjShowMode('edit');
-  }
-  /* the file brought forward is played, where it is one that is */
-  function pjShowPlay(){
-    if(!pjShowSt||deckEl.hidden||!pres) return;
-    if(mode!=='view'&&!projUp()&&pjShowPlays(presFactsOf(pres)))
-      pjShowMode('view');
-    pjShowLaid();
-  }
-  /* the rows the show takes away, and gives back, move everything fitted
-     under them */
-  function pjShowLaid(){
-    pjShowDraw();
-    if(deckEl.hidden) return;
-    if(!pjShowSt&&mode==='edit'){
-      fitQat();fitEditRibbon();
-    }
-    if($('#deck-folder')) folderPageFit();
-    if(projPageKey) projPageFit();
-    applyZoom();
-  }
-  /* The row under the page: File control, the project's open files, End
-     show. Drawn again only when what it shows has changed. */
-  var pjShowWas='',pjShowLook=0;
-  function pjShowDraw(){
-    var bar=$('#proj-showbar');
-    if(!bar) return;
-    var st=pjShowSt,on=!!st&&!deckEl.hidden&&binderOn()===st.nm;
-    if(bar.hidden===on) bar.hidden=!on;
-    if(!on){
-      pjShowWas='';
-      /* the project gone from the screen: looked at once the task is
-         over, since no project is on screen midway through a change of
-         file */
-      if(st&&!pjShowLook) pjShowLook=setTimeout(function(){
-        pjShowLook=0;
-        var s=pjShowSt;
-        if(s&&(deckEl.hidden||binderOn()!==s.nm)) pjShowDrop();
-      },0);
-      return;
-    }
-    var up=!!$('#deck-folder'),
-      sig=[st.nm,up,pres&&pres.name,projTabsSig(),jnTabCur(),
-        lsGet('junoview:tab-colors')||''].join('\u0001');
-    if(sig===pjShowWas) return;
-    pjShowWas=sig;
-    var fc=$('#psb-files'),host=$('#psb-tabs');
-    fc.setAttribute('aria-pressed',String(up));
-    host.innerHTML='';
-    shtList().forEach(function(t){
-      /* with File control up, File control is the tab on screen */
-      var lit=!!t.on&&!up,b=shtTab(t,'');
-      b.classList.toggle('on',lit);
-      b.setAttribute('aria-selected',String(lit));
-      b.tabIndex=0;
-      b.addEventListener('click',function(){
-        if(lit) return;
-        projTabShow(st.nm,t.key);
-      });
-      host.appendChild(b._wrap);
-    });
-    var now=host.querySelector('.sht-tab.on');
-    if(now) now.scrollIntoView({block:'nearest',inline:'nearest'});
   }
   /* ---- Moving slides between files ----
      A slide takes with it what it needs: its pictures and figures (emb),
@@ -1511,6 +1357,8 @@
       })};
     if(b.shows&&b.shows.length) rec.shows=deep(b.shows);
     if(b.kit) rec.kit=b.kit;   /* what its new files start with */
+    if(b.look) rec.look=b.look;   /* how it is shown to people */
+    if(b.about) rec.about=b.about;
     /* the project's folders, and each file by its path in the directory
        (written beside the group file by folderWriteFiles) */
     if(b.dirs&&b.dirs.length) rec.dirs=b.dirs.slice();
@@ -2845,6 +2693,7 @@
     var r=binderNorm({name:nm,kind:'binder',members:members,at:rec.at,
       play:rec.play,shows:rec.shows,one:rec.one,dirs:rec.dirs,
       files:rec.files,kit:rec.kit,pnotes:rec.pnotes,albums:rec.albums,
+      look:rec.look,about:rec.about,
       folder:was&&was.folder,gone:was&&was.gone});
     var have=loadDraft(nm)||savedByName(nm);
     if(!(have&&JSON.stringify(binderNorm(have))===JSON.stringify(r))){
@@ -2976,6 +2825,7 @@
     document.removeEventListener('paste',fdpPaste,true);
     window.removeEventListener('resize',folderPageFit);
     folderPageWatch(false);
+    pjfWatch(false);
     if(deckEl.classList.contains('fdp-open')){
       deckEl.classList.remove('fdp-open');
       projUpSync();
@@ -3023,6 +2873,7 @@
     ov.style.left=left+'px';
     ov.style.width=(pageRightEdge(rs.right)-left)+'px';
     ov.style.top=top+'px';ov.style.height=(bottom-top)+'px';
+    pjfFit();
   }
   /* Fitted again whenever what it covers moves (the ribbon changing
      height, a shelf, Auto-hide, the tabs under the slide), not only as it
@@ -3155,6 +3006,8 @@
       '.bnd-pick,.deck-dlg,.aa-dlg,[role="dialog"]'))) return;
     /* ...and the menu shut first, by its own handler, which said so */
     if(e.key==='Escape'&&e.defaultPrevented) return;
+    /* the project's show: its page has keys of its own (57z2) */
+    if(pjShowOn()){pjfKey(e);return;}
     /* F5 shows the project, as it plays a file, and never loads the page
        again from here */
     if(e.key==='F5'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
@@ -3164,14 +3017,15 @@
       e.preventDefault();e.stopPropagation();cmdFindWords('');return;}
     /* Save and Print are the deck's handler's (55) */
     if(fileKey(e)) return;
+    /* (a name being typed on the page keeps its keys) */
+    if(!(e.target&&e.target.closest&&e.target.closest('input:not(.fdp-tick),'
+      +'textarea,[contenteditable="true"]'))&&openKey(e)) return;
     if(e.key!=='Escape'&&fdpRowKey(e)){
       e.preventDefault();e.stopPropagation();return;}
     if(e.key==='Escape'){
       e.preventDefault();e.stopPropagation();
       if(fdpDrag){fdpDragEnd();return;}
       if(fdpPick){fdpPick=null;folderPageDraw();return;}
-      /* the project's show ends on its own page */
-      if(pjShowOn()){pjShowEnd();return;}
       /* (with nothing here to leave, Escape is a running guide's: 67) */
       if(fdpHolds()){if(typeof gdStop==='function') gdStop();return;}
       folderPageClose();
@@ -3325,6 +3179,8 @@
     if(!nm||!projRec(nm)) return;
     /* the page's, whatever it holds: the slide under it is not pasted on */
     e.preventDefault();e.stopPropagation();
+    /* (nor into a project being shown) */
+    if(pjShowOn()) return;
     var files=fdpClipFiles(e.clipboardData);
     if(!files.length){
       toast('Nothing to paste. Copy a picture or file first',6000);
@@ -3472,6 +3328,9 @@
     /* Present comes with the first file it can show, and goes with the
        last */
     folderDoorsSync();
+    /* the project's show has a page of its own for people (57z2) */
+    if(pjShowOn()){pjfDraw(col,nm,b);return;}
+    pjfOff($('#deck-folder'));
     if(fdpTicksFor!==nm){fdpTicks={};fdpTicksFor=nm;}
     var ticking=!!projRec(nm);
     var keepScroll=($('#deck-folder')||{}).scrollTop||0;
@@ -4662,6 +4521,8 @@
   function folderOneEach(nm){
     var b=binderRec(nm);
     if(!b||b.group||folderOneBusy) return 0;
+    /* a visited project's files stay as they are (57z3) */
+    if(typeof visitIs==='function'&&visitIs(nm)) return 0;
     /* a file and its copy in the binder are one first (binderTwins) */
     if(typeof binderTwins==='function'&&binderTwins(nm)) b=binderRec(nm);
     var n=0,says=[],all=!b.one;
@@ -5790,30 +5651,33 @@
     /* the File control tab, its buttons and the project's own shows exist
        only while the File control page is up: a file on screen is
        presented by itself */
-    var page=on&&!!document.getElementById('deck-folder');
-    ['pr-folder','fc-new','fc-files','fc-folder','fc-set-open','fc-set-secs',
-     'fc-set-fold','mi-fsave']
+    var page=on&&!!document.getElementById('deck-folder'),
+      any=page&&pjfAny(bn);
+    ['pr-folder','pr-look','pr-share','fc-new','fc-files','fc-folder',
+     'fc-set-open','fc-set-secs','fc-set-fold','mi-fsave']
       .forEach(function(id){
       var e=document.getElementById(id);
-      var mine=id.indexOf('fc-')===0||id==='pr-folder';
+      var mine=/^(fc-|pr-)/.test(id),
+        none=id==='pr-folder'?!folderShows(bn)
+          :/^pr-(look|share)$/.test(id)&&!any;
       var off=!(mine?page:on)||(id==='mi-fsave'&&!window.showDirectoryPicker)
         /* ...and never a group the open file's kind has put away (a
            logbook is not presented), nor the project's own shows with
            nothing in it to show */
         ||!!(e&&typeof kindHides==='function'&&kindHides(e))
-        ||(id==='pr-folder'&&!!e&&!folderShows(bn));
+        ||none;
       if(e&&e.hidden!==off){e.hidden=off;changed=true;}
       /* the controls too: a group is shown whenever a control in it is
          (syncRibbonGroups), so a hidden group alone came back */
       if(e&&e.classList.contains('rbn-grp')) $$('button,input',e)
         .forEach(function(b){
-        var o=!(mine?page:on)||(id==='pr-folder'&&off);
+        var o=!(mine?page:on)||(id.indexOf('pr-')===0&&off);
         if(b.hidden!==o){b.hidden=o;regrp=true;}
       });
     });
     if(regrp&&typeof syncRibbonGroups==='function') syncRibbonGroups();
-    if(page) fcSetSync();
-    deckEl.classList.toggle('proj-noshow',page&&!folderShows(bn));
+    if(page){fcSetSync();pjLookSync();}
+    deckEl.classList.toggle('proj-noshow',page&&!any);
     /* Present, with the page up, shows the project (pjShowStart) */
     var pl=document.getElementById('dc-play');
     if(pl){
@@ -5871,6 +5735,7 @@
     if(pf) pf.addEventListener('click',function(){pjShowBack();});
     var pe=document.getElementById('psb-end');
     if(pe) pe.addEventListener('click',function(){pjShowEnd();});
+    pjLookBoot();
     var fa=document.getElementById('pr-fall');
     if(fa) fa.addEventListener('click',function(){
       var nm=binderOn();if(nm) folderPresent(nm,'');});

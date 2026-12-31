@@ -177,7 +177,7 @@ def test_a_practice_file_is_kept_out_of_lists_and_saves():
     note = lift_fn(decks, "notePresentationOpen")
     assert ("if(typeof gdScratchIs==='function'&&gdScratchIs(name)){\n"
             "      noteSessionOpen(name);return;}") in note
-    assert "&&!(typeof gdScratchIs==='function'&&gdScratchIs(nm));" in \
+    assert "&&!(typeof gdScratchIs==='function'&&gdScratchIs(nm))" in \
         lift_fn(decks, "draftNames")
     assert "if(typeof gdScratchEdit==='function') gdScratchEdit(quiet);" in \
         lift_fn(decks, "markDirty")
@@ -294,6 +294,39 @@ def test_back_goes_to_a_sign_that_waits_for_a_press_or_next():
     got = _run("\n".join([PRELUDE] + [lift_fn(part, f) for f in
                                       ("gdBackTo", "gdDone")] + [BACK]))
     assert got["back"] == [-1, -1, -1, -1, 3, 4]
+
+
+def test_a_guide_runs_on_a_file_that_is_on_screen():
+    """With File control up, the file loaded under it is not on screen: a
+    guide about slides opens its practice file, and one that is running is
+    over when File control comes up. The Projects guide goes on there."""
+    part = _part()
+    got = _run("\n".join([lift_fn(part, f) for f in ("gdStart", "gdHere")]
+                         + ["""
+var deckEl={hidden:false},mode='edit',pres={name:'Talk',kind:'pres'},
+  up='',did=[],gdWait=0,practised=false;
+var G={slides:{kind:'pres',practice:1},log:{kind:'log',own:1},
+  proj:{kind:'proj',practice:1,here:function(run){return !!run.proj;}}};
+function gdFind(id){return G[id];}
+function gdKindOf(p){return p.kind;}
+function projUp(){return up;}
+function gdStop(){}function dgClose(){}function overlayCloseAll(){}
+function gdScratchHeld(){return false;}
+function gdScratchOpen(){did.push('its own file');}
+function gdPracticeAdd(){did.push('a slide here');return 's1';}
+function gdBegin(){}
+function start(id){did=[];gdStart(id);return did.join();}
+function here(kind,proj){return gdHere({name:'Talk',practice:'',proj:proj,
+  guide:G[kind]});}
+var out={open:start('slides'),running:[here('slides'),here('proj')]};
+up='files';
+out.under=start('slides');out.over=[here('slides'),here('proj','P')];
+up='page';out.page=here('slides');
+console.log(JSON.stringify(out));
+"""]))
+    assert got == {"open": "a slide here", "running": [True, True],
+                   "under": "its own file", "over": [False, True],
+                   "page": False}
 
 
 SCRATCH = """

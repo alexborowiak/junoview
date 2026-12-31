@@ -1973,6 +1973,8 @@
      it leading to Recents and to the whole library. Folders and filing
      belong to the library dialog (renderPresentationHub). */
   function presentationTabNames(editing){
+    /* a visited project (57z3) has its tabs in its own row */
+    if(typeof visitOn==='function'&&visitOn()) return openPresentationNames();
     /* in a project its open files are its tabs; every other project and
        file left open keeps its own tab beside them */
     var pb=(typeof projOn==='function')?projOn():'';
@@ -2128,6 +2130,7 @@
     /* the project's open pictures and references, beside them */
     if(typeof projAssetTabs==='function') projAssetTabs(top,true);
     var bn=typeof projOn==='function'&&projOn();
+    if(bn&&typeof visitIs==='function'&&visitIs(bn)) bn='';
     if(bn&&APP.tabsProject){
       /* the project's own tabs only: another project's or a loose file's
          tab beside them stays out of its group */
@@ -2954,8 +2957,8 @@
       if(ex.indexOf(p.name)<0||open.indexOf(p.name)>=0) add(p.name);});
     draftNames().forEach(add);
     /* (with the editor shut, or a project's own page over it, a file
-       nothing keeps is no file) */
-    if(pres&&!deckEl.hidden&&!projPageKey) add(pres.name);
+       nothing keeps is no file; nor is one of a project somebody shared) */
+    if(pres&&!deckEl.hidden&&!projPageKey&&!visitHeld()) add(pres.name);
     return names.map(presentationSummary).filter(Boolean);
   }
   /* A modifier click on a library row puts the presentation on the open

@@ -1506,3 +1506,60 @@ def test_each_tab_keeps_its_slide_zoom_and_place(page):
       return [SemApp.deckState().cur,document.getElementById('zoom-val')
         .textContent.trim(),s.scrollTop,s.scrollLeft];}""")
     assert after == before, (before, after)
+
+
+def test_back_and_forward_go_through_a_projects_files(page):
+    """Back goes from file to file as far as File control, and Forward goes
+    through the same files again, each at its own address."""
+    pg = page
+    names = ["Climate - Intro", "Climate - Methods", "Climate - Results"]
+    for name in names[1:]:
+        click(pg, "#top-tabstrip .tg-project")
+        dblclick(pg, f'.fdp-row[data-deck="{name}"] .ct-go')
+        pg.wait_for_function(
+            f"SemApp.deckState().name==='{name}'"
+            "&&!document.getElementById('deck-folder')", timeout=5000)
+        time.sleep(0.4)
+    entries = pg.evaluate("history.length")
+    seen = []
+    for way in ["back"] * 3 + ["forward"] * 3:
+        pg.evaluate(f"history.{way}()")
+        time.sleep(0.9)
+        seen.append(pg.evaluate("""()=>document.getElementById('deck-folder')
+          ?'File control '+decodeURIComponent(location.hash)
+          :decodeURIComponent(location.hash).replace('#/pres/'
+             +SemApp.deckState().name,'at')+' '+SemApp.deckState().name"""))
+    assert seen == [f"at/s1 {n}" for n in reversed(names[:2])] \
+        + ["File control #/pres/Climate/files"] \
+        + [f"at/s1 {n}" for n in names], seen
+    assert pg.evaluate("history.length") == entries
+
+
+def test_tab_does_not_reach_the_slide_under_file_control(page):
+    """A slide has things to press on it (a code box's Run, a link), and a
+    page over it takes them out of the keyboard's reach until it goes."""
+    pg = page
+    out = "document.getElementById('deck-stage').inert"
+    assert pg.evaluate(out) is False
+    click(pg, "#top-tabstrip .tg-project")
+    assert pg.evaluate("!!document.getElementById('deck-folder')")
+    assert pg.evaluate(out) is True
+    # the references' own page, and then a presentation
+    dblclick(pg, '#deck-folder .fdp-files [data-key="f:fbib1"]')
+    pg.wait_for_function("SemApp.projPage()==='f:fbib1'", timeout=5000)
+    assert pg.evaluate(out) is True
+    click(pg, "#top-tabstrip .tg-project")
+    dblclick(pg, '.fdp-row[data-deck="Climate - Methods"] .ct-go')
+    pg.wait_for_function("SemApp.projPage()===''"
+                         "&&!document.getElementById('deck-folder')",
+                         timeout=5000)
+    assert pg.evaluate(out) is False
+    # left with File control up, for a file of no project
+    click(pg, "#top-tabstrip .tg-project")
+    pg.evaluate("SemApp.goHome(true)")
+    time.sleep(0.6)
+    pg.evaluate("SemApp.deckChoose('Loose talk')")
+    pg.wait_for_function("SemApp.deckState().name==='Loose talk'",
+                         timeout=5000)
+    time.sleep(0.5)
+    assert pg.evaluate(out) is False

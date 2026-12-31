@@ -5566,8 +5566,10 @@
      arrival order. `mark` names a snapshot and keeps it. */
   function snapTake(why,captured,ready,mark){
     /* a guide's practice file keeps no versions, nor does a file while its
-       practice slide is in it */
+       practice slide is in it, nor a visited one (57z3) */
     if(typeof gdScratchHeld==='function'&&(gdScratchHeld()||gdPracticeOn()))
+      return Promise.resolve(false);
+    if(typeof visitHeld==='function'&&visitHeld())
       return Promise.resolve(false);
     var cap=captured||histCapture();
     if(!cap) return Promise.resolve(false);

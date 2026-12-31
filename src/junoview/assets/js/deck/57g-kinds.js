@@ -369,6 +369,7 @@
     if(!pres) return;
     var w=kindWord(presKind(pres))||'presentation';
     var bn=(typeof binderOn==='function')?binderOn():'';
+    var up=typeof projUp==='function'&&projUp();
     function say(id,t,attr){
       var e=document.getElementById(id);
       if(!e) return;
@@ -381,7 +382,8 @@
     say('mi-review',presKind(pres)==='logbook'
       ?'Copy or save the logbook as Markdown, with what Proofread finds'
       :'Save the file’s words as Markdown','title');
-    say('mi-weblink','Make a link that opens this '+w,'title');
+    say('mi-weblink',up?'Make a link that shows this project'
+      :'Make a link that opens this '+w,'title');
     say('mi-live','Share this '+w+' through a live server: everyone with the link '
       +'sees each edit. '
       +'A prototype','title');
@@ -395,7 +397,7 @@
     var mp=document.getElementById('mi-parts');
     var at=bn?bh:document.getElementById('mi-rename');
     if(mp&&at&&mp.previousElementSibling!==at) at.after(mp);
-    if(mp&&bn) mp.hidden=projUp()==='files';
+    if(mp&&bn) mp.hidden=up==='files';
   }
   /* the kind of what is on screen; a page of the project's own is of no
      file's kind */

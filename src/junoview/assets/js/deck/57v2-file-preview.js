@@ -116,14 +116,16 @@
       '+'+(srcs.length-60)+' more'));
     return w;
   }
-  /* a file's words: a notebook's are its cells', one after another */
-  function fdpPvWords(f){
+  /* a file's words: a notebook's are its cells', one after another. The
+     first `max` of them, or 0 for them all. */
+  function fdpPvWords(f,max){
+    if(max==null) max=8000;
     var t=String(f.text||'');
     if(/\.ipynb$/i.test(f.path||'')) try{
       t=(JSON.parse(t).cells||[]).map(function(c){
         return [].concat(c.source||'').join('');}).join('\n\n');
     }catch(e){}
-    return t.trim()?t.slice(0,8000)+(t.length>8000?'\n\u2026':''):'';
+    return !t.trim()?'':max&&t.length>max?t.slice(0,max)+'\n\u2026':t;
   }
   /* presentation `id` of the project, to preview: {m, d, k, name, say}, or
      null for one with nothing in it, not here, or a project itself */

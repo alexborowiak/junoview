@@ -29,14 +29,16 @@ def test_the_store_is_a_map_written_through_to_indexeddb(out):
     assert "    idbDel(draftKey(name),'drafts')" in fn
     assert ("  function draftNames(){\n"
             "    /* the map, not a walk of localStorage; a guide's practice "
-            "file is on\n       no list (67-interactive-guides.js) */") in out
+            "file is on\n       no list (67-interactive-guides.js), nor "
+            "is a visited one (57z3) */") in out
 
 
 def test_one_database_two_stores(out):
     assert "      try{r=indexedDB.open('junoview',2);}catch(e){fail(e);return;}" in out
     assert "db.createObjectStore('drafts');}catch(e){}" in out
     assert "db.createObjectStore('handles');}catch(e){}" in out
-    assert "  function idbPut(k,v,store){\n    store=store||'handles';" in out
+    put = out.split("  function idbPut(k,v,store){")[1].split("\n  }")[0]
+    assert "    store=store||'handles';" in put
     assert "  function idbAll(store){" in out
     # the save fragment does not carry its own single-store copy
     assert out.count("function idbPut(") == 1

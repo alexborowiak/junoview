@@ -37,7 +37,7 @@ from .notebook.sources import doc_from_bytes, doc_from_text
 from .render.highlight import highlight_trace
 from .render.page import SITE_INK, has_marked_math, render_page, render_shell
 from .render.static import static_files
-from .web_learn import write_learn
+from .web_learn import learn_sets, write_learn
 
 # A fixed timestamp for every zip member. Without it the archive's bytes change
 # on every build, and the committed docs/ Pages build would show a diff each
@@ -406,6 +406,7 @@ def build_web(outdir: Path, example: Path | None = None) -> None:
     learn = write_learn(outdir)
     if learn:
         web["learn"] = learn
+        web["sets"] = learn_sets()
     pre: dict[str, dict[str, object]] = {}
     # what the service worker keeps with the runtime once Python is up
     warm: list[str] = []
@@ -449,7 +450,8 @@ def build_web(outdir: Path, example: Path | None = None) -> None:
     # own it was a parser-blocking request in <head>, a round trip before
     # the body could even start (load-static #11). It holds no "</".
     runtime = assets.load("js/web-runtime.js").replace(
-        "__JV_VERSION__", version)
+        "__JV_VERSION__", version).replace(
+        "__JV_SETS__", " ".join(learn_sets()))
     if "</" in runtime:
         raise ValueError("web-runtime.js cannot be inlined: it holds '</'")
     page = page.replace("</head>",

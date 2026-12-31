@@ -52,8 +52,9 @@ def _run(script: str):
 
 
 # A page small enough to answer the questions deckFocusTake asks: the
-# editor (#deck), its stage, Save (the first visible control) and the
-# show's Exit. `shown` says whether an element has a box.
+# editor (#deck), its stage, Save (the first visible control), the show's
+# Exit and File control's page, which is up only where a test says so.
+# `shown` says whether an element has a box.
 _PAGE = r"""
 var document={activeElement:null,body:{id:'BODY'}};
 function el(id,tag,shown){
@@ -69,6 +70,9 @@ var stage=el('deck-stage','DIV',true);
 var save=el('dc-save','BUTTON',true);
 var exitb=el('deck-exit','BUTTON',true);
 var deckEl=el('deck','DIV',true);
+var files=null,own=null,read=null;
+function $(q){return q==='#fdp-col'?files:q==='#deck-pfile'?own
+  :q==='#deck-pfile>.pjr-box'?read:null;}
 var inDeck=[stage,save,exitb];
 deckEl.contains=function(e){return e===deckEl||inDeck.indexOf(e)>=0;};
 deckEl.querySelectorAll=function(){return [save,exitb];};
@@ -76,8 +80,10 @@ deckEl.querySelectorAll=function(){return [save,exitb];};
 
 
 def _take(setup: str) -> str:
-    fn = __import__("helpers_js").lift_fn(assets.deck_js(), "deckFocusTake")
-    return _run(_PAGE + fn + setup
+    lift = __import__("helpers_js").lift_fn
+    fns = "\n".join(lift(assets.deck_js(), n)
+                    for n in ("deckOver", "deckFocusTake"))
+    return _run(_PAGE + fns + "\n" + setup
                 + "\ndeckFocusTake();console.log(JSON.stringify("
                   "[document.activeElement&&document.activeElement.id]));"
                 )[0]
@@ -98,6 +104,19 @@ def test_a_show_started_from_the_page_does_not_land_on_exit():
 def test_with_no_stage_on_screen_the_first_control_still_takes_it():
     # a fallback, not a dead end: the editor still has the keyboard
     assert _take("stage.shown=false;") == "dc-save"
+
+
+def test_file_control_over_the_slide_has_the_keyboard():
+    # a window shut over File control (Ctrl+K, a question): the slide under
+    # it is out of sight, and PageDown is for the list
+    up = "files=el('fdp-col','DIV',true);"
+    assert _take(up) == "fdp-col"
+    assert _take(up + "files.shown=false;") == "deck-stage"
+    # nor is a button of the ribbon next, over a picture's page: Enter there
+    # would press it
+    up = "own=el('deck-pfile','DIV',true);stage.inert=true;"
+    assert _take(up) == "deck-pfile"
+    assert _take(up + "read=el('pjr-box','DIV',true);") == "pjr-box"
 
 
 def test_the_keyboard_already_in_the_editor_stays_where_it_is():

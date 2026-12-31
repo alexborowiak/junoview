@@ -1343,10 +1343,13 @@
   /* the file the guide runs in is on screen, or (`here`) where it goes on;
      on a practice slide, that slide. Gone to a slide of the person's own,
      the guide is over before anything there can be changed: what is changed
-     while a guide runs goes when the file is put back */
+     while a guide runs goes when the file is put back. A page of a
+     project's own (File control) covers the file, so a guide about the
+     file is over there too */
   function gdHere(run){
     var p=run.practice?gdPracticeAt(run.practice):null;
     return !deckEl.hidden&&mode==='edit'&&!!pres
+      &&(run.guide.kind==='proj'||!projUp())
       &&(pres.name===run.name||!!(run.guide.here&&run.guide.here(run)))
       &&(!run.practice||(!!p&&cur>=p.at&&cur<p.at+p.n));
   }
@@ -1549,7 +1552,8 @@
     /* nothing left open from the last go: History is a window of its own */
     dgClose();overlayCloseAll();
     if(typeof histPanelClose==='function') histPanelClose();
-    var here=!deckEl.hidden&&mode==='edit'&&!!pres
+    /* a file that is on screen: not the one loaded under File control */
+    var here=!deckEl.hidden&&mode==='edit'&&!!pres&&!projUp()
       &&gdKindOf(pres)===g.kind;
     var practice='';
     if(here&&gdScratchHeld()&&g.practice){

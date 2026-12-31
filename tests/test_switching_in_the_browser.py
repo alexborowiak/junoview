@@ -331,6 +331,8 @@ def test_the_library_keeps_the_keyboard_and_draws_as_you_scroll(app):
         "'.presentation-hub-row-name').textContent===n);"
         "const b=e.getBoundingClientRect();return [b.x+30,b.y+b.height/2]}",
         "talk")
+    # (the first move in a page says that it moved by nothing)
+    pg.mouse.move(box[0] - 3, box[1])
     pg.mouse.move(box[0], box[1])
     pg.wait_for_timeout(600)
     probe = ("(()=>{const l=document.querySelector('#presentation-hub-pv "

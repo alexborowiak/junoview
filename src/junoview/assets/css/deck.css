@@ -6791,8 +6791,10 @@ body.light .std-chip{background:var(--surface-hover);border-color:var(--line);
   grid-template-rows:repeat(2,max-content);justify-content:start;
   column-gap:3px;}
 .deck.rbn-side #edit-tools #al-grp .al-sm{padding:0 4px;gap:4px;}
-/* Before and After take a line each, under the paragraph's two tiles */
-.deck.rbn-side #edit-tools .lb-sp{order:1;flex:1 0 100%;}
+/* Before and After take a line each, under the paragraph's two tiles. So
+   does the citations' Style, whose menu gives way to the rail's width */
+.deck.rbn-side #edit-tools .lb-sp{order:1;flex:1 0 100%;min-width:0;}
+.deck.rbn-side #edit-tools .lb-sp>.rbn-sel{flex:0 1 auto;min-width:0;}
 
 /* ---------- full-screen EDITING (not presenting) ---------- */
 /* Present hides every tool, which is wrong for a poster: there is no
@@ -12266,7 +12268,8 @@ body.light .fdp-pick{background:#fff;}
   opacity:.38;pointer-events:none;filter:grayscale(1);}
 /* On a binder's page, Present shows the binder's groups: All files and the
    custom shows, not a single presentation's own. */
-.deck.fdp-open #edit-tools .rbn-grp[data-tab="present"]:not(#pr-folder){
+.deck.fdp-open #edit-tools .rbn-grp[data-tab="present"]:not(#pr-folder,
+  #pr-look,#pr-share){
   display:none;}
 /* The zoom and its undo pair are the slide's, and no slide is on screen
    under File control (Ctrl+Z there undoes a file's move, fdpUndo) */
@@ -13839,14 +13842,18 @@ body.light .lb-hf-bar{background:#fff;color:#1b2733;border-color:#d5dde5;}
 .lk-pic{position:relative;flex:none;overflow:hidden;
   box-shadow:0 6px 30px #00000055;}
 .lk-pic>.print-page,.lk-board>.print-page{position:absolute;left:0;top:0;}
-.lk-pic .slide{border:none;border-radius:0;box-shadow:none;}
+/* it fills the page drawn, whatever the shape of the file open under it
+   (.deck.editing .slide, which sizes the slide being edited) */
+.deck .lk-pic .slide{border:none;border-radius:0;box-shadow:none;margin:0;
+  width:auto;max-height:none;aspect-ratio:auto;}
 .tab-look-board{overflow:hidden;}
 .lk-board{position:absolute;}
 .lk-board>.print-page{background:transparent!important;}
 .lk-board>.print-page,.lk-board .slide,.lk-board .annot-layer{
   overflow:visible!important;}
-.lk-board .slide{background:transparent!important;border:none;
-  border-radius:0;box-shadow:none;}
+.deck .lk-board .slide{background:transparent!important;border:none;
+  border-radius:0;box-shadow:none;margin:0;width:auto;max-height:none;
+  aspect-ratio:auto;}
 .tab-look-notes>.deck-notes{position:absolute;inset:0;}
 .tab-look-file>.deck-pfile{position:absolute;inset:0;width:auto;height:auto;}
 .lk-project{max-width:1100px;margin:0 auto;padding:26px 22px;}
@@ -14035,7 +14042,7 @@ lb-gap{display:inline-block;height:0;vertical-align:baseline;
    A picture, a references file, a text file or All images, shown in place
    of the slide. */
 body:not(.proj-on) #et-pimage{display:none!important;}
-.deck-parts.deck-pfile{z-index:126;}
+.deck-parts.deck-pfile{z-index:126;outline:none;}
 /* a message said while a project's page is up is said over it */
 .deck.pfp-open .deck-toast{z-index:127;}
 /* A page of the project's own has the whole width: the parts of the file
@@ -14058,11 +14065,12 @@ body:not(.proj-on) #et-pimage{display:none!important;}
    its own page: the ribbon keeps File and Save alone */
 .deck.pfp-open:not(.fdp-open) :is(#edit-tools,.rbn-tabset,#rbn-auto-top,
   #rbn-fold,#deck-zoombar){display:none!important;}
-/* ---- The project, presented (57v pjShowStart) ----
+/* ---- The project, presented (57z2 pjShowStart) ----
    Nothing of the editor is over the page: no title row, no ribbon tabs,
    no ribbon, and none of the editor's bar under it. The row under the
    page is the show's own, drawn as the editor's bar is: File control, the
-   open files as tabs, End show. */
+   open files as tabs, End show. A project somebody shared (is-visit, 57z3)
+   has Copy to my files and Home where End show is. */
 .deck.proj-show>:is(.deck-qat,.rbn-tabs,.edit-tools,.deck-sheets,.match-dock){
   display:none!important;}
 .proj-showbar{display:none;position:relative;align-items:stretch;gap:6px;
@@ -14073,12 +14081,17 @@ body:not(.proj-on) #et-pimage{display:none!important;}
 .deck.openbar-left>.proj-showbar{grid-column:3;}
 .deck.openbar-top>.proj-showbar{grid-row:6;}
 .deck.proj-show>.proj-showbar{display:flex;}
+/* the bar over a slide (Controls) has no second End show: File control
+   in the row goes back. Open now is of the reader's own files. */
+.deck.proj-show #deck-exit,
+.deck.proj-show:has(>.is-visit) #deck-pres-open{display:none;}
 /* past the row's end the tabs slide along */
 .proj-showbar .psb-tabs{overflow-x:auto;}
 .proj-showbar>.dbtn{align-self:center;flex:none;display:inline-flex;
   align-items:center;gap:6px;min-height:calc(var(--sht-h) - 12px);
   padding:4px 14px;font-size:13px;font-weight:600;white-space:nowrap;}
 .proj-showbar>.dbtn .bic{width:16px;height:16px;}
+.proj-showbar>.dbtn.primary{box-shadow:none;}
 .proj-showbar .psb-files{position:relative;margin-right:18px;}
 .proj-showbar .psb-files::after{content:"";position:absolute;right:-12px;
   top:4px;bottom:4px;border-right:1px solid var(--chrome-line);}
@@ -14086,6 +14099,197 @@ body:not(.proj-on) #et-pimage{display:none!important;}
   color:var(--accent);background:var(--chrome-0);}
 body.tabs-sm .deck .proj-showbar>.dbtn{padding:3px 10px;font-size:12px;}
 body.tabs-lg .deck .proj-showbar>.dbtn{font-size:15px;}
+@media (max-width:560px){
+  .proj-showbar.is-visit>.dbtn{padding:4px 9px;font-size:12.5px;}
+  .proj-showbar.is-visit .psb-files{margin-right:0;}
+  .proj-showbar.is-visit .psb-files::after{display:none;}
+  /* what there is to do on the page, or the file on screen: not both */
+  .is-visit>.psb-files[aria-pressed="true"]~.psb-tabs,
+  .is-visit>.psb-files[aria-pressed="false"]~.psb-copy{display:none;}
+}
+/* what is said in the show is said over the row, not on it */
+.deck.proj-show .deck-toast{bottom:calc(var(--sht-h) + 16px);}
+/* nothing is dropped into a project being shown */
+body.pj-shown #drophint{display:none!important;}
+/* ---- The page a project's show opens on (57z2-project-show.js) ----
+   File control's own page, drawn for people: a title, a line about the
+   project, and its files in one of three looks (data-look). */
+.deck-folder.pjf{--pjf-line:color-mix(in srgb,var(--chrome-ink) 16%,transparent);}
+.pjf>.fdp-col{max-width:none;min-height:100%;box-sizing:border-box;
+  padding:clamp(28px,6vh,72px) clamp(20px,5vw,88px) clamp(28px,5vh,56px);
+  display:flex;flex-direction:column;outline:none;}
+.pjf .pjf-hd{margin:0 0 clamp(24px,4vh,44px);}
+/* a page shorter than the window stands a little above its middle */
+.pjf:not([data-look="spot"])>.fdp-col::before{content:"";flex:1 1 0;}
+.pjf:not([data-look="spot"])>.fdp-col::after{content:"";flex:1.9 1 0;}
+.pjf-name{margin:0;font:700 clamp(30px,4.4vw,60px)/1.08 var(--sans);
+  letter-spacing:-.02em;overflow-wrap:anywhere;text-wrap:balance;
+  color:var(--chrome-ink);}
+.pjf-about{margin:14px 0 0;max-width:62ch;white-space:pre-line;
+  font:400 clamp(15px,1.25vw,19px)/1.5 var(--sans);text-wrap:pretty;
+  color:var(--chrome-ink-2);}
+.pjf-from{margin:14px 0 0;font:400 14px/1.45 var(--sans);
+  color:var(--chrome-ink-2);overflow-wrap:anywhere;}
+.pjf-h{margin:0 0 14px;font:600 17px/1.3 var(--sans);
+  color:var(--chrome-ink);overflow-wrap:anywhere;}
+.pjf-sec+.pjf-sec,.pjf-rows+.pjf-h{margin-top:clamp(28px,4.5vh,48px);}
+.pjf-item{font:inherit;color:inherit;text-align:left;background:none;
+  border:none;padding:0;margin:0;cursor:pointer;min-width:0;}
+.pjf-item:focus{outline:none;}
+.pjf-item:focus-visible{outline:2px solid var(--accent);outline-offset:4px;
+  border-radius:6px;}
+.pjf-nm{overflow-wrap:anywhere;}
+.pjf-n{display:flex;align-items:center;gap:7px;font-size:13.5px;
+  line-height:1.4;font-weight:400;color:var(--chrome-ink-2);}
+.pjf-ic{flex:none;display:inline-flex;color:var(--chrome-ink-3);}
+.pjf-ic .bic{width:15px;height:15px;}
+/* a file's picture: 16:9, whatever the file is. A page of another shape
+   stands whole in it; a logbook's or a text's shows its top. */
+.pjf-pic{display:block;position:relative;aspect-ratio:16/9;overflow:hidden;
+  container-type:inline-size;
+  border-radius:6px;background:var(--chrome-1);
+  box-shadow:0 0 0 1px var(--pjf-line);}
+.pjf-pic .lk-pic{box-shadow:none;}
+.pjf-pic :is(.slide,.annot-layer,.print-page){pointer-events:none;}
+.pjf-pic>.pjf-slide{width:100%;}
+.pjf-pic>.pjf-slide.is-tall:not(.is-paper){width:auto;height:100%;
+  margin:0 auto;}
+.pjf-pic>.pjf-slide.is-paper{width:74%;margin:7% auto 0;
+  box-shadow:0 0 0 1px var(--pjf-line);}
+.pjf-pic>img{display:block;width:100%;height:100%;object-fit:cover;}
+.pjf-pic.is-many{display:grid;grid-template-columns:1fr 1fr;
+  grid-auto-rows:minmax(0,1fr);gap:2px;}
+.pjf-pic.is-many>img:first-child:nth-last-child(odd){grid-row:span 2;}
+.pjf-pic>.pjf-lines{padding:7% 8% 0;line-height:1.5;
+  font-size:clamp(12.5px,2.5cqw,20px);color:var(--chrome-ink-2);}
+.pjf-lines>pre{margin:0;font:.94em/1.55 var(--mono);white-space:pre-wrap;
+  overflow-wrap:anywhere;}
+.pjf-lines p{margin:0 0 .7em;}
+.pjf-pic>.jn-mini{padding:4.5%;gap:2.2cqw;
+  grid-template-columns:repeat(3,minmax(0,1fr));}
+.pjf-pic .jn-mini-c{padding:1.8cqw 2cqw;border-radius:1.6cqw;
+  font-size:max(7.5px,2.2cqw);}
+.pjf-pic .jn-mini-c b{font-size:max(8.5px,2.5cqw);}
+.pjf-pic .jn-mini-c img{max-height:14cqw;}
+/* Cards */
+.pjf-grid{--g:clamp(18px,2vw,30px);display:grid;
+  gap:clamp(22px,2.6vw,38px) var(--g);
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,max(260px,
+    (100% - (var(--pjf-cols,4) - 1)*var(--g))/var(--pjf-cols,4))),1fr));}
+.pjf-grid+.pjf-wall{margin-top:clamp(22px,2.6vw,38px);}
+.pjf-card{display:flex;flex-direction:column;gap:12px;}
+.pjf-card .pjf-t{display:flex;flex-direction:column;gap:4px;}
+.pjf-card .pjf-nm{font:600 17px/1.3 var(--sans);color:var(--chrome-ink);}
+.pjf-item:is(:hover,:focus-visible)>.pjf-pic{
+  box-shadow:0 0 0 2px var(--accent);}
+/* (the frame round its picture says where the keyboard is) */
+.pjf-item:focus-visible:has(>.pjf-pic){outline:none;}
+.pjf-item:focus-visible>.pjf-pic{box-shadow:0 0 0 3px var(--accent);}
+.pjf-wall{display:grid;gap:10px;
+  grid-template-columns:repeat(auto-fill,minmax(min(46%,168px),1fr));}
+.pjf-shot .pjf-pic{aspect-ratio:4/3;}
+.pjf-more{display:grid;place-items:center;aspect-ratio:4/3;padding:10px;
+  text-align:center;font:600 15px/1.35 var(--sans);border-radius:6px;
+  color:var(--chrome-ink);background:var(--chrome-1);
+  box-shadow:0 0 0 1px var(--pjf-line);}
+.pjf-more:hover{box-shadow:0 0 0 2px var(--accent);}
+/* Contents */
+.pjf[data-look="list"]>.fdp-col{width:100%;max-width:1120px;}
+.pjf-rows{display:flex;flex-direction:column;}
+.pjf-rows .pjf-row{display:grid;align-items:baseline;column-gap:22px;
+  grid-template-columns:2.2ch minmax(0,1fr) auto;padding:15px 4px;
+  border-top:1px solid var(--pjf-line);}
+.pjf-rows .pjf-row:last-child{border-bottom:1px solid var(--pjf-line);}
+.pjf-rows .pjf-no{font:400 15px/1.3 var(--sans);text-align:right;
+  font-variant-numeric:tabular-nums;color:var(--chrome-ink-3);}
+.pjf-rows .pjf-nm{font:600 clamp(18px,1.9vw,26px)/1.25 var(--sans);
+  color:var(--chrome-ink);}
+.pjf-rows .pjf-row:is(:hover,:focus-visible) .pjf-nm{color:var(--accent);}
+/* Spotlight */
+.pjf[data-look="spot"] .pjf-body{flex:1;min-height:0;display:grid;
+  grid-template-columns:minmax(220px,1fr) minmax(0,2.3fr);
+  column-gap:clamp(24px,3.4vw,60px);align-items:start;}
+.pjf-names{display:flex;flex-direction:column;gap:2px;margin:0 -12px;}
+.pjf-names .pjf-h{margin:20px 12px 6px;font-size:14px;
+  color:var(--chrome-ink-2);}
+.pjf-names .pjf-h:first-child{margin-top:0;}
+.pjf-names .pjf-row{padding:10px 12px;border-radius:8px;}
+.pjf-names .pjf-t{display:flex;flex-direction:column;gap:3px;}
+.pjf-names .pjf-nm{font:600 clamp(16px,1.35vw,20px)/1.3 var(--sans);
+  color:var(--chrome-ink-2);}
+.pjf-names .pjf-row.is-now{
+  background:color-mix(in srgb,var(--chrome-ink) 9%,transparent);}
+.pjf-names .pjf-row.is-now .pjf-nm{color:var(--chrome-ink);}
+.pjf-names .pjf-row:focus-visible{outline-offset:-2px;border-radius:8px;}
+.pjf-big{position:sticky;top:clamp(20px,4vh,48px);}
+.pjf-shown{display:block;width:100%;}
+.pjf-shown>.pjf-pic{max-height:calc(100vh - 220px);margin:0 auto;}
+.pjf-shown>.pjf-pic:is([data-kind="image"],[data-kind="album"]){
+  background:transparent;}
+.pjf-shown>.pjf-pic[data-kind="image"]>img{object-fit:contain;}
+body.light .deck-folder.pjf{background:#fff;
+  --pjf-line:color-mix(in srgb,var(--ink) 15%,transparent);}
+body.light .pjf :is(.pjf-name,.pjf-h){color:var(--ink);}
+body.light :is(.pjf-card,.pjf-rows,.pjf-more) .pjf-nm,
+body.light .pjf-names .is-now .pjf-nm{color:var(--ink);}
+@media (max-width:760px){
+  .pjf[data-look="spot"] .pjf-body{flex:none;display:flex;
+    flex-direction:column-reverse;align-items:stretch;gap:20px;}
+  .pjf-big{position:static;}
+  .pjf-rows .pjf-row{grid-template-columns:2.2ch minmax(0,1fr);row-gap:4px;}
+  .pjf-rows .pjf-n{grid-column:2;}
+}
+/* What is read in the show: a page drawn from the file, its box the one
+   that scrolls */
+.deck-parts.deck-pfile.pjr{overflow:hidden;}
+.pjr-box{position:absolute;inset:0;overflow:auto;outline:none;
+  user-select:text;}
+.pjr-box.tab-look-slides{gap:22px;padding:28px 0 40px;}
+.pjr-box .lk-pic :is(.slide,.annot-layer){user-select:text;}
+.deck .pjr-box :is(.an-video,.an-mediael){pointer-events:auto;cursor:auto;}
+/* a note a link went to */
+.pjr-note.jn-here{outline:2px solid var(--accent);outline-offset:3px;}
+.pjr-col{max-width:1080px;margin:0 auto;box-sizing:border-box;
+  padding:clamp(24px,5vh,56px) clamp(18px,4vw,48px) 56px;}
+.pjr-h{margin:0 0 22px;}
+.pjr-h h1{margin:0;font:700 clamp(24px,2.6vw,36px)/1.15 var(--sans);
+  letter-spacing:-.01em;overflow-wrap:anywhere;color:var(--chrome-ink);}
+.pjr-h p{margin:6px 0 0;font:14px/1.45 var(--sans);
+  color:var(--chrome-ink-2);}
+body.light .deck-pfile.pjr{background:#fff;}
+body.light .pjr-h h1{color:var(--ink);}
+/* one picture: whole, as large as the window lets it be */
+.pjr-box.is-pic .pjr-col{max-width:none;height:100%;display:flex;
+  flex-direction:column;padding-bottom:clamp(20px,4vh,40px);}
+.pjr-box.is-pic .pjr-h{flex:none;margin-bottom:16px;}
+.pjr-pic{flex:1;min-height:0;display:grid;place-items:center;}
+.pjr-pic>img{display:block;width:100%;height:100%;object-fit:contain;
+  min-width:0;min-height:0;}
+.pjr-pics{display:flex;flex-wrap:wrap;gap:12px;}
+.pjr-shot{display:block;height:clamp(150px,26vh,270px);max-width:100%;
+  min-width:40px;padding:0;border:none;border-radius:6px;overflow:hidden;
+  background:var(--chrome-1);}
+button.pjr-shot{cursor:pointer;}
+button.pjr-shot:hover{outline:2px solid var(--accent);}
+button.pjr-shot:focus-visible{outline:2px solid var(--accent);
+  outline-offset:3px;}
+.pjr-shot>img{display:block;height:100%;max-width:100%;object-fit:contain;}
+.pjr-refs,.pjr-words{max-width:74ch;font:16px/1.65 var(--sans);
+  color:var(--chrome-ink);overflow-wrap:anywhere;}
+.pjr-refs>p{margin:0 0 .8em;padding-left:1.6em;text-indent:-1.6em;}
+.pjr-words>pre{margin:0;font:14px/1.6 var(--mono);white-space:pre-wrap;}
+.pjr-box a{color:var(--accent);}
+.pjr-notes{columns:300px;column-gap:16px;}
+.pjr-notes.is-one{columns:auto;max-width:74ch;}
+.jn-card.pjr-note{position:static;break-inside:avoid;margin:0 0 16px;
+  overflow:hidden;cursor:auto;}
+.jn-card.pjr-note:hover{border-color:var(--jn-bd,var(--jn-line));
+  box-shadow:none;}
+.pjr-note .jn-words{padding:14px 16px;}
+.pjr-note .jn-title{margin-right:0;font-size:16px;}
+.pjr-note :is(.jn-body,.jn-ci-t){font-size:15px;}
+.pjr-note .jn-body{max-height:none;}
+.pjr-npic{display:block;width:100%;height:auto;}
 /* a project opening on File control: nothing of the file under it shows
    (57v folderPageSoon) */
 .deck.pj-veil :is(.deck-stage,.dc-film,.deck-sheets,.thumb-rail){visibility:hidden;}
@@ -14283,10 +14487,11 @@ body.pj-dropping .pjt-dropzone{display:block;}
 .deck-sheets .sht-contents{min-height:42px;padding:7px 14px;
   font-weight:600;}
 
-/* the slides picked with Ctrl or Shift, and what to do to them */
-.film-pickbar{display:flex;align-items:center;flex-wrap:wrap;gap:4px;
+/* the slides picked with Ctrl or Shift, and what to do to them: one line
+   in a column as wide as it starts out, whatever the letters' width */
+.film-pickbar{display:flex;align-items:center;flex-wrap:wrap;gap:3px;
   padding:5px 0;border-top:1px solid var(--chrome-line);}
-.film-pickbar .dbtn{padding-inline:6px;}
+.film-pickbar .dbtn{padding-inline:4px;}
 .film-pickbar[hidden]{display:none;}
 .film-pick-n{flex:1 1 auto;font-size:11.5px;color:var(--chrome-ink);}
 .film-row.picked{background:color-mix(in srgb,var(--accent) 9%,transparent);
@@ -16486,7 +16691,10 @@ span.jn-chv.jn-col::before{content:"";display:inline-block;width:8px;height:8px;
   color:var(--chrome-ink);}
 .deck.kind-logbook .jn-k-pane .jn-card{cursor:pointer;}
 /* --- drawn small, in a listing --- */
+/* (a row as tall as its notes: left to share the height, rows too many
+   for it lie over one another) */
 .jn-mini{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));
+  grid-auto-rows:max-content;
   align-content:start;align-items:start;gap:6px;width:100%;height:100%;
   box-sizing:border-box;padding:7px;overflow:hidden;text-align:left;
   background:var(--chrome-0);--jn-paper:var(--chrome-2);--jn-mix:30%;}

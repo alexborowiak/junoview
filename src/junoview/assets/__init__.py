@@ -229,6 +229,8 @@ DECK_PARTS = (
     "57y-project-sources",
     "57y2-picture-albums",
     "57z-tab-look",
+    "57z2-project-show",
+    "57z3-project-visit",
     "58-command-search",
     "59-notes",
     "59b-notes-board",

@@ -354,8 +354,9 @@ def test_a_projects_page_asks_about_the_project(browser, tmp_path):
         assert page.evaluate(there, ASKS)[0] == "Open \u201cTrip\u201d?"
         said = page.evaluate(there, """()=>document.getElementById(
           'ask-what').textContent""")
+        # its two presentations and its two pictures
         assert said.startswith(
-            "A project, 2 files, from Trip backup.junoview.html."), said
+            "A project, 4 files, from Trip backup.junoview.html."), said
         page.evaluate(
             "window.__w.document.getElementById('ask-ok').click()")
         page.wait_for_timeout(2500)

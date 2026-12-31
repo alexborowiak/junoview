@@ -475,6 +475,8 @@
      opening the note as a page at that heading (a heading no longer there:
      the note). */
   function jnFollowNote(id,from,hd){
+    /* in a project's show it is read, and not opened to write in (57z2) */
+    if(typeof pjShowNote==='function'&&pjShowNote(id)) return true;
     var g=jnFind(id,from&&from.page);
     /* The way back: the note the link was in, and the way back to it before
        that. A step says whether the note was open as a page (`pg`), so Back

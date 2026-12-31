@@ -746,6 +746,8 @@
     inkPast=[];inkFuture=[];   /* the history goes with the ink */
     if(inkTool) setInkTool('');
     if(inkSvg){inkSvg.remove();inkSvg=null;}
+    /* a file somebody shared keeps nothing (57z3) */
+    if(typeof visitOn==='function'&&visitOn()) return;
     var n=0,sl=0,wiped=0,files=0;
     per.forEach(function(x){
       sl+=x.keep.length;wiped+=x.wiped;if(x.keep.length) files++;

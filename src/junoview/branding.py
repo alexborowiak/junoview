@@ -501,6 +501,9 @@ _ICON_PATHS = {
                 'M2.6 11.6h2.6M8 11.6h5.4"/><circle cx="5.4" cy="4.4" '
                 'r="1.4"/><circle cx="10.4" cy="8" r="1.4"/><circle '
                 'cx="6.6" cy="11.6" r="1.4"/>',
+    # a house: Junoview's home page
+    "home": '<path d="m2.4 7.6 5.6-4.8 5.6 4.8"/>'
+            '<path d="M4 6.6v6.6h8V6.6"/>',
     # a curve and the slider that changes it: Sliders
     "slider": '<path d="M2.2 5.4c1.5-3.6 3.3-3.6 5.8 0s4.3 3.6 5.8 0"/>'
               '<path d="M2.2 12h5.4M11.4 12h2.4"/>'

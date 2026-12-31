@@ -2,6 +2,69 @@
 
 ## Unreleased
 
+### A project to show people
+
+- **Present** on File control shows a page made for people to look at: the
+  project's name, its files with a picture of each, and nothing to press but
+  the files. It used to be the list you work in, with its buttons, and a file
+  could still be changed in it.
+- It comes in three looks, under **Look** on File control's **Present** tab.
+  **Cards** has a picture of each file, **Contents** is a contents page, and
+  **Spotlight** has the names beside one large picture.
+- **About** there writes a line to show under the project's name.
+- A logbook, notes, a picture, references or any other file is there to read.
+  Its links work, its videos play and its code can be copied, and a press or a
+  key on it changes nothing. It used to open in the editor.
+- The page is where you left it when you come back from a file, on that file.
+
+### Share a project, read only
+
+- A project behind a link opens as you present it: the page of its files, each
+  to play or to read. Nothing can be changed, and nothing of it is saved in
+  the browser of whoever looks. It used to become a project of theirs, open in
+  the editor.
+- **Copy to my files**, under the page, makes a copy of their own, which they
+  can change. The project you shared stays as it is, and its link then has
+  **Open my copy**.
+- **File > Share a link** on File control, and **Share a link** on its
+  **Present** tab, make a link to the whole project. The file to put online
+  comes with **Download a copy**.
+- The link can also be to the project's folder in a public GitHub repository.
+  It then shows what you push there, with no copy to upload.
+- **Open in Junoview**, on a project's page on a website, opens it read only
+  too. On a website the button no longer tries the computer the file was saved
+  on first.
+- The address says which file and slide are on screen, so a link can be to one
+  of them, and the browser's Back goes from file to file.
+- The xarray project on junoview.com opens this way:
+  `junoview.com/#/learn/xarray`.
+- A saved file opened in a browser says what it is: a project and its files, a
+  logbook and its headings, notes, a board or a poster. It used to call them
+  all a presentation and count their slides.
+
+### Back, Forward and links
+
+- In a project the browser's Forward goes on through the files you came Back
+  from. Once you were back at File control it used to stop at the first file.
+- A link to a presentation on junoview.com that could not be loaded keeps its
+  address, so reloading the page tries it again. It used to open Home.
+- A link you press just as a show ends opens what it goes to.
+- An interactive guide about slides that you start from File control opens a
+  file to practise on. It used to point at the presentation under File control,
+  where there was nothing to see.
+
+### Clips and small pictures
+
+- A video or a sound starts from its beginning each time you present. It used
+  to go on from where the last show left it, even the show of another file.
+- In the **Scroll view** a clip set to start by itself stays still while you
+  edit. It used to play on the slides around the one you were on, with its
+  sound.
+- Point at a tab, and the words in its picture are the size they are on the
+  slide. In a window smaller than the slide they used to be too small.
+- In a small picture of a logbook's contents, the page numbers stand apart from
+  the headings.
+
 ### Other things between two steps
 
 - What a chart, an equation, a shape or a text box turns into can have other
@@ -143,6 +206,11 @@
   last.
 - Notebooks and repositories are found too, the open ones and the ones you had
   open before.
+- Ctrl+K works on File control and on a project's pictures and references too,
+  and so does Ctrl+O, which opens a notebook. Both used to go to the browser
+  there.
+- The Tab key on File control goes to what you can see there. It used to stop
+  on the buttons of the slide underneath, such as a code box's **Run**.
 - The arrow keys go from file to file and show what is in each. The pointer does
   that only when you move it.
 - A file with no date is given none. It used to say 1 January 1970.
@@ -155,6 +223,8 @@
   used to save the page as a web page, print the window or load it again.
 - Ctrl+S saves the project from the Quick note on Home and from a collection's
   page too.
+- Ctrl+P on a project's picture, album, references or text file prints it. It
+  used to ask you to open a file.
 - The keyboard is back where it was after you print notes or a notebook.
 - Double-click a name in **Layers** to change it, whether its object is selected
   or not. The first click brought up the object's tools, the list moved down,
@@ -350,6 +420,11 @@
   swipe counts.
 - A folded group's menu on the ribbon stays open from one press to the next,
   and goes when its button goes.
+- With several slides selected, **Clear**, **Duplicate** and **Delete** stay on
+  one line. On a computer whose letters are wide, Delete used to drop to a
+  second one.
+- With the ribbon at the side, the **Style** menu of a logbook's citations
+  stays inside it. Wide letters used to push its end past the window's edge.
 - Deleting a project's file while it is open by itself can be undone, and so
   can **Take out of the project** and the new name of a folder or a picture.
 - A folder that is folded on File control stays folded when you rename it.

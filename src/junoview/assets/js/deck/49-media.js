@@ -39,6 +39,9 @@
   }
   function mediaPut(key,rec){
     mediaStore()[key]=rec;
+    /* (a visited file's clips and code pictures stay in this page) */
+    if(typeof visitMedia==='function'&&visitMedia(key,rec))
+      return Promise.resolve();
     return idbPut(key,rec).catch(function(){});
   }
   function mediaGet(key){
@@ -354,7 +357,11 @@
     if(kind==='video'){v.playsInline=true;if(a.poster) v.poster=a.poster;}
     /* (defaultMuted is the attribute, which a saved page keeps) */
     if(a.mute) v.muted=v.defaultMuted=true;
-    v.controls=!editing&&a.ctrl!==0;
+    /* On a picture of a page (printAll: the scroll view's, another file's)
+       it is a still: it starts nothing, and its place is not the one of
+       the clip on the slide on screen. */
+    var still=!!printAll&&!inline;
+    v.controls=!editing&&!still&&a.ctrl!==0;
     v.setAttribute('aria-label',a.alt||a.name||(a.audio?'Audio clip':'Video'));
     var rec=mediaStore()[a.vkey];
     if(inline){if(rec) v.src=rec.src;}      /* a standalone export */
@@ -367,7 +374,7 @@
     /* what a saved page has to know of it: the page keeps no listeners */
     if(inline) v.setAttribute('data-jv-v',JSON.stringify([tr.s,
       tr.e<Infinity?tr.e:0,a.loop?1:0,mediaAutoOf(a)?1:0,leaves?1:0]));
-    var key=cur+':'+i,st=mediaState[key];
+    var key=cur+':'+i,st=still?null:mediaState[key];
     /* a clip that has not arrived yet (a build) must not start behind its
        own invisibility */
     function early(){return !!(v.closest&&v.closest('.an-prebuild'));}
@@ -375,13 +382,13 @@
        arrived has no place yet, and one the slide has let go of has handed
        its own on already. */
     function keep(on){
-      if(!editing&&v.isConnected&&!early())
+      if(!editing&&!still&&v.isConnected&&!early())
         mediaState[key]={t:v.currentTime,playing:on};
     }
     v.addEventListener('loadedmetadata',function(){
       var at=(st&&st.t!=null)?st.t:tr.s;
       if(at>0){try{v.currentTime=at;}catch(e){}}
-      if(editing||inline) return;
+      if(editing||inline||still) return;
       var hidden=early();
       if(hidden) mediaState[key]=null;      /* it arrives afresh */
       if(leaves) return;

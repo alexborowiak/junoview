@@ -1679,10 +1679,21 @@
     var x=$('#rail-find-x');
     if(x) x.addEventListener('click',function(){
       f.value='';railFilter();f.focus();});
+    /* a file found by its name. As tabs there is no side panel to find
+       in; the Open dialog is where finding goes */
+    APP.findFile=function(){
+      if(filesAt()==='top'&&(APP.deckHub||jvDeck.pending())){
+        jvDeck.then(function(){if(APP.deckHub) APP.deckHub({find:true});});
+        return;
+      }
+      (APP.deckOverShut||APP.winsShut)();
+      f.focus();f.select();
+    };
     /* Ctrl+K from anywhere. Not through APP_KEYS: that table clicks its
        element, which does nothing to an input, and it stands down while
        a deck is open -- but the rail is on screen the whole time and
-       jumping to another notebook mid-edit is exactly when you want it. */
+       jumping to another notebook mid-edit is exactly when you want it.
+       (A project's own page takes it itself: 05 openKey) */
     document.addEventListener('keydown',function(e){
       if(e.defaultPrevented||e.altKey||e.shiftKey) return;
       if(!(e.ctrlKey||e.metaKey)) return;
@@ -1692,14 +1703,7 @@
          deck's own key handler takes it */
       if(window.SemDeckLinkable&&window.SemDeckLinkable()) return;
       e.preventDefault();
-      /* as tabs there is no side panel to find in; the Open dialog is
-         where finding goes */
-      if(filesAt()==='top'&&(APP.deckHub||jvDeck.pending())){
-        jvDeck.then(function(){if(APP.deckHub) APP.deckHub({find:true});});
-        return;
-      }
-      (APP.deckOverShut||APP.winsShut)();
-      f.focus();f.select();
+      APP.findFile();
     });
   })();
   /* ---- Switching tabs moves one highlight ----
@@ -2101,7 +2105,8 @@
       var cur=strip.querySelector(b.contains('slide-editing')
         ?'.top-pres-tab.current:not(.pz-lead)':'.tab.current');
       var t=cur&&cur.querySelector('.tab-t');
-      nm=b.contains('proj-files')?projFilesName()
+      var w=APP.deckWhere&&APP.deckWhere();
+      nm=w&&w.title?w.title:b.contains('proj-files')?projFilesName()
         :t?(t.getAttribute('data-t')||t.textContent||'').trim():'';
     }
     var want=nm?nm+' \u2014 Junoview':docTitle0;
@@ -5737,9 +5742,10 @@
   /* ================= URL routing: a unique hash per view ================
      #/doc/<stem>  a document tab   #/pres/<name>[/s<n>]  a presentation slide.
      #/guide/<id>  starts an interactive guide (GUIDE_MENU's ids).
-     #/open/<address>  opens a file somebody has put online, after asking
-     (the editor's 60h-share-a-link.js).
-     #/learn/<id>[/s<n>]  the show of a presentation the site carries.
+     #/open/<address>  opens a file somebody has put online: a project to
+     look at, any other after asking (the editor's 60h-share-a-link.js).
+     #/learn/<id>[/s<n>]  the show of a presentation the site carries, and
+     #/learn/<project>[/<id>[/s<n>]] of a project of them.
      Bookmarkable + survives reload + back/forward, in every mode (hash only,
      so no server routing needed). The deck registers deckState/deckOpen. */
   var initialHash=location.hash, routeReady=false, pendingRoute=null,
@@ -5747,6 +5753,18 @@
       routeWaits=false;
   /* the VIEW a hash names: everything but a /s<n> slide suffix */
   function viewOf(h){return String(h||'').replace(/\/s\d+$/i,'');}
+  /* The address last written or followed here. Another one in the bar has
+     only just come (a link pressed, Back) and its hashchange is on the
+     way: what is on screen until then is not written over it. With no
+     hashchange it was changed in place, and is written as ever. */
+  var hashHad=location.hash,hashWait=0;
+  function hashComing(){
+    if(location.hash===hashHad) return false;
+    clearTimeout(hashWait);
+    hashWait=setTimeout(function(){
+      hashHad=location.hash;updateHash();},50);
+    return true;
+  }
   function setHash(h){
     if(location.hash===h||(!location.hash&&h==='#/')){
       lastView=viewOf(h);return;
@@ -5763,6 +5781,7 @@
     try{ if(push&&history.pushState) history.pushState(null,'',url);
          else if(history.replaceState) history.replaceState(null,'',url);
          else location.hash=h; }catch(e){}
+    hashHad=location.hash;
   }
   function routeParse(hash){
     return String(hash||'').replace(/^#\/?/,'').split('/')
@@ -5771,11 +5790,15 @@
   }
   function updateHash(){
     if(!routeReady) return;
+    /* on the way to an address: written once, there (routeTo) */
+    if(routeGoing){routeOwed=true;return;}
     /* the address is a presentation's that is still on its way */
-    if(APP.learnOpening&&APP.learnOpening()) return;
+    if((APP.learnOpening&&APP.learnOpening())||hashComing()) return;
     /* a project's File control with no file open: the project's own
        address, so Back never lands on the file loaded under the page */
     var w=APP.deckWhere&&APP.deckWhere();
+    /* a project somebody shared keeps the address it was opened by */
+    if(w&&w.hash){setHash(w.hash);return;}
     if(w&&w.files){
       setHash('#/pres/'+encodeURIComponent(w.name)+'/files');return;}
     var d=APP.deckState&&APP.deckState();
@@ -5817,6 +5840,7 @@
     lastView=viewOf(h);
     try{history.replaceState(null,'',location.pathname+location.search+h);}
     catch(e){}
+    hashHad=location.hash;
   };
   /* the slide an address names, from 0 */
   function routeSlide(part){
@@ -5861,8 +5885,10 @@
     }
     /* a presentation the site carries, in its show (68-learn.js) */
     if(parts[0]==='learn'&&/^[a-z0-9-]{1,60}$/.test(parts[1]||'')){
+      var of=/^s\d+$/i.test(parts[2]||'')?'':parts[2]||'';
       jvDeck.then(function(){
-        if(APP.learnOpen) APP.learnOpen(parts[1],routeSlide(parts[2]));});
+        if(APP.learnOpen)
+          APP.learnOpen(parts[1],routeSlide(parts[of?3:2]),of);});
       return;
     }
     /* The editor shows decks and Home's presentation list. A route to one
@@ -5985,6 +6011,19 @@
       if(atHome) goHome(false);
       rtvRoute(parts[1]);
     }
+  }
+  /* Back, Forward or an address typed in. What is passed on the way (a
+     project's File control closing over the file that is under it) is no
+     place of its own, so the address is written once, for what is on
+     screen at the end. Nothing here pushes: the entry exists. */
+  var routeGoing=false,routeOwed=false;
+  function routeTo(hash){
+    applyingRoute=routeGoing=true;routeOwed=false;
+    try{
+      applyHash(hash);
+      routeGoing=false;
+      if(routeOwed&&!routeWaits) updateHash();
+    }finally{applyingRoute=routeGoing=false;}
   }
   function tryRoute(){
     if(!pendingRoute) return;
@@ -6129,6 +6168,7 @@
   });
   window.addEventListener('hashchange',function(){
     pendingRoute=null;   /* a real navigation supersedes the initial route */
+    clearTimeout(hashWait);hashHad=location.hash;
     /* Back and Forward land on an entry this code already stamped: the
        view it names is now the last one, so the next change compares
        against it and not against where you were before you went back */
@@ -6136,9 +6176,7 @@
     lastView=viewOf(location.hash||'#/');
     /* what is open over the page was about the one being left */
     if(lastView!==was) (APP.deckOverShut||APP.winsShut)();
-    /* ...and nothing the route applies may push: the entry exists */
-    applyingRoute=true;
-    try{applyHash(location.hash);}finally{applyingRoute=false;}
+    routeTo(location.hash);
   });
 
   /* ================= per-notebook document behaviors ================= */

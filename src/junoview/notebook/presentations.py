@@ -790,6 +790,11 @@ def _binder_entry(p: dict[str, Any]) -> dict[str, Any]:
     if isinstance(p.get("kit"), str) and re.fullmatch(
             r"[A-Za-z0-9_-]{1,40}", p["kit"]):
         entry["kit"] = p["kit"]
+    # how File control is shown to people, and the line under its name there
+    if p.get("look") in ("list", "spot"):
+        entry["look"] = p["look"]
+    if isinstance(p.get("about"), str) and p["about"]:
+        entry["about"] = p["about"]
     gone = [g for g in _list(p.get("gone")) if isinstance(g, str) and g
             and g not in seen]
     if gone:

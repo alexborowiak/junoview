@@ -330,6 +330,13 @@
      here already, else that ref if it is free, else a new version of the
      cell. `older`: embSame's. */
   function embNameFor(key,e,older){
+    /* a visited file's figure is never the cell of a notebook of the
+       reader's, open here or not: it always goes by its version */
+    if(typeof visitTakes==='function'&&visitTakes()){
+      var vn=refVer(key)?key:refCell(key)+'~v'+embSum(e);
+      while(EMBED[vn]&&EMBED[vn].html&&!embSame(EMBED[vn],e)) vn+='-2';
+      return vn;
+    }
     var at=EMBED[key];
     if(embSame(at,e,older)||(refVer(key)&&(!at||!at.html))) return key;
     var cell=refCell(key),has=Object.keys(EMBED).filter(function(x){
@@ -354,6 +361,7 @@
   function embCode(n,e){
     var at=EMBED[n];
     if(!e.code||at.code||!embIs(at,e)) return;
+    if(typeof visitTakes==='function'&&visitTakes()) return;
     embPut(n,Object.assign({},at,{code:e.code}),at.was);
     embSaveSoon();
   }
@@ -531,6 +539,8 @@
      `was`: embWas's */
   function embPut(key,e,was){
     embSet(key,e,was);
+    /* (a visited file's stays in this page: 57z3) */
+    if(typeof visitEmb==='function'&&visitEmb(key)) return;
     if(typeof winCopyOut==='function') winCopyOut(key);
   }
   /* the store itself, and how the copies kept here come into it */
@@ -594,10 +604,14 @@
     return p;
   }
   function embSaveSoon(now){
+    /* (a visited file's copies are not kept: 57z3) */
+    if(typeof visitTakes==='function'&&visitTakes()) return;
     clearTimeout(embSaveT);
     function all(){
       var out={};
-      Object.keys(EMBED).forEach(function(k){out[k]=embPlain(EMBED[k]);});
+      Object.keys(EMBED).forEach(function(k){
+        if(typeof visitEmbIs==='function'&&visitEmbIs(k)) return;
+        out[k]=embPlain(EMBED[k]);});
       return out;
     }
     function write(){
@@ -1445,6 +1459,10 @@
     return k===PFX+'last'||k===PFX+'binder-at'||k===PFX+'proj-tabs';
   }
   function lsGet(k){
+    /* what a visit keeps to itself (57z3), here and in lsSet, ssGet, ssSet
+       and the drafts below. (typeof: tests lift these alone) */
+    if(typeof visitGot==='function'){
+      var vg=visitGot(k);if(vg!=null) return vg;}
     if(lsWin(k)){var s=ssGet(k);if(s!=null) return s;}
     try{return localStorage.getItem(k);}catch(e){return null;}
   }
@@ -1462,6 +1480,7 @@
      readout can tell the truth for a deck whose only home is the
      browser. */
   function lsSet(k,v,quiet){
+    if(typeof visitPut==='function'&&visitPut(k,v)) return true;
     if(lsWin(k)) ssSet(k,v);
     try{
       localStorage.setItem(k,v);
@@ -1482,7 +1501,10 @@
     }
   }
   function lsIsFull(){return lsFull;}
-  function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
+  function lsDel(k){
+    if(typeof visitDrop==='function'&&visitDrop(k)) return;
+    try{localStorage.removeItem(k);}catch(e){}
+  }
   /* ---- The draft store is IndexedDB ----
      Drafts live in one in-memory map, read synchronously by everything
      that reads drafts, and written through to IndexedDB, which takes
@@ -1530,6 +1552,8 @@
     /* what was read from the text it replaces is let go (typeof: a test
        lifts this alone) */
     if(typeof draftReadMemo!=='undefined') draftReadMemo.delete(name);
+    /* a visited file is in this page's memory and nowhere else */
+    if(typeof visitIs==='function'&&visitIs(name)) return true;
     /* a deck the store keeps has a home on record. Until the store has
        answered, the boot's sweep gives every deck its home in one pass
        (deckHomesBoot) */
@@ -1570,6 +1594,7 @@
     if(!name) return;
     delete DRAFTS[name];
     if(typeof draftReadMemo!=='undefined') draftReadMemo.delete(name);
+    if(typeof visitIs==='function'&&visitIs(name)) return;
     delete draftsUnsure[name];delete draftsInLs[name];
     lsDel(draftKey(name));
     idbDel(draftKey(name),'drafts').catch(function(){});
@@ -1776,7 +1801,12 @@
         if(typeof renderSaveBtn==='function') renderSaveBtn();
       },function(){});
   }
+  /* (a visited project has nothing in the database: 57z3) */
+  function idbShut(k){
+    return typeof visitHas==='function'&&typeof k==='string'&&visitHas(k);
+  }
   function idbPut(k,v,store){
+    if(typeof idbShut==='function'&&idbShut(k)) return Promise.resolve();
     store=store||'handles';
     if(store==='drafts') keepStorage();
     return idbDo(function(db){
@@ -1796,6 +1826,7 @@
   /* what is at `k` written again as `fn` makes it of that, and nothing
      written there by another window in between */
   function idbEdit(k,fn,store){
+    if(typeof idbShut==='function'&&idbShut(k)) return Promise.resolve();
     store=store||'handles';
     return idbDo(function(db){
       return new Promise(function(res,rej){
@@ -1810,6 +1841,7 @@
     });
   }
   function idbDel(k,store){
+    if(typeof idbShut==='function'&&idbShut(k)) return Promise.resolve();
     store=store||'handles';
     return idbDo(function(db){
       return new Promise(function(res,rej){
@@ -1982,9 +2014,10 @@
   }
   function draftNames(){
     /* the map, not a walk of localStorage; a guide's practice file is on
-       no list (67-interactive-guides.js) */
+       no list (67-interactive-guides.js), nor is a visited one (57z3) */
     return Object.keys(DRAFTS).filter(function(nm){
-      return nm&&!(typeof gdScratchIs==='function'&&gdScratchIs(nm));}).sort();
+      return nm&&!(typeof gdScratchIs==='function'&&gdScratchIs(nm))
+        &&!(typeof visitIs==='function'&&visitIs(nm));}).sort();
   }
   /* A browser session is not the saved library. The drawer used while
      presenting answers "what do I have open right now?": the presentation
@@ -2250,7 +2283,7 @@
   /* write fields; a null deletes one. Quiet: this is bookkeeping, and a
      full browser has already said so about the draft it came with. */
   function deckMetaSet(name,patch){
-    if(!name) return;
+    if(!name||(typeof visitIs==='function'&&visitIs(name))) return;
     var all=deckMetaAll(),m=all[name]||{};
     Object.keys(patch||{}).forEach(function(k){
       if(patch[k]==null) delete m[k]; else m[k]=patch[k];});
@@ -2381,7 +2414,8 @@
       }).filter(Boolean);
   }
   function notePresentationOpen(name){
-    if(!name) return;
+    /* (a visited one has no tab and no place among the recent) */
+    if(!name||(typeof visitIs==='function'&&visitIs(name))) return;
     /* a guide's practice file has a tab, and no place among the recent */
     if(typeof gdScratchIs==='function'&&gdScratchIs(name)){
       noteSessionOpen(name);return;}
@@ -2393,6 +2427,7 @@
   }
   /* first among the recent files, which Home lists, with no tab opened */
   function noteRecentPresentation(name){
+    if(typeof visitIs==='function'&&visitIs(name)) return;
     var recent=[];
     try{recent=JSON.parse(lsGet(PRESENT_RECENT_KEY)||'[]');}catch(e){}
     if(!Array.isArray(recent)) recent=[];
@@ -2455,8 +2490,15 @@
      rail lists only what is open, not every saved presentation, draft and
      deck embedded in an open notebook. */
   var OPEN_PRES_KEY='sempres-open:'+SCOPE;
-  function ssGet(k){try{return sessionStorage.getItem(k);}catch(e){return null;}}
-  function ssSet(k,v){try{sessionStorage.setItem(k,v);}catch(e){}}
+  function ssGet(k){
+    if(typeof visitGot==='function'){
+      var vg=visitGot(k);if(vg!=null) return vg;}
+    try{return sessionStorage.getItem(k);}catch(e){return null;}
+  }
+  function ssSet(k,v){
+    if(typeof visitPut==='function'&&visitPut(k,v)) return;
+    try{sessionStorage.setItem(k,v);}catch(e){}
+  }
   function rawOpenNames(){
     var names=[];
     try{names=JSON.parse(ssGet(OPEN_PRES_KEY)||'[]');}catch(e){}
@@ -2466,7 +2508,7 @@
     return rawOpenNames().filter(function(n){return !!presFacts(n);});
   }
   function noteSessionOpen(name){
-    if(!name) return;
+    if(!name||(typeof visitIs==='function'&&visitIs(name))) return;
     var names=rawOpenNames();
     if(names.indexOf(name)<0){
       names.push(name);
@@ -5085,7 +5127,9 @@
       if(!printPageH.h) printPageH.h=layer.getBoundingClientRect().height||0;
       h=printPageH.h;
     } else {
-      h=layer.getBoundingClientRect().height||0;
+      /* (a picture of a page is that page zoomed out, 54b and 57z: what is
+         drawn on it later is still sized by the page) */
+      h=(layer.getBoundingClientRect().height||0)/(layer.currentCSSZoom||1);
       /* (a page that is zoomed in on, 48r, is as tall as it was) */
       if(layer._fc) h=parseFloat(getComputedStyle(layer).height)||h;
     }

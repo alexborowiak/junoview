@@ -7,6 +7,7 @@ live in the library dialog.
 
 from __future__ import annotations
 
+from helpers_js import lift_fn
 from junoview import assets
 
 
@@ -34,7 +35,7 @@ def test_the_presentations_label_is_simple_and_has_the_two_doors():
 
 def test_the_open_list_is_per_tab_and_survives_a_reload(out):
     assert "  var OPEN_PRES_KEY='sempres-open:'+SCOPE;" in out
-    assert "function ssGet(k){try{return sessionStorage.getItem(k);}" in out
+    assert "try{return sessionStorage.getItem(k);}" in lift_fn(out, "ssGet")
     assert "  function openPresentationNames(){" in out
     assert "  function noteSessionOpen(name){" in out
     assert "  function closeOpenPresentation(name){" in out

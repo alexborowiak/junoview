@@ -7,6 +7,9 @@ presentation still replaces the entry, so the back stack does not flood.
 
 from __future__ import annotations
 
+from helpers_js import lift_fn, run_json
+from junoview import assets
+
 
 def test_a_new_view_pushes_and_a_slide_move_replaces(out):
     assert "  function viewOf(h){return String(h||'').replace(/\\/s\\d+$/i,'');}" in out
@@ -37,7 +40,55 @@ def test_back_to_the_first_entry_closes_what_opened_since(out):
     assert "      if(atHome&&APP.order.length) goHome(false);" in body
 
 
+def test_an_address_that_has_just_come_is_not_written_over():
+    """A link is followed in two steps: the address changes, and its event
+    comes a moment later. Leaving full screen writes the address a frame
+    after it, and inside that frame wrote it over the link's, which then
+    opened nothing."""
+    src = assets.app_js()
+    came = src[src.index("  window.addEventListener('hashchange',function(){")
+               + len("  window.addEventListener('hashchange',"):]
+    came = came[:came.index("\n  });") + 4]
+    got = run_json("\n".join(lift_fn(src, n) for n in (
+        "hashComing", "setHash", "viewOf", "updateHash")) + """
+      var location={hash:'#/pres/Talk/s1',pathname:'/',search:''},timers=[],
+        history={replaceState:function(a,b,u){location.hash=u.slice(1);},
+          pushState:function(a,b,u){location.hash=u.slice(1);n++;}},n=0,
+        hashHad=location.hash,hashWait=0,lastView='#/pres/Talk',
+        applyingRoute=false,routeReady=true,routeGoing=false,
+        routeOwed=false,pendingRoute=null,slide=0,went=[],
+        APP={winsShut:function(){},
+          deckState:function(){return {name:'Talk',slide:slide};}};
+      function setTimeout(f){return timers.push(f);}
+      function clearTimeout(i){if(i) timers[i-1]=null;}
+      function later(){timers.splice(0).forEach(function(f){if(f) f();});}
+      function nbOverShut(){}
+      function routeParse(){return [];}
+      function routeTo(h){went.push(h);}
+      var came=""" + came + """;
+      var out=[];
+      slide=1;updateHash();out.push(location.hash);
+      /* a link, and the address written before its event */
+      location.hash='#/open/x';slide=2;updateHash();
+      out.push(location.hash);
+      came();later();out.push(location.hash,went);
+      /* ...and what the link leaves on screen is written as ever */
+      updateHash();out.push(location.hash);
+      /* changed in place, with no event: written a moment later */
+      location.hash='';updateHash();out.push(location.hash);
+      later();out.push(location.hash,n);
+      console.log(JSON.stringify(out));""")
+    assert got == ["#/pres/Talk/s2", "#/open/x", "#/open/x", ["#/open/x"],
+                   "#/pres/Talk/s3", "", "#/pres/Talk/s3", 1]
+
+
 def test_applying_a_history_entry_never_pushes_another(out):
-    assert "    lastView=viewOf(location.hash||'#/');" in out
-    assert ("    applyingRoute=true;\n"
-            "    try{applyHash(location.hash);}finally{applyingRoute=false;}") in out
+    """(test_a_shared_project_is_looked_at.py runs routeTo)"""
+    came = out.split("  window.addEventListener('hashchange',function(){\n"
+                     "    pendingRoute=null;")[1].split("\n  });")[0]
+    assert came.index("lastView=viewOf(location.hash||'#/');") \
+        < came.index("routeTo(location.hash);")
+    assert "hashHad=location.hash;" in came
+    to = out.split("  function routeTo(hash){")[1].split("\n  }")[0]
+    assert "    applyingRoute=routeGoing=true;" in to
+    assert "    }finally{applyingRoute=routeGoing=false;}" in to

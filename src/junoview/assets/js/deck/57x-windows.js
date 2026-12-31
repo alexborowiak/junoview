@@ -98,6 +98,8 @@
   function winShown(){
     if(!pres||!pres.name||deckEl.hidden) return '';
     if(typeof projPageKey!=='undefined'&&projPageKey) return '';
+    /* (a visited file is this window's alone) */
+    if(typeof visitIs==='function'&&visitIs(pres.name)) return '';
     return pres.name;
   }
   /* another window that edits `deck` */

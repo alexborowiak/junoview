@@ -133,3 +133,22 @@ def test_a_thumbnail_draws_them():
     assert "parasLinesFx(t,share||parasFrom(" in mini
     assert ("miniText(b,Object.assign({},a,{x:0,y:0,w:100}),lbShareText(s),\n"
             "      'is-flow',false,lbShareParas(s));") in DECK
+
+
+def test_a_contents_lines_page_number_stands_off_from_its_words():
+    # small, a page is words alone: the dots between a heading and its page
+    # number are not drawn
+    script = (
+        "function plainOf(h){return h.replace(/<[^>]+>/g,'');}\n"
+        "var ps=[{st:'toch',h:'Contents'},"
+        "{st:'toc1',h:'<a data-sid=\"a\">Results</a>12'},"
+        "{st:'lof',h:'<a data-sid=\"b\">Figure 2: Tides</a>iv'},"
+        "{st:'body',h:'<a href=\"https://x.y\">A link</a> in a line'},"
+        "{h:'<a href=\"https://x.y\">A link</a>s'}];\n"
+        "function lbShareParas(){return ps;}\n"
+        + "\n".join(lift_fn(DECK, n) for n in ("paraPlain", "lbShareText"))
+        + "\nvar out=lbShareText({}).split('\\n');"
+    )
+    assert _run(script) == [
+        "Contents", "Results\u200312", "Figure 2: Tides\u2003iv",
+        "A link in a line", "A links"]

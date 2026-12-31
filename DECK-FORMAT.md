@@ -515,6 +515,9 @@ file opens):
   `templates/<name>.junoview-template`: `{"kind": "junoview-template", "v":
   1, "template": {id, label, when, kind, deck}}`, `kind` `deck`, `poster`,
   `starboard` or `logbook`.
+- `look` -- how File control is shown to people when the project is
+  presented: `list` or `spot`; absent, as cards.
+- `about` -- the line under the project's name there.
 - `files` -- what is not a presentation: `[{id, path, type, size, w, h,
   text, data}]`. `id` is the file's own (letters, digits, `_` and `-`);
   `path` its place, `images/map.png`; `text` a references (`.bib`) or text

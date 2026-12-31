@@ -532,6 +532,8 @@ def test_a_folder_lists_its_pdfs_after_the_rest(open_deck):
       r.querySelector('.presentation-hub-row-name').textContent,
       r.querySelector('.presentation-hub-row-kind').textContent])""") == [
           ["Old talk", "PowerPoint"], ["paper", "PDF"]]
+    # (the first move in a page says that it moved by nothing)
+    pg.mouse.move(5, 5)
     pg.hover("#presentation-hub-dir .presentation-hub-row:nth-child(2)")
     pg.wait_for_function("(document.querySelector('#presentation-hub-pv "
                          ".pv-note')||{textContent:''}).textContent.startsWith("

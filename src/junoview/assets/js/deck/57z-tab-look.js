@@ -50,11 +50,14 @@
     return d;
   }
   /* one page of deck `d`, drawn as an export draws it, and every variable
-     that drawing reads put back */
+     that drawing reads put back. It is drawn at its own size and zoomed
+     after: what drawing measures (the height its words are a share of, the
+     room a box has) is measured on the screen, zoom and all. */
   function lkPaint(d,s,k,page,nat){
     var kp=pres,m=mode,rc=revealCount,c=cur,sa=selAnnot,ss=selSet,ff=flipForce,
-      ps=paintSlide,pa=printAll;
+      ps=paintSlide,pa=printAll,z=page.style.zoom;
     var ok=true;
+    page.style.zoom='';
     try{
       pres=d;mode='view';revealCount=99999;cur=k;selAnnot=null;selSet=[];
       var bk=slideBook(s);
@@ -66,7 +69,7 @@
         console.error('Junoview: slide '+(k+1)+' could not be drawn',err);
     }finally{
       pres=kp;mode=m;revealCount=rc;cur=c;selAnnot=sa;selSet=ss;flipForce=ff;
-      paintSlide=ps;printAll=pa;
+      paintSlide=ps;printAll=pa;page.style.zoom=z;
     }
     $$('[id],[contenteditable]',page).forEach(function(n){
       n.removeAttribute('id');n.removeAttribute('contenteditable');});
@@ -89,8 +92,9 @@
     finally{pres=kp;paintSlide=ps;}
   }
   /* slides `from` to `to`, one under the next, the box scrolled to `at`.
-     Each is drawn as it comes near: the one you see first, now */
-  function lkSlides(host,d,at,from,to){
+     Each is drawn as it comes near: the one you see first, now. `after`:
+     told of each page once it is drawn */
+  function lkSlides(host,d,at,from,to,after){
     var slides=d.slides||[];
     from=Math.max(0,from||0);to=Math.min(slides.length,to==null?slides.length:to);
     if(to<=from) return null;
@@ -122,6 +126,7 @@
       pg.style.width=x.nat[0]+'px';pg.style.height=x.nat[1]+'px';
       pg.style.zoom=(x.w/x.nat[0]).toFixed(4);
       lkPaint(d,x.s,x.k,pg,x.nat);
+      if(after) after(pg);
     }
     host.scrollTop=first.offsetTop-pad;
     var io=new IntersectionObserver(function(es){

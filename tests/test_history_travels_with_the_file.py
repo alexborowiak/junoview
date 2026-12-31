@@ -220,8 +220,7 @@ def test_a_saved_file_carries_the_history_and_an_export_does_not():
     # are judged against
     assert "return hfLoad(nm,d).then(function(){return true;});" in js
     assert "return hfLoad(nm,d).then(function(){" in js
-    assert ("Promise.all(decks.map(function(d){return hfLoad(d.name,d);}))"
-            in js)
+    assert "return hfLoad(d.name,d);})" in lift_fn(js, "binderFileText")
     assert "return hfLoad(m.deck,folderDeck(m.deck));})" in js
     # the store keeps what a file is written from in step
     assert "hfLoad(name);   /* what a file save of it carries */" in js

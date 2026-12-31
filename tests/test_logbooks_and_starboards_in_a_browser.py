@@ -270,8 +270,10 @@ def test_a_picture_wraps_the_text(page):
     assert hits == 0 and beside == 0, "In line: nothing beside it"
     pg.keyboard.press("Escape")
     time.sleep(0.3)
-    xy = pg.evaluate("""() => {const r=document.querySelector(
-      '#deck-stage .sv-live img').closest('.an-item').getBoundingClientRect();
+    # (scrolled to: the text may be longer than the window)
+    xy = pg.evaluate("""() => {const e=document.querySelector(
+      '#deck-stage .sv-live img').closest('.an-item');
+      e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();
       return [r.left+r.width/2,r.top+r.height/2];}""")
     pg.mouse.click(xy[0], xy[1])
     time.sleep(1.2)       # the Object tab, fitted to the window

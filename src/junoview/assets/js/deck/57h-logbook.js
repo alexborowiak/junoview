@@ -2964,9 +2964,13 @@
      the Files pane's). The open logbook's are read off its column, where
      they are; another one's -- a preview borrows `pres` while it draws
      another deck -- are its text shared out over its pages by length,
-     which is what a thumbnail can show of it */
+     which is what a thumbnail can show of it. In a line of the contents,
+     or of a list of figures, the page number stands off from the words. */
   function lbShareText(s){
-    return lbShareParas(s).map(function(p){return paraPlain(p.h);}).join('\n');
+    return lbShareParas(s).map(function(p){
+      var h=String(p.h||'');
+      return paraPlain(/^(toc[123]|lof|lot)$/.test(p.st)
+        ?h.replace(/(<\/a>)(?=[^<>]+$)/,'$1\u2003'):h);}).join('\n');
   }
   function lbShareParas(s){
     var deck=pres,k=(deck&&deck.slides)?deck.slides.indexOf(s):-1;

@@ -18,7 +18,7 @@ import pytest
 
 import test_notes_rows_in_a_browser as _rows
 from decks_browser_helpers import INIT
-from helpers_js import lift_fn, run_json
+from helpers_js import lift_fn, lift_var, run_json
 from junoview import assets
 
 site = _rows.site
@@ -31,9 +31,14 @@ in_a_browser = pytest.mark.skipif(
 DECK = assets.deck_js()
 APP = assets.app_js()
 
-FNS = "\n".join(lift_fn(DECK, n) for n in (
-    "wlAddr", "wlTyped", "wlHost", "wlFile", "wlLink", "wlFound", "wlRead",
-    "presKind", "isViewPres", "isColPres"))
+FNS = "\n".join([lift_var(DECK, n)
+                 for n in ("WL_GROUP", "WL_HOW", "PROJ_TYPES")]
+                + [lift_fn(DECK, n) for n in (
+    "wlAddr", "wlTyped", "wlHost", "wlFile", "wlLink", "wlHash", "wlCount",
+    "wlFound", "wlRead", "wlWhy", "wlApart", "wlFolder", "wlHanded",
+    "presKind", "isViewPres", "isColPres", "isBinderPres", "folderFirstDeck",
+    "projFilesNorm", "projFromNorm", "projPathNorm", "deviceSafe",
+    "projKindOf", "projExt", "projBase", "projRefsSwap", "projRefId")])
 PAGE = """
   var JV_WEB='https://junoview.com/',APP={mode:'app'},
     location={protocol:'http:',origin:'http://127.0.0.1:8',pathname:'/'};
@@ -63,6 +68,23 @@ def test_an_address_is_read_as_it_is_typed():
         "http://127.0.0.1:8000/talk.html",
         "https://example.org/talk.html",
         "", "", "", "", "", "", "", "", ""]
+
+
+def test_the_address_of_a_folder_on_github_is_the_project_in_it():
+    got = run_json(PAGE + """
+      console.log(JSON.stringify([
+        'https://github.com/me/talks/tree/main/Reef%20work.junoview',
+        'github.com/me/talks/tree/main/','https://github.com/me/talks',
+        'https://github.com/me/talks.git?tab=readme-ov-file',
+        /* somebody's page, and another site's folder, are what they are */
+        'https://github.com/me','https://gitlab.com/me/talks'
+      ].map(wlTyped)));""")
+    at = "https://github.com/me/talks/blob/"
+    assert got == [
+        at + "main/Reef%20work.junoview/group.junoview.html",
+        at + "main/group.junoview.html", at + "HEAD/group.junoview.html",
+        at + "HEAD/group.junoview.html",
+        "https://github.com/me", "https://gitlab.com/me/talks"]
 
 
 def test_a_link_gives_its_address_back():
@@ -102,7 +124,8 @@ def test_what_a_file_holds_in_words():
         f([{name:'Notes',kind:'notes',slides:[],cards:[{}]}]),
         f([{name:'Figs',kind:'collection',slides:[]}]),
         f([{name:'A',slides:s},{name:'B',slides:s},
-          {name:'Trip',kind:'binder',slides:[]}]),
+          {name:'Trip',kind:'binder',slides:[],
+            files:[{id:'p',path:'map.png'}]}]),
         f([]),wlFound('not JSON'),wlFound('{"cells":[]}')]));""")
     assert got == [
         ["Talk", "2 slides", True, True],
@@ -111,7 +134,7 @@ def test_what_a_file_holds_in_words():
         ["Board", "A starboard", True, True],
         ["Notes", "A notes page, 1 note", False, True],
         ["Figs", "A collection", False, True],
-        ["Trip", "A project, 2 files", False, False],
+        ["Trip", "A project, 3 files", False, False],
         None, None, None]
 
 
@@ -148,6 +171,139 @@ def test_an_address_that_cannot_be_read_says_why():
         ["This computer is offline", False]]
     # nobody's sign-in and nobody's page goes with the request
     assert got["how"] == [["cors", "omit", "no-referrer", "no-store"]]
+
+
+def test_what_to_do_about_an_address_is_said_where_it_is_typed():
+    got = run_json(PAGE + """
+      function fetch(u,o){
+        /* GitHub has no file for a repository's page */
+        return o.mode==='no-cors'?Promise.resolve({})
+          :/raw/.test(u)?Promise.resolve({ok:false,status:404})
+          :Promise.reject(new TypeError('Failed to fetch'));}
+      APP.rawUrl=function(u){return u.replace('//github.com/','//raw.x.org/')
+        .replace('/blob/','/');};
+      (async function(){
+        var out=[];
+        for(var v of ['github.com/me/talks',
+            'https://github.com/me/talks/tree/main/figures',
+            'https://github.com/me/talks/blob/main/gone.junoview.html',
+            'https://example.org/talk.html']){
+          var a=wlTyped(v);
+          if(a.indexOf('example')>=0) APP.rawUrl=null;
+          out.push(await wlRead(a).catch(function(e){return wlWhy(e,a);}));}
+        console.log(JSON.stringify(out));
+      })();""")
+    page = ("That GitHub page is not a file. Open the file on GitHub, then "
+            "copy the address of that page")
+    assert got == [page, page, "There is no public file at that address",
+                   "example.org does not let Junoview read the file. If that "
+                   "address opens a page with an Open in Junoview button, "
+                   "send people the address itself"]
+
+
+def test_a_projects_folder_online_is_read_with_the_files_beside_it():
+    """Its file has the record alone. What comes back is the project as one
+    file, with what could be read; a path out of the folder is not asked
+    for."""
+    got = run_json(PAGE + """
+      var asked=[],site={};
+      function deep(o){return JSON.parse(JSON.stringify(o));}
+      function readAsDataURL(b){return Promise.resolve('data:'+b.type
+        +','+b.body);}
+      function fetch(u,how){
+        asked.push([u.split('/r/')[1],how.credentials,how.referrerPolicy]);
+        var body=site[u.split('/r/')[1]];
+        return Promise.resolve({ok:body!=null,status:body!=null?200:404,
+          text:function(){return Promise.resolve(body);},
+          blob:function(){return Promise.resolve({size:3,
+            slice:function(a,b,t){return {type:t,body:body};}});}});
+      }
+      function project(p){return JSON.stringify({presentations:[
+        Object.assign({name:'Reef',kind:'binder',slides:[]},p)]});}
+      var pic='data:image/svg+xml;jvpf=p1;base64,AAAA';
+      site['g.html']=project({look:'spot',members:[
+          {deck:'Reef - Talk',own:1,file:'Talks/Talk 1.junoview.html',
+            loc:'Talks'},
+          {deck:'Reef - Lost',own:1,file:'Lost.junoview.html'},
+          {deck:'Reef - Out',own:1,file:'../secret.html'},
+          {deck:'Elsewhere',link:'Elsewhere.junoview-link'}],
+        files:[{id:'p1',path:'img/a b.png',type:'image/png'},
+          {id:'t1',path:'refs.bib',type:'text/plain'},
+          {id:'p2',path:'img/gone.png',type:'image/png'}]});
+      site['Talks/Talk%201.junoview.html']=JSON.stringify({presentations:[
+        {name:'Talk as saved',slides:[{annots:[{k:'image',src:pic}]}]}]});
+      site['img/a%20b.png']='PIC';site['refs.bib']='@article{a}';
+      site['alone.html']=project({members:[
+        {deck:'Reef - Talk',own:1,file:'nowhere.html'}]});
+      site['whole.html']=project({members:[{deck:'Reef - Talk',own:1}]});
+      site['pics.html']=project({members:[],files:[
+        {id:'p1',path:'img/a b.png',type:'image/png'},
+        {id:'p3',path:'in.png',type:'image/png',data:'data:image/png,IN'}]});
+      (async function(){
+        async function read(n){
+          asked=[];
+          return wlRead('https://e.org/r/'+n).catch(function(e){return e;});}
+        var f=await read('g.html'),all=asked.slice(),
+          no=(await read('alone.html')).message,
+          gone=(await read('group.junoview.html')).message,
+          w=await read('whole.html'),n=asked.length,p=await read('pics.html');
+        console.log(JSON.stringify({name:f.name,what:f.what,lost:f.lost,
+          txt:JSON.parse(f.txt).presentations,asked:all,no:no,gone:gone,
+          whole:[w.what,n],pics:[p.what,p.lost,asked.length,
+            p.deck.files.map(function(x){return x.data;})]}));
+      })();""")
+    assert got["name"] == "Reef" and got["what"] == "A project, 3 files"
+    # (a file kept elsewhere on its owner's computer was never there)
+    assert got["lost"] == 3
+    talk, rec = got["txt"]
+    # the presentation by the name its project has for it, with its picture
+    assert talk["name"] == "Reef - Talk"
+    assert talk["slides"][0]["annots"][0]["src"] == "data:image/png,PIC"
+    assert rec["look"] == "spot"
+    assert rec["members"] == [{"deck": "Reef - Talk", "own": 1,
+                               "loc": "Talks"}]
+    assert [(f["id"], f.get("data"), f.get("text"))
+            for f in rec["files"]] == [("p1", "data:image/png,PIC", None),
+                                       ("t1", None, "@article{a}")]
+    asked = [a[0] for a in got["asked"]]
+    assert asked[0] == "g.html" and sorted(asked[1:]) == [
+        "Lost.junoview.html", "Talks/Talk%201.junoview.html",
+        "img/a%20b.png", "img/gone.png", "refs.bib"]
+    # nobody's sign-in goes with those either
+    assert {tuple(a[1:]) for a in got["asked"]} == {("omit", "no-referrer")}
+    # none of them there: no empty project is shown
+    assert got["no"] == "None of that project\u2019s files could be read"
+    assert got["gone"] == "There is no public project folder at that address"
+    # one file with all of it is read once
+    assert got["whole"] == ["A project, 0 files", 1]
+    # a project of pictures, one of them in the file itself
+    assert got["pics"] == ["A project, 2 files", 0, 2,
+                           ["data:image/png,PIC", "data:image/png,IN"]]
+
+
+def test_a_projects_own_page_on_a_website_is_looked_at_too():
+    """Its Open in Junoview hands the project over. It is shown as from the
+    address of that page, and only when the page is on that site."""
+    got = run_json(PAGE + """
+      var wlTurn=0,seen=[];
+      function wlVisit(addr,f){seen.push([addr,f.name]);
+        return Promise.resolve();}
+      var proj=wlFound(JSON.stringify({presentations:[{name:'Reef',
+          kind:'binder',slides:[],members:[]}]})),
+        talk=wlFound(JSON.stringify({name:'Talk',slides:[]})),
+        at='https://e.org/r/reef.junoview.html#top';
+      var said=[[at,'https://e.org',proj],
+        [at,'https://elsewhere.org',proj],
+        /* a file on this computer, and one that is not a project, are the
+           person's own to open */
+        ['file:///C:/reef.junoview.html','null',proj],
+        ['http://e.org/reef.html','http://e.org',proj],
+        [at,'https://e.org',talk],[undefined,'https://e.org',proj]
+      ].map(function(x){return !!wlHanded(x[0],x[1],x[2]);});
+      setTimeout(function(){
+        console.log(JSON.stringify({said:said,seen:seen}));},0);""")
+    assert got == {"said": [True, False, False, False, False, False],
+                   "seen": [["https://e.org/r/reef.junoview.html", "Reef"]]}
 
 
 def test_the_address_bar_and_the_open_box_follow_a_link():
@@ -343,3 +499,69 @@ def test_making_a_link(tab, site, web):  # noqa: F811
     # the address is remembered for the next time
     pg.evaluate("document.getElementById('mi-weblink').click()")
     assert pg.input_value("#ask-in") == at + "/ok/same.html"
+
+
+@in_a_browser
+def test_making_a_link_to_a_project(tab, site, web):  # noqa: F811
+    """On File control it is the project that is shared: asked in its own
+    words, compared with the whole of it, and shown read only to whoever
+    follows the link."""
+    pg, (files, at) = tab, web
+    pg.goto(site, wait_until="load")
+    pg.wait_for_function("typeof window.SemDeckImport==='function'")
+    proj = {"name": "Ice", "kind": "binder", "slides": [],
+            "members": [{"deck": "Ice - Talk", "own": 1},
+                        {"deck": "Ice - Plan", "own": 1}]}
+    pg.evaluate("t=>{window.SemDeckImport(t,false);}", json.dumps(
+        {"junoview": 1, "presentations": [
+            _deck("Ice - Talk", 3), _deck("Ice - Plan", 2), proj]}))
+    pg.wait_for_function("SemApp.projOn()==='Ice'")
+    pg.wait_for_timeout(900)
+    # two ways to it there: the File menu's row, and Present's button
+    assert not pg.evaluate("document.getElementById('mi-weblink').hidden")
+    pg.click("#rbn-tab-present")
+    pg.click("#pr-weblink")
+    _wait_ask(pg)
+    assert ("People see the project as you present it, and cannot change it"
+            in _asks(pg)), _asks(pg)
+    with pg.expect_download() as got:
+        pg.click("#ask-alt")
+    assert got.value.suggested_filename == "Ice.junoview.html"
+    with open(got.value.path(), encoding="utf-8") as fh:
+        files["/ok/ice.html"] = fh.read()
+    files["/ok/talk.html"] = _page(_deck("Ice - Talk", 3))
+
+    def note(addr):
+        pg.fill("#ask-in", addr)
+        pg.wait_for_function(
+            "a=>!/^(|Reading.*)$/.test(document.getElementById('ask-note')"
+            ".textContent)", arg=None, timeout=8000)
+        return pg.evaluate("document.getElementById('ask-note').textContent")
+
+    assert note(at + "/ok/talk.html") == (
+        "That address has “Ice - Talk”, not this project")
+    assert note(at + "/ok/ice.html") == "The copy online is up to date"
+    pg.click("#ask-ok")
+    pg.wait_for_timeout(300)
+    link = pg.evaluate("navigator.clipboard.readText()")
+    assert link == f"https://junoview.com/#/open/{at}/ok/ice.html"
+    # changed here since: said the next time
+    pg.click("#pr-look-list")
+    pg.wait_for_timeout(300)
+    pg.click("#pr-weblink")
+    pg.wait_for_function("/^The copy online/.test("
+                         "document.getElementById('ask-note').textContent)")
+    assert pg.evaluate("document.getElementById('ask-note').textContent") \
+        == "The copy online is not the same as this project"
+    pg.keyboard.press("Escape")
+
+    # followed, it is there to look at
+    pg.evaluate("h=>{location.hash=h;}", link.split("junoview.com/")[1])
+    pg.wait_for_function("document.getElementById('psb-copy').offsetParent",
+                         timeout=20000)
+    pg.wait_for_timeout(400)
+    assert _asks(pg) == ""
+    assert not pg.evaluate("!!document.getElementById('edit-tools')"
+                           ".offsetParent")
+    assert pg.evaluate("document.querySelectorAll("
+                       "'#deck-folder .pjf-item').length") == 2

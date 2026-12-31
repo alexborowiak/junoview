@@ -2312,6 +2312,47 @@
       return String(t).replace(/\s+/g,' ').trim().slice(0,90);
     });
   }
+  /* What the page calls the file and lists of it: {w: the word for it,
+     n: how much is in it, in words ('' for a board), names: a line each,
+     apart: a project's files are beside this one, in its folder}. `d`: a
+     deck, or a list of them, a project's record last; `slides`: how many
+     they have. */
+  function savedFileSays(d,slides){
+    var list=Array.isArray(d),b=list?d[d.length-1]:d,k=presKind(b);
+    function of(n,one){return n+' '+one+(n===1?'':'s');}
+    if(b&&b.kind==='binder'){
+      var ms=b.members||[],names=ms.map(function(m){
+        return binderShort(b.name,m);})
+        .concat((b.files||[]).map(function(f){return projBase(f.path);}));
+      return {w:'project',n:of(names.length,'file'),names:names,
+        apart:ms.some(function(m){return m.file||m.link||m.dir;})};
+    }
+    if(list) return {w:'presentation',n:of(slides,'slide'),names:[]};
+    if(k==='starboard') return {w:'starboard',n:'',names:[]};
+    if(k==='notes'){
+      var ns=jnPick(d.cards,{view:'notes'});
+      return {w:'notes page',n:of(ns.length,'note'),names:ns.map(jnName)};
+    }
+    var poster=false;
+    try{poster=!k&&lkWith(d,function(){return !!pageOf().poster;});}
+    catch(e){}
+    if(poster&&slides===1) return {w:'poster',n:'',names:[]};
+    return {w:k||(poster?'poster':'presentation'),
+      n:of(slides,k?'page':'slide'),
+      names:k?savedHeadings(d):savedSlideNames(d)};
+  }
+  /* a logbook's headings, which its pages have no names of their own for */
+  function savedHeadings(d){
+    var out=[];
+    lkWith(d,function(){
+      lbSecList().forEach(function(r){
+        var f=lbFlowOf(r.id);
+        parasFrom(f,f.text,f.html||'').forEach(function(p){
+          var t=/^(title|h1|h2)$/.test(p.st||'')&&valSubst(paraPlain(p.h))
+            .replace(/\u200b/g,'').replace(/\s+/g,' ').trim();
+          if(t) out.push(t.slice(0,90));});});});
+    return out;
+  }
   /* `d`, `fname`: another deck than the one on screen, and the name of
      the file it goes into */
   /* The data's text, when File size has already made it and is weighing
@@ -2336,7 +2377,7 @@
     var main=Array.isArray(d)?d[d.length-1]:d;
     var nm=main.name||APP.order[0]||'presentation';
     var name=esc(nm);
-    var names=Array.isArray(d)?[]:savedSlideNames(d);
+    var says=savedFileSays(d,slides),names=says.names;
     var cfg=JSON.stringify({name:nm,
       file:fname||(d===pres?fileName:'')||deckFileName(main.name),
       app:handoffAppUrl(),web:JV_WEB,from:APP.mode||'page'})
@@ -2345,13 +2386,13 @@
       .replace(/<\/(script)/gi,'<\\/$1');
     return '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
       +'<meta name="viewport" content="width=device-width,initial-scale=1">'
-      +'<title>'+name+' — Junoview presentation</title>'
+      +'<title>'+name+' — Junoview '+says.w+'</title>'
       +(icon?'<link rel="icon" href="'+icon+'">':'')
       +'<style>'+SAVED_FILE_CSS+'</style></head><body><main>'
       +(icon?'<img src="'+icon+'" alt="Junoview">':'')
       +'<h1>'+name+'</h1>'
-      +'<p>A saved <b>Junoview</b> presentation &mdash; '+slides+' slide'
-      +(slides===1?'':'s')+'.</p>'
+      +'<p>A saved <b>Junoview</b> '+says.w+(says.n?' &mdash; '+says.n:'')
+      +'.</p>'
       +(js?'<p class="jv-actions"><button type="button" id="jv-open" '
         +'class="jv-primary">Open in Junoview</button></p>'
         /* what shows where the script never runs: a preview of the file
@@ -2366,8 +2407,12 @@
       +(names.length?'<ol class="jv-slides">'+names.map(function(t,i){
           return '<li>'+(t?esc(t):'<i>slide '+(i+1)+'</i>')+'</li>';
         }).join('')+'</ol>':'')
-      +'<p class="jv-small">This file <i>is</i> the presentation. Press '
-      +'<b>Open in Junoview</b>, or drop the file onto a Junoview window.</p>'
+      +'<p class="jv-small">'+(says.apart
+        ?'The files are beside this one, in the project&rsquo;s folder. '
+          +'Press <b>Open in Junoview</b>. If the folder is on your '
+          +'computer, then press <b>Open the folder</b>.'
+        :'This file <i>is</i> the '+says.w+'. Press <b>Open in Junoview</b>, '
+          +'or drop the file onto a Junoview window.')+'</p>'
       +'</main><script type="application/json" id="junoview-open">'+cfg
       +'</'+'script>'+deckBlock(json)
       +(js?'<script>'+js+'</'+'script>':'')
@@ -2979,6 +3024,10 @@
     if(typeof gdScratchHeld==='function'&&gdScratchHeld()){
       cancelAutosave();renderAutoTick();return;
     }
+    /* nor is a visited one, anywhere (57z3) */
+    if(typeof visitHeld==='function'&&visitHeld()){
+      cancelAutosave();renderAutoTick();return;
+    }
     /* nor is a file with a guide's practice slide in it: the guide's end
        asks for the save */
     if(typeof gdPracticeOn==='function'&&gdPracticeOn()){
@@ -3289,8 +3338,10 @@
     if(typeof lbZoomKeep==='function') lbZoomKeep();
     var owes=source==='draft'&&!!editedDecks[pres.name];
     if(owes) cancelAutosave();
-    /* deleted, its draft with it (deletePresByName): nothing to owe */
+    /* deleted, its draft with it (deletePresByName): nothing to owe. Nor
+       has a visited file a home to be owed to (57z3) */
     if(draftGet(pres.name)==null) return;
+    if(typeof visitIs==='function'&&visitIs(pres.name)) return;
     cpsLeaving();
     if(owes&&saveTarget==='file') fileOwe(pres.name);
   }
@@ -3573,6 +3624,7 @@
   function deckUnsavedWhere(){
     if(!pres||!pres.slides||!editsThisVisit) return '';
     if(typeof gdScratchHeld==='function'&&gdScratchHeld()) return '';
+    if(typeof visitHeld==='function'&&visitHeld()) return '';
     /* a deck with no file yet goes into the folder, by name */
     if(saveTarget==='file') return source==='draft'
       ?(fileName||(deckDirName?('your '+deckDirName+' folder'):'a file')):'';
@@ -3583,6 +3635,7 @@
   function saveNow(){
     /* another window is editing it, so that window saves it */
     if(typeof winRefuse==='function'&&winRefuse()) return Promise.resolve(false);
+    if(typeof visitHeld==='function'&&visitHeld()) return Promise.resolve(false);
     if(saveTarget==='file') return saveToFile(false);
     if(saveTarget==='project'&&APP.mode==='app') return saveToProject(false);
     return Promise.resolve(false);
@@ -9115,10 +9168,12 @@
      from. Another copy of the deck here can be merged into it (60g). A
      project's file is asked about in the same way, once for all of it
      (57d binderInFile). Resolves to how many decks were opened. */
-  function importDeckTextAsk(txt,file){
+  /* `first`: done before what the file holds is opened, and not when the
+     answer is Cancel */
+  function importDeckTextAsk(txt,file,first){
     /* (a deck of the same name is only seen once the store has answered) */
     if(!filesHere) return filesReady().then(function(){
-      return importDeckTextAsk(txt,file);});
+      return importDeckTextAsk(txt,file,first);});
     flushTextEdits();
     var obj=parseDeckText(txt),np=null,nm='',both=false;
     var list=(obj&&Array.isArray(obj.presentations))?obj.presentations
@@ -9137,8 +9192,12 @@
       if(clash&&!sameDeck(here,np)){
         nm=name;both=!!file&&mfCan(here,np);}
     }
-    if(!nm) return Promise.resolve(importDeckText(txt,false));
-    function swap(){return importDeckText(txt,false,'replace');}
+    function take(choice){
+      if(first) first();
+      return importDeckText(txt,false,choice);
+    }
+    if(!nm) return Promise.resolve(take());
+    function swap(){return take('replace');}
     return new Promise(function(res){
       askYes(Object.assign({title:'\u201c'+nm+'\u201d is already here',
         alt:'Keep both',cancel:'Cancel'},both?{
@@ -9153,7 +9212,7 @@
           res(mfOpen(nm,np,folderVersionsOf(obj,pr),file));return;}
         if(y===true||y==='alt2')
           res(evrSwap(pj?pj.differ:[nm],file,swap));
-        else if(y==='alt') res(importDeckText(txt,false,'keep'));
+        else if(y==='alt') res(take('keep'));
         else res(0);
       });
     });
@@ -9343,7 +9402,8 @@
      bound to the file's name, and to the file itself when it sits in the
      folder Junoview already saves into. A page cannot be handed a file it
      did not pick, so otherwise the first Save asks where, and the toast
-     says to pick the same file. */
+     says to pick the same file. A project whose page is on a website asks
+     nothing, as none of it is kept (60h wlHanded). */
   var handoffTaken=false;
   function handoffBoot(){
     if(!/^#junoview-handoff/.test(String(location.hash||''))) return;
@@ -9361,7 +9421,7 @@
       handoffTaken=true;
       handoffOpen(d,function(word){
         try{src.postMessage({junoview:word},'*');}catch(err){}
-      });
+      },e.origin);
     });
     handoffReady(src,0);
   }
@@ -9377,11 +9437,19 @@
        and the file's page would not know why (saved-file.js). */
     try{src.postMessage({junoview:'ready',reads:2},'*');}catch(e){}
   }
-  function handoffOpen(d,reply){
+  function handoffOpen(d,reply,from){
     var f=wlFound(d.text);
     if(!f){
       reply('declined');
       toast('That file holds no presentation Junoview can read',8000);
+      return;
+    }
+    /* a project on a website: to look at, and none of it is kept */
+    var seen=wlHanded(d.path,from,f);
+    if(seen){
+      seen.then(function(){reply('opened');},function(e){
+        reply('declined');
+        askTell({title:'That did not open',what:e.message});});
       return;
     }
     var file=String(d.file||'').replace(/[\\/]/g,'').slice(0,160);
