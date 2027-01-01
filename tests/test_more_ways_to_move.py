@@ -572,8 +572,9 @@ def test_the_style_system_after_the_first_pass(out):
     assert "    'Colour':'88px','Fill':'74px'};" in out
     # [77] one row per style; the note under it
     assert "  function dgOddNote(id,d,ov,r){" in out
-    assert ".dg-cnt.dg-rownote{margin:-3px 7px 4px;" in out
-    assert ".dg-cnt.dg-rownote .dg-cnt-fix{flex:none;width:auto;" in out
+    assert ("gap:4px 6px;margin:-3px 7px 4px;\n"
+            "  padding:2px 3px 3px;font:11px var(--sans);}") in out
+    assert ".dg-cnt .dg-cnt-fix{flex:none;width:auto;" in out
 
 
 def test_the_animation_model_after_the_third_pass(out):

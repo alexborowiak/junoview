@@ -19,14 +19,18 @@ def test_the_rail_opens_with_the_counts(out):
     """The per-style counts are folded into the style rows themselves, so
     the rail does not list every used style twice. The count is the row's;
     the compact "N boxes differ / Reset" sits under the row it is about
-    (dgOddNote); dgCounts keeps the loose bands, after the rows."""
-    assert "  function dgCounts(rail,ov){" in out
-    assert "    dgCounts(rail,ov);" in out
-    fn = out.split("  function dgCounts(rail,ov){")[1].split("\n  }")[0]
-    assert "    var r=standardise();" in fn
-    assert "h.textContent='no style yet';" in fn
+    (dgOddNote); dgCounts keeps the boxes with no style, by size, under the
+    No style row."""
+    assert "  function dgCounts(rail,ov,std,under){" in out
+    assert "      dgCounts(rail,ov,std,true);" in out
+    assert "    if(!loose) dgCounts(rail,ov,std,false);" in out
+    fn = out.split("  function dgCounts(rail,ov,std,under){")[1].split(
+        "\n  }")[0]
+    assert "h.textContent='No style yet';" in fn
     assert "      b.textContent='Change to '+sug;" in fn
     assert "changed by hand" not in fn
+    # one survey for the whole list
+    assert out.count("standardise(true)") == 1
     note = out.split("  function dgOddNote(id,d,ov,r){")[1].split("\n  }")[0]
     assert "    var odd=dgOdd(id,r);" in note
     assert "        if(!stdMatchesStyle(p.a,d)) out.push(p);});" in out

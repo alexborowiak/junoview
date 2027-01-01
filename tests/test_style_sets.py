@@ -9,6 +9,8 @@ automatically.
 
 from __future__ import annotations
 
+from helpers_js import lift_fn
+
 # ------------------------------------------------------------ style sets
 
 def test_a_style_set_is_the_registry_under_a_name(out):
@@ -277,31 +279,26 @@ def test_both_libraries_are_reachable_from_the_match_menu(out):
 # fraction; and a sheet scoped to a section shows only its cells.
 
 
-def test_the_put_gesture_follows_the_selection(out):
-    """The put button applies to the selection. There is no separate scope
-    selector: the button reads the selection, in the order you would say it
-    aloud."""
+def test_what_is_shown_is_what_is_changed(out):
+    """A move, a size and a match reach the boxes that are shown: those of
+    the slides picked, or listed, in the column. There is no second scope to
+    set."""
     assert "var dgPutScope" not in out
     assert "  var dgSheetScope={kind:'all'};" in out
     assert "function dgInScope(sc,si){" in out
     assert "function dgScopeSelect(sc,onchange){" in out
     # only sections actually in use are offered -- the sheet still scopes
     assert "if(sl&&sl.sec) used[sl.sec]=1;});" in out
-    # ticked rows, else picked slides, else all of them
-    assert "    var pickMode=function(){" in out
-    assert "var ticked=wear.filter(function(w){" in out
-    assert "return dgMarked[w.s+':'+w.i];});" in out
-    assert "      if(ticked.length) return {ws:ticked,how:'ticked'};" in out
-    assert "      if(dgPickedAny()) return {ws:wear.filter(function(w){" in out
-    assert "      return {ws:wear,how:'all'};" in out
+    on = lift_fn(out, "dgSlideOn")
+    assert "dgPickedAny()" in on and "dgInScope(dgSheetScope,si)" in on
 
 
 def test_hovering_a_sheet_cell_names_the_slide(out):
-    """The tooltip said only "Slide N" when slideTitle() existed and the
-    Apply dialog already used it -- the whole point of hovering is
-    finding out which slide you are looking at."""
-    assert "var nm=slideTitle(sl);" in out
-    assert "cell.title='Go to slide '+slideNo(i)+(nm?': '+nm:'');" in out
+    """The whole point of hovering is finding out which slide you are
+    looking at: its number and its title, and what a click does."""
+    assert "    var nm=slideTitle(sl);" in out
+    assert "    cell.title='Slide '+slideNo(i)+(nm?': '+nm:'')" in out
+    assert "'. Click to see only its boxes'" in out
 
 
 def test_objects_can_be_moved_from_the_outline_sheet(out):
@@ -312,38 +309,38 @@ def test_objects_can_be_moved_from_the_outline_sheet(out):
     travels exactly as it would on the canvas; a plain click still
     navigates, because nothing is claimed until the pointer has moved.
     """
-    assert "px.className='dg-drag'+(a.k==='arrow'?' is-arrow':'');" in out
-    assert "if(!a||a.hide) return;" in out
+    assert "px.className='dg-drag'+(a.k==='arrow'?' is-arrow':'')" in out
+    assert "      if(a&&!a.hide) dgSheetBox(cell,mini,{si:i,ai:ai,a:a},ov);" \
+        in out
     assert "if(!dragging&&Math.abs(dx)+Math.abs(dy)<3) return;" in out
     assert "shiftAnnot(a,(ev.clientX-sx)/mr.width*100," in out
-    assert ".dg-sheet.outlined .dg-drag{display:block;}" in out
+    # a locked one says so and is not dragged
+    assert "      if(held||e.button) return;" in out
     # a drop re-renders without losing where you were in the panel
     assert "function dgBodyKeep(ov){" in out
 
 
 def test_the_outline_sheet_moves_every_kind_including_arrows(out):
-    """"Every object, outlined" bailed on k==='arrow' before making a
-    proxy (JVR-03), so the one kind whose geometry is two endpoints
-    rather than a box was the one kind the section could not move. The
-    handle is now the bounding box of the line the miniature already
-    draws -- arrowEnds, the same call the renderer makes -- floored so a
-    straight line is grabbable, and the drop still goes through
-    shiftAnnot, which translates both endpoints and any dragged corners
-    exactly as a canvas drag does. No kind may be skipped again.
+    """"Every object, outlined": one whose geometry is two endpoints rather
+    than a box as well. Its handle is the bounding box of the line the
+    miniature draws (arrowEnds, the same call the renderer makes), grown so
+    a straight line is grabbable, and the drop goes through shiftAnnot,
+    which translates both endpoints and any dragged corners exactly as a
+    canvas drag does. No kind may be skipped.
     """
+    from junoview import assets
     from junoview.notebook.deck_schema import ANNOT_KINDS
 
-    start = out.index("/* Move it from here. One drag proxy per object, at the same pag"
-                      "e")
-    block = out[start:out.index("mini.appendChild(px);", start)]
-    assert "if(!a||a.hide) return;" in block
+    start = out.index("  function dgSheetBox(cell,mini,r,ov){")
+    block = out[start:out.index("    mini.appendChild(px);", start)]
     for kind in ANNOT_KINDS:
-        assert f"if(!a||a.hide||a.k==='{kind}')" not in block, (
-            f"the outline sheet excludes {kind} but says 'Every object'")
+        assert f"a.k==='{kind}') return" not in block, (
+            f"the outline sheet excludes {kind} but says 'every object'")
     # an arrow's handle is the drawn line's box, corners included
-    assert "var ae=arrowEnds(null,sl,a,0);" in block
-    assert "arrowMids(a).forEach(function(m){" in block
-    assert "if(bw<DG_HIT){bx-=(DG_HIT-bw)/2;bw=DG_HIT;}" in block
+    bounds = lift_fn(assets.deck_js(), "plcBounds")
+    assert "arrowEnds(null,s,a,0)" in bounds
+    assert "arrowMids(a).forEach(function(m){" in bounds
+    assert "    if(q.w<DG_HIT){q.x-=(DG_HIT-q.w)/2;q.w=DG_HIT;}" in block
     # ...and the move is the one translate helper, endpoints and all
     assert "shiftAnnot(a,(ev.clientX-sx)/mr.width*100," in block
     assert "var DG_HIT=6;" in out
@@ -352,8 +349,9 @@ def test_the_outline_sheet_moves_every_kind_including_arrows(out):
 
 
 def test_the_outline_sheet_can_show_certain_slides_only(out):
-    assert "if(!dgInScope(dgSheetScope,i)) return;" in out
-    assert "sheetScope.title='Choose which slides to show';" in out
+    assert ("      .filter(function(x){return dgInScope(dgSheetScope,x.si);});"
+            in out)
+    assert "    sel.title='Which slides to show';" in out
 
 
 def test_a_typed_range_is_sorted_before_it_is_clamped(out):

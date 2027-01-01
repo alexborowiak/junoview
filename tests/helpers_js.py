@@ -140,9 +140,10 @@ def parts_js() -> str:
     from junoview import assets
     src = assets.deck_js()
     return (assets.load("js/deck/57a-part-changes.js") + "\n".join(
-        [lift_var(src, "partWrote")]
+        [lift_var(src, "partWrote"), lift_var(src, "partHeldAs")]
         + [lift_fn(src, f) for f in ("mgLcs", "partSlides", "partFollow",
-                                     "partSent", "partTakeIn")]) + "\n")
+                                     "partSent", "partTakeIn",
+                                     "partAllow")]) + "\n")
 
 
 def history_js() -> str:

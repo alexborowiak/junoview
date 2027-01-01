@@ -852,7 +852,7 @@
     (idxs||[]).forEach(function(i){
       var sl=(pres.slides||[])[i]; if(!sl) return;
       (sl.annots||[]).forEach(function(a){
-        if(a&&a!==src&&!a.hide&&typeKeyOf(a)===key) n++;
+        if(a&&a!==src&&!a.hide&&!lockedAll(a)&&typeKeyOf(a)===key) n++;
       });
     });
     return n;
@@ -869,7 +869,7 @@
     (idxs||[]).forEach(function(i){
       var sl=(pres.slides||[])[i]; if(!sl) return;
       (sl.annots||[]).forEach(function(a){
-        if(!a||a.hide) return;
+        if(!a||a.hide||(lockedAll(a)&&a!==src)) return;
         var k=typeKeyOf(a);
         if(!seen[k]){seen[k]={key:k,n:0,sample:a};list.push(seen[k]);}
         if(a!==src) seen[k].n++;
@@ -1173,7 +1173,7 @@
      whatever slid into the slot. Object identity survives all of those,
      and a WeakMap empties itself on undo and when the deck changes. */
   var scopeOff=new WeakMap();
-  function scopeHas(s){return !!s&&!scopeOff.has(s);}
+  function scopeHas(s){return !!s&&!scopeOff.has(s)&&!slideReadOnly(s);}
   function scopeSet(s,on){
     if(!s) return;
     if(on) scopeOff['delete'](s); else scopeOff.set(s,1);
@@ -1193,7 +1193,7 @@
     return n===1?'slide':'slides';
   }
   function scopeWords(){
-    var all=(pres.slides||[]).length,idxs=scopeIdxs(),n=idxs.length;
+    var all=slidesOwn().length,idxs=scopeIdxs(),n=idxs.length;
     if(!n) return 'No '+scopeNoun(0)+' chosen';
     if(n===all) return 'All '+all+' '+scopeNoun(all);
     if(n===1&&idxs[0]===cur) return 'This '+scopeNoun(1)+' only';
@@ -1214,10 +1214,11 @@
     (idxs||[]).forEach(function(i){
       var sl=(pres.slides||[])[i]; if(!sl) return;
       (sl.annots||[]).forEach(function(a){
-        if(!a||a===src||typeKeyOf(a)!==key) return;
+        if(!a||a===src||lockedAll(a)||typeKeyOf(a)!==key) return;
         var as=shpAs(src,a),w2=shpWant(a,want,src);   /* a shape with words in it */
+        var still=pinned(a);   /* its place is what the lock holds */
         MATCH_PROPS.forEach(function(p){
-          if(w2[p]) matchProp(as,a,p);
+          if(w2[p]&&!(still&&MATCH_GEOM[p])) matchProp(as,a,p);
         });
         n++;
       });
@@ -1270,10 +1271,21 @@
   /* A linked presentation's slide is read only in the talk unless its
      edits are enabled here. Writing into it would mark the part "changed
      here", stop its updates, and the next Update would discard the
-     work. */
-  function slideReadOnly(sl){
+     work. (`d`: the presentation it is in, where that is not the open
+     one.) */
+  function slideReadOnly(sl,d){
+    if(d&&d!==pres){
+      var l=sl&&sl.lk&&sl.sec===sl.lk&&((d.sections||{})[sl.lk]||{}).link;
+      return !!(l&&l.deck&&!l.edit);
+    }
     var pid=(typeof partOfSlide==='function')?partOfSlide(sl):'';
     return !!(pid&&!(typeof partEditable==='function'&&partEditable(pid)));
+  }
+  /* the slides a command for the whole presentation writes on: every one
+     but those */
+  function slidesOwn(){
+    return (pres.slides||[]).filter(function(s){
+      return s&&!slideReadOnly(s);});
   }
   var MATCH_GEOM={anch:1,x:1,y:1,w:1,h:1,rot:1,x1:1,y1:1,x2:1,y2:1};
   function matchSlide(fromIdx,toIdx){
@@ -3045,6 +3057,7 @@
            the same approval window instead of changing before the
            snapshots are shown. */
         if(a.k==='chart'){
+          if(slideReadOnly(sl)) return;
           if(typeof chartSourceVersion==='function'&&chartSourceVersion(a))
             out.push({si:si,ai:ai,a:a,st:'stale',ref:a.ref});
           return;

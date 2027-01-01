@@ -3182,6 +3182,8 @@
   function markDirty(quiet){
     /* a file another window is editing is read only here */
     if(typeof winRefuse==='function'&&winRefuse(quiet)) return;
+    /* ...and so is what is on a linked presentation's slide */
+    if(!quiet&&typeof partRefuse==='function') partRefuse();
     /* a guide's practice file changed after its guide is a file now */
     if(typeof gdScratchEdit==='function') gdScratchEdit(quiet);
     filmGen++;

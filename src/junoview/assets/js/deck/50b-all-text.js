@@ -2,31 +2,33 @@
    Part of the deck editor's single IIFE (see 00-page.js); it does not
    parse on its own. */
   /* ---- All text ----
-     A screen over the editor, as the Style system is, opened from the Text tab: a
-     row for each text box of the presentation, its words in a box wide
-     enough to read, drawn as the slide draws them and edited in place, and
-     beside them the type it wears, its size, colour and font, and where it
-     sits. The type filter lists only the types the presentation uses. The
-     size, colour, font and place cells are the Style system's own controls
+     A screen over the editor, as the Style system is, opened from the Text
+     tab: a row for each text box of the presentation, its words in a box
+     wide enough to read, drawn as the slide draws them and edited in place,
+     and beside them its style, size, colour and font, and where it sits.
+     The filter lists only the styles the presentation uses. The size,
+     colour, font and place cells are the Style system's own controls
      (dgNum, dgColCell, dgFaceCell) on the boxes themselves, so an edit here
-     is an edit on the slide, and Ctrl+Z takes it back. */
-  var atxType='';   /* the type shown: '' every type, '-' boxes of none */
+     is an edit on the slide, and Ctrl+Z takes it back. Placement is the
+     same boxes drawn on the page (50a). */
+  var atxType='';   /* the style shown: '' every one, '-' boxes of none */
   function atxKey(a){
     return (a.style&&styleDef(a.style))?a.style:'-';
   }
   function atxTypeName(k){
-    return k==='-'?'Text box':((styleDef(k)||{}).label||k);
+    return k==='-'?'No style':((styleDef(k)||{}).label||k);
   }
+  /* (numbered as the Style system's rows are, for dgRowKey) */
   function atxRows(){
     var out=[];
     (pres.slides||[]).forEach(function(s,si){
-      (s.annots||[]).forEach(function(a){
-        if(a&&a.k==='text') out.push({a:a,si:si});
+      (s.annots||[]).forEach(function(a,ai){
+        if(a&&a.k==='text') out.push({a:a,si:si,ai:ai});
       });
     });
     return out;
   }
-  /* the types in use, in the Style system's order, then boxes of none */
+  /* the styles in use, in the Style system's order, then boxes of none */
   function atxTypes(rows){
     var has={};
     rows.forEach(function(r){has[atxKey(r.a)]=1;});
@@ -41,7 +43,7 @@
        the page gets no blur */
     var ae=document.activeElement;
     if(ae&&ov.contains(ae)&&ae.__jvFlush) ae.__jvFlush();
-    ov.remove();
+    ov.remove();dgAgain=null;
     document.removeEventListener('keydown',atxKeyDown,true);
   }
   function atxKeyDown(e){
@@ -50,13 +52,7 @@
     atxClose();
   }
   /* the box on its slide, selected */
-  function atxGo(r){
-    atxClose();
-    go(r.si);
-    var l=stage.querySelector('.annot-layer'),
-      i=(pres.slides[r.si].annots||[]).indexOf(r.a);
-    if(l&&i>=0) selectAnnot(l,i);
-  }
+  function atxGo(r){atxClose();plcGo(r);}
   /* The words, edited where they are shown. The paragraphs are drawn by
      the slide's own drawer and read back by its own reader (paraCommit),
      so lists, levels and runs survive the edit. `__jvA` and `__jvFlush`
@@ -64,15 +60,18 @@
      change these words, never the box selected on the slide. A Markdown
      box and an equation are their source, typed as it is. */
   function atxWords(r){
+    var shut=dgShut(r);
     var a=r.a,st=a.style?styleDef(a.style):null;
     var col=a.color||(st&&st.color),fam=a.font||(st&&st.font);
-    var el;
+    var el,same;
     if(a.md||a.maths){
       el=document.createElement('textarea');
       el.className='atx-w atx-src';el.value=a.ph?'':String(a.text||'');
       el.rows=Math.min(12,Math.max(2,el.value.split('\n').length));
+      el.defaultValue=el.value;
+      same=function(){return el.value===el.defaultValue;};
       el.addEventListener('change',function(){
-        a.text=el.value;delete a.ph;markDirty();refresh();renderFilm();});
+        a.text=el.value;delete a.ph;dgEdited([r]);});
     } else {
       el=document.createElement('div');
       el.className='atx-w';el.contentEditable='true';el.spellcheck=true;
@@ -80,19 +79,21 @@
          empty, and stands for the box to be filled from here */
       if(!a.ph) parasDraw(el,parasOf(a,0));
       var was=el.innerHTML;
+      same=function(){return el.innerHTML===was;};
       el.__jvA=a;
       el.__jvFlush=function(){
         if(el.innerHTML===was||(a.ph&&!el.textContent.trim())) return;
         delete a.ph;
         paraCommit(a,0,el);
         was=el.innerHTML;
-        markDirty();refresh();renderFilm();
+        dgEdited([r]);
       };
       el.addEventListener('focusout',function(){el.__jvFlush();});
     }
-    if(lockedAll(a)){
+    el.dataset.ck='words:'+dgRowKey(r);
+    if(shut){
       if(a.md||a.maths) el.readOnly=true; else el.contentEditable='false';
-      el.title='This object is locked. Right-click to unlock';
+      el.title=atxWhyShut(r);
     }
     el.setAttribute('aria-label','The words of this box, slide '+slideNo(r.si));
     el.style.color=tokVal(col||'@ink');
@@ -101,21 +102,48 @@
     if(a.i||(st&&st.i)) el.style.fontStyle='italic';
     if(a.align) el.style.textAlign=a.align;
     el.addEventListener('keydown',function(e){
-      if(e.key!=='Escape') keysHeld(e,true);});
+      if(e.key!=='Escape') dgKeys(e,same());});
     return el;
   }
+  function atxWhyShut(r){
+    return slideReadOnly(pres.slides[r.si])
+      ?'Slide '+slideNo(r.si)+' is read only here':'Locked on its slide';
+  }
+  /* the style it wears, and the others it could */
+  function atxStyleCell(r){
+    var sel=document.createElement('select'),now=atxKey(r.a);
+    sel.className='dgt-face dgt-facesel';
+    (now==='-'?['-']:[]).concat(styleOrder()).forEach(function(k){
+      var o=document.createElement('option');
+      o.value=k;o.textContent=atxTypeName(k);sel.appendChild(o);
+    });
+    sel.value=now;
+    sel.title='Style';
+    sel.dataset.ck='style:'+dgRowKey(r);
+    sel.disabled=dgShut(r);
+    sel.addEventListener('keydown',function(e){dgKeys(e,true);});
+    sel.addEventListener('change',function(){
+      applyStyleTo(r.a,sel.value);dgEdited([r]);});
+    return sel;
+  }
   function atxTable(ov){
+    var was=dgHeld(ov);
+    atxDraw(ov);
+    dgHeldBack(ov,was);
+  }
+  function atxDraw(ov){
     var host=ov.querySelector('#atx-body');
     if(!host) return;
     var top=host.scrollTop;
     host.innerHTML='';
     var all=atxRows(),types=atxTypes(all);
+    dgMeasurePins(all);
     if(atxType&&types.indexOf(atxType)<0) atxType='';
     var rows=atxType?all.filter(function(r){return atxKey(r.a)===atxType;}):all;
     var sel=ov.querySelector('#atx-type');
     if(sel){
       sel.innerHTML='';
-      [['','Every type']].concat(types.map(function(k){
+      [['','Every style']].concat(types.map(function(k){
         return [k,atxTypeName(k)];})).forEach(function(p){
         var o=document.createElement('option');
         o.value=p[0];o.textContent=p[1];sel.appendChild(o);
@@ -131,8 +159,8 @@
     }
     var t=document.createElement('table');t.className='atx-t';t.id='atx-t';
     var hr=document.createElement('tr');
-    ['Slide','Words','Type','Size','Colour','Font','X','Y','Width']
-      .forEach(function(h){
+    ['Slide','Words','Style','Size (pt)','Colour','Font','X (mm)','Y (mm)',
+      'Width (mm)'].forEach(function(h){
         var th=document.createElement('th');th.textContent=h;hr.appendChild(th);});
     var th0=document.createElement('thead');th0.appendChild(hr);t.appendChild(th0);
     var tb=document.createElement('tbody');
@@ -146,21 +174,22 @@
         return c;
       }
       var gb=document.createElement('button');
-      gb.type='button';gb.className='dbtn atx-go';
-      gb.innerHTML=bic('next')+' '+slideNo(r.si);
-      gb.title='Go to this box on slide '+slideNo(r.si);
+      gb.type='button';gb.className='plc-chip';
+      gb.textContent=slideNo(r.si);
+      if(dgShut(r)) gb.insertAdjacentHTML('beforeend',bic('lock'));
+      gb.dataset.ck='go:'+dgRowKey(r);
+      gb.title='Go to this box on slide '+slideNo(r.si)
+        +(dgShut(r)?'. '+atxWhyShut(r):'');
       gb.addEventListener('click',function(e){e.stopPropagation();atxGo(r);});
       td(gb,'atx-si');
       td(atxWords(r),'atx-wc');
-      td(pfEl('span','atx-ty',atxTypeName(atxKey(r.a))),'atx-tyc');
-      td(dgNum(r,'size','1',true),'atx-num');
+      td(atxStyleCell(r),'atx-tyc');
+      td(dgNum(r,'size'),'atx-num');
       td(dgColCell(r,'color',false),'atx-colc');
       td(dgFaceCell(r),'atx-face');
       td(dgNum(r,'x'),'atx-num');
       td(dgNum(r,'y'),'atx-num');
       td(dgNum(r,'w'),'atx-num');
-      if(lockedAll(r.a)) $$('input,select,button',tr).forEach(function(c){
-        if(c!==gb) c.disabled=true;});
       tb.appendChild(tr);
     });
     t.appendChild(tb);
@@ -177,8 +206,10 @@
       +'<span class="dh-t">All text in “'+esc(pres.name||'this presentation')
       +'”</span><span class="atx-n" id="atx-n"></span>'
       +'<span class="deck-spring"></span>'
-      +'<label class="atx-tl" for="atx-type">Type</label>'
+      +'<label class="atx-tl" for="atx-type">Style</label>'
       +'<select class="rbn-sel atx-type" id="atx-type"></select>'
+      +'<button class="dbtn" id="atx-place" title="See where these boxes sit '
+      +'on the page">'+bic('layouts')+' Placement</button>'
       +'<button class="dbtn" id="atx-close">'+bic('exit')+' Close</button>'
       +'</div><div class="atx-body" id="atx-body"></div>';
     /* the words are drawn on the page's colour, so white words on a dark
@@ -190,12 +221,12 @@
     ov.querySelector('#atx-close').addEventListener('click',atxClose);
     var sel=ov.querySelector('#atx-type');
     sel.addEventListener('change',function(){atxType=sel.value;atxTable(ov);});
-    /* a colour's Default changes what its cell shows: the rows are drawn
-       again from what the boxes now say */
-    ov.addEventListener('click',function(e){
-      if(e.target.closest&&e.target.closest('.dgt-colb'))
-        setTimeout(function(){if(ov.isConnected) atxTable(ov);},0);
+    ov.querySelector('#atx-place').addEventListener('click',function(){
+      atxClose();
+      openDesignAt(!atxType?'obj:text':atxType==='-'?'obj:loose':atxType,
+        'place');
     });
+    dgAgain=paneRebuild(ov,function(){if(ov.isConnected) atxTable(ov);});
     document.addEventListener('keydown',atxKeyDown,true);
     atxTable(ov);
   }

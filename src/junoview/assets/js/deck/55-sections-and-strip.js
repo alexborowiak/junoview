@@ -2163,9 +2163,10 @@
     return null;
   }
   /* ---- Lock all / Unlock all / prefetch locked versions ---- */
-  function allCellAnnots(){
+  /* (`list`: the slides to look on, every one where it is not given) */
+  function allCellAnnots(list){
     var out=[];
-    (pres.slides||[]).forEach(function(s){
+    (list||pres.slides||[]).forEach(function(s){
       (s.annots||[]).forEach(function(a){
         if(a.k==='cell'&&a.ref) out.push(a);});});
     return out;
@@ -2174,7 +2175,8 @@
     /* the web build locks figures from GitHub notebooks */
     if(APP.mode!=='app'&&APP.mode!=='web'){
       toast('Locking needs the Junoview app');return;}
-    var ann=allCellAnnots().filter(function(a){return !a.lockver;});
+    var ann=allCellAnnots(slidesOwn()).filter(function(a){
+      return !a.lockver;});
     if(!ann.length){toast('Every figure is already locked');return;}
     var byStem={};
     ann.forEach(function(a){
@@ -2215,7 +2217,7 @@
     });
   }
   function unlockAllFrames(){
-    var ann=allCellAnnots().filter(function(a){return a.lockver;});
+    var ann=allCellAnnots(slidesOwn()).filter(function(a){return a.lockver;});
     if(!ann.length){toast('No locked figures');return;}
     askYes({title:'Unlock '+ann.length+' figure'+(ann.length===1?'':'s')+'?',
       what:'The figures will update from their notebooks again. The locked '

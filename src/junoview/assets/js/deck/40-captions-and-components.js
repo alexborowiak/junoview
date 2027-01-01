@@ -828,7 +828,7 @@
       var st=mastStore();
       var s2=pres.slides[cur];
       var state=document.createElement('div');state.className='rd-state';
-      var cm=mastOf(s2);
+      var cm=mastOf(s2),shut=slideReadOnly(s2);
       /* with none made yet, the panel says what a master is */
       state.textContent=!Object.keys(st).length
         ?'A slide master is a background, logo or footer drawn behind '
@@ -838,6 +838,8 @@
       body.appendChild(state);
       Object.keys(st).forEach(function(id){
         var m=st[id];
+        /* (a linked presentation's are changed in its own file) */
+        if(m.lk&&!slidesOwn().some(function(q){return q.mast===id;})) return;
         var h=document.createElement('div');h.className='mast-name';
         h.textContent=m.name||'Master';
         body.appendChild(h);
@@ -919,41 +921,41 @@
             }
           }
         }
-        body.appendChild(act('Use on this slide','',
+        function useOn(list){
+          var n=list.length,all=n===(pres.slides||[]).length;
+          list.forEach(function(q){q.mast=id;});
+          mastRepaint();render();
+          toast((all&&n>1?'Every slide now uses'
+            :n===1?'1 slide now uses':n+' slides now use')+' \u201c'
+            +(m.name||'Master')+'\u201d');
+        }
+        if(!shut)
+          body.appendChild(act('Use on this slide','',
           function(){
             var s3=pres.slides[cur]; if(!s3) return;
             s3.mast=id;mastRepaint();render();
             toast('\u201c'+(m.name||'Master')+'\u201d on this slide');
           }));
-        if((pres.slides[cur]||{}).sec)
+        if(!shut&&(pres.slides[cur]||{}).sec)
           body.appendChild(act('Use on this section',
           'Use the slide master on every slide of this section',
           function(){
             var s3=pres.slides[cur]; if(!s3) return;
-            var n=0;
-            (pres.slides||[]).forEach(function(q){
-              if((q.sec||'')===(s3.sec||'')){q.mast=id;n++;}});
-            mastRepaint();render();
-            toast((n===1?'1 slide now uses':n+' slides now use')+' \u201c'
-              +(m.name||'Master')+'\u201d');
+            useOn(slidesOwn().filter(function(q){
+              return (q.sec||'')===(s3.sec||'');}));
           }));
         body.appendChild(act('Use on every slide','',
-          function(){
-            (pres.slides||[]).forEach(function(q){q.mast=id;});
-            mastRepaint();render();
-            toast('Every slide now uses \u201c'
-              +(m.name||'Master')+'\u201d');
-          }));
+          function(){useOn(slidesOwn());}));
         body.appendChild(act('Delete this master',
           'Take the slide master off every slide',
           function(){
             delete mastStore()[id];
-            (pres.slides||[]).forEach(function(q){
+            slidesOwn().forEach(function(q){
               if(q.mast===id) delete q.mast;});
             mastRepaint();render();
           }));
       });
-      if(cm){
+      if(cm&&!shut){
         body.appendChild(act('Take the master off this slide','',
           function(){
             var s3=pres.slides[cur];
@@ -3018,7 +3020,8 @@
     /* chosen, keyed on the slide object. None to begin with: one press of
        Copy must not re-lay the whole talk */
     var msOn=new WeakMap();
-    function has(s){return !!s&&msOn.has(s)&&s!==pres.slides[cur];}
+    function can(s){return !!s&&s!==pres.slides[cur]&&!slideReadOnly(s);}
+    function has(s){return can(s)&&msOn.has(s);}
     function idxs(){
       var out=[];
       (pres.slides||[]).forEach(function(s,i){if(has(s)) out.push(i);});
@@ -3041,15 +3044,15 @@
           var hck=document.createElement('input');hck.type='checkbox';
           var on=0,tot=0,i;
           for(i=r.at;i<r.at+r.n;i++){
-            if(i===cur) continue;
+            if(!can(pres.slides[i])) continue;
             tot++; if(has(pres.slides[i])) on++;
           }
+          if(!tot) return;
           hck.checked=on>0;
           hck.indeterminate=on>0&&on<tot;
-          hck.disabled=!tot;
           hck.addEventListener('change',function(){
             for(var j=r.at;j<r.at+r.n;j++){
-              if(j===cur) continue;
+              if(!can(pres.slides[j])) continue;
               if(hck.checked) msOn.set(pres.slides[j],1);
               else msOn['delete'](pres.slides[j]);
             }
@@ -3062,8 +3065,9 @@
         }
         var grid=document.createElement('div');grid.className='aa-grid';
         for(var k=r.at;k<r.at+r.n;k++)(function(i2){
-          /* the model cannot also be a destination */
-          var sl=pres.slides[i2]; if(!sl||i2===cur) return;
+          /* the model cannot also be a destination, and a linked
+             presentation's slide is read only */
+          var sl=pres.slides[i2]; if(!can(sl)) return;
           var lab=document.createElement('label');
           lab.className='find-ck';
           var ck=document.createElement('input');ck.type='checkbox';
@@ -3088,6 +3092,8 @@
     function open(){
       if((pres.slides||[]).length<2){
         toast('There is only one slide to match');return;}
+      if(!(pres.slides||[]).some(can)){
+        toast('The other slides are linked and read only');return;}
       msOn=new WeakMap();
       build();sync();dlg.hidden=false;
     }
@@ -4444,12 +4450,16 @@
         if(r.id){
           var h=document.createElement('div');h.className='aa-sech';
           var hck=document.createElement('input');hck.type='checkbox';
-          var on=0,i;
-          for(i=r.at;i<r.at+r.n;i++) if(scopeHas(pres.slides[i])) on++;
+          var on=0,tot=0,i;
+          for(i=r.at;i<r.at+r.n;i++){
+            if(slideReadOnly(pres.slides[i])) continue;
+            tot++;if(scopeHas(pres.slides[i])) on++;
+          }
+          if(!tot) return;
           hck.checked=on>0;
           /* a section that is half in and half out says so rather than
              lying in either direction */
-          hck.indeterminate=on>0&&on<r.n;
+          hck.indeterminate=on>0&&on<tot;
           hck.addEventListener('change',function(){
             for(var j=r.at;j<r.at+r.n;j++)
               scopeSet(pres.slides[j],hck.checked);
@@ -4462,7 +4472,7 @@
         }
         grid=document.createElement('div');grid.className='aa-grid';
         for(var k=r.at;k<r.at+r.n;k++)(function(i2){
-          var sl=pres.slides[i2]; if(!sl) return;
+          var sl=pres.slides[i2]; if(!sl||slideReadOnly(sl)) return;
           var lab=document.createElement('label');lab.className='find-ck';
           var ck=document.createElement('input');ck.type='checkbox';
           ck.checked=scopeHas(sl);
@@ -4556,7 +4566,7 @@
       var on={},all=true;
       (idxs||[]).forEach(function(i){on[i]=1;});
       (pres.slides||[]).forEach(function(sl,si){
-        if(on[si]) return;
+        if(on[si]||slideReadOnly(sl)) return;
         (sl.annots||[]).forEach(function(a){
           if(a&&a.k==='text'&&typeKeyOf(a)===srcKey) all=false;});
       });
@@ -4587,7 +4597,8 @@
       (idxs||[]).forEach(function(i){
         var sl=(pres.slides||[])[i]; if(!sl) return;
         (sl.annots||[]).forEach(function(a){
-          if(a&&a.k==='text'&&typeKeyOf(a)===srcKey) hits.push(a);});
+          if(a&&a.k==='text'&&(a===srcA||!lockedAll(a))
+             &&typeKeyOf(a)===srcKey) hits.push(a);});
       });
       if(!hits.length){
         toast('Nothing on those slides is a '+typeLabel(srcKey,false,samp));

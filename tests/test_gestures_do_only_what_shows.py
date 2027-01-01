@@ -666,29 +666,34 @@ console.log(JSON.stringify({asked:asked,now:now,kept:kept}));
 def test_one_typeface_list_is_copied_into_every_row():
     setup = """
 var built=0,cloned=0;
-function Sel(){this.children=[];this.className='';}
+function Sel(){this.children=[];this.className='';this.dataset={};
+  this.options=this.children;}
 Sel.prototype.appendChild=function(c){this.children.push(c);};
 Sel.prototype.addEventListener=function(){};
 Sel.prototype.cloneNode=function(){cloned++;var c=new Sel();
-  c.children=this.children.slice();return c;};
+  this.children.forEach(function(o){c.children.push(Object.assign({},o));});
+  return c;};
 var document={createElement:function(t){built++;
   return t==='select'?new Sel():{tag:t};}};
 var FONTS=[{id:'serif',label:'Serif'},{id:'mono',label:'Mono'}];
-var dgFaceTpl=null;
-function dgWrite(){}
-function keysHeld(){}
+var FONTMAP={serif:1,mono:1},fontMenu0=null;
+function dgRowKey(){return '';}
+function dgShut(r){return !!r.a.lock;}
+function dgEdited(){}
 """
     body = """
 var rows=[{a:{}},{a:{font:'serif'}},{a:{font:'Comic'}}];
 var sels=rows.map(dgFaceCell);
 console.log(JSON.stringify({built:built,cloned:cloned,
   opts:sels.map(function(s){return s.children.length;}),
+  none:sels.map(function(s){return s.children[0].textContent;}),
   vals:sels.map(function(s){return s.value;})}));
 """
-    r = _run(_deck(), ["dgFaceList", "dgFaceCell"], setup, body)
-    # the template (a select, "default" and two faces) is built once, the
+    r = _run(_deck(), ["fontMenu", "dgFaceCell"], setup, body)
+    # the list (a select, "Default" and two faces) is built once, the
     # typed family name once for its own row, and each row gets a copy
     assert r["built"] == 4 + 1
     assert r["cloned"] == 3
     assert r["opts"] == [3, 3, 4]
+    assert r["none"] == ["Default"] * 3
     assert r["vals"] == ["", "serif", "Comic"]

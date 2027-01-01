@@ -623,6 +623,13 @@
           if(typeof window.SemDeckApplyDlg==='function')
             window.SemDeckApplyDlg();},
         'You choose which slides','inherit');
+      /* (its variations are in the same places) */
+      var top=parentOf(a.style)||a.style;
+      if(!a.flow&&dgFamilyWearers(top).some(function(r){return r.s!==cur;}))
+        c.row('Compare places on other slides','',function(){
+          openDesignAt(top,'place',{si:cur,ai:i});},
+          'Every '+styleDef(top).label+' box on one page, and a way to line '
+          +'them up with this one','layouts');
       c.row('New style based on '+name,'',function(){cmStyleFrom(a);},
         null,'plus');
     }

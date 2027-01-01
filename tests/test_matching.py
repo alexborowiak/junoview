@@ -72,9 +72,12 @@ def test_one_slide_can_be_given_to_several(out):
 
 def test_the_model_slide_cannot_also_be_a_destination(out):
     """Matching a slide to itself is a no-op that would still report a
-    number, so it is not offered: the slide has no row."""
-    assert "var sl=pres.slides[i2]; if(!sl||i2===cur) return;" in out
-    assert "return !!s&&msOn.has(s)&&s!==pres.slides[cur];" in out
+    number, so it is not offered: the slide has no row. Nor has one of a
+    linked presentation that is read only here, which is not changed."""
+    assert ("function can(s){return !!s&&s!==pres.slides[cur]"
+            "&&!slideReadOnly(s);}") in out
+    assert "function has(s){return can(s)&&msOn.has(s);}" in out
+    assert "var sl=pres.slides[i2]; if(!can(sl)) return;" in out
     # chosen by slide object, not index -- the same reason the Apply
     # dialog's scope is: every reorder splices pres.slides -- and none
     # chosen when it opens

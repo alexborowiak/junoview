@@ -811,6 +811,7 @@
       per.forEach(function(x){
         var d=x.deck,made=0;
         x.keep.forEach(function(k){
+          partAllow(k[0]);
           k[1].forEach(function(st){
             var a=inkToDraw(st); if(!a) return;
             k[0].annots=k[0].annots||[];k[0].annots.push(a);made++;

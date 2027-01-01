@@ -45,7 +45,7 @@
   function linkedImages(only){          /* a slide, or the deck */
     var out=[];
     (pres.slides||[]).forEach(function(sl,si){
-      if(only>=0&&si!==only) return;
+      if((only>=0&&si!==only)||slideReadOnly(sl)) return;
       (sl.annots||[]).forEach(function(a,ai){
         /* an address is a source too, and the only one that is re-read on
            every render. Leaving it out would tell a slide whose only content
@@ -2721,6 +2721,7 @@
   function picSmallList(d){
     var out=[];
     (d&&d.slides||[]).forEach(function(s){
+      if(slideReadOnly(s,d)) return;   /* made smaller in its own file */
       projEachImage({slides:[s]},function(a){out.push({a:a,s:s});});
     });
     return out;

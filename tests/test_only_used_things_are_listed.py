@@ -12,7 +12,7 @@ from junoview import assets
 def _rail() -> str:
     js = assets.deck_js()
     at = js.index("  function dgRail(ov){")
-    return js[at:js.index("  var dgShowOthers=false;", at)]
+    return js[at:js.index("  /* ---- The looks this type comes in ----", at)]
 
 
 def test_no_row_says_unused():
@@ -39,7 +39,8 @@ def test_a_heading_is_not_printed_over_nothing():
 
 def test_the_screen_never_opens_on_an_unlisted_style():
     js = assets.deck_js()
-    assert "    else if(!dgListed(dgSel)) dgSel=dgFirst();" in js
+    assert ("    else dgSel=dgOfSelected()||(dgListed(dgSel)?dgSel:dgFirst());"
+            in js)
     assert "    if(/^(ws|ps):/.test(key)) return tstyleWearers(key.slice(3))>0;" \
         in js
 

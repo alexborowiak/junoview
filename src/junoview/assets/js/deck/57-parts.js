@@ -159,8 +159,10 @@
     return out;
   }
   /* a master a part's slide wears comes with it -- master ids are 'm1',
-     'm2' in every deck, so it is matched by what it looks like, and one
-     brought in is marked so it goes when nothing wears it any more */
+     'm2' in every deck, so it is matched by what it looks like, to those
+     brought in before it and not to the talk's own (changing that one would
+     change the part's slides). One brought in is marked, and goes when
+     nothing wears it any more */
   function partMasters(copies,srcMasters,pid){
     var sm=srcMasters||{},made={};
     copies.forEach(function(s){
@@ -174,7 +176,7 @@
       if(pid) mastSets(pr,function(c){return partCmpId(pid,c);});
       var mm=mastStore(),body=JSON.stringify(partMastBody(pr)),id=null;
       Object.keys(mm).forEach(function(k){
-        if(!id&&JSON.stringify(partMastBody(mm[k]))===body) id=k;});
+        if(!id&&mm[k].lk&&JSON.stringify(partMastBody(mm[k]))===body) id=k;});
       if(!id){
         id=nextMastId();
         mm[id]=pr;
@@ -291,6 +293,7 @@
       (s.annots||[]).forEach(partUnlockAnnot);});
     Array.prototype.splice.apply(sl,[at,0].concat(put));
     l.sig=partSigOf(mix?mix.was:look.now);l.at=Date.now();
+    put.forEach(partAllow);
     delete partWrote[id];
     /* the slide on screen: one of the part's is its fresh copy, or what is
        in its place where the part has it no more */
@@ -1264,8 +1267,9 @@
     if(typeof winShield==='function'&&winShield(slideEl)) return;
     /* a copy kept read only in a folder is covered the same way */
     if(typeof folderRoShield==='function'&&folderRoShield(slideEl)) return;
-    var id=partOfSlide((pres.slides||[])[cur]); if(!id) return;
+    var s=(pres.slides||[])[cur],id=partOfSlide(s); if(!id) return;
     if(partLink(id).edit) return;
+    if(!partHeldAs.has(s)) partHold(s);
     var sh=document.createElement('div');
     sh.className='lk-shield';sh.title=LK_RO;
     ['pointerdown','mousedown','dblclick','contextmenu'].forEach(function(t){
@@ -1276,6 +1280,52 @@
     });
     sh.addEventListener('click',function(e){partRoMenu(id,null,e);});
     slideEl.appendChild(sh);
+  }
+  /* ---- What is on a read-only slide stays ----
+     The cover keeps the pointer off it, but a paste, a key or a button of
+     the ribbon reaches the slide without it. So the slide is held as it was
+     when it came on screen, and a change to what is on it is taken back
+     before it is saved or a step of Undo (markDirty), with the choices a
+     click on the slide gives. What the talk says for itself (PART_OWN: its
+     notes, how it arrives) and the links drawn to its objects are its own
+     to change. A slide is held by itself, so one brought up to date, or
+     come back by Undo, is held anew. */
+  var partHeldAs=new WeakMap();
+  function partOnMark(s){return (s.mast||'')+':'+partMark(s).split('~')[0];}
+  function partHold(s){partHeldAs.set(s,{mark:partOnMark(s),was:deep(s)});}
+  /* a change that is meant to be there (ink kept after a show) */
+  function partAllow(s){if(s) partHeldAs['delete'](s);}
+  function partRefuse(){
+    var s=pres&&mode==='edit'&&(pres.slides||[])[cur],
+      held=s&&partHeldAs.get(s),was;
+    if(!held||!slideReadOnly(s)) return;
+    if(partOnMark(s)===held.mark){partHold(s);return;}
+    function own(k){
+      return k!=='mast'&&(PART_SLIDE_OFF[k]===1||PART_OWN.indexOf(k)>=0);}
+    was=deep(held.was);
+    Object.keys(s).forEach(function(k){if(!own(k)) delete s[k];});
+    Object.keys(was).forEach(function(k){if(!own(k)) s[k]=was[k];});
+    setTimeout(function(){
+      if(pres.slides[cur]!==s) return;
+      /* what the command said it did */
+      var say=$('#deck-toast'); if(say) say.hidden=true;
+      selAnnot=null;selSet=[];refresh();
+      partRoMenu(s.lk,null,partRoAt());
+    },0);
+  }
+  /* ...in the middle of the slide, near its top */
+  function partRoAt(){
+    var el=stage.querySelector('.slide')||stage,r=el.getBoundingClientRect();
+    return {clientX:r.left+r.width/2-130,clientY:Math.max(r.top,0)+40};
+  }
+  /* Insert puts something on the slide, often after a question or a file
+     picker: on a read-only one its buttons answer as the slide does */
+  function partInsert(e){
+    var b=e.target.closest&&e.target.closest('[data-tab="images"] button'),
+      s=b&&pres&&mode==='edit'&&(pres.slides||[])[cur];
+    if(!s||!slideReadOnly(s)) return;
+    e.preventDefault();e.stopPropagation();
+    partRoMenu(s.lk,b);
   }
   /* what a click on a read-only slide offers. Opened a tick later: the
      outside-click that shuts menus is on the document, behind this click */
@@ -1323,8 +1373,9 @@
     if(!on) partWriteBack(id);
     if(on) l.edit=1; else delete l.edit;
     (pres.slides||[]).forEach(function(s){
-      if(s&&s.lk===id)
-        (s.annots||[]).forEach(on?partUnlockAnnot:partLockAnnot);
+      if(!s||s.lk!==id) return;
+      partAllow(s);
+      (s.annots||[]).forEach(on?partUnlockAnnot:partLockAnnot);
     });
     /* a value reads as its name where the slides are edited (partCopies) */
     var look=partLook(id);
@@ -1501,6 +1552,8 @@
     var b=$('#where-part');
     if(b) b.addEventListener('click',partChipClick);
     menuAction('#mi-parts',openParts);
+    var et=$('#edit-tools');
+    if(et) et.addEventListener('click',partInsert,true);
     window.addEventListener('focus',partsBack);
   }
   /* ---- A part opens as you reach it ----

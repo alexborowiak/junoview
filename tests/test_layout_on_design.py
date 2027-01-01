@@ -64,7 +64,7 @@ def test_standardise_says_what_it_does(out):
     assert '<span class="rbn-grp rbn-check" data-tab="home"' not in out
     assert '<button class="dbtn rbn-sm" id="dsg-std" hidden' in out
     assert "      +' Check consistency</button>'" in out
-    assert "  function dgCounts(rail,ov){" in out
+    assert "  function dgCounts(rail,ov,std,under){" in out
     assert "<span>Standardise</span>" not in out
 
 

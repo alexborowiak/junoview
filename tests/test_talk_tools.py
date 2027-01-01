@@ -66,7 +66,8 @@ def test_the_magnifier_is_a_picture_that_cannot_take_a_click(out):
     assert "lensEl.className='jv-lensbox';" in out
     assert (".jv-laserdot{position:fixed;z-index:420;width:16px;height:16px;\n"
             "  margin:-8px 0 0 -8px;border-radius:50%;pointer-events:none;") in out
-    assert (".jv-black{position:fixed;inset:0;z-index:430;background:#000;"
+    # black is black: over the messages too (.deck-toast is at 430)
+    assert (".jv-black{position:fixed;inset:0;z-index:435;background:#000;"
             "cursor:pointer;}") in out
 
 

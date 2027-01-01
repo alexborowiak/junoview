@@ -36,7 +36,7 @@ def test_the_style_editor_is_three_clear_views(out):
     assert ".dg-count{font-family:var(--sans);font-size:11.5px;" in out
     assert "    function grp(name){" in out
     assert "      g.dataset.group=name.toLowerCase()||'reset';" in out
-    for name in ("Size", "Emphasis", "Alignment", "Typeface", "Colours"):
+    for name in ("Size", "Emphasis", "Alignment", "Font", "Colours"):
         assert f"    grp('{name}');" in out, name
     assert (".dg-ctrls{display:grid;grid-template-columns:repeat(2,"
             "minmax(0,1fr));") in out
@@ -44,26 +44,29 @@ def test_the_style_editor_is_three_clear_views(out):
     assert '.dg-grp[data-group="colours"],.dg-grp[data-group="reset"]{' in out
     assert ".dg-grplab:empty{display:none;}" in out
     assert "rst.className='dbtn dg-b';rst.textContent='Reset appearance';" in out
-    # the board over a table is three views. Each keeps the existing
-    # controls but only the selected job is visible.
+    # the three jobs are three views, and only the chosen one is drawn
     assert "nlab.textContent='Exactly';" not in out
     assert "  function dgTabs(body,ov){" in out
-    assert "    [['look','Appearance'],['place','Placement']," in out
-    assert "     ['boxes','Individual boxes']].forEach(function(pr){" in out
-    assert "    body.className='dg-body dg-view-'+dgView;" in out
-    assert "    left.hidden=dgView!=='look';right.hidden=dgView!=='place';" in out
-    assert "    if(dgView==='boxes') dgTable(body,ov);" in out
-    assert "    if((dgView==='place'||dgView==='boxes')&&dgSheetOn()){" in out
+    assert "  function dgViews(){" in out
+    assert "[['look','Appearance']]" in out
+    assert "[['place','Placement']]" in out
+    assert "[['boxes','Individual '+dgWord(2)]]" in out
+    assert "    body.className='dg-body dg-view-'+view;" in out
+    assert "    if(view==='look') dgLook(body,ov,id,d);" in out
+    assert "    else if(view==='place') plcView(body,ov);" in out
+    assert "    else dgTable(body,ov);" in out
     assert "    var top=document.createElement('div');top.className='dg-top';" in out
     assert ".dg-top{display:block;width:100%;max-width:980px;" in out
+    # the window keeps its size as the view changes: nothing jumps
+    assert ".deck-design{position:fixed;inset:0;" in out
 
 
 def test_the_rail_is_navigation_not_a_second_specimen(out):
     rail = out.split("  function dgRail(ov){", 1)[1].split(
-        "\n  /* ---- the board:", 1)[0]
+        "\n  /* ---- The looks this type comes in ----", 1)[0]
     assert "nm.className='dg-name';nm.textContent=d.label||id;" in rail
     assert "dgSpecimen(nm,id);" not in rail
-    assert (".dg-name{line-height:1.15;min-width:0;overflow:hidden;\n"
+    assert (".dg-name{line-height:1.35;min-width:0;overflow:hidden;\n"
             "  text-overflow:ellipsis;white-space:nowrap;font-size:13px;") in out
     assert "stylesHead.textContent='Text styles';" in out
     assert "hd.className='hd-lab';hd.textContent='Objects';" in out
@@ -79,62 +82,50 @@ def test_unused_variation_ideas_stay_behind_one_door(out):
     assert ".dg-lookmore>summary{list-style:none;cursor:pointer;" in out
 
 
-def test_the_board_shows_the_real_boxes_not_only_the_master(out):
-    """Every box that wears the style, and everything else, one colour per
-    kind. The board shows the words: each text box carries its own text at
-    its own size, in cqh so a style's percent-of-page is percent-of-board,
-    one set of words per place, so fourteen headings at 5,4 are one title
-    and thirteen outlines. Other objects stay one click away so the default
-    board is not noisy. The key says "figure", not "cell"."""
-    assert "  var dgShowOthers=false;" in out
-    assert "  var DG_KIND_COL={text:'#6b9bff',cell:'#f0a848',image:'#a586e8'," in out
-    assert "  function dgGhostsFor(board,id){" in out
-    # a type's board shows its looks' boxes too
-    assert "        var mine=(a.k==='text'&&dgInFamily(a.style,id));" in out
-    assert "        if(!mine&&!dgShowOthers) return;" in out
-    # the same boxed switch as the sheet column's Outlines
-    assert "ck.className='dbtn dg-b dg-keyck';" in out
-    assert "ck.innerHTML=bic('eye')+' Show other objects';" in out
-    assert "    host.insertBefore(key,board);" in out
-    assert "  function dgKeyList(key,id){" in out
-    assert "slidesLabel.textContent='Slides';list.appendChild(slidesLabel);" in out
-    assert "  function dgBoardWords(b,a,def){" in out
-    assert "    t.style.fontSize=size.toFixed(2)+'cqh';" in out
-    assert "        var at=(mine?'m':'o')+a.k+':'+dgPlaceKey(a);" in out
-    assert "      it.textContent=DG_KIND_WORD[k]||k;" in out
-    assert ".dg-board{position:relative;width:100%;container-type:size;" in out
-    # the prototype's CSS went with it
-    assert ".dg-ghost{" not in out
-    # an empty bubble does not sit over the key: hidden beats flex
-    assert ".dg-bub[hidden]{display:none!important;}" in out
-    assert ".dg-real{position:absolute;border:1px solid rgba(240,168,72,.55);" in out
-    assert ".dg-other{position:absolute;border:1px dashed currentColor;" in out
-    assert ".dg-keyit.dg-keymine::before{border:2px solid var(--amber,#f0a848);" in out
+def test_the_page_shows_the_real_boxes_not_only_the_style(out):
+    """Every box that wears the style, over one page: the boxes in one spot
+    are one place, numbered and coloured the same on the page and in the
+    list. The slide the chosen place is on shows faintly behind, so there
+    are words to see and not only outlines. Everything else on the slides is
+    one press away, and the key says "figure", not "cell"."""
+    place = assets.load("js/deck/50a-placement.js")
+    assert "  var plcOthers=false;" in place
+    assert "  var DG_KIND_COL={text:'#6b9bff',cell:'#f0a848',image:'#a586e8'," \
+        in place
+    assert "b.innerHTML=bic('eye')+' Show other objects';" in place
+    assert "      var it=plcEl('span','plc-key',DG_KIND_WORD[k]||k);" in place
+    assert "      el.appendChild(miniAt(h,s));" in place
+    # a style's page shows its looks' boxes too
+    assert ("    return a.k==='text'&&dgInFamily(a.style,dgSel);"
+            in assets.load("js/deck/50-review-and-overview.js"))
+    # the board before it is gone with its css
+    assert "dgGhostsFor" not in out and ".dg-real{" not in out
+    assert ".plc-board{" in out and ".plc-out{" in out
 
 
 def test_picking_slides_is_cumulative_and_feeds_the_table(out):
     assert "  var dgSheetPick={};" in out
     assert "  function dgPickedAny(){" in out
-    assert "  function dgPickedCount(){" in out
-    assert ("        if(dgSheetPick[i]) delete dgSheetPick[i]; "
+    assert ("      if(dgSheetPick[i]) delete dgSheetPick[i]; "
             "else dgSheetPick[i]=1;") in out
-    # the table and the board both narrow to them
-    assert "      if(dgPickedAny()&&!dgSheetPick[si]) return;" in out
-    assert "      if(dgPickedAny()&&!dgSheetPick[si]) return;" in out
-    assert "      only.textContent=np+' slide'+(np===1?'':'s')+' picked. " in out
+    # the table, the page of places and the measuring all read one list
+    assert "  function dgSlideOn(si){" in out
+    assert "      if(!dgSlideOn(si)) return;" in out
+    # ...and what narrows the view says so, with the way back beside it
+    assert "  function dgShowAll(ov){" in out
 
 
 def test_the_table_edits_the_words_and_its_boxes_are_smaller(out):
-    assert "    var heads=['','Slide','Contents',' X',' Y',' Width'];" in out
+    assert "heads=['','Slide','Contents'];" in out
     assert "        ti.type='text';ti.className='dgt-tx';" in out
     assert "        ti.value=String(r.a.text||'');" in out
     # the words, as the box's one paragraph (the markers and levels of a
     # box that has them stay, line for line)
-    assert "          parasReplaceText(r.a,v);" in out
-    # a list keeps its label: a one-line input cannot say what one is
+    assert "          parasReplaceText(r.a,ti.value);" in out
+    # a list, and words on several lines, keep their label: a one-line input
+    # cannot say what one is, and would join the lines
     assert "      if(dgOneLine(r.a)){" in out
     assert "lb2.title=isList?'A list: change its words on the slide'" in out
-    assert ".dgt-n{max-width:74px;}" in out
     # the two colour columns hold a picker and its Default / None
     assert "    'Colour':'88px','Fill':'74px'};" in out
 
@@ -151,32 +142,27 @@ def test_words_on_several_lines_are_not_joined_by_the_table():
     assert got == [True, False, False, True, False]
 
 
-def test_the_slide_column_has_select_all_and_unselect_all(out):
-    """It picks slides, so it needs the two buttons the table has."""
+def test_the_slide_column_has_pick_all_and_clear(out):
+    """It picks slides, so it needs the two buttons the table has. Clear is
+    there once there is something to clear."""
     assert "picks.className='dg-picks';" in out
-    assert "    pickBtn('All slides','Pick every slide shown here',function(){" in out
-    assert "    pickBtn('Clear','Pick none',function(){" in out
-    # Select all takes what the column is showing, which its scope decides
+    assert "    pickBtn('Pick all','Pick every slide listed here',function(){" \
+        in out
+    assert "    if(dgPickedAny()) pickBtn('Clear','Pick none',function(){" in out
+    # Pick all takes what the column is showing, which its scope decides
     assert "        if(dgInScope(dgSheetScope,i)) dgSheetPick[i]=1;});" in out
-    # "none picked - everything counts" is worded as "all slides"
-    assert "      ?(dgPickedCount()+' of these slides')" in out
-    assert "      :'all slides';" in out
-    assert ".dg-picks{display:flex;align-items:center;gap:6px;" in out
+    assert ".dg-picks{display:flex;" in out
     assert "    dgSectionHead(body,'Slides'," in out
     assert ".dg-sheetcol[hidden]{display:none!important;}" in out
 
 
-def test_apply_is_for_the_selection_and_has_no_scope_of_its_own(out):
-    """Three answers to "which slides" and only one of them did
-    anything. The selector is gone; the button reads the selection."""
+def test_a_move_says_which_boxes_and_has_no_scope_of_its_own(out):
+    """One answer to "which boxes": the ones on the slides shown. A button
+    says how many it moves, and where to; what is locked is not counted."""
     assert "var dgPutScope" not in out
-    assert "    var pickMode=function(){" in out
-    assert "      if(ticked.length) return {ws:ticked,how:'ticked'};" in out
-    assert "      return {ws:wear,how:'all'};" in out
-    assert "    function putWhat(){" in out
-    assert "      if(m.how==='ticked') return m.ws.length+' ticked box'" in out
-    assert "          ?'No boxes use this style'" in out
-    assert "          :'None of what you selected uses this style')" in out
-    # ...and the put row is the button alone now
-    assert "    putRow.appendChild(put);" in out
-    assert "    putSync();" in out
+    place = assets.load("js/deck/50a-placement.js")
+    assert "    var go=strays.filter(function(p){return !plcHeld(p);});" in place
+    assert ("bic('align')+' Move '+plcCount(go.length)+' to place '+on.n;"
+            in place)
+    # none of them anywhere else: no button, and a sentence that says so
+    assert "' are in the same place'" in place

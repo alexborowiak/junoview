@@ -296,9 +296,12 @@ def test_unstyled_text_is_grouped_by_size_not_lumped_together(out):
 
 def test_the_count_excludes_the_item_you_copied_from(out):
     """Counting it made the button promise "Apply to 1" and then do
-    nothing at all, because applyToType skips the source."""
+    nothing at all, because applyToType skips the source. A locked object
+    is skipped by both for the same reason."""
     assert "function typeCount(key,idxs,src){" in out
-    assert "if(a&&a!==src&&!a.hide&&typeKeyOf(a)===key) n++;" in out
+    assert ("if(a&&a!==src&&!a.hide&&!lockedAll(a)&&typeKeyOf(a)===key) n++;"
+            in out)
+    assert "if(!a||a===src||lockedAll(a)||typeKeyOf(a)!==key) return;" in out
 
 
 def test_the_type_is_choosable_not_merely_reported(out):
@@ -414,7 +417,7 @@ def test_standardise_leaves_the_print_check_alone(out):
     """preflight is current-slide by contract, its row is a whole button,
     and its strings are pinned elsewhere. This is a second pane."""
     assert "function preflight(){" in out
-    assert "function standardise(){" in out
+    assert "function standardise(looks){" in out
     assert "function renderStdPane(){" in out
     assert "window.SemDeckStandardise=standardise;" in out
     # and it joins the panes that share the corner
@@ -440,7 +443,7 @@ def test_nothing_the_check_finds_is_reported_as_an_error(out):
     """Nothing it finds is broken, and a consistency check that shouts is
     one people stop opening. No 'err' severity, and an empty check says once
     what it looked at."""
-    std = out.split("function standardise(){")[1].split(
+    std = out.split("function standardise(looks){")[1].split(
         "function renderStdPane(){")[0]
     assert "sev:'err'" not in std
     assert "(what?'No differences in '+what:'No text boxes yet')" in std

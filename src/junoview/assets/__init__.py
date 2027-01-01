@@ -159,6 +159,7 @@ DECK_PARTS = (
     "48t2-slider-pick",
     "49-media",
     "50-review-and-overview",
+    "50a-placement",
     "50b-all-text",
     "51-talk-tools",
     "51b-handout-blanks",

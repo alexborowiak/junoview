@@ -371,7 +371,8 @@
      inside the editor when it is not. */
   function askOver(){
     return document.querySelector('body>.deck-history,body>.deck-review,'
-      +'body>.deck-notesed,body>.deck-overview,body>.deck-scroll,'
+      +'body>.deck-design,body>.deck-notesed,body>.deck-overview,'
+      +'body>.deck-scroll,'
       +'body>.aa-dlg:not([hidden]):not(.ask-dlg)');
   }
   function askHost(dlg){
@@ -385,8 +386,8 @@
     if(document.querySelector('#opendlg:not([hidden]),'
       +'#presentation-hub:not([hidden])')) host=document.body;
     /* ...and so do the questions of the whole-screen panels and windows on
-       the body (History, Review, the notes editor, Overview, the scrolling
-       page, Saved layouts).
+       the body (History, Review, the Style system, the notes editor,
+       Overview, the scrolling page, Saved layouts).
        Inside #deck, whose z-index of 100 is a stacking context, no z-index
        could lift the question over their 400, so History's Save a
        checkpoint..., Name this version, Branch and Go back would open
@@ -477,7 +478,6 @@
     }
     askSay=o.note||'';askWas=yes?null:askRaw();
     note.classList.remove('ask-row-bad');
-    dlg.classList.toggle('over-design',!!$('#deck-design')||!!askOver());
     dlg.classList.toggle('ask-form',!!rows);
     dlg.hidden=false;
     dockTuckAll();

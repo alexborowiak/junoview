@@ -47,7 +47,7 @@ def test_both_style_editors_offer_the_whole_vocabulary(out):
     """The inline editor in the Text styles window and the Style system
     screen. Neither is allowed to be the poorer one."""
     # the window's editor
-    assert "      var fsel=document.createElement('select');\n" in out
+    assert "      var fsel=fontMenu(d.font,'Default font');" in out
     # the format bar's words: Text, Fill, Border
     assert "      crow.appendChild(colCtl('color','Text','#e6eef5',''));" in out
     assert "      crow.appendChild(colCtl('bg','Fill','#16273a','None'));" in out
@@ -56,45 +56,39 @@ def test_both_style_editors_offer_the_whole_vocabulary(out):
     assert "    cg.appendChild(dgCol('color','Text','#e6eef5',''));" in out
     assert "    cg.appendChild(dgCol('bg','Fill','#16273a','None'));" in out
     assert "    cg.appendChild(dgCol('bdc','Border','#8aa0b0','None'));" in out
-    assert "    fsel.className='dg-font';" in out
-    # both offer the same five faces plus "default"
-    assert out.count("['','Default face'],['sans','Sans'],['serif','Serif'],") == 2
+    assert "    var fsel=fontMenu(d.font,'Default');" in out
+    # both offer every typeface the format bar has, from the one list
+    assert "      FONTS.forEach(function(f){add(fontMenu0,f.id,f.label);});" in out
 
 
 def test_the_screen_shows_the_numbers_not_just_the_drag(out):
     """Dragging sets the place roughly; typing sets it exactly, and typing
-    is the only way to make two decks agree.
-
-    The numbers are the table's X / Y / Width cells, one row per box. A
-    style-level default place is no longer applied, so there is no "Exactly"
-    trio under the board.
+    is the only way to make two decks agree. The chosen place has X, Y and
+    Width fields, and so does each box in the table, in the ribbon's
+    millimetres.
     """
-    # (the layout builder keeps its own dg-nums trio, at a deeper indent)
-    assert ("\n    var nums=document.createElement('div');"
-            "nums.className='dg-nums';") not in out
     assert "nlab.textContent='Exactly';" not in out
-    assert "      cell(dgNum(r,'x'),'dgt-num');" in out
-    assert "      cell(dgNum(r,'y'),'dgt-num');" in out
-    assert "      cell(dgNum(r,'w'),'dgt-num');" in out
-    # a size cell writes points (ptSize, the page's own points); the others
-    # write tenths
-    assert ("      else r.a[key]=pt?Math.round(ptSize(v)*100)/100"
-            ":Math.round(v*10)/10;") in out
+    assert ("    [['x','X (mm)'],['y','Y (mm)'],['w','Width (mm)']]"
+            ".forEach(function(f){") in out
+    assert "      if(boxes) ['x','y','w'].forEach(function(k){" in out
+    assert "heads=heads.concat(['X (mm)','Y (mm)','Width (mm)']);" in out
+    # a size is written in points (ptSize, the page's own points), a place
+    # and a width in per cent of the page
+    assert "    a.size=sizeClamp(Math.round(ptSize(pt)*100)/100);" in out
+    assert "        var to=plcPct(v,horiz,r.si);" in out
 
 
-def test_the_put_button_names_the_place_it_moves_them_to(out):
-    """Apply moves a group of boxes that already share a place, picked on
-    the board, not every box onto a "default place". The button says how
-    many are not there yet. With nothing picked it says which half is
-    missing rather than going grey for two different reasons.
+def test_the_button_names_the_place_it_moves_them_to(out):
+    """The places are numbered, on the page and in the list, and a button
+    says how many boxes it moves and to which of them. Where there is
+    nothing to move there is no button: a sentence says that they are all in
+    the same place.
     """
-    assert "      var tgt=dgPickedPlace(id);" in out
-    assert ("            ?(bic('align')+' Move the other '+others.length"
-            "+' box'") in out
-    assert "          ?'Pick a place above to match'" in out
-    assert "            :'Every box is in this place already'));" in out
-    assert "    function putWhat(){" in out
-    # the old wording survives only where it is quoted as history
-    assert "' Put '" not in out
-    assert "+' of them there')" not in out
-    assert "' Apply to '+esc(putWhat())" not in out
+    assert ("      b.innerHTML=bic('align')+' Move '+plcCount(go.length)"
+            "+' to place '+on.n;") in out
+    assert ("          ?'Move '+go.length:'Move')+' to place '+on.n);"
+            in out)
+    assert ("      :n===1?plcCount(1):'All '+plcCount(n)+' are in the same "
+            "place');") in out
+    # which of them is the one the others are compared with
+    assert "    pick.title=me?'The place the others are compared with'" in out

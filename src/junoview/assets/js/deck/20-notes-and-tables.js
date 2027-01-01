@@ -418,7 +418,7 @@
       });
     }
     (pres.slides||[]).forEach(function(sl,si){
-      if(scope&&scope.indexOf(si)<0) return;
+      if((scope&&scope.indexOf(si)<0)||slideReadOnly(sl)) return;
       (sl.annots||[]).forEach(function(a){
         if(a&&a.k==='text'&&a.style&&(!want||want[a.style])){
           if(keep&&keep.has(a)) restampStyle(a,keep.get(a));
@@ -559,17 +559,9 @@
          the colour of the edge. Each writes the same override record the
          toggles do and re-stamps every box wearing it. */
       var crow=document.createElement('div');crow.className='stm-erow';
-      var fsel=document.createElement('select');
+      var fsel=fontMenu(d.font,'Default font');
       fsel.className='stm-font';
       fsel.title='The font of every box with this style';
-      [['','Default face'],['sans','Sans'],['serif','Serif'],
-       ['mono','Mono'],['system','System'],['hand','Handwritten']]
-        .forEach(function(pr){
-          var o=document.createElement('option');
-          o.value=pr[0];o.textContent=pr[1];
-          if((d.font||'')===pr[0]) o.selected=true;
-          fsel.appendChild(o);
-        });
       fsel.addEventListener('click',function(e){e.stopPropagation();});
       fsel.addEventListener('change',function(){
         styleEdit([id],function(){

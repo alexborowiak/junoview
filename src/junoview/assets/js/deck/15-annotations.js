@@ -1129,6 +1129,27 @@
   var FONTMAP={},FONTPPT={},FONTLAB={};
   FONTS.forEach(function(f){FONTMAP[f.id]=f.css;FONTPPT[f.id]=f.ppt;
     FONTLAB[f.id]=f.label;});
+  /* A menu of the typefaces, at `now`; `none` is what having none of its
+     own is called there. A typed family is not in the table, and is offered
+     as itself. One list is made and copied, for a table has a menu on every
+     row. */
+  var fontMenu0=null;
+  function fontMenu(now,none){
+    function add(to,v,l){
+      var o=document.createElement('option');
+      o.value=v;o.textContent=l;to.appendChild(o);
+    }
+    if(!fontMenu0){
+      fontMenu0=document.createElement('select');
+      add(fontMenu0,'','');
+      FONTS.forEach(function(f){add(fontMenu0,f.id,f.label);});
+    }
+    var sel=fontMenu0.cloneNode(true);
+    sel.options[0].textContent=none;
+    if(now&&!FONTMAP[now]) add(sel,now,now);
+    sel.value=now||'';
+    return sel;
+  }
   /* the third thing a font id turns into: WORDS. A custom family is
      typed in by hand and is not in the table, so it answers with itself
      — which is exactly what the picker shows for it too. */
@@ -4928,7 +4949,7 @@
   function deleteCustomType(id){
     if(BUILTIN_STYLE_IDS.indexOf(id)>=0) return 0;
     var n=0;
-    (pres.slides||[]).forEach(function(sl){
+    slidesOwn().forEach(function(sl){
       (sl.annots||[]).forEach(function(a){
         if(a&&a.k==='text'&&a.style===id){delete a.style;n++;}
       });
@@ -5238,7 +5259,7 @@
       });
     }
     var was={},list=[];
-    (pres.slides||[]).forEach(function(sl){
+    slidesOwn().forEach(function(sl){
       (sl.annots||[]).forEach(function(a){
         if(!a||a.k!=='text'||!a.style||(want&&!want[a.style])) return;
         if(!(a.style in was)) was[a.style]=styleStamp(a.style);

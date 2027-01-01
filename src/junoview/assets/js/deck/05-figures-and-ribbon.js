@@ -21,6 +21,8 @@
   function figBoxes(){
     var out=[];
     (pres.slides||[]).forEach(function(sl,si){
+      /* a linked presentation's slide is for its own file to put right */
+      if(slideReadOnly(sl)) return;
       (sl.annots||[]).forEach(function(a,ai){
         if(!isFigure(a)||a.hide) return;
         out.push({si:si,ai:ai,a:a});
@@ -93,16 +95,8 @@
           list:odd,
           act:'Make '+(odd.length===1?'it':'them')+' '
             +med.toFixed(0)+'% too',
-          fix:(function(o,m){return function(){
-            o.forEach(function(p){
-              var w0=p.a.w||0;
-              if(!(w0>0)) return;
-              var k=m/w0;
-              p.a.w=m;
-              if(p.a.h) p.a.h=p.a.h*k;
-            });
-            return o.length;
-          };})(odd,med)});
+          held:pinned,
+          fix:function(a,p){figWide(p,med);}});
       }
     }
 
@@ -125,11 +119,7 @@
         list:rest,
         act:'Put '+(rest.length===1?'it':'them')+' at '
           +(+most*100).toFixed(0)+'%',
-        fix:(function(r,z){return function(){
-          r.forEach(function(p){
-            if(+z===1) delete p.a.ts; else p.a.ts=+z;});
-          return r.length;
-        };})(rest,most)});
+        fix:function(a){if(+most===1) delete a.ts; else a.ts=+most;}});
     }
 
     /* ---- 3. the SVG figures that can answer about their type ---- */
@@ -192,13 +182,27 @@
                :' untrimmed and the rest are'),
         why:'Trimmed differently from the rest.',
         list:odd2,
-        act:few?null:'Clear the trims',
-        fix:few?null:(function(o){return function(){
-          o.forEach(function(p){delete p.a.crop;});
-          return o.length;
-        };})(odd2)});
+        /* (what the trim of the others should be is not known) */
+        act:!few?null:'Clear the trim'+(odd2.length===1?'':'s'),
+        fix:few?function(a){delete a.crop;}:null});
     }
     return out;
+  }
+  /* a figure made `w` wide, its shape kept and its caption with it, and the
+     two moved back in where they would now run off the page */
+  function figWide(p,w){
+    var a=p.a,s=pres.slides[p.si],ci=a.cap?capOfFig(s,a):-1,f,c,by;
+    plcCarry(p,function(){
+      var k=w/a.w,q=dgBox(a),h=a.h?a.h*k:q.h*k;
+      a.w=w;if(a.h) a.h=h;
+      anchorSet(a,Math.max(0,Math.min(q.x,100-w)),
+        Math.max(0,Math.min(q.y,100-h)),w,h);
+    });
+    if(ci<0) return;
+    f=dgBox(a);c=dgBox(s.annots[ci]);
+    by=c.y<0?Math.min(-c.y,Math.max(0,100-f.y-f.h))
+      :-Math.min(Math.max(0,c.y+c.h-100),f.y);
+    if(by) shiftAnnot(a,0,by,s);
   }
   function figRow(f){
     var box=document.createElement('div');
@@ -226,10 +230,8 @@
       act.className='dbtn std-do';
       act.textContent=f.act;
       act.addEventListener('click',function(){
-        var n=f.fix()||0;
-        markDirty();refresh();
-        toast(n+' figure'+(n===1?'':'s')+' matched');
-        renderStdPane();
+        stdFix(f.list,f.fix,function(n){
+          return n+' figure'+(n===1?'':'s')+' matched';},f.held);
       });
       box.appendChild(act);
     }
@@ -290,6 +292,8 @@
   function stdBoxes(){
     var out=[];
     (pres.slides||[]).forEach(function(sl,si){
+      /* a linked presentation's slide follows its own file's styles */
+      if(slideReadOnly(sl)) return;
       if(sl.layout==='title'){
         out.push({si:si,ai:'t',a:titleProps(sl,'t'),fixed:1});
         out.push({si:si,ai:'s',a:titleProps(sl,'s'),fixed:1});
@@ -444,13 +448,15 @@
   function stdGeom(list,k,tol){
     var perSlide=[],seenSlide={};
     list.forEach(function(p){
-      if(p.fixed||seenSlide[p.si]) return;
+      /* (one pinned to a corner is placed from there) */
+      if(p.fixed||p.a.anch||seenSlide[p.si]) return;
       seenSlide[p.si]=1;perSlide.push(p);
     });
     if(perSlide.length<3) return null;
     var m=stdMode(perSlide,function(p){return (p.a[k]||0).toFixed(1);});
+    /* (one locked in place is meant to be there) */
     var odd=perSlide.filter(function(p){
-      return Math.abs((p.a[k]||0)-parseFloat(m.v))>tol;});
+      return Math.abs((p.a[k]||0)-parseFloat(m.v))>tol&&!pinned(p.a);});
     if(!odd.length||m.n*3<perSlide.length*2) return null;
     return {geom:k,mode:parseFloat(m.v),odd:odd,sev:'warn',all:perSlide};
   }
@@ -495,7 +501,7 @@
       if(k==='size'){
         var mine=sizePt(stdSize(a)),its=sizePt(d.size);
         var dp=Math.round(mine)===Math.round(its)?1:0;
-        return mine.toFixed(dp)+' pt, not '+its.toFixed(dp);
+        return mine.toFixed(dp)+' pt instead of '+its.toFixed(dp);
       }
       if(k==='b') return a.b?'bold':'not bold';
       if(k==='i') return a.i?'italic':'not italic';
@@ -510,6 +516,16 @@
         :((a.bg!==0&&a.bgc)?'own fill':'no fill');
       return (a.bdc&&a.bdc!=='none')?'own border':'no border';
     }).join(', ');
+  }
+  /* PURE: what was said of each box, the commonest first and how many it
+     is true of: "not bold (7 boxes); 15 pt instead of 24" */
+  function stdTally(says){
+    var n={},keys;
+    says.forEach(function(s){n[s]=(n[s]||0)+1;});
+    keys=Object.keys(n).sort(function(a,b){return n[b]-n[a];});
+    return keys.slice(0,3).map(function(s){
+      return s+(keys.length>1&&n[s]>1?' ('+n[s]+' boxes)':'');}).join('; ')
+      +(keys.length>3?'; and '+(keys.length-3)+' more':'');
   }
   /* shows what the two values are, so the card says more than a count
      like "2 of 7 differ" */
@@ -544,7 +560,9 @@
     return 'These boxes match. With the '+d.label
       +' style, one edit changes every box.';
   }
-  function standardise(){
+  /* `looks`: how the boxes look and not where they are, which is all that
+     the Style system's list says of them */
+  function standardise(looks){
     var boxes=stdBoxes(),out=[],named={},loose=[];
     boxes.forEach(function(p){
       if(p.a.style&&STYLE_DEFAULTS[p.a.style])
@@ -563,7 +581,15 @@
       out.push({kind:'named',style:id,list:list,odd:odd,sev:'warn',
         head:odd.length+' of '+list.length+' '+d.label+' boxes no '
           +'longer match the style',
-        why:'Changed by hand since the style was set.'});
+        why:'Changed by hand: '+stdTally(odd.map(function(p){
+          return stdSays(p.a,d);}))+'.'});
+    });
+    /* ...and by where they are: the boxes of a style, its variations among
+       them, are in the same place from slide to slide (50a) */
+    if(!looks) styleOrder().forEach(function(id){
+      var f=!parentOf(id)&&plcCheck(id,boxes.filter(function(p){
+        return dgInFamily(p.a.style,id);}));
+      if(f) out.push(f);
     });
     /* PASS two — the boxes wearing nothing, which on most decks is all of
        them. Bands first, names second, drift within a band third. */
@@ -598,17 +624,24 @@
   }
   /* ---- The fix ---------------------------------------------------------
      One undo entry, always. Every writer mutates the model directly and
-     hands the sweep to stdFix, which calls markDirty exactly once — the
-     same contract restyleAll has kept since it was written. Going through
-     fmtApply instead would push one entry per box and touch only the
-     current slide, which is both halves of wrong. */
-  function stdFix(list,fn,note){
-    list.forEach(function(p){fn(p.a,p);});
-    markDirty();      /* the single histPush for the whole sweep */
-    refresh();        /* markDirty repaints one thumbnail; this does the rest */
+     hands the sweep to stdFix, which marks the file changed exactly once
+     (dgEdited). Going through fmtApply instead would push one entry per box
+     and touch only the current slide, which is both halves of wrong.
+     `says` gives the words for the n boxes changed. A locked box stays as
+     it is (`held`: which do), and the message says so. */
+  function stdFix(list,fn,says,held){
+    var todo=list.filter(function(p){return !(held||lockedAll)(p.a);}),
+      left=list.length-todo.length;
+    if(!todo.length){
+      toast(left===1?'It is locked. Unlock it first'
+        :'They are locked. Unlock them first');return;}
+    todo.forEach(function(p){fn(p.a,p);});
+    dgEdited(todo);   /* one step of undo, clones and links following */
     renderStdPane();  /* the finding disappears: that is the feedback */
-    toast(note+'. Ctrl+Z undoes it');
+    toast(says(todo.length)+(left?'. '+left+(left===1?' is':' are')
+      +' locked and stayed':'')+'. Ctrl+Z undoes it');
   }
+  function stdN(n,more){return n+' box'+(n===1?'':'es')+more;}
   /* adopting a band does not stamp STYLE_DEFAULTS' values onto it, which
      would resize and recolour most of the band. The definition is built
      from the band's own commonest values first, so the majority does not
@@ -629,12 +662,10 @@
         if(parseFloat(v)>0) o[pr[0]]=parseFloat(v);}
       else if(v&&v!=='0'&&!(pr[0]==='color'&&v===stdInk())) o[pr[0]]=v;
     });
-    deckStyles()[id]=o;
     /* Every box in the band, not only the odd ones: naming the band is
        the point, and half a band wearing a name is not a group */
-    stdFix(band.boxes,function(a){applyStyleTo(a,id);},
-      band.boxes.length+' box'+(band.boxes.length===1?'':'es')
-        +' are now '+o.label);
+    stdFix(band.boxes,function(a){deckStyles()[id]=o;applyStyleTo(a,id);},
+      function(n){return stdN(n,(n===1?' is':' are')+' now '+o.label);});
   }
   /* the quieter half, for someone who does not want the style system:
      make them agree with each other and set no a.style at all */
@@ -650,14 +681,14 @@
         delete a[pr.k];
       else a[pr.k]=(pr.k==='lh'||pr.k==='pspace')
         ?parseFloat(inner.mode):inner.mode;
-    },'Their '+inner.prop.label+' now matches');
+    },function(){return 'Their '+inner.prop.label+' now matches';});
   }
   /* a style has no opinion about where a box sits, so this is the one fix
      applyStyleTo cannot do */
   function stdAlign(g){
-    stdFix(g.odd,function(a){a[g.geom]=g.mode;},
-      g.odd.length+' box'+(g.odd.length===1?'':'es')
-        +(g.geom==='w'?' made the same width':' lined up'));
+    stdFix(g.odd,function(a){a[g.geom]=g.mode;},function(n){
+      return stdN(n,g.geom==='w'?' made the same width':' lined up');},
+      pinned);
   }
   /* the slide number and a specimen of the box's own words, in its own
      colour, ground, face, weight and slant. Shared by the finding cards
@@ -737,8 +768,10 @@
          where the box has none), not a label of its type. Same treatment
          as the Style system's Text column. */
       stdSpecimenInto(c,p);
-      c.title=bad?(oddWhy[k]||'This box is different')
-        :'This box matches the rest';
+      c.title=!bad?'This box matches the rest'
+        :f.on?plcOff(p,f.on.rep,p.si)+' than the rest'
+        :f.style?stdSays(p.a,styleDef(f.style))
+        :oddWhy[k]||'This box is different';
       c.addEventListener('click',function(){
         /* go() clears the selection and re-renders, so the layer this box
            lives on does not exist until after it returns */
@@ -768,6 +801,7 @@
       who.appendChild(c);
     });
     box.appendChild(who);
+    var acts=document.createElement('div');acts.className='std-acts';
     var act=document.createElement('button');
     act.className='dbtn std-do';
     if(f.kind==='geom'){
@@ -775,12 +809,21 @@
         ?'Make all '+f.g.all.length+' the same width'
         :'Line up all '+f.g.all.length;
       act.addEventListener('click',function(){stdAlign(f.g);});
+    } else if(f.kind==='place'){
+      act.textContent=f.odd.length===1?'Line it up'
+        :'Line up these '+f.odd.length;
+      act.title='Put '+(f.odd.length===1?'it':'them')
+        +' where the rest are';
+      act.addEventListener('click',function(){
+        stdFix(f.odd,function(a,p){plcTake(p,f.on.rep);},
+          function(n){return stdN(n,' lined up');},pinned);
+      });
     } else if(f.kind==='named'){
       act.textContent='Reset these '+f.odd.length;
       act.title='Put the '+styleDef(f.style).label+' style back on them';
       act.addEventListener('click',function(){
         stdFix(f.odd,function(a){styleReset(a,f.style);},
-          f.odd.length+' box'+(f.odd.length===1?'':'es')+' put back');
+          function(n){return stdN(n,' put back');});
       });
     } else {
       act.textContent='Give all '+f.band.boxes.length+' the '
@@ -789,14 +832,24 @@
         +' style';
       act.addEventListener('click',function(){stdAdopt(f.band);});
     }
-    box.appendChild(act);
+    box.appendChild(acts);acts.appendChild(act);
+    var alt=document.createElement('button');
+    alt.className='dbtn std-do std-do2';
+    if(f.kind==='place'){
+      alt.innerHTML=bic('layouts')+' Open Placement';
+      alt.title='See every '+styleDef(f.style).label+' box on one page';
+      alt.addEventListener('click',function(e){
+        e.stopPropagation();
+        overlayHide($('#std-ov'));
+        openDesignAt(f.style,'place');
+      });
+      acts.appendChild(alt);
+    }
     if(f.kind==='band'&&f.inner&&f.inner.length){
-      var alt=document.createElement('button');
-      alt.className='dbtn std-do std-do2';
       alt.textContent='Just make the boxes match';
       alt.title='Change only the '+f.inner[0].prop.label;
       alt.addEventListener('click',function(){stdFlatten(f.inner[0]);});
-      box.appendChild(alt);
+      acts.appendChild(alt);
     }
     return box;
   }
@@ -4054,7 +4107,7 @@
     function named(){
       var n={};
       return $$('button,input,select,textarea',body).map(function(e){
-        var k=e.tagName+'|'+(e.dataset.ck||e.title||e.placeholder
+        var k=e.tagName+'|'+(e.dataset.ck||kindTipNow(e)||e.placeholder
           ||e.textContent);
         n[k]=(n[k]||0)+1;
         return {k:k+'|'+n[k],e:e};});

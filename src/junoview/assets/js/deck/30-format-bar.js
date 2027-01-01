@@ -3350,10 +3350,10 @@
       return;}
     var n=0,N=(pres.slides||[]).length;
     (pres.slides||[]).forEach(function(sl,si){
-      if(scope==='slide'&&si!==cur) return;
+      if((scope==='slide'&&si!==cur)||slideReadOnly(sl)) return;
       if(scope==='range'&&(slideNo(si)<from||slideNo(si)>to)) return;
       (sl.annots||[]).forEach(function(x){
-        if(x===a||!k.has(x)) return;
+        if(x===a||lockedAll(x)||!k.has(x)) return;
         STYLE_LOOK.forEach(function(p){matchProp(a,x,p);});
         if(x.k==='text') runSizesOff(x);
         n++;
@@ -3375,8 +3375,9 @@
   function styleKinCount(k,scope){
     var n=0,s=pres.slides[cur],a=s&&annotByIdx(s,selAnnot);
     (pres.slides||[]).forEach(function(sl,si){
-      if(scope==='slide'&&si!==cur) return;
-      (sl.annots||[]).forEach(function(x){if(x!==a&&k.has(x)) n++;});
+      if((scope==='slide'&&si!==cur)||slideReadOnly(sl)) return;
+      (sl.annots||[]).forEach(function(x){
+        if(x!==a&&!lockedAll(x)&&k.has(x)) n++;});
     });
     return n;
   }
@@ -7060,27 +7061,28 @@
   /* nudge the selection with the arrow keys (Shift = bigger step) */
   /* Move one item by a delta. A line has no x/y: it is two endpoints and
      any corners dragged into it, so "move" is different for it. One
-     function, so no caller has to remember that. */
-  function shiftAnnot(a,dx,dy){
+     function, so no caller has to remember that. `s` is its slide, where
+     that is not the one on screen. */
+  function shiftAnnot(a,dx,dy,s){
     if(!a||(!dx&&!dy)) return;
+    s=s||pres.slides[cur];
     /* A tied caption travels with its figure. This is the one translate
        helper, so every mover gets it: nudge, layout match, tidy-up,
        arrange. `_capMoving` stops the two ping-ponging when a caller
        moves both. */
     if(a.cap&&!_capMoving){
-      var s2=pres.slides[cur];
-      var ci=capOfFig(s2,a);
+      var ci=capOfFig(s,a);
       /* (one locked in place stays, as in a drag) */
-      if(ci>=0&&!pinned(s2.annots[ci])){
+      if(ci>=0&&!pinned(s.annots[ci])){
         _capMoving=1;
-        try{shiftAnnot(s2.annots[ci],dx,dy);}finally{_capMoving=0;}
+        try{shiftAnnot(s.annots[ci],dx,dy,s);}finally{_capMoving=0;}
       }
     }
     if(a.k==='arrow'){
       /* an end on what it is joined to goes with that */
-      var s3=pres.slides[cur],on=!!s3&&(s3.annots||[]).indexOf(a)>=0;
-      if(!(on&&endHeld(s3,a,1))){a.x1+=dx;a.y1+=dy;}
-      if(!(on&&endHeld(s3,a,2))){a.x2+=dx;a.y2+=dy;}
+      var on=!!s&&(s.annots||[]).indexOf(a)>=0;
+      if(!(on&&endHeld(s,a,1))){a.x1+=dx;a.y1+=dy;}
+      if(!(on&&endHeld(s,a,2))){a.x2+=dx;a.y2+=dy;}
       if(Array.isArray(a.mid)) a.mid=a.mid.map(function(m){
         return [m[0]+dx,m[1]+dy];});
     } else if(a.anch){
