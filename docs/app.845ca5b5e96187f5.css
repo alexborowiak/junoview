@@ -410,19 +410,22 @@ body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab):not(:hover)
   body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab) .tab-b,
   body.styling .top-tabstrip .tab.current:not(.top-pres-tab) .tab-b{
     position:absolute;right:4px;top:50%;translate:0 -50%;opacity:1;}
-  .top-tabstrip .tab:not(.current) .tab-b>*,
-  body.welcoming .top-tabstrip .tab.current .tab-b>*,
-  body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab) .tab-b>*,
-  body.styling .top-tabstrip .tab.current:not(.top-pres-tab) .tab-b>*{
+  .top-tabstrip .tab:not(.current) .tab-b>.bic,
+  body.welcoming .top-tabstrip .tab.current .tab-b>.bic,
+  body.slide-editing .top-tabstrip .tab.current:not(.top-pres-tab) .tab-b>.bic,
+  body.styling .top-tabstrip .tab.current:not(.top-pres-tab) .tab-b>.bic{
     opacity:.4;}
-  .top-tabstrip .tab:not(.current):is(:hover,:focus-within) .tab-b>*,
-  body.welcoming .top-tabstrip .tab.current:is(:hover,:focus-within) .tab-b>*,
+  .top-tabstrip .tab:not(.current):is(:hover,:focus-within) .tab-b>.bic,
+  body.welcoming .top-tabstrip .tab.current:is(:hover,:focus-within) .tab-b>.bic,
   body.slide-editing .top-tabstrip
-    .tab.current:not(.top-pres-tab):is(:hover,:focus-within) .tab-b>*,
+    .tab.current:not(.top-pres-tab):is(:hover,:focus-within) .tab-b>.bic,
   body.styling .top-tabstrip
-    .tab.current:not(.top-pres-tab):is(:hover,:focus-within) .tab-b>*{
+    .tab.current:not(.top-pres-tab):is(:hover,:focus-within) .tab-b>.bic{
     opacity:.75;}
-  body .top-tabstrip .tab .tab-b:hover>*{opacity:1;}
+  /* (the X by its class: a rule that goes from :hover to `*` has the
+     browser restyle everything inside whatever the pointer enters,
+     anywhere on the page) */
+  body .top-tabstrip .tab .tab-b:hover>.bic{opacity:1;}
   /* the name (and its unsaved dot) ends before the X, by the room the X
      has on the lit tab: a tab is as wide unlit as lit */
   .top-tabstrip .tab:not(.current) .tab-t,
@@ -650,8 +653,7 @@ body.light .gp-chip{color:#fff;}
   padding:5px 6px;margin-left:-6px;border:0;border-radius:6px;
   background:none;color:var(--ink);font:600 13px var(--sans);
   text-align:left;cursor:pointer;}
-.gp-open:hover{background:var(--surface-hover);}
-.gp-open:hover span{text-decoration:underline;}
+.gp-open:hover{background:var(--surface-hover);text-decoration:underline;}
 .gp-open .bic{width:15px;height:15px;flex:none;color:var(--ink-3);}
 .gp-open span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .gp-where{color:var(--ink-2);font:11.5px var(--mono);overflow:hidden;
@@ -1461,6 +1463,7 @@ html.deck-on .apptop{padding-right:var(--jv-sbw,0px);}
   .apptop,.rail-edge,.scrim,.nbshell>.rail{display:none!important;}
   /* nor anything to press */
   .nbshell :is(.sectionhead,.cardhead)>button,.nbshell .codetoggle,
+  .nbshell .content .codewrap>.codecopy,
   .nbshell .figzoom,.nbshell .col-bar{display:none!important;}
   /* (the print root's own style, after this one, colours a slide's sheet) */
   html,body{background:#fff!important;}
@@ -1473,6 +1476,9 @@ html.deck-on .apptop{padding-right:var(--jv-sbw,0px);}
   /* a long line wraps: a sheet has nothing to scroll sideways */
   .nbshell :is(pre.result,pre.stream,pre.error,.codebody pre){
     white-space:pre-wrap;overflow-wrap:anywhere;}
+  /* ...and nothing to scroll down: an output is printed whole */
+  .nbshell .content :is(pre.result,pre.stream,pre.error,.rich,.jv-xr){
+    max-height:none;overflow:visible;}
   /* a card is not split over two pages, and a heading or a card's title is
      not left alone at the foot of one */
   .nbshell .card{break-inside:avoid-page;}
@@ -1755,6 +1761,13 @@ html{scroll-padding-top:var(--chrome-h);}
    header and stays at its last value while hidden, hence padding-top:0. */
 body.welcoming .apptop{display:none;}
 body.welcoming{padding-top:0;}
+/* Home, and a group's page, cover the notebook: it is not drawn meanwhile,
+   and Tab and a screen reader do not go through it. Its height is kept, so
+   it is where it was on the way back. One looked at from there by its tab
+   (lookRaise) is drawn. */
+#docs{contain-intrinsic-size:auto 100vh;}
+body:is(.welcoming,.group-viewing) #docs:not(:has(>.tab-look-up)){
+  content-visibility:hidden;}
 /* at Home the tabs stay up while anything is open, as the way back to it.
    They are part of the title row, so at Home that row shows with the tabs
    and nothing else of the header (Info, Reload and Find act on the notebook
@@ -1770,8 +1783,9 @@ body.welcoming.tabs-row-on .nb-filebar>:is(.nb-file-ident){
 .apptop{left:var(--presrail-w);}
 .welcome{left:var(--presrail-w);}
 .rail{top:var(--chrome-h);height:calc(100vh - var(--chrome-h));}
-.section{scroll-margin-top:calc(var(--chrome-h) + 12px);}
-.card{scroll-margin-top:calc(var(--chrome-h) + 18px);}
+/* (under the header, whose height is html's scroll-padding above) */
+.section{scroll-margin-top:12px;}
+.card{scroll-margin-top:18px;}
 /* builder docked: full-height panel right of the rail; tab / controls
    chrome shifts right so it sits above the DOCUMENT (IDE-style) */
 .deck.creating{left:var(--presrail-w);}
@@ -2080,15 +2094,16 @@ button.wj-exitem{border:0;background:none;cursor:pointer;text-align:left;}
   padding:11px 8px;}
 .wj-none[hidden]{display:none;}
 /* Find and Sort over Home's list */
-.wj-tools{display:flex;align-items:center;gap:22px;padding:12px 8px 6px;
+.wj-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;
+  padding:12px 8px 6px;
   font-family:var(--sans);font-size:13px;color:var(--ink-3);}
 .wj-tools[hidden]{display:none;}
 .wj-find,.wj-sort{display:flex;align-items:center;gap:8px;}
-.wj-find{flex:1 1 auto;max-width:360px;}
+.wj-find{flex:1 1 150px;max-width:360px;min-width:0;}
 .wj-find input,.wj-sort select{font:inherit;color:var(--ink);
   background:var(--paper);border:1px solid var(--line);border-radius:6px;
   padding:5px 8px;}
-.wj-find input{flex:1 1 auto;min-width:0;}
+.wj-find input{flex:1 1 0;width:0;min-width:0;}
 body:not(.light) .wj-new{background:var(--paper);}
 body:not(.light) .wj-none{color:var(--ink-3);}
 .recent,.wpres{display:flex;flex-direction:column;min-width:0;}
@@ -2218,6 +2233,8 @@ body.doc-presenting .selpane.varspane{display:none;}
 .docfind>.bic{width:14px;height:14px;opacity:.6;flex:none;}
 .docfind-in{width:210px;min-width:0;border:none;background:none;outline:none;
   font-family:var(--sans);font-size:13px;color:var(--ink);}
+/* the bar has a cross of its own */
+.docfind-in::-webkit-search-cancel-button{display:none;}
 .docfind-n{font-family:var(--sans);font-size:11px;color:var(--ink-3);
   min-width:60px;text-align:right;font-variant-numeric:tabular-nums;}
 .docfind-b{background:none;border:none;cursor:pointer;color:var(--ink-3);
@@ -2992,8 +3009,10 @@ body.light .ckf-row:hover{background:var(--surface-hover);}
    markdown cell into the .ipynb, with an optional git commit ---------- */
 .card-addnote{flex:none;background:none;border:none;cursor:pointer;
   font-size:13px;line-height:1;padding:1px 4px;opacity:0;
-  color:var(--ink-3);}
-.card:hover .card-addnote,.card-addnote:focus{opacity:.55;}
+  color:var(--ink-3);position:absolute;pointer-events:none;}
+/* (in the row once it is seen, as core.css's buttons beside it) */
+.card:hover .card-addnote,.card-addnote:focus{opacity:.55;
+  position:relative;pointer-events:auto;}
 .card-addnote:hover{opacity:1;color:var(--cyan-deep);}
 .note-dlg{position:fixed;inset:0;z-index:230;background:var(--overlay);
   display:flex;align-items:center;justify-content:center;}

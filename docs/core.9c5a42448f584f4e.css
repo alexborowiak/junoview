@@ -575,12 +575,13 @@ body.light .navitem.ckmain-print .dot,body.light .nk.ckmain-print .dot{
 .provedge{fill:none;stroke:var(--amber-soft);stroke-width:1.4;
   transition:stroke .2s;}
 .provedge.lit{stroke:var(--amber);stroke-width:2.2;}
-.provnode{cursor:pointer;}
-.provnode rect{transition:filter .2s,stroke .2s;stroke:transparent;stroke-width:2;}
-.provnode:hover rect{filter:brightness(1.18);}
+.provnode{cursor:pointer;transition:filter .2s;}
+.provnode rect{transition:filter .2s,stroke .2s;
+  stroke:var(--pn-edge,transparent);stroke-width:2;}
+.provnode:hover{filter:brightness(1.18);}
 .provnode.active rect{stroke:var(--cyan);filter:brightness(1.12)
   drop-shadow(0 0 6px color-mix(in srgb,var(--accent) 47%,transparent));}
-.provnode:focus-visible rect{stroke:var(--cyan);outline:none;}
+.provnode:focus-visible{--pn-edge:var(--cyan);}
 
 /* ---------- toolbar ---------- */
 .toolbar{position:sticky;top:0;z-index:20;display:flex;align-items:center;
@@ -881,8 +882,7 @@ body.light .navitem.ckmain-print .dot,body.light .nk.ckmain-print .dot{
    filter you cannot explain. */
 .cell-pin,.cell-mark{margin-left:0;flex:none;background:none;
   border:none;color:var(--ink-3);cursor:pointer;font-size:13px;
-  line-height:1;padding:2px 6px;border-radius:5px;opacity:0;
-  transition:opacity .15s,background .15s,color .15s;}
+  line-height:1;padding:2px 6px;border-radius:5px;opacity:0;}
 .cell-pin{margin-left:auto;}
 .card:hover .cell-pin,.card:hover .cell-mark,
 .cell-pin:focus-visible,.cell-mark:focus-visible{opacity:.55;}
@@ -897,10 +897,19 @@ body.light .navitem.ckmain-print .dot,body.light .nk.ckmain-print .dot{
 .card.is-pinned{border-color:var(--cyan-deep);}
 .cell-eye{flex:none;background:none;border:none;
   color:var(--ink-3);cursor:pointer;font-size:13px;line-height:1;
-  padding:2px 6px;border-radius:5px;opacity:0;
-  transition:opacity .15s,background .15s;}
+  padding:2px 6px;border-radius:5px;opacity:0;}
 .card:hover .cell-eye,.cell-eye:focus-visible{opacity:.55;}
 .cell-eye:hover{opacity:1;background:var(--paper-2);}
+/* unseen, they are out of the row: no room taken from the title, and a
+   press on the blank there is not theirs */
+.cell-pin,.cell-mark,.cell-eye{position:absolute;pointer-events:none;}
+.card:hover .cell-pin,.card:hover .cell-mark,.card:hover .cell-eye,
+.cell-pin:focus-visible,.cell-mark:focus-visible,.cell-eye:focus-visible,
+.card.is-pinned .cell-pin,.cell-mark[aria-pressed="true"],
+.card.cell-keep-visible .cell-eye,
+.nbshell.reveal-hidden .card.cell-off .cell-eye{
+  position:relative;pointer-events:auto;
+  transition:opacity .15s,background .15s,color .15s;}
 /* The version comparison is a deliberate per-cell action, so keep its
    word visible and its place predictable even when other actions fade. */
 .cell-history-btn{flex:none;display:inline-flex;align-items:center;gap:5px;
@@ -945,7 +954,7 @@ dialog.cell-history{position:fixed;inset:0;margin:auto;z-index:2001;}
 .ch-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
   min-width:0;min-height:0;overflow:auto;}
 .ch-compare section{min-width:0;padding:16px;overflow:auto;}
-.ch-compare section+section{border-left:1px solid var(--line);}
+.ch-compare>section:not(:first-child){border-left:1px solid var(--line);}
 .ch-compare h3{font-size:12px;margin:0 0 12px;color:var(--ink-2);}
 .ch-output{font-size:12px;line-height:1.5;overflow:auto;overflow-wrap:anywhere;}
 .ch-output img,.ch-output svg{display:block;max-width:100%;height:auto;
@@ -960,7 +969,7 @@ dialog.cell-history{position:fixed;inset:0;margin:auto;z-index:2001;}
     border-right:0;border-bottom:1px solid var(--line);}
   .ch-commit{flex:none;width:170px;margin:0;}
   .ch-compare{grid-template-columns:1fr;}
-  .ch-compare section+section{border-left:0;border-top:1px solid var(--line);}
+  .ch-compare>section:not(:first-child){border-left:0;border-top:1px solid var(--line);}
 }
 /* Labels sit on the row the cell already has, rather than copying that
    cell into a list above the sections. Pin plus any reactions/categories
@@ -1097,6 +1106,9 @@ body:not(.light) .fz-btn:hover{color:#fff;border-color:var(--cyan);}
 .figmax-b:hover{border-color:var(--cyan);color:#fff;}
 .figmax-b .bic{width:14px;height:14px;flex:none;}
 .figmax-val{min-width:88px;justify-content:center;}
+.figmax-b[hidden],.figmax-n[hidden]{display:none;}
+.figmax-n{font:12px var(--sans);color:#e7eff5;padding:0 8px;
+  font-variant-numeric:tabular-nums;}
 .figframe{background:var(--output-paper);color:var(--output-ink);
   border:1px solid var(--output-line);border-radius:8px;
   padding:8px;overflow:auto;text-align:center;}
@@ -1199,15 +1211,27 @@ body:not(.light) .fz-btn:hover{color:#fff;border-color:var(--cyan);}
   z-index:2;margin:0;gap:6px;}
 .card.note-untitled .cardtitle{display:none;}
 /* a note whose title is the heading it stands under does not say it a
-   second time. Its buttons come up over the end of its first line when it
+   second time. Its buttons come up in the gap over its first line when it
    is pointed at or tabbed to, on the page's own colour, and stay while it
-   is pinned or labelled; a screen with no pointer has them always. */
+   is pinned or labelled; a screen with no pointer has them always. They
+   never stand on its words: the gap between two cells and the card's own
+   padding hold them, and the card is not clipped to its box meanwhile
+   (content-visibility does that). A press handed on by the scroll shield
+   comes before the card is hovered, and the clip's margin lets it find
+   them. */
 .content>.section>.card.note-dup:not(.collapsed)>.cardhead>.cardtitle{
   display:none;}
+.content>.section>.card:is(.note-dup,.note-untitled){
+  overflow-clip-margin:16px;}
+.content>.section>.card:is(.note-dup,.note-untitled):is(:hover,:focus-within,
+  .is-pinned,[class*=" mk-"]){content-visibility:visible;}
+@media (hover:none){
+  .content>.section>.card:is(.note-dup,.note-untitled){
+    content-visibility:visible;}}
 .content>.section>.card.note-dup:not(.collapsed)>.cardhead,
 .content>.section>.card.note-untitled:not(.collapsed)>.cardhead{
-  position:absolute;top:-2px;right:0;z-index:2;margin:0;gap:6px;
-  padding:3px 0 3px 10px;background:var(--vw-bg,var(--paper-2));}
+  position:absolute;top:-14px;right:0;z-index:2;margin:0;gap:6px;
+  padding:0 0 0 10px;background:var(--vw-bg,var(--paper-2));}
 @media (hover:hover){
   .content>.section>.card.note-dup:not(.collapsed)>.cardhead,
   .content>.section>.card.note-untitled:not(.collapsed)>.cardhead{
@@ -1292,7 +1316,7 @@ pre.result,pre.stream,pre.error{font-family:var(--mono);font-size:12px;
   background:var(--paper-2);border:1px solid var(--paper-3);
   border-radius:6px;padding:11px 13px;overflow:auto;margin:0;line-height:1.45;}
 /* one thing printed after another: a gap, not two boxes back to back */
-.cb-out>pre+pre{margin-top:8px;}
+.cb-out>:is(.result,.stream,.error)+pre{margin-top:8px;}
 pre.error{background:#fbf0ee;border-color:#f0d2cc;color:#8a3221;}
 /* what a library wrote to the error stream: a warning, quieter than an
    error */
@@ -1355,6 +1379,14 @@ pre.stream.ot-warning{background:#fbf6ea;border-color:#ecdcb4;color:#6e5212;}
   transition:color .15s;}
 .codetoggle:hover{color:var(--cyan-deep);}
 .codetoggle .chev{display:inline-block;transition:transform .2s;font-size:14px;}
+/* on the toggle's line, while the code is open on a notebook's page */
+.codecopy{display:none;font:500 12.5px var(--sans);color:var(--ink-3);
+  background:none;border:none;cursor:pointer;padding:2px;border-radius:5px;
+  align-items:center;gap:5px;float:right;}
+.codecopy:hover{color:var(--cyan-deep);}
+.codecopy .bic{width:12px;height:12px;flex:none;}
+.nbshell .content .codewrap[data-open]>.codecopy{display:inline-flex;
+  margin-top:2px;}
 .ct-hide{display:none;}
 .codewrap[data-open] .codetoggle .chev{transform:rotate(90deg);}
 .codewrap[data-open] .ct-show{display:none;}
@@ -1372,14 +1404,17 @@ pre.stream.ot-warning{background:#fbf6ea;border-color:#ecdcb4;color:#6e5212;}
    hides a card still hides this one. */
 :where(.section>.card[data-noout="1"]:not([hidden])){display:grid;}
 .section>.card[data-noout="1"]{
-  grid-template-columns:minmax(0,1fr) auto;column-gap:12px;
+  grid-template-columns:minmax(0,1fr) auto auto;column-gap:12px;
   align-items:center;padding-top:12px;padding-bottom:12px;}
 .section>.card[data-noout="1"]>*{grid-column:1/-1;}
 .section>.card[data-noout="1"]>.cardhead{grid-column:1;margin-bottom:0;}
 .section>.card[data-noout="1"]>.cardbody:not(:empty){margin-top:12px;}
 .section>.card[data-noout="1"]>.codewrap:not(.code-off){display:contents;}
 .section>.card[data-noout="1"]>.codewrap>.codetoggle{
-  grid-column:2;grid-row:1;white-space:nowrap;}
+  grid-column:3;grid-row:1;white-space:nowrap;}
+/* (Copy comes up to its left, and the toggle stays where it was pressed) */
+.section>.card[data-noout="1"]>.codewrap>.codecopy{
+  grid-column:2;grid-row:1;}
 .section>.card[data-noout="1"]>.codewrap>.codebody{grid-column:1/-1;}
 .section>.card[data-noout="1"]>.codewrap .codestep:first-child{
   margin-top:12px;}
@@ -1466,8 +1501,10 @@ a:focus-visible,button:focus-visible,.toggle:focus-visible{
   .cardhead{flex-wrap:wrap;row-gap:6px;}
   .cardhead .cardtitle{order:-1;flex:1 1 100%;}
   .section>.card[data-noout="1"]>.cardhead{grid-column:1/-1;}
-  .section>.card[data-noout="1"]>.codewrap>.codetoggle{grid-column:1/-1;
+  .section>.card[data-noout="1"]>.codewrap>.codetoggle{grid-column:1;
     grid-row:auto;justify-self:start;}
+  .section>.card[data-noout="1"]>.codewrap>.codecopy{grid-column:2/-1;
+    grid-row:auto;justify-self:end;}
 }
 
 @media (prefers-reduced-motion:reduce){

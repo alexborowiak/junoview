@@ -862,7 +862,7 @@ body.light .find-fmt .find-ck:hover{background:var(--surface-hover);}
 .deck.editing .an-item.an-offpage{outline:1px dashed #ffffff3d;
   outline-offset:2px;}
 .deck.editing .page-light .an-item.an-offpage{outline-color:#0000003a;}
-.deck.editing .an-item.an-offpage.sel{outline:none;}
+.deck.editing .an-item.an-offpage.sel:not(.grpsel){outline:none;}
 /* a custom page (poster / portrait) letterboxes in playback too */
 .deck.custom-page .vpage{display:flex;}
 /* the Page dropdown menu */
@@ -1618,11 +1618,9 @@ body.light .tab.tab-sub.current{background:color-mix(in srgb,var(--accent) 15%,t
 .pg-eyebrow{font:600 11.5px var(--sans);color:var(--chrome-ink-3);margin-bottom:8px;}
 .plotgraph{display:block;width:100%;height:auto;}
 .pg-edge{fill:none;stroke:#f0a848;stroke-width:1.6;opacity:.6;}
-.pg-node{cursor:pointer;}
-.pg-node rect{stroke:#ffffff26;stroke-width:1;
-  transition:filter .15s;}
-.pg-node:hover rect,.pg-node:focus rect{filter:brightness(1.18);
-  stroke:#ffffff66;}
+.pg-node{cursor:pointer;transition:filter .15s;}
+.pg-node rect{stroke:var(--pg-edge,#ffffff26);stroke-width:1;}
+.pg-node:hover,.pg-node:focus{filter:brightness(1.18);--pg-edge:#ffffff66;}
 .pg-node:focus{outline:none;}
 /* the node fills are the code-kind palette, the same in every scheme, so
    the label ink is fixed too (--chrome-0 goes near-white in the light
@@ -1634,7 +1632,8 @@ body.light .tab.tab-sub.current{background:color-mix(in srgb,var(--accent) 15%,t
   animation:slidein .28s ease;}
 @keyframes slidein{from{opacity:0;transform:translateY(8px);}
   to{opacity:1;transform:none;}}
-/* drawn again where it is: an edit, a step played (renderSlide) */
+/* there was a slide here already: drawn again, or the next one
+   (renderSlide) */
 .slide.slide-stays{animation:none;}
 .slide-titlecard{align-items:center;justify-content:center;text-align:center;
   gap:12px;}
@@ -3003,7 +3002,7 @@ body.light .img-row{color:var(--ink-2);}
   opacity:.85;box-sizing:border-box;}
 /* the armed mode's status: two short lines over Cancel */
 .et-status{min-width:150px;}
-.deck.erc-tight .et-status span+span{display:none;}
+.deck.erc-tight .et-status>span:not(:first-child){display:none;}
 /* A text box that is empty shows only a faint dashed edge, not generated
    placeholder text. */
 .deck.editing .an-item.an-text:not(.sel):has(>.an-tx:empty){
@@ -3054,7 +3053,7 @@ body.light .img-row{color:var(--ink-2);}
 /* The text strip is the widest thing on its tab and already a scroll box,
    so it gives width back first: a rung takes 80px off its ceiling and the
    arrows page the rest into view. Every tile stays whole. */
-.deck.erc1{--rbn-txstrip-max:604px;}
+.deck.erc1 .edit-tools{--rbn-txstrip-max:604px;}
 .deck.erc1 .rbn-row{column-gap:2px;}
 /* The rungs that narrow a small button are the ribbon's own (:where adds
    no weight, so they rank as they did). Every small button in the editor
@@ -3067,7 +3066,7 @@ body.light .img-row{color:var(--ink-2);}
    of tiles could not shrink at any rung. The token lets a rung shrink the
    width by one line, and no rung touches the type: the label just wraps a
    little sooner. */
-.deck.erc2{--rbn-tile-w:58px;--rbn-txstrip-max:524px;}
+.deck.erc2 .edit-tools{--rbn-tile-w:58px;--rbn-txstrip-max:524px;}
 .deck.erc2 .rbn-stack,.deck.erc2 .rbn-stack .rbn-col{gap:2px;}
 /* Spend box width before type size. On 1366-1440px laptops the ladder
    used to run to erc3's small type while the font select stayed at 94px
@@ -3080,7 +3079,7 @@ body.light .img-row{color:var(--ink-2);}
    big/small hierarchy — a label-only wall is the same flat wall that was
    rejected, arrived at from the other side. Density only, to the end. */
 .deck.erc3 .rbn-grp{padding-left:3px;padding-right:3px;}
-.deck.erc3{--rbn-txstrip-max:444px;}
+.deck.erc3 .edit-tools{--rbn-txstrip-max:444px;}
 .deck.erc3 :where(.edit-tools) .dbtn.rbn-sm,.deck.erc3 .rbn-row .dbtn.etm{
   padding-left:4px;padding-right:4px;}
 .deck.erc3 .rbn-row .fmt-range{width:56px;}
@@ -3338,7 +3337,7 @@ body.light #dc-play.primary:not(:hover){
    ribbon, dropping the group padding, column gap, button padding and icon
    gap by 1px each buys 40px, where taking the type from 9px to 8px would
    buy 48px and be unreadable. */
-.deck.erc-tight{--rbn-tile-w:52px;--rbn-txstrip-max:364px;}
+.deck.erc-tight .edit-tools{--rbn-tile-w:52px;--rbn-txstrip-max:364px;}
 /* a readout gives up its last few characters at the tightest rung; the
    whole name is on the tooltip */
 .deck.erc-tight .fx-tile>.rbn-foldval{max-width:56px;}
@@ -4041,6 +4040,9 @@ input.fmt-opval:focus{outline:none;border-color:var(--accent);
 .an-tbl td[contenteditable="plaintext-only"],
 .an-tbl th[contenteditable="plaintext-only"]{outline:2px solid var(--cyan);
   outline-offset:-2px;cursor:text;}
+/* the shape a line's end is being dragged to */
+.deck.editing .an-item.an-tieto{outline:2px solid var(--cyan);
+  outline-offset:2px;}
 .deck.editing .an-table{cursor:move;}
 .deck.editing .an-table.sel{outline:2px solid var(--cyan);outline-offset:1px;}
 /* a grip per column boundary: widths are dragged, never typed */
@@ -4470,7 +4472,7 @@ button.an-code-more:focus-visible{opacity:1;outline:none;
 .an-html-opt:hover,.an-html-opt:focus-within{
   background:color-mix(in srgb,var(--cyan) 18%,transparent);outline:none;}
 .an-html-opt input{margin:0;accent-color:var(--cyan);cursor:pointer;}
-.an-html-tab button+.an-html-opt,.an-html-opt+.an-html-opt{margin-left:2px;}
+.an-html-tab>.an-html-opt{margin-left:2px;}
 .mini-it.is-html img{object-fit:fill;}
 /* Contain by default: cover would silently clip the picture on any
    non-proportional resize. A crop must still fill first, or the mask
@@ -4848,7 +4850,7 @@ body.light .refp-row:hover,body.light .refp-seg>button:hover{background:#0000000
 .citepane.pane-max .refp-row:not(.open) .refp-btns{display:none;}
 /* the footnote strip a slide's citations land in */
 .slide-citefoot{position:absolute;left:4%;right:4%;bottom:1.2%;
-  font-size:0.9em;opacity:.7;line-height:1.35;pointer-events:none;
+  padding-right:3.5%;opacity:.7;line-height:1.35;pointer-events:none;
   text-align:left;}
 .tablepane .tp-hint{opacity:.75;font-size:11px;text-transform:none;
   letter-spacing:0;line-height:1.4;}
@@ -7073,6 +7075,13 @@ body.light .oh-head{background:var(--chrome-2);}
    actually typing in it */
 .deck.editing .an-text,.deck.editing .an-title{cursor:move;}
 .deck.editing .an-item.an-editing{cursor:auto;}
+/* ...and the edge of the box you are typing in still moves it: a band over
+   the selection line, 5px outside the box and 3px in (25 boxEdgeAt), with
+   its middle cut out so the words keep the pointer */
+.deck.editing .an-item.an-editing.sel:not(.grpsel)::before{z-index:1;
+  cursor:move;clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,
+    8px 8px,8px calc(100% - 8px),calc(100% - 8px) calc(100% - 8px),
+    calc(100% - 8px) 8px,8px 8px);}
 .deck.editing .an-item.an-editing .an-tx{cursor:text;}
 .an-handle{cursor:move;color:var(--chrome-ink-2);font-size:.65em;flex:none;
   user-select:none;margin-top:.3em;}
@@ -7344,9 +7353,12 @@ body:not(.light) .deck.editing .deck-stage .slide.page-light{
   border-radius:0;padding:0 4px;font-size:28px;line-height:1.35;}
 .an-auto-note .note *{color:inherit;}
 /* a recoloured markdown card carries its text colour to every child
-   (headings, lists, bold) so the whole note reads in the chosen colour */
-.an-cell[style*="--nb-tx"] .note,
-.an-cell[style*="--nb-tx"] .note *{color:var(--nb-tx);}
+   (headings, lists, bold) so the whole note reads in the chosen colour.
+   Keyed on a class, never on [style]: a rule that reaches what is inside
+   an element by its style attribute has the browser restyle everything
+   inside any element, each time any inline style is written. */
+.an-cell.an-nbtx .note,
+.an-cell.an-nbtx .note *{color:var(--nb-tx);}
 /* A note on a slide is the slide's, never the reader's. app.css keeps
    body:not(.light) .note (0,2,1) for custom views, which would outrank
    every note rule here: under the Dark app scheme a note frame would use
@@ -7952,6 +7964,13 @@ body.light .mp-menu .find-ck:hover{background:var(--surface-hover);}
 /* a finger on the editing canvas edits it rather than scrolling or zooming
    the page; while presenting, only a sideways swipe is the show's */
 .deck.editing .annot-layer{touch-action:none;}
+/* two fingers are the canvas's, not the browser's; and one scrolls a
+   logbook's pages, until it is on an object that is selected */
+.deck.editing .deck-stage{touch-action:pan-x pan-y;}
+.deck.editing.kind-starboard .deck-stage{touch-action:none;}
+.deck.editing.kind-logbook .annot-layer{touch-action:pan-x pan-y;}
+.deck.editing.kind-logbook .annot-layer :is(.an-item.sel:not(.lb-body),
+  .an-endpt,.an-resize,.an-rot,.an-adj){touch-action:none;}
 .deck:not(.editing) .deck-stage{touch-action:pan-y pinch-zoom;}
 /* the Shapes window's search, in its header */
 .strip-all-h{display:flex;align-items:center;gap:8px;}
@@ -8013,7 +8032,7 @@ body.th-colorful .edit-tools :is(#trans-opts,#fx-opts)>.rbn-cell.rbn-seg{
 .pz-set[hidden]{display:none;}
 .pz-set>legend{float:left;width:100%;padding:0;margin:0 0 2px;
   font-size:12px;font-weight:600;color:var(--chrome-ink-2,#93a8ba);}
-.pz-set>legend+*{clear:both;}
+.pz-set>:not(legend){clear:both;}
 .pz-opt{display:flex;gap:9px;align-items:flex-start;cursor:pointer;
   font-size:13px;line-height:1.4;color:var(--chrome-ink);}
 .pz-opt>input{flex:none;margin:2px 0 0;width:15px;height:15px;
@@ -9897,7 +9916,8 @@ body.light .sv-rail{border-top-color:#0000001f;}
 .jv-laserdot{position:fixed;z-index:420;width:16px;height:16px;
   margin:-8px 0 0 -8px;border-radius:50%;pointer-events:none;
   background:#ff3b30;box-shadow:0 0 6px 2px #ff3b30aa,0 0 22px 8px #ff3b3055;}
-body.jv-laser .deck-stage{cursor:none;}
+/* whatever is under it has a pointer of its own (51 ptrSay) */
+.deck-stage.ptr-off,.deck-stage.ptr-off *{cursor:none!important;}
 /* The lens element is .jv-lensbox; .jv-lens is the body flag (talkSync
    toggles it, the rule below reads it). They must not share a name: the
    body itself would become position:fixed and pointer-events:none while
@@ -9913,6 +9933,7 @@ body.jv-laser .deck-stage{cursor:none;}
 .jv-lensbox *{pointer-events:none!important;}
 body.jv-lens .deck-stage{cursor:crosshair;}
 .jv-black{position:fixed;inset:0;z-index:430;background:#000;cursor:pointer;}
+.jv-black.white{background:#fff;}
 
 /* the free-crop lasso. An overlay over the annot layer, so the canvas
    mousedown handler (gatekeeper for selection, marquee, resize, rotate,
@@ -10207,7 +10228,7 @@ body.light .seq-cell b{color:var(--ink);}
 /* the modifier hints are the first words to go when the row is
    tight -- they explain, the tooltips repeat them, and nothing acts
    on them; the count stays */
-.deck.erc-tight .seq-cell:not(.fmt-path) span+span{display:none;}
+.deck.erc-tight .seq-cell:not(.fmt-path)>span:not(:first-child){display:none;}
 /* The effect gallery. Cards are .sh-opt, which is already icon-over-word,
    so this only lays them out and gives the popover its heading, its
    scroller and its footer. The strip shows five and a half cards on
@@ -10576,7 +10597,7 @@ body.light .sh-menu.lay-ideas{background:var(--chrome-2);}
   background:none;color:var(--chrome-ink-2);cursor:pointer;font-size:8px;
   line-height:1;
   display:flex;align-items:center;justify-content:center;}
-.strip-nav>button+button{border-top:1px solid #ffffff14;}
+.strip-nav>button:not(:first-child){border-top:1px solid #ffffff14;}
 .strip-nav>.strip-more{font-size:12px;}
 .strip-nav>button:hover:not(:disabled){
   background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--chrome-ink);}
@@ -11548,11 +11569,15 @@ body.light .deck-notesed,body.light .img-ov,body.light .vfull{
 
 /* ---- The picked cells, the Lines look, and the table menus ----
    A picked cell is tinted and ringed in the accent, inside its own rules
-   so the grid does not shift. Only while editing: drawTable adds the
-   class from the pick, and nothing is picked in a show or a print. */
+   so the grid does not shift. The one clicked as the table was selected is a
+   thin ring alone: it says where a row is added, and Delete is the table's.
+   Only while editing: drawTable adds the classes from the pick, and nothing
+   is picked in a show or a print. */
 .deck.editing .an-tbl td.tc-sel,.deck.editing .an-tbl th.tc-sel{
   box-shadow:inset 0 0 0 2px var(--accent,var(--cyan)),
     inset 0 0 0 999px color-mix(in srgb,var(--accent,#39a9c0) 16%,transparent);}
+.deck.editing .an-tbl .tc-sel.tc-at{
+  box-shadow:inset 0 0 0 1.5px var(--accent,var(--cyan));}
 .an-table.tst-lines .an-tbl th{background:none;
   border-bottom-width:calc(var(--tbl-sw,1px) * 2.5);}
 .sh-menu.tbl-menu{display:flex;flex-direction:column;gap:3px;
@@ -11658,7 +11683,7 @@ body.jv-inking .deck-toast{bottom:64px;}
   text-align:left;font:600 11px var(--sans);color:var(--chrome-ink-2);
   overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
 .cmt-card{background:var(--chrome-1);border:1px solid var(--chrome-line);
-  border-radius:8px;
+  border-radius:8px;cursor:pointer;
   padding:7px 9px;display:flex;flex-direction:column;gap:5px;}
 .cmt-card.done{opacity:.75;}
 .cmt-card.cmt-flash{box-shadow:0 0 0 2px var(--accent,var(--cyan));}
@@ -12975,7 +13000,7 @@ body.light .sw,body.light .sw.sw-tok,body.light .sw-rc{border-color:#0000002e;}
 /* ...and the row at its roomiest: the same height, wider and larger type.
    A button's own padding is set on the ribbon and not on the deck, so the
    small buttons outside it keep theirs (the rungs above). */
-.deck.erc-roomy{--rbn-tile-w:82px;--rbn-col-gap:5px;--rbn-grp-px:12px;}
+.deck.erc-roomy .edit-tools{--rbn-tile-w:82px;--rbn-col-gap:5px;--rbn-grp-px:12px;}
 .deck.erc-roomy .edit-tools{--rbn-btn-px:10px;--rbn-btn-gap:6px;}
 .deck.erc-roomy .edit-tools .dbtn,.deck.erc-roomy .rbn-geom .geo,
 .deck.erc-roomy .rbn-geom input,.deck.erc-roomy .cell-lab{font-size:13.5px;}
@@ -13001,8 +13026,10 @@ body.light .sw,body.light .sw.sw-tok,body.light .sw-rc{border-color:#0000002e;}
 .an-tx.pv-run-b::selection{background:var(--pv);}
 /* the words a size box or typeface list is about to change (keptMark) */
 ::highlight(jv-kept){background:var(--sel-bg,#3b82f680);}
-/* the words Find is on, lit as its list marks them (60 paintHit) */
+/* the words Find is on, lit as its list marks them (60 paint) */
 ::highlight(jv-find){background-color:var(--cyan);color:var(--on-accent);}
+/* every other match on the page: see-through, the words keep their ink */
+::highlight(jv-found){background-color:rgba(64,170,220,.32);}
 ::highlight(jv-pv-c){color:var(--pv);}
 ::highlight(jv-pv-b){background-color:var(--pv);}
 .an-tx.pv-box{color:var(--pv)!important;}
@@ -13874,7 +13901,7 @@ body.light .lb-hf-bar{background:#fff;color:#1b2733;border-color:#d5dde5;}
   transform-origin:top left;}
 /* A starboard has no page edge (its frame is only a starting point), so
    nothing on it counts as stray off the page (.an-offpage) */
-.deck.kind-starboard.editing .an-item.an-offpage{outline:none;}
+.deck.kind-starboard.editing .an-item.an-offpage:not(.grpsel){outline:none;}
 .deck.kind-starboard.sb-pan .deck-stage,
 .deck.kind-starboard.sb-space .deck-stage{cursor:grab;}
 .deck.kind-starboard.sb-panning .deck-stage,
@@ -13891,6 +13918,11 @@ body.light .lb-hf-bar{background:#fff;color:#1b2733;border-color:#d5dde5;}
 .deck.sb-pan .sb-star,.deck.sb-space .sb-star{cursor:inherit!important;}
 .sb-star.sb-star-under{visibility:hidden;pointer-events:none;}
 .deck.sb-star-drag,.deck.sb-star-drag *{cursor:move!important;}
+/* a board moved to an empty stretch of it: the way back */
+.dbtn.sb-lost{position:absolute;left:50%;top:14px;z-index:9;
+  transform:translateX(-50%);background:var(--chrome-2);
+  box-shadow:0 4px 14px rgba(0,0,0,.28);}
+.dbtn.sb-lost[hidden]{display:none;}
 /* The Grid and Star menus (Home > Look) */
 .bg-menu .sb-tick{flex:0 0 100%;display:flex;align-items:center;gap:7px;
   font:12px var(--sans);color:var(--chrome-ink);padding:4px 0;cursor:pointer;}
@@ -16044,7 +16076,7 @@ body.light .jn-prop-in[type="date"]{color-scheme:light;}
 .jn.is-gallery .jn-pics{flex:0 0 160px;height:160px;overflow:hidden;flex-wrap:nowrap;}
 .jn.is-gallery .jn-pics img{width:100%!important;height:100%!important;max-height:none;
   flex:1 1 100%!important;aspect-ratio:auto!important;object-fit:cover;}
-.jn.is-gallery .jn-pics img~img{display:none;}
+.jn.is-gallery .jn-pics>img:not(:first-child){display:none;}
 .jn.is-gallery .jn-words{flex:1 1 auto;min-height:0;overflow:hidden;}
 .jn.is-gallery .jn-card-in:not(:has(>.jn-pics)) .jn-body{font-size:15.5px;
   line-height:1.45;}
@@ -17015,10 +17047,16 @@ body.light .gd-arrow{filter:url(#gd-pencil) drop-shadow(0 0 1px #fff)
   accent-color:var(--accent);opacity:0;}
 /* the row pointed at shows its tick; once one is ticked, all show; the
    tick for every file shows while the list is pointed at */
-#deck-folder .fdp-files>:hover .fdp-tick,#deck-folder .fdp-tick:checked,
+#deck-folder .fdp-files:not(.fdp-icons)>:hover .fdp-tick,
+#deck-folder .fdp-icon:hover .fdp-tick,#deck-folder .fdp-tick:checked,
 #deck-folder .fdp-tick:focus-visible,#deck-folder.fdp-ticking .fdp-tick,
 #fdp-col:has(>.fdp-files:hover) .fdp-tick-all,
 #fdp-col>.fdp-cols:hover .fdp-tick-all{opacity:1;}
+/* (a tile's is at its picture's corner) */
+#deck-folder .fdp-icon{position:relative;}
+#deck-folder .fdp-icon .fdp-tick{left:14px;top:14px;transform:none;}
+#deck-folder .fdp-icon:has(>.fdp-tick:checked){
+  background:color-mix(in srgb,var(--accent) 16%,transparent);}
 #deck-folder .fdp-cols{min-height:32px;}
 #deck-folder .fdp-cols.fdp-tickbar>.ct-c-name{grid-column:1/-1;gap:8px;
   font-size:12px;color:var(--chrome-ink);}

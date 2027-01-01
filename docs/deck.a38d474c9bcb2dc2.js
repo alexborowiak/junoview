@@ -32,6 +32,15 @@
   var $=function(s,r){return (r||document).querySelector(s);};
   var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
   function esc(t){var d=document.createElement('div');d.textContent=(t==null?'':String(t));return d.innerHTML;}
+  /* Two names in the order a person reads them, for sort(): "Talk 2" before
+     "Talk 10", and a capital or an accent no reason to come first or last.
+     Every list of files, folders, notes and styles is in this order, so the
+     same ones stand in the same order wherever they are listed. */
+  function nameCmp(a,b){
+    var c=nameCmp.by||(nameCmp.by=new Intl.Collator(undefined,
+      {numeric:true,sensitivity:'base'}));
+    return c.compare(String(a),String(b));
+  }
   /* A copy that shares nothing with what it copies but the text of its
      strings. It is what JSON.parse(JSON.stringify(o)) gives, value for
      value: what JSON leaves out is left out, and toJSON is asked the same
@@ -1759,6 +1768,8 @@
       zoom=deckZoom||1;
     }
     var fit=pageFit(pg,zoom),w=fit[0],h=fit[1];
+    /* the scroll view's place, read while the pages are as they were */
+    var place=mode==='edit'&&typeof svHolds==='function'?svHolds(w,h):null;
     slideEl.style.width=w+'px';
     slideEl.style.height=h+'px';
     /* the stylesheet's flex:1 / max-height:100% must not fight the explicit
@@ -1781,7 +1792,7 @@
     if(typeof isStarboard==='function'&&isStarboard())
       sbPlace(slideEl,sw,sh);
     /* the scroll view's pictures are the live page's size */
-    if(mode==='edit'&&typeof svSize==='function') svSize(w,h);
+    if(mode==='edit'&&typeof svSize==='function') svSize(w,h,place);
   }
   /* `rendering`: renderSlide is the caller, and paints the furniture
      itself once the annots are in -- painting it here first only to be
@@ -1808,11 +1819,98 @@
     if(!sl||sl.parentNode!==stage||!sl.style) return;
     layer._zoomStamp=(pres.slides[cur]===s)?zoomStamp(sl,s):null;
   }
+  /* ---- A zoom carries the page, then draws it ----
+     Drawing everything on a page takes longer than a frame, and a zoom
+     that glides asks for a dozen. So while one is moving (zoomMoving) the
+     page takes each new size, and what is drawn on it is scaled to fit as
+     it stands: a transform, which lays nothing out. ZOOM_REST ms after the
+     last move it is drawn once, sharp, at the size it stopped at.
+
+     Each layer keeps the size it was drawn at for as long as it is carried
+     (_carry). A place on the page is a share of the layer's rectangle,
+     which a transform moves with it, so it needs nothing; a length in px
+     is asked of the size the layer was drawn at (layerH). A render sets
+     its layer down first (renderAnnots).
+
+     A page with something blended into what is under it is drawn at every
+     step: a scaled layer is a group of its own, and the colours would
+     change for the length of the zoom. */
+  var zoomMoving=false,zoomUp=false,zoomRestT=0,ZOOM_REST=120;
+  var ZOOM_LAYERS=':scope>.annot-layer,:scope>.slide-mast,:scope>.slide-paper';
+  /* picks the page up as it stands, before it takes its next size: w0, h0
+     is the size it has, which must be the one it was drawn at. Returns
+     whether it could. */
+  function zoomPickUp(slideEl,w0,h0){
+    var l=slideEl.querySelector(':scope>.annot-layer');
+    if(!l||l._fc||slideEl.classList.contains('has-blend')) return false;
+    if(l._carry) return true;
+    if(String(l._zoomStamp||'').indexOf(w0+'|'+h0+'|')!==0) return false;
+    /* every layer is measured before any is written to */
+    var up=$$(ZOOM_LAYERS,slideEl).map(function(n){
+      return {n:n,r:n.getBoundingClientRect()};
+    }).filter(function(x){return x.r.width&&x.r.height;});
+    up.forEach(function(x){
+      var st=x.n.style;
+      /* (fw, fh: the page's own frame, where it has one, is outside them) */
+      x.n._carry={w:x.r.width,h:x.r.height,
+        fw:parseFloat(w0)-x.r.width,fh:parseFloat(h0)-x.r.height};
+      st.right=st.bottom='auto';
+      st.width=x.r.width+'px';st.height=x.r.height+'px';
+      st.transformOrigin='0 0';st.willChange='transform';
+    });
+    return !!l._carry;
+  }
+  function zoomCarry(slideEl,h0){
+    var w=parseFloat(slideEl.style.width),h=parseFloat(slideEl.style.height);
+    zoomUp=true;
+    $$(ZOOM_LAYERS,slideEl).forEach(function(n){
+      var c=n._carry;
+      if(c) n.style.transform='scale('+((w-c.fw)/c.w).toFixed(5)+','
+        +((h-c.fh)/c.h).toFixed(5)+')';
+    });
+    /* the header, footer, number and watermark are words sized in px */
+    [].forEach.call(slideEl.children,function(n){
+      if(!n.style.fontSize) return;
+      if(!n._carryF) n._carryF=parseFloat(n.style.fontSize)/parseFloat(h0);
+      n.style.fontSize=(n._carryF*h).toFixed(2)+'px';
+    });
+  }
+  function zoomSetDown(n){
+    if(!n._carry) return;
+    n._carry=null;
+    ['right','bottom','width','height','transformOrigin','willChange',
+     'transform'].forEach(function(p){n.style[p]='';});
+  }
+  /* The zoom has stopped: the page is drawn. Not while the page is pressed
+     (54b svPointer), which would lose what the press is on. */
+  function zoomRestSoon(){
+    clearTimeout(zoomRestT);
+    zoomRestT=setTimeout(function(){
+      if(svPointer||zoomFrame||sbGlideF) zoomRestSoon();
+      else zoomRest();
+    },ZOOM_REST);
+  }
+  function zoomRest(){
+    clearTimeout(zoomRestT);zoomRestT=0;
+    if(!zoomUp) return;
+    var x=stage.scrollLeft,y=stage.scrollTop;
+    /* (not a scroll to settle on another slide, 54b) */
+    svIgnoreUntil=performance.now()+250;
+    applyZoom();
+    if(stage.scrollLeft!==x) stage.scrollLeft=x;
+    if(stage.scrollTop!==y) stage.scrollTop=y;
+  }
   function applyZoom(rendering){
     if(rendering) zoomOwed=false;
     else if(zoomHold){zoomOwed=true;return;}
     if(deckEl.hidden) return;
     var slideEl=stage.querySelector('.slide'); if(!slideEl) return;
+    var w0=slideEl.style.width,h0=slideEl.style.height,
+      carry=zoomMoving&&!rendering&&zoomPickUp(slideEl,w0,h0);
+    if(!carry&&zoomUp){
+      zoomUp=false;
+      $$(ZOOM_LAYERS,slideEl).forEach(zoomSetDown);
+    }
     if(mode==='edit'){
       sizeSlideTo(slideEl,deckZoom||1);
       /* Always a percentage, never the word "Fit": between a - and a +,
@@ -1847,6 +1945,14 @@
          window's shape while text and cell zoom key on layer height, so
          everything would scale by a different amount on every screen. */
       sizeSlideTo(slideEl,1);
+    }
+    if(carry){
+      zoomCarry(slideEl,h0);
+      syncGuides();
+      if(mode==='edit') miniSoon();
+      if(typeof lbHfFit==='function') lbHfFit();
+      zoomRestSoon();
+      return;
     }
     /* Text is sized as a percentage of the page, worked out from the
        layer's height when the annotations render. Zooming resizes the page
@@ -1920,8 +2026,8 @@
     var slideEl=stage.querySelector('.slide');
     if(!slideEl){setZoom(z);return;}
     var fx=zoomFX,fy=zoomFY;
-    zoomAnchored=true;
-    try{setZoom(z);}finally{zoomAnchored=false;}
+    zoomAnchored=zoomMoving=true;
+    try{setZoom(z);}finally{zoomAnchored=zoomMoving=false;}
     /* the scroll writes below are the zoom's, not a scroll to settle on
        another slide (54b) */
     if(typeof svIgnoreUntil==='number') svIgnoreUntil=performance.now()+250;
@@ -1934,9 +2040,10 @@
   function zoomNow(){return zoomFrame?zoomGoal:(deckZoom||1);}
   var zoomCost=0;
   function zoomGlide(z,cx,cy){
-    if(!zoomFrame||cx!==zoomCX||cy!==zoomCY) zoomPin(cx,cy);
     /* a board zooms out to see a lot of it, and in its show too */
     var sbz=typeof isStarboard==='function'&&isStarboard();
+    if(sbz) sbGlideStop();
+    if(!zoomFrame||cx!==zoomCX||cy!==zoomCY) zoomPin(cx,cy);
     zoomGoal=sbz?Math.min(SB_ZMAX,Math.max(SB_ZMIN,z))
       :Math.min(6,Math.max(0.25,z));
     zoomCX=cx;zoomCY=cy;
@@ -1956,19 +2063,36 @@
     }
     zoomFrame=requestAnimationFrame(step);
   }
-  /* the buttons and keys hold the middle of the view, or, while words
-     are being written, the caret, as Word's zoom does: zoomed about the
-     middle, the line being written went off the screen */
+  /* the buttons and keys hold the middle of the view or, so that what is
+     being worked on does not go off the screen, the caret while words are
+     being written and else the middle of what is selected */
   function zoomStep(k){
     var b=stage.getBoundingClientRect(),cx=b.left+b.width/2,cy=b.top+b.height/2;
     var ed=typeof activeTextEditable==='function'?activeTextEditable():null,
-      sl=window.getSelection();
+      sl=window.getSelection(),on=mode==='edit'&&!ed&&zoomSelAt(b);
+    if(on){cx=on.x;cy=on.y;}
     if(ed&&sl&&sl.rangeCount&&ed.contains(sl.focusNode)){
       var qs=sl.getRangeAt(0).getClientRects(),q=qs.length?qs[qs.length-1]:null;
       if(q&&q.top>=b.top&&q.bottom<=b.bottom&&q.left>=b.left&&q.right<=b.right){
         cx=q.left;cy=q.top+q.height/2;}
     }
     zoomGlide(zoomNow()*k,cx,cy);
+  }
+  /* the middle of what is selected, of as much of it as is in the view `b`;
+     null with none of it there */
+  function zoomSelAt(b){
+    var l=Infinity,t=Infinity,r=-Infinity,m=-Infinity;
+    selIdxs().forEach(function(i){
+      var e=stage.querySelector('.annot-layer .an-item[data-idx="'+i+'"]');
+      if(!e||e.classList.contains('lb-body')||!e.getClientRects().length)
+        return;
+      var q=e.getBoundingClientRect();
+      l=Math.min(l,q.left);t=Math.min(t,q.top);
+      r=Math.max(r,q.right);m=Math.max(m,q.bottom);
+    });
+    l=Math.max(l,b.left);t=Math.max(t,b.top);
+    r=Math.min(r,b.right);m=Math.min(m,b.bottom);
+    return r>=l&&m>=t?{x:(l+r)/2,y:(t+m)/2}:null;
   }
   function zoomFit(){
     if(zoomFrame){cancelAnimationFrame(zoomFrame);zoomFrame=0;}
@@ -5855,6 +5979,13 @@
     ribbonFitOwed=false;
     fitEditRibbon();
   }
+  /* the same for a few steps in a row that each ask for a fit: one, when
+     they are done */
+  function ribbonFitOnce(fn){
+    if(ribbonFitHold) return fn();
+    ribbonFitHold=true;
+    try{return fn();}finally{ribbonFitRelease();}
+  }
   /* ---- Slide first, ribbon a frame later ----
      The ribbon's first fit of a session forces the editor's first layout
      and then climbs its rungs, which dominates the first deck open. On a
@@ -8882,7 +9013,13 @@
     if(dockSt) return dockSt;
     var o=null;
     try{o=JSON.parse(lsGet(DOCK_KEY)||'null');}catch(e){}
-    dockSt=dockNorm(o||dockFromKeys(lsGet,SCOPE));
+    if(!o){
+      o=dockFromKeys(lsGet,SCOPE);
+      /* at a phone's width the slide or the page has all of it, and the
+         thumbnails come out over it when they are asked for */
+      if(window.innerWidth<600) o.auto[o.side.film||'left']=1;
+    }
+    dockSt=dockNorm(o);
     return dockSt;
   }
   function dockKeep(){lsSet(DOCK_KEY,JSON.stringify(dockS()),true);}
@@ -9129,9 +9266,10 @@
     });
   }
   /* what a panel is called where its tab's word changes with the file:
-     its View tile */
+     its View tile, and its button along the foot on a phone */
   function dockTitles(){
-    [['#vw-files','filespane'],['#vw-versions','film']].forEach(function(x){
+    [['#vw-files','filespane'],['#vw-versions','film'],
+     ['#sht-film','film']].forEach(function(x){
       var b=$(x[0]),nm=dockName(x[1]);
       if(b&&b.lastChild&&b.lastChild.nodeType===3
          &&b.lastChild.nodeValue!==' '+nm) b.lastChild.nodeValue=' '+nm;
@@ -9376,6 +9514,11 @@
       var b=$(p[0]),w=dockTab(p[1]),edge=!!w&&!w.hidden&&!none;
       if(b&&b.hidden!==edge){b.hidden=edge;moved=true;}
     });
+    /* (the thumbnails have a button along the foot there) */
+    var f=$('#sht-film'),foot=!!dockPhone&&dockPhone.matches&&dockHas('film')
+      &&dockSide('film')!=='bottom';
+    if(f&&f.hidden===foot){
+      f.hidden=!foot;if(typeof shtFit==='function') shtFit();}
     if(moved&&typeof syncRibbonGroups==='function') syncRibbonGroups();
   }
   /* ---- A file's own panels ----
@@ -9755,12 +9898,21 @@
     document.addEventListener('pointerdown',function(e){
       if(!dockHold||!e.target.closest) return;
       if(dockInside(dockHold,e.target)
-         ||e.target.closest('.sh-menu,.dc-menu,#vw-files,#vw-versions')) return;
+         ||e.target.closest(
+           '.sh-menu,.dc-menu,#vw-files,#vw-versions,#sht-film')) return;
       dockTuck(dockHold);
     },true);
     document.addEventListener('keydown',function(e){
       if(e.key==='Escape'&&dockHold) dockTuck(dockHold);});
-    [['#vw-files','filespane'],['#vw-versions','film'],
+    /* (a phone: the slide, page or heading chosen in it is what was wanted,
+       and the pane goes from in front of it) */
+    $('#deck-create').addEventListener('click',function(e){
+      if(dockPhone&&dockPhone.matches&&dockIsOut('film')
+         &&e.target.closest('.film-row,.lb-nav-i')
+         &&!e.target.closest('button:not(.lb-nav-i),input'))
+        dockTuck(dockSide('film'));
+    });
+    [['#vw-files','filespane'],['#vw-versions','film'],['#sht-film','film'],
      ['#vw-linked-pane','linkpane']].forEach(function(x){
       var b=$(x[0]);
       if(b) b.addEventListener('click',function(){dockToggle(x[1]);});
@@ -12631,8 +12783,14 @@
     });
     return out;
   }
+  /* the one allSaved() lists under this name. Only that one is copied: a
+     notebook's presentations are whole files, pictures and all, and one
+     press of a button asks for a file by name dozens of times. */
   function savedByName(name){
-    return allSaved().filter(function(p){return p.name===name;})[0]||null;
+    var p=savedRawByName(name);
+    if(!p||projectPres.indexOf(p)>=0) return p;
+    var cp=deep(p);cp.name=name;
+    return cp;
   }
 
   /* ---------- draft persistence scope ---------- */
@@ -13451,8 +13609,11 @@
       var ni=p.items||0;
       bits.push(ni+' item'+(ni===1?'':'s'));
     } else if(p.view){}
-    else if(p.kind&&typeof kindCount==='function')
-      bits.push(kindCount(p.kind,p.slides||0));
+    /* (a logbook's pages are counted once it has been laid out) */
+    else if(p.kind&&typeof kindCount==='function'){
+      if(p.slides||p.kind!=='logbook')
+        bits.push(kindCount(p.kind,p.slides||0));
+    }
     else if(p.slides!=null) bits.push(p.slides+' slide'+(p.slides===1?'':'s'));
     /* and what is grouped with it */
     if(p.group&&p.group.length)
@@ -13647,16 +13808,27 @@
   }
   /* Home's Remove from Recent: takes the presentation off the Recent list
      and nothing else. The presentation, its pin and its home are
-     untouched, and opening it again puts it back. */
+     untouched, and opening it again puts it back. Returns what puts it back
+     where it was in the list (Undo). */
   function dropRecentPresentation(name){
-    var recent=[];
-    try{recent=JSON.parse(lsGet(PRESENT_RECENT_KEY)||'[]');}catch(e){}
-    if(!Array.isArray(recent)) recent=[];
-    lsSet(PRESENT_RECENT_KEY,JSON.stringify(
-      recent.filter(function(n){return n!==name;})));
-    if(typeof renderDeckPresentationDrawer==='function')
-      renderDeckPresentationDrawer();
-    if(typeof renderPresentationHub==='function') renderPresentationHub();
+    function now(){
+      var r=[];
+      try{r=JSON.parse(lsGet(PRESENT_RECENT_KEY)||'[]');}catch(e){}
+      return Array.isArray(r)?r:[];
+    }
+    function put(r){
+      lsSet(PRESENT_RECENT_KEY,JSON.stringify(r));
+      if(typeof renderDeckPresentationDrawer==='function')
+        renderDeckPresentationDrawer();
+      if(typeof renderPresentationHub==='function') renderPresentationHub();
+    }
+    var at=now().indexOf(name);
+    put(now().filter(function(n){return n!==name;}));
+    return function(){
+      var r=now();
+      if(at<0||r.indexOf(name)>=0) return;
+      r.splice(at,0,name);put(r);
+    };
   }
   function forgetRememberedPresentation(name){
     var recent=[];
@@ -13949,10 +14121,11 @@
     draftsLoadLocal();
     var last=lsGet(PFX+'last');
     /* (a project's record is a list of files: it has no page to open on) */
-    var shut=allSaved().filter(function(p){return !isBinderPres(p);});
-    var lastOne=last&&(loadDraft(last)||savedByName(last));
+    var shut=savedNameList().filter(function(n){
+      return !isBinderPres(savedRawByName(n));});
+    var lastOne=last&&(loadDraft(last)||savedRawByName(last));
     if(lastOne&&!isBinderPres(lastOne)) loadPresentation(last);
-    else if(shut.length) loadPresentation(shut[0].name);
+    else if(shut.length) loadPresentation(shut[0]);
     /* the other two branches sync via histReset; this one must too —
        "every path that installs a new pres", as syncCustomTypes says */
     else {pres=defaultPres();source='auto';syncCustomTypes();}
@@ -15212,6 +15385,16 @@
     var gone=jump>0?was.length-pres.slides.length:0;
     if(gone>0&&was.slice(jump+gone).every(function(w2,k){
       return histSlideSig(w2)===histSlideSig(pres.slides[jump+k]);})) jump--;
+    /* what was selected goes back to another slide or page than it is on (it
+       was dragged from there): that one */
+    if(keepOids.length&&(isLogbook()||was.length===pres.slides.length)){
+      var holds=function(s){
+        return !!s&&(s.annots||[]).some(function(a){
+          return !!a&&a.oid===keepOids[0];});},
+        home=pres.slides.findIndex(function(s,k){
+          return holds(s)&&!holds(was[k]);});
+      if(home>=0) jump=home;
+    }
     if(jump>=0) cur=jump;
     if(d.showNums) pres.showNums=1; else delete pres.showNums;
     if(d.pzMark) pres.pzMark=d.pzMark; else delete pres.pzMark;
@@ -15404,6 +15587,44 @@
     if(typeof atxHistSync==='function') atxHistSync();
     /* ...and the References pane, a source removed or added back */
     if(typeof citePaneSync==='function') citePaneSync();
+    selSee();
+  }
+  /* What is selected comes into view, after an undo (which puts a thing back
+     where it was) or when a logbook's picture went on to another page: on a
+     zoomed slide, in a logbook or in the scroll view it may be off the part
+     on screen. A board goes to it as to anything selected (sbSeeSel). */
+  function selSee(){
+    if(mode!=='edit'||typeof selAnnot!=='number') return;
+    if(isStarboard()){sbSeenSel='';sbSeeSel();return;}
+    function look(){
+      if(mode!=='edit'||deckEl.hidden) return;
+      var v=stage.getBoundingClientRect(),bs=selIdxs().map(function(i){
+        return stage.querySelector('.annot-layer .an-item[data-idx="'+i+'"]');
+      }).filter(function(e){
+        return e&&e.getClientRects().length&&!e.classList.contains('lb-body');
+      }).map(function(e){return e.getBoundingClientRect();});
+      var to=offView(bs,v);
+      if(!to) return;
+      svIgnoreUntil=performance.now()+250;
+      stage.scrollLeft+=to.x;stage.scrollTop+=to.y;
+    }
+    requestAnimationFrame(look);
+    /* (a picture in line is placed a moment later, with its line) */
+    if(isLogbook()) setTimeout(look,200);
+  }
+  /* how far to scroll the view `v` for the first of `bs` to stand in the
+     middle of it, or null with one of them in view already */
+  function offView(bs,v){
+    function in1(a,z,lo,hi){
+      return Math.min(z,hi)-Math.max(a,lo)>=Math.min(12,z-a);}
+    if(!bs.length||bs.some(function(b){
+      return in1(b.left,b.right,v.left,v.right)
+        &&in1(b.top,b.bottom,v.top,v.bottom);})) return null;
+    var b=bs[0];
+    return {x:in1(b.left,b.right,v.left,v.right)?0
+        :(b.left+b.right-v.left-v.right)/2,
+      y:in1(b.top,b.bottom,v.top,v.bottom)?0
+        :(b.top+b.bottom-v.top-v.bottom)/2};
   }
   /* File control, or a page of the project's own (an album, a picture), on
      screen: Undo is theirs (a move, a rename or a delete there, 57v
@@ -16308,6 +16529,8 @@
   function layerH(layer){
     var p=layer._hPass;
     if(p&&p.h) return p.h;
+    /* (carried by a zoom, 00: what goes on it is sized as the rest was) */
+    if(layer._carry) return layer._carry.h;
     /* Every page of an export is the same page. buildPrintRoot lays out
        one .print-page per slide, all the size of the deck's page, so the
        first page measured answers for the rest of that build (printPageH,
@@ -20638,6 +20861,16 @@
        stack watermarks */
     $$('.slide-wmark,.slide-head,.slide-foot,.slide-mast,.slide-citefoot,'
       +'.slide-pzlabel,.slide-pageno',slideEl).forEach(function(n){n.remove();});
+    /* percent of page height, resolved to px here, as fontPx does for text
+       items. A CSS percentage would resolve against the parent's font size
+       instead of the page. Measured the first time a piece asks: a deck
+       with no furniture -- most of them -- has nothing sized here, and the
+       measure is a forced layout on every slide change. */
+    var ph=0;
+    function px(pct,dflt){
+      if(!ph) ph=slideEl.getBoundingClientRect().height||720;
+      return Math.max(1,ph*(pct==null?dflt:pct)/100).toFixed(2)+'px';
+    }
     /* the references this slide cites, along its bottom edge, in the deck's
        own numbering. Furniture rather than an item: it is not selectable
        and has to rescale with the page like the footer. */
@@ -20647,6 +20880,9 @@
         var cf=document.createElement('div');
         cf.className='slide-citefoot';
         cf.textContent=cfoot;
+        var cfAt=citeFootAt(idx);
+        cf.style.fontSize=px(cfAt.size);
+        cf.style.bottom=cfAt.bottom+'%';
         slideEl.appendChild(cf);
       }
     }
@@ -20668,17 +20904,6 @@
         finally{mode=m0;selAnnot=sa0;selSet=ss0;}
         slideEl.insertBefore(ml,slideEl.firstChild);
       }
-    }
-    /* percent of page height, resolved to px here, as fontPx does for text
-       items. A CSS percentage would resolve against the parent's font size
-       instead of the page. */
-    /* measured the first time a piece asks: a deck with no watermark,
-       header or footer -- most of them -- has nothing sized here, and
-       the measure was a forced layout on every slide change */
-    var ph=0;
-    function px(pct,dflt){
-      if(!ph) ph=slideEl.getBoundingClientRect().height||720;
-      return Math.max(1,ph*(pct==null?dflt:pct)/100).toFixed(2)+'px';
     }
     var w=pres.wmark;
     if(w&&String(w.text||'').trim()){
@@ -20750,9 +20975,12 @@
        slide, and a repaint is not a request to go anywhere: the view moves
        only when you scroll, zoom or change slide. */
     var sameSlide=stage._shows===pres&&stage._showsAt===cur;
-    /* ...and it is not arriving either: only a slide that was not there
-       comes in */
-    var stays=sameSlide&&stage._showsIn===mode;
+    /* ...and it fades in only where there was no slide, and as a show
+       begins: on a slide that takes another's place the fade would be a
+       blink of the empty stage between the two (how one goes to the next
+       is its transition, 45c) */
+    var stays=!!stage.querySelector('.slide')
+      &&(mode!=='view'||stage._showsIn==='view');
     stage._shows=pres;stage._showsAt=cur;stage._showsIn=mode;
     if(typeof storyOpen==='function'&&storyOpen()
        &&(storySource!==s||storyDeck!==pres)){
@@ -20800,8 +21028,15 @@
       cur=pres.slides.length-1;
       s=pres.slides[cur];
       /* on the stand-in shown when there is no file, this is no edit: it
-         would keep a file nobody made */
-      if(deckFresh()) histReset(); else markDirty();
+         would keep a file nobody made. Nor is it one in a file that came
+         with no slide: undoing it would only have it made again, and that
+         would end the redo. A logbook's is kept all the same, and so are
+         the pages its words are laid out on next: they are what it says it
+         has, and it may be left on one of them */
+      if(deckFresh()||!(undoStack.length||redoStack.length)){
+        if(isLogbook()){lbEnsure();if(!deckFresh()) markDirty(true);}
+        histReset();
+      } else markDirty();
       renderFilm();
     }
     if(!s){
@@ -22842,6 +23077,8 @@
   function applyCellColor(el,a){
     if(a.txcol) el.style.setProperty('--nb-tx',tokVal(a.txcol));
     else el.style.removeProperty('--nb-tx');
+    /* (deck.css carries it to everything in the note) */
+    el.classList.toggle('an-nbtx',!!a.txcol);
     if(a.bgcol) el.style.setProperty('--nb-bg',
       a.bgcol==='none'?'transparent':tokVal(a.bgcol));
     else el.style.removeProperty('--nb-bg');
@@ -28944,6 +29181,7 @@
       n.remove();});
     pasteWordLists(t.content);
     pasteStyles(t.content);
+    pasteLooks(t.content);
     $$('[style],[color]',t.content).forEach(function(n){
       n.removeAttribute('style');n.removeAttribute('color');});
     return sanitizeRich(t.innerHTML).html;
@@ -29004,6 +29242,40 @@
     $$('p,div',root).forEach(function(p){
       var a=al(p);
       if(a&&!p.hasAttribute('data-al')) p.setAttribute('data-al',a);
+    });
+  }
+  /* Google Docs, Word and web pages say bold, italic and the rest as
+     styles as often as with tags: made tags, which is what a box keeps. A
+     <b> or <i> whose own style takes its look back says nothing and goes
+     (Google Docs wraps a whole copy in a <b> of normal weight). */
+  function pasteLooks(root){
+    $$('[style]',root).forEach(function(n){
+      var s=n.style,tag=n.tagName.toLowerCase(),w=String(s.fontWeight||''),
+        dec=String(s.textDecorationLine||s.textDecoration||''),
+        va=String(s.verticalAlign||''),add=[];
+      var heavy=/^(bold|bolder|[6-9]00)$/.test(w);
+      if(((tag==='b'||tag==='strong')&&w&&!heavy)
+         ||((tag==='i'||tag==='em')&&s.fontStyle==='normal')){
+        while(n.firstChild) n.parentNode.insertBefore(n.firstChild,n);
+        n.parentNode.removeChild(n);
+        return;
+      }
+      /* (a heading's weight is its style's) */
+      if(heavy&&!n.closest('b,strong,[data-st]')) add.push('b');
+      if(/italic|oblique/.test(s.fontStyle)&&!n.closest('i,em'))
+        add.push('i');
+      if(/underline/.test(dec)&&!n.closest('u,a')&&!n.querySelector('a'))
+        add.push('u');
+      if(/line-through/.test(dec)&&!n.closest('s,strike,del')) add.push('s');
+      if(/^(super|sub)$/.test(va)&&!n.closest('sup,sub'))
+        add.push(va==='super'?'sup':'sub');
+      if(!add.length||!n.firstChild||n.querySelector(
+        'p,div,ul,ol,li,table,tr,td,h1,h2,h3,h4,h5,h6')) return;
+      add.forEach(function(k){
+        var t=document.createElement(k);
+        while(n.firstChild) t.appendChild(n.firstChild);
+        n.appendChild(t);
+      });
     });
   }
   /* A word keeps the run it sits in. cloneContents holds only what the
@@ -29165,6 +29437,7 @@
     o=o||{};
     el.addEventListener('dragstart',function(){el.__wdDrag=1;});
     el.addEventListener('dragend',function(){el.__wdDrag=0;});
+    wordsMoveWire(el);
     el.addEventListener('dragover',function(e){
       if(!wordsDrop(e)||!(el.isContentEditable||o.open)) return;
       e.stopPropagation();
@@ -29189,15 +29462,109 @@
       try{t=dt.getData('text/plain')||'';h=dt.getData('text/html')||'';}
       catch(x){}
       if(!t&&!h) return false;
+      var own=el.__wdDrag&&el.isContentEditable&&selectionInside(el);
       if(!el.isContentEditable&&!(o.open&&o.open())) return false;
       e.preventDefault();e.stopPropagation();
-      var r=wordsDropAt(el,e.clientX,e.clientY);
+      var r=wordsDropAt(el,e.clientX,e.clientY),s=getSelection();
       if(o.at) r=o.at(r)||r;
-      try{el.focus({preventScroll:true});}catch(x){}
-      var s=getSelection();s.removeAllRanges();s.addRange(r);
-      put(t,h,e);
+      function into(){
+        try{el.focus({preventScroll:true});}catch(x){}
+        s.removeAllRanges();s.addRange(r);
+        put(t,h,e);
+      }
+      /* its own words, let go of beside the lines: moved, as they are when
+         let go of on one */
+      if(!own) into();
+      else edOneStep(el,function(){
+        var whole=wdWhole(el),a,b;
+        paraDelSel(el);
+        if(whole) wdCloseUp(el);
+        s.removeAllRanges();s.addRange(r);
+        a=edSelTxt(el);into();b=edSelTxt(el);
+        if(!whole||!a||!b) return;
+        edSelTxtPut(el,{a:a.a,b:b.b});
+        if(selectionInside(el)) wdMakeRoom(el,s.getRangeAt(0));
+      });
+      el.__wdDrag=0;
       return true;
     };
+  }
+  /* Whole words moved within a text leave one space where they were and
+     have one each side where they land, as Word's do: a double-click takes
+     the word without its space. Words picked up with a space of their own,
+     or from the middle of a word, go as they are. */
+  var WD_IN=/[^\s([{\u201c\u2018"'\/-]/,WD_OUT=/[^\s)\]}\u201d\u2019"'.,;:!?\/-]/;
+  /* the letter before a place and the one after it, in its paragraph */
+  function wdBeside(el,n,o){
+    var p=paraAt(el,n,o)||el,a=document.createRange(),b=document.createRange();
+    a.setStart(p,0);a.setEnd(n,o);
+    b.setStart(n,o);b.setEnd(p,p.childNodes.length);
+    var x=a.toString().replace(/\u200b/g,''),y=b.toString().replace(/\u200b/g,'');
+    return [x.slice(-1),y.charAt(0)];
+  }
+  function wordsMoveWire(el){
+    var whole=false;
+    el.addEventListener('beforeinput',function(e){
+      if(e.inputType==='deleteByDrag') whole=wdWhole(el);
+    });
+    el.addEventListener('input',function(e){
+      if(!whole) return;
+      if(e.inputType==='deleteByDrag'){wdCloseUp(el);return;}
+      whole=false;
+      var s=window.getSelection();
+      if(e.inputType!=='insertFromDrop'||!selectionInside(el)) return;
+      wdMakeRoom(el,s.getRangeAt(0));
+      var j=edFlush(el);
+      if(j&&j.open) j.open.after=edSel(el);
+      if(el.__jvSoon) el.__jvSoon();
+    });
+  }
+  /* whether whole words are highlighted, without a space of their own. With
+     changes tracked only `trk` asks: their move is two changes (57q
+     lbTrackMove). */
+  function wdWhole(el,trk){
+    var s=window.getSelection(),r=s.rangeCount&&s.getRangeAt(0);
+    if(!r||!/^\S([\s\S]*\S)?$/.test(r.toString())
+       ||(!trk&&el.classList.contains('lb-tx')&&lbTrackOn())) return false;
+    return !CW_LETTER.test(wdBeside(el,r.startContainer,r.startOffset)[0])
+      &&!CW_LETTER.test(wdBeside(el,r.endContainer,r.endOffset)[1]);
+  }
+  /* the caret is where words were taken out: a space that is now one too
+     many goes */
+  function wdCloseUp(el){
+    var s=window.getSelection(),r=s.getRangeAt(0),
+      d=wdSpare(wdBeside(el,r.startContainer,r.startOffset));
+    if(!d) return;
+    s.modify('extend',d,'character');
+    if(/^\s$/.test(s.toString())) s.getRangeAt(0).deleteContents();
+  }
+  /* on which side of words taken out a space is now one too many, from the
+     letters before and after them */
+  function wdSpare(at){
+    return /\s/.test(at[0])&&!WD_OUT.test(at[1])?'backward'
+      :!at[0]&&/\s/.test(at[1])?'forward':'';
+  }
+  /* `r` holds words just put in: a space each side that has words */
+  function wdMakeRoom(el,r){
+    var s=window.getSelection(),
+      a=wdBeside(el,r.startContainer,r.startOffset)[0],
+      b=wdBeside(el,r.endContainer,r.endOffset)[1];
+    if(WD_OUT.test(b)) wdSpaceIn(r,false);
+    if(WD_IN.test(a)) wdSpaceIn(r,true);
+    s.removeAllRanges();s.addRange(r);
+  }
+  /* a space put in at a range's start or end, outside the range */
+  function wdSpaceIn(r,start){
+    var n=start?r.startContainer:r.endContainer,
+      o=start?r.startOffset:r.endOffset;
+    if(n.nodeType===3){
+      n.insertData(o,' ');
+      if(start) r.setStart(n,o+1); else r.setEnd(n,o);
+      return;
+    }
+    var t=document.createTextNode(' ');
+    n.insertBefore(t,n.childNodes[o]||null);
+    if(start) r.setStartAfter(t); else r.setEndBefore(t);
   }
   /* where words dropped at (x, y) go in `el`: where they fell, or, off
      its words (a logbook page's margin, below the last line, the gap
@@ -29357,6 +29724,8 @@
     clearTimeout(j.inpT);
     j.inpT=setTimeout(function(){j.inp=false;},0);
     var kind=ED_RUN[t]||t,now=edSel(el),o=j.open;
+    /* words dragged to another place: taken out, then put in, is one step */
+    if(o&&t==='insertFromDrop'&&o.kind==='deleteByDrag') return;
     if(o&&ED_RUN[t]&&o.kind===kind
        &&(t==='insertCompositionText'||edSame(now,o.after))) return;
     if(o&&!o.recs.length){o.kind=kind;o.before=now;o.after=null;return;}
@@ -29515,8 +29884,9 @@
     if(idle&&el.isConnected) edHistory(el,back);
   }
   /* A slide's box with nothing of its own left to take back (or bring back):
-     the box is left and the press is the file's, as in PowerPoint. Words
-     typed here and taken back stay ahead of it, for Ctrl+Y. */
+     the press is the file's, and the typing goes on in the box after it, as
+     in PowerPoint. Words typed here and taken back stay ahead of it, for
+     Ctrl+Y. */
   function edHistOn(el,back){
     var j=el.__jvJ,top=undoStack[undoStack.length-1];
     if(!j||!(back?undoStack:redoStack).length||(!back&&j.st.length)) return;
@@ -29524,9 +29894,34 @@
       j.re=j.re.filter(function(r){return r.recs.length||r.put;});
       for(var n=j.re.length;n>0&&j.re.length;n--) edHistory(el,false);
     }
+    var was=cur,id=boxIdOf(el),at=caretAt(el);
     el.blur();
     if(back&&undoStack[undoStack.length-1]!==top) undo();
     if(back) undo(); else redo();
+    if(cur===was) boxOpenAgain(id,at);
+  }
+  /* The box an editor is in, by what stays the same over an undo: its own id,
+     or 't' and 's' for a title slide's two lines. */
+  function boxIdOf(el){
+    var it=el.closest('.an-item[data-idx]'),i=it&&it.dataset.idx;
+    if(i==='t'||i==='s') return i;
+    var a=it&&annotByIdx(pres.slides[cur],+i);
+    return (a&&a.oid)||null;
+  }
+  /* ...and that box open again with its caret, where it is still on the
+     slide. Fewer words than there were: the caret is after the last. */
+  function boxOpenAgain(id,at){
+    var s=pres.slides[cur],layer=stage.querySelector('.annot-layer'),i=id;
+    if(!id||!s||!layer) return;
+    if(id!=='t'&&id!=='s')
+      i=(s.annots||[]).findIndex(function(a){return !!a&&a.oid===id;});
+    var tx=i===-1?null
+      :layer.querySelector('.an-item[data-idx="'+i+'"] .an-tx');
+    if(!tx||!tx._beginEdit) return;
+    selectAnnot(layer,i);
+    tx._beginEdit();
+    var n=tx.textContent.length;
+    if(at) caretPut(tx,at.s+at.n<=n?at:{s:n,n:0});
   }
   /* One change to some of the editor's paragraphs: fn(p, i, element) on
      each one's attributes. `loud` is a ribbon command -- a step of the
@@ -29556,6 +29951,7 @@
       /* List and Numbered say what the caret's paragraph now is */
       listButtonsSync(el,true);
     }
+    caretSaysSoon();
     return did;
   }
   /* the paragraphs a command found in the search box is about: noted as
@@ -29604,9 +30000,11 @@
      Case, Shift+F3, a link) takes the word the caret is in, as Word's do,
      never the whole of them: the word is highlighted here. 'word' when one
      is highlighted now, 'none' when the caret is between words, '' where
-     this does not apply. */
+     this does not apply. `inside`: a caret at a word's first or last letter
+     is between words. It is where typing leaves it, and a colour, a face or
+     a size asked for there is for what is typed next, as Bold is. */
   var CW_LETTER=/[A-Za-z0-9\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF'\u2019_-]/;
-  function lbCaretWord(){
+  function lbCaretWord(inside){
     var el=activeTextEditable();
     if(!edIsPage(el)) return '';
     var sel=window.getSelection();
@@ -29622,7 +30020,7 @@
     var t=n.data,a=o,b=o;
     while(a>0&&CW_LETTER.test(t.charAt(a-1))) a--;
     while(b<t.length&&CW_LETTER.test(t.charAt(b))) b++;
-    if(a===b) return 'none';
+    if(a===b||(inside&&(a===o||b===o))) return 'none';
     var nr=document.createRange(),was=edSelTxt(el);
     nr.setStart(n,a);nr.setEnd(n,b);
     sel.removeAllRanges();sel.addRange(nr);
@@ -29670,6 +30068,19 @@
     if(n.color) colorSelection(n.color);
     if(n.hl!=null) highlightSelection(n.hl);
     edSelTxtPut(el,{a:s.a,b:s.a});
+  }
+  /* A word double-clicked in words being typed in is the word alone.
+     Chrome on Windows takes the space after it too, and a word typed over
+     that ran into the next one. */
+  function wordAlone(){
+    var el=liveTextEditable(),s=window.getSelection();
+    if(!el||!s||!s.rangeCount||!/\S\s+$/.test(s.toString())) return;
+    var r=s.getRangeAt(0),n=r.endContainer,o=r.endOffset;
+    if(n.nodeType!==3||!el.contains(n)) return;
+    while(o>0&&/[ \u00a0]/.test(n.data.charAt(o-1))) o--;
+    if(o===r.endOffset) return;
+    r.setEnd(n,o);
+    s.removeAllRanges();s.addRange(r);
   }
   function selectionInside(el){
     var sel=window.getSelection();
@@ -30065,6 +30476,15 @@
     }
     return true;
   }
+  /* A mark the browser can only make as CSS: a colour, a size, a typeface.
+     Whether it writes tags or CSS is one switch for the whole document, and
+     its own Ctrl+B reads it, so the switch is off again after each: a bold
+     written as CSS is one sanitizeRich takes away. */
+  function cssMark(run){
+    try{document.execCommand('styleWithCSS',false,true);}catch(e){}
+    try{run();}catch(e){}
+    try{document.execCommand('styleWithCSS',false,false);}catch(e){}
+  }
   /* B / I / U / S on the highlighted words. styleWithCSS FALSE on
      purpose: we want real <b>/<i>/<u>/<strike> tags; sanitizeRich
      canonicalises Chromium's obsolete <strike> spelling to <s>. With it
@@ -30120,16 +30540,14 @@
   function highlightSelection(col){
     if(lbTblEach(function(){highlightSelection(col);})) return true;
     /* (a caret in a document's words: its word, or what is typed next) */
-    if(lbCaretWord()==='none'){lbNextSet('hl',col);return true;}
+    if(lbCaretWord(true)==='none'){lbNextSet('hl',col);return true;}
     var el=activeTextEditable();
     if(!el||!selectionInside(el)) return false;
     histSettle();
     edOneStep(el,function(){
-    try{document.execCommand('styleWithCSS',false,true);}catch(e){}
     /* a deck colour (@lift) is resolved here, as colorSelection does */
-    try{document.execCommand('hiliteColor',false,
-      col?(tokVal(col)||col):'transparent');}
-    catch(e){}
+    cssMark(function(){document.execCommand('hiliteColor',false,
+      col?(tokVal(col)||col):'transparent');});
     /* (a run that was all one bold or italic takes the background on
        that tag itself, not on a span) */
     $$('span,b,strong,i,em,u,s,strike,sub,sup,font,a',el).forEach(function(sp){
@@ -30230,15 +30648,14 @@
   function colorSelection(col){
     if(lbTblEach(function(){colorSelection(col);})) return true;
     /* (a caret in a document's words: its word, or what is typed next) */
-    if(lbCaretWord()==='none'){lbNextSet('color',col);return true;}
+    if(lbCaretWord(true)==='none'){lbNextSet('color',col);return true;}
     var el=activeTextEditable();
     if(!el||!selectionInside(el)) return false;
     histSettle();   /* as richSelectionEdit */
-    try{document.execCommand('styleWithCSS',false,true);}catch(e){}
     /* a deck colour is a name (@accent) only this page can read, so it is
        resolved here; the browser would ignore it */
-    try{document.execCommand('foreColor',false,tokVal(col)||col);}
-    catch(e){}
+    cssMark(function(){
+      document.execCommand('foreColor',false,tokVal(col)||col);});
     if(txOwnA(el)){txCommitTo(el);return true;}   /* a note's words */
     var s=pres.slides[cur],a=annotByIdx(s,selAnnot);
     if(a){
@@ -30485,8 +30902,7 @@
       if(step) had=txNodesIn(el).map(function(n){
         end+=n.nodeValue.length;
         return [end,parseFloat(getComputedStyle(n.parentNode).fontSize)||bx];});
-      try{document.execCommand('styleWithCSS',false,true);}catch(e){}
-      try{document.execCommand('fontSize',false,'7');}catch(e){}
+      cssMark(function(){document.execCommand('fontSize',false,'7');});
     });
     /* highlighted still, whatever became of the runs: a press after this
        one is for the same words */
@@ -30534,8 +30950,8 @@
         sp.setAttribute('data-font',id);sp.style.fontFamily=fontCss(id);
       });
     },function(){
-      try{document.execCommand('styleWithCSS',false,true);}catch(e){}
-      try{document.execCommand('fontName',false,'jvfontmark');}catch(e){}
+      cssMark(function(){
+        document.execCommand('fontName',false,'jvfontmark');});
     });
     txRunsKeep(runs);
     txCommitTo(el,a);
@@ -30587,8 +31003,8 @@
       [].slice.call(el.querySelectorAll('span[data-cs="'+id+'"]'))
         .forEach(function(sp){if(r.intersectsNode(sp)) unwrap(sp);});
     } else {
-      try{document.execCommand('styleWithCSS',false,true);}catch(e){}
-      try{document.execCommand('fontName',false,'jvcsmark');}catch(e){}
+      cssMark(function(){
+        document.execCommand('fontName',false,'jvcsmark');});
       [].slice.call(el.querySelectorAll('span,font')).forEach(function(sp){
         var mk=(sp.tagName==='FONT'&&sp.getAttribute('face')==='jvcsmark')
           ||/jvcsmark/.test(sp.style.fontFamily||'');
@@ -30659,6 +31075,28 @@
       if(started){
         var sl=window.getSelection();sl.removeAllRanges();sl.addRange(rg);}
     }catch(e){}
+  }
+  /* the place in the words under a point of the screen, as a range with
+     nothing in it, or null (Firefox has its own way to ask) */
+  function rangeAtPoint(x,y){
+    var r=null,p;
+    try{
+      if(document.caretRangeFromPoint) r=document.caretRangeFromPoint(x,y);
+      else if(document.caretPositionFromPoint
+              &&(p=document.caretPositionFromPoint(x,y))){
+        r=document.createRange();r.setStart(p.offsetNode,p.offset);
+      }
+      if(r) r.collapse(true);
+    }catch(e){r=null;}
+    return r;
+  }
+  /* the caret where the pointer is in these words; false when the point is
+     over none of them */
+  function caretToPoint(el,x,y){
+    var r=rangeAtPoint(x,y),sel=window.getSelection();
+    if(!r||!el.contains(r.startContainer)) return false;
+    sel.removeAllRanges();sel.addRange(r);
+    return true;
   }
   /* the words and their lines without their looks: every inline wrapper
      comes off (bold, a colour, a highlight, a raised run, a face) and the
@@ -30906,8 +31344,9 @@
      (startResize). `noH` drops the top and bottom handles for an item with
      no height of its own, such as a code box, whose height is its lines.
      `tip` is one title for every handle, or {c, s}: the corners' and the
-     sides'. */
-  function mkResize(tip,noH){
+     sides'. Without one, `a` is the item, whose corners say what Shift
+     does to its shape (arHeld). */
+  function mkResize(tip,noH,a){
     var frag=document.createDocumentFragment();
     var sides=noH?['nw','ne','sw','se','e','w']
       :['nw','ne','sw','se','n','e','s','w'];
@@ -30917,7 +31356,8 @@
       r.className='an-resize an-rs-'+cn;
       r.dataset.corner=cn;
       r.title=(cn.length===2?t.c:t.s)||(cn.length===2
-        ?'Drag to resize; Shift resizes freely'
+        ?(arHeld(a)?'Drag to resize (Shift to stretch)'
+          :'Drag to resize (Shift to keep the shape)')
         :(cn==='e'||cn==='w')?'Drag to change the width'
         :'Drag to change the height');
       frag.appendChild(r);
@@ -31250,7 +31690,8 @@
       if(wasEditing) return;   /* let the browser select the word */
       /* put the caret where the words were double-clicked, not at the end,
          with the word there selected, as a double-click does in PowerPoint
-         (and its space after, as the browser's own double-click takes) */
+         (without the space after it: a word typed over would run into the
+         next one) */
       try{
         var r=document.caretRangeFromPoint
           ? document.caretRangeFromPoint(e.clientX,e.clientY):null;
@@ -31259,10 +31700,7 @@
           var wa=r.startOffset,wb=wa,WCH=/[\p{L}\p{N}_'’]/u;
           while(wa>0&&WCH.test(wd.charAt(wa-1))) wa--;
           while(wb<wd.length&&WCH.test(wd.charAt(wb))) wb++;
-          if(wb>wa){
-            while(wb<wd.length&&wd.charAt(wb)===' ') wb++;
-            r.setStart(wn,wa);r.setEnd(wn,wb);
-          }
+          if(wb>wa){r.setStart(wn,wa);r.setEnd(wn,wb);}
           var sel=window.getSelection();sel.removeAllRanges();
           sel.addRange(r);}
       }catch(err){}
@@ -31540,6 +31978,7 @@
       var tn=sel4.focusNode,off4=sel4.focusOffset;
       if(!tn||tn.nodeType!==3||!el.contains(tn)) return;
       var p4=paraAt(el,tn,off4);
+      if(p4&&autoCheck(p4,tn,off4)) return;
       if(!p4||p4.hasAttribute('data-list')) return;
       var r4=document.createRange();
       try{r4.setStart(p4,0);r4.setEnd(tn,off4);}catch(err){return;}
@@ -31584,6 +32023,29 @@
       paraDecorate(el);
       commitNow(true);
       /* no toast: the bullet is the message */
+    }
+    /* "[] " or "[x] " at the start of a logbook's line makes it a
+       checklist's (57h): the box takes their place, and that of a bullet
+       they were typed after ("- [ ] "). */
+    function autoCheck(p,tn,off){
+      if(!el.classList.contains('lb-tx')) return false;
+      var r=document.createRange(),s=window.getSelection();
+      try{r.setStart(p,0);r.setEnd(tn,off);}catch(err){return false;}
+      var m=/^\[([ \xa0xX]?)\][ \xa0]$/.exec(r.toString());
+      if(!m||off<m[0].length) return false;
+      edOp(el,function(){
+        var q=s.rangeCount?paraAt(el,s.focusNode,s.focusOffset):null;
+        if(!q||!q.hasAttribute('data-list')) return;
+        var at=paraAttrs(q);paraListSet(at,'');paraAttrsSet(q,at);
+      },function(){
+        r.setStart(tn,off-m[0].length);
+        s.removeAllRanges();s.addRange(r);
+        document.execCommand('insertText',false,
+          (/x/i.test(m[1])?LB_CHK_DONE:LB_CHK_OPEN)+' ');
+      });
+      paraDecorate(el);
+      commitNow(true);
+      return true;
     }
     /* ...and what the browser's own steps did to the paragraphs: a <div>
        or bare words taken into a <p>, the numbers and the places worked
@@ -32664,10 +33126,10 @@
         if(!isHead&&m.t==='num') td.classList.add('an-tbl-num');
         td.dataset.r=ri;td.dataset.c=ci;
         if(pick&&ri>=pick.r0&&ri<=pick.r1&&ci>=pick.c0&&ci<=pick.c1)
-          td.classList.add('tc-sel');
+          tblPickMark(td,pick);
         if(editing){
-          /* a click that does not move the table picks the cell;
-             Shift+click stretches the pick to a rectangle */
+          /* the whole table drags from any cell but the one being typed
+             in; a click that does not move it is the cell's (cellPress) */
           var down=null;
           td.addEventListener('mousedown',function(e){
             down={x:e.clientX,y:e.clientY};});
@@ -32675,15 +33137,10 @@
             if(!down||e.detail>1) return;
             if(Math.abs(e.clientX-down.x)>4||Math.abs(e.clientY-down.y)>4)
               return;
-            if(td.isContentEditable) return;
-            tblPickCell(i,ri,ci,!!e.shiftKey);
+            cellPress(td,e);
           });
-          /* the whole table drags from any cell; only a double-click puts
-             a caret in one, the same contract text boxes keep */
           td.addEventListener('dblclick',function(e){
-            e.stopPropagation();
-            startTableEdit(layer,s,a,i,td,ri,ci);
-          });
+            e.stopPropagation();cellTwice(td);});
         }
         tr.appendChild(td);
       });
@@ -32705,6 +33162,27 @@
       tbl.appendChild(ctr);
     }
     host.appendChild(tbl);
+    /* A still click on a cell picks it, and on a table that was the
+       selection already it puts the caret there as well, as the second click
+       on a text box does. Shift+click stretches the pick to a rectangle. */
+    var ready=false,fresh=null;
+    function cellPress(td,e){
+      if(td.isContentEditable) return;
+      var r=+td.dataset.r,c=+td.dataset.c;
+      tblPickCell(i,r,c,!!e.shiftKey);
+      if(!ready||e.shiftKey) return;
+      startTableEdit(layer,s,a,i,td,r,c);
+      if(!caretToPoint(td,e.clientX,e.clientY)) caretEnd(td);
+      fresh=td;
+    }
+    /* A double-click types over what the cell holds (its first click may
+       have put the caret there); in a cell already being typed in it takes
+       a word, as the browser has it. */
+    function cellTwice(td){
+      if(!td.isContentEditable)
+        startTableEdit(layer,s,a,i,td,+td.dataset.r,+td.dataset.c);
+      else if(fresh===td) caretAll(td);
+    }
     if(editing){
       host.appendChild(mkResize({c:'Drag to resize'}));
       host.appendChild(mkRotate());
@@ -32722,15 +33200,20 @@
         return td&&!td.isContentEditable?td:null;
       };
       host.addEventListener('mousedown',function(e){
-        at0=[e.clientX,e.clientY];},true);
+        at0=[e.clientX,e.clientY];
+        if(e.detail>1) return;
+        fresh=null;
+        ready=mode==='edit'&&tool==='select'&&!canvasAsks()&&e.button===0
+          &&!e.ctrlKey&&!e.metaKey&&!e.altKey
+          &&selSet.length===1&&selAnnot===i;
+      },true);
       host.addEventListener('click',function(e){
         var td=e.detail>1?null:cellBelow(e);
-        if(td) tblPickCell(i,+td.dataset.r,+td.dataset.c,!!e.shiftKey);
+        if(td) cellPress(td,e);
       });
       host.addEventListener('dblclick',function(e){
         var td=cellBelow(e); if(!td) return;
-        e.stopPropagation();
-        startTableEdit(layer,s,a,i,td,+td.dataset.r,+td.dataset.c);
+        e.stopPropagation();cellTwice(td);
       });
     }
     if(place) place(host); else layer.appendChild(host);
@@ -32790,13 +33273,28 @@
     var m=(rc.top+rc.bottom)/2;
     return up?m-b.top<rc.height:b.bottom-m<rc.height;
   }
+  /* all of these words highlighted, and the caret after the last of them */
+  function caretAll(el){
+    try{
+      var r=document.createRange();r.selectNodeContents(el);
+      var sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);
+    }catch(e){}
+  }
+  function caretEnd(el){
+    caretAll(el);
+    try{window.getSelection().collapseToEnd();}catch(e){}
+  }
   /* type into one cell. contenteditable on the <td> itself, so the caret,
      selection and spellcheck all behave the way they do in a text box. */
   function startTableEdit(layer,s,a,idx,td,ri,ci){
     if(lockedAll(a)) return;
     /* the cell being typed in is the picked cell, so Cell fill and Merge
-       act on it without leaving the words */
-    tblSel={s:s,i:idx,r0:ri,c0:ci,r1:ri,c1:ci};
+       act on it without leaving the words, and the colour, B and Delete are
+       for it and not for the table (tblBlock) until Escape or another pick */
+    tblSel={s:s,i:idx,r0:ri,c0:ci,r1:ri,c1:ci,own:1};
+    /* what the listeners below ask: a cell opened again has those of each
+       time before, and only the last are its own */
+    var visit=td.__jvCell={};
     /* a cell with a reference opens as its token, or the number drawn would
        be what is written back */
     var raw0=a.rows&&a.rows[ri]?a.rows[ri][ci]:null;
@@ -32806,10 +33304,12 @@
     td.spellcheck=true;
     td.focus({preventScroll:true});
     tblPaint();
-    try{
-      var r=document.createRange();r.selectNodeContents(td);
-      var sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);
-    }catch(e){}
+    caretAll(td);
+    /* a press in it is the words', as in a text box: it puts the caret there
+       or highlights, and does not take hold of the table */
+    td.addEventListener('mousedown',function(e){
+      if(td.__jvCell===visit&&td.isContentEditable&&tool==='select')
+        e.stopPropagation();});
     function writeCell(){
       a.rows[ri][ci]=(td.innerText||'').replace(/\r/g,'')
         .replace(/\n+$/,'');
@@ -32831,6 +33331,7 @@
     var cellIs=td.innerText,own=false,ahead=false,last='';
     var cellT=null;
     td.addEventListener('input',function(e){
+      if(td.__jvCell!==visit) return;
       if(e.inputType==='historyUndo'){ahead=true;own=td.innerText!==cellIs;}
       else {
         own=true;
@@ -32859,8 +33360,11 @@
     }
     td.addEventListener('blur',commit,{once:true});
     td.addEventListener('keydown',function(e){
+      if(td.__jvCell!==visit) return;
       /* the deck's own keys work from a cell, as from a text box */
       if(fileKey(e)||findKey(e)) return;
+      if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&/^b$/i.test(e.key)){
+        e.preventDefault();e.stopPropagation();tblBlockBold();return;}
       if(pptTextKey(e)){e.preventDefault();e.stopPropagation();return;}
       e.stopPropagation();
       /* with nothing typed in the cell, Ctrl+Z and Ctrl+Y are the file's */
@@ -32874,6 +33378,13 @@
       }
       /* Enter and Tab end the word before the caret, as a space does */
       if((e.key==='Enter'||e.key==='Tab')&&!e.isComposing) acLeave(td,a);
+      /* a new line in the cell: Shift+Enter, as in a text box, and Alt+Enter,
+         as in a spreadsheet */
+      if(e.key==='Enter'&&(e.shiftKey||e.altKey)&&!e.isComposing){
+        e.preventDefault();
+        document.execCommand('insertLineBreak');
+        return;
+      }
       /* Tab along, Enter down - the two moves that make a table usable
          without reaching for the mouse between every cell */
       var nr=ri,nc=ci;
@@ -32884,9 +33395,15 @@
         /* Tab out of the last cell adds a row, as PowerPoint does, rather
            than ending the edit */
         if(nr>=a.rows.length&&!e.shiftKey){tableGrow(a,'row',1);}
-      } else if(e.key==='Enter'){e.preventDefault();
-        nr=ri+(e.shiftKey?-1:1);
-      } else if(e.key==='Escape'){e.preventDefault();td.blur();return;}
+      } else if(e.key==='Enter'){e.preventDefault();nr=ri+1;}
+      /* Escape is back to the table, which Delete and the arrows are then
+         for */
+      else if(e.key==='Escape'){
+        e.preventDefault();td.blur();
+        if(tblSel) tblSel.own=0;
+        tblPaint();showFmt();
+        return;
+      }
       /* Up from a cell's first line and Down from its last go to the cell
          above or below, as in PowerPoint; inside the cell they move the
          caret, and past the table's edge they do nothing more */
@@ -32898,7 +33415,7 @@
         e.preventDefault();
       }
       else return;
-      var up=e.key==='ArrowUp'||(e.key==='Enter'&&e.shiftKey);
+      var up=e.key==='ArrowUp';
       commit();
       /* past the cells a region covers, to the next one drawn: a region's
          corner is reached from its own row and column */
@@ -32964,8 +33481,35 @@
       +p.c0+'"]'))||layer.querySelector(at+'[data-r]');
     if(!td) return false;
     startTableEdit(layer,s,a,idx,td,+td.dataset.r,+td.dataset.c);
-    try{window.getSelection().collapseToEnd();}catch(e){}
+    caretEnd(td);
     return document.activeElement===td;
+  }
+  /* the cell being typed in, if one is */
+  function liveCell(){
+    var ae=document.activeElement;
+    return ae&&ae.isContentEditable&&ae.closest
+      ?ae.closest('.an-table [data-r]'):null;
+  }
+  /* keepTyping (30) for a cell: it is opened again, its caret where it was,
+     after a change that draws the table anew and leaves its rows and columns
+     as they were. */
+  function cellKeep(td,fn){
+    var i=+td.closest('.an-item').dataset.idx,at=caretAt(td),
+      r=+td.dataset.r,c=+td.dataset.c;
+    function shape(){
+      var a=annotByIdx(pres.slides[cur],i);
+      return a&&a.k==='table'
+        ?tableRows(a).length+'x'+(tableRows(a)[0]||[]).length:'';
+    }
+    var was=shape();
+    fn();
+    if((td.isConnected&&td.isContentEditable)||shape()!==was) return;
+    var layer=stage.querySelector('.annot-layer'),s=pres.slides[cur],
+      nt=layer&&layer.querySelector('.an-item[data-idx="'+i+'"] [data-r="'
+        +r+'"][data-c="'+c+'"]');
+    if(!nt) return;
+    startTableEdit(layer,s,s.annots[i],i,nt,r,c);
+    caretPut(nt,at);
   }
   /* drag a column boundary. Only the two columns either side of the grip
      change, so the table's own width never moves. */
@@ -33434,6 +33978,7 @@
      and the rest read it back. A render nested inside another keeps its own
      and puts the outer one back. */
   function renderAnnots(layer,s,incremental){
+    if(layer._carry) zoomSetDown(layer);      /* (a zoom under way, 00) */
     var was=layer._hPass;layer._hPass={h:0};
     layer._zoomStamp=null;   /* a render that throws leaves none */
     try{paintAnnots(layer,s,incremental);}
@@ -33637,7 +34182,7 @@
         }
         applyCommon(r,a);
         r.setAttribute('data-idx',i);
-        if(editing){r.appendChild(mkResize());
+        if(editing){r.appendChild(mkResize(null,0,a));
           r.appendChild(mkRotate());shpHandles(a,r);}
         placeAnnot(r);
       } else if(a.k==='draw'){
@@ -33650,7 +34195,8 @@
         dv.appendChild(mkOf(a)?mkSvg(a,layer,s):drawFreeSvg(a,layer,s));
         applyCommon(dv,a);
         dv.setAttribute('data-idx',i);
-        if(editing){dv.appendChild(mkResize());dv.appendChild(mkRotate());}
+        if(editing){dv.appendChild(mkResize(null,0,a));
+          dv.appendChild(mkRotate());}
         placeAnnot(dv);
       } else if(a.k==='cell'){
         var c=document.createElement('div');
@@ -33778,7 +34324,8 @@
         }
         if(editing){
           if(cropMode&&selAnnot===i) mkCropHandles(c,layer,s,i);
-          else {c.appendChild(mkResize());c.appendChild(mkRotate());}
+          else {c.appendChild(mkResize(null,0,a));
+            c.appendChild(mkRotate());}
         }
         placeAnnot(c);
       } else if(a.k==='text'){
@@ -34500,7 +35047,7 @@
           if(flipBarUp) fbar.classList.add('an-flipbar-up');
         }
         if(editing){
-          fl.appendChild(mkResize());fl.appendChild(mkRotate());
+          fl.appendChild(mkResize(null,0,a));fl.appendChild(mkRotate());
           /* the book's pages, one press from the book itself (shown while
              it is selected) */
           var fpb=document.createElement('button');
@@ -36671,10 +37218,10 @@
      A second kind of selection beside the item selection, needed for
      merging. It is as small as it can be: a click on a cell that does not
      move the table picks that cell, a Shift+click stretches it to a
-     rectangle, typing in a cell picks it, and it belongs to the one table
-     that is selected. Choosing anything else clears it. A region is picked
-     whole. The commands read it through tblPick(), which answers null when
-     it is stale. */
+     rectangle, typing in a cell picks it (`own`), and it belongs to the one
+     table that is selected. Choosing anything else clears it. A region is
+     picked whole. The commands read it through tblPick(), which answers null
+     when it is stale. */
   var tblSel=null;
   /* PURE. The cells from r0, c0 to r1, c1, grown until no merged one is cut
      by the edge: [r0, c0, r1, c1] */
@@ -36721,13 +37268,14 @@
     if(!tblSel) return;
     tblSel=null;tblPaint();
   }
-  /* A block of cells picked in the one selected table, {a,p}; null for a
-     single cell, which only says where the caret goes. Delete, copy and
-     cut are then about the cells and not the table. */
+  /* The cells picked in the one selected table, {a,p}: several, or the one
+     that is or was being typed in. Null for a cell only clicked as the table
+     was selected, which says where the caret goes and a row is added. Delete,
+     copy, cut and the colours are then about the cells and not the table. */
   function tblBlock(){
     var s=pres.slides[cur],a=s&&(s.annots||[])[selAnnot];
     var p=selSet.length===1?tblPick(a):null;
-    return p&&!p.one?{a:a,p:p}:null;
+    return p&&(!p.one||tblSel.own)?{a:a,p:p}:null;
   }
   /* their words taken out, the table kept */
   function tblBlockClear(){
@@ -36785,9 +37333,11 @@
     }catch(e){textOnly();}
     return b.p.n;
   }
-  /* B on them: bold, or not when they all are */
+  /* B on the picked cells, one or many: bold, or not when they all are */
   function tblBlockBold(){
-    var b=tblBlock(); if(!b||lockedAll(b.a)) return false;
+    var s=pres.slides[cur],a=s&&(s.annots||[])[selAnnot],
+      b={a:a,p:selSet.length===1?tblPick(a):null};
+    if(!b.p||lockedAll(a)) return false;
     var cs=tblCells(b.a,b.p),on=!tblBoldAll(b.a,cs);
     tblApply(function(t){tblBoldSet(t,cs,on);});
     return true;
@@ -36810,16 +37360,24 @@
       r=+td.dataset.r,c=+td.dataset.c;
     if(!p||r<p.r0||r>p.r1||c<p.c0||c>p.c1) tblPickCell(selAnnot,r,c);
   }
+  /* "4 cells copied", "1 cell cut" */
+  function cellsSay(n,did){return n+' cell'+(n===1?'':'s')+' '+did;}
   function tblBlockCut(){
     var n=tblBlock()&&!lockedAll(tblBlock().a)?tblBlockCopy():0;
     if(n) tblBlockClear();
     return n;
   }
-  /* the picked cells wear .tc-sel; drawn on the live table without a
-     re-render, and again by drawTable on every render after */
+  /* The picked cells wear .tc-sel; one that only says where (see tblBlock)
+     wears .tc-at with it, and is a ring without the tint. Drawn on the live
+     table without a re-render, and again by drawTable on every render
+     after. */
+  function tblPickMark(td,p){
+    td.classList.add('tc-sel');
+    td.classList.toggle('tc-at',p.one&&!tblSel.own);
+  }
   function tblPaint(){
     $$('.an-table td.tc-sel,.an-table th.tc-sel').forEach(function(td){
-      td.classList.remove('tc-sel');});
+      td.classList.remove('tc-sel','tc-at');});
     var s=pres.slides[cur],a=s&&(s.annots||[])[selAnnot];
     var p=tblPick(a); if(!p) return;
     var host=document.querySelector('.deck-stage .an-item.an-table[data-idx="'
@@ -36827,7 +37385,7 @@
     if(!host) return;
     $$('[data-r]',host).forEach(function(td){
       var r=+td.dataset.r,c=+td.dataset.c;
-      if(r>=p.r0&&r<=p.r1&&c>=p.c0&&c<=p.c1) td.classList.add('tc-sel');
+      if(r>=p.r0&&r<=p.r1&&c>=p.c0&&c<=p.c1) tblPickMark(td,p);
     });
   }
 
@@ -38201,6 +38759,16 @@
       });
     });
     return out.join('   ');
+  }
+  /* Where that strip stands on slide idx: its size, and its distance from
+     the bottom edge, in percent of the page's height as the footer's are.
+     Over the footer, or the name along the bottom, on a slide with one. */
+  function citeFootAt(idx){
+    var v=pres.foot,under=0;
+    if(v&&String(v.text||'').trim()&&!(v.skipFirst&&idx===0))
+      under=v.size==null?2:+v.size||2;
+    if(/^b/.test(pzMark().at)) under=Math.max(under,2);
+    return {size:1.8,bottom:under?2.4+under*1.2+0.6:1.2};
   }
 
   /* ---- The pane -------------------------------------------------------- */
@@ -41272,6 +41840,28 @@
     }
     if(provOpen) renderProvPane();
   }
+  /* the typeface list on `fv` */
+  function fontFieldShow(fv){
+    var fontSel=$('#fmt-font');
+    if(!fontSel||document.activeElement===fontSel
+       ||(fontSel.value===fv&&fontSel.style.fontFamily)) return;
+    /* a typed family is not one of the listed options — show it as
+       its own entry rather than silently reading back as "Sans" */
+    var ex=fontSel.querySelector('option[data-typed]');
+    if(ex) ex.remove();
+    /* (unless it is already there, among the recent faces) */
+    var listed=[].some.call(fontSel.options,function(o){
+      return o.value===fv;});
+    if(!FONTMAP[fv]&&!listed){
+      fontSel.insertAdjacentHTML('afterbegin',
+        '<option data-typed="1" value="'
+        +esc(fv).replace(/"/g,'&quot;')+'">'+esc(fv)
+        +'</option>');
+    }
+    fontSel.value=fv;
+    /* the closed list wears the face it names, too */
+    fontSel.style.fontFamily=fontCss(fv)||'';
+  }
   function showFmt(){
     if(typeof miniSoon==='function') miniSoon();
     if(typeof sbSeeSel==='function') sbSeeSel();
@@ -41493,25 +42083,7 @@
     var fontSel=$('#fmt-font');
     if(fontSel){
       fontSel.hidden=!isText;
-      if(isText){
-        var fv=a.font||'sans';
-        /* a typed family is not one of the listed options — show it as
-           its own entry rather than silently reading back as "Sans" */
-        var ex=fontSel.querySelector('option[data-typed]');
-        if(ex) ex.remove();
-        /* (unless it is already there, among the recent faces) */
-        var listed=[].some.call(fontSel.options,function(o){
-          return o.value===fv;});
-        if(!FONTMAP[fv]&&!listed){
-          fontSel.insertAdjacentHTML('afterbegin',
-            '<option data-typed="1" value="'
-            +esc(fv).replace(/"/g,'&quot;')+'">'+esc(fv)
-            +'</option>');
-        }
-        fontSel.value=fv;
-        /* the closed list wears the face it names, too */
-        fontSel.style.fontFamily=fontCss(fv)||'';
-      }
+      if(isText) fontFieldShow(a.font||'sans');
     }
     var liveText=activeTextEditable();
     var liveRun=liveText&&selectionAtEditable(liveText);
@@ -42170,6 +42742,8 @@
           +'showFmt, so they will show for every selection: '
           +stray.join(', '));
     }
+    /* words being typed in answer for themselves, not their box for them */
+    if(liveRun) caretSays(liveText);
     /* the windows: doors over empty rooms go, headings over empty rows
        go, and an open window is redrawn for what is selected now */
     syncOptDoors();
@@ -42450,6 +43024,14 @@
        changes the box, so the first Ctrl+Z after Bold undoes the bold and
        not the whole sentence (see histSettle). */
     if(!quiet) histSettle();
+    /* (a logbook's words keep their own caret: 57h lbKeeping) */
+    if(typeof isLogbook==='function'&&isLogbook()) fmtPut(s,fn,quiet);
+    else keepTyping(function(){fmtPut(s,fn,quiet);});
+  }
+  /* the change made and drawn. The box is drawn anew, so one being typed in
+     is opened again with its caret (30 keepTyping): only the slide, Escape
+     and another box close it. */
+  function fmtPut(s,fn,quiet){
     /* apply to every selected item (a group or shift-multi-select), not just
        the primary — otherwise formatting a multi-selection silently changes
        only one item and collapses the selection */
@@ -42773,14 +43355,24 @@
     var mm=Math.abs(pctMm(v,horiz));
     return (mm<10?Math.round(mm*10)/10:Math.round(mm))+' mm';
   }
+  /* A mark drawn while something is dragged: one that is on the slide
+     already (taken off the front of `had`) is given its new place, and only
+     then is another made. Taking a mark out and putting one in at every
+     step has the browser look at everything on the slide each time: a rule
+     about two neighbours, like the `input + label` in the style an xarray
+     output brings with it, is about any two. */
+  function dragMark(layer,had,cls){
+    var n=had.shift()||layer.appendChild(document.createElement('div'));
+    if(n.className!==cls) n.className=cls;
+    return n;
+  }
   function drawGapMarks(layer,marks){
-    $$('.snapgap,.snapgap-lab',layer).forEach(function(n){n.remove();});
+    var bars=$$('.snapgap',layer),labs=$$('.snapgap-lab',layer);
     marks.forEach(function(m){
       var lo=Math.min(m.a,m.b),hi=Math.max(m.a,m.b);
-      var el=document.createElement('div');
       /* the gap you are making is solid; the one it matched is drawn
          faint, because it is evidence rather than an instruction */
-      el.className='snapgap'+(m.ref?' snapgap-ref':'');
+      var el=dragMark(layer,bars,'snapgap'+(m.ref?' snapgap-ref':''));
       if(m.horiz){
         el.style.left=lo+'%';el.style.width=(hi-lo)+'%';
         el.style.top=(m.at-0.35)+'%';el.style.height='0.7%';
@@ -42788,15 +43380,15 @@
         el.style.top=lo+'%';el.style.height=(hi-lo)+'%';
         el.style.left=(m.at-0.35)+'%';el.style.width='0.7%';
       }
-      layer.appendChild(el);
       /* The badge. A bar says "these two distances agree"; the number
          says what the distance is, which is the question you were
          actually asking when you started dragging (T7). It reuses
          .dragtag, which was styled for exactly this kind of readout and
          then never wired to anything. */
-      var lab=document.createElement('div');
-      lab.className='dragtag snapgap-lab'+(m.ref?' snapgap-lab-ref':'');
-      lab.textContent=gapMm(hi-lo,m.horiz);
+      var lab=dragMark(layer,labs,
+        'dragtag snapgap-lab'+(m.ref?' snapgap-lab-ref':''));
+      var say=gapMm(hi-lo,m.horiz);
+      if(lab.textContent!==say) lab.textContent=say;
       if(m.horiz){
         lab.style.left=((lo+hi)/2)+'%';
         lab.style.top=m.at+'%';
@@ -42804,8 +43396,8 @@
         lab.style.left=m.at+'%';
         lab.style.top=((lo+hi)/2)+'%';
       }
-      layer.appendChild(lab);
     });
+    bars.concat(labs).forEach(function(n){n.remove();});
   }
   function bestSnap(cands,vals,thr){
     var best=null;
@@ -42827,19 +43419,12 @@
     return v===0||v===50||v===100;
   }
   function drawSnapGuides(layer,sx,sy){
-    $$('.snapline',layer).forEach(function(n){n.remove();});
-    if(sx!=null){
-      var v=document.createElement('div');
-      v.className='snapline snap-v'+(isPageLine(sx)?' snap-page':'');
-      v.style.left=sx+'%';
-      layer.appendChild(v);
-    }
-    if(sy!=null){
-      var h=document.createElement('div');
-      h.className='snapline snap-h'+(isPageLine(sy)?' snap-page':'');
-      h.style.top=sy+'%';
-      layer.appendChild(h);
-    }
+    [['snap-v','left',sx],['snap-h','top',sy]].forEach(function(g){
+      var had=$$('.snapline.'+g[0],layer);
+      if(g[2]!=null) dragMark(layer,had,'snapline '+g[0]
+        +(isPageLine(g[2])?' snap-page':'')).style[g[1]]=g[2]+'%';
+      had.forEach(function(n){n.remove();});
+    });
   }
   function clearSnapGuides(layer){
     /* .snapgap-lab is named explicitly: the badge carries `dragtag` and
@@ -42855,15 +43440,28 @@
      other command changes the slide under it, since an undo would swap the
      objects it is holding. Shift, Alt and Ctrl are read from the pointer's
      own events. A button let go where the page did not hear of it gives the
-     keys back at the next move. Returns what stops the listening. */
-  function dragHold(mm,mu,back){
-    var held=true;
+     keys back at the next move. With `far` the page moves along under a drag
+     held at the stage's edge. Returns what stops the listening. */
+  function dragHold(mm,mu,back,far){
+    var held=true,edge=far?stageEdge(mm):null,x0=null,y0=null,bare=false;
+    /* the Format button is out of the way until it is let go */
+    function clear(ev){
+      if(x0==null){x0=ev.clientX;y0=ev.clientY;}
+      if(bare||Math.abs(ev.clientX-x0)+Math.abs(ev.clientY-y0)<5) return;
+      bare=miniHeld=true;miniHide();
+    }
     function off(){
+      if(edge) edge();
+      if(bare){miniHeld=false;miniSoon();}
       document.removeEventListener('mousemove',go);
       document.removeEventListener('mouseup',end);
       window.removeEventListener('keydown',key,true);
     }
-    function go(ev){held=!!ev.buttons;mm(ev);}
+    function go(ev){
+      held=!!ev.buttons;
+      if(held) clear(ev);
+      mm(ev);if(edge) edge(held?ev:null);
+    }
     function end(ev){off();mu(ev);}
     function key(e){
       if(!held||/^(Shift|Alt|AltGraph|Control|Meta)$/.test(e.key)) return;
@@ -42874,6 +43472,76 @@
     document.addEventListener('mouseup',end);
     window.addEventListener('keydown',key,true);
     return off;
+  }
+  /* ---- Held at an edge ----
+     What is dragged to the edge of a place that scrolls scrolls it for as
+     long as it is held there, faster the nearer the edge. edgeHold returns
+     what hears each move of the drag, and nothing at its end. `then` hears
+     the last move again when the view has moved, since something else is
+     under the pointer. `by(x,y)` moves a view that is not a scroller (a
+     board's), and `box()` is its sides, where they are not the element's. A
+     drag begun in the strip along an edge counts there once it has gone
+     further into it, or out and back. */
+  var EDGE_PX=36,EDGE_SPEED=1100;     /* the strip; px a second at the edge */
+  /* how hard the edges `lo` and `hi` pull at a place between them: 0 away
+     from both, 1 at `hi` and past it, -1 at `lo`. Pure. */
+  function edgePull(at,lo,hi){
+    var w=Math.min(EDGE_PX,(hi-lo)/4);
+    return at<lo+w?-Math.min(1,(lo+w-at)/w)
+      :at>hi-w?Math.min(1,(at-hi+w)/w):0;
+  }
+  /* is a drag whose first pull this way was `from` free of where it began,
+     now that it is `p`? Pure. */
+  function edgeFree(p,from){
+    return p*from<=0||(Math.abs(from)<.7&&Math.abs(p)>Math.abs(from)+.3);
+  }
+  function edgeHold(el,then,by,box){
+    var ev=null,raf=0,last=0,from=null,restX=0,restY=0;
+    function pull(){
+      var r=box?box():el.getBoundingClientRect(),
+        p=[edgePull(ev.clientX,r.left,r.right),
+          edgePull(ev.clientY,r.top,r.bottom)];
+      if(!from) from=p.slice();
+      return p.map(function(q,i){
+        if(edgeFree(q,from[i])) from[i]=0;
+        return from[i]?0:q;});
+    }
+    function stop(){cancelAnimationFrame(raf);raf=0;last=0;restX=restY=0;}
+    function tick(t){
+      raf=0;
+      var p=ev&&pull();
+      if(!p||(!p[0]&&!p[1])){stop();return;}
+      var d=EDGE_SPEED*(last?Math.min(50,t-last):16)/1000;
+      last=t;
+      restX+=p[0]*d;restY+=p[1]*d;
+      var x=Math.trunc(restX),y=Math.trunc(restY),a=el.scrollLeft,
+        b=el.scrollTop,went=true;
+      restX-=x;restY-=y;
+      if(x||y){
+        if(by) by(x,y);
+        else {el.scrollLeft=a+x;el.scrollTop=b+y;
+          went=el.scrollLeft!==a||el.scrollTop!==b;}
+        /* (at its end: until the pointer moves again) */
+        if(!went){stop();return;}
+      }
+      raf=requestAnimationFrame(tick);
+      if((x||y)&&then) then(ev);
+    }
+    return function(e){
+      ev=e||null;
+      if(!ev) stop();
+      else {if(!from) pull();if(!raf) raf=requestAnimationFrame(tick);}
+    };
+  }
+  /* the stage's: a slide or a page larger than its window scrolls, a board
+     is moved along, and its panels' sides are its edges */
+  function stageEdge(then){
+    if(!isStarboard()) return edgeHold(stage,then);
+    var over=sbPanesOver();
+    return edgeHold(stage,then,sbPanBy,function(){
+      var r=stage.getBoundingClientRect();
+      return {left:r.left+over.l,right:r.right-over.r,top:r.top,
+        bottom:r.bottom};});
   }
   /* an object put back as it was, in place (the panes and the selection hold
      it by reference), its keys in the order they were: a step of undo is a
@@ -43164,7 +43832,7 @@
          uses to find the selection. */
       if(movedAny) markDirty(); else histAdoptIds();
     }
-    dragHold(mm,mu,back);
+    dragHold(mm,mu,back,1);
   }
   /* Ctrl+drag copies, as in PowerPoint (and as Alt+drag does here), and
      Shift+drag moves straight. A press with either key held is a click
@@ -43352,6 +44020,12 @@
           else if(north) ny=oy+oh-nh;  /* keep the bottom edge anchored */
         }
       }
+      /* Ctrl resizes from the middle: the other side moves as far as the
+         one being dragged, the other way */
+      if(ev.ctrlKey||ev.metaKey){
+        nw=Math.max(mnX,2*nw-ow);nx=ox+(ow-nw)/2;
+        if(hBox){nh=Math.max(mnH,2*nh-oh);ny=oy+(oh-nh)/2;}
+      }
       /* worked out as if the box were straight; turned, the side it is
          held by is kept where it is on the page */
       if(tdeg){
@@ -43413,7 +44087,7 @@
     }
     dragHold(mm,mu,function(){
       if(!movedAny) return;
-      dragPut(a,was);dragUndone(layer,s);});
+      dragPut(a,was);dragUndone(layer,s);},1);
   }
   /* where a picture drawn in its own shape sits in its box (`el`), in
      page percent of the layer rect `lr`; null before it has loaded */
@@ -43957,6 +44631,7 @@
         else clearSnapGuides(layer);
       }
       renderAnnots(layer,s);
+      if(endQ) lineTieShow(layer,endQ.tie);
     }
     /* Escape: nothing was drawn. The pen stays in hand for the next stroke,
        any other tool is put down. */
@@ -43979,7 +44654,7 @@
         if(pw) a.pw=pw; else delete a.pw;
       }
       if(a.k==='arrow'){
-        clearSnapGuides(layer);
+        clearSnapGuides(layer);lineTieShow(layer);
         if(endQ) lineEndLet(layer,s,idx,a,'2',endQ);
         /* a line drawn from inside a shape to another place inside it is
            a mark on that shape, not a link from it (lineTieAt) */
@@ -44077,7 +44752,8 @@
           setTimeout(function(){startPick(idx);},0);
       }
     }
-    dragHold(mm,mu,back);
+    /* (a pen's stroke stays where it is drawn) */
+    dragHold(mm,mu,back,kind!=='draw');
   }
   /* put the caret in a fresh text box with its placeholder selected, so
      the first thing you type replaces "Text" */
@@ -44159,20 +44835,34 @@
      an arrow drawn into one points at a place in it, and rides with it as
      it is (35 tips). The topmost wins. Nor one that holds the line's
      other end (ox,oy) as well, as a panel does an arrow drawn on it, or
-     one that is locked in place, which a background is. */
+     one that is locked in place, which a background is. An end over none of
+     them goes to the nearest one over that it stops just short of
+     (LINE_NEAR_PX). */
+  var LINE_NEAR_PX=8;
   function lineTieAt(layer,s,skip,x,y,ox,oy){
-    var an=s.annots||[];
+    var an=s.annots||[],lr=layer.getBoundingClientRect(),near=-1,
+      far=LINE_NEAR_PX;
     function inR(r,px,py){
       return px>=r.l&&px<=r.r&&py>=r.t&&py<=r.b;}
     for(var i=an.length-1;i>=0;i--){
       var t=an[i];
       if(i===skip||!t||t.hide||(t.k!=='rect'&&t.k!=='text')) continue;
-      var r=annotRectPct(layer,s,i);
-      if(!r||!inR(r,x,y)) continue;
-      if(pinned(t)||(ox!=null&&inR(r,ox,oy))) return -1;
-      return i;
+      var r=annotRectPct(layer,s,i); if(!r) continue;
+      var not=pinned(t)||(ox!=null&&inR(r,ox,oy));
+      if(inR(r,x,y)) return not?near:i;
+      var d=Math.hypot(Math.max(r.l-x,x-r.r,0)*lr.width/100,
+        Math.max(r.t-y,y-r.b,0)*lr.height/100);
+      if(!not&&d<far){far=d;near=i;}
     }
-    return -1;
+    return near;
+  }
+  /* the shape a line's end is about to be tied to is outlined while the end
+     is dragged; no number, none */
+  function lineTieShow(layer,i){
+    $$('.an-tieto',layer).forEach(function(x){
+      if(i==null||+x.dataset.idx!==i) x.classList.remove('an-tieto');});
+    var it=i==null?null:layer.querySelector('.an-item[data-idx="'+i+'"]');
+    if(it) it.classList.add('an-tieto');
   }
   /* let go: joined, unless that end is joined to this line already,
      which would be a ring with nothing to stand on */
@@ -44198,17 +44888,18 @@
       a['x'+ep]=q.x;a['y'+ep]=q.y;
       if(q.tie!=null) a['c'+ep]={i:q.tie};
       renderAnnots(layer,s);selectAnnot(layer,idx);
+      lineTieShow(layer,q.tie);
       if(q.join) drawSnapGuides(layer,q.x,q.y);
       else clearSnapGuides(layer);
     }
     function mu(){
-      clearSnapGuides(layer);
+      clearSnapGuides(layer);lineTieShow(layer);
       if(!q) return;
       lineEndLet(layer,s,idx,a,ep,q);
       markDirty();
     }
     dragHold(mm,mu,function(){
-      if(q){dragPut(a,was);dragUndone(layer,s);}});
+      if(q){dragPut(a,was);dragUndone(layer,s);}},1);
   }
   /* drag one corner. Deliberately the same snapping every other drag
      gets, so a corner lines up with the things around it. */
@@ -44294,14 +44985,35 @@
     for(var i=0;i<all.length;i++) if(all[i]._beginEdit) return all[i];
     return null;
   }
+  /* Is the press on the edge of a box: the line round it when it is
+     selected, and the first pixels inside? A box being typed in is moved by
+     its edge (deck.css gives it the cursor that says so), and a still click
+     there picks the box up as an object, so Delete and the arrows are for
+     the box and not its words. */
+  var BOX_EDGE=3;
+  function boxEdgeAt(item,ev){
+    if(!item||ev.target!==item) return false;
+    var x=ev.offsetX,y=ev.offsetY;
+    return x<BOX_EDGE||y<BOX_EDGE||x>item.clientWidth-BOX_EDGE
+      ||y>item.clientHeight-BOX_EDGE;
+  }
+  /* is the canvas a picker just now (match, order, link, a link's snip), so
+     that a click answers that and not the object? */
+  function canvasAsks(){
+    return !!(matchArm||(typeof seqOn==='function'&&seqOn())
+      ||(typeof lnkPickOn==='function'&&lnkPickOn())
+      ||(typeof lnkSnipOn!=='undefined'&&lnkSnipOn));
+  }
   function textClickArm(layer,s,idx,item,ev0){
     /* Detail 2 is the second press of a double-click. If the first press
        selected this box, it must still enter the editor so the browser can
        apply its normal word selection on the following dblclick event. */
     if(ev0.button!==0||ev0.detail>2||ev0.altKey) return false;
-    if(item.classList.contains('an-editing')) return false;
+    if(item.classList.contains('an-editing')||boxEdgeAt(item,ev0)) return false;
     if(!(selSet.length===1&&selSet[0]===idx)) return false;
     var a=(typeof idx==='number')?(s.annots||[])[idx]:null;
+    /* (a table's cell takes the caret itself: 20 cellPress) */
+    if(a&&a.k==='table') return !!ev0.target.closest('[data-r]');
     if(typeof idx==='number'){
       if(!a||a.k!=='text'||a.bib||a.arc) return false;
       if(a.note) return false;   /* a double-click opens the note */
@@ -44319,14 +45031,7 @@
         var tx=textEditorIn(it);
         if(!tx||tx.isContentEditable) return;
         tx._beginEdit();
-        try{
-          var r=document.caretRangeFromPoint
-            ?document.caretRangeFromPoint(x0,y0):null;
-          if(r&&tx.contains(r.startContainer)){
-            var sel=window.getSelection();
-            sel.removeAllRanges();sel.addRange(r);
-          }
-        }catch(err){}
+        caretToPoint(tx,x0,y0);
       },0);
     }
     document.addEventListener('mouseup',up,true);
@@ -44374,12 +45079,26 @@
      pointerdown becomes a mousedown on what was touched, each pointermove
      a mousemove on what is under it, pointerup the mouseup, and
      preventDefault on pointerdown stops the browser adding its own
-     copies. A second finger is ignored while the first is down. Two taps
-     in the same place are a double-click (which starts typing in a box),
-     and a touch held still is the right-click menu. While presenting, a
+     copies. Two taps in the same place are a double-click (which starts
+     typing in a box), and a touch held still is the right-click menu.
+     Two fingers move and zoom the canvas (pinchBoot). While presenting, a
      horizontal swipe is the next or previous step. pointerType 'mouse' is
      never bridged. */
-  var touchId=null;
+  var touchId=null,touchDrop=null;
+  /* What a finger does off the objects. It moves a board ('board'), where
+     held a moment and then dragged it draws the selecting box; it scrolls a
+     logbook's pages ('page'), over anything there that is not selected. A
+     pen, and a finger with a tool in hand, does what the mouse does. */
+  function touchFree(e,t){
+    if(e.pointerType!=='touch'||tool!=='select') return '';
+    var on=t.closest('.an-item:not(.lb-body),.an-endpt,.an-resize,.an-rot,'
+      +'.an-adj,.an-flipbar,.an-svgtop *');
+    if(typeof isStarboard==='function'&&isStarboard())
+      return sbPan||!on?'board':'';
+    if(typeof isLogbook==='function'&&isLogbook())
+      return !on||on.matches('.an-item:not(.sel)')?'page':'';
+    return '';
+  }
   function touchFire(target,type,src,buttons){
     if(!target||!target.dispatchEvent) return;
     target.dispatchEvent(new MouseEvent(type,{bubbles:true,cancelable:true,
@@ -44398,18 +45117,27 @@
       if(mode==='view'){touchSwipe(e);return;}
       if(mode!=='edit') return;
       var t=e.target;
-      if(!t||!t.closest||!t.closest('.annot-layer')) return;
+      if(!t||!t.closest) return;
+      var free=touchFree(e,t);
+      if(free!=='board'&&!t.closest('.annot-layer')) return;
       /* typing in a box: the caret is the browser's to place */
       if(t.closest('[contenteditable="true"]')) return;
       if(touchId!==null) return;
       touchId=e.pointerId;
-      e.preventDefault();
-      var x0=e.clientX,y0=e.clientY,moved=false;
-      touchFire(t,'mousedown',e,1);
+      /* (a page's scroll is the browser's, and begins with this event) */
+      if(free!=='page') e.preventDefault();
+      var x0=e.clientX,y0=e.clientY,t0=Date.now(),moved=false,down=!free,
+        last=[x0,y0,t0],v=[0,0];
+      function press(){
+        down=true;
+        touchFire(t,'mousedown',e,1);
+      }
+      if(down) press();
       /* held still for 600 ms: the right-click menu */
       clearTimeout(holdT);
       holdT=setTimeout(function(){
         if(moved||touchId===null) return;
+        if(!down) press();
         var tg=document.elementFromPoint(x0,y0)||t;
         touchFire(document,'mouseup',{clientX:x0,clientY:y0,
           screenX:e.screenX,screenY:e.screenY},0);
@@ -44423,15 +45151,28 @@
         ev.preventDefault();
         if(Math.abs(ev.clientX-x0)>4||Math.abs(ev.clientY-y0)>4){
           moved=true;clearTimeout(holdT);}
+        if(!down){
+          if(!moved||free==='page') return;
+          if(Date.now()-t0>280) press();
+          else {down=true;sbDragStart(e);}
+        }
+        var at=Date.now(),dt=at-last[2];
+        if(dt>12){v=[(ev.clientX-last[0])/dt,(ev.clientY-last[1])/dt];
+          last=[ev.clientX,ev.clientY,at];}
         var tg=document.elementFromPoint(ev.clientX,ev.clientY)||document;
         touchFire(tg,'mousemove',ev,1);
       }
       function up(ev){
         if(ev.pointerId!==touchId) return;
         clearTimeout(holdT);
+        /* the page was scrolled: nothing was pressed */
+        if(!down&&(moved||ev.type==='pointercancel')){end();return;}
+        if(!down) press();
+        var flung=!!sbDrag&&free==='board'&&moved&&Date.now()-last[2]<60;
         touchFire(document,'mouseup',ev,0);
         end();
         if(ev.type==='pointercancel') return;
+        if(flung) sbCoast(v[0],v[1]);
         /* two taps in one place are a double-click */
         var now=Date.now();
         if(!moved&&lastTap&&now-lastTap.t<400
@@ -44443,15 +45184,72 @@
         } else lastTap=moved?null:{t:now,x:ev.clientX,y:ev.clientY};
       }
       function end(){
-        touchId=null;
+        touchId=null;touchDrop=null;
         document.removeEventListener('pointermove',mv,true);
         document.removeEventListener('pointerup',up,true);
         document.removeEventListener('pointercancel',up,true);
       }
+      /* a second finger came down: what this one began goes back to where
+         it was, and is let go of there */
+      touchDrop=function(){
+        clearTimeout(holdT);
+        if(down){
+          if(moved) touchFire(document,'mousemove',e,1);
+          touchFire(document,'mouseup',e,0);
+        }
+        end();
+      };
       document.addEventListener('pointermove',mv,true);
       document.addEventListener('pointerup',up,true);
       document.addEventListener('pointercancel',up,true);
     });
+    pinchBoot();
+  }
+  /* ---- Two fingers ----
+     They move and zoom the canvas, whatever the kind of file: the place
+     that was between them stays between them, drawn once a frame. */
+  function pinchBoot(){
+    var on=null,f=0;
+    function mid(e){
+      var a=e.touches[0],b=e.touches[1];
+      return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,
+        d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1};
+    }
+    function step(){
+      f=0;
+      if(!on||!on.to||mode!=='edit') return;
+      var m=on.to,k=m.d/on.d,board=isStarboard();
+      /* two fingers only moved along are never quite as far apart */
+      if(!on.zooms&&Math.abs(k-1)>.06){
+        on.zooms=true;on.d=m.d;on.z=zoomNow();zoomPin(m.x,m.y);}
+      if(!on.zooms){
+        if(board) sbPanBy(on.x-m.x,on.y-m.y);
+        else {stage.scrollLeft+=on.x-m.x;stage.scrollTop+=on.y-m.y;}
+      } else {
+        var z=on.z*m.d/on.d;
+        zoomAt(board?Math.min(SB_ZMAX,Math.max(SB_ZMIN,z))
+          :Math.min(6,Math.max(.25,z)),m.x,m.y);
+      }
+      on.x=m.x;on.y=m.y;
+    }
+    stage.addEventListener('touchstart',function(e){
+      on=null;
+      if(mode!=='edit'||e.touches.length!==2||!e.cancelable) return;
+      e.preventDefault();
+      if(touchDrop) touchDrop();
+      if(zoomFrame){cancelAnimationFrame(zoomFrame);zoomFrame=0;}
+      if(isStarboard()) sbGlideStop();
+      on=mid(e);
+    },{passive:false});
+    stage.addEventListener('touchmove',function(e){
+      if(!on||e.touches.length!==2) return;
+      if(e.cancelable) e.preventDefault();
+      on.to=mid(e);
+      if(!f) f=requestAnimationFrame(step);
+    },{passive:false});
+    ['touchend','touchcancel'].forEach(function(t){
+      stage.addEventListener(t,function(e){
+        if(e.touches.length<2) on=null;});});
   }
   /* the finger lifting after a hold sends a click of its own, which would
      shut the menu the hold opened */
@@ -44497,9 +45295,9 @@
   }
   /* ---- Marquee: drag a box on empty canvas to select what it encloses ----
      It starts in the canvas around the page too, scrolls a zoomed canvas
-     at its edge, and selects only objects wholly inside it. Hold Shift or
-     Ctrl to add to the selection. A drag under the threshold is just a
-     click. */
+     and moves a board at the edge, and selects only objects wholly inside
+     it. Hold Shift or Ctrl to add to the selection. A drag under the
+     threshold is just a click. */
   var MARQUEE_PX=4;
   function startMarquee(layer,s,ev0){
     /* Marquee presses must call preventDefault, like the other drag
@@ -44529,7 +45327,7 @@
        slide). An object is taken only when the band is all the way round
        it. */
     var p0=pctPointFree(layer,ev0);
-    var band=null,moved=false,lastEv=null,scrollX=0,scrollY=0,scrollFrame=0;
+    var band=null,moved=false;
     /* nothing moves while the band is drawn: each box is measured once */
     var boxes=null;
     function selectAt(ev){
@@ -44571,32 +45369,17 @@
       selAnnot=hit.length?hit[hit.length-1]:null;
       paintSel(layer);
     }
-    function scrollTick(){
-      scrollFrame=0;
-      if(!moved||(!scrollX&&!scrollY)||!lastEv) return;
-      stage.scrollBy(scrollX,scrollY);
-      selectAt(lastEv);
-      scrollFrame=requestAnimationFrame(scrollTick);
-    }
     function mm(ev){
       if(!ev.buttons){mu();return;}
-      lastEv=ev;selectAt(ev);
-      if(!moved) return;
-      var sr=stage.getBoundingClientRect(),edge=32;
-      scrollX=ev.clientX<sr.left+edge?-18:ev.clientX>sr.right-edge?18:0;
-      scrollY=ev.clientY<sr.top+edge?-18:ev.clientY>sr.bottom-edge?18:0;
-      if((scrollX||scrollY)&&!scrollFrame)
-        scrollFrame=requestAnimationFrame(scrollTick);
+      selectAt(ev);
     }
     /* Escape: what was selected when it began */
     function back(){
-      if(scrollFrame) cancelAnimationFrame(scrollFrame);
       if(band) band.remove();
       if(base.length) selectMany(layer,base); else selectAnnot(layer,null);
     }
     function mu(){
       off();
-      if(scrollFrame) cancelAnimationFrame(scrollFrame);
       if(band) band.remove();
       if(!moved){
         /* a plain click on empty canvas: clear, unless you were adding */
@@ -44608,7 +45391,7 @@
       lastSelSig='';
       showFmt();renderSelPane();
     }
-    var off=dragHold(mm,mu,back);
+    var off=dragHold(mm,mu,back,1);
   }
   /* Empty means decorative, and the prompt says so, so that "skipped" and
      "carries nothing" do not look the same. Cancel changes nothing, which
@@ -44689,6 +45472,18 @@
     var a=(n&&n.closest)?n.closest('a'):null;
     return (a&&el.contains(a))?a:null;
   }
+  /* Where the link under the pointer goes, for its tip: an address is
+     under the words, and nothing else shows it (app.js asks). */
+  function linkTip(t){
+    var a=mode==='edit'&&!deckEl.hidden&&t.closest?t.closest('.an-tx a'):null;
+    if(!a||!stage.contains(a)) return '';
+    var sid=a.getAttribute('data-sid'),to=a.getAttribute('data-to'),
+      go=to&&typeof lbToOk==='function'&&lbToOk(to)?lbToLabel(to)
+        :sid?linkSlideSay(sid):a.getAttribute('href')||'';
+    if(!go||/^https:\/\/jv-link\.invalid/.test(go)) return '';
+    return go+(isLogbook()?'\nCtrl+click to open':'');
+  }
+  if(window.SemApp) SemApp.linkTip=linkTip;
   function linkWords(el){
     var sel=window.getSelection();
     var inA=wordLinkAt(el);
@@ -45028,7 +45823,8 @@
          is the one place a press closes the box being typed in (a text
          box, a code box or an HTML box's source, each editor inside its
          .an-item), and a press on the bare page closes it too (the marquee
-         starts below this). */
+         starts below this). A press on its edge closes it as well, and
+         takes hold of the box. */
       var fa=document.activeElement;
       /* Shift+click adds an object; it never extends the browser's text
          selection. A shift-press is the browser's "select from the last
@@ -45048,7 +45844,8 @@
       if(fa&&fa!==document.body&&fa.blur){
         var faItem=layer.contains(fa)&&fa.closest?fa.closest('.an-item'):null;
         if(!layer.contains(fa)
-           ||(faItem&&!(t&&t.closest&&t.closest('.an-item')===faItem)))
+           ||(faItem&&(!(t&&t.closest&&t.closest('.an-item')===faItem)
+             ||(ev.button===0&&boxEdgeAt(faItem,ev)))))
           fa.blur();
         if(pressAgain(layer,ev)) return;
       }
@@ -45226,7 +46023,8 @@
           if(!textClickArm(layer,s,idx,item,ev)
              &&selSet.indexOf(idx)>=0
              &&selSet.length===groupMembers(s,idx).length
-             &&!item.classList.contains('an-editing'))
+             &&!item.classList.contains('an-editing')
+             &&!boxEdgeAt(item,ev))
             clickThroughArm(layer,idx,ev);
           /* clicking an item already in a multi-selection keeps the set and
              drags the whole group */
@@ -45263,10 +46061,7 @@
        drawn over it. A press on the object's own grip is left to the
        ladder below, which does the same. */
     layer.addEventListener('mousedown',function(ev){
-      if(mode!=='edit'||tool!=='select'||ev.button!==0) return;
-      if(matchArm||(typeof seqOn==='function'&&seqOn())
-         ||(typeof lnkPickOn==='function'&&lnkPickOn())
-         ||(typeof lnkSnipOn!=='undefined'&&lnkSnipOn)) return;
+      if(mode!=='edit'||tool!=='select'||ev.button!==0||canvasAsks()) return;
       var t=ev.target,g=gripUnder(layer,ev.clientX,ev.clientY);
       if(!g||t===g) return;
       if(t&&t.classList&&(t.classList.contains('an-endpt')
@@ -45312,6 +46107,11 @@
         var pk=on&&!(ev.target.closest&&ev.target.closest('.an-cellpick'))
           &&on.querySelector('.an-cellpick');
         if(pk){ev.preventDefault();ev.stopPropagation();pk.click();return;}
+        /* on a chart, its numbers */
+        if(on&&on.classList.contains('an-chart')&&!(ev.target.classList
+           &&/\ban-(resize|rotate|rotz)\b/.test(ev.target.getAttribute('class')))){
+          ev.preventDefault();ev.stopPropagation();
+          chartDataDlg(+on.getAttribute('data-idx'));return;}
         /* a double-click on a shape types in it */
         if(on&&on.classList.contains('an-rect')&&!(ev.target.classList
            &&/\ban-(adj|resize|rotate|rotz)\b/.test(ev.target.className))){
@@ -46263,7 +47063,8 @@
   var CM_ONE=[
     ['edit'],
     ['note','table','chart','diagram','equation','code','drawing','source',
-     'caption','alt','filesize','keep','reference','weblink','comment'],
+     'picture','caption','alt','filesize','keep','reference','weblink',
+     'comment'],
     [{fly:'Text box',ic:'text',of:['autofit','pages','style']},
      {fly:'Animate',ic:'appear',of:['moves','ties','swap']},
      {fly:'Arrange',ic:'front',of:['group','order','lock']},
@@ -46420,17 +47221,24 @@
       var many=function(k,lo,hi){
         var n=p?p[hi]-p[lo]+1:1;
         return 'Remove '+(n>1?n+' '+k+'s':k);};
-      [['#fmt-tbl-rowplus','Add row','plus'],
-       ['#fmt-tbl-colplus','Add column','plus'],
+      /* (named as a logbook's table menu names them, 57n2) */
+      (p?[['row','Add row above','up'],
+        ['#fmt-tbl-rowplus','Add row below','down'],
+        ['col','Add column left','prev'],
+        ['#fmt-tbl-colplus','Add column right','next']]
+       :[['#fmt-tbl-rowplus','Add row','plus'],
+        ['#fmt-tbl-colplus','Add column','plus']]).concat([
        ['#fmt-tbl-rowminus',many('row','r0','r1'),'minus'],
-       ['#fmt-tbl-colminus',many('column','c0','c1'),'minus']]
+       ['#fmt-tbl-colminus',many('column','c0','c1'),'minus']])
         .forEach(function(t){
+          if(t[0]==='row'||t[0]==='col'){
+            c.row(t[1],'',function(){tblAddBefore(t[0]);},null,t[2]);return;}
           var tb=$(t[0]);
           if(tb&&!tb.disabled) c.row(t[1],'',function(){tb.click();},
             null,t[2]);
         });
-      if(p&&!c.cells){
-        c.row('Fill this cell','',function(){
+      if(p&&p.one){
+        if(!c.cells) c.row('Fill this cell','',function(){
           tblFillMenu(menuSpot(c.ev.clientX,c.ev.clientY));},
           'A colour, picture or pattern behind the words','fill');
         if(tableMergeAt(a,p.r0,p.c0)) c.row('Unmerge the cell','',function(){
@@ -46568,6 +47376,11 @@
     }
     var pics=c.sel.filter(function(i){
       return c.an[i]&&c.an[i].k==='image';});
+    if(c.one&&picCanChange(c.one)){
+      c.sec('picture');
+      c.row('Change the picture','',function(){picChange(c.sel[0]);},
+        'Put another picture in its place','swap');
+    }
     if(pics.length){
       c.sec('filesize');
       c.row(pics.length>1?'Make the files smaller':'Make the file smaller','',
@@ -47368,7 +48181,8 @@
     function put(key){return function(ref){return function(t){
       cs.forEach(function(q){
         tableCellSet(t,key,q[0],q[1],ref==='none'?'':ref);});};};}
-    menuHead(m,cs.length+' cells').setAttribute('data-sel','');
+    menuHead(m,cs.length===1?'1 cell':cs.length+' cells')
+      .setAttribute('data-sel','');
     m._sel=sevSig();m._sync=[];
     var k=sevKit(m);
     k.colours('Text colour',it,put('inks'),
@@ -47381,8 +48195,9 @@
     c.row('Copy','Ctrl+C',function(){clipBtn('copy');},
       'For this table, another table or a spreadsheet','copy');
     c.row('Clear the words','Del',function(){tblBlockClear();},null,'eraser');
-    c.row('Merge cells','',function(){$('#fmt-tbl-merge').click();},
-      null,'cellmerge');
+    if(!c.cells.p.one)
+      c.row('Merge cells','',function(){$('#fmt-tbl-merge').click();},
+        null,'cellmerge');
     cmOn(c.row('Bold','Ctrl+B',function(){tblBlockBold();},null,
       '<b class="cm-ic">B</b>'),tblBoldAll(a,cs));
   }
@@ -48268,13 +49083,15 @@
     if(range&&window.Highlight&&window.CSS&&CSS.highlights)
       CSS.highlights.set(name,new window.Highlight(range));
   }
-  /* the highlighted words, live, or as the colour menu kept them */
+  /* the highlighted words, live, or as the colour menu kept them. A caret it
+     kept is none: in a box the preview is the box's (a click colours all of
+     it), and in a logbook there is nothing to show. */
   function pvHighlighted(){
     var el=activeTextEditable();
     if(el&&selectionInside(el))
       return {el:el,r:window.getSelection().getRangeAt(0).cloneRange()};
     var nt=cpRunEl(),r=nt?runRange(nt,cpKeep.o):null;
-    return r?{el:nt,r:r}:null;
+    return r&&(!r.collapsed||edIsPage(nt))?{el:nt,r:r}:null;
   }
   /* what a swatch under the pointer would do. One door for every swatch:
      the menu, the row on the ribbon, the mini toolbar and the picker. */
@@ -48576,7 +49393,7 @@
       if(activeTextEditable()) e.preventDefault();});
     b.addEventListener('click',function(){
       /* a logbook's caret sizes its word (20 lbCaretWord) */
-      if(lbCaretWord()==='none'){
+      if(lbCaretWord(true)==='none'){
         lbNextSet('size',sizePt(sizeClamp(ptSize(ptStep(selRunPt(),p[1])))));
         return;
       }
@@ -50199,45 +51016,56 @@
     listGallerySync(kinds.length&&kinds.every(function(k){return k===kinds[0];})
       ?kinds[0]:'');
   }
-  /* ...and as the caret moves while you type, so List and Numbered say
-     what the paragraph(s) under the caret are, as PowerPoint's do -- in a
-     box with a heading over its bullets they said the BOX's state ("not a
-     list") whichever line you were in. At most once a frame, only while a
-     box of paragraphs is being typed in, and the buttons are written only
-     when the answer changes. */
-  var listSyncPend=false;
-  function listStateBoot(){
-    document.addEventListener('selectionchange',soon);
-    function soon(){
-      if(listSyncPend) return;
-      listSyncPend=true;
-      requestAnimationFrame(function(){
-        listSyncPend=false;
-        var el=activeTextEditable();
-        if(el){
-          listButtonsSync(el,true);
-          var szb=$('#fmt-size'),sa=txBoxOf(el);
-          if(szb&&sa&&document.activeElement!==szb)
-            ptFieldShow(szb,drawnPts());
-          if(selectionAtEditable(el))
-            [['fmt-bold','bold'],['fmt-ital','italic'],
-             ['fmt-under','underline'],['fmt-strike','strikeThrough']]
-              .forEach(function(x){
-                var b=document.getElementById(x[0]);
-                /* (a note's semibold title asks at normal weight: 59b) */
-                var on=typeof jnTitleWeigh==='function'
-                  ?jnTitleWeigh(el,function(){
-                    return document.queryCommandState(x[1]);})
-                  :document.queryCommandState(x[1]);
-                if(b) b.setAttribute('aria-pressed',String(on));
-              });
-        } else listSyncSig='';
-      });
-    }
+  /* ---- What the caret is in ----
+     While a box is typed in, the ribbon says what the words under the
+     caret are, as PowerPoint's and Word's do: their list, size, typeface
+     and alignment, and bold, italic, raised and the rest. The box's own
+     answers are its first words' or all of them together: wrong on the
+     line after a heading, and a logbook is one box. Once a frame as the
+     caret moves, after a command on the words, and when the ribbon is
+     filled from the box (showFmt). Written only where it changes. */
+  var CARET_MARKS=[['fmt-bold','bold'],['fmt-ital','italic'],
+    ['fmt-under','underline'],['fmt-strike','strikeThrough'],
+    ['fmt-sup','superscript'],['fmt-sub','subscript']];
+  function pressSay(id,on){
+    var b=document.getElementById(id),v=String(!!on);
+    if(b&&b.getAttribute('aria-pressed')!==v) b.setAttribute('aria-pressed',v);
+  }
+  function caretSays(el,quick){
+    listButtonsSync(el,quick);
+    var szb=$('#fmt-size');
+    if(szb&&txBoxOf(el)&&document.activeElement!==szb)
+      ptFieldShow(szb,drawnPts());
+    if(!selectionAtEditable(el)) return;
+    CARET_MARKS.forEach(function(x){
+      function on(){return document.queryCommandState(x[1]);}
+      /* (a note's semibold title asks at normal weight: 59b) */
+      pressSay(x[0],typeof jnTitleWeigh==='function'?jnTitleWeigh(el,on):on());
+    });
+    fontFieldShow(selRunFont());
+    var n=window.getSelection().getRangeAt(0).startContainer,
+      al=getComputedStyle(n.nodeType===1?n:n.parentNode).textAlign;
+    ALIGNS.forEach(function(p){
+      pressSay('fmt-al-'+p[0],p[0]===(/^(center|right|justify)$/.test(al)
+        ?al:'left'));});
+  }
+  var caretSaysPend=false;
+  function caretSaysSoon(){
+    if(caretSaysPend) return;
+    caretSaysPend=true;
+    requestAnimationFrame(function(){
+      caretSaysPend=false;
+      var el=activeTextEditable();
+      if(el) caretSays(el,true); else listSyncSig='';
+    });
+  }
+  function caretSaysBoot(){
+    document.addEventListener('selectionchange',caretSaysSoon);
+    document.addEventListener('dblclick',wordAlone,true);
     document.addEventListener('keydown',function(e){
       /* Ctrl+B, a style's key: the look of what is typed next changes and
          the caret does not move */
-      if((e.ctrlKey||e.metaKey)&&activeTextEditable()) soon();
+      if((e.ctrlKey||e.metaKey)&&activeTextEditable()) caretSaysSoon();
       if(!(e.ctrlKey||e.metaKey)||!e.altKey||e.shiftKey
         ||(e.code!=='BracketLeft'&&e.code!=='BracketRight')
         ||!activeTextEditable()) return;
@@ -50268,7 +51096,8 @@
      A picked cell (see the cell selection in 21-table-columns.js) says
      where to act: Add row goes under it, Add column to its right, and
      Remove takes its row or column away. With nothing picked they act on
-     the end. */
+     the end. The right-click menu also puts one above it or to its left
+     (tblAddBefore). */
   function tblApply(fn){
     fmtApply(function(a){
       if(a.k!=='table') return;
@@ -50296,6 +51125,13 @@
     for(i=(what==='row'?p.r0:p.c0);i<=(what==='row'?p.r1:p.c1);i++)
       out.push(i);
     return out;
+  }
+  function tblAddBefore(what){
+    tblApply(function(a){
+      var at=tblAt(a,what,true); if(at==null) return;
+      tableGrow(a,what,1,at-1);
+      if(what==='row') tblSel.r0=tblSel.r1=at; else tblSel.c0=tblSel.c1=at;
+    });
   }
   onBtn('#fmt-tbl-rowplus',function(){tblApply(function(a){
     var at=tblAt(a,'row',false);
@@ -51171,7 +52007,8 @@
      too (liveTextEditable); the offsets are caretAt / caretPut, shared
      with the case change */
   function keepTyping(fn){
-    var el=liveTextEditable();
+    var el=liveTextEditable(),td=el?null:liveCell();
+    if(td){cellKeep(td,fn);return;}
     if(!el){fn();return;}
     var item=el.closest?el.closest('.an-item[data-idx]'):null;
     var idx=item?item.getAttribute('data-idx'):null;
@@ -52217,7 +53054,7 @@
       var v=this.value,fk=fontKeep;fontKeep=null;
       /* a logbook's caret takes its word's font (20 lbCaretWord) */
       var putOk=v!=='__custom'&&fk&&fontRunPut(fk);
-      if(putOk&&lbCaretWord()==='none'){
+      if(putOk&&lbCaretWord(true)==='none'){
         lbNextSet('font',v);pushRecentFont(v);return;}
       if(putOk&&fontSelection(v)){
         pushRecentFont(v);
@@ -52461,7 +53298,7 @@
     var k=szKeep;szKeep=null;
     var put=k&&fontRunPut(k);
     /* a logbook's caret sizes its word, or what is typed next */
-    if(put&&lbCaretWord()==='none'){
+    if(put&&lbCaretWord(true)==='none'){
       lbNextSet('size',sizePt(sizeClamp(ptSize(pt))));return;}
     if(put&&sizeSelection(pt)){
       if(typeof miniSize==='function') miniSize();
@@ -52690,6 +53527,20 @@
     delete cp.c1;delete cp.c2;
     while(put()) by+=3;
   }
+  /* Ctrl+D on the copies it has just made puts the next as far from them as
+     they are from what they were made of, as in PowerPoint: move the first
+     copy where it should be and press again for a row of them. Anything else
+     selected is copied a small step down and right. */
+  var dupLast=null;   /* {s, from: the objects copied, made: their copies} */
+  function dupStep(s,idxs){
+    var d=dupLast,here={x:CLONE_OFF,y:CLONE_OFF};
+    if(!d||d.s!==s||d.made.length!==idxs.length
+       ||!idxs.every(function(i){return d.made.indexOf(s.annots[i])>=0;}))
+      return here;
+    var a=d.from[0],b=d.made[0],line=a.k==='arrow',
+      x=line?b.x1-a.x1:b.x-a.x,y=line?b.y1-a.y1:b.y-a.y;
+    return isFinite(x)&&isFinite(y)&&(x||y)?{x:x,y:y}:here;
+  }
   function duplicateSel(bare){
     var s=pres.slides[cur]; if(!s||!s.annots) return;
     /* a fully locked item cannot even be clicked, so an unlocked twin
@@ -52706,8 +53557,10 @@
         :'Those '+held+' objects are locked. Unlock them first');
       return;
     }
-    var made=cloneAnnots(idxs,CLONE_OFF,CLONE_OFF,bare);
+    var st=dupStep(s,idxs),from=idxs.map(function(i){return s.annots[i];});
+    var made=cloneAnnots(idxs,st.x,st.y,bare);
     if(!made.length) return;
+    dupLast={s:s,from:from,made:made.map(function(i){return s.annots[i];})};
     /* A copy of a place-linked clone is a free object. The set shares one
        spot, so a second clone on the same slide would sit exactly on top
        of the first (cmpAddMenu refuses one for that reason). Without this,
@@ -52954,7 +53807,7 @@
   }
   function wordPaintPut(w){
     richSelectionEdit(function(){
-      try{document.execCommand('styleWithCSS',false,true);}catch(e){}
+      try{document.execCommand('styleWithCSS',false,false);}catch(e){}
       [['bold','b'],['italic','i'],['underline','u'],['strikeThrough','s']]
         .forEach(function(c){
           if(wordPaintQ(c[0])!==w[c[1]]){
@@ -52962,7 +53815,7 @@
           }
         });
       var ink=w.color||w.ink;
-      try{document.execCommand('foreColor',false,ink);}catch(e){}
+      cssMark(function(){document.execCommand('foreColor',false,ink);});
       /* words the colour their line has already carry none of their own */
       var ed=activeTextEditable();
       if(!w.color&&ed) $$('[style*="color"]',ed).forEach(function(n){
@@ -53012,7 +53865,7 @@
       return;
     }
     var nb=which==='copy'?tblBlockCopy():which==='cut'?tblBlockCut():0;
-    if(nb){toast(nb+' cells '+(which==='cut'?'cut':'copied'));return;}
+    if(nb){toast(cellsSay(nb,which==='cut'?'cut':'copied'));return;}
     if(which==='copy'){
       var nc=copySel();
       if(nc) toast(nc+' object'+(nc===1?'':'s')+' copied');
@@ -53675,6 +54528,85 @@
       return (out&&out.length<String(dataUrl||'').length)?out:dataUrl;
     }catch(e){return dataUrl;}
   }
+  /* ---- Where things are dropped ----
+     Pictures and clips (49) dropped on a slide or a board go where they were
+     let go, each as it has been read and a step on from the one before. They
+     are one step to undo and selected together (dropIn). On a logbook they go
+     in line where they fell (57o lbObjDropNote), beside the page too. */
+  var dropSpot=null;
+  function dropNote(e){
+    var s=pres.slides[cur],free=isStarboard()||isLogbook(),
+      l=(!pres.kind||free)&&typeof e.clientX==='number'
+        ?stage.querySelector('.annot-layer'):null;
+    var p=l&&pctPointFree(l,e),d=dropSpot;
+    /* beside the page is no place on it */
+    if(!p||(!free&&(p.x<0||p.y<0||p.x>100||p.y>100))){
+      dropSpot=null;return;}
+    if(!(d&&d.s===s&&d.x===p.x&&d.y===p.y&&Date.now()-d.t<1500))
+      dropSpot={s:s,x:p.x,y:p.y,n:0,left:0,got:[]};
+    dropSpot.t=Date.now();dropSpot.left++;
+  }
+  /* The next one's place, {w,h} its size in percent; null when none was
+     dropped here. A page keeps it from hanging over the edge. */
+  function dropTake(w,h){
+    var d=dropSpot;
+    if(!d||d.s!==pres.slides[cur]||Date.now()-d.t>20000) return null;
+    var x=d.x-w/2+3*d.n,y=d.y-h/2+5*d.n;
+    if(!isStarboard()){
+      x=Math.max(0,Math.min(100-w,x));y=Math.max(0,Math.min(100-h,y));}
+    d.n++;
+    return {x:x,y:y,w:w,h:h,drop:d,more:dropLess()};
+  }
+  /* one fewer to come (placed, or not a picture after all): are there
+     others? The last one's leaving is what closes the drop. */
+  function dropLess(){
+    var d=dropSpot; if(!d) return false;
+    if(--d.left>0) return true;
+    dropSpot=null;
+    return false;
+  }
+  /* A picture put on the page at `at`: drawn and selected, with those of the
+     same drop that came before it. Quiet until the last, which makes the one
+     step; "3 pictures added" is the caller's to say when this returns 3. In
+     a logbook each goes in line as it comes: the first makes the step and
+     the others join it. */
+  function dropIn(at,s,a){
+    var d=at&&at.drop,l=stage.querySelector('.annot-layer'),
+      lb=!!d&&isLogbook();
+    if(d) d.got.push(a);
+    if(lb&&d.got.length>1){markDirty(true);histSnap=histState();}
+    else markDirty(!lb&&!!(at&&at.more));
+    if(l){
+      renderAnnots(l,s);
+      if(d&&!lb&&d.got.length>1) selectMany(l,d.got.map(function(x){
+        return s.annots.indexOf(x);}).filter(function(i){return i>=0;}));
+      else selectAnnot(l,s.annots.indexOf(a));
+    }
+    return d&&!at.more?d.got.length:1;
+  }
+  /* A page that is a picture of itself (a logbook's pages other than the one
+     being typed in, the scroll view's slides) becomes the page you are on
+     when something is dropped on it, as a press on it does (svGoTo). Returns
+     the drop, at the same place on that page wherever it is now. A drop of
+     several files asks once for each. */
+  var dropSeen=null;
+  function dropOnPage(e){
+    if(dropSeen&&dropSeen.e===e) return dropSeen.at;
+    var x=e.clientX,y=e.clientY,at=e,
+      hit=document.elementFromPoint(x,y),
+      pic=hit&&hit.closest&&hit.closest('.sv-pic');
+    if(pic&&stage.contains(pic)&&pic.dataset.si){
+      var mv=svGoTo(+pic.dataset.si,x,y);
+      if(mv&&(mv.x!==x||mv.y!==y))
+        at={clientX:mv.x,clientY:mv.y,dataTransfer:e.dataTransfer,
+          target:e.target,
+          preventDefault:function(){e.preventDefault();},
+          stopPropagation:function(){e.stopPropagation();}};
+    }
+    dropSeen={e:e,at:at};
+    setTimeout(function(){dropSeen=null;},0);
+    return at;
+  }
   /* the same landing used by paste, exposed so a drop can use it (app.js's
      window drop handler only takes notebooks and decks, so a PNG dropped
      on a slide would otherwise raise the "Drop .ipynb files" sheet and be
@@ -53706,14 +54638,15 @@
       clearTimeout(flipDropTimer);flipDropTimer=setTimeout(flipDropFlush,0);
       return true;
     }
+    if(e){e=dropOnPage(e);s=pres.slides[cur];}
     /* dropped on an empty frame, the first picture fills it */
     var hit=e&&document.elementFromPoint(e.clientX,e.clientY),
       it=hit&&hit.closest&&hit.closest('.an-item[data-idx]');
     if(it&&stage.contains(it)) aimAtFrame((s.annots||[])[+it.dataset.idx]);
     /* in a logbook it goes in line where it was dropped (57o) */
     if(e&&typeof lbObjDropNote==='function') lbObjDropNote(e);
-    /* and on a board where it was dropped (57i) */
-    if(e&&typeof sbDropNote==='function') sbDropNote(e);
+    /* and on a slide or a board where it was dropped */
+    if(e) dropNote(e);
     return pasteImageFile(file);
   };
   /* A file of numbers or words dropped on a slide lands on it where it
@@ -53727,6 +54660,7 @@
     if(isNotesPage()||isLogbook()) return false;
     if($('#deck-folder')||(typeof projPageKey!=='undefined'&&projPageKey))
       return false;
+    if(e) e=dropOnPage(e);
     var s=pres.slides[cur]; if(!s) return false;
     var l=stage.querySelector('.annot-layer'),r=l&&l.getBoundingClientRect(),
       at={x:10,y:15};
@@ -53790,27 +54724,10 @@
     if(isNotesPage()) return false;
     if($('#deck-folder')||(typeof projPageKey!=='undefined'&&projPageKey))
       return false;
+    /* on the page under them: in its box there, or in a logbook's running
+       text */
+    e=dropOnPage(e);
     var x=e.clientX,y=e.clientY,hit=document.elementFromPoint(x,y);
-    /* A page that is a picture of itself (a logbook's pages other than the
-       one being typed in, the scroll view's slides) becomes the page you
-       are on, as a press on it does (svGoTo), and the words go in on it
-       where they fell: in its box under the drop, or in a logbook's
-       running text. */
-    var pic=hit&&hit.closest&&hit.closest('.sv-pic');
-    if(pic&&stage.contains(pic)&&pic.dataset.si){
-      /* (the page can move as it comes into view: the words go where
-         they fell on it, svGoTo's point) */
-      var mv=svGoTo(+pic.dataset.si,x,y);
-      if(mv&&(mv.x!==x||mv.y!==y)){
-        x=mv.x;y=mv.y;
-        var ev0=e;
-        e={clientX:x,clientY:y,dataTransfer:ev0.dataTransfer,
-          target:ev0.target,
-          preventDefault:function(){ev0.preventDefault();},
-          stopPropagation:function(){ev0.stopPropagation();}};
-      }
-      hit=document.elementFromPoint(x,y);
-    }
     var it=hit&&hit.closest&&hit.closest('.an-item'),
       tx=it&&stage.contains(it)&&it.querySelector('.an-tx');
     if(tx&&tx.__wdTake&&tx.__wdTake(e)) return true;
@@ -53880,8 +54797,8 @@
           toast('Pasted into the frame');
           return;
         }
-        var at=sbDropTake(w,h)||{x:50-w/2,y:50-h/2};
-        var na={k:'image',x:at.x,y:at.y,w:w,h:h,src:payload};
+        var at=dropTake(w,h)||roomSpot(w,h);
+        var na={k:'image',x:at.x,y:at.y,w:at.w,h:at.h,src:payload};
         /* the name the file had, where the browser gives one (a picture
            copied in a file manager, or dropped); a screenshot has none. A
            browser never gives a page the file's folder. */
@@ -53892,15 +54809,18 @@
            display copy is the original and a second copy of it would be
            pure waste. */
         if(payload!==fr.result) keepOriginal(na,fr.result);
-        markDirty();
-        var l=stage.querySelector('.annot-layer');
-        if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
+        var many=dropIn(at,s,na);
         picSmallNew(na);   /* File size's switch */
         /* a caller with more to say says it once the picture is in */
         if(said) said();
-        else toast(fname?'“'+fname+'” pasted':'Picture pasted');
+        else if(many>1) toast(many+' pictures added');
+        else toast((fname?'“'+fname+'” ':'Picture ')
+          +(at.drop?'added':'pasted'));
       };
-      img.onerror=function(){toast('That picture could not be read');};
+      img.onerror=function(){
+        /* the others of its drop are still one step */
+        if(dropSpot&&!dropLess()) markDirty();
+        toast('That picture could not be read');};
       img.src=fr.result;
     };
     fr.readAsDataURL(file);
@@ -54546,6 +55466,7 @@
     else if(l.querySelector('.an-grpframe')) paintSel(l);
     if(typeof mkFollow==='function') mkFollow(l,s);
     if(mode==='edit'){
+      miniSoon();                 /* the Format button goes with its box */
       moved.forEach(function(m){
         var r=annotSeenPct(l,s,m.i);
         if(r) m.el.classList.toggle('an-offpage',
@@ -54901,7 +55822,10 @@
     var n,pos=0,r=document.createRange(),gotS=false;
     while((n=w.nextNode())){
       var len=n.nodeValue.length;
-      if(!gotS&&o.s<=pos+len){r.setStart(n,o.s-pos);gotS=true;}
+      /* (words that begin a line begin in it, not at the end of the line
+         before) */
+      if(!gotS&&(o.s<pos+len||(o.s>=o.e&&o.s<=pos+len))){
+        r.setStart(n,o.s-pos);gotS=true;}
       if(gotS&&o.e<=pos+len){r.setEnd(n,o.e-pos);break;}
       pos+=len;
     }
@@ -54917,11 +55841,11 @@
   /* the highlighted words, kept across a press on a list or the size box
      (which takes the focus and closes the box), and put back. A box of the
      slide is found again by its place there; words of an editor's own (a
-     note's, 20 txOwnA) are that editor's, which stays on the page. */
+     note's, 20 txOwnA) are that editor's, which stays on the page. With
+     `caret` a bare caret is kept as well, and typing goes on from it. */
   function fontRunKeep(caret){
     var el=activeTextEditable(),sel=window.getSelection();
-    if(!el||!sel||!sel.rangeCount||sel.isCollapsed
-       &&!(caret&&edIsPage(el))) return null;
+    if(!el||!sel||!sel.rangeCount||sel.isCollapsed&&!caret) return null;
     var r=sel.getRangeAt(0);
     if(!el.contains(r.startContainer)||!el.contains(r.endContainer)) return null;
     var k=null;
@@ -61976,7 +62900,7 @@
       return {id:id,name:(st[id]&&st[id].name)||'Component',
         n:((st[id]&&st[id].items)||[]).length};
     }).sort(function(a,b){
-      return a.name.localeCompare(b.name);});
+      return nameCmp(a.name,b.name);});
   }
   function nextCmpId(){
     var st=cmpStore(),n=1;
@@ -72283,7 +73207,7 @@
     kitMine.forEach(function(k){add(k,'mine');});
     var bn=kitProj();
     if(bn) kitProjList(bn).forEach(function(x){add(x.kit,'proj');});
-    return out.sort(function(a,b){return a.kit.name.localeCompare(b.kit.name);});
+    return out.sort(function(a,b){return nameCmp(a.kit.name,b.kit.name);});
   }
   function kitById(id){
     return kitAll().filter(function(e){return e.kit.id===id;})[0]||null;}
@@ -74073,6 +74997,31 @@
       slotFit(into,slotRect,s);
     }
   }
+  /* ---- Another picture in the same place ----
+     The old one's place, frame, caption, link and animations stay; what was
+     about its contents goes: its crop (not the shape it is cut to), its alt
+     text, and the file it came from. The new one keeps its own shape inside
+     the old one's box (frameTake, as in a panel for a picture). */
+  function picChange(i){
+    var a=((pres.slides[cur]||{}).annots||[])[i];
+    if(!picCanChange(a)) return;
+    ensureSids();
+    imgPickComputer(a.oid);
+  }
+  /* (one drawn from Mermaid text or by a film is changed there) */
+  function picCanChange(a){return !!a&&a.k==='image'&&!a.mmd&&!a.film;}
+  function picChanging(ask,s){
+    var a=ask&&ask.oid&&(s.annots||[]).filter(function(x){
+      return x&&x.oid===ask.oid;})[0];
+    if(!picCanChange(a)) return null;
+    var at=anchorPos(a,a.w,a.h),cut=a.crop&&a.crop.shape;
+    a.x=at.x;a.y=at.y;
+    ['anch','crop','win','stretch','alt','dec','fkey','fname','okey','pf',
+      'kp','psrc','ppath'].forEach(function(k){delete a[k];});
+    if(cut) a.crop={shape:cut};
+    a.want='picture';
+    return a;
+  }
   /* `ask`: where it was asked for (placeAsk), else the slide on screen.
      Returns the picture placed, null with nowhere to put it. */
   function placeImage(src,ar,link,full,ask){
@@ -74084,7 +75033,7 @@
        waiting on a source is filled in place and keeps its rect, rather
        than the picture landing centred at a size of its own. objInto is
        cleared by takeObjInto either way. */
-    var into=ask?placeFrame(ask,s):takeObjInto();
+    var into=ask?picChanging(ask,s)||placeFrame(ask,s):takeObjInto();
     if(!into&&!(link&&link.kp)){
       into=panelWaiting('picture',s);
       /* the picture's own shape, as large as the panel holds */
@@ -74112,7 +75061,7 @@
     h=Math.max(8,Math.min(86,h));
     s.annots=s.annots||[];
     var at=!here?{x:50-w/2,y:Math.max(2,50-h/2),w:w,h:h}
-      :(typeof sbDropTake==='function'&&sbDropTake(w,h))||roomSpot(w,h);
+      :dropTake(w,h)||roomSpot(w,h);
     var img={k:'image',x:at.x,y:at.y,w:at.w,h:at.h,src:src};
     /* the link, when the browser gave us a real handle to keep */
     if(link&&link.key){img.fkey=link.key;img.fname=link.name||'';}
@@ -74125,11 +75074,8 @@
     /* only when it really is bigger: otherwise the display copy is the
        original and a second copy of it would be pure waste */
     if(full&&full!==src) keepOriginal(img,full);
-    markDirty();
-    if(here){
-      setTool('select');
-      if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
-    } else renderFilm();
+    if(here){setTool('select');dropIn(at,s,img);}
+    else {markDirty();renderFilm();}
     picSmallNew(img,s);
     return img;
   }
@@ -74911,11 +75857,12 @@
   });
   /* A picture from this computer, kept in the presentation. The frame that
      asked, if one did, is noted first, so a file window closed with Cancel
-     leaves none waiting. */
+     leaves none waiting. `oid`: the picture it takes the place of. */
   var imgAsk=null;
-  function imgPickComputer(){
+  function imgPickComputer(oid){
     if(!imgFile) return;
     var ask=imgAsk=placeAsk();
+    if(typeof oid==='string') ask.oid=oid;
     /* showOpenFilePicker returns a handle, which lets the picture be
        re-read from disk later; the <input> only gives the bytes. It is
        tried first, and the input is the fallback. */
@@ -77105,6 +78052,7 @@
     else if(msg.do==='black'){
       if(typeof talkBlack==='function') talkBlack();
     }
+    else if(msg.do==='white') talkBlack(null,true);
     else if(msg.do==='end'){
       var xb=$('#deck-exit');
       if(xb) xb.click();
@@ -77326,7 +78274,9 @@
     if(bk){
       var blackOn=(typeof talkBlackEl!=='undefined'&&!!talkBlackEl);
       bk.setAttribute('aria-pressed',blackOn?'true':'false');
-      bk.textContent=blackOn?'Screen is black':'Black screen';
+      bk.textContent=!blackOn?'Black screen'
+        :talkBlackEl.classList.contains('white')?'Screen is white'
+        :'Screen is black';
     }
     var an=doc.getElementById('jvp-anims');
     if(an) an.hidden=!(inShow&&talkNoBuilds);
@@ -77547,9 +78497,20 @@
     if(presWin&&!presWin.closed) try{presWin.close();}catch(e){}
     presWin=null;
   }
+  /* A browser leaves full screen for a window it opens over it, so a show
+     that opens this one can be in a window a moment later. That is not its
+     end: it goes on there, as one started In a window does (51), until F
+     fills the screen again. Asked by the fullscreenchange handler (55). */
+  var presOpenT=-1e9;
+  function presenterTookFull(){
+    if(!presWin||presWin.closed||Date.now()-presOpenT>2500) return false;
+    presOpenT=-1e9;
+    return true;
+  }
   function openPresenter(){
     if(presWin&&!presWin.closed){presWin.focus();presenterPush();return;}
     var w=null;
+    if(document.fullscreenElement) presOpenT=Date.now();
     try{
       w=window.open('','junoview-presenter',
         'width=1100,height=720,menubar=no,toolbar=no');
@@ -77792,8 +78753,10 @@
         return;
       }
       pvNum='';
-      if(e.key==='b'||e.key==='B'){
+      if(e.key==='b'||e.key==='B'||e.key==='.'){
         e.preventDefault();send({jv:'cmd',do:'black'});return;}
+      if(e.key==='w'||e.key==='W'||e.key===','){
+        e.preventDefault();send({jv:'cmd',do:'white'});return;}
       /* Home and End work here too */
       if(e.key==='Home'||e.key==='End'){
         var sh0=shownSlides();
@@ -77819,10 +78782,13 @@
       if(pj){
         e.preventDefault();
         send({jv:'cmd',do:'part',dir:pj});}
+      /* (Enter on a button is that button's) */
       else if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '
-         ||(pk&&e.key==='ArrowDown')){
+         ||e.key==='ArrowDown'||(e.key==='Enter'
+           &&!(e.target.closest&&e.target.closest('button,a')))){
         e.preventDefault();send({jv:'cmd',do:'next'});}
-      else if(e.key==='ArrowLeft'||e.key==='PageUp'||(pk&&e.key==='ArrowUp')){
+      else if(e.key==='ArrowLeft'||e.key==='PageUp'||e.key==='ArrowUp'
+         ||e.key==='Backspace'){
         e.preventDefault();send({jv:'cmd',do:'prev'});}
     });
     w.addEventListener('beforeunload',function(){
@@ -79879,7 +80845,7 @@
     shown.sort(function(a,b){
       var ha=picDecks(a).indexOf(cur0)>=0?0:1,hb=picDecks(b).indexOf(cur0)>=0?0:1;
       return ha-hb||(a.k===b.k?0:a.k==='file'?-1:1)
-        ||picName(bn,a).localeCompare(picName(bn,b));
+        ||nameCmp(picName(bn,a),picName(bn,b));
     });
     if(!shown.length){
       grid.appendChild(pfEl('p','pfp-hint pp-none',rows.length
@@ -82469,8 +83435,9 @@
       body.appendChild(e2);
     }
   }
+  var histAsks=0;
   function histCompare(ov,ent){
-    var body=ov.querySelector('#dh-body');
+    var body=ov.querySelector('#dh-body'),ask=++histAsks;
     /* a version is read as its text and each of its pictures, which can
        take a moment for a presentation with many, so a message is shown
        while it lasts */
@@ -82478,6 +83445,9 @@
       +'version and the pictures in this version\u2026</div>';
     var wantB=histAgainst?snapRead(histAgainst):Promise.resolve(null);
     Promise.all([snapRead(ent.id),wantB]).then(function(got){
+      /* versions come at their own speed: one that arrives after another
+         was chosen is not drawn under that one's name */
+      if(ask!==histAsks||histSel!==ent.id) return;
       /* the live deck in the same form a version is stored in. Raw `pres`
          would be compared against a normPres text, and slideSig is a
          JSON.stringify, so a slide whose keys were merely written in
@@ -88018,7 +88988,8 @@
     d2.appendChild(svg);
     /* the handles every other object has, so the chart can be sized
        without typing W and H */
-    if(mode==='edit'){d2.appendChild(mkResize());d2.appendChild(mkRotate());}
+    if(mode==='edit'){d2.appendChild(mkResize(null,0,a));
+      d2.appendChild(mkRotate());}
     if(place) place(d2); else layer.appendChild(d2);
     if(step) chsPlay(layer._mopc,s,a,i,d2,step);
   }
@@ -88398,6 +89369,30 @@
     }
     function cellAt(r,c){
       return host.querySelector('input[data-r="'+r+'"][data-c="'+c+'"]');}
+    /* Ctrl+Z and Ctrl+Y are the whole grid's: the rows as they were before
+       each change (`at`: the cell typed in, one step while it is), and the
+       caret in the first cell that differs */
+    var past=[],next=[],stepIn='';
+    function cdStep(at){
+      if(at&&at===stepIn) return;
+      stepIn=at||'';past.push(JSON.stringify(rows));next=[];
+      if(past.length>200) past.shift();
+    }
+    function cdBack(from,onto){
+      if(!from.length) return;
+      var was=rows,at=null;
+      onto.push(JSON.stringify(rows));rows=JSON.parse(from.pop());stepIn='';
+      rows.forEach(function(r,i){r.forEach(function(v,j){
+        if(!at&&String(v)!==String((was[i]||[])[j])) at=[i,j];});});
+      at=at||[Math.max(1,rows.length-1),raw?1:0];
+      build(at[0],at[1]);preview();
+    }
+    host.addEventListener('keydown',function(e){
+      var k=(e.key||'').toLowerCase();
+      if(asText||!(e.ctrlKey||e.metaKey)||e.altKey||(k!=='z'&&k!=='y')) return;
+      e.preventDefault();e.stopPropagation();
+      if(k==='y'||e.shiftKey) cdBack(next,past); else cdBack(past,next);
+    },true);
     function build(focusR,focusC){
       host.innerHTML='';
       if(asText){
@@ -88437,7 +89432,7 @@
             tk.title='This row is a total';
             tk.setAttribute('aria-label','Total, '+(r[0]||'row '+ri));
             tk.addEventListener('change',function(){
-              rows[ri][ci]=tk.checked?'yes':'';preview();});
+              cdStep();rows[ri][ci]=tk.checked?'yes':'';preview();});
             td.classList.add('cd-tickcell');
             td.appendChild(tk);tr.appendChild(td);
             return;
@@ -88471,7 +89466,9 @@
               inp.removeAttribute('aria-invalid');inp.removeAttribute('title');}
           }
           cdBad();
+          inp.addEventListener('focus',function(){stepIn='';});
           inp.addEventListener('input',function(){
+            cdStep(ri+','+ci);
             rows[ri][ci]=inp.value;cdBad();preview();});
           inp.addEventListener('keydown',function(e){
             var to=null;
@@ -88485,13 +89482,16 @@
                 k=cs.indexOf(inp)+(e.shiftKey?-1:1);
               if(k<0) return;
               e.preventDefault();e.stopPropagation();
-              if(k>=cs.length){addRow();build(rows.length-1,raw?1:0);return;}
+              if(k>=cs.length){cdStep();addRow();
+                build(rows.length-1,raw?1:0);return;}
               cs[k].focus();cs[k].select();
               return;
             }
             if(!to) return;
             e.preventDefault();e.stopPropagation();
-            if(to[0]>=rows.length&&e.key==='Enter'){addRow();to=[ri+1,ci];}
+            /* (Enter past the last row makes one, as Tab does) */
+            if(to[0]>=rows.length&&e.key==='Enter'){
+              cdStep();addRow();build(ri+1,ci);return;}
             var n=cellAt(to[0],to[1]);
             if(n){n.focus();n.select();}
           });
@@ -88503,6 +89503,7 @@
             var b=clipRows(t,true)||t.replace(/\r/g,'').replace(/\n$/,'')
               .split('\n').map(function(l){return l.split('\t');});
             e.preventDefault();
+            cdStep();
             var at=chartPasteAt(b,ri,ci,ct);
             /* the whole table, and none of the rows that were here */
             if(at[0]===0&&at[1]===0) rows=[];
@@ -88528,7 +89529,7 @@
             xc.title='Remove this series';
             xc.setAttribute('aria-label','Remove series '+(r[ci]||ci));
             xc.addEventListener('click',function(e){
-              e.stopPropagation();
+              e.stopPropagation();cdStep();
               rows.forEach(function(rr){rr.splice(ci,1);});
               build();preview();});
             td.appendChild(xc);
@@ -88543,7 +89544,8 @@
           xr.title='Remove this row';
           xr.setAttribute('aria-label','Remove row '+(r[0]||ri));
           xr.addEventListener('click',function(e){
-            e.stopPropagation();rows.splice(ri,1);build();preview();});
+            e.stopPropagation();cdStep();
+            rows.splice(ri,1);build();preview();});
           tdx.appendChild(xr);
         }
         tr.appendChild(tdx);
@@ -88555,7 +89557,7 @@
       ar.type='button';ar.className='dbtn';ar.textContent='+ Row';
       ar.title='Add a category';
       ar.addEventListener('click',function(e){
-        e.stopPropagation();addRow();build(rows.length-1,0);});
+        e.stopPropagation();cdStep();addRow();build(rows.length-1,0);});
       var as=document.createElement('button');
       as.type='button';as.className='dbtn';as.textContent='+ Series';
       as.title='Add a column of numbers';
@@ -88563,7 +89565,7 @@
         as.textContent='+ Group';as.title='Add a column of values';}
       if(raw) ar.title='Add a row of values';
       as.addEventListener('click',function(e){
-        e.stopPropagation();
+        e.stopPropagation();cdStep();
         var n=width();
         rows.forEach(function(rr,i){
           rr.push(i===0?(ct==='box'?'Group ':'Series ')+n:'');});
@@ -88593,7 +89595,8 @@
       build();
     }
     gridB.addEventListener('click',function(e){e.stopPropagation();mode(false);});
-    textB.addEventListener('click',function(e){e.stopPropagation();mode(true);});
+    textB.addEventListener('click',function(e){
+      e.stopPropagation();cdStep();mode(true);});
     function putBack(){
       clearTimeout(previewT);
       chartTrial=null;holder();
@@ -119031,10 +120034,10 @@
   function placeMedia(key,info,kind,name,ask){
     var s=placeSlide(ask); if(!s) return null;
     var here=s===pres.slides[cur],pg=pageOf(s).mm;
-    var l=here?stage.querySelector('.annot-layer'):null;
     var w=40,h=(kind==='audio')?10:22.5;
     if(kind!=='audio'&&info.w&&info.h) h=w*(pg[0]/pg[1])*(info.h/info.w);
     h=Math.max(6,Math.min(86,h));
+    var spot=here?dropTake(w,h):null;    /* where it was dropped (30) */
     var a={k:'video',x:Math.max(2,50-w/2),y:Math.max(2,50-h/2),w:w,h:h,
       vkey:key};
     if(kind==='audio') a.audio=1;
@@ -119053,23 +120056,27 @@
       panelInto(a,p);
       s.annots[i]=a;
     } else {
-      var at=here?freeSpot(a.x,a.y,w,h):a;a.x=at.x;a.y=at.y;
-      s.annots.push(a);i=s.annots.length-1;
+      var at=spot||(here?freeSpot(a.x,a.y,w,h):a);a.x=at.x;a.y=at.y;
+      s.annots.push(a);
     }
-    markDirty();
-    if(!here){renderFilm();return a;}
+    if(!here){markDirty();renderFilm();return a;}
     setTool('select');
-    if(l){renderAnnots(l,s);selectAnnot(l,i);}
+    dropIn(spot,s,a);
     return a;
   }
-  /* a file from the Insert button, a drop, or the pptx importer */
-  function placeMediaFile(file){
+  /* a file from the Insert button, a drop (`e`), or the pptx importer */
+  function placeMediaFile(file,e){
     var kind=mediaKind(file);
     if(!kind) return false;
     if(file.size>MEDIA_CAP){
       toast('That clip is '+Math.round(file.size/1048576)+' MB. A clip can be '
         +'up to '+(MEDIA_CAP/1048576)+' MB',6000);
       return true;
+    }
+    if(e){
+      e=dropOnPage(e);
+      if(typeof lbObjDropNote==='function') lbObjDropNote(e);
+      dropNote(e);
     }
     var ask=placeAsk();
     toast('Reading '+(file.name||'the clip')+'…');
@@ -119085,9 +120092,11 @@
               +'make the saved file large':''),
           file.size>MEDIA_WARN?6000:2500);
       });
-    }).catch(function(e){
+    }).catch(function(err){
+      /* the others of its drop are still one step */
+      if(e&&dropSpot&&!dropLess()) markDirty();
       toast('Could not read '+(file.name||'that file')+': '
-        +((e&&e.message)||e),6000);
+        +((err&&err.message)||err),6000);
     });
     return true;
   }
@@ -119537,12 +120546,12 @@
     });
     /* app.js's window drop reaches this; the tests and a browser
        check reach the same seam */
-    window.SemApp.deckDropMedia=function(file){
+    window.SemApp.deckDropMedia=function(file,e){
       if(deckEl.hidden||mode!=='edit') return false;
       /* nor a clip, under File control or a project's page */
       if($('#deck-folder')||(typeof projPageKey!=='undefined'&&projPageKey))
         return false;
-      return placeMediaFile(file);
+      return placeMediaFile(file,e);
     };
     window.SemDeckMedia={place:placeMediaFile,store:mediaStore(),
       trimOf:mediaTrimOf,warm:function(){mediaWarm(pres);}};
@@ -120697,7 +121706,7 @@
     var m=cutMap();
     return Object.keys(m).map(function(id){
       return {id:id,name:String((m[id]&&m[id].name)||id)};
-    }).sort(function(a,b){return a.name.localeCompare(b.name);});
+    }).sort(function(a,b){return nameCmp(a.name,b.name);});
   }
   function cutId(){
     var m=cutMap(),n=1;
@@ -122503,8 +123512,8 @@
     /* (the presentations the example notebook demonstrates with are the
        example's: not among your files unless one is open) */
     var ex=APP.exampleDecks?APP.exampleDecks():[],open=rawOpenNames();
-    allSaved().forEach(function(p){
-      if(ex.indexOf(p.name)<0||open.indexOf(p.name)>=0) add(p.name);});
+    savedNameList().forEach(function(n){
+      if(ex.indexOf(n)<0||open.indexOf(n)>=0) add(n);});
     draftNames().forEach(add);
     /* (with the editor shut, or a project's own page over it, a file
        nothing keeps is no file; nor is one of a project somebody shared) */
@@ -122942,14 +123951,19 @@
     var form=$('#presentation-hub-folderform');
     if(form&&!create) form.hidden=true;
     presentationHubDeckInert(true);
-    setTimeout(function(){
+    function keys(){
+      if(root.hidden||root.contains(document.activeElement)) return;
       /* Find is focused when finding is what was asked for; the folder's
          first file when the folder is the dialog */
       var b=$(create?'#presentation-hub-new'
         :folder?'#presentation-hub-dir .presentation-hub-row'
         :(opts&&opts.find)?'#presentation-hub-find':'#presentation-hub-file');
       if(folder&&!b) b=$('#presentation-hub-find');
-      if(b) b.focus();},0);
+      if(b) b.focus();
+    }
+    /* now, or a name typed right after Ctrl+K loses its first letters; and
+       once the press is over, for what that gave the keyboard to */
+    keys();setTimeout(keys,0);
   }
   /* The audience view owns one compact open-items drawer. The editor uses
      the real app rail instead, so its logo, tabs and rows cannot drift. */
@@ -127039,9 +128053,10 @@
     return d;
   }
   function syncStripBtn(){
-    var vb=$('#vw-versions'); if(!vb) return;
-    vb.setAttribute('aria-pressed',
+    var vb=$('#vw-versions'),fb=$('#sht-film');
+    if(vb) vb.setAttribute('aria-pressed',
       (!deckEl.classList.contains('strip-off')).toString());
+    if(fb) fb.setAttribute('aria-pressed',String(dockUp('film')));
   }
   /* `lay` is a layout from the catalogue when a Home tile asked for this
      slide, `arr` a saved layout whose shapes it should carry. The film
@@ -127108,6 +128123,7 @@
        are one undo step */
     if(typeof animRuleNewSlide==='function') animRuleNewSlide(ns);
     cur=at;activePane=-1;selAnnot=null;selSet=[];
+    slideFresh=ns;
     normSections();markDirty();refresh();
   }
   /* ---- The outline ----------------------------------------------------
@@ -127640,8 +128656,27 @@
     if(bb) bb.setAttribute('aria-pressed',(!!talkBlackEl).toString());
     document.body.classList.toggle('jv-laser',talkTool==='laser');
     document.body.classList.toggle('jv-lens',talkTool==='lens');
+    ptrSay();
     /* the pointer the people following along see is this one */
     if(typeof liveLeadSoon==='function') liveLeadSoon();
+  }
+  /* ---- The pointer in the show ----
+     It goes once it has rested on the slide a moment, and comes back as it
+     moves; under the laser the dot is all there is. Over the show's own
+     buttons it stays. */
+  var PTR_REST=2500,ptrT=0,ptrRest=false;
+  function ptrSay(){
+    if(stage) stage.classList.toggle('ptr-off',
+      mode==='view'&&(ptrRest||talkTool==='laser'));
+  }
+  function ptrMoved(e){
+    if(mode!=='view') return;
+    clearTimeout(ptrT);
+    /* (a new slide under a still pointer is a move of none) */
+    if(ptrRest&&!e.movementX&&!e.movementY) return;
+    if(ptrRest){ptrRest=false;ptrSay();}
+    if(e.type==='mouseleave') return;
+    ptrT=setTimeout(function(){ptrRest=true;ptrSay();},PTR_REST);
   }
   function laserMove(e){
     if(!laserEl) return;
@@ -127763,8 +128798,8 @@
      slide, and ?, Escape or a click puts the list away. The one list is
      here, beside the keys it describes. */
   var TALK_KEYS=[
-    ['\u2192  Space  Page Down','Next click, or the next slide'],
-    ['\u2190  Page Up','Back a click, or the slide before'],
+    ['\u2192  Space  Enter  Page Down','Next click, or the next slide'],
+    ['\u2190  Backspace  Page Up','Back a click, or the slide before'],
     ['Home  End','The first slide, the last slide'],
     ['a number, then Enter','Go to that slide'],
     ['/  Ctrl+F','Find a slide'],
@@ -127777,12 +128812,13 @@
     ['I  H  X','Pen, highlighter, eraser'],
     ['E','Erase all ink on this slide'],
     ['Ctrl+Z  Ctrl+Y','Undo, redo the ink'],
-    ['B','Black screen'],
+    ['B  .','Black screen'],
+    ['W  ,','White screen'],
     ['N','Presenter window'],
     ['F','Full screen, or in a window'],
     ['T','Talk settings'],
     ['+  \u2212  0','Text bigger, smaller, as it was'],
-    ['\u2193  \u2191','The code under the slide, and back'],
+    ['\u2193  \u2191','On and back. Where code is under the slide, the code'],
     ['Esc','Stop using the tool. Press again to end the show'],
     ['?  F1','This list']];
   /* a board's: it has no slides, and the arrows move it (57i sbKey) */
@@ -127795,7 +128831,8 @@
     ['M','Magnifier'],
     ['I  H  X','Pen, highlighter, eraser'],
     ['Ctrl+Z  Ctrl+Y','Undo, redo the ink'],
-    ['B','Black screen'],
+    ['B  .','Black screen'],
+    ['W  ,','White screen'],
     ['N','Presenter window'],
     ['F','Full screen, or in a window'],
     ['T','Talk settings'],
@@ -127828,19 +128865,26 @@
     deckEl.appendChild(box);
     talkKeysEl=box;
   }
-  function talkBlack(on){
-    if(on==null) on=!talkBlackEl;
+  /* `white`: a white one, for a dark room or a whiteboard. B over a white
+     screen makes it black and W over a black one white; the same key again
+     brings the slide back. */
+  function talkBlack(on,white){
+    var was=talkBlackEl&&talkBlackEl.classList.contains('white');
+    if(on==null) on=!talkBlackEl||was!==!!white;
     if(on&&(mode!=='view'||deckEl.hidden)) on=false;
     if(!on){
       if(talkBlackEl){talkBlackEl.remove();talkBlackEl=null;}
-    } else if(!talkBlackEl){
-      talkBlackEl=document.createElement('div');
-      talkBlackEl.className='jv-black';
-      talkBlackEl.title='Black screen. Press B, Esc or click to '
-        +'bring the slide back';
-      talkBlackEl.addEventListener('click',function(e){
-        e.stopPropagation();talkBlack(false);});
-      document.body.appendChild(talkBlackEl);
+    } else{
+      if(!talkBlackEl){
+        talkBlackEl=document.createElement('div');
+        talkBlackEl.className='jv-black';
+        talkBlackEl.addEventListener('click',function(e){
+          e.stopPropagation();talkBlack(false);});
+        document.body.appendChild(talkBlackEl);
+      }
+      talkBlackEl.classList.toggle('white',!!white);
+      talkBlackEl.title=(white?'White screen. Press W':'Black screen. Press B')
+        +', Esc or click to bring the slide back';
     }
     talkToolsSync();
     talkBlackSync();
@@ -127929,6 +128973,7 @@
   }
   /* leaving the show puts every tool down: setUIMode calls this */
   function talkToolsReset(){
+    clearTimeout(ptrT);ptrRest=false;ptrSay();
     if(talkTool) setTalkTool('');
     if(talkBlackEl) talkBlack(false);
     if(inkTool) setInkTool('');
@@ -127987,7 +129032,8 @@
     if(k==='x'||k==='X'){setInkTool('erase');return true;}
     if(k==='e'||k==='E'){inkClearHere();return true;}
     if(k==='m'||k==='M'){setTalkTool('lens');return true;}
-    if(k==='b'||k==='B'){talkBlack();return true;}
+    if(k==='b'||k==='B'||k==='.'){talkBlack();return true;}
+    if(k==='w'||k==='W'||k===','){talkBlack(null,true);return true;}
     /* PowerPoint's S, for a show with times */
     if((k==='s'||k==='S')&&advStopToggle()) return true;
     if(k==='f'||k==='F'){showFull();return true;}
@@ -127999,6 +129045,8 @@
     return false;
   }
   function talkToolsBoot(){
+    ['mousemove','mouseleave'].forEach(function(t){
+      if(stage) stage.addEventListener(t,ptrMoved,{passive:true});});
     var la=$('#talk-laser'),le=$('#talk-lens'),bl=$('#talk-black');
     if(la) la.addEventListener('click',function(e){
       e.stopPropagation();setTalkTool('laser');});
@@ -137848,6 +138896,7 @@
   var svW=0,svH=0;                /* the live page's size, and every picture's */
   var svLastCur=-1,svFromScroll=false,svIgnoreUntil=0,svPointer=false;
   var svSettleT=null,svNearT=null,svFrame=0;
+  var svCarried=false;            /* the pictures are scaled, by a zoom (00) */
   var svDeckSigAt=0,svDeckSigWas='',svDeckSigGen=-1,svDeckSigOf=null;
   /* What every page wears (presLook, 55) redraws them all when it
      changes, but for these: a logbook's words are their own section's
@@ -137962,8 +139011,17 @@
     var z=(s&&pageRoom)?pageFit(pageOf(s),deckZoom||1):[svW,svH];
     sl.el.style.width=z[0]+'px';sl.el.style.height=z[1]+'px';
     var pg=sl.el.firstElementChild;
-    if(pg&&pg.dataset.pw)
-      pg.style.zoom=(z[0]/(+pg.dataset.pw)).toFixed(4);
+    if(!pg||!pg.dataset.pw) return;
+    var k1=z[0]/(+pg.dataset.pw),k0=+pg.style.zoom;
+    /* a zoom under way scales the picture as it was laid out (00, A zoom
+       carries the page); it is laid out again when the zoom stops */
+    if(zoomMoving&&k0){
+      pg.style.transformOrigin='0 0';
+      pg.style.transform='scale('+(k1/k0).toFixed(5)+')';
+      return;
+    }
+    pg.style.zoom=k1.toFixed(4);
+    if(pg.style.transform) pg.style.transform='';
   }
   /* a line as long as the join it marks: a page's width down the column,
      its height across the row */
@@ -137972,20 +139030,86 @@
     e.style.width=ac?'':svW+'px';
     e.style.height=ac?svH+'px':'';
   }
-  /* sizeSlideTo, every time the live page is sized */
-  function svSize(w,h){
+  /* ---- The place held ----
+     Where the view is, as a page and how far down it: what stays where it
+     is while the pages change size round it (a pane docks, the window is
+     resized) and what a file left and come back to shows again. The line
+     held is the one at the middle of the view or, while words are written
+     and the caret is in view, the caret's. {k: the page, f: how far down
+     it, o: how far down the view that is} */
+  function svPlaceGet(){
+    var live=svActive()&&stage.firstElementChild,ac=scrollAcross(),
+      r=stage.getBoundingClientRect(),lo=ac?r.left:r.top,
+      len=ac?r.width:r.height,at=lo+len/2,best=null,bd=1e9;
+    if(!live||!len) return null;
+    var ed=activeTextEditable(),sl=window.getSelection();
+    if(!ac&&ed&&sl&&sl.rangeCount&&ed.contains(sl.focusNode)){
+      var q=sl.getRangeAt(0).getClientRects()[0];
+      if(q&&q.top>=r.top&&q.bottom<=r.bottom) at=q.top+q.height/2;
+    }
+    svShown().forEach(function(k){
+      var el=k===cur?live:(svSlots[k]&&svSlots[k].el);
+      if(!el||!el.isConnected) return;
+      var b=el.getBoundingClientRect(),a=ac?b.left:b.top,
+        z=ac?b.right:b.bottom,d=at<a?a-at:at>z?at-z:0;
+      if(z>a&&d<bd){bd=d;best={k:k,f:(at-a)/(z-a),o:at-lo,cur:cur};}
+    });
+    return best;
+  }
+  function svPlacePut(p){
+    var el=p&&(p.k===cur?stage.firstElementChild
+      :(svSlots[p.k]&&svSlots[p.k].el));
+    if(!el||!el.isConnected||!svActive()) return false;
+    var ac=scrollAcross(),r=stage.getBoundingClientRect(),
+      b=el.getBoundingClientRect(),
+      o=Math.min(p.o,(ac?r.width:r.height)-30);
+    svIgnoreUntil=performance.now()+250;
+    if(ac) stage.scrollLeft+=b.left+p.f*b.width-(r.left+o);
+    else stage.scrollTop+=b.top+p.f*b.height-(r.top+o);
+    return true;
+  }
+  /* asked as the live page is about to be w by h: the place, when that
+     moves the pages and no zoom is holding a place of its own (zoomAt) */
+  function svHolds(w,h){
+    if(!svW||zoomAnchored||!svActive()
+       ||(Math.abs(w-svW)<0.5&&Math.abs(h-svH)<0.5)) return null;
+    return svPlaceGet();
+  }
+  /* Where each file was left, by name, for the visit: a page of the column
+     (svPlaceGet), or a board's view. Kept as the file goes off screen and
+     put back once as it comes, when it comes on the page it was left on.
+     viewCame: the file whose place was put back. */
+  var viewWas={},viewDue=true,viewCame=null;
+  function viewKeep(){
+    if(!pres||!pres.name||mode!=='edit'||deckEl.hidden||viewDue) return;
+    viewWas[pres.name]=isStarboard()?{sb:{x:sbX,y:sbY,z:deckZoom||1}}
+      :svPlaceGet();
+    viewDue=true;viewCame=null;
+  }
+  function viewBack(){
+    if(!viewDue||!pres||!svActive()) return viewCame===pres;
+    viewDue=false;
+    var p=viewWas[pres.name];
+    viewCame=p&&p.cur===cur&&svPlacePut(p)?pres:null;
+    return !!viewCame;
+  }
+  /* sizeSlideTo, every time the live page is sized. `held`: svHolds */
+  function svSize(w,h,held){
     if(!svActive()) return;
-    if(Math.abs(w-svW)<0.5&&Math.abs(h-svH)<0.5) return;
-    svW=w;svH=h;
+    var same=Math.abs(w-svW)<0.5&&Math.abs(h-svH)<0.5;
+    /* (a zoom that has stopped: the pictures it carried are drawn) */
+    if(same&&(zoomMoving||!svCarried)) return;
+    svW=w;svH=h;svCarried=zoomMoving;
     svSlots.forEach(function(sl,k){if(sl) svFit(sl,k);});
     svSeps.forEach(function(e){if(e) svSepFit(e);});
     /* a zoom keeps its own place (zoomAt) */
-    if(zoomAnchored) return;
-    /* every page above this one changed height too: a resize keeps the
-       slide you are on in view, once the column has settled */
+    if(same||zoomAnchored) return;
+    /* every page above changed height too: what was in view still is */
+    if(held&&svPlacePut(held)) return;
+    /* (the first time: the slide you are on, once the column has settled) */
     requestAnimationFrame(function(){
       var live=svActive()&&stage.firstElementChild;
-      if(live) svReveal(live);
+      if(live&&viewCame!==pres) svReveal(live);
     });
   }
   /* one picture, drawn the way the export draws a page: view mode,
@@ -138304,6 +139428,7 @@
     var moved=(cur!==svLastCur);
     svLastCur=cur;
     if(moved&&!svFromScroll) svReveal(live);
+    if(viewDue) viewBack();
     svPaintPass(false);       /* what is on screen, now: no empty page */
     svNearSoon();             /* and what is next to it, in a moment */
     /* a logbook's column, now its pages are in place */
@@ -139078,18 +140203,27 @@
   }
   /* ---- Several slides at once ----
      Ctrl+click adds a thumbnail to the slide you are on, and Shift+click
-     takes the run between them. The pick is held by the slides
-     themselves, so a reorder or an undo can never point it at others. It
-     is a way of looking, not a file key: a plain click or another file
-     clears it. Delete, a drag and the right-click menu act on all of it,
-     and the bar under the strip says how many. */
-  var filmPick=[],filmPickPres=null;
+     takes the run between them, as Shift+Down and Shift+Up do a slide at a
+     time. The pick is held by the slides themselves, so a reorder or an
+     undo can never point it at others. It is a way of looking, not a file
+     key: a plain click or another file clears it, and so does going to
+     another slide than the one it was made from (filmPickOn), or Delete
+     would take slides you had gone on from. Delete, a drag and the
+     right-click menu act on all of it, and the bar under the strip says how
+     many. */
+  var filmPick=[],filmPickPres=null,filmPickOn=null;
   function filmPickIdx(){
-    if(filmPickPres!==pres){filmPick=[];filmPickPres=pres;}
-    var out=[];
-    (pres.slides||[]).forEach(function(s,k){
+    var sl=pres.slides||[],out=[];
+    if(filmPickPres!==pres||filmPickOn!==sl[cur]) filmPick=[];
+    sl.forEach(function(s,k){
       if(k===cur||filmPick.indexOf(s)>=0) out.push(k);});
     return out.length>1?out:[];
+  }
+  /* copies just put in are picked, and you are on the first of them */
+  function filmPickNew(copies){
+    filmPick=copies.slice(1);filmPickPres=pres;filmPickOn=copies[0];
+    cur=pres.slides.indexOf(copies[0]);
+    activePane=-1;selAnnot=null;selSet=[];
   }
   /* What a menu or a ribbon button is about: the slide sorter's picks while
      it is open, which are its own, else the strip's. */
@@ -139104,7 +140238,8 @@
   function filmPickClick(at,range){
     var sl=pres.slides||[];
     if(!sl[at]) return false;
-    if(filmPickPres!==pres){filmPick=[];filmPickPres=pres;}
+    filmPickIdx();                       /* (an old one goes) */
+    filmPickPres=pres;filmPickOn=sl[cur];
     slidePicked=true;
     if(range){
       var a=Math.min(cur,at),b=Math.max(cur,at);
@@ -139114,7 +140249,8 @@
       /* the slide you are on leaves the pick: you stand on the next */
       if(!filmPick.length) return false;
       var nx=sl.indexOf(filmPick.shift());
-      if(nx>=0){cur=nx;activePane=-1;selAnnot=null;selSet=[];
+      if(nx>=0){cur=nx;filmPickOn=sl[nx];
+        activePane=-1;selAnnot=null;selSet=[];
         refreshNav();}
     } else {
       var p=filmPick.indexOf(sl[at]);
@@ -139124,6 +140260,15 @@
     if(layer) selectAnnot(layer,null);
     filmPickPaint();
     return true;
+  }
+  /* the run from the slide you are on, one slide longer or shorter */
+  function filmPickStep(d){
+    var p=filmPickIdx(),to=(!p.length?cur:p[0]<cur?p[0]:p[p.length-1])+d;
+    if(!pres.slides[to]||(typeof pzStepOK==='function'&&!pzStepOK(to)))
+      return;
+    filmPickClick(to,true);
+    var r=$('#film-list .film-row[data-idx="'+to+'"]');
+    if(r) r.scrollIntoView({block:'nearest'});
   }
   /* the picked rows wear it, and the bar says what can be done */
   function filmPickPaint(){
@@ -139185,8 +140330,7 @@
     var last=ix[ix.length-1],from=ix.map(function(k){return sl[k];});
     var copies=slideCopiesAt(from.map(function(c){return {s:c,was:c};}),last);
     if(!copies.length) return;
-    filmPick=copies.slice(1);cur=sl.indexOf(copies[0]);
-    activePane=-1;selAnnot=null;selSet=[];
+    filmPickNew(copies);
     normSections();markDirty();refresh();
     toast(copies.length+' slides copied, after slide '+slideNo(last),5000);
   }
@@ -141324,9 +142468,7 @@
     if(far) linksOfSlides(list.map(function(c){return c.s;}));
     var puts=slideCopiesAt(list,i);
     if(!puts.length) return false;
-    cur=pres.slides.indexOf(puts[0]);activePane=-1;selAnnot=null;selSet=[];
-    filmPickPres=pres;
-    filmPick=puts.slice(1);
+    filmPickNew(puts);
     normSections();markDirty();refresh();
     return true;
   }
@@ -141412,7 +142554,7 @@
         home:home,slides:f.slides});
     });
     return out.sort(function(a,b){
-      return a.label.localeCompare(b.label)||a.home.localeCompare(b.home);});
+      return nameCmp(a.label,b.label)||nameCmp(a.home,b.home);});
   }
   function rsOpen(){
     var d=$('#rs-dlg');
@@ -142542,6 +143684,7 @@
     return all;
   }
   function closeDeck(){
+    viewKeep();
     /* the project's show goes with the editor (57v) */
     if(typeof pjShowDrop==='function') pjShowDrop();
     /* a folder's page goes with the editor (its keys with it) */
@@ -142726,12 +143869,14 @@
   window.SemApp.deckOpen=function(name,slide,m){
     if(!name) return false;
     if(typeof fdpBackSoon==='function') fdpBackSoon(name);
-    /* a file of the project whose File control stands with nothing open
-       (Forward, or its address): it opens as its tab, over the page */
-    var pb=typeof projPageKey!=='undefined'&&projPageKey==='empty'
-      &&projPageBn&&typeof projRec==='function'?projRec(projPageBn):null;
+    /* a file of the project whose File control, or another page of its own,
+       is up (Back, Forward, or its address): it opens as its tab, over the
+       page */
+    var pn=typeof projPageKey==='undefined'?''
+        :projPageKey==='empty'?projPageBn:projUp()?binderOn():'',
+      pb=pn&&typeof projRec==='function'?projRec(pn):null;
     if(pb&&pb.members.some(function(m){return m.deck===name;})){
-      projTabShow(projPageBn,'d:'+name);
+      projTabShow(pn,'d:'+name);
       if(typeof slide==='number'&&slide>0&&pres.name===name) go(slide);
       return true;
     }
@@ -142964,7 +144109,10 @@
     });
     versionStripSync();
     mi('#pl-here',function(){$('#dc-play').click();});
-    mi('#pl-start',function(){cur=0;refresh();$('#dc-play').click();});
+    /* the show draws the slide it starts on: the editor, on its way out,
+       is not drawn again for it unless the show does not start */
+    mi('#pl-start',function(){cur=0;$('#dc-play').click();
+      if(mode!=='view') refresh();});
     mi('#pl-presenter',openPresenter);
     mi('#pl-window',showInWindow);
     mi('#pl-notes',function(){
@@ -143830,6 +144978,13 @@
        overlay, the trace) close via their own ✕ / scroll instead. A show
        that is in a window because it was asked to be goes on. */
     if(document.fullscreenElement) return;
+    if(presenterTookFull()
+       &&(presenting()||(typeof pjShowOn==='function'&&pjShowOn()))){
+      if(!showWin) toast('The show goes on in this window. Press F here to '
+        +'fill the screen',7000);
+      showWin=true;
+      return;
+    }
     /* the project's show (57v) ends with its full screen, and whatever
        file it was showing with it, unless it was asked into a window */
     if(typeof pjShowOn==='function'&&pjShowOn()&&!showWin){
@@ -143880,6 +145035,17 @@
       var cb=$('#fmt-clear');
       return !!(cb&&!cb.hidden)&&pptClick('#fmt-clear');
     }
+    /* Ctrl+M from the words is a new slide as well; the next words typed
+       are its title (freshSlot) */
+    if(!e.shiftKey&&(k==='m'||k==='M')){
+      var wd=document.activeElement;
+      if(!wd||!wd.closest('#deck-stage')||!kindDoor('#hm-newslide'))
+        return false;
+      wd.blur();
+      return pptClick('#hm-newslide');
+    }
+    if(!e.shiftKey&&k==='Enter'&&!pres.kind&&activeTextEditable())
+      return nextWords();
     if(!e.shiftKey&&(k==='l'||k==='L')) return pptClick('#fmt-al-left');
     if(!e.shiftKey&&(k==='e'||k==='E')) return pptClick('#fmt-al-center');
     if(!e.shiftKey&&(k==='r'||k==='R')) return pptClick('#fmt-al-right');
@@ -143890,6 +145056,86 @@
       return pptClick(e.shiftKey?'#fmt-sup':'#fmt-sub');
     if(e.shiftKey&&(k==='<'||e.code==='Comma')) return pptClick('#fmt-smaller');
     return false;
+  }
+  /* ---- The keys after a press ----
+     A browser leaves the keyboard on a button pressed with the mouse: the
+     next Space or Enter presses it again, and a letter typed for the slide
+     goes to the button. So once a press in the ribbon, under the thumbnails
+     or by the zoom has done its work, the keys go back to the page. They
+     stay where they are when the press opened a menu (the arrows walk it
+     from its button) or put them somewhere itself, and when the button was
+     pressed from the keyboard. A list picked from by mouse and a number
+     entered hand them back too. */
+  var KEYS_BARS='.edit-tools,.rbn-tabs,.film-adds,.film-pickbar,.deck-zoombar';
+  function keysToPage(){
+    var ae=document.activeElement;
+    if(ae&&ae!==document.body&&ae.blur) ae.blur();
+    deckFocusTake();
+  }
+  function keysBackSoon(){
+    setTimeout(function(){
+      var ae=document.activeElement;
+      if(mode==='edit'&&!deckEl.hidden&&!overlayNow&&ae&&ae.closest
+         &&ae.closest(KEYS_BARS)) keysToPage();
+    },0);
+  }
+  function keysBackBoot(){
+    var list=null;
+    deckEl.addEventListener('mousedown',function(e){
+      list=e.target.closest?e.target.closest('select'):null;
+    },true);
+    deckEl.addEventListener('click',function(e){
+      var b=e.detail&&e.target.closest?e.target.closest('button'):null;
+      if(b&&b.closest(KEYS_BARS)) keysBackSoon();
+    },true);
+    deckEl.addEventListener('change',function(e){
+      if(e.target===list&&list.closest(KEYS_BARS)) keysBackSoon();
+    },true);
+    deckEl.addEventListener('keydown',function(e){
+      var t=e.target;
+      if(e.key==='Enter'&&t.tagName==='INPUT'&&/^(number|text)$/.test(t.type)
+         &&t.closest(KEYS_BARS)) keysBackSoon();
+    },true);
+  }
+  /* The slide New slide has just made. A character typed with nothing
+     selected there is the first letter of its title, as in PowerPoint, and
+     not one of the plain keys that switch the grid and the rulers. Once:
+     after that the keys are what they are on any slide. */
+  var slideFresh=null;
+  /* its first empty text slot */
+  function freshSlot(){
+    var s=pres.slides[cur],at=s&&s===slideFresh?wordsInOrder(s)
+      .filter(function(i){return s.annots[i].ph;})[0]:null;
+    return at==null?-1:at;
+  }
+  /* The text boxes of a slide that can be typed in, as they are read: a
+     heading before the rest, then down the slide (a few percent apart is the
+     same line), left before right. Their places in s.annots. */
+  function wordsInOrder(s){
+    function rank(a){
+      return [a.style&&isHeadingStyle(a.style)?0:1,Math.round((a.y||0)/3),
+        a.x||0];}
+    return (s.annots||[]).map(function(a,i){return {a:a,i:i};})
+      .filter(function(o){
+        return o.a&&o.a.k==='text'&&!o.a.hide&&!lockedAll(o.a);})
+      .sort(function(p,q){
+        var b=rank(p.a),c=rank(q.a);
+        return b[0]-c[0]||b[1]-c[1]||b[2]-c[2];})
+      .map(function(o){return o.i;});
+  }
+  /* Ctrl+Enter goes into the slide's next box of words, which are selected,
+     as in PowerPoint: from the box typed in or selected, and into the first
+     with no box. After the last it makes a new slide, whose title takes the
+     next words typed; a poster is the one page. */
+  function nextWords(){
+    var s=pres.slides[cur],ae=document.activeElement; if(!s) return false;
+    var ring=wordsInOrder(s),to=ring[ring.indexOf(selAnnot)+1];
+    if(to==null&&(pageOf(s).poster||!kindDoor('#hm-newslide'))) return false;
+    if(ae&&ae.closest&&ae.closest('#deck-stage')) ae.blur();
+    if(to==null) return pptClick('#hm-newslide');
+    var layer=stage.querySelector('.annot-layer');
+    selectAnnot(layer,to);focusText(layer,to);
+    return true;
   }
   /* Typing with a text box or a table selected types in it. One click on a text
      box selects it and a second opens it. In between, a letter typed would
@@ -143905,11 +145151,17 @@
   function typeIntoSelected(e){
     if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing) return false;
     if(!e.key||e.key.length!==1) return false;
-    if(tool!=='select'||selAnnot===null||selIdxs().length>1) return false;
+    if(tool!=='select'||selIdxs().length>1) return false;
     var t=e.target,onCanvas=(t===document.body)
       ||!!(t.closest&&t.closest('#deck-stage'));
     var layer=stage.querySelector('.annot-layer');
     if(!onCanvas||!layer) return false;
+    if(selAnnot===null){
+      var f=e.key===' '?-1:freshSlot();
+      if(f<0) return false;
+      slideFresh=null;
+      selectAnnot(layer,f);
+    }
     var s=pres.slides[cur],a=typeof selAnnot==='number'
       ?((s&&s.annots)||[])[selAnnot]:null;
     if(selAnnot!=='t'&&selAnnot!=='s'){
@@ -143954,6 +145206,7 @@
         window.SemDeckEquation(selAnnot);return true;}
       if(selAnnot==='t'||selAnnot==='s'||(a&&a.k==='text')){
         focusText(layer,selAnnot);return true;}
+      if(a&&a.k==='table') return tableTypeIn(layer,selAnnot);
       if(shpTakesWords(a)) return shpOpen(layer,selAnnot);
       /* a code box opens its editor, the caret at the end */
       if(a&&a.k==='code') return codeEditOpen(layer,selAnnot);
@@ -144009,6 +145262,7 @@
        before it takes it) */
     if(!e.shiftKey&&(e.key==='k'||e.key==='K')&&any) return linkNow();
     if(!e.shiftKey&&(e.key==='b'||e.key==='B')&&tblBlockBold()) return true;
+    if(!e.shiftKey&&e.key==='Enter'&&onCanvas&&!pres.kind) return nextWords();
     if(!pptTextish()) return false;
     if(!e.shiftKey&&(e.key==='b'||e.key==='B')) return pptClick('#fmt-bold');
     if(!e.shiftKey&&(e.key==='i'||e.key==='I')) return pptClick('#fmt-ital');
@@ -144353,7 +145607,7 @@
       }
       else if((e.ctrlKey||e.metaKey)&&(e.key==='c'||e.key==='C')){
         var nt=tblBlockCopy(),nc=nt?0:copySel();
-        if(nt){e.preventDefault();toast(nt+' cells copied');}
+        if(nt){e.preventDefault();toast(cellsSay(nt,'copied'));}
         else if(nc){e.preventDefault();
           toast(nc+' object'+(nc===1?'':'s')+' copied');}
         else if(slideCopy(cur)){
@@ -144361,7 +145615,7 @@
       }
       else if((e.ctrlKey||e.metaKey)&&(e.key==='x'||e.key==='X')){
         var nb=tblBlockCut(),nx=nb||cutSel();
-        if(nb) toast(nb+' cells cut');
+        if(nb) toast(cellsSay(nb,'cut'));
         if(nx){e.preventDefault();}
         else if(slideCut(cur)){
           e.preventDefault();}
@@ -144431,12 +145685,16 @@
            &&(e.key==='ArrowLeft'||e.key==='ArrowRight'))
           turnSel(e.key==='ArrowRight'?15:-15);
         else {
-          /* Ctrl nudges by about a screen pixel, Shift by a stride */
-          var st=e.shiftKey?2:(e.ctrlKey||e.metaKey)?0.1:0.4;
+          /* Ctrl nudges by about a screen pixel, Shift by a stride. The
+             steps are hundredths of the page, which is wider than it is
+             tall, or not: up and down is as far as across. */
+          var st=e.shiftKey?2:(e.ctrlKey||e.metaKey)?0.1:0.4,
+            nl=stage.querySelector('.annot-layer'),
+            sv=nl&&nl.clientHeight?st*nl.clientWidth/nl.clientHeight:st;
           /* quiet, and settled on keyup (below) or 300 ms after the last
              press: a held key is one gesture, one entry */
           nudgeSel(e.key==='ArrowLeft'?-st:e.key==='ArrowRight'?st:0,
-                   e.key==='ArrowUp'?-st:e.key==='ArrowDown'?st:0,true);
+                   e.key==='ArrowUp'?-sv:e.key==='ArrowDown'?sv:0,true);
           nudgeArm();
         }
       }
@@ -144447,8 +145705,11 @@
                  ||e.key==='PageDown'||e.key==='PageUp')){
         var dd=(e.key==='ArrowDown'||e.key==='PageDown')?1:-1;
         var nn=cur+dd;
+        if(e.shiftKey&&/^Arrow/.test(e.key)&&!pres.kind&&dockUp('film')){
+          e.preventDefault();filmPickStep(dd);
+        }
         /* one presentation at a time stops at its edges */
-        if(nn>=0&&nn<pres.slides.length
+        else if(nn>=0&&nn<pres.slides.length
            &&(typeof pzStepOK!=='function'||pzStepOK(nn))){
           e.preventDefault();
           /* walked from a thumbnail, the focus goes with the slide */
@@ -144631,11 +145892,23 @@
       else if(pk&&e.key==='ArrowUp'){e.preventDefault();backStep();}
       else if(e.key==='ArrowRight'||e.key==='PageDown'
          ||(e.key===' '&&tag!=='button')){e.preventDefault();advance();}
-      else if(e.key==='ArrowLeft'||e.key==='PageUp'){
+      else if(e.key==='ArrowLeft'||e.key==='PageUp'
+         ||e.key==='Backspace'){
         e.preventDefault();backStep();}
+      else if(e.key==='Enter'&&!/^(button|a|summary)$/.test(tag)){
+        e.preventDefault();advance();}
+      /* Down and Up read the code under the slide. With none there and
+         nothing to scroll they step, as in PowerPoint's show */
+      else if((e.key==='ArrowDown'||e.key==='ArrowUp')
+         &&!stage.querySelector('.vtrace')
+         &&stage.scrollHeight<=stage.clientHeight+4){
+        e.preventDefault();
+        if(e.key==='ArrowDown') advance(); else backStep();
+      }
       else if(e.key==='ArrowDown'){
         e.preventDefault();
-        if((stage.scrollTop||0)<60) scrollToTrace();
+        if((stage.scrollTop||0)<60&&stage.querySelector('.vtrace'))
+          scrollToTrace();
         else stage.scrollBy({top:stage.clientHeight*0.7,
           behavior:'smooth'});
       }
@@ -145021,6 +146294,13 @@
     var bn=typeof projOn==='function'?projOn():'';
     if(bn&&binderHas(bn,pres.name)) projRename(bn,'d:'+pres.name);
     else startQatRename();
+  });
+  /* the copy is what comes next, so it is the one on screen */
+  menuAction('#mi-dup',function(){
+    flushTextEdits();
+    var bn=fileOwnProject(pres.name),made=fileDuplicate(pres.name);
+    if(!made) return;
+    if(bn) projGoTo(bn,made); else choosePresentation(made);
   });
   menuAction('#mi-projname',function(){
     var bn=binderOn();
@@ -146726,9 +148006,9 @@
       var d=loadDraft(nm);
       if(d&&partLinksOf(d).indexOf(me)>=0) out.push(nm);
     });
-    allSaved().forEach(function(p){
-      if(p.name===me||out.indexOf(p.name)>=0||draftGet(p.name)) return;
-      if(partLinksOf(p).indexOf(me)>=0) out.push(p.name);
+    savedNameList().forEach(function(nm){
+      if(nm===me||out.indexOf(nm)>=0||draftGet(nm)) return;
+      if(partLinksOf(savedRawByName(nm)).indexOf(me)>=0) out.push(nm);
     });
     partParentsFor=pres;partParentsList=out;
     return out;
@@ -147145,7 +148425,7 @@
   /* the presentations that could be a part, for the picker */
   function partCandidates(relink){
     var seen={},out=[];
-    allSaved().map(function(p){return p.name;}).concat(draftNames())
+    savedNameList().concat(draftNames())
       .forEach(function(nm){
         if(!nm||seen[nm]||nm===pres.name) return;
         seen[nm]=1;
@@ -147157,7 +148437,7 @@
       });
     return out.sort(function(a,b){
       return (!!a.why-!!b.why)||((b.s.at||0)-(a.s.at||0))
-        ||a.name.localeCompare(b.name);});
+        ||nameCmp(a.name,b.name);});
   }
   function renderPartsPicker(body){
     var relink=partsPicking&&partsPicking.relink;
@@ -148253,11 +149533,7 @@
   function pjModel(rows,folders,open,cur,q,shut){
     var out=[],byName={},fs=[],seen={},ownSet={};
     shut=shut||{};
-    function cmp(a,b){
-      a=String(a).toLowerCase();b=String(b).toLowerCase();
-      return a<b?-1:a>b?1:0;
-    }
-    function byNm(a,b){return cmp(a.name,b.name);}
+    function byNm(a,b){return nameCmp(a.name,b.name);}
     rows.forEach(function(r){
       byName[r.name]=r;
       /* a binder's own copies are listed under it, not loose */
@@ -148300,7 +149576,7 @@
     rows=rows.filter(function(r){return !ownSet[r.name];});
     (folders||[]).concat(rows.map(function(r){return r.folder||'';}))
       .forEach(function(f){if(f&&!seen[f]){seen[f]=1;fs.push(f);}});
-    fs.sort(cmp).forEach(function(f){
+    fs.sort(nameCmp).forEach(function(f){
       var mine=rows.filter(function(r){return (r.folder||'')===f;})
         .sort(byNm);
       var sh=!!shut['f:'+f];
@@ -148678,8 +149954,7 @@
       explicitFolders().concat(libraryRows().map(function(x){
         return x.folder||'';})).forEach(function(x){
         if(x&&!seen[x]){seen[x]=1;fs.push(x);}});
-      fs.sort(function(a,c){a=a.toLowerCase();c=c.toLowerCase();
-        return a<c?-1:a>c?1:0;}).forEach(function(x){
+      fs.sort(nameCmp).forEach(function(x){
         var o=row(x,function(){setPresFolder(nm,x);});
         if(r&&(r.folder||'')===x) o.classList.add('on');
       });
@@ -150775,8 +152050,7 @@
       if(!groups[f]){groups[f]=[];if(f) order.push(f);}
       groups[f].push(r);
     });
-    order=[''].concat(order.slice(1).sort(function(a,b){
-      return a.localeCompare(b);}));
+    order=[''].concat(order.slice(1).sort(nameCmp));
     order.forEach(function(f){
       if(!groups[f]) return;
       if(f){
@@ -150786,7 +152060,7 @@
         h.appendChild(document.createTextNode(' '+f));
         list.appendChild(h);
       }
-      groups[f].sort(function(a,b){return a.name.localeCompare(b.name);})
+      groups[f].sort(function(a,b){return nameCmp(a.name,b.name);})
         .forEach(function(r){
           var b=document.createElement('div');
           b.className='bp-row';b.dataset.name=r.name;b.dataset.folder=f;
@@ -151566,11 +152840,13 @@
     return r&&r.at?slideNo(r.at-1):0;
   }
   /* the name in the corner (paintFurniture: screen, print and export) */
-  function pzLabelPaint(slideEl,idx,px){
-    var at=pzMark().at;
-    if(!at) return;
+  function pzLabelOf(idx){
+    if(!pzMark().at) return '';
     var r=pzRunAt(idx);
-    var nm=r?((pzRunNames()[r.at]||{}).name||''):deckShownName(pres.name);
+    return r?((pzRunNames()[r.at]||{}).name||''):deckShownName(pres.name);
+  }
+  function pzLabelPaint(slideEl,idx,px){
+    var at=pzMark().at,nm=pzLabelOf(idx);
     if(!nm) return;
     var el=document.createElement('div');
     el.className='slide-pzlabel at-'+at;
@@ -152787,6 +154063,8 @@
         lbArrive();lbNavSync();}
       /* back on the same logbook (from Home, another tab): its caret too */
       else if(k==='logbook'&&typeof lbCaretArrive==='function') lbCaretArrive();
+      /* one board after another: each at its own place */
+      else if(k==='starboard'&&typeof sbKindIn==='function') sbKindIn(true);
       return;
     }
     /* a logbook opens at its paper's width (57h lbOpenZoom); whatever
@@ -154853,7 +156131,7 @@
     if(lbLookChanged()&&lbRelayoutAll()) changed=true;
     /* the pictures in line are drawn where their lines now are */
     var moved=!changed&&lbObjPlace(d2);
-    if(changed||moved) lbRerender(fromTyping);
+    if(changed||moved){lbRerender(fromTyping);lbObjFollow();}
     else if(JSON.stringify(c.forced)!==was){
       /* the line being typed may have gone on to the next page */
       if(fromTyping) lbCaretReveal('typed'); else svPaintSoonLb();
@@ -155377,25 +156655,34 @@
   }
   /* the page the caret is on, in the column */
   function lbCaretPage(){
+    var c=(lbLive()||{})._lb,y=lbCaretDown();
+    if(y==null) return -1;
+    /* (in columns a row of them is a page: rows, not the layout's n) */
+    return c.at0+Math.max(0,Math.min((c.rows||c.n)-1,
+      Math.floor((y+1)/c.pitch)));
+  }
+  /* How far down the column the caret is, in the paper's px, or null. By
+     its middle, as a line's page is (lbLines): on a page's first line the
+     caret's top is a pixel above the page's start and would count for the
+     previous page. */
+  function lbCaretDown(){
     var d2=lbLive(),tx=lbTx();
-    if(!d2||!tx||document.activeElement!==tx) return -1;
+    if(!d2||!tx||document.activeElement!==tx) return null;
     var s=window.getSelection();
-    if(!s||!s.rangeCount) return -1;
+    if(!s||!s.rangeCount) return null;
     var r=s.getRangeAt(0).cloneRange();r.collapse(true);
     var rr=r.getClientRects()[0]||r.getBoundingClientRect();
     if(!rr||(!rr.height&&!rr.top)){
       var pp=paraAt(tx,r.startContainer,r.startOffset);
-      if(!pp) return -1;
+      if(!pp) return null;
       rr=pp.getBoundingClientRect();
     }
-    var top=tx.getBoundingClientRect().top,c=d2._lb;
-    /* by the caret's middle, as a line's page is (lbLines): on a page's
-       first line the caret's top is a pixel above the page's start and
-       would count for the previous page */
-    var mid=rr.top+(rr.height||0)/2;
-    /* (in columns a row of them is a page: rows, not the layout's n) */
-    return c.at0+Math.max(0,Math.min((c.rows||c.n)-1,
-      Math.floor(((mid-top)/c.k+1)/c.pitch)));
+    return (rr.top+(rr.height||0)/2-tx.getBoundingClientRect().top)/d2._lb.k;
+  }
+  /* whether the caret's line is below the words of the last page */
+  function lbPastFoot(){
+    var c=(lbLive()||{})._lb,y=lbCaretDown();
+    return y!=null&&y>((c.rows||c.n)-1)*c.pitch+c.bh;
   }
   /* go to page k with the caret and the column as they are (`still`: the
      page is where it was scrolled to, and stays there) */
@@ -155412,14 +156699,26 @@
     /* (the caret put back is not the caret moved: lbFollowCaret) */
     if(still) clearTimeout(lbGoT); else lbCaretReveal();
   }
+  /* The page the caret moved to becomes the page you are on. A caret that
+     is out of view was put back after a redraw, not moved: the view stays
+     where it was scrolled to. */
   function lbFollowCaret(){
     clearTimeout(lbGoT);
     lbGoT=setTimeout(function(){
       var s=window.getSelection();
       if(!s||!s.rangeCount||!s.isCollapsed) return;
       var k=lbCaretPage();
-      if(k>=0&&k!==cur) lbGoPage(k);
+      if(k>=0&&k!==cur&&lbCaretSeen()) lbGoPage(k);
     },650);
+  }
+  function lbCaretSeen(){
+    var s=window.getSelection(),r=s&&s.rangeCount?s.getRangeAt(0):null,
+      q=r&&r.getClientRects()[0],v=stage.getBoundingClientRect();
+    if(r&&!q){
+      var p=paraAt(lbTx(),r.startContainer,r.startOffset);
+      q=p&&p.getBoundingClientRect();
+    }
+    return !!q&&q.bottom>v.top&&q.top<v.bottom;
   }
   /* ---- the running text's keys and clicks ----------------------------- */
   function lbWire(d2,tx,idx){
@@ -155508,6 +156807,8 @@
       lbGapKey(e,tx);
       /* a table row's own keys first */
       if(lbTblKey(e,tx)) return;
+      /* the keys that move through the text (57h8) */
+      if(lbMoveKey(e,tx)) return;
       if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey){
         e.preventDefault();e.stopPropagation();
         lbPageBreak(tx);
@@ -155557,7 +156858,7 @@
          would merge into that line, which is not text: the browser would
          remove the line, the picture would wrap Square where it stood, and
          the words would run up beside it. An empty line beside it is
-         deleted; a line of words stays as it is. */
+         deleted; from a line of words the picture is selected. */
       /* Nor is a table's row: the line beside it would run into a cell. */
       if(e.key==='Backspace'||e.key==='Delete'){
         var so=window.getSelection();
@@ -155594,6 +156895,9 @@
               if(tx.__jvSoon) tx.__jvSoon();
               lbSettleSoon(0);
             }
+            /* beside a picture, a line of words picks the picture up */
+            else if(nb.hasAttribute('data-obj'))
+              lbPickInLine(nb.getAttribute('data-obj'));
             return;
           }
           if(lbEmptyLineOut(tx,po,nb,back,ro)){
@@ -155659,6 +156963,10 @@
                &&!q.hasAttribute('data-eqn')) refEqPut(q,'','');
           });
         }
+        /* a checklist's next line: its box, in a step of its own after this
+           one */
+        if(tx._lbBox) Promise.resolve().then(tx._lbBox);
+        tx._lbBox=null;
       }
       /* an empty line that starts a page, marked as it is typed in or
          emptied (lbPbMark) */
@@ -155680,7 +156988,9 @@
       var bd=tx.closest('.lb-body');
       if(bd&&(bd._lbBoth&&bd._lbBoth.length||tx.querySelector('lb-gap')))
         lbGaps(bd,true);
-      lbSettleSoon();
+      /* A line past the foot of the last page is on no page, and out of
+         the window: its page is made now, not when the typing rests. */
+      lbSettleSoon(lbPastFoot()?0:null);
       /* a folded group's pop-up is not left open over the line typed */
       $$('.rbn-foldmenu:not([hidden])',deckEl).forEach(overlayHide);
     });
@@ -155701,6 +157011,7 @@
      that is only a box takes the box off and ends the checklist. True when
      the key was taken here. */
   function lbEnterBlock(tx,e){
+    tx._lbBox=null;
     var s=window.getSelection();
     if(!s||!s.rangeCount||!s.isCollapsed) return false;
     var r=s.getRangeAt(0),p=paraAt(tx,r.startContainer,r.startOffset);
@@ -155721,8 +157032,10 @@
       if(tx.__jvSoon) tx.__jvSoon();
       return true;
     }
-    /* the line made by this Enter gets its box once it is there */
-    setTimeout(function(){
+    /* the line made by this Enter gets its box once it is there, which
+       the input says: on a timer it would come after the next key when the
+       page is busy */
+    tx._lbBox=function(){
       var s2=window.getSelection();
       if(!s2.rangeCount) return;
       var r2=s2.getRangeAt(0),p2=paraAt(tx,r2.startContainer,r2.startOffset);
@@ -155733,7 +157046,7 @@
       var r3=document.createRange();r3.setStart(t,2);r3.collapse(true);
       s2.removeAllRanges();s2.addRange(r3);
       if(tx.__jvSoon) tx.__jvSoon();
-    },0);
+    };
     return false;
   }
   /* the caret (or, with Shift, the end of the highlight) right in front of
@@ -156636,8 +157949,8 @@
     b.title=b.title+'. Drag to move this part';
   }
   /* The heading the caret is under, lit in the list, as Word's
-     Navigation pane shows where you are. Kept as it was while the caret
-     is out of the words (a click in the list itself). */
+     Navigation pane shows where you are, by the caret or, scrolled away
+     from it, by what is on screen. */
   var lbNavHereF=0;
   function lbNavHereSoon(){
     if(lbNavHereF) return;
@@ -156646,19 +157959,35 @@
   function lbNavHere(){
     var el=$('#lb-nav'); if(!el||el.hidden||lbNavTab!=='heads') return;
     var bs=$$('.lb-nav-i[data-i]',el); if(!bs.length) return;
-    var c=lbCaretGet(); if(!c) return;
+    var i=lbNavAt(); if(i==null) return;
     var key=lbLiveKey(),order=lbSecList().map(function(r){return r.id||'';});
-    var kAt=order.indexOf(key),hit=null;
+    var kAt=order.indexOf(key),hit=null,was=$$('.lb-nav-i.here',el);
     bs.forEach(function(b){
       var bk=b.dataset.key||'',at=order.indexOf(bk);
-      if(at<kAt||(bk===key&&+b.dataset.i<=c.a)) hit=b;
+      if(at<kAt||(bk===key&&+b.dataset.i<=i)) hit=b;
     });
-    bs.forEach(function(b){
-      var on=b===hit;
-      b.classList.toggle('here',on);
-      if(on) b.setAttribute('aria-current','location');
-      else b.removeAttribute('aria-current');
-    });
+    if(was.length===(hit?1:0)&&was[0]===(hit||undefined)) return;
+    was.forEach(function(b){
+      b.classList.remove('here');b.removeAttribute('aria-current');});
+    if(!hit) return;
+    hit.classList.add('here');hit.setAttribute('aria-current','location');
+    /* a long list keeps it in sight, unless the list is being read */
+    if(!el.matches(':hover')&&hit.scrollIntoView)
+      hit.scrollIntoView({block:'nearest'});
+  }
+  /* The paragraph you are at, of the live section: the caret's while it is
+     in view, else the one a third of the way down the view (-1 above the
+     first). */
+  function lbNavAt(){
+    var tx=lbTx(),c=lbCaretSeen()?lbCaretGet():null;
+    if(c||!tx) return c?c.a:null;
+    var v=stage.getBoundingClientRect(),y=v.top+v.height/3,
+      ps=paraEls(tx),lo=0,hi=ps.length;
+    while(lo<hi){
+      var m=(lo+hi)>>1;
+      if(ps[m].getBoundingClientRect().top<=y) lo=m+1; else hi=m;
+    }
+    return lo-1;
   }
   /* into section `key`: its first page becomes the one you are on, so its
      column is the live one */
@@ -156762,21 +158091,48 @@
     })(p);
     return hit||[p,0];
   }
+  /* Places in the running text on the page, by letters of its plain words
+     (paragraphs joined by "\n"). at(): the caret those words have, for
+     lbCaretPut. range(): the same as a range of the page, which moves no
+     caret. from(): the letter a caret is at. */
+  function lbPlaces(){
+    var tx=lbTx();
+    if(!tx) return null;
+    var fl=lbFlowOf(tx._lbKey),els=paraEls(tx),n=0;
+    var ps=parasFrom(fl,fl.text,fl.html||'').map(function(p){
+      var o={s:n,e:n+paraPlain(p.h).length};
+      n=o.e+1;
+      return o;});
+    function para(k){
+      var lo=0,hi=ps.length-1,m;
+      while(lo<hi){m=(lo+hi)>>1;if(ps[m].e<k) lo=m+1; else hi=m;}
+      return lo;
+    }
+    function caret(start,len){
+      if(!ps.length||start>ps[ps.length-1].e) return null;
+      var a=para(start),b=para(start+len);
+      return {a:a,ao:start-ps[a].s,b:b,bo:start+len-ps[b].s,plain:1};
+    }
+    return {key:tx._lbKey,at:caret,
+      range:function(start,len){
+        var c=caret(start,len);
+        if(!c||!els[c.a]||!els[c.b]) return null;
+        var A=lbDrawnAt(els[c.a],c.ao,!len),B=lbDrawnAt(els[c.b],c.bo,true),
+          r=document.createRange();
+        try{r.setStart(A[0],A[1]);r.setEnd(B[0],B[1]);}
+        catch(e){return null;}
+        return r;
+      },
+      from:function(c){
+        var p=c&&ps[c.a];
+        return p?Math.min(p.s+c.ao,p.e):0;
+      }};
+  }
   function lbRevealText(start,len,key){
     if(!lbEnterSection(key)) return;
-    var tx=lbTx();
-    if(!tx) return;
-    var fl=lbFlowOf(tx._lbKey),ps=parasFrom(fl,fl.text,fl.html||'');
-    var at=0,a=null,b=null;
-    for(var i=0;i<ps.length;i++){
-      var L=paraPlain(ps[i].h).length;
-      if(!a&&start<=at+L) a={p:i,o:start-at};
-      if(a&&!b&&start+len<=at+L){b={p:i,o:start+len-at};break;}
-      at+=L+1;
-    }
-    if(!a) return;
-    b=b||a;
-    lbCaretPut({a:a.p,ao:a.o,b:b.p,bo:b.o,plain:1});
+    var pl=lbPlaces(),c=pl&&pl.at(start,len);
+    if(!c) return;
+    lbCaretPut(c);
     var s=window.getSelection();
     if(s&&s.rangeCount){
       var rr=s.getRangeAt(0).getBoundingClientRect(),sr=stage.getBoundingClientRect();
@@ -157016,8 +158372,9 @@
       var ae=document.activeElement;
       if(ae&&ae!==document.body&&!deckEl.contains(ae)) return;
       if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
-      var keepTop=stage.scrollTop;
-      if(lbCaretLast()){lbCaretReveal(true);return;}
+      /* (the page is where it was left, with the caret wherever it is) */
+      var keepTop=stage.scrollTop,back=viewBack();
+      if(lbCaretLast()){if(!back) lbCaretReveal(true);return;}
       lbCaretPut({a:0,ao:0,b:0,bo:0});
       if(stage.scrollTop!==keepTop) stage.scrollTop=keepTop;
     },60);
@@ -157874,6 +159231,8 @@
       lbSpacingSync();
       lbNavHereSoon();
     });
+    stage.addEventListener('scroll',function(){
+      if(isLogbook()) lbNavHereSoon();},{passive:true});
     lbSpacingBoot();
     lbFontBoot();
     lbKeepBoot();
@@ -159896,6 +161255,223 @@
       });
     }
   }
+/* 57h8-logbook-keys.js: moving through a logbook's words by key.
+   Part of the deck editor's single IIFE (see 00-page.js); it does not
+   parse on its own. */
+  /* ---- Moving by key ----
+     The keys a browser moves by something other than what is on screen:
+     Page Down and Page Up go by the height of the window, which the ribbon
+     and the panels take a part of, so lines went past unread; Up and Down
+     jump a line at a picture, which has no line to stand on, and take the
+     last cell of a table whatever column they come from; Ctrl+Up and
+     Ctrl+Down keep the column where Word goes to a paragraph's start. */
+  /* The line a place in the words is on, as a box on the screen, or null.
+     A range at an element's edge has no box: the letter beside it is asked.
+     Where a line wraps, the place's own box is the end of the line before
+     while the caret is drawn at the start of the next: the letter after it
+     says which. */
+  function lbLineBox(n,o){
+    var r=document.createRange(),q=null;
+    if(n.nodeType===1){
+      var before=n.childNodes[o-1],after=n.childNodes[o];
+      if(before&&before.nodeType===3&&before.length){n=before;o=n.length;}
+      else if(after&&after.nodeType===3){n=after;o=0;}
+    }
+    if(n.nodeType===3&&o<n.length){
+      r.setStart(n,o);r.setEnd(n,o+1);
+      q=r.getClientRects()[0];
+      if(q&&q.height) return q;
+    }
+    r.setStart(n,o);r.collapse(true);
+    q=r.getClientRects()[0]||r.getBoundingClientRect();
+    return q&&q.height?q:null;
+  }
+  /* the first (or last) line of `el`, where its first (or last) letter is */
+  function lbEdgeLine(el,first){
+    var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),t,pick=null;
+    while((t=w.nextNode())){
+      if(t.nodeValue.replace(/\u200b/g,'').length){pick=t;if(first) break;}
+    }
+    return pick?lbLineBox(pick,first?0:pick.length):null;
+  }
+  /* The caret (or, `ext`, the moving end of what is highlighted) at x on
+     the line at y of `el`: a paragraph or a table's cell. At its start or
+     end when nothing of it is under that point. */
+  function lbPutNear(el,x,y,ext){
+    var s=window.getSelection(),b=el.getBoundingClientRect(),
+      put=rangeAtPoint(Math.min(Math.max(x,b.left+1),b.right-1),y);
+    if(!(put&&el.contains(put.startContainer))){
+      put=document.createRange();put.selectNodeContents(el);
+      /* (before the placeholder <br> of an empty line) */
+      if(el.lastChild&&el.lastChild.nodeName==='BR')
+        put.setEndBefore(el.lastChild);
+      put.collapse(y<b.top+b.height/2);
+    }
+    if(ext&&s.rangeCount) s.extend(put.startContainer,put.startOffset);
+    else {s.removeAllRanges();s.addRange(put);}
+  }
+  /* a line of words: not a picture's own line, nor one that is not drawn */
+  function lbHasWords(p){
+    return !!p&&p.tagName==='P'&&!p.hasAttribute('data-obj')
+      &&p.getClientRects().length>0;
+  }
+  function lbWordsBeside(p,up){
+    do p=up?p.previousElementSibling:p.nextElementSibling;
+    while(p&&!lbHasWords(p));
+    return p;
+  }
+  /* the drawn cell of row `p` of a table at x, or null (a cell merged over
+     several rows is not in each) */
+  function lbCellAtX(p,x,not){
+    return lbTblCells(p).filter(function(c){
+      if(c.hasAttribute('data-cv')||c===not) return false;
+      var b=c.getBoundingClientRect();
+      return b.width&&x>=b.left-1&&x<=b.right+1;
+    })[0]||null;
+  }
+  /* Up or Down off the edge line of a paragraph beside a picture or a
+     table: to the line of words past the picture, or the cell the caret is
+     above or below. True when it took the key. */
+  function lbUpDown(e,tx,up){
+    if(e.shiftKey||e.ctrlKey||e.metaKey||e.altKey) return false;
+    var s=window.getSelection();
+    if(!s||!s.rangeCount||!s.isCollapsed) return false;
+    var p=paraAt(tx,s.focusNode,s.focusOffset),
+      nb=p&&(up?p.previousElementSibling:p.nextElementSibling);
+    if(!nb||p.hasAttribute('data-tbl')
+       ||!(nb.hasAttribute('data-obj')||nb.hasAttribute('data-tbl')))
+      return false;
+    var at=lbLineBox(s.focusNode,s.focusOffset),edge=lbEdgeLine(p,up);
+    if(at&&edge&&Math.abs(edge.top-at.top)>at.height/2) return false;
+    if(!lbHasWords(nb)) nb=lbWordsBeside(nb,up);
+    if(!nb) return false;
+    var x=at?at.left:p.getBoundingClientRect().left+4,row=nb,cell=null;
+    if(nb.hasAttribute('data-tbl')){
+      var rows=lbTblRows(nb),j=rows.indexOf(nb);
+      while(rows[j]&&!(cell=lbCellAtX(rows[j],x))) j+=up?-1:1;
+      row=cell||lbTblCells(nb)[0]||nb;
+    }
+    e.preventDefault();e.stopPropagation();
+    lbPutOnEdge(row,x,up);
+    return true;
+  }
+  /* the caret at x on the last line of `el` going up, its first going
+     down */
+  function lbPutOnEdge(el,x,up){
+    var b=el.getBoundingClientRect(),q=lbEdgeLine(el,!up);
+    lbPutNear(el,x,q?q.top+q.height/2:(up?b.bottom-6:b.top+6));
+    lbCaretReveal();
+  }
+  /* Ctrl+Up: this paragraph's start, then the one before; Ctrl+Down: the
+     next one's. With Shift what is passed is highlighted. (A table's rows
+     keep the browser's.) */
+  function lbParaKey(e,tx,up){
+    var s=window.getSelection(),
+      p=s&&s.rangeCount?paraAt(tx,s.focusNode,s.focusOffset):null;
+    if(!p||p.hasAttribute('data-tbl')) return false;
+    var to=up&&!paraAtStart(p,s.focusNode,s.focusOffset)?p
+      :lbWordsBeside(p,up),end=!to&&!up;
+    to=to||p;
+    if(to.hasAttribute('data-tbl')) to=lbTblCells(to)[0]||to;
+    e.preventDefault();e.stopPropagation();
+    var r=document.createRange();r.selectNodeContents(to);r.collapse(!end);
+    if(e.shiftKey) s.extend(r.startContainer,r.startOffset);
+    else {s.removeAllRanges();s.addRange(r);}
+    lbSeeFocus();
+    return true;
+  }
+  /* the moving end of what is highlighted in view (lbCaretReveal is for a
+     bare caret) */
+  function lbSeeFocus(){
+    var s=window.getSelection(),v=stage.getBoundingClientRect(),
+      q=s&&s.focusNode&&lbLineBox(s.focusNode,s.focusOffset);
+    if(!q) return;
+    var dy=q.bottom>v.bottom-28?q.bottom-v.bottom+28
+      :q.top<v.top+28?q.top-v.top-28:0;
+    if(!dy) return;
+    svIgnoreUntil=performance.now()+250;
+    stage.scrollTop+=dy;
+  }
+  /* Page Down and Page Up: a view of the text less two lines, the caret at
+     the same place on the screen, highlighting with Shift. Where there is
+     no more to scroll the caret goes the rest of the way, so it ends on the
+     last line (or the first). The place the caret set out from is kept
+     through several, as the line nearest it is a little off each time. */
+  var lbPageAt=null;
+  function lbPageKey(e,tx,up){
+    var s=window.getSelection();
+    if(!s||!s.rangeCount||!tx.contains(s.focusNode)) return false;
+    var v=stage.getBoundingClientRect(),
+      q=lbLineBox(s.focusNode,s.focusOffset),
+      seen=q&&q.bottom>v.top&&q.top<v.bottom,h=q?Math.min(q.height,40):20,
+      on=lbPageAt&&seen&&lbPageAt.n===s.focusNode
+        &&lbPageAt.o===s.focusOffset?lbPageAt:null,
+      y=on?on.y:seen?q.top+q.height/2:v.top+v.height/2,y0=y,
+      x=on?on.x:q?q.left:tx.getBoundingClientRect().left,
+      go=(up?-1:1)*Math.max(h,v.height-3*h),was=stage.scrollTop;
+    e.preventDefault();e.stopPropagation();
+    svIgnoreUntil=performance.now()+250;
+    stage.scrollTop=was+go;
+    y+=go-(stage.scrollTop-was);
+    var p=lbWordsNear(tx,x,y);
+    if(!p) return true;
+    lbPutNear(p.el,x,p.y,e.shiftKey);
+    lbPageAt={n:s.focusNode,o:s.focusOffset,x:x,y:y0};
+    lbSeeFocus();
+    return true;
+  }
+  /* The paragraph (or the table's cell) nearest a point, and the middle of
+     its line nearest that: {el, y}. A point between two pages, over a
+     picture or past the end of the text has words near it. */
+  function lbWordsNear(tx,x,y){
+    function off(b){
+      return (y<b.top?b.top-y:y>b.bottom?y-b.bottom:0)
+        +4*(x<b.left?b.left-x:x>b.right?x-b.right:0);
+    }
+    function nearest(list,boxes){
+      var best=null,d=Infinity;
+      list.forEach(function(el){
+        [].forEach.call(boxes(el),function(b){
+          var k=b.height?off(b):Infinity;
+          if(k<d){d=k;best={el:el,b:b};}
+        });
+      });
+      return best;
+    }
+    function own(el){return el.getClientRects();}
+    var got=nearest(paraEls(tx).filter(lbHasWords),own);
+    if(!got) return null;
+    if(got.el.hasAttribute('data-tbl'))
+      got=nearest(lbTblCells(got.el).filter(function(c){
+        return !c.hasAttribute('data-cv');}),own)||got;
+    var r=document.createRange();r.selectNodeContents(got.el);
+    var ln=nearest([got.el],function(){return r.getClientRects();}),
+      b=(ln||got).b;
+    return {el:got.el,y:b.top+b.height/2};
+  }
+  /* Backspace after a picture in line, or Delete before one, picks the
+     picture up: the next of either deletes it, and its line with it. */
+  function lbPickInLine(oid){
+    var got=lbObjFind(oid,lbLiveKey()),tx=lbTx();
+    if(!got) return false;
+    flushTextEdits();
+    if(tx&&document.activeElement===tx) tx.blur();
+    if(got.k!==cur) svGoTo(got.k);
+    var layer=stage.querySelector('.annot-layer'),
+      i=(pres.slides[cur].annots||[]).indexOf(got.a);
+    if(!layer||i<0) return false;
+    selectAnnot(layer,i,false);
+    return true;
+  }
+  /* the keys above, for the running text's own handler (lbWire): true when
+     one was taken */
+  function lbMoveKey(e,tx){
+    var k=e.key,up=k==='ArrowUp'||k==='PageUp';
+    if(e.altKey||e.metaKey||e.isComposing) return false;
+    if(k==='PageUp'||k==='PageDown') return !e.ctrlKey&&lbPageKey(e,tx,up);
+    if(k!=='ArrowUp'&&k!=='ArrowDown') return false;
+    return e.ctrlKey?lbParaKey(e,tx,up):lbUpDown(e,tx,up);
+  }
 /* 57i-starboard.js: a starboard, one endless board.
    Part of the deck editor's single IIFE (see 00-page.js); it does not
    parse on its own. */
@@ -159978,7 +161554,7 @@
        board when it is zoomed out, down to a third, so they do not cover
        what is next to them (deck.css) */
     var ui=Math.max(0.33,Math.min(1,deckZoom||1)).toFixed(2);
-    if(slideEl._sbUi!==ui){slideEl._sbUi=ui;
+    if(slideEl._sbUi!==ui&&!zoomMoving){slideEl._sbUi=ui;
       slideEl.style.setProperty('--sb-ui',ui);}
     slideEl.style.margin='0';
     slideEl.style.position='absolute';
@@ -159986,6 +161562,7 @@
     slideEl.style.transform='translate('+sbX.toFixed(2)+'px,'
       +sbY.toFixed(2)+'px)';
     sbGrid(slideEl);
+    sbLostSoon();
     if(typeof lassoLay==='function') lassoLay();
   }
   function sbApplyPos(){
@@ -160099,6 +161676,13 @@
     if(st.width-o.l-o.r<240) o={l:0,r:0};
     return o;
   }
+  /* what of the board can be seen: the window's view, without what a panel
+     covers of it */
+  function sbSeen(){
+    var v=sbViewRect(),o=sbPanesOver(),w=stage.clientWidth||1,k=v.w/w;
+    v.x+=o.l*k;v.w-=(o.l+o.r)*k;
+    return v;
+  }
   function sbViewFor(rc){
     var f1=sbFrameAt(1),rm=sbRoom(),gap=(mode==='edit')?16:0,
       over=sbPanesOver();
@@ -160114,8 +161698,12 @@
     return {z:z,x:x+over.l,y:y};
   }
   var sbGlideF=0;
+  /* the wheel, a drag or a zoom by hand takes the board where it stands */
+  function sbGlideStop(){
+    if(sbGlideF){cancelAnimationFrame(sbGlideF);sbGlideF=0;}
+  }
   function sbGlideTo(v,instant){
-    cancelAnimationFrame(sbGlideF);sbGlideF=0;
+    sbGlideStop();
     if(zoomFrame){cancelAnimationFrame(zoomFrame);zoomFrame=0;}
     var z0=deckZoom||1,x0=sbX,y0=sbY,t0=performance.now(),D=420;
     var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -160132,7 +161720,9 @@
     function step(){
       var k=Math.min(1,(performance.now()-t0)/D);
       var e=k<0.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
-      at(e);
+      /* carried until it stops, then drawn (00, A zoom carries the page) */
+      zoomMoving=true;
+      try{at(e);}finally{zoomMoving=false;}
       if(k<1) sbGlideF=requestAnimationFrame(step); else sbGlideF=0;
     }
     sbGlideF=requestAnimationFrame(step);
@@ -160141,14 +161731,12 @@
     var st=sbStart();
     sbGlideTo(sbViewFor({x:st.x,y:st.y,w:st.w,h:st.w}),instant);
   }
-  /* everything on the board, in the frame's percent, with a margin */
-  function sbExtent(pad){
-    var s=pres.slides[0],b=null;
+  /* every thing shown on the board, as boxes in the frame's percent */
+  function sbBoxes(){
+    var s=pres.slides[0],out=[];
     function add(l,t,r,bt){
       if(!isFinite(l)||!isFinite(t)||!isFinite(r)||!isFinite(bt)) return;
-      if(!b) b={l:l,t:t,r:r,b:bt};
-      else{b.l=Math.min(b.l,l);b.t=Math.min(b.t,t);
-        b.r=Math.max(b.r,r);b.b=Math.max(b.b,bt);}
+      out.push({l:l,t:t,r:r,b:bt});
     }
     var lay=stage.querySelector('.annot-layer');
     ((s&&s.annots)||[]).forEach(function(a,i){
@@ -160172,7 +161760,14 @@
         add(ap.x,ap.y,ap.x+a.w,ap.y+(a.h||a.fh||6));
       }
     });
-    if(!b) b={l:0,t:0,r:100,b:100};
+    return out;
+  }
+  /* everything on the board, in the frame's percent, with a margin */
+  function sbExtent(pad){
+    var b=sbBoxes().reduce(function(a,c){
+      return a?{l:Math.min(a.l,c.l),t:Math.min(a.t,c.t),
+        r:Math.max(a.r,c.r),b:Math.max(a.b,c.b)}:c;
+    },null)||{l:0,t:0,r:100,b:100};
     var p=(pad==null?4:pad);
     var w=b.r-b.l,h=b.b-b.t,mx=Math.max(w,h*16/9)*p/100;
     return {x:b.l-mx,y:b.t-mx*9/16,w:w+2*mx,h:h+2*mx*9/16};
@@ -160274,6 +161869,30 @@
     document.addEventListener('mousemove',mv,true);
     document.addEventListener('mouseup',up,true);
   }
+  /* ---- The way back ----
+     A board moved to an empty stretch of it says so, with a button back to
+     what is on it. Asked once the board has come to rest, not while it
+     moves. A board with nothing on it has nothing to go back to, and a
+     show has its own bar. */
+  var sbLostT=0;
+  function sbLostSoon(){
+    clearTimeout(sbLostT);
+    sbLostT=setTimeout(sbLostSay,260);
+  }
+  /* is any of these boxes in the view `v`? Pure. */
+  function sbAnyIn(boxes,v){
+    return boxes.some(function(b){
+      return b.r>v.x&&b.l<v.x+v.w&&b.b>v.y&&b.t<v.y+v.h;});
+  }
+  function sbLostSay(){
+    var b=$('#sb-lost'),on=false;
+    if(!b) return;
+    if(sbOn()&&mode==='edit'){
+      var all=sbBoxes();
+      on=all.length>0&&!sbAnyIn(all,sbSeen());
+    }
+    if(b.hidden===on) b.hidden=!on;
+  }
   /* ---- What is selected is in view ----
      A match found, a row of Layers, a link, a comment, Tab or an undo can
      select something out of the window. The board moves to it, at the
@@ -160291,9 +161910,8 @@
       var i=(s.annots||[]).indexOf(a),lay=stage.querySelector('.annot-layer');
       if(i<0||a.hide||!lay||!isStarboard()||mode!=='edit'||sbDrag) return;
       var r=annotRectPct(lay,s,i); if(!r||!isFinite(r.l)) return;
-      var v=sbViewRect(),o=sbPanesOver(),w=stage.clientWidth||1;
-      v.x+=o.l/w*v.w;v.w-=(o.l+o.r)/w*v.w;
-      if(r.r>v.x&&r.l<v.x+v.w&&r.b>v.y&&r.t<v.y+v.h) return;
+      if(sbAnyIn([r],sbSeen())) return;
+      var o=sbPanesOver();
       var to=sbViewFor({x:r.l,y:r.t,w:Math.max(1,r.r-r.l),h:Math.max(1,r.b-r.t)}),
         f1=sbFrameAt(1),z=deckZoom||1,rm=sbRoom();
       if(to.z>z) to={z:z,
@@ -160317,19 +161935,29 @@
     if(!on){
       sbPvBg='';
       stage.style.background='';
+      sbLostSoon();
       return;
     }
-    /* a board opens on its starting point, once per deck opened */
-    if(sbArrived!==pres){
+    /* a board opens on its starting point, and one left and come back to
+       where it was left (54b viewKeep); the one that never went (from Home)
+       has not moved, and its next leaving is kept as well */
+    if(sbArrived===pres) viewDue=false;
+    else {
       sbArrived=pres;
       sbX=0;sbY=0;
       sbKnowAll();
-      setTimeout(function(){if(isStarboard()) sbGoStart(true);},0);
+      var was=(viewWas[pres.name]||{}).sb;
+      viewDue=false;
+      setTimeout(function(){
+        if(!isStarboard()) return;
+        if(was) sbGlideTo(was,true); else sbGoStart(true);
+      },0);
     }
   }
   /* a show starts at the starting point; the editor's view comes back */
   function sbModeChanged(){
     if(!isStarboard()) return;
+    sbLostSay();
     if(mode==='view'){
       sbEditView={z:deckZoom||1,x:sbX,y:sbY};
       setTimeout(function(){if(isStarboard()&&mode==='view') sbGoStart(true);},0);
@@ -160353,8 +161981,30 @@
     if(e.shiftKey&&!dx){dx=dy;dy=0;}
     if(sbScrolls(e.target,dx,dy)) return;
     e.preventDefault();
+    sbPanBy(dx,dy);
+  }
+  /* the board moved along, as a scroller is by the same */
+  function sbPanBy(dx,dy){
+    sbGlideStop();
     sbX-=dx;sbY-=dy;
     sbApplyPos();
+  }
+  /* A board let go of while it was moving runs on and slows down, from
+     `vx`,`vy` pixels a millisecond. Anything that takes the board stops it
+     (sbGlideStop). */
+  function sbCoast(vx,vy){
+    if(Math.hypot(vx,vy)<.25||(window.matchMedia
+       &&matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    var was=performance.now();
+    function run(now){
+      var dt=Math.min(40,Math.max(0,now-was)),k=Math.exp(-dt/260);
+      was=now;
+      sbPanBy(-vx*dt,-vy*dt);
+      vx*=k;vy*=k;
+      sbGlideF=sbOn()&&Math.hypot(vx,vy)>.02?requestAnimationFrame(run):0;
+    }
+    sbGlideStop();
+    sbGlideF=requestAnimationFrame(run);
   }
   /* something under the pointer with more of itself to show that way: a
      long code box or its output, words being typed in. The wheel is its,
@@ -160383,6 +162033,7 @@
     sbWheel(e);
   }
   function sbDragStart(e){
+    sbGlideStop();
     sbDrag={x:e.clientX,y:e.clientY,sx:sbX,sy:sbY,moved:false};
     deckEl.classList.add('sb-panning');
     e.preventDefault();e.stopPropagation();
@@ -160518,8 +162169,8 @@
     var sl=stage.querySelector('.slide');
     if(!sl){setZoom(z);return;}
     var fx=zoomFX,fy=zoomFY;
-    zoomAnchored=true;
-    try{setZoom(z);}finally{zoomAnchored=false;}
+    zoomAnchored=zoomMoving=true;
+    try{setZoom(z);}finally{zoomAnchored=zoomMoving=false;}
     var nr=sl.getBoundingClientRect();
     sbX+=cx-(nr.left+fx*nr.width);
     sbY+=cy-(nr.top+fy*nr.height);
@@ -160833,26 +162484,6 @@
       }
     });
     setTimeout(function(){if(isStarboard()&&mode==='edit') renderSlide();},0);
-  }
-  /* Where pictures were dropped on the board. Each goes there as it has
-     been read, a step from the one before it; {w,h} its size in percent. */
-  var sbDrops=null;
-  function sbDropNote(e){
-    var l=isStarboard()&&typeof e.clientX==='number'
-      ?stage.querySelector('.annot-layer'):null;
-    if(!l){sbDrops=null;return;}
-    var p=pctPointFree(l,e),d=sbDrops;
-    if(!(d&&d.pres===pres&&d.x===p.x&&d.y===p.y&&Date.now()-d.t<1500))
-      sbDrops={pres:pres,x:p.x,y:p.y,n:0,left:0};
-    sbDrops.t=Date.now();sbDrops.left++;
-  }
-  function sbDropTake(w,h){
-    var d=sbDrops;
-    if(!d||d.pres!==pres||!isStarboard()||Date.now()-d.t>20000) return null;
-    var at={x:d.x-w/2+3*d.n,y:d.y-h/2+5*d.n,w:w,h:h};
-    d.n++;
-    if(!--d.left) sbDrops=null;
-    return at;
   }
   /* where the last press was: on the board, or on a door */
   var sbPressOn=null;
@@ -161225,6 +162856,9 @@
     if(set) set.addEventListener('click',sbSetStart);
     var fit=$('#sb-fit');
     if(fit) fit.addEventListener('click',sbFitAll);
+    var lost=$('#sb-lost');
+    if(lost) lost.addEventListener('click',function(){
+      lost.hidden=true;deckFocusTake();sbFitAll();});
     var pan=$('#sb-pan');
     if(pan) pan.addEventListener('click',function(){
       sbPan=!sbPan;sbPanSync();});
@@ -166576,68 +168210,19 @@
     if(e.shiftKey||e.ctrlKey||e.metaKey||e.altKey) return false;
     var at=lbTblAt(),s=window.getSelection();
     if(!at||!at.cell||!s.isCollapsed) return false;
-    var cb=at.cell.getBoundingClientRect();
-    var r=s.getRangeAt(0),cr=r.getClientRects()[0]||r.getBoundingClientRect();
-    /* a caret put beside a cell's words (Tab puts it there) has no box:
-       the words' own end or start is asked instead */
-    if(!(cr&&cr.height)&&r.startContainer.nodeType===1){
-      var kids=r.startContainer.childNodes,ko=r.startOffset,tn=kids[ko-1];
-      var g2=document.createRange();
-      if(tn&&tn.nodeType===3&&tn.nodeValue.length) g2.setStart(tn,tn.nodeValue.length);
-      else if((tn=kids[ko])&&tn.nodeType===3) g2.setStart(tn,0);
-      else tn=null;
-      if(tn){g2.collapse(true);cr=g2.getClientRects()[0]||cr;}
-    }
-    /* where a line wraps, the caret's own box is the end of the line
-       before while it is drawn at the start of the next: the letter after
-       it says which line it is on */
-    var rc=r.startContainer;
-    if(rc.nodeType===3&&r.startOffset<rc.nodeValue.length){
-      var g4=document.createRange();
-      g4.setStart(rc,r.startOffset);g4.setEnd(rc,r.startOffset+1);
-      var lr=g4.getClientRects()[0];
-      if(lr&&lr.height) cr=lr;
-    }
-    /* the first or last line's place: a range at an element's edge has no
-       box, so it is put in the first or last of its words */
-    function edgeOf(el,start){
-      var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT),t,pick=null;
-      while((t=w.nextNode())){
-        if(t.nodeValue.replace(/​/g,'').length){pick=t;if(start) break;}
-      }
-      if(!pick) return null;
-      var g=document.createRange();
-      g.setStart(pick,start?0:pick.nodeValue.length);g.collapse(true);
-      return g.getClientRects()[0]||null;
-    }
-    var er=edgeOf(at.cell,up);
-    if(cr&&cr.height&&er&&er.height&&Math.abs(er.top-cr.top)>cr.height/2) return false;
-    var x=cr&&cr.height?cr.left:cb.left+4;
+    var cr=lbLineBox(s.focusNode,s.focusOffset),er=lbEdgeLine(at.cell,up);
+    if(cr&&er&&Math.abs(er.top-cr.top)>cr.height/2) return false;
+    var x=cr?cr.left:at.cell.getBoundingClientRect().left+4;
     /* the drawn cell across from the caret in the next row that has one
-       (a cell merged over several rows is passed through) */
+       (a cell merged over several rows is passed through), then the words
+       past the table */
     var rows=lbTblRows(at.p),go=null;
-    for(var j=rows.indexOf(at.p)+(up?-1:1);j>=0&&j<rows.length&&!go;j+=up?-1:1){
-      lbTblCells(rows[j]).some(function(c){
-        if(c.hasAttribute('data-cv')||c===at.cell) return false;
-        var b=c.getBoundingClientRect();
-        if(b.width&&x>=b.left-1&&x<=b.right+1){go=c;return true;}
-        return false;
-      });
-    }
-    if(!go){
-      go=up?rows[0].previousElementSibling:rows[rows.length-1].nextElementSibling;
-      if(!go||go.tagName!=='P') return false;
-    }
+    for(var j=rows.indexOf(at.p)+(up?-1:1);rows[j]&&!go;j+=up?-1:1)
+      go=lbCellAtX(rows[j],x,at.cell);
+    if(!go) go=lbWordsBeside(up?rows[0]:rows[rows.length-1],up);
+    if(!go) return false;
     e.preventDefault();e.stopPropagation();
-    var gb=go.getBoundingClientRect(),nr=edgeOf(go,!up),put=null;
-    var y=nr&&nr.height?nr.top+nr.height/2:(up?gb.bottom-6:gb.top+6);
-    try{
-      if(document.caretRangeFromPoint)
-        put=document.caretRangeFromPoint(Math.min(Math.max(x,gb.left+1),gb.right-1),y);
-    }catch(err){}
-    if(put&&go.contains(put.startContainer)){s.removeAllRanges();s.addRange(put);}
-    else lbTblCaretIn(go,up);
-    if(typeof lbCaretReveal==='function') lbCaretReveal();
+    lbPutOnEdge(go,x,up);
     return true;
   }
   /* A row put in before row `at` of the grid (G.nr: after the last), its
@@ -170369,6 +171954,29 @@
     a.x1=by(a.x1,dx);a.x2=by(a.x2,dx);a.y1=by(a.y1,dy);a.y2=by(a.y2,dy);
     if(a.mid) a.mid=arrowMids(a).map(function(m){return [by(m[0],dx),by(m[1],dy)];});
   }
+  /* The object you had selected is on another page now (lbObjPlace): dragged
+     there, or grown until its own had no room for it. That page is the one
+     edited, with the object selected and in view. */
+  var lbObjOn='';
+  function lbObjFollow(){
+    var id=lbObjOn,k=-1,i=-1;
+    lbObjOn='';
+    if(!id||mode!=='edit') return;
+    pres.slides.some(function(s,n){
+      i=(s.annots||[]).findIndex(function(a){return !!a&&a.oid===id;});
+      k=n;
+      return i>=0;
+    });
+    if(i<0) return;
+    if(k!==cur){
+      svFromScroll=true;
+      try{go(k);}finally{svFromScroll=false;}
+    }
+    var layer=stage.querySelector('.annot-layer');
+    if(!layer) return;
+    selectAnnot(layer,i);
+    selSee();
+  }
   /* After the settle: every picture is drawn where its line now is (the
      page its line is on, and the line's place on it). Returns whether any
      moved. */
@@ -170429,8 +172037,9 @@
         take.forEach(function(k){out[k]=got.s.annots.splice(k,1)[0];});
         take.slice().reverse().forEach(function(k){
           pres.slides[want].annots.push(out[k]);});
-        /* the object you had selected goes with it */
+        /* the object you had selected goes with it (lbObjFollow) */
         if(got.s===curS&&(selAnnot===got.i||(capA&&selAnnot===ci))){
+          lbObjOn=(selAnnot===ci?capA:a).oid||'';
           selAnnot=null;selSet=[];}
         /* ...and one selected after it on this page is one place up:
            left as it was, the selection named the next object, and Cut
@@ -170713,7 +172322,7 @@
      nothing and said to click in the text. Returns whether the words took
      the keys; the caller must not preventDefault, and the key goes on to
      them (as typeIntoSelected's does to a box, 55). */
-  var LB_BAR_BUTTONS='.edit-tools button,.rbn-tabs button';
+  var LB_BAR_BUTTONS='.edit-tools button,.rbn-tabs button,.lb-nav-tab';
   var LB_KEY_HOLDERS='button,a[href],summary,[role="button"],[role="tab"],'
     +'[role="checkbox"],[role="menuitem"]';
   var LB_WORD_KEYS={Backspace:1,Delete:1,Enter:1,ArrowLeft:1,ArrowRight:1,
@@ -172477,17 +174086,62 @@
       if(l) lbTrackInsert(tx,l);
     });
   }
+  /* Words dragged to another place are two changes, out here and in there,
+     and one step to undo. Whole words take one space with them and have one
+     on each side where they land, as with changes not tracked (20
+     wordsMoveWire). `text` is what is dropped, or nothing as the words are
+     taken out. */
+  var lbMove=null,lbMoveN=0;
+  function lbTrackMove(tx,text){
+    var s=window.getSelection(),j=edFlush(tx),m=lbMove;
+    function top(){return j&&j.st[j.st.length-1];}
+    if(text==null){
+      var r=s.getRangeAt(0),had=top(),
+        d=(lbMove=m={run:'move'+(++lbMoveN),whole:wdWhole(tx,true)}).whole
+          ?wdSpare([wdBeside(tx,r.startContainer,r.startOffset)[0],
+            wdBeside(tx,r.endContainer,r.endOffset)[1]]):'';
+      if(d){
+        var n=d==='forward',q=r.cloneRange();
+        s.collapse(n?r.endContainer:r.startContainer,n?r.endOffset:r.startOffset);
+        s.modify('extend',d,'character');
+        if(/^\s$/.test(s.toString())){
+          var g=s.getRangeAt(0);
+          if(n) q.setEnd(g.endContainer,g.endOffset);
+          else q.setStart(g.startContainer,g.startOffset);
+        }
+        s.removeAllRanges();s.addRange(q);
+      }
+      lbTrackDelete(tx,'deleteByDrag');
+      if(top()===had) lbMove=null;
+      else edRun(tx,m.run,true);
+      return;
+    }
+    lbMove=null;
+    if(m&&m.whole&&s.rangeCount){
+      var at=s.getRangeAt(0);
+      if(WD_OUT.test(wdBeside(tx,at.endContainer,at.endOffset)[1])) text+=' ';
+      if(WD_IN.test(wdBeside(tx,at.startContainer,at.startOffset)[0]))
+        text=' '+text;
+    }
+    lbTrackInsert(tx,text);
+    if(m) edRun(tx,m.run,true);
+  }
   function lbTrackWire(tx){
     if(tx._lbTrackWired) return;
     tx._lbTrackWired=true;
     tx.addEventListener('beforeinput',function(e){
       if(!lbTrackOn()) return;
       var t=e.inputType||'';
+      if(t!=='insertFromDrop') lbMove=null;
       if(t==='insertText'||t==='insertReplacementText'||t==='insertFromDrop'){
         var text=e.data!=null?e.data:(e.dataTransfer?e.dataTransfer.getData('text/plain'):'');
         if(!text) return;
         e.preventDefault();
-        lbTrackInsert(tx,text);
+        if(t==='insertFromDrop') lbTrackMove(tx,text);
+        else lbTrackInsert(tx,text);
+      } else if(t==='deleteByDrag'){
+        e.preventDefault();
+        lbTrackMove(tx);
       } else if(/^delete/.test(t)&&t!=='deleteByCut'){
         e.preventDefault();
         lbTrackDelete(tx,t);
@@ -181568,6 +183222,8 @@
     if(t&&t.closest&&t.closest('input:not(.fdp-tick),textarea,select,'
       +'[contenteditable="true"],summary')) return false;
     if(e.ctrlKey||e.metaKey){
+      if(k.toLowerCase()==='a'&&!e.shiftKey){
+        fdpTickAll(true);fdpTicksShow(nm);return true;}
       if(k.toLowerCase()!==(e.shiftKey?'z':'y')
          ||folderUndoNext(folderRedos)<0) return false;
       fdpRedo();return true;
@@ -181578,7 +183234,9 @@
     if(k==='Backspace'&&icons&&fdpIconAt.nm===nm&&fdpIconAt.dir){
       fdpIconGo(nm,projParent(fdpIconAt.dir),true);return true;}
     if(k==='Delete'&&fdpTicked().length){fdpTickDelete(nm);return true;}
-    var rows=$$('#deck-folder .fdp-files [data-key]').filter(function(r){
+    /* (a row's tick wears its key too) */
+    var rows=$$('#deck-folder .fdp-files [data-key]:not(.fdp-tick)'
+      ).filter(function(r){
         return r.offsetParent&&r.dataset.key!=='g:images';}),
       at=-1,own=t&&t.closest&&t.closest('#deck-folder [data-key]');
     /* a row the Tab key stands on has the keys, not the one picked */
@@ -181595,12 +183253,16 @@
       }
       return true;
     }
-    if(at<0) return false;
+    if(at<0&&(!/^Arrow(Down|Up)$/.test(k)
+       ||t&&t.closest&&t.closest('button,a,[role="tab"]'))) return false;
     if(k==='ArrowDown'||k==='ArrowUp'){
-      var r=rows[at+(k==='ArrowDown'?1:-1)];
-      if(!r) return true;
+      /* (none picked yet: the first, or from the bottom the last) */
+      var r=rows[at<0?(k==='ArrowDown'?0:rows.length-1)
+        :at+(k==='ArrowDown'?1:-1)];
+      if(!r) return at>=0;
       var go=r.tabIndex>=0?r:r.querySelector('.ct-go');
-      if(own&&go) go.focus({preventScroll:true}); else if(own) t.blur();
+      if((own||at<0)&&go) go.focus({preventScroll:true});
+      else if(own) t.blur();
       fdpPicked(r.dataset.key);
       r.scrollIntoView({block:'nearest'});
       return true;
@@ -181670,6 +183332,8 @@
       e.preventDefault();e.stopPropagation();
       if(fdpDrag){fdpDragEnd();return;}
       if(fdpPick){fdpPick=null;folderPageDraw();return;}
+      if(fdpTicked().length){
+        fdpTickAll(false);fdpTicksShow(fdpName());return;}
       /* (with nothing here to leave, Escape is a running guide's: 67) */
       if(fdpHolds()){if(typeof gdStop==='function') gdStop();return;}
       folderPageClose();
@@ -181697,6 +183361,8 @@
   /* the folder the page shows: the one whose file is on screen, or one
      opened with none of its files in this browser (folderPageAlone) */
   var fdpFor='',fdpTabWas='';
+  /* how far down each project's list was left, for when it comes back */
+  var fdpLeft={};
   /* File control up over a file comes back over it after a reload: the
      project is noted for the visit while the page is up, and read once, by
      the file the address opens first (55 deckOpen). */
@@ -181772,6 +183438,9 @@
          &&e.target.closest('[data-key]')) c.focus({preventScroll:true});
     });
     folderPageDraw();
+    if(fdpLeft[nm]) ov.scrollTop=fdpLeft[nm];
+    ov.addEventListener('scroll',function(){
+      if(fdpFor&&!pjShowOn()) fdpLeft[fdpFor]=ov.scrollTop;},{passive:true});
     updateUndoBtns();
     document.addEventListener('keydown',folderPageKey,true);
     document.addEventListener('paste',fdpPaste,true);
@@ -182021,9 +183690,9 @@
       +' Point at a file to preview it, and double-click to open it.'
       +' Large icons show one folder at a time: double-click a folder to '
       +'open it, and press a name over the files to go back.'
-      +'\n\nTick several to open or delete them together. Drag a file '
-      +'or folder onto a folder to move it. Ctrl+V puts copied files in '
-      +'the selected folder.'
+      +'\n\nTick several (or Ctrl+click) to open, move or delete them '
+      +'together. Drag a file or folder onto a folder to move it. Ctrl+V '
+      +'pastes files into the selected folder. Ctrl+F finds one by name.'
       +'\n\nOutside this project: the file is kept among your files. Copy '
       +'linked files keeps a copy in the project.'
       +'\n\nPin below, on the preview, keeps it under the files, for the '
@@ -182083,6 +183752,7 @@
     }
     if(view==='icons'){
       col.appendChild(fdpIcons(nm,b));
+      fdpTicksSay(nm);
       foot();
       return;
     }
@@ -182195,12 +183865,14 @@
         }
       }
       row.addEventListener('click',function(e){
-        if(e.target.closest('input,button')) return;
+        if(e.target.closest('input,button')||fdpTickClick(nm,item.key,e)) return;
         if(item.k==='dir'){pjtSel=item.key;open();}
         else fdpPicked(item.key);
       });
-      row.addEventListener('dblclick',function(){if(item.k!=='dir') open();});
+      row.addEventListener('dblclick',function(e){
+        if(item.k!=='dir'&&!fdpTickKeys(e)) open();});
       row.addEventListener('keydown',function(e){
+        if(e.target!==row) return;       /* (its tick's keys are the tick's) */
         if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}
         else if(e.key==='F2'&&item.k!=='gen'){
           e.preventDefault();projRename(nm,item.key);}
@@ -182270,9 +183942,9 @@
       if(a.dir!==b.dir) return a.dir?-1:1;
       var ka=fdpSortKey(a.el,by),kb=fdpSortKey(b.el,by);
       var r=(typeof ka==='number')?ka-kb
-        :String(ka).localeCompare(String(kb),undefined,{numeric:true});
-      if(!r&&by!=='name') r=fdpSortKey(a.el,'name').localeCompare(
-        fdpSortKey(b.el,'name'),undefined,{numeric:true});
+        :nameCmp(ka,kb);
+      if(!r&&by!=='name') r=nameCmp(fdpSortKey(a.el,'name'),
+        fdpSortKey(b.el,'name'));
       return r*fdpSort.dir;
     }
     function put(u){
@@ -182318,15 +183990,81 @@
     t.setAttribute('aria-label','Select “'+name+'”');
     t.title='Select “'+name+'”';
     t.addEventListener('pointerdown',function(e){e.stopPropagation();});
-    t.addEventListener('click',function(e){e.stopPropagation();});
+    var run=false;
+    t.addEventListener('click',function(e){
+      e.stopPropagation();run=e.shiftKey;});
     t.addEventListener('dblclick',function(e){e.stopPropagation();});
+    /* with Shift, every box from the last one pressed takes its state */
     t.addEventListener('change',function(){
-      if(t.checked) fdpTicks[key]=1; else delete fdpTicks[key];
-      var c=$('#deck-folder .fdp-cols');
-      if(c) fdpColsDraw(c,nm);
-      fdpPvDraw();
+      var keys=fdpTickList();
+      fdpTicksPut(fdpTicksRun(keys,fdpTicks,run?keys.indexOf(fdpTickLast):-1,
+        keys.indexOf(key),t.checked));
+      fdpTickLast=key;
+      if(run) try{window.getSelection().removeAllRanges();}catch(x){}
+      run=false;
+      fdpTicksShow(nm);
     });
     return t;
+  }
+  var fdpTickLast=null;
+  /* the files that can be ticked, in the order the list shows them */
+  function fdpTickList(){
+    return $$('#deck-folder .fdp-files .fdp-tick').map(function(t){
+      return t.dataset.key;});
+  }
+  function fdpTicksPut(ticks){
+    fdpTicks=ticks;
+    $$('#deck-folder .fdp-files .fdp-tick').forEach(function(t){
+      t.checked=!!ticks[t.dataset.key];});
+  }
+  /* the ticks with those from `from` (-1 none) to `at` all `on`. Pure. */
+  function fdpTicksRun(keys,ticks,from,at,on){
+    var out={},k;
+    for(k in ticks) out[k]=1;
+    if(at<0) return out;
+    if(from<0) from=at;
+    for(k=Math.min(from,at);k<=Math.max(from,at);k++){
+      if(on) out[keys[k]]=1; else delete out[keys[k]];}
+    return out;
+  }
+  /* what says which are ticked: the bar over the list (Large icons has
+     none) and the ribbon's group */
+  function fdpTicksSay(nm){
+    var c=$('#deck-folder .fdp-cols'),ov=$('#deck-folder');
+    if(c){fdpColsDraw(c,nm);return;}
+    if(ov) ov.classList.toggle('fdp-ticking',fdpTicked().length>0);
+    fdpSelSync();
+  }
+  /* ...after a change of them, with the preview */
+  function fdpTicksShow(nm){fdpTicksSay(nm);fdpPvDraw();}
+  function fdpTickKeys(e){return e.ctrlKey||e.metaKey||e.shiftKey;}
+  /* Ctrl+click adds a file to the ticked ones or takes it out, Shift+click
+     ticks every file from the one picked to it. The first of them takes the
+     file already picked with it, as a list of files does. True when it was
+     such a click. */
+  function fdpTickClick(nm,key,e){
+    if(!fdpTickKeys(e)) return false;
+    var keys=fdpTickList();
+    fdpTicksPut(fdpTicksNext(keys,fdpTicks,keys.indexOf(pjtSel),
+      keys.indexOf(key),e.shiftKey));
+    if(e.shiftKey) try{window.getSelection().removeAllRanges();}catch(x){}
+    else if(keys.indexOf(key)>=0) fdpPicked(key);
+    fdpTicksShow(nm);
+    return true;
+  }
+  /* the ticks after it: `keys` the files in order, `from` the place of the
+     one picked and `at` of the one clicked (-1 none). Pure. */
+  function fdpTicksNext(keys,ticks,from,at,run){
+    var out={},k;
+    if(at<0) return ticks;
+    if(run&&from>=0){
+      for(k=Math.min(from,at);k<=Math.max(from,at);k++) out[keys[k]]=1;
+      return out;
+    }
+    for(k in ticks) out[k]=1;
+    if(from>=0&&from!==at&&!Object.keys(out).length) out[keys[from]]=1;
+    if(out[keys[at]]) delete out[keys[at]]; else out[keys[at]]=1;
+    return out;
   }
   /* the keys ticked, in the order the list shows them */
   function fdpTicked(){
@@ -182434,7 +184172,7 @@
     menuHead(m,'Move '+fdpTicked().length+' to');
     pjtMenuRow(m,bic('folder'),'The top of the project',function(){
       fdpTickMove(nm,'');});
-    (b.dirs||[]).slice().sort().forEach(function(d){
+    (b.dirs||[]).slice().sort(nameCmp).forEach(function(d){
       pjtMenuRow(m,bic('folder'),d,function(){fdpTickMove(nm,d);});});
     /* ...or a folder made for them, which is all there is to offer in a
        project with no folders yet */
@@ -182916,14 +184654,17 @@
       if(it.k==='deck') folderPageClose();
       projTabShow(nm,it.key);
     }
+    if((it.k==='deck'||it.k==='file')&&projRec(nm))
+      t.appendChild(fdpTick(nm,it.key,it.name));
     /* (the press that starts a drag leaves the focus where it was: the
        tile picked takes it, so its keys are not another tile's) */
-    t.addEventListener('click',function(){
-      fdpPicked(it.key);
+    t.addEventListener('click',function(e){
+      if(!fdpTickClick(nm,it.key,e)) fdpPicked(it.key);
       try{t.focus({preventScroll:true});}catch(x){}
     });
-    t.addEventListener('dblclick',openIt);
+    t.addEventListener('dblclick',function(e){if(!fdpTickKeys(e)) openIt();});
     t.addEventListener('keydown',function(e){
+      if(e.target!==t) return;
       if(e.key==='Enter'){e.preventDefault();openIt();}
       else if(e.key==='F2'){e.preventDefault();projRename(nm,it.key);}
     });
@@ -182939,10 +184680,12 @@
   function fdpRowOpens(row,go,key,open){
     row.addEventListener('click',function(e){
       if(e.target.closest('.ct-go')===go&&!e.detail){open();return;}
-      if(!e.target.closest('input,label,button:not(.ct-go)')) fdpPicked(key);
+      if(!e.target.closest('input,label,button:not(.ct-go)')
+         &&!fdpTickClick(fdpName(),key,e)) fdpPicked(key);
     });
     row.addEventListener('dblclick',function(e){
-      if(e.target.closest('input,label,button:not(.ct-go)')||go.disabled) return;
+      if(e.target.closest('input,label,button:not(.ct-go)')||go.disabled
+         ||fdpTickKeys(e)) return;
       /* the word the double-click picked would stay lit on what opens */
       try{window.getSelection().removeAllRanges();}catch(x){}
       open();
@@ -184024,6 +185767,7 @@
   /* ---- the page's drags: the pointer's own ---- */
   function fdpDragEnd(){
     if(!fdpDrag) return;
+    if(fdpDrag.edge) fdpDrag.edge();
     deckEl.classList.remove('fdp-moving-files');
     var g=fdpDrag.ghost;
     if(g&&g.parentNode) g.remove();
@@ -184036,11 +185780,25 @@
   }
   function fdpDragStart(e,what,words,isTile){
     fdpDragEnd();
+    /* one of the ticked files takes the others with it */
+    var ks=what.key&&fdpTicks[what.key]?fdpTicked():[];
+    if(ks.length>1){
+      what={key:what.key,keys:ks};words=ks.length+' files';}
+    var ov=$('#deck-folder');
     fdpDrag={what:what,x:e.clientX,y:e.clientY,on:false,words:words,
-      tile:!!isTile,target:null};
+      dirs:what.key?(what.keys||[what.key]).map(fdpDirOf):null,
+      tile:!!isTile,target:null,edge:ov?edgeHold(ov,fdpDragMove):null};
     document.addEventListener('pointermove',fdpDragMove,true);
     document.addEventListener('pointerup',fdpDragUp,true);
     if(!isTile) e.preventDefault();
+  }
+  /* the folder a row of the list is in: '' for the project's own level */
+  function fdpDirOf(key){
+    var b=projRec(fdpName())||{},k=key.charAt(0),id=key.slice(2);
+    if(k==='p') return projParent(id);
+    var x=(k==='d'?b.members||[]:k==='a'?b.albums||[]:b.files||[])
+      .filter(function(m){return (k==='d'?m.deck:m.id)===id;})[0]||{};
+    return k==='f'?projParent(x.path||''):x.loc||'';
   }
   /* Off every row but on the list's page, from its heads down to a little
      under the last row: the project's own level, so a file can leave its
@@ -184056,12 +185814,18 @@
       :{el:list,cls:'fdp-drop-in',dir:''};
   }
   function fdpDropAt(x,y){
+    var t=fdpDropOn(x,y),was=fdpDrag.dirs;
+    /* (what is being dragged is there already: it would go nowhere) */
+    return t&&was&&was.every(function(d){return d===t.dir;})?null:t;
+  }
+  function fdpDropOn(x,y){
     var el=document.elementFromPoint(x,y);
     if(!el||!el.closest) return null;
     var w=fdpDrag.what;
     if(w.key){
       var alb=el.closest('.pjt-album');
-      if(alb&&alb.closest('.fdp-files')&&w.key.indexOf('f:')===0)
+      if(alb&&alb.closest('.fdp-files')&&(w.keys||[w.key]).every(function(k){
+        return k.indexOf('f:')===0;}))
         return {el:alb,cls:'fdp-drop-in',dir:alb.dataset.key};
       var folder=el.closest('.pjt-dir,.pjt-gen,.pjt-dropzone');
       /* (a folder let go on itself goes nowhere) */
@@ -184070,9 +185834,12 @@
         return {el:folder,cls:'fdp-drop-in',dir:folder.dataset.path||''};
       var item=el.closest('.fdp-row,.pjt-file');
       if(!item||!item.closest('.fdp-files')) return fdpDropTop(el,y);
+      /* on a file: into the folder that one is in, whose row says so */
       var dir=item.classList.contains('pjt-file')
-        ?projParent(item.dataset.path||''):(item.dataset.folder||'');
-      return {el:item,cls:'fdp-drop-in',dir:dir};
+        ?projParent(item.dataset.path||''):(item.dataset.folder||''),
+        list=item.closest('.fdp-files');
+      return {el:dir?$$('.pjt-dir',list).filter(function(r){
+        return r.dataset.path===dir;})[0]||item:list,cls:'fdp-drop-in',dir:dir};
     }
     if(w.row){
       var row=el.closest('.fdp-row');
@@ -184116,6 +185883,7 @@
     if(was&&(!t||was.el!==t.el||was.cls!==t.cls)) was.el.classList.remove(was.cls);
     if(t) t.el.classList.add(t.cls);
     fdpDrag.target=t;
+    if(fdpDrag.edge) fdpDrag.edge(e);
     e.preventDefault();
   }
   function fdpDragUp(e){
@@ -184140,6 +185908,7 @@
     document.addEventListener('click',eat,true);
     setTimeout(function(){document.removeEventListener('click',eat,true);},0);
     if(!t||!nm) {if(w.slides) folderPageDraw();return;}
+    if(w.keys){fdpTickMove(nm,t.dir);return;}
     if(w.key){
       if(projMoveTo(nm,w.key,t.dir)&&t.dir) pjtShutSet(nm,t.dir,false);
       folderPageDraw();return;
@@ -184193,7 +185962,7 @@
   }
   /* ---- Home's hooks (app.js renderWelcomeFolders, the rows' badges) ---- */
   function folderList(){
-    var seen={},out=[];
+    var seen={},out=[],times=deckMetaAll();
     var pins=(typeof pinnedPresentationNames==='function')
       ?pinnedPresentationNames():[];
     savedNameList().concat(draftNames()).forEach(function(n){
@@ -184202,18 +185971,23 @@
       var f=presFacts(n);
       if(!f||f.kind!=='binder') return;
       var ms=f.members||[],disk=folderDiskName(n);
-      var mt=(typeof deckMeta==='function')?deckMeta(n):{};
+      /* a project was last used when any file in it was */
+      var ed=0,op=0;
+      [n].concat(ms).forEach(function(k){
+        var t=times[k]||{};
+        ed=Math.max(ed,+t.edited||0);op=Math.max(op,+t.opened||0);});
       /* and its pictures and references */
       var rec=binderRec(n),other=(rec&&rec.files)?rec.files.length:0;
       out.push({name:n,files:ms.length,pinned:pins.indexOf(n)>=0,
-        at:Math.max(+mt.opened||0,+mt.edited||0),
+        at:Math.max(op,ed),
         words:(ms.length+other)+' file'+(ms.length+other===1?'':'s')+', '
+          +(ed?'edited '+histWhen(ed)+', ':op?'opened '+histWhen(op)+', ':'')
           +(disk?'saved in '+disk:deckWhere(n).kind==='project'
             ?deckWhere(n).text:'in this browser')});
     });
     /* pinned first, then by name */
     return out.sort(function(a,b){
-      return (b.pinned-a.pinned)||a.name.localeCompare(b.name);});
+      return (b.pinned-a.pinned)||nameCmp(a.name,b.name);});
   }
   /* Every file kept in a project, for Home's lists. Home lists only the
      twelve files opened last, so a notes page only ever opened inside its
@@ -184442,6 +186216,8 @@
         .filter(function(x){return x.deck===nm;})[0];
       if(m) fdpRename(bn,m,then); else pjRenameDeck(nm,then);
     };
+    window.SemApp.deckDuplicate=function(nm,then){
+      if(fileDuplicate(nm)&&then) then();};
     window.SemApp.deckFolderOf=folderOf;
     window.SemApp.deckFolderOpen=folderOpenNamed;
     window.SemApp.deckOpenFolderDir=function(h){
@@ -184467,6 +186243,18 @@
          control */
       folderNew(null,function(v){projEmptyHand(v);});
     };
+  }
+  /* A file copied where it is kept: one of a project's own beside it in the
+     project, any other among the files of this browser. Answers with the
+     copy's name, or '' with the reason said. */
+  function fileDuplicate(nm){
+    var bn=fileOwnProject(nm);
+    return bn?projDupDeck(bn,nm):duplicatePresentation(nm);
+  }
+  function fileOwnProject(nm){
+    return folderOf(nm).filter(function(bn){
+      return ((binderRec(bn)||{}).members||[]).some(function(m){
+        return m.deck===nm&&m.own;});})[0]||'';
   }
   function folderHasHere(nm){
     var b=binderRec(nm);
@@ -185083,10 +186871,6 @@
       put(projParent(f.path),{k:'file',key:'f:'+f.id,id:f.id,path:f.path,
         name:projBase(f.path),kind:projKindOf(f),src:(f.from&&f.from.k)||''});
     });
-    function cmp(a,c){
-      a=String(a).toLowerCase();c=String(c).toLowerCase();
-      return a<c?-1:a>c?1:0;
-    }
     function match(it){return !q||it.name.toLowerCase().indexOf(q)>=0;}
     /* does anything under `p` match the filter? */
     function any(p){
@@ -185097,7 +186881,7 @@
     var rows=[];
     function walk(p,depth){
       var sub=Object.keys(dirs).filter(function(d){
-        return d&&projParent(d)===p;}).sort(cmp);
+        return d&&projParent(d)===p;}).sort(nameCmp);
       sub.forEach(function(d){
         if(q&&!match({name:projBase(d)})&&!any(d)) return;
         var n=(kids[d]||[]).length+(albs[d]||[]).length
@@ -185108,7 +186892,7 @@
           shut:isShut,n:n});
         if(!isShut) walk(d,depth+1);
       });
-      (albs[p]||[]).slice().sort(function(a,c){return cmp(a.name,c.name);})
+      (albs[p]||[]).slice().sort(function(a,c){return nameCmp(a.name,c.name);})
         .forEach(function(a){
           if(!match(a)) return;
           var r={k:'album',key:'a:'+a.id,id:a.id,name:a.name,depth:depth,
@@ -185125,7 +186909,7 @@
               open:!!open['f:'+id],cur:o.cur==='f:'+id});
           });
         });
-      (kids[p]||[]).slice().sort(function(a,c){return cmp(a.name,c.name);})
+      (kids[p]||[]).slice().sort(function(a,c){return nameCmp(a.name,c.name);})
         .forEach(function(it){
           if(!match(it)) return;
           var r=Object.assign({},it);
@@ -187101,8 +188885,7 @@
       var f=presFacts(n);
       if(f&&f.kind==='binder') out.push(n);
     });
-    return out.sort(function(a,b){
-      return a.localeCompare(b,undefined,{numeric:true});});
+    return out.sort(nameCmp);
   }
   function pjtSendRows(m,bn,key,ev){
     if(!projOthers(bn).length) return;
@@ -187268,7 +189051,7 @@
     var all={};
     projTreeModel(b,{}).forEach(function(r){if(r.k==='dir') all[r.path]=1;});
     var list=Object.keys(all).filter(function(d){
-      return self==null||(d!==self&&d.indexOf(self+'/')!==0);}).sort();
+      return self==null||(d!==self&&d.indexOf(self+'/')!==0);}).sort(nameCmp);
     if(!here&&!list.length) return;
     menuHead(m,'move to');
     var top=pjtMenuRow(m,bic('folder'),'The top of the project',function(){
@@ -190503,7 +192286,7 @@
     var top=document.createElement('option');
     top.value='';top.textContent='the top of the project';
     sel.appendChild(top);
-    Object.keys(all).sort().forEach(function(d){
+    Object.keys(all).sort(nameCmp).forEach(function(d){
       var op=document.createElement('option');
       op.value=d;op.textContent=d;
       sel.appendChild(op);
@@ -192655,7 +194438,7 @@
     m.className='sh-menu sht-menu pj-menu pic-keep';m.id='pic-keep';
     menuHead(m,'save '+picQuoted(bn,r)+' to');
     var albs=albList(bn).slice().sort(function(x,y){
-      return x.name.toLowerCase()<y.name.toLowerCase()?-1:1;});
+      return nameCmp(x.name,y.name);});
     if(albs.length) menuHead(m,'photo albums');
     albs.forEach(function(a){
       var inIt=r.k==='file'&&a.pics.indexOf(r.f.id)>=0;
@@ -192677,7 +194460,7 @@
     var top=pjtMenuRow(m,bic('folder'),'The top of the project',function(){
       picToFolder(bn,r,'');});
     if(here==='') top.classList.add('on');
-    Object.keys(dirs).sort().forEach(function(dd){
+    Object.keys(dirs).sort(nameCmp).forEach(function(dd){
       var row=pjtMenuRow(m,bic('folder'),dd,function(){picToFolder(bn,r,dd);},
         r.k!=='file'?'Save the picture as a file here'
         :here===dd?'The picture is here now':'Move the picture here');
@@ -195280,6 +197063,7 @@
     if(!list||!inp) return;
     list.innerHTML='';
     var q=inp.value.trim();
+    var named=q&&cmdOnFiles()?cmdNameRows(list,q):0;
     /* the empty box lists what was run lately */
     if(!q&&cmdHits.length){
       var rh=document.createElement('div');
@@ -195290,9 +197074,10 @@
       if(q){
         var none=document.createElement('div');
         none.className='rbn-search-none';
-        none.textContent='No command';
-        list.appendChild(none);
-        list.appendChild(cmdFindRow(q));
+        none.textContent=cmdOnFiles()?'Nothing is called that':'No command';
+        if(!named) list.appendChild(none);
+        if(!cmdOnFiles()) list.appendChild(cmdFindRow(q));
+        if(!cmdOnFiles()) cmdNameRows(list,q);
         cmdProjRows(list,q);
         cmdPlace(list,inp);
         cmdMark();
@@ -195300,12 +197085,15 @@
       inp.setAttribute('aria-expanded',(!list.hidden).toString());
       return;
     }
-    cmdHits.forEach(function(c,i){
+    if(named){
+      var ch=document.createElement('div');
+      ch.className='rbn-search-head';ch.textContent='Commands';
+      list.appendChild(ch);
+    }
+    cmdHits.forEach(function(c){
       var r=document.createElement('button');
-      r.type='button';r.className='rbn-search-row'+(i===cmdAt?' on':'')
-        +(c.need?' is-need':'');
+      r.type='button';r.className='rbn-search-row'+(c.need?' is-need':'');
       r.setAttribute('role','option');
-      r.setAttribute('aria-selected',(i===cmdAt).toString());
       var ic=c.el&&c.el.querySelector('svg');
       if(ic) r.appendChild(ic.cloneNode(true));
       else {var sp=document.createElement('span');sp.className='rbn-search-noic';
@@ -195329,17 +197117,12 @@
     /* and the words in the slides, and in the project's other files */
     if(q){
       if(!cmdOnFiles()) list.appendChild(cmdFindRow(q));
+      if(!cmdOnFiles()) cmdNameRows(list,q);
       cmdProjRows(list,q);
     }
-    var rr=inp.getBoundingClientRect();
-    list.style.top=Math.round(rr.bottom+4)+'px';
-    list.style.left=Math.round(Math.max(8,
-      Math.min(rr.left,window.innerWidth-list.offsetWidth-8)))+'px';
-    list.hidden=false;
+    cmdPlace(list,inp);
     inp.setAttribute('aria-expanded','true');
-    rr=inp.getBoundingClientRect();
-    list.style.left=Math.round(Math.max(8,
-      Math.min(rr.left,window.innerWidth-list.offsetWidth-8)))+'px';
+    cmdMark();
   }
   /* The paragraphs you were in. The search box takes the focus and the box
      being typed in closes behind it, so "indent" would otherwise act on
@@ -195368,6 +197151,47 @@
     }
     if(cmdOnNotes()&&typeof jnPageFind==='function'&&jnPageFind(q)) return;
     if(window.SemDeckFind) window.SemDeckFind(q);
+  }
+  /* ---- A file of the project by its name ----
+     Every typed word is somewhere in the name, in any order. On File control
+     these rows come first, so Enter opens the first file found. */
+  function cmdNameHits(rows,q){
+    var ws=q.toLowerCase().split(/\s+/).filter(Boolean);
+    return rows.filter(function(it){
+      var n=String(it.name||'').toLowerCase();
+      return it.k!=='dir'&&!it.missing&&!!ws.length
+        &&ws.every(function(w){return n.indexOf(w)>=0;});});
+  }
+  function cmdNameKind(it){
+    return it.k==='album'?'Photo album':it.k==='deck'?fdpKindName(it.kind)
+      :it.kind==='image'?'Picture':it.kind==='bib'?'References':'Text file';
+  }
+  function cmdNameRows(list,q){
+    var bn=typeof projOn==='function'?projOn():'',b=bn&&projRec(bn);
+    if(!b) return 0;
+    var hits=cmdNameHits(projTreeModel(b,{here:binderMemberHere,
+      kindOf:function(d){var f=presFacts(d);return f?presKind(f):'';}}),q)
+      .slice(0,8);
+    if(!hits.length) return 0;
+    var hd=document.createElement('div');
+    hd.className='rbn-search-head';hd.textContent='Files of “'+bn+'”';
+    list.appendChild(hd);
+    hits.forEach(function(it){
+      var r=document.createElement('button');
+      r.type='button';r.className='rbn-search-row';
+      r.setAttribute('role','option');
+      r.innerHTML=pjtIcon(it);
+      var t=document.createElement('span');t.className='rbn-search-t';
+      t.textContent=it.name;r.appendChild(t);
+      var w=document.createElement('span');w.className='rbn-search-w';
+      w.textContent=cmdNameKind(it);r.appendChild(w);
+      r.title='Open “'+it.name+'”';
+      r.addEventListener('mousedown',function(e){e.preventDefault();});
+      r.addEventListener('click',function(e){
+        e.stopPropagation();cmdClose();projTabShow(bn,it.key);});
+      list.appendChild(r);
+    });
+    return hits.length;
   }
   /* ---- Words in every file of the project ----
      In a project, what is typed is also looked for in the words of all its
@@ -195897,7 +197721,7 @@
     if(by==='edited') l.sort(function(a,b){return (b.at||0)-(a.at||0);});
     else if(by==='made') l.sort(function(a,b){return (b.made||0)-(a.made||0);});
     else if(by==='title') l.sort(function(a,b){
-      return jnName(a).toLowerCase().localeCompare(jnName(b).toLowerCase());});
+      return nameCmp(jnName(a),jnName(b));});
     else if(by==='due') l.sort(function(a,b){
       return String(a.due||'9').localeCompare(String(b.due||'9'));});
     /* the daily notes, the newest day first */
@@ -196870,12 +198694,12 @@
   var jnTxT=0;
   function jnTxSync(){
     clearTimeout(jnTxT);
-    jnTxT=setTimeout(function(){
+    jnTxT=setTimeout(function(){ribbonFitOnce(function(){
       if(typeof jnHomeSync==='function') jnHomeSync();
       if(typeof showFmt==='function') showFmt();
       if(typeof lbStyleSync==='function') lbStyleSync();
       if(typeof syncRibbonGroups==='function') syncRibbonGroups();
-    },0);
+    });},0);
   }
   /* what the Save button's readout says, for an open note: [words, a state
      for the look, the readout in full]. `pending`: words typed and not yet
@@ -198814,29 +200638,39 @@
     jnBoards.forEach(function(b){b.drawSoon();});
     if($('#deck-folder')) fdpNotesSoon();
   }
-  /* Take a note's words: on a board of a type's field, the column a note
-     taken goes into (design pass 60, 59k jnKanban) */
   /* A note longer than its card shows says so under its text, so the faded
-     foot does not hide that there is more or that a press opens the
-     note. */
-  function jnCutSay(c){
-    var b=c.querySelector('.jn-body');
-    if(!b||b.classList.contains('jn-blank')) return;
-    var w=c.querySelector('.jn-words');
-    if(c.classList.contains('has-ht')){
-      var was=c.querySelector('.jn-cut');if(was) was.remove();
-      /* the fade at its foot only when the height set hides words */
-      if(b.classList.contains('is-cut')) b.classList.remove('is-cut');
-      if(w) w.classList.toggle('is-cut',w.scrollHeight>w.clientHeight+2);
-      return;}
-    if(w&&w.classList.contains('is-cut')) w.classList.remove('is-cut');
-    var cut=b.scrollHeight>b.clientHeight+2,s=c.querySelector('.jn-cut');
-    if(b.classList.contains('is-cut')!==cut) b.classList.toggle('is-cut',cut);
-    if(cut&&!s){
-      s=jnEl('span','jn-cut','Open the note to read the rest');
-      b.parentNode.insertBefore(s,b.nextSibling);
-    } else if(!cut&&s) s.remove();
+     foot does not hide that there is more or that a press opens the note.
+     All the cards at once, in three steps (what was said last time comes
+     off, every card is measured, each says what it found), so the browser
+     lays the board out once and not once for every card. */
+  function jnCutSay(cards){
+    var all=cards.map(function(c){
+      return {c:c,b:c.querySelector('.jn-body'),w:c.querySelector('.jn-words'),
+        s:c.querySelector('.jn-cut'),ht:c.classList.contains('has-ht')};
+    }).filter(function(x){return x.b&&!x.b.classList.contains('jn-blank');});
+    function mark(el,on){
+      if(el&&el.classList.contains('is-cut')!==on)
+        el.classList.toggle('is-cut',on);
+    }
+    all.forEach(function(x){
+      if(!x.ht){mark(x.w,false);return;}
+      mark(x.b,false);
+      if(x.s) x.s.remove();
+    });
+    all.forEach(function(x){
+      /* of a height set, the fade at its foot only when it hides words */
+      var el=x.ht?x.w:x.b;
+      x.cut=!!el&&el.scrollHeight>el.clientHeight+2;});
+    all.forEach(function(x){
+      if(x.ht){mark(x.w,x.cut);return;}
+      mark(x.b,x.cut);
+      if(x.cut&&!x.s) x.b.parentNode.insertBefore(
+        jnEl('span','jn-cut','Open the note to read the rest'),x.b.nextSibling);
+      else if(!x.cut&&x.s) x.s.remove();
+    });
   }
+  /* Take a note's words: on a board of a type's field, the column a note
+     taken goes into (59k jnKanban) */
   function jnTakeWords(B){
     if(B&&B.st.view==='tpl') return 'New template';
     return B&&B.kbTake&&B.host&&B.host.classList.contains('is-board')
@@ -199441,15 +201275,27 @@
       if(hh){hh.id='jn-sec-'+(++jnSecN);g.setAttribute('aria-labelledby',hh.id);}
       g.dataset.page=page||'';
       if(drag) g.dataset.drag='1';
-      notes.forEach(function(x){g.appendChild(jnCard(B,x.page,x.note));});
+      g._in=document.createDocumentFragment();      /* gridsFill */
+      notes.forEach(function(x){g._in.appendChild(jnCard(B,x.page,x.note));});
       s.appendChild(g);
       list.appendChild(s);
+    }
+    /* The grids are measured empty and then given their cards: a card's
+       width is worked out from its grid's, so the browser is not asked to
+       lay every card out at a width it will not have. */
+    function gridsFill(){
+      var gs=$$('.jn-grid',list).filter(function(g){return g._in;});
+      gs.forEach(function(g){g._W=g.clientWidth;});
+      gs.forEach(function(g){g.appendChild(g._in);g._in=null;});
     }
     function pair(p){return function(n){return {page:p,note:n};};}
     var drawnOnce=false,drawT=0;
     function draw(){
       if(!host.isConnected||B.gone) return;
       cancelAnimationFrame(drawT);drawT=0;
+      /* the notes are taken out and put in again, and keep their height
+         meanwhile: with none, the page would be back at its top */
+      if(drawnOnce) list.style.minHeight=list.offsetHeight+'px';
       var was=drawnOnce?places():null,ae=document.activeElement,
         fid=ae&&ae.classList&&ae.classList.contains('jn-card')&&list.contains(ae)
           ?ae.dataset.id:'';
@@ -199553,6 +201399,7 @@
       list.innerHTML='';
       /* the notes as a graph, in the cards' place (59f) */
       if(typeof jnGraphBoard==='function'&&jnGraphBoard(B,list)){
+        list.style.minHeight='';
         drawnOnce=true;if(o.drawn) o.drawn();jnKeysBack(list,kk);return;}
       /* Reminders, Daily notes, Templates, Archive and the Bin say where
          this is over their notes, with the way back to them all. Notes
@@ -199670,9 +201517,11 @@
         }
       }
       if(!n) list.appendChild(empty(searching,ps));
+      gridsFill();
       if(B.st.q) jnMarkHits(list,B.st.q);   /* (design pass 42) */
       if(B.st.view==='tpl'&&ps[0]&&!searching) jnTplStrip(list,ps[0]);
-      lay(was);
+      lay(was,true);
+      list.style.minHeight='';
       drawnOnce=true;
       if(o.drawn) o.drawn();
       if(fid){
@@ -199722,13 +201571,13 @@
         out[c.dataset.id]={x:r.left,y:r.top};});
       return out;
     }
-    function lay(was){
+    function lay(was,fresh){
       var gap=o.kind==='pane'?8:12,
         min=o.kind==='pane'?180:host.classList.contains('is-gallery')?250:224,
         one=host.classList.contains('is-list');
       $$('.jn-grid',list).forEach(function(g){
-        var W=g.clientWidth;
-        if(W<10) return;
+        var W=fresh?g._W:g.clientWidth;
+        if(!(W>=10)) return;
         var cols=one?1:Math.max(1,Math.floor((W+gap)/(min+gap)));
         /* (Daily notes' days are rows as wide as the page) */
         var w=one?(host.classList.contains('is-days')?W:Math.min(W,680))
@@ -199750,8 +201599,8 @@
              dragged to: the height comes back as it opens */
           var ht=c.classList.contains('is-fold')?0:(+c.dataset.ht||0);
           c.style.height=ht?ht+'px':'';
-          c.classList.toggle('has-ht',!!ht);
-          jnCutSay(c);});
+          c.classList.toggle('has-ht',!!ht);});
+        jnCutSay(cards);
         var hs=cards.map(function(c){return c.offsetHeight;});
         var tops=[];
         for(var i=0;i<hc;i++) tops.push(0);
@@ -199777,19 +201626,24 @@
       /* Where less motion is asked for, a note that moved fades in where it
          is now rather than jumping there; a note or two new to the board
          fade in either way. */
-      var still=jnStill(),cs=$$('.jn-card',list),fresh=cs.filter(function(c){
+      var still=jnStill(),cs=$$('.jn-card',list),added=cs.filter(function(c){
         return !was[c.dataset.id];});
-      if(fresh.length>3) fresh=[];
-      cs.forEach(function(c){
-        var a=was[c.dataset.id];
+      if(added.length>3) added=[];
+      /* (every place is read before the first note is moved, and a note off
+         the screen before and after is not moved at all) */
+      var at=cs.map(function(c){return c.getBoundingClientRect();});
+      cs.forEach(function(c,k){
+        var a=was[c.dataset.id],r=at[k];
         if(!c.animate||c.classList.contains('drag')) return;
         if(!a){
-          if(fresh.indexOf(c)>=0) c.animate([{opacity:0},{opacity:1}],
+          if(added.indexOf(c)>=0) c.animate([{opacity:0},{opacity:1}],
             {duration:180,easing:'ease-out'});
           return;
         }
-        var r=c.getBoundingClientRect(),dx=a.x-r.left,dy=a.y-r.top;
+        var dx=a.x-r.left,dy=a.y-r.top;
         if(Math.abs(dx)<1&&Math.abs(dy)<1) return;
+        if(Math.max(a.y,r.top)+r.height<0||Math.min(a.y,r.top)>innerHeight)
+          return;
         if(still) c.animate([{opacity:.3},{opacity:1}],
           {duration:200,easing:'ease-out'});
         else c.animate([{transform:'translate('+dx+'px,'+dy+'px)'},
@@ -199825,7 +201679,8 @@
         var g=c.parentNode,can=g&&g.dataset.drag==='1',
           out=typeof o.dropOut==='function';
         if(!can&&!out) return;
-        var x0=e.clientX,y0=e.clientY,on=false,ghost=null,before=null,moved=false;
+        var x0=e.clientX,y0=e.clientY,on=false,ghost=null,before=null,moved=false,
+          edge=onPage?edgeHold(main,move):null;
         function start(){
           on=true;B.dragged=true;
           var r=c.getBoundingClientRect();
@@ -199846,6 +201701,7 @@
           ev.preventDefault();
           ghost.style.left=(ev.clientX-before.dx)+'px';
           ghost.style.top=(ev.clientY-before.dy)+'px';
+          if(edge) edge(ev);
           if(out&&o.dropOut('over',ev)){host.classList.add('jn-out');return;}
           host.classList.remove('jn-out');
           if(!can) return;
@@ -199867,6 +201723,7 @@
           lay(was);
         }
         function up(ev){
+          if(edge) edge();
           document.removeEventListener('pointermove',move,true);
           document.removeEventListener('pointerup',up,true);
           document.removeEventListener('pointercancel',up,true);
@@ -200104,6 +201961,13 @@
     });
     jnBoards.push(B);
     draw();
+    /* ...at the place it was left at */
+    if(onPage){
+      if(was0.top) main.scrollTop=was0.top;
+      B.top=main.scrollTop;
+      main.addEventListener('scroll',function(){
+        if(!B.gone) B.top=main.scrollTop;},{passive:true});
+    }
     return B;
   }
   /* Escape in a name being changed puts the name back (`was`), its box
@@ -203720,7 +205584,7 @@
     });
     /* by the file's name, then the place in it */
     return out.sort(function(a,b){
-      return a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+      return nameCmp(a.name,b.name)
         ||(a.si||0)-(b.si||0)||(a.pi||0)-(b.pi||0);});
   }
   /* one of them opened at its place */
@@ -204103,7 +205967,7 @@
       if(!low||v.indexOf(low)===0) a.push(x);
       else if(v.split(/[/_-]/).some(function(w){return w.indexOf(low)===0;})) b.push(x);
     });
-    function by(x,y){return x.l.toLowerCase().localeCompare(y.l.toLowerCase());}
+    function by(x,y){return nameCmp(x.l,y.l);}
     return a.sort(by).concat(b.sort(by)).slice(0,30);
   }
   /* a tag begun at the caret: # (the list of tags opens) */
@@ -204674,7 +206538,7 @@
           }
         });
       });
-      labs.sort(function(a,b){return a.toLowerCase().localeCompare(b.toLowerCase());});
+      labs.sort(nameCmp);
       if(G.label&&labs.indexOf(G.label)<0) G.label='';
       if(labs.length&&B.o.kind!=='page') sel('Label',[['','Every label']].concat(labs.map(function(l){
         var d=l.split('/').length-1;
@@ -206799,7 +208663,7 @@
       if(ae!==be) return ae?1:-1;
       if(ae) return 0;
       var c=typeof av==='number'&&typeof bv==='number'?av-bv
-        :String(av).toLowerCase().localeCompare(String(bv).toLowerCase());
+        :nameCmp(av,bv);
       return c*dir;
     }
     if(st.by){
@@ -209101,7 +210965,7 @@
       var ae=a.k==null||a.k==='',be=b.k==null||b.k==='';
       if(ae!==be) return ae?1:-1;           /* the empty ones last */
       var c=typeof a.k==='number'&&typeof b.k==='number'?a.k-b.k
-        :String(a.k).localeCompare(String(b.k));
+        :nameCmp(a.k,b.k);
       return (c&&q.r?-c:c)||a.i-b.i;
     });
     return keyed.map(function(x){return x.g;});
@@ -209852,6 +211716,10 @@
       inn.appendChild(lane);
     });
     list.appendChild(wrap);
+    /* drawn again, it is as far along as it was */
+    if(B.kbX) scroll.scrollLeft=B.kbX;
+    scroll.addEventListener('scroll',function(){B.kbX=scroll.scrollLeft;},
+      {passive:true});
     if(!ro) jnKbDrag(B,wrap,by,rp,mine);
   }
   /* A column's head menu: New, its limit, fold it, its order, and the
@@ -209972,12 +211840,14 @@
           return false;
         });
         if(mark.parentNode!==l||mark.nextSibling!==ref) l.insertBefore(mark,ref);
-        /* the board scrolls sideways under a note held at its edge */
-        var sc=wrap.querySelector('.jn-kb-scroll'),rr=sc.getBoundingClientRect();
-        if(ev.clientX>rr.right-40) sc.scrollLeft+=14;
-        else if(ev.clientX<rr.left+40) sc.scrollLeft-=14;
+        /* the board scrolls sideways under a note held at its edge, and the
+           page up and down */
+        edges.forEach(function(g){g(ev);});
       }
+      var edges=[wrap.querySelector('.jn-kb-scroll'),B.main].map(function(el){
+        return edgeHold(el,move);});
       function up(ev){
+        edges.forEach(function(g){g();});
         document.removeEventListener('pointermove',move,true);
         document.removeEventListener('pointerup',up,true);
         document.removeEventListener('pointercancel',up,true);
@@ -212149,20 +214019,30 @@
   function savedDeck(list,name){
     return list.filter(function(p){return p&&p.name===name;})[0];
   }
-  /* One autosave at a time. Two writes in flight carry the same revision,
-     so the second comes back a conflict and is merged and re-sent with
-     every deck's copies: this window colliding with itself. An autosave
-     asked for while one is out waits for it, and several such asks become
-     one (the consolidation if any asked for it). A deliberate Save is
-     never held back. */
+  /* One write at a time. Two in flight carry the same revision, so the
+     second comes back a conflict: this window colliding with itself, which
+     it would put down to another window. What is asked for while one is out
+     waits for it and then writes what is on screen, and several such asks
+     become one: a Save if any was pressed, the consolidation if any asked
+     for it. */
   var projSaving=null,projSaveNext=null;
+  /* `op` is the write that is out, until it is over: one whose answer could
+     not be dealt with is over as well, or nothing would be saved again */
+  function projWriting(op){
+    function over(){if(projSaving===op) projSaving=null;}
+    projSaving=op;
+    op.then(over,over);
+  }
   function saveToProject(silent,embed){
-    if(silent&&projSaving){
+    if(projSaving){
       if(!projSaveNext){
-        var nx=projSaveNext={embed:!!embed,p:null};
-        nx.p=projSaving.then(function(){
-          projSaveNext=null;return saveToProject(true,nx.embed);});
-      } else if(embed) projSaveNext.embed=true;
+        var nx=projSaveNext={silent:true,embed:false,p:null};
+        var go=function(){
+          projSaveNext=null;return saveToProject(nx.silent,nx.embed);};
+        nx.p=projSaving.then(go,go);
+      }
+      if(embed) projSaveNext.embed=true;
+      if(!silent) projSaveNext.silent=false;
       return projSaveNext.p;
     }
     flushTextEdits();   /* the words still in the DOM are part of the save */
@@ -212260,6 +214140,8 @@
     var op;
     if(sliced){
       op=consolidateSliced(merged).then(function(b){
+        /* a Save pressed meanwhile writes every copy itself, and newer */
+        if(projSaveNext&&!projSaveNext.silent) return true;
         body=b.body;whole=embLoaded?b.whole:[];
         if(!whole.length&&asked===projAnswered) return true;
         return projSendSliced(body).then(landed).catch(refused);
@@ -212272,8 +214154,7 @@
        click waits behind the saved snapshot and migrates it as one unit. */
     if(savedHist) snapTake('saved',savedHist,op);
     if(typeof vsSaveSeen==='function') vsSaveSeen(op);   /* no older version is moved across a save */
-    projSaving=op;
-    op.then(function(){if(projSaving===op) projSaving=null;});
+    projWriting(op);
     return op;
   }
   /* ---- The idle consolidation in slices ---------------------------------
@@ -214290,6 +216171,8 @@
       &&deckOnStage())?pres.name:'';
     deckLeftAt=typeof cur==='number'?cur:0;
     if(!pres||!pres.name) return;
+    /* where it is scrolled to, for coming back to it (54b) */
+    if(typeof viewKeep==='function') viewKeep();
     if(typeof deckEndTyping==='function') deckEndTyping();
     if(typeof liveLeaving==='function') liveLeaving();
     flushDraftWrite();
@@ -217098,8 +218981,29 @@
         ending=null;
         on.forEach(function(x){try{x.cancel();}catch(e){}});};
     }
+    /* One screen over the slide: black, white, or the end of the show.
+       `w` is which, and the same again takes it away. */
+    var cover=null,digits='',digitsT=0,restT=0;
+    function covered(w){return !!cover&&cover.className==='jv-cover '+w;}
+    function covers(w){
+      var was=covered(w);
+      if(cover){cover.remove();cover=null;}
+      if(!w||was) return;
+      cover=d.createElement('div');cover.className='jv-cover '+w;
+      if(w==='end') cover.textContent='End of the show. Click to leave.';
+      ov.insertBefore(cover,bar);
+    }
+    /* the pointer goes while it rests on the show */
+    function rests(e){
+      if(!ov) return;
+      W.clearTimeout(restT);
+      if(ov.className&&!e.movementX&&!e.movementY) return;
+      ov.className='';
+      restT=W.setTimeout(function(){if(ov) ov.className='jv-rest';},2500);
+    }
     function show(i,self){
       if(!ov) return;
+      covers('');
       i=Math.max(0,Math.min(frames.length-1,i));
       /* Next at the end, Back at the start: what is up stays, with its
          entrances and its videos as they are */
@@ -217170,7 +219074,13 @@
       }catch(e){}
     }
     function step(n){
-      if(n>0&&LOOP&&at===frames.length-1) round(); else show(at+n);
+      /* the end screen, and one more Next leaves; Back is the slide again */
+      if(covered('end')){if(n>0) stop(); else covers('');return;}
+      if(cover){covers('');return;}
+      if(n>0&&at===frames.length-1){
+        if(LOOP) round(); else if(!auto) covers('end');
+      }
+      else show(at+n);
     }
     /* By touch (or with a pen). The buttons come up once the finger has
        been off the screen for a moment, and go by themselves: so none
@@ -217283,6 +219193,8 @@
          a gradient or a clip in a frame that is hidden paints nothing. */
       d.body.insertBefore(ov,d.body.firstChild);
       d.documentElement.style.overflow='hidden';   /* no page scrolling under it */
+      /* ...nor the strip the page keeps for its scroll bar */
+      d.documentElement.style.scrollbarGutter='auto';
       /* pinched bigger, a finger that goes past the page's edge would have
          the browser go back a page, or load this one again */
       d.documentElement.style.overscrollBehavior='none';
@@ -217303,9 +219215,10 @@
         /* a press on a clip is the clip's (htmlClips) */
         if(e.target.closest&&e.target.closest('a,button,input,textarea,'
           +'select,video,iframe,.an-video,.jv-bar')) return;
-        if(frames[at].getAttribute('data-jv-nc')) return;
+        if(frames[at].getAttribute('data-jv-nc')&&!cover) return;
         step(1);
       });
+      ov.addEventListener('mousemove',rests);
       ov.addEventListener('pointerdown',pressed);
       ov.addEventListener('touchmove',moved,{passive:false});
       ov.addEventListener('pointerup',lifted);
@@ -217332,11 +219245,13 @@
       full(false);
       var sl=frames[at].getAttribute('data-jv-s');
       if(ro) ro.disconnect();
-      ov.remove();ov=null;stage=null;
+      ov.remove();ov=null;stage=null;cover=null;
       filmsOn={};
       if(films) films.only(null);
       d.documentElement.style.overflow='';
+      d.documentElement.style.scrollbarGutter='';
       d.documentElement.style.overscrollBehavior='';
+      W.clearTimeout(restT);
       var pg=d.querySelector('#print-root>.print-page[data-jv-s="'+sl+'"]');
       if(pg&&pg.scrollIntoView) pg.scrollIntoView();
     }
@@ -217366,7 +219281,19 @@
       }
       var next={ArrowRight:1,ArrowDown:1,' ':1,PageDown:1,Enter:1,n:1,N:1};
       var prev={ArrowLeft:1,ArrowUp:1,PageUp:1,Backspace:1,p:1,P:1};
-      if(next[k]) step(1);
+      /* a slide's number, then Enter */
+      if(/^[0-9]$/.test(k)){
+        digits=(digits+k).slice(-4);
+        W.clearTimeout(digitsT);
+        digitsT=W.setTimeout(function(){digits='';},2500);
+        return;
+      }
+      var want=k==='Enter'?digits:'';
+      digits='';
+      if(want){if(slides[+want-1]!=null) show(frameAt(slides[+want-1],0));}
+      else if(k==='b'||k==='B'||k==='.') covers('black');
+      else if(k==='w'||k==='W'||k===',') covers('white');
+      else if(next[k]) step(1);
       else if(prev[k]) step(-1);
       else if(k==='s'||k==='S'){
         still=!still;
@@ -217375,7 +219302,7 @@
       }
       else if(k==='Home') show(0);
       else if(k==='End') show(frames.length-1);
-      else if(k==='Escape') stop();
+      else if(k==='Escape'){if(cover&&!covered('end')) covers(''); else stop();}
       else if(k==='f'||k==='F') full(!d.fullscreenElement);
       else return;
       e.preventDefault();e.stopImmediatePropagation();
@@ -217409,6 +219336,11 @@
     +'@media print{#jv-narrate{display:none!important;}}'
     +'#jv-show{position:fixed;inset:0;z-index:30;background:#000;'
     +'overflow:hidden;cursor:default;touch-action:pinch-zoom;}'
+    +'#jv-show.jv-rest,#jv-show.jv-rest *{cursor:none!important;}'
+    +'#jv-show .jv-cover{position:absolute;inset:0;display:flex;'
+    +'align-items:center;justify-content:center;background:#000;'
+    +'color:#ffffffb0;font:16px system-ui,sans-serif;}'
+    +'#jv-show .jv-cover.white{background:#fff;}'
     +'#jv-show .jv-box{position:absolute;left:0;top:0;width:100%;'
     +'height:100%;overflow:hidden;}'
     +'#jv-show .jv-sheet{position:absolute;inset:0;}'
@@ -219406,8 +221338,9 @@
     toast(msg);
   }
   /* A slide's furniture as text boxes: the watermark, the header and
-     footer, and the number, at the places and sizes paintFurniture gives
-     them (sizes in percent of the page height) */
+     footer, the references along its foot, the presentation's name and the
+     number, at the places and sizes paintFurniture gives them (sizes in
+     percent of the page height) */
   /* what each of a slide's groups is called, for those with a name */
   function pptxGroups(s){
     var o={};
@@ -219446,6 +221379,23 @@
         furnText(v.text,i),{size:sz,color:v.color?tokVal(v.color):quiet,
           align:v.align||'',name:f[1]}));
     });
+    var refs=citeFootFor((pres.slides||[])[i]);
+    if(refs){
+      /* as many lines as they run to, standing on the strip's bottom: a
+         letter is about half as wide as it is high */
+      var ra=citeFootAt(i),pgr=pageOf((pres.slides||[])[i]),
+        rh=Math.ceil(refs.length*ra.size*0.5/(88.5*pgr.aw/pgr.ah))
+          *ra.size*1.35+0.6;
+      front.push(box(4,100-ra.bottom-rh,88.5,rh,refs,
+        {size:ra.size,color:quiet,name:'References'}));
+    }
+    var mark=pzLabelOf(i),corner=pzMark().at;
+    if(mark){
+      var rt=corner.charAt(1)==='r';
+      front.push(box(rt?(corner==='br'?47:52):4,
+        corner.charAt(0)==='t'?2.4:100-2.4-3.2,44,3.2,mark,
+        {size:2,color:quiet,align:rt?'right':'',name:'Presentation name'}));
+    }
     if(pres.showNums){
       var nt=String((typeof pzPageNo==='function')?pzPageNo(i):(i+1));
       var nb=box(80,100-3.2-3.6,17.4,3.6,nt,
@@ -220819,7 +222769,7 @@
       var all={list:[],p:null};
       projAsks=all;
       all.p=Promise.resolve().then(function go(){
-        if(projSaving) return projSaving.then(go);
+        if(projSaving) return projSaving.then(go,go);
         projAsks=null;
         return projectWrite(all.list);
       });
@@ -220879,8 +222829,7 @@
             projFailed(e2,true,again);
             return false;});
       });
-    projSaving=op;
-    op.then(function(){if(projSaving===op) projSaving=null;});
+    projWriting(op);
     return op;
   }
   /* ---- The copy beside the notebooks of a file kept in a folder ----
@@ -221498,13 +223447,12 @@
         if(pop.hidden||mode!=='text'
            ||(foundGen===deckGen&&foundIn===pres)) return;
         scan();
-        if(at>=0) paintHit(hits[at]);
       },250);
     }
     function scan(){
-      hits=[];paintHit(null);
+      hits=[];
       /* another file is looked through from its start */
-      if(pres&&foundOf!==pres.name){foundOf=pres.name;at=-1;}
+      if(pres&&foundOf!==pres.name){foundOf=pres.name;at=-1;from=null;}
       foundGen=deckGen;foundIn=pres;
       var re=rx();
       if(re) fields().forEach(function(f,fi){
@@ -221520,7 +223468,30 @@
         }
       });
       if(at>=hits.length) at=hits.length-1;
-      render();
+      paint();render();
+    }
+    /* Where you are, which is where Find starts: {si: the slide on screen,
+       ord and start: the match last shown}, or in a logbook {si: the page
+       its section starts on, start: the letter the caret is at, flow:1}.
+       Null is the start of the file. */
+    var from=null;
+    function firstFrom(){
+      for(var i=0;from&&i<hits.length;i++){
+        var h=hits[i],f=h.f;
+        if(from.flow&&!f.flow) continue;
+        if(f.si>from.si||(f.si===from.si&&(from.ord==null||f.ord>from.ord
+           ||(f.ord===from.ord&&h.start>=from.start)))) return i;
+      }
+      return 0;
+    }
+    /* ...read off a logbook's caret, or off the slide on screen */
+    function fromHere(c){
+      var pl=c&&typeof lbPlaces==='function'?lbPlaces():null;
+      if(!pl){from=pres&&!isLogbook()?{si:cur}:null;return;}
+      var run=lbRunOf(pl.key);
+      from={si:run.at,ord:-1,start:pl.from(c),flow:1};
+      fields().forEach(function(f,i){
+        if(f.flow&&f.key===pl.key) from.ord=i;});
     }
     function preview(h){
       /* the words round it as they read: "Figure 1", not its source */
@@ -221542,15 +223513,16 @@
     }
     function render(){
       cntEl.textContent=hits.length
-        ?((at>=0?at+1:1)+' of '+hits.length)
+        ?((at>=0?at:firstFrom())+1)+' of '+hits.length
         :(qi.value?(rxBad?'not a pattern':'no matches'):'');
       listEl.innerHTML='';
+      var now=null;
       hits.slice(0,120).forEach(function(h,k){
         var b=document.createElement('button');
         b.className='find-hit'+(k===at?' cur':'');
         var n=document.createElement('span');n.className='fh-n';
         /* a box named by its own first words would say them twice */
-        var fl=String(h.f.label||''),fw='';
+        var fl=String(h.f.label||'').replace(/\s+/g,' '),fw='';
         try{fw=String(h.f.get()||'').replace(/\s+/g,' ').trim();}catch(e){}
         if(fl&&fw.indexOf(fl.replace(/\u2026$/,'').trim())===0) fl='';
         n.textContent=(h.f.flow||h.f.fn?'':slideNo(h.f.si)+'.'+(fl?' ':''))
@@ -221559,9 +223531,14 @@
         if(n.textContent) b.appendChild(n);
         b.appendChild(preview(h));
         b.addEventListener('click',function(){
-          fresh();at=Math.min(k,hits.length-1);goHit();});
+          fresh();at=Math.min(k,hits.length-1);
+          /* (the row pressed is drawn again: the keys go to the box) */
+          qi.focus({preventScroll:true});
+          goHit();});
         listEl.appendChild(b);
+        if(k===at) now=b;
       });
+      if(now) listEl.scrollTop=now.offsetTop-listEl.offsetTop-60;
       if(hits.length>120){
         var more=document.createElement('div');
         more.className='selpane-empty';
@@ -221570,42 +223547,114 @@
       }
     }
     /* land on the hit: go to its slide and select the item, so you can see
-       what you are about to change */
+       what you are about to change. In a logbook the page goes to the
+       words, and the keys stay where they were: in Find, or in the words,
+       where the match is then selected. */
     function goHit(){
-      var h=hits[at]; if(!h) return;
-      if(h.f.flow){lbRevealText(h.start,h.len,h.f.key);render();return;}
-      if(h.f.fn){lbFnReveal(h.f.fn,h.f.key,h.start,h.len);render();return;}
-      if(cur!==h.f.si){cur=h.f.si;refresh();}
-      if(h.f.step!=null&&chsOk()&&chsCur(h.f.a)!==h.f.step){
-        ensureOids(pres.slides[cur]);chsGoTo(h.f.a,h.f.step);}
-      var l=stage.querySelector('.annot-layer');
-      if(l) selectAnnot(l,h.f.idx);
-      paintHit(h);
+      var h=hits[at],ae=document.activeElement,r; if(!h) return;
+      var keys=pop.contains(ae)?ae:null;
+      from={si:h.f.si,ord:h.f.ord,start:h.start};
+      if(h.f.fn) lbFnReveal(h.f.fn,h.f.key,h.start,h.len);
+      else if(h.f.flow){
+        from.flow=1;
+        if(!keys) lbRevealText(h.start,h.len,h.f.key);
+        else lbEnterSection(h.f.key);
+        r=paint();
+        if(r&&keys) lbShow(r);
+      } else {
+        if(cur!==h.f.si){cur=h.f.si;refresh();}
+        if(h.f.step!=null&&chsOk()&&chsCur(h.f.a)!==h.f.step){
+          ensureOids(pres.slides[cur]);chsGoTo(h.f.a,h.f.step);}
+        var l=stage.querySelector('.annot-layer');
+        if(l) selectAnnot(l,h.f.idx);
+        r=paint();
+      }
+      if(r) clearOf(r);
       render();
+      if(keys&&keys.isConnected&&document.activeElement!==keys)
+        keys.focus({preventScroll:true});
     }
-    /* The words found are lit where they stand in the box, as a
-       logbook's are selected. A highlight, not a selection: the keys stay
-       in Find for the next Enter. The box's words are its paragraphs with
-       no line break between them, and what is lit is checked against what
-       was found, so a page of the box that is not the one drawn lights
-       nothing. */
-    function paintHit(h){
-      if(!window.CSS||!CSS.highlights||typeof window.Highlight!=='function')
-        return;
-      CSS.highlights.delete('jv-find');
-      if(!h||!h.f.box) return;
-      var l=stage.querySelector('.annot-layer');
-      var tx=l&&l.querySelector('.an-item[data-idx="'+h.f.idx+'"] .an-tx');
-      if(!tx) return;
+    /* The words found are lit where they stand, the match Find is at and,
+       more lightly, every other on the page. Highlights, not a selection:
+       the keys stay in Find, so what is typed next is still what to look
+       for. Returns the range of the match Find is at. */
+    var litIn=null;
+    function unlight(){
+      litIn=null;
+      if(window.CSS&&CSS.highlights){
+        CSS.highlights.delete('jv-find');CSS.highlights.delete('jv-found');}
+    }
+    function paint(){
+      unlight();
+      if(pop.hidden||mode!=='text'||!hits.length||!window.CSS
+         ||!CSS.highlights||typeof window.Highlight!=='function') return null;
+      var lb=isLogbook(),pl=lb?lbPlaces():null,now=null,
+        l=stage.querySelector('.annot-layer'),all=new window.Highlight();
+      litIn=lb?lbTx():l;
+      hits.slice(0,LIT_MOST).forEach(function(h,i){
+        var r=h.f.flow?(pl&&pl.key===h.f.key?pl.range(h.start,h.len):null)
+          :h.f.box&&h.f.si===cur&&l?boxRange(h,l):null;
+        if(!r) return;
+        if(i===at) now=r; else all.add(r);
+      });
+      if(all.size) CSS.highlights.set('jv-found',all);
+      if(now) CSS.highlights.set('jv-find',new window.Highlight(now));
+      return now;
+    }
+    var LIT_MOST=3000;
+    /* A box's words are its paragraphs with no line break between them, and
+       what is lit is checked against what was found, so a page of the box
+       that is not the one drawn lights nothing. */
+    function boxRange(h,l){
+      var tx=l.querySelector('.an-item[data-idx="'+h.f.idx+'"] .an-tx');
+      if(!tx) return null;
       var t=h.f.get(),s0=h.start-t.slice(0,h.start).split('\n').length+1;
       var r=runRange(tx,{s:s0,e:s0+h.len});
-      if(r&&r.toString()===t.substr(h.start,h.len))
-        CSS.highlights.set('jv-find',new window.Highlight(r));
+      return r&&r.toString()===t.substr(h.start,h.len)?r:null;
+    }
+    /* words of a logbook brought into view, clear of Find's own panel,
+       which stands over the right of the page */
+    function lbShow(r){
+      var w=r.getBoundingClientRect(),sr=stage.getBoundingClientRect(),
+        p=pop.getBoundingClientRect(),
+        side=w.right>p.left-6&&w.left<p.right+6;
+      var under=side&&w.bottom>p.top-6&&w.top<p.bottom+6;
+      if(!under&&w.top>=sr.top+30&&w.bottom<=sr.bottom-30) return;
+      var to=sr.top+sr.height/3;
+      if(side&&to<p.bottom+14&&p.bottom+14+w.height<sr.bottom-30)
+        to=p.bottom+14;
+      if(typeof svIgnoreUntil==='number')
+        svIgnoreUntil=performance.now()+250;
+      stage.scrollTop+=w.top-to;
+    }
+    /* The panel stands clear of the words it found: where it opens, or
+       under them, or at the other side of the page. */
+    function panelHome(){
+      pop.style.top=pop.style.left=pop.style.right='';
+      floatBelowRibbon(pop);
+    }
+    function clearOf(r){
+      if(pop.style.left||pop._under) panelHome();
+      pop._under=false;
+      var w=r.getBoundingClientRect(); if(!w.width) return;
+      function over(){
+        var p=pop.getBoundingClientRect();
+        return w.right>p.left-6&&w.left<p.right+6
+          &&w.bottom>p.top-6&&w.top<p.bottom+6;
+      }
+      if(!over()) return;
+      var h=pop.offsetHeight;
+      if(w.bottom+14+h<=window.innerHeight-8){
+        pop.style.top=(w.bottom+14)+'px';pop._under=true;return;}
+      pop.style.left=(stage.getBoundingClientRect().left+12)+'px';
+      pop.style.right='auto';
+      if(over()) panelHome();
     }
     function step(d){
       fresh();
       if(!hits.length) return;
-      at=at<0&&d<0?hits.length-1:(at+d+hits.length)%hits.length;
+      at=at>=0?(at+d+hits.length)%hits.length
+        :(firstFrom()+(d<0?-1:0)+hits.length)%hits.length;
       goHit();
     }
     /* one run of a field becomes v: a text box keeps its formatting
@@ -221614,11 +223663,13 @@
       /* with changes tracked in a logbook, the words found stay struck
          through beside the new ones */
       if(f.flow&&lbTrackOn()){
+        var ae=document.activeElement;
         lbRevealText(st,ln,f.key);
         var tx=lbEditor();
         if(tx){
           if(v) lbTrackInsert(tx,v); else lbTrackDelete(tx,'deleteByCut');
           flushTextEdits();
+          if(pop.contains(ae)) ae.focus({preventScroll:true});
           return;
         }
       }
@@ -221636,7 +223687,7 @@
     }
     function replaceOne(){
       fresh();
-      var h=hits[at]||hits[0]; if(!h) return;
+      var h=hits[at]||hits[firstFrom()]; if(!h) return;
       if(h.f.shut){
         var pid=partOfSlide(pres.slides[h.f.si]);
         toast(pid?partSays(pid)
@@ -221657,9 +223708,9 @@
         if(x.f.ord<h.f.ord||(x.f.ord===h.f.ord&&x.start<to)) return false;
         at=i;return true;});
       caretAfter(h.f,to);
-      /* (Enter in Replace with goes on replacing, so the keys stay there) */
-      if((h.f.flow||h.f.fn)&&document.activeElement!==ri&&hits.length) goHit();
-      else render();
+      /* (Enter in Replace with goes on replacing: the keys stay there) */
+      if((h.f.flow||h.f.fn)&&hits.length) goHit();
+      else{paint();render();}
       toast('Replaced 1');
     }
     /* where the caret goes back to when Find closes: after the words last
@@ -221702,6 +223753,7 @@
       if(shut) also+='. '+shut+' in locked objects '
         +(shut===1?'was':'were')+' left';
       if(!n){toast(also?'Nothing replaced'+also:'Nothing to replace',6000);return;}
+      at=-1;
       markDirty();refresh();scan();
       toast('Replaced '+n+(n===1?' match':' matches')+also,also?6000:undefined);
     }
@@ -221904,13 +223956,24 @@
        has already ticked into this non-modal popover. */
     function fmtSync(){
       if(pop.hidden) return;
-      if(mode==='text') freshSoon();
+      if(mode==='text'){
+        freshSoon();
+        /* the words were drawn again: lit where they are now */
+        if(litIn&&!litIn.isConnected) litSoon();
+      }
       if(mode!=='fmt') return;
       if(fmtRef()===fmtBuiltFor) return;
       fmtBuild();
     }
+    var litT=0;
+    function litSoon(){
+      clearTimeout(litT);
+      litT=setTimeout(function(){
+        if(!pop.hidden&&foundGen===deckGen&&foundIn===pres) paint();},60);
+    }
     function setMode(m){
       mode=m;
+      if(m==='text') litSoon(); else unlight();
       $$('#find-pop [data-fmode]').forEach(function(el){
         el.hidden=(el.getAttribute('data-fmode')!==m);});
       if(fmtPanel) fmtPanel.hidden=(m!=='fmt');
@@ -221934,16 +223997,25 @@
     /* where the caret was in a logbook's words when Find was opened from
        them (Ctrl+F), to go back to when Find closes with no match shown */
     var findLb=null;
+    /* the words highlighted in the page, when they are on one line */
+    function marked(){
+      var s=window.getSelection(),t=s&&s.rangeCount&&!s.isCollapsed
+        &&activeTextEditable()?String(s).replace(/\u200b/g,''):'';
+      return t.trim()&&t.length<=200&&!/[\n\t]/.test(t)?t.trim():'';
+    }
     function open(q){
       /* an open menu would stand over it */
       popsShut();if(APP.menusShut) APP.menusShut();
       /* on a notes page, the notes' own search */
       if(typeof jnFindOpen==='function'&&jnFindOpen(q)) return;
-      /* (only as it opens: asked again while open, the keys are in Find) */
-      if(pop.hidden) findLb=(typeof lbCaretGet==='function'
-        &&typeof isLogbook==='function'&&isLogbook())?lbCaretGet():null;
-      /* from Search, with what was typed there */
+      /* (asked again with the keys in Find, they say nothing new) */
+      var words=marked(),c=lbHere();
+      if(pop.hidden||c) findLb=c;
+      if(pop.hidden||c||words){
+        foundOf=pres?pres.name:'';fromHere(c);at=-1;}
+      /* from Search, with what was typed there; else what is highlighted */
       if(typeof q==='string'&&q) qi.value=q;
+      else if(words) qi.value=words;
       rangeSync();
       /* on the overlay owner's stack, so a top-bar menu closes it rather
          than opening underneath it */
@@ -221956,39 +224028,52 @@
          seeded by example, and a stale example is worse than none */
       if(mode==='fmt') fmtBuild();
       if(mode===(isLogbook()?'fmt':'go')) setMode('text');
-      /* seed from whatever text box you had selected — the thing you were
-         looking at is usually the thing you want to find */
       qi.focus();qi.select();
       scan();
+      /* the words highlighted are themselves a match: the one it is at */
+      if(words&&hits.length){at=firstFrom();paint();render();}
     }
     function close(){
       if(typeof overlayHide==='function') overlayHide(pop);
-      pop.hidden=true;at=-1;paintHit(null);}
+      pop.hidden=true;}
     [qi,ri].forEach(function(el){
       el.addEventListener('keydown',function(e){
         keysHeld(e);
-        if(e.key==='Enter'){e.preventDefault();
-          if(el===ri) replaceOne(); else step(e.shiftKey?-1:1);}
+        if(e.key==='F3'||(e.key==='Enter'&&el===qi)){
+          e.preventDefault();step(e.shiftKey?-1:1);}
+        else if(e.key==='Enter'){e.preventDefault();replaceOne();}
         else if(e.key==='Escape'){e.preventDefault();close();}
       });
     });
-    /* In a logbook the match is highlighted in the words, which puts the
-       keyboard in the words (lbRevealText). Without this the second Enter,
-       meant to go to the next match, would type over the first. While Find
-       is open, Enter in the running text is still Find's. */
+    /* the caret in a logbook's words, or null with the keys elsewhere */
+    function lbHere(){
+      return typeof isLogbook==='function'&&isLogbook()
+        &&typeof lbCaretGet==='function'?lbCaretGet():null;
+    }
+    /* With the keys in a logbook's words and Find open, F3 is the next
+       match from the caret and Escape closes Find. Every other key is the
+       words': they can be put right with Find standing by. */
     document.addEventListener('keydown',function(e){
-      if(pop.hidden) return;
-      var ae=document.activeElement;
-      if(!(ae&&ae.classList&&ae.classList.contains('lb-tx'))) return;
-      if(e.ctrlKey||e.metaKey||e.altKey) return;
-      if(e.key==='Enter'||e.key==='F3'){
-        e.preventDefault();e.stopPropagation();
-        step(e.shiftKey?-1:1);
-      } else if(e.key==='Escape'){
-        e.preventDefault();e.stopPropagation();
-        close();
-      }
+      if(pop.hidden||e.ctrlKey||e.metaKey||e.altKey) return;
+      if(e.key!=='F3'&&e.key!=='Escape') return;
+      var c=lbHere();
+      if(!c) return;
+      e.preventDefault();e.stopPropagation();
+      if(e.key==='Escape'){close();return;}
+      fresh();
+      /* (past the match the caret is on, which is selected) */
+      fromHere({a:c.b,ao:c.bo});at=-1;step(e.shiftKey?-1:1);
     },true);
+    /* back in Find from the words, it goes on from the caret there */
+    qi.addEventListener('focus',function(e){
+      var t=e.relatedTarget;
+      if(!t||!t.classList||!t.classList.contains('lb-tx')) return;
+      var k=typeof lbCaretKept==='function'?lbCaretKept():null;
+      if(!k||!k.c||k.key!==t._lbKey) return;
+      fromHere(k.c);findLb=k.c;at=-1;
+      if(foundGen===deckGen&&foundIn===pres){paint();render();}
+      else freshSoon();
+    });
     qi.addEventListener('input',function(){at=-1;scan();});
     [ckCase,ckWord,ckRx,rgSel,rgFrom,rgTo].forEach(function(c){
       if(c) c.addEventListener('change',function(){
@@ -221999,23 +224084,27 @@
        which hands the keys to the control Find hangs from: the Search box
        at the top. Left there, the next words typed would go into Search
        and its list of recent commands would open, so Search is closed
-       again. In a logbook the caret then goes back where it was, unless a
-       match is highlighted in the text (the keys are there already) or the
-       user went elsewhere. Watched on the panel itself, because Escape
-       does not go through close(). */
+       again. In a logbook the match Find was at is then selected, as Word
+       leaves it, or with none shown the caret goes back where it was,
+       unless the keys had gone elsewhere (keysIn). Watched on the panel
+       itself, because Escape does not go through close(). */
+    var keysIn=false;
+    document.addEventListener('focusin',function(e){
+      if(!pop.hidden) keysIn=pop.contains(e.target);},true);
     if(window.MutationObserver) new MutationObserver(function(){
       if(!pop.hidden) return;
-      paintHit(null);
-      var back=findLb;findLb=null;
+      unlight();
+      pop.style.left=pop.style.right='';pop._under=false;
+      var back=findLb,h=hits[at],mine=keysIn;findLb=null;at=-1;keysIn=false;
       var sb=document.activeElement;
       if(sb&&sb.id==='rbn-search-in'&&typeof cmdClose==='function') cmdClose();
-      if(!back||!(typeof isLogbook==='function'&&isLogbook())) return;
+      if(!mine||!(typeof isLogbook==='function'&&isLogbook())) return;
+      if(!(h&&h.f.flow&&foundGen===deckGen&&foundIn===pres)) h=null;
+      if(!back&&!h) return;
       setTimeout(function(){
         if(!pop.hidden) return;
-        var ae=document.activeElement;
-        if(ae&&ae.classList&&ae.classList.contains('lb-tx')) return;
-        if(ae&&ae!==document.body&&ae.id!=='rbn-search-in') return;
-        if(typeof lbCaretPut==='function') lbCaretPut(back);
+        if(h) lbRevealText(h.start,h.len,h.f.key);
+        else if(typeof lbCaretPut==='function') lbCaretPut(back);
       },0);
     }).observe(pop,{attributes:true,attributeFilter:['hidden']});
     $('#find-next').addEventListener('click',function(){step(1);});
@@ -229709,6 +231798,11 @@
     var card=document.createElement('div');
     card.className='cmt-card'+(c.done?' done':'');
     card.dataset.cm=c.id;
+    /* a press on the card goes to what it is about: not one on its buttons,
+       nor the end of highlighting its words */
+    card.addEventListener('click',function(e){
+      if(!e.target.closest('button,a,input,select,textarea')
+         &&getSelection().isCollapsed) cmtReveal(r);});
     var head=document.createElement('div');head.className='cmt-head';
     var on=document.createElement('button');
     on.type='button';on.className='cmt-link';on.textContent=cmtWhere(s,c);
@@ -241548,8 +243642,8 @@
      (liveLeadSoon); a follower's never leaves their browser. It is an
      arrow where the mouse is, with no name. With the show's laser (P) or
      magnifier (M) in hand, the follower sees that same laser or
-     magnifier, drawn by the show's own code, and a black screen (B) is
-     black for them too. */
+     magnifier, drawn by the show's own code, and a black or white screen
+     (B, W) is theirs too. */
   var LIVE_ARROW='<svg viewBox="0 0 18 24" aria-hidden="true"><path '
     +'d="M1.5 1.5v18.2l4.6-4.4 3 6.9 3.1-1.3-3-6.8h6.3Z" fill="#fff" '
     +'stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>';
@@ -241571,7 +243665,7 @@
       liveToolOn=tool&&on?tool:'';
     }
     if(typeof talkBlack==='function')
-      talkBlack(!!(live&&st.black&&st.mode==='show'));
+      talkBlack(!!(live&&st.black&&st.mode==='show'),!!(st&&st.white));
     if(!on||tool){if(liveDotEl) liveDotEl.hidden=true;return;}
     if(!liveDotEl){
       liveDotEl=document.createElement('div');
@@ -241630,18 +243724,19 @@
       var L2=LIVE;
       if(!L2||!L2.canLead) return;
       var on=!!(pres&&pres.name===L2.name),s=on&&pres.slides[cur];
+      var scr=on&&mode==='view'&&typeof talkBlackEl!=='undefined'
+        ?talkBlackEl:null;
       var st={s:(s&&s.sid)||'',n:on?cur:0,step:on?revealCount:0,
         mode:mode==='view'?'show':'edit',
         x:on&&livePtr?livePtr[0]:null,y:on&&livePtr?livePtr[1]:null,
         away:!on,name:liveNick()||'The presenter',
-        /* the pointer in hand, and a black screen */
+        /* the pointer in hand, and a black screen or a white one */
         tool:on&&mode==='view'&&typeof talkTool==='string'?talkTool:'',
         /* the objects whose click has not come */
         hold:on?liveHeld():[],
         /* the sliders moved on the slide (48t) */
         kn:on&&mode==='view'?sldValues(s):{},
-        black:!!(on&&mode==='view'&&typeof talkBlackEl!=='undefined'
-          &&talkBlackEl)};
+        black:!!scr,white:!!scr&&scr.classList.contains('white')};
       var show=on&&st.mode==='show';
       var take=!!L2.takeNow||(show&&!liveLeadShow);
       liveLeadShow=show;L2.takeNow=false;
@@ -244261,7 +246356,8 @@
     wordStyleRowBoot();         /* Word style on the ribbon */
     ribbonHighlightBoot();      /* highlight beside text colour */
     holdRepeatBoot();           /* hold A+ or A- to keep sizing */
-    listStateBoot();            /* List / Numbered say the caret's paragraph */
+    caretSaysBoot();            /* the ribbon says what the caret is in */
+    keysBackBoot();             /* a pressed button gives the keys back */
     caseClearBoot();            /* Clear formatting and Change case */
     acBoot();                   /* AutoCorrect's switch */
     linkBoot();                 /* Link has a button, and Ctrl+K */
