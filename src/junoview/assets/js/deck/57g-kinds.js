@@ -239,7 +239,7 @@
     ['#tx-link',{tip:'Link to a web page, heading or bookmark (Ctrl+K)'}],
     ['#film-resize',{al:'Page column width'}],
     ['#deck-stage',{al:'Page'}],
-    ['#hm-lay-tidy',{al:'Arrange what is on this page'}],
+    ['#hm-lay-tidy',{al:'The gaps between the things on this page'}],
     ['#mi-pic',{tip:'Save pages as pictures'}]],
     /* a notes page has no slides for Search to read */
     notes:[['#rbn-search-in',{tip:'Search for a button (Alt+Q)'}]],

@@ -99,6 +99,12 @@ with equal spacing. **Tidy page** reports almost-aligned edges, almost-equal
 gaps and accidental duplicates; it never moves anything until you accept a
 specific fix.
 
+**Spacing** on the Design tab makes the gaps between things small (Tight), even
+(Normal) or wide (Airy). The layout is kept: the heading stays where it is,
+columns stay columns, captions stay with their figures and arrows with what
+they join. Pictures change size only when the slide is full. Things that lie
+on top of each other are put in rows first.
+
 Three matching tools handle repeated layouts:
 
 - **Match slide** makes the current slide follow another slide's geometry and

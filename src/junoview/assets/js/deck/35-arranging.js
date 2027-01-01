@@ -1335,22 +1335,24 @@
   }
   /* ---- Arrange this slide ----
      The twin of the arrangement library: it needs no saved layout, because
-     it reads the slide and works one out. Objects are treated in three
-     ways.
+     it reads the slide and works one out. A slide that stands in rows and
+     columns keeps them, and only its gaps change (35a-spacing.js). One with
+     things on top of each other is put in order here. Objects are treated
+     in three ways.
 
        Major   figures, images, tables, flip books, and any shape big
                enough to be scenery. These are placed.
-       TEXT    placed by the role inferRoles gives it: the biggest text is
-               the heading, the smallest under a figure is its caption.
+       TEXT    placed by what it is for (textRoles): its style says, and
+               with no style the biggest text is the heading and the
+               smallest under a figure its caption.
        Minor   a circle round part of a plot, a tick, a small label. These
                are not placed. Each is recorded as a fraction of whatever
                it sits on and put back on top of it afterwards, so it still
                marks the same point of the same plot.
 
-     Arrow endpoints are handled one end at a time, by fraction rather than
-     by the a.c1/a.c2 tie. The tie aims at an item's centre and lands on
-     its border, which is wrong for an arrow pointing at a feature inside a
-     figure. */
+     An arrow's ends are handled one at a time. One joined to an object
+     (a.c1, a.c2) follows it by itself. A loose one inside a figure is kept
+     as a fraction of it, so it points at the same feature. */
   var ARRANGE_PRESETS=[
     ['tight','Tight',{gap:1.6,big:7,textShare:0.30}],
     ['normal','Normal',{gap:3.0,big:9,textShare:0.34}],
@@ -1436,6 +1438,8 @@
   function arrangeSlide(sl,layer,opt){
     if(!sl) return 0;
     opt=opt||arrangeOpts('normal');
+    var spaced=spaceSlide(sl,layer,opt);
+    if(spaced!==-1) return spaced;
     var m=marginPct(),gap=opt.gap;
     var annots=sl.annots||[];
     /* Every rect is measured before anything moves. Text auto-heights and
@@ -1458,7 +1462,7 @@
       if(isMajorKind(a)||rectArea(r)>=opt.big*opt.big) majors.push(i);
       else minors.push(i);
     });
-    if(!majors.length&&!texts.length) return 0;
+    if(!majors.length&&!texts.length) return null;
     /* ---- record what rides on what, before anything moves ---- */
     function hostOf(r){
       var best=-1,bo=0;
@@ -1492,6 +1496,7 @@
     arrows.forEach(function(i){
       var a=annots[i];
       [['1',a.x1,a.y1],['2',a.x2,a.y2]].forEach(function(e){
+        if(endHeld(sl,a,+e[0])) return;
         var h=pointHost(e[1],e[2]);
         if(h<0) return;
         var r=rects[h];
@@ -1501,41 +1506,29 @@
       });
     });
     /* ---- who is a heading, who is a caption ---- */
-    var roles=inferRoles(sl);
-    var maxRank=0;
-    texts.forEach(function(i){
-      if(roles[i]!=null&&roles[i]>maxRank) maxRank=roles[i];});
-    var head=-1,caps={},bodies=[];
-    /* a caption tied to its figure says so itself */
-    texts=texts.filter(function(i){
-      var id=annots[i].capOf,j=id?majors.filter(function(m1){
-        return annots[m1].cap===id;})[0]:null;
-      if(j==null||caps[j]!=null) return true;
-      caps[j]=i;return false;});
-    texts.forEach(function(i){
-      var rk=roles[i];
-      if(rk===0&&head<0&&maxRank>0){head=i;return;}
-      /* a caption is the smallest text that sits under a figure and
-         overlaps it across — the same signal the standardise check uses */
-      if(rk===maxRank&&maxRank>0){
-        var r=rects[i],hit=-1;
-        majors.forEach(function(j){
-          var q=rects[j];
-          if(r.t>=q.b-2&&r.t<=q.b+14&&r.r>q.l&&r.l<q.r) hit=j;});
-        if(hit>=0&&caps[hit]==null){caps[hit]=i;return;}
-      }
-      bodies.push(i);
-    });
+    function place(i){return rects[i];}
+    /* in reading order: a 4% band is one row */
+    function reads(p,q){
+      var d=rects[p].t-rects[q].t;
+      return Math.abs(d)>4?d:rects[p].l-rects[q].l||p-q;}
+    var role=textRoles(sl,texts,place),head=role.top;
+    var caps=spcCaptions(annots,majors,texts,place,role.cap);
+    var capped=Object.keys(caps).map(function(j){return caps[j];});
+    var bodies=texts.filter(function(i){
+      return i!==head&&capped.indexOf(i)<0;}).sort(reads);
+    majors.sort(reads);
     /* ---- the regions ---- */
     var L=m.x,T=m.y,R=100-m.x,B=100-m.y;
     var put={};
     function setBox(i,x,y,w,h){put[i]={x:x,y:y,w:w,h:h};}
     if(head>=0){
-      var hh=Math.max(6,(rects[head].b-rects[head].t));
+      /* a heading at the top stays as far down as it is on every slide */
+      if(rects[head].t>0&&rects[head].t<20) T=rects[head].t;
       setBox(head,L,T,R-L,null);
-      T+=hh+gap;
+      T+=Math.max(6,spcTall(layer,head,rects[head],R-L))+gap;
     }
-    var capH=Math.max(4,(maxRank>0?5:0));
+    var capH=capped.reduce(function(n,i){
+      return Math.max(n,rects[i].b-rects[i].t);},4);
     var nb=bodies.length,nm=majors.length;
     /* Texts are stacked by their own height with the preset's gap between
        them. Sharing the page height among the boxes made all three presets
@@ -1544,11 +1537,10 @@
     function stackTexts(idxs,x,w,y0){
       var y=y0;
       idxs.forEach(function(i){
-        var r=rects[i]||{};
-        var h=Math.max(3,(r.b||0)-(r.t||0));
-        var bw=w!=null?w:Math.min(R-L,Math.max(10,(r.r||0)-(r.l||0)));
+        var r=rects[i];
+        var bw=w!=null?w:Math.min(R-L,Math.max(10,r.r-r.l));
         setBox(i,x,y,bw,null);
-        y+=h+gap;
+        y+=Math.max(3,spcTall(layer,i,r,bw))+gap;
       });
     }
     var pgA=pageOf(sl);
@@ -1557,13 +1549,7 @@
       var rest=majors.concat(bodies);
       function wide(i){return rects[i].r-rects[i].l>(R-L)*0.6;}
       function byTop(p,q){return rects[p].t-rects[q].t;}
-      /* a heading: by its style, or by being bigger than the smallest */
-      function heads(i){
-        var a=annots[i];
-        if(a.k!=='text') return false;
-        return roles[i]==null?/^(h\d|title|subtitle)$/.test(a.style||'')
-          :roles[i]<maxRank;
-      }
+      function heads(i){return annots[i].k==='text'&&role.head(i);}
       /* the lines across the top (authors, a summary) stay across it */
       rest.sort(byTop);
       var top=[];
@@ -1642,11 +1628,17 @@
         if(caps[i]!=null) setBox(caps[i],x,y+mh+gap*0.5,cw,null);
       });
     }
-    /* a picture keeps its own shape inside its place, and its caption
-       stands under the picture */
+    /* a picture keeps its own shape inside its place and a table its height,
+       and the caption stands under it */
     majors.forEach(function(i){
       var a=annots[i],b=put[i];
-      if(a.k!=='image'||!b||b.h==null) return;
+      if(!b||b.h==null) return;
+      if(a.k==='table'){
+        b.h=Math.min(b.h,rects[i].b-rects[i].t);
+        if(caps[i]!=null) put[caps[i]].y=b.y+b.h+gap*0.5;
+        return;
+      }
+      if(a.k!=='image') return;
       var f={k:'image',x:0,y:0,w:rects[i].r-rects[i].l,h:rects[i].b-rects[i].t};
       if(+a.w&&+a.h){f.w=a.w;f.h=a.h;}
       slotFit(f,{k:'cell',x:b.x,y:b.y,w:b.w,h:b.h},sl);
@@ -1666,7 +1658,7 @@
       a.w=Math.round(b.w*10)/10;
       /* a text box auto-heights: writing a height on one would fix it at
          a size its words do not need (the rule MATCH_PROPS keeps too) */
-      if(b.h!=null&&a.k!=='text') a.h=Math.round(b.h*10)/10;
+      if(b.h!=null&&!autoTall(a)) a.h=Math.round(b.h*10)/10;
       goes(i,b.x,b.y);
       moved++;
     });
@@ -1690,13 +1682,17 @@
       var x=Math.round((h.l+e.fx*(h.r-h.l))*10)/10;
       var y=Math.round((h.t+e.fy*(h.b-h.t))*10)/10;
       if(e.end==='1'){a.x1=x;a.y1=y;} else {a.x2=x;a.y2=y;}
-      /* a fractional tip is a point inside the figure, which is a
-         different promise from a.c1/a.c2's "aim at this item and stop at
-         its border" — so the tie is dropped for the end we just placed,
-         or the render would immediately overrule us */
-      if(e.end==='1') delete a.c1; else delete a.c2;
       moved++;
     });
+    /* In rows and columns now, its gaps are made exact, as those of any
+       other slide are: the same button again has nothing to do. */
+    spaceSlide(sl,layer,opt,annots.map(function(a,i){
+      var b=put[i];
+      if(!b) return a?annotRectPct(null,sl,i)||rects[i]:null;
+      var h=a.k==='text'?spcTall(layer,i,rects[i],a.w)
+        :b.h!=null?a.h:rects[i].b-rects[i].t;
+      return {l:b.x,t:b.y,r:b.x+a.w,b:b.y+h};
+    }));
     return moved;
   }
   /* ---- Arrangements ----
@@ -1784,9 +1780,18 @@
     });
     });
   }
+  /* what Spacing did, in words: `n` is arrangeSlide's answer */
+  function spacedSay(id,n){
+    if(n===null) return typeof isLogbook==='function'&&isLogbook()
+      ?'There are no gaps to change on this page'
+      :'There are no gaps to change on this slide';
+    if(!n) return 'Already spaced like that';
+    return 'Spaced '+({tight:'closely',airy:'widely'}[id]||'evenly')+'. '
+      +n+' object'+(n===1?'':'s')+' moved';
+  }
   /* ---- Layout ideas ----
      Computes several candidate layouts for this slide's objects and shows
-     them to pick from. The candidates are the three tidy presets run on a
+     them to pick from. The candidates are the three spacings run on a
      clone of the slide, plus the best-fitting saved arrangements
      simulated on a clone: previews of the actual content, not wireframes.
 
@@ -1795,16 +1800,17 @@
      code a click would run and the live deck cannot be touched. Built-in
      templates and the deck's own layouts are previewed by
      ideaPreviewLayout. */
+  /* (null where a click would change nothing) */
   function ideaPreviewTidy(id,sl){
-    var c=deep(sl);
+    var c=deep(sl),n=0;
     var scratch=Object.assign({},pres,{slides:[c]});
     /* measured on the slide as it is drawn, as a click measures it: words
        have no height of their own to go by */
     var live=sl===pres.slides[cur]&&stage
       ?stage.querySelector('.annot-layer'):null;
     withDeck(scratch,function(){
-      arrangeSlide(c,live,arrangeOpts(id));});
-    return c;
+      n=arrangeSlide(c,live,arrangeOpts(id));});
+    return n?c:null;
   }
   function ideaPreviewArr(arr,sl){
     var c=deep(sl);
@@ -1950,18 +1956,17 @@
         e.stopPropagation();closeLayoutIdeas();apply();});
       grid.appendChild(b);
     }
-    [['tight','Tight','tightly spaced'],['normal','Normal','normally spaced'],
-     ['airy','Airy','with wide gaps']]   /* a word, not "-ly" */
+    [['tight','Tight','small, even gaps'],['normal','Normal','even gaps'],
+     ['airy','Airy','wide, even gaps']]
       .forEach(function(t){
-        card(ideaPreviewTidy(t[0],sl),t[1],
-          'Arrange what is on the slide, '+t[2]+'. Ctrl+Z undoes it.',
+        var prev=ideaPreviewTidy(t[0],sl);
+        if(prev) card(prev,'Spacing: '+t[1],
+          'This slide with '+t[2]+'. Ctrl+Z undoes it.',
           function(){
             var n=arrangeSlide(pres.slides[cur],
               stage.querySelector('.annot-layer'),arrangeOpts(t[0]));
-            if(!n){toast('There is nothing on this slide to arrange');
-              return;}
-            markDirty();refresh();
-            toast(n+' object'+(n===1?'':'s')+' arranged');
+            if(n){markDirty();refresh();}
+            toast(spacedSay(t[0],n));
           });
       });
     /* the best of your own library, best fit first; a poor fit is an
@@ -1997,6 +2002,12 @@
           toast('Laid out as “'+(o.l.label||o.l.id)+'”');
         });
     });
+    if(!grid.firstChild){
+      var none=document.createElement('p');none.className='li-none';
+      none.textContent='No other layout has a place for everything on this '
+        +'slide.';
+      grid.appendChild(none);
+    }
     ((typeof deckEl!=='undefined'&&deckEl)||document.body).appendChild(p);
     p.hidden=true;
     overlayShow($('#hm-lay-ideas'),p);
@@ -2912,18 +2923,13 @@
         e.stopPropagation();
         var s=pres.slides[cur]; if(!s) return;
         var lm=$('#lay-menu'); if(lm) overlayHide(lm);
-        var was=JSON.stringify(s.annots||[]);
-          var n=arrangeSlide(s,stage.querySelector('.annot-layer'),
-          arrangeOpts(b.getAttribute('data-tidy')));
-        var lbk=typeof isLogbook==='function'&&isLogbook();
-        if(!n){toast(lbk?'There are no pictures or boxes on this page to arrange'
-          :'There is nothing on this slide to arrange');
-          return;}
-        /* nothing moved: no step, and no "arranged" */
-        if(JSON.stringify(s.annots||[])===was){
-          toast('Already spaced like that');return;}
-        markDirty();refresh();
-        toast(n+' object'+(n===1?'':'s')+' arranged');
+        var id=b.getAttribute('data-tidy'),was=JSON.stringify(s.annots||[]);
+        var n=arrangeSlide(s,stage.querySelector('.annot-layer'),
+          arrangeOpts(id));
+        /* nothing moved: no step of undo */
+        if(n&&JSON.stringify(s.annots||[])===was) n=0;
+        if(n){markDirty();refresh();}
+        toast(spacedSay(id,n));
       });
     });
   })();

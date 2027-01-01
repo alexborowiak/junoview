@@ -109,6 +109,7 @@ DECK_PARTS = (
     "30-format-bar",
     "32-mini-toolbar",
     "35-arranging",
+    "35a-spacing",
     "35b-merge-shapes",
     "36-diagrams", "36b-mermaid",
     "40-captions-and-components",

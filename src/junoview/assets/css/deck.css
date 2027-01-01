@@ -11469,6 +11469,7 @@ body.light .img-ov .std-find{background:var(--surface-hover);
 .lay-ideas .img-ov-t{margin-right:auto;}
 .lay-ideas .li-card{padding:10px;}
 .lay-ideas .li-lab{font-size:13px;}
+.li-none{margin:6px 2px;color:var(--chrome-ink);font-size:14px;}
 
 /* ---- A run says what it is ----
    The spacing trio wears a small caption inside its cell. */

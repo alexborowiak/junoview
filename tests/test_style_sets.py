@@ -213,15 +213,14 @@ def test_an_arrow_tip_keeps_pointing_at_the_same_spot(out):
     """"arrows point to the same xy in one image to the same xy in another
     image" -- by fraction, one end at a time.
 
-    Not via the a.c1/a.c2 tie: that aims at an item's centre and lands on
-    its border, which is right for "points at that figure" and wrong for
-    "points at the peak in its top-left". So the tie is dropped for the
-    end just placed, or the render would immediately overrule it.
+    An end joined to an object (a.c1, a.c2) is left alone: it follows that
+    object by itself, and stays joined to it.
     """
     body = out.split("function arrangeSlide(sl,layer,opt){")[1]
     body = body.split("\n  }")[0]
     assert "fx:(e[1]-r.l)/((r.r-r.l)||1)," in body
-    assert "if(e.end==='1') delete a.c1; else delete a.c2;" in body
+    assert "if(endHeld(sl,a,+e[0])) return;" in body
+    assert "delete a.c1" not in body
 
 
 def test_every_rect_is_measured_before_anything_moves(out):
@@ -236,7 +235,7 @@ def test_every_rect_is_measured_before_anything_moves(out):
 def test_a_text_box_is_never_given_a_height(out):
     """It auto-heights: writing one would fix it at a size its words do
     not need. The same rule MATCH_PROPS keeps."""
-    assert "if(b.h!=null&&a.k!=='text') a.h=Math.round(b.h*10)/10;" in out
+    assert "if(b.h!=null&&!autoTall(a)) a.h=Math.round(b.h*10)/10;" in out
 
 
 def test_the_caption_strip_is_charged_to_the_whole_row(out):
