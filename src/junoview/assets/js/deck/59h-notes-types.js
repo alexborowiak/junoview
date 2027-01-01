@@ -284,7 +284,7 @@
       if(ae!==be) return ae?1:-1;
       if(ae) return 0;
       var c=typeof av==='number'&&typeof bv==='number'?av-bv
-        :String(av).toLowerCase().localeCompare(String(bv).toLowerCase());
+        :nameCmp(av,bv);
       return c*dir;
     }
     if(st.by){

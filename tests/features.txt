@@ -2786,3 +2786,9 @@ id pr-share
 id pr-weblink
 id psb-copy
 id psb-home
+id figmax-n
+id figmax-next
+id figmax-prev
+id mi-dup
+id sb-lost
+id sht-film

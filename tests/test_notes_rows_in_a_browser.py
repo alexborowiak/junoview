@@ -338,6 +338,9 @@ def test_search_view_and_order_on_the_ribbon(browser, site, tmp_path):
     assert not pg.evaluate("document.getElementById('jn-vw-table').hidden")
     # Order ▾, on View: the orders, the one on now ticked; another chosen is
     # the notes' order, and the tile wears it
+    pg.evaluate("p=>SemApp.notesDo(p,[{k:'set',ids:['k5'],"
+                "f:{title:'A first one'}}])", PAGE)
+    time.sleep(.5)
     ribbon_click(pg, "#jn-sort")
     time.sleep(.5)
     rows = pg.evaluate("[...document.querySelectorAll('.jn-sortmenu .vw-opt')]"
@@ -352,7 +355,10 @@ def test_search_view_and_order_on_the_ribbon(browser, site, tmp_path):
     assert pg.evaluate("localStorage.getItem('junoview:notes-sort')") == "title"
     assert pg.evaluate("document.getElementById('jn-sort-say').textContent"
                        ) == "Title, A to Z"
-    assert _shown(pg)[:3] == ["k0", "k1", "k10"]
+    # by title, and a number in one by its size: Note 2 before Note 10
+    titled = _shown(pg)
+    assert titled[0] == "k5" and titled[1:4] == ["k0", "k1", "k2"], titled
+    assert titled.index("k2") < titled.index("k10"), titled
     _ribbon(pg)
     ribbon_click(pg, "#jn-sort")
     time.sleep(.5)

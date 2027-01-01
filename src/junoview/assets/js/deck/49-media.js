@@ -278,10 +278,10 @@
   function placeMedia(key,info,kind,name,ask){
     var s=placeSlide(ask); if(!s) return null;
     var here=s===pres.slides[cur],pg=pageOf(s).mm;
-    var l=here?stage.querySelector('.annot-layer'):null;
     var w=40,h=(kind==='audio')?10:22.5;
     if(kind!=='audio'&&info.w&&info.h) h=w*(pg[0]/pg[1])*(info.h/info.w);
     h=Math.max(6,Math.min(86,h));
+    var spot=here?dropTake(w,h):null;    /* where it was dropped (30) */
     var a={k:'video',x:Math.max(2,50-w/2),y:Math.max(2,50-h/2),w:w,h:h,
       vkey:key};
     if(kind==='audio') a.audio=1;
@@ -300,23 +300,27 @@
       panelInto(a,p);
       s.annots[i]=a;
     } else {
-      var at=here?freeSpot(a.x,a.y,w,h):a;a.x=at.x;a.y=at.y;
-      s.annots.push(a);i=s.annots.length-1;
+      var at=spot||(here?freeSpot(a.x,a.y,w,h):a);a.x=at.x;a.y=at.y;
+      s.annots.push(a);
     }
-    markDirty();
-    if(!here){renderFilm();return a;}
+    if(!here){markDirty();renderFilm();return a;}
     setTool('select');
-    if(l){renderAnnots(l,s);selectAnnot(l,i);}
+    dropIn(spot,s,a);
     return a;
   }
-  /* a file from the Insert button, a drop, or the pptx importer */
-  function placeMediaFile(file){
+  /* a file from the Insert button, a drop (`e`), or the pptx importer */
+  function placeMediaFile(file,e){
     var kind=mediaKind(file);
     if(!kind) return false;
     if(file.size>MEDIA_CAP){
       toast('That clip is '+Math.round(file.size/1048576)+' MB. A clip can be '
         +'up to '+(MEDIA_CAP/1048576)+' MB',6000);
       return true;
+    }
+    if(e){
+      e=dropOnPage(e);
+      if(typeof lbObjDropNote==='function') lbObjDropNote(e);
+      dropNote(e);
     }
     var ask=placeAsk();
     toast('Reading '+(file.name||'the clip')+'…');
@@ -332,9 +336,11 @@
               +'make the saved file large':''),
           file.size>MEDIA_WARN?6000:2500);
       });
-    }).catch(function(e){
+    }).catch(function(err){
+      /* the others of its drop are still one step */
+      if(e&&dropSpot&&!dropLess()) markDirty();
       toast('Could not read '+(file.name||'that file')+': '
-        +((e&&e.message)||e),6000);
+        +((err&&err.message)||err),6000);
     });
     return true;
   }
@@ -784,12 +790,12 @@
     });
     /* app.js's window drop reaches this; the tests and a browser
        check reach the same seam */
-    window.SemApp.deckDropMedia=function(file){
+    window.SemApp.deckDropMedia=function(file,e){
       if(deckEl.hidden||mode!=='edit') return false;
       /* nor a clip, under File control or a project's page */
       if($('#deck-folder')||(typeof projPageKey!=='undefined'&&projPageKey))
         return false;
-      return placeMediaFile(file);
+      return placeMediaFile(file,e);
     };
     window.SemDeckMedia={place:placeMediaFile,store:mediaStore(),
       trimOf:mediaTrimOf,warm:function(){mediaWarm(pres);}};

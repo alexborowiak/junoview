@@ -379,6 +379,7 @@ function $$(s,r){var m=/data-idx="(\\d+)"/.exec(s);
   return m&&items[m[1]]?[items[m[1]]]:[];}
 function redrawArrows(){redrawn++;}
 var painted=0;function paintSel(){painted++;}
+var mini=0;function miniSoon(){mini++;}
 var stage={classList:new Cls()};
 function annotRectPct(layer,s,i){var a=s.annots[i];
   return {l:a.x,t:a.y,r:a.x+(a.w||0),b:a.y+(a.h||0)};}
@@ -397,7 +398,8 @@ var before=s.annots.map(nudgeSpot);
    box at the edge */
 s.annots[0].x+=0.4;s.annots[1].x+=0.4;s.annots[4].x+=2.5;
 var ok=nudgeLight(s,l,before,0.4,0);
-var out={ok:ok,left:[items[0].style.left,items[1].style.left,items[2].style.left],
+var out={ok:ok,mini:mini,
+  left:[items[0].style.left,items[1].style.left,items[2].style.left],
   frame:frame.style.left,redrawn:redrawn,off:Object.keys(items[4].classList.s),
   spill:Object.keys(stage.classList.s)};
 /* an item with nothing drawn for it takes the full render */
@@ -416,6 +418,7 @@ console.log(JSON.stringify(out));
              _NUDGE_SETUP, body)
     assert r["ok"] is True
     assert r["left"] == ["10.4%", "10.4%", "50%"]
+    assert r["mini"] == 1, "the Format button was left behind"
     # the frame is redrawn, not translated: by redrawArrows' live path
     # when the slide has arrows, by paintSel when it has none
     assert r["frame"] == "9%"
@@ -507,12 +510,11 @@ console.log(JSON.stringify(out));
 
 
 def test_apply_zoom_renders_only_when_the_stamp_moved():
+    from helpers_js import lift_fn
     src = _deck()
-    i = src.index("function applyZoom(")
-    seg = src[i:i + 4000]
+    seg = lift_fn(src, "applyZoom")
     assert "l0._zoomStamp!==zoomStamp(slideEl,s0)" in seg
-    j = src.index("function renderAnnots(")
-    seg2 = src[j:j + 400]
+    seg2 = lift_fn(src, "renderAnnots")
     assert "layer._zoomStamp=null;" in seg2
     assert "zoomStampMark(layer,s);" in seg2  # (guarded for lifted harnesses)
 

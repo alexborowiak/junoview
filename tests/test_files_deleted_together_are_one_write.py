@@ -25,7 +25,7 @@ import pytest
 import junoview.assets as assets
 from helpers_js import js_engine, lift_fn
 
-FNS = ("saveProject", "projectWrite", "projectApply", "projBare",
+FNS = ("saveProject", "projectWrite", "projWriting", "projectApply", "projBare",
        "projCopyOf", "projAdds", "savedDeck", "textSum", "shallowDeck")
 STUBS = """
 var APP={mode:'app'},projectRev=1,projSaving=null,projAsks=null,deckGen=1,

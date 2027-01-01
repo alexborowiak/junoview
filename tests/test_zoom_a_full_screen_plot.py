@@ -122,7 +122,8 @@ def test_each_figure_opens_at_100_percent():
     """A zoom carried over from the last figure is a plot that opens
     already scrolled off its own edge."""
     app = assets.app_js()
-    open_fn = app.split("  function openFigMax(fig){")[1].split("\n  function ")[0]
+    # (openFigMax draws it, and so do Previous and Next)
+    open_fn = app.split("  function fmDraw(fig,pg){")[1].split("\n  function ")[0]
     assert "fmZoom=1;fmBase=1;fmApply();" in open_fn
     assert "box.scrollLeft=0;box.scrollTop=0;" in open_fn
     close_fn = app.split("  function closeFigMax(){")[1].split("\n  function ")[0]

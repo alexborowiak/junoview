@@ -473,7 +473,7 @@
           }
         });
       });
-      labs.sort(function(a,b){return a.toLowerCase().localeCompare(b.toLowerCase());});
+      labs.sort(nameCmp);
       if(G.label&&labs.indexOf(G.label)<0) G.label='';
       if(labs.length&&B.o.kind!=='page') sel('Label',[['','Every label']].concat(labs.map(function(l){
         var d=l.split('/').length-1;

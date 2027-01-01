@@ -37,11 +37,7 @@
   function pjModel(rows,folders,open,cur,q,shut){
     var out=[],byName={},fs=[],seen={},ownSet={};
     shut=shut||{};
-    function cmp(a,b){
-      a=String(a).toLowerCase();b=String(b).toLowerCase();
-      return a<b?-1:a>b?1:0;
-    }
-    function byNm(a,b){return cmp(a.name,b.name);}
+    function byNm(a,b){return nameCmp(a.name,b.name);}
     rows.forEach(function(r){
       byName[r.name]=r;
       /* a binder's own copies are listed under it, not loose */
@@ -84,7 +80,7 @@
     rows=rows.filter(function(r){return !ownSet[r.name];});
     (folders||[]).concat(rows.map(function(r){return r.folder||'';}))
       .forEach(function(f){if(f&&!seen[f]){seen[f]=1;fs.push(f);}});
-    fs.sort(cmp).forEach(function(f){
+    fs.sort(nameCmp).forEach(function(f){
       var mine=rows.filter(function(r){return (r.folder||'')===f;})
         .sort(byNm);
       var sh=!!shut['f:'+f];
@@ -462,8 +458,7 @@
       explicitFolders().concat(libraryRows().map(function(x){
         return x.folder||'';})).forEach(function(x){
         if(x&&!seen[x]){seen[x]=1;fs.push(x);}});
-      fs.sort(function(a,c){a=a.toLowerCase();c=c.toLowerCase();
-        return a<c?-1:a>c?1:0;}).forEach(function(x){
+      fs.sort(nameCmp).forEach(function(x){
         var o=row(x,function(){setPresFolder(nm,x);});
         if(r&&(r.folder||'')===x) o.classList.add('on');
       });

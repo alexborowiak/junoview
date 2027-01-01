@@ -248,8 +248,8 @@ def test_the_tabs_row_is_the_tabs_and_info_holds_reload():
     assert ".rf-panel .rf-k{font:500 11.5px var(--sans);" in core
     assert ".rf-panel .rf-v{font:12.5px/1.45 var(--sans);" in core
     # Find on a repository's tab is the tab's own Find a file
-    assert "if(repoFind()) return;" in js and "if(!repoFind()) findOpen(true);" \
-        in js
+    # (from its button and from its keys)
+    assert js.count("if(repoFind()) return;") == 2
 
 
 def test_the_tour_points_at_file():

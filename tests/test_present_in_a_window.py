@@ -97,6 +97,26 @@ def test_the_keys_name_it_and_the_next_show_fills_the_screen():
     assert "if(mode!=='view'||deckEl.hidden||showWin) return;" in js
 
 
+def test_the_presenters_window_is_not_the_end_of_the_show():
+    """The browser leaves full screen for the window it opens: that once,
+    just after, is told from the reader leaving it."""
+    got = run_json(lift_var(DECK, "presOpenT")
+                   + lift_fn(DECK, "presenterTookFull") + """
+      var clock=0,r={};Date.now=function(){return clock;};
+      var presWin=null;
+      clock=90000;r.never=presenterTookFull();
+      presWin={closed:false};presOpenT=90000;
+      clock=90300;r.just=presenterTookFull();r.once=presenterTookFull();
+      presOpenT=95000;clock=99000;r.late=presenterTookFull();
+      presOpenT=99000;presWin.closed=true;r.shut=presenterTookFull();
+      console.log(JSON.stringify(r));""")
+    assert got == {"never": False, "just": True, "once": False,
+                   "late": False, "shut": False}
+    # opened without the screen full there is nothing to tell apart
+    assert "if(document.fullscreenElement) presOpenT=Date.now();" in lift_fn(
+        DECK, "openPresenter")
+
+
 FREE = """
   var freed=0,on=false,proj=false,up=[],timers=[];
   var navigator={keyboard:{unlock:function(){freed++;}}};
@@ -167,6 +187,14 @@ def _at(pg):
         "d.classList.contains('editfull')])(document.querySelector('.deck'))")
 
 
+def _open(w):
+    """whether a second window is still there to ask"""
+    try:
+        return w.evaluate("1") == 1
+    except Exception:           # noqa: BLE001 -- any refusal says it is not
+        return False
+
+
 @in_a_browser
 def test_a_show_in_a_window_goes_full_screen_and_back(page):
     pg = page
@@ -198,6 +226,43 @@ def test_a_show_in_a_window_goes_full_screen_and_back(page):
     pg.click("#dc-play")
     pg.wait_for_timeout(700)
     assert _at(pg) == [True, True, False]
+
+
+@in_a_browser
+def test_the_presenter_view_opened_during_a_show(page):
+    """N, or Presenter on the Talk panel, in the middle of a show: the show
+    goes on, and F fills the screen again beside the presenter's window"""
+    pg = page
+    pg.click("#dc-play")
+    pg.wait_for_timeout(700)
+    assert _at(pg) == [True, True, False]
+    with pg.context.expect_page() as pi:
+        pg.keyboard.press("n")
+    w = pi.value
+    # a browser leaves full screen for a window over it. One with no screen
+    # to put it on may not, so it is made to here
+    pg.evaluate("document.fullscreenElement&&document.exitFullscreen()")
+    pg.wait_for_timeout(900)
+    assert _open(w)
+    assert _at(pg) == [False, True, False]
+    assert "Press F here to fill the screen" in pg.inner_text("#deck-toast")
+    # the window drives the show, and says what is on the screen
+    w.keyboard.press("Enter")
+    pg.wait_for_timeout(500)
+    assert pg.evaluate("SemApp.deckWhere().slide") == 1
+    for key, says in (("w", "Screen is white"), ("w", "Black screen"),
+                      ("b", "Screen is black"), ("b", "Black screen")):
+        w.keyboard.press(key)
+        w.wait_for_timeout(250)
+        assert w.inner_text("#jvp-black") == says, key
+    pg.bring_to_front()
+    pg.keyboard.press("f")
+    pg.wait_for_timeout(700)
+    assert _at(pg) == [True, True, False] and _open(w)
+    # the show's own end is still its end
+    pg.keyboard.press("Escape")
+    pg.wait_for_timeout(700)
+    assert _at(pg) == [False, False, False] and not _open(w)
 
 
 @in_a_browser

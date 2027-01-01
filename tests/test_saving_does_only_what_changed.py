@@ -266,8 +266,8 @@ def test_the_consolidation_sends_owed_decks_whole_and_the_rest_lean():
     assert ("if(silent&&embed&&!sliced&&projAsked===projAnswered)"
             in save)
     assert "if(!whole.length&&asked===projAnswered) return true;" in save
-    # one autosave at a time: a second in flight would 409 against the first
-    assert "if(silent&&projSaving){" in save
+    # one write at a time: a second in flight would 409 against the first
+    assert "if(projSaving){" in save
 
 
 # ------------------------------------------------- the copies arrive late

@@ -27,7 +27,7 @@ needs_js = pytest.mark.skipif(js_engine() is None, reason="no JS engine")
 
 PURE = ("jnIdOk", "jnLabelOf", "jnNqParse", "jnNqStr", "jnNqStrRaw", "jnNqDay",
         "jnNqProp", "jnNqPick", "jnLive", "jnMatch", "jnWords", "jnName",
-        "jnPad", "jnDueStr", "jnNqRewrite")
+        "jnPad", "jnDueStr", "jnNqRewrite", "nameCmp")
 
 
 def _run(body: str):

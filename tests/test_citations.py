@@ -343,6 +343,85 @@ def test_python_keeps_the_library():
     assert "| `bib` | dict |" in doc and "| `cite` | dict |" in doc
 
 
+_FURNITURE = """
+var pres={name:'Talk',slides:[{},{}]},refs='',pz='',names='Part one';
+function pzMark(){return {at:pz};}
+function pzLabelOf(){return pz?names:'';}
+function citeFootFor(){return refs;}
+function pageOf(){return {aw:16,ah:9};}
+function furnText(t){return String(t);}
+function tokVal(c){return c;}
+"""
+
+
+def _furniture(script: str):
+    from test_gestures_do_only_what_shows import _run as run
+    return run(assets.deck_js(), ["citeFootAt", "pptxFurniture"],
+               _FURNITURE, script)
+
+
+def test_the_references_along_a_slides_foot_are_sized_by_the_page():
+    """In percent of the page's height, as the footer is, so they are the
+    same size beside the slide's words in the editor, zoomed, in a show and
+    on paper; and over the footer, not across it."""
+    got = _furniture("""
+var out={};
+out.bare=citeFootAt(0);
+pres.foot={text:'A footer'};out.foot=citeFootAt(0);
+pres.foot={text:'A footer',size:4};out.big=citeFootAt(0);
+pres.foot={text:'A footer',skipFirst:1};
+out.first=citeFootAt(0);out.second=citeFootAt(1);
+pres.foot={text:'  '};out.empty=citeFootAt(0);
+pres.foot=null;pz='bl';out.name=citeFootAt(0);
+pz='tr';out.nameTop=citeFootAt(0);
+console.log(JSON.stringify(out));
+""")
+    low = {"size": 1.8, "bottom": 1.2}
+    assert got["bare"] == got["first"] == got["empty"] == low
+    assert got["nameTop"] == low
+    # a footer stands 2.4% up and is its own size and a little high
+    for k in ("foot", "second", "name"):
+        assert got[k]["bottom"] == pytest.approx(5.4), k
+    assert got["big"]["bottom"] == pytest.approx(7.8)
+    from helpers_js import lift_fn
+    paint = lift_fn(assets.deck_js(), "paintFurniture")
+    assert "cf.style.fontSize=px(cfAt.size);" in paint
+    assert "cf.style.bottom=cfAt.bottom+'%';" in paint
+    # the size is the page's alone: the sheet gives it none
+    css = assets.deck_css()
+    i = css.index(".slide-citefoot{")
+    assert "font-size" not in css[i:css.index("}", i)]
+
+
+def test_powerpoint_is_given_the_references_and_the_name():
+    got = _furniture("""
+function names_(f){return f.front.map(function(b){return b.name;});}
+var out={none:names_(pptxFurniture(0,null,1))};
+refs='[1] Smith (2020). Title.';pres.foot={text:'A footer'};pz='br';
+pres.showNums=1;
+var f=pptxFurniture(0,null,1);out.names=names_(f);
+function of(f,n){return f.front.filter(function(b){return b.name===n;})[0];}
+out.refs=of(f,'References');out.foot=of(f,'Footer');
+out.mark=of(f,'Presentation name');
+refs=new Array(40).join('[1] Smith (2020). ');
+out.long=of(pptxFurniture(0,null,1),'References');
+console.log(JSON.stringify(out));
+""")
+    assert got["none"] == []
+    assert got["names"] == ["Footer", "References", "Presentation name",
+                            "Slide number"]
+    r, foot = got["refs"], got["foot"]
+    assert r["text"] == "[1] Smith (2020). Title." and r["sizePct"] == 1.8
+    # the strip ends where the slide's does, over the footer
+    assert r["y"] + r["h"] == pytest.approx(100 - 5.4)
+    assert r["y"] + r["h"] < foot["y"] + foot["h"]
+    assert got["mark"]["text"] == "Part one"
+    assert got["mark"]["align"] == "right"
+    # more references take more lines, upwards
+    assert got["long"]["h"] > 3 * r["h"]
+    assert got["long"]["y"] + got["long"]["h"] == pytest.approx(100 - 5.4)
+
+
 # ------------------------------------------- reference styles
 
 _STYLE_FNS = _FNS + ("bibListParts", "citeStyleOf", "citeStyleHouse",

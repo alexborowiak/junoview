@@ -319,7 +319,7 @@
       return {id:id,name:(st[id]&&st[id].name)||'Component',
         n:((st[id]&&st[id].items)||[]).length};
     }).sort(function(a,b){
-      return a.name.localeCompare(b.name);});
+      return nameCmp(a.name,b.name);});
   }
   function nextCmpId(){
     var st=cmpStore(),n=1;

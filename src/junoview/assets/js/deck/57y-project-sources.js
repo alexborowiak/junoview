@@ -397,7 +397,7 @@
     var top=document.createElement('option');
     top.value='';top.textContent='the top of the project';
     sel.appendChild(top);
-    Object.keys(all).sort().forEach(function(d){
+    Object.keys(all).sort(nameCmp).forEach(function(d){
       var op=document.createElement('option');
       op.value=d;op.textContent=d;
       sel.appendChild(op);

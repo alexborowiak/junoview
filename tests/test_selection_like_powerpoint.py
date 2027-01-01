@@ -4,6 +4,7 @@ Shift- and Ctrl-click, Tab, Ctrl+A and the drag box select as expected. A
 separate click on what is already selected reaches the object underneath.
 Layers groups are organizational only.
 """
+from helpers_js import lift_fn
 from junoview import assets
 
 
@@ -23,8 +24,9 @@ def test_a_click_on_the_selection_is_armed_to_reach_underneath():
     # it waits out the double-click, and any press cancels it
     assert "},300);" in arm
     assert "if(ctTimer){clearTimeout(ctTimer);ctTimer=0;}" in js
-    # not while typing in the box
-    assert "&&!item.classList.contains('an-editing'))" in js
+    # not while typing in the box, nor from its edge, which drags it
+    assert ("&&!item.classList.contains('an-editing')\n"
+            "             &&!boxEdgeAt(item,ev))") in js
 
 
 def test_it_walks_down_the_stack_and_round_again():
@@ -46,8 +48,10 @@ def test_the_drag_box_encloses_and_scrolls():
     js = _js()
     assert "if(q.l<l||q.r>r||q.t<t||q.b>b) return;" in js
     assert "stage._marqueeOutside=1;" in js
-    assert "scrollFrame=requestAnimationFrame(scrollTick);" in js
-    assert "stage.scrollBy(scrollX,scrollY);" in js
+    # held at the window's edge (edgeHold, as every drag is there)
+    assert "var off=dragHold(mm,mu,back,1);" in js
+    assert "edge=far?stageEdge(mm):null" in lift_fn(js, "dragHold")
+    assert "return edgeHold(stage,then);" in lift_fn(js, "stageEdge")
 
 
 def test_the_eye_dropper_can_scroll_the_canvas():

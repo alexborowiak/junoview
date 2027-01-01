@@ -168,6 +168,9 @@ def render_item(item: Item, sec_id: str = "", sec_title: str = "") -> str:
             f'<span class="chev">\u203a</span>'
             f'<span class="ct-show">Show code</span>'
             f'<span class="ct-hide">Hide code</span>{steps_count}</button>'
+            f'<button class="codecopy" type="button" '
+            f'title="Copy this cell&#x27;s code">{_ic("copy")} '
+            f'<span>Copy</span></button>'
             f'<div class="codebody"><div class="codeinner">'
             f'{"".join(chunks)}</div></div></div>')
 

@@ -28,8 +28,10 @@ import pytest
 import junoview.assets as assets
 from helpers_js import js_engine, lift_fn, lift_var
 
-FNS = ("allSaved", "savedByName", "deckFresh", "mergedPresentations",
-       "deckGenSig", "stillSaved", "projectSaved", "saveToProject",
+FNS = ("allSaved", "savedByName", "savedRawByName", "savedNameList",
+       "deckFresh", "mergedPresentations",
+       "deckGenSig", "stillSaved", "projectSaved", "projWriting",
+       "saveToProject",
        "markDirty", "deckChanged", "deckMadeNew", "openDeck", "histCapture",
        "histText", "ensureSids", "deckLeaving", "newBlankPresentation",
        "newPoster", "newCustomView", "cpsLeaving",
@@ -357,6 +359,8 @@ def test_an_edit_while_the_write_was_out_is_its_own_to_save(got):
 def test_the_page_drawn_on_the_stand_in_is_no_edit():
     """With no file left (the last one deleted, an address naming one that
     is gone) a stand-in is shown. Drawing its blank page must not be an
-    edit, or Home would list a file nobody made."""
+    edit, or Home would list a file nobody made. Nor is it one in a file
+    that came with no slide, where nothing has been done yet."""
     draw = lift_fn(assets.deck_js(), "renderSlide")
-    assert "if(deckFresh()) histReset(); else markDirty();" in draw
+    assert "if(deckFresh()||!(undoStack.length||redoStack.length)){" in draw
+    assert "histReset();\n      } else markDirty();" in draw

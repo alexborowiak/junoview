@@ -143,7 +143,7 @@ def test_what_carries_a_figure_away_takes_the_original():
     assert "APP.jvqOriginals=jvqOriginals;" in src
     # full screen
     assert "var cl=jvqOriginals(src.cloneNode(true));" in lift_fn(
-        src, "openFigMax")
+        src, "fmDraw")
     # the clipboard
     assert "img.getAttribute('data-jvsrc')\n        ||img.getAttribute('src')" \
         in lift_fn(src, "cellCopyPayload")

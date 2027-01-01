@@ -448,6 +448,8 @@
         lbArrive();lbNavSync();}
       /* back on the same logbook (from Home, another tab): its caret too */
       else if(k==='logbook'&&typeof lbCaretArrive==='function') lbCaretArrive();
+      /* one board after another: each at its own place */
+      else if(k==='starboard'&&typeof sbKindIn==='function') sbKindIn(true);
       return;
     }
     /* a logbook opens at its paper's width (57h lbOpenZoom); whatever

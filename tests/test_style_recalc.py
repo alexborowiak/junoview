@@ -125,9 +125,9 @@ ANCHORS = re.compile(
 def _top_level_parts(arg: str) -> list[str]:
     parts, depth, cur = [], 0, ""
     for c in arg:
-        if c == "(":
+        if c in "([":
             depth += 1
-        elif c == ")":
+        elif c in ")]":
             depth -= 1
         if c == "," and depth == 0:
             parts.append(cur)
@@ -194,6 +194,110 @@ def test_every_has_looks_one_step_away():
         for anchor, arg in _has_sites(css):
             for part in _top_level_parts(arg):
                 assert part.lstrip()[:1] in (">", "+", "~"), (name, anchor, arg)
+
+
+def _steps(selector: str) -> list[tuple[str, str]]:
+    """A complex selector as (compound, the combinator after it)."""
+    out, cur, depth = [], "", 0
+    for c in selector.strip() + " ":
+        depth += (c in "([") - (c in ")]")
+        if depth or c not in " \n\t>+~":
+            cur += c
+            continue
+        if cur:
+            out.append([cur, " "])
+            cur = ""
+        if c in ">+~":
+            out[-1][1] = c
+    out[-1][1] = ""
+    return [(a, b) for a, b in out]
+
+
+def _names(compound: str) -> bool:
+    """Whether a compound names something the browser can look up: a class,
+    an id or an attribute (an :is() does when every one of its branches
+    does; what a :not() leaves out names nothing)."""
+    bare, at = "", 0
+    for m in re.finditer(r":(is|where|not|has)\(", compound):
+        if m.start() < at:
+            continue
+        depth, k = 1, m.end()
+        while depth:
+            depth += (compound[k] == "(") - (compound[k] == ")")
+            k += 1
+        bare += compound[at:m.start()]
+        if m.group(1) in ("is", "where") and all(
+                _names(_steps(part)[-1][0])
+                for part in _top_level_parts(compound[m.end():k - 1])):
+            return True
+        at = k
+    return bool(re.search(r"[.#\[]", bare + compound[at:]))
+
+
+def _selectors():
+    """(stylesheet, complex selector) for every rule the package ships."""
+    for name, css in _all_css().items():
+        for m in re.finditer(r"([^{};]+)\{", css):
+            if not m.group(1).strip().startswith(("@", "from", "to")):
+                for one in _top_level_parts(m.group(1)):
+                    if one.strip() and not re.match(r"\s*[\d.]+%", one):
+                        yield name, " ".join(one.split())
+
+
+def test_the_selector_reader():
+    assert _steps(".a>b.c + :is(.d,.e f)~i") == [
+        (".a", ">"), ("b.c", "+"), (":is(.d,.e f)", "~"), ("i", "")]
+    named = (".a", "b#c", "[data-x]", ":is(.a,#b)", "span:where(.a,b .c)")
+    bare = ("span", "*", ":not(.a)", "b:hover", ":is(.a,span)",
+            ":first-child", "td:not(:has(>.x))")
+    assert [_names(c) for c in named] == [True] * len(named)
+    assert [_names(c) for c in bare] == [False] * len(bare)
+    found = list(_selectors())
+    assert len(found) > 9000
+    assert ("css/deck.css", ".an-cell.an-nbtx .note") in found
+
+
+def test_a_rule_about_neighbours_names_the_first_of_them():
+    """`span+span` is about any two neighbours, so the browser keeps one
+    list of what such rules style and goes through it beside everything
+    that is put in or taken out, anywhere: with `span`, `button` or `*` on
+    the list, a snap line drawn during a drag restyles the slide. A class
+    on the first one, or :not(:first-child) for "every one but the first",
+    says the same and costs nothing."""
+    for name, sel in _selectors():
+        for compound, then in _steps(sel):
+            assert then not in ("+", "~") or _names(compound), (name, sel)
+
+
+def test_an_inline_style_is_not_what_reaches_inside():
+    """Every style a script writes is a change of the `style` attribute: a
+    rule that goes from `[style...]` to what is inside is looked at again
+    below every element any script moves or sizes. Its owner sets a class."""
+    for name, sel in _selectors():
+        for compound, then in _steps(sel):
+            assert not then or "[style" not in compound, (name, sel)
+
+
+def test_a_hover_names_what_it_reaches():
+    """`.x:hover>*` and `.x:hover span` put "everything" and "every span"
+    on the list the browser goes through inside whatever the pointer goes
+    into, in every list, page and menu, not only inside an .x."""
+    state = re.compile(r":(hover|active|focus|focus-within|focus-visible)\b")
+    for name, sel in _selectors():
+        *above, (last, _) = _steps(sel)
+        assert _names(last) or not any(
+            state.search(c) for c, _ in above), (name, sel)
+
+
+def test_a_rung_of_the_ribbon_sizes_the_ribbon_only():
+    """The fit puts a rung (erc...) on #deck and takes it off again as it
+    measures the row. A size a rung set on #deck itself would be inherited
+    by everything in the editor, and every step would restyle all of it:
+    the sizes go on .edit-tools, whose controls are what read them."""
+    rungs = [(n, s) for n, s in _selectors() if ".erc" in s]
+    assert len(rungs) > 60
+    for name, sel in rungs:
+        assert ".erc" not in _steps(sel)[-1][0], (name, sel)
 
 
 def test_the_child_combinators_match_the_markup():

@@ -112,6 +112,37 @@ def _logbook():
                               "of the heat."}}]
 
 
+def test_a_file_that_came_with_no_page_has_nothing_to_undo(browser, tmp_path):
+    with app(browser, tmp_path, [*_logbook(), {"name": "talk", "slides": []}],
+             name="lb", wait=".lb-live .lb-tx p") as pg:
+        pg.wait_for_timeout(600)
+        assert pg.is_disabled("#dc-undo")
+        was = pg.evaluate(FLOW)
+        _press(pg, ".lb-live .lb-tx p:nth-of-type(3)")
+        pg.keyboard.type("abc ")
+        pg.wait_for_timeout(1300)
+        # more undos than there are steps, and all of it still comes forward
+        for _ in range(5):
+            _key(pg, "Control+z", 200)
+        assert "abc" not in pg.evaluate(FLOW)
+        for _ in range(5):
+            _key(pg, "Control+y", 200)
+        assert "abc " in pg.evaluate(FLOW)
+        assert len(was) < len(pg.evaluate(FLOW))
+        pg.evaluate("SemApp.deckChoose('talk')")
+        pg.wait_for_timeout(900)
+        assert pg.evaluate("SemApp.deckPres().slides.length") == 1
+        assert pg.is_disabled("#dc-undo")
+        _key(pg, "Control+m", 400)
+        pg.keyboard.press("Escape")
+        pg.keyboard.press("Escape")
+        for _ in range(3):
+            _key(pg, "Control+z", 200)
+        assert pg.evaluate("SemApp.deckPres().slides.length") == 1
+        _key(pg, "Control+y", 400)
+        assert pg.evaluate("SemApp.deckPres().slides.length") == 2
+
+
 def test_a_logbooks_contents_and_endnote_are_one_step_each(browser, tmp_path):
     with app(browser, tmp_path, _logbook(), name="lb",
              wait=".lb-live .lb-tx p") as pg:

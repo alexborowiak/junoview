@@ -2924,6 +2924,8 @@
     if(t&&t.closest&&t.closest('input:not(.fdp-tick),textarea,select,'
       +'[contenteditable="true"],summary')) return false;
     if(e.ctrlKey||e.metaKey){
+      if(k.toLowerCase()==='a'&&!e.shiftKey){
+        fdpTickAll(true);fdpTicksShow(nm);return true;}
       if(k.toLowerCase()!==(e.shiftKey?'z':'y')
          ||folderUndoNext(folderRedos)<0) return false;
       fdpRedo();return true;
@@ -2934,7 +2936,9 @@
     if(k==='Backspace'&&icons&&fdpIconAt.nm===nm&&fdpIconAt.dir){
       fdpIconGo(nm,projParent(fdpIconAt.dir),true);return true;}
     if(k==='Delete'&&fdpTicked().length){fdpTickDelete(nm);return true;}
-    var rows=$$('#deck-folder .fdp-files [data-key]').filter(function(r){
+    /* (a row's tick wears its key too) */
+    var rows=$$('#deck-folder .fdp-files [data-key]:not(.fdp-tick)'
+      ).filter(function(r){
         return r.offsetParent&&r.dataset.key!=='g:images';}),
       at=-1,own=t&&t.closest&&t.closest('#deck-folder [data-key]');
     /* a row the Tab key stands on has the keys, not the one picked */
@@ -2951,12 +2955,16 @@
       }
       return true;
     }
-    if(at<0) return false;
+    if(at<0&&(!/^Arrow(Down|Up)$/.test(k)
+       ||t&&t.closest&&t.closest('button,a,[role="tab"]'))) return false;
     if(k==='ArrowDown'||k==='ArrowUp'){
-      var r=rows[at+(k==='ArrowDown'?1:-1)];
-      if(!r) return true;
+      /* (none picked yet: the first, or from the bottom the last) */
+      var r=rows[at<0?(k==='ArrowDown'?0:rows.length-1)
+        :at+(k==='ArrowDown'?1:-1)];
+      if(!r) return at>=0;
       var go=r.tabIndex>=0?r:r.querySelector('.ct-go');
-      if(own&&go) go.focus({preventScroll:true}); else if(own) t.blur();
+      if((own||at<0)&&go) go.focus({preventScroll:true});
+      else if(own) t.blur();
       fdpPicked(r.dataset.key);
       r.scrollIntoView({block:'nearest'});
       return true;
@@ -3026,6 +3034,8 @@
       e.preventDefault();e.stopPropagation();
       if(fdpDrag){fdpDragEnd();return;}
       if(fdpPick){fdpPick=null;folderPageDraw();return;}
+      if(fdpTicked().length){
+        fdpTickAll(false);fdpTicksShow(fdpName());return;}
       /* (with nothing here to leave, Escape is a running guide's: 67) */
       if(fdpHolds()){if(typeof gdStop==='function') gdStop();return;}
       folderPageClose();
@@ -3053,6 +3063,8 @@
   /* the folder the page shows: the one whose file is on screen, or one
      opened with none of its files in this browser (folderPageAlone) */
   var fdpFor='',fdpTabWas='';
+  /* how far down each project's list was left, for when it comes back */
+  var fdpLeft={};
   /* File control up over a file comes back over it after a reload: the
      project is noted for the visit while the page is up, and read once, by
      the file the address opens first (55 deckOpen). */
@@ -3128,6 +3140,9 @@
          &&e.target.closest('[data-key]')) c.focus({preventScroll:true});
     });
     folderPageDraw();
+    if(fdpLeft[nm]) ov.scrollTop=fdpLeft[nm];
+    ov.addEventListener('scroll',function(){
+      if(fdpFor&&!pjShowOn()) fdpLeft[fdpFor]=ov.scrollTop;},{passive:true});
     updateUndoBtns();
     document.addEventListener('keydown',folderPageKey,true);
     document.addEventListener('paste',fdpPaste,true);
@@ -3377,9 +3392,9 @@
       +' Point at a file to preview it, and double-click to open it.'
       +' Large icons show one folder at a time: double-click a folder to '
       +'open it, and press a name over the files to go back.'
-      +'\n\nTick several to open or delete them together. Drag a file '
-      +'or folder onto a folder to move it. Ctrl+V puts copied files in '
-      +'the selected folder.'
+      +'\n\nTick several (or Ctrl+click) to open, move or delete them '
+      +'together. Drag a file or folder onto a folder to move it. Ctrl+V '
+      +'pastes files into the selected folder. Ctrl+F finds one by name.'
       +'\n\nOutside this project: the file is kept among your files. Copy '
       +'linked files keeps a copy in the project.'
       +'\n\nPin below, on the preview, keeps it under the files, for the '
@@ -3439,6 +3454,7 @@
     }
     if(view==='icons'){
       col.appendChild(fdpIcons(nm,b));
+      fdpTicksSay(nm);
       foot();
       return;
     }
@@ -3551,12 +3567,14 @@
         }
       }
       row.addEventListener('click',function(e){
-        if(e.target.closest('input,button')) return;
+        if(e.target.closest('input,button')||fdpTickClick(nm,item.key,e)) return;
         if(item.k==='dir'){pjtSel=item.key;open();}
         else fdpPicked(item.key);
       });
-      row.addEventListener('dblclick',function(){if(item.k!=='dir') open();});
+      row.addEventListener('dblclick',function(e){
+        if(item.k!=='dir'&&!fdpTickKeys(e)) open();});
       row.addEventListener('keydown',function(e){
+        if(e.target!==row) return;       /* (its tick's keys are the tick's) */
         if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}
         else if(e.key==='F2'&&item.k!=='gen'){
           e.preventDefault();projRename(nm,item.key);}
@@ -3626,9 +3644,9 @@
       if(a.dir!==b.dir) return a.dir?-1:1;
       var ka=fdpSortKey(a.el,by),kb=fdpSortKey(b.el,by);
       var r=(typeof ka==='number')?ka-kb
-        :String(ka).localeCompare(String(kb),undefined,{numeric:true});
-      if(!r&&by!=='name') r=fdpSortKey(a.el,'name').localeCompare(
-        fdpSortKey(b.el,'name'),undefined,{numeric:true});
+        :nameCmp(ka,kb);
+      if(!r&&by!=='name') r=nameCmp(fdpSortKey(a.el,'name'),
+        fdpSortKey(b.el,'name'));
       return r*fdpSort.dir;
     }
     function put(u){
@@ -3674,15 +3692,81 @@
     t.setAttribute('aria-label','Select “'+name+'”');
     t.title='Select “'+name+'”';
     t.addEventListener('pointerdown',function(e){e.stopPropagation();});
-    t.addEventListener('click',function(e){e.stopPropagation();});
+    var run=false;
+    t.addEventListener('click',function(e){
+      e.stopPropagation();run=e.shiftKey;});
     t.addEventListener('dblclick',function(e){e.stopPropagation();});
+    /* with Shift, every box from the last one pressed takes its state */
     t.addEventListener('change',function(){
-      if(t.checked) fdpTicks[key]=1; else delete fdpTicks[key];
-      var c=$('#deck-folder .fdp-cols');
-      if(c) fdpColsDraw(c,nm);
-      fdpPvDraw();
+      var keys=fdpTickList();
+      fdpTicksPut(fdpTicksRun(keys,fdpTicks,run?keys.indexOf(fdpTickLast):-1,
+        keys.indexOf(key),t.checked));
+      fdpTickLast=key;
+      if(run) try{window.getSelection().removeAllRanges();}catch(x){}
+      run=false;
+      fdpTicksShow(nm);
     });
     return t;
+  }
+  var fdpTickLast=null;
+  /* the files that can be ticked, in the order the list shows them */
+  function fdpTickList(){
+    return $$('#deck-folder .fdp-files .fdp-tick').map(function(t){
+      return t.dataset.key;});
+  }
+  function fdpTicksPut(ticks){
+    fdpTicks=ticks;
+    $$('#deck-folder .fdp-files .fdp-tick').forEach(function(t){
+      t.checked=!!ticks[t.dataset.key];});
+  }
+  /* the ticks with those from `from` (-1 none) to `at` all `on`. Pure. */
+  function fdpTicksRun(keys,ticks,from,at,on){
+    var out={},k;
+    for(k in ticks) out[k]=1;
+    if(at<0) return out;
+    if(from<0) from=at;
+    for(k=Math.min(from,at);k<=Math.max(from,at);k++){
+      if(on) out[keys[k]]=1; else delete out[keys[k]];}
+    return out;
+  }
+  /* what says which are ticked: the bar over the list (Large icons has
+     none) and the ribbon's group */
+  function fdpTicksSay(nm){
+    var c=$('#deck-folder .fdp-cols'),ov=$('#deck-folder');
+    if(c){fdpColsDraw(c,nm);return;}
+    if(ov) ov.classList.toggle('fdp-ticking',fdpTicked().length>0);
+    fdpSelSync();
+  }
+  /* ...after a change of them, with the preview */
+  function fdpTicksShow(nm){fdpTicksSay(nm);fdpPvDraw();}
+  function fdpTickKeys(e){return e.ctrlKey||e.metaKey||e.shiftKey;}
+  /* Ctrl+click adds a file to the ticked ones or takes it out, Shift+click
+     ticks every file from the one picked to it. The first of them takes the
+     file already picked with it, as a list of files does. True when it was
+     such a click. */
+  function fdpTickClick(nm,key,e){
+    if(!fdpTickKeys(e)) return false;
+    var keys=fdpTickList();
+    fdpTicksPut(fdpTicksNext(keys,fdpTicks,keys.indexOf(pjtSel),
+      keys.indexOf(key),e.shiftKey));
+    if(e.shiftKey) try{window.getSelection().removeAllRanges();}catch(x){}
+    else if(keys.indexOf(key)>=0) fdpPicked(key);
+    fdpTicksShow(nm);
+    return true;
+  }
+  /* the ticks after it: `keys` the files in order, `from` the place of the
+     one picked and `at` of the one clicked (-1 none). Pure. */
+  function fdpTicksNext(keys,ticks,from,at,run){
+    var out={},k;
+    if(at<0) return ticks;
+    if(run&&from>=0){
+      for(k=Math.min(from,at);k<=Math.max(from,at);k++) out[keys[k]]=1;
+      return out;
+    }
+    for(k in ticks) out[k]=1;
+    if(from>=0&&from!==at&&!Object.keys(out).length) out[keys[from]]=1;
+    if(out[keys[at]]) delete out[keys[at]]; else out[keys[at]]=1;
+    return out;
   }
   /* the keys ticked, in the order the list shows them */
   function fdpTicked(){
@@ -3790,7 +3874,7 @@
     menuHead(m,'Move '+fdpTicked().length+' to');
     pjtMenuRow(m,bic('folder'),'The top of the project',function(){
       fdpTickMove(nm,'');});
-    (b.dirs||[]).slice().sort().forEach(function(d){
+    (b.dirs||[]).slice().sort(nameCmp).forEach(function(d){
       pjtMenuRow(m,bic('folder'),d,function(){fdpTickMove(nm,d);});});
     /* ...or a folder made for them, which is all there is to offer in a
        project with no folders yet */
@@ -4272,14 +4356,17 @@
       if(it.k==='deck') folderPageClose();
       projTabShow(nm,it.key);
     }
+    if((it.k==='deck'||it.k==='file')&&projRec(nm))
+      t.appendChild(fdpTick(nm,it.key,it.name));
     /* (the press that starts a drag leaves the focus where it was: the
        tile picked takes it, so its keys are not another tile's) */
-    t.addEventListener('click',function(){
-      fdpPicked(it.key);
+    t.addEventListener('click',function(e){
+      if(!fdpTickClick(nm,it.key,e)) fdpPicked(it.key);
       try{t.focus({preventScroll:true});}catch(x){}
     });
-    t.addEventListener('dblclick',openIt);
+    t.addEventListener('dblclick',function(e){if(!fdpTickKeys(e)) openIt();});
     t.addEventListener('keydown',function(e){
+      if(e.target!==t) return;
       if(e.key==='Enter'){e.preventDefault();openIt();}
       else if(e.key==='F2'){e.preventDefault();projRename(nm,it.key);}
     });
@@ -4295,10 +4382,12 @@
   function fdpRowOpens(row,go,key,open){
     row.addEventListener('click',function(e){
       if(e.target.closest('.ct-go')===go&&!e.detail){open();return;}
-      if(!e.target.closest('input,label,button:not(.ct-go)')) fdpPicked(key);
+      if(!e.target.closest('input,label,button:not(.ct-go)')
+         &&!fdpTickClick(fdpName(),key,e)) fdpPicked(key);
     });
     row.addEventListener('dblclick',function(e){
-      if(e.target.closest('input,label,button:not(.ct-go)')||go.disabled) return;
+      if(e.target.closest('input,label,button:not(.ct-go)')||go.disabled
+         ||fdpTickKeys(e)) return;
       /* the word the double-click picked would stay lit on what opens */
       try{window.getSelection().removeAllRanges();}catch(x){}
       open();
@@ -5380,6 +5469,7 @@
   /* ---- the page's drags: the pointer's own ---- */
   function fdpDragEnd(){
     if(!fdpDrag) return;
+    if(fdpDrag.edge) fdpDrag.edge();
     deckEl.classList.remove('fdp-moving-files');
     var g=fdpDrag.ghost;
     if(g&&g.parentNode) g.remove();
@@ -5392,11 +5482,25 @@
   }
   function fdpDragStart(e,what,words,isTile){
     fdpDragEnd();
+    /* one of the ticked files takes the others with it */
+    var ks=what.key&&fdpTicks[what.key]?fdpTicked():[];
+    if(ks.length>1){
+      what={key:what.key,keys:ks};words=ks.length+' files';}
+    var ov=$('#deck-folder');
     fdpDrag={what:what,x:e.clientX,y:e.clientY,on:false,words:words,
-      tile:!!isTile,target:null};
+      dirs:what.key?(what.keys||[what.key]).map(fdpDirOf):null,
+      tile:!!isTile,target:null,edge:ov?edgeHold(ov,fdpDragMove):null};
     document.addEventListener('pointermove',fdpDragMove,true);
     document.addEventListener('pointerup',fdpDragUp,true);
     if(!isTile) e.preventDefault();
+  }
+  /* the folder a row of the list is in: '' for the project's own level */
+  function fdpDirOf(key){
+    var b=projRec(fdpName())||{},k=key.charAt(0),id=key.slice(2);
+    if(k==='p') return projParent(id);
+    var x=(k==='d'?b.members||[]:k==='a'?b.albums||[]:b.files||[])
+      .filter(function(m){return (k==='d'?m.deck:m.id)===id;})[0]||{};
+    return k==='f'?projParent(x.path||''):x.loc||'';
   }
   /* Off every row but on the list's page, from its heads down to a little
      under the last row: the project's own level, so a file can leave its
@@ -5412,12 +5516,18 @@
       :{el:list,cls:'fdp-drop-in',dir:''};
   }
   function fdpDropAt(x,y){
+    var t=fdpDropOn(x,y),was=fdpDrag.dirs;
+    /* (what is being dragged is there already: it would go nowhere) */
+    return t&&was&&was.every(function(d){return d===t.dir;})?null:t;
+  }
+  function fdpDropOn(x,y){
     var el=document.elementFromPoint(x,y);
     if(!el||!el.closest) return null;
     var w=fdpDrag.what;
     if(w.key){
       var alb=el.closest('.pjt-album');
-      if(alb&&alb.closest('.fdp-files')&&w.key.indexOf('f:')===0)
+      if(alb&&alb.closest('.fdp-files')&&(w.keys||[w.key]).every(function(k){
+        return k.indexOf('f:')===0;}))
         return {el:alb,cls:'fdp-drop-in',dir:alb.dataset.key};
       var folder=el.closest('.pjt-dir,.pjt-gen,.pjt-dropzone');
       /* (a folder let go on itself goes nowhere) */
@@ -5426,9 +5536,12 @@
         return {el:folder,cls:'fdp-drop-in',dir:folder.dataset.path||''};
       var item=el.closest('.fdp-row,.pjt-file');
       if(!item||!item.closest('.fdp-files')) return fdpDropTop(el,y);
+      /* on a file: into the folder that one is in, whose row says so */
       var dir=item.classList.contains('pjt-file')
-        ?projParent(item.dataset.path||''):(item.dataset.folder||'');
-      return {el:item,cls:'fdp-drop-in',dir:dir};
+        ?projParent(item.dataset.path||''):(item.dataset.folder||''),
+        list=item.closest('.fdp-files');
+      return {el:dir?$$('.pjt-dir',list).filter(function(r){
+        return r.dataset.path===dir;})[0]||item:list,cls:'fdp-drop-in',dir:dir};
     }
     if(w.row){
       var row=el.closest('.fdp-row');
@@ -5472,6 +5585,7 @@
     if(was&&(!t||was.el!==t.el||was.cls!==t.cls)) was.el.classList.remove(was.cls);
     if(t) t.el.classList.add(t.cls);
     fdpDrag.target=t;
+    if(fdpDrag.edge) fdpDrag.edge(e);
     e.preventDefault();
   }
   function fdpDragUp(e){
@@ -5496,6 +5610,7 @@
     document.addEventListener('click',eat,true);
     setTimeout(function(){document.removeEventListener('click',eat,true);},0);
     if(!t||!nm) {if(w.slides) folderPageDraw();return;}
+    if(w.keys){fdpTickMove(nm,t.dir);return;}
     if(w.key){
       if(projMoveTo(nm,w.key,t.dir)&&t.dir) pjtShutSet(nm,t.dir,false);
       folderPageDraw();return;
@@ -5549,7 +5664,7 @@
   }
   /* ---- Home's hooks (app.js renderWelcomeFolders, the rows' badges) ---- */
   function folderList(){
-    var seen={},out=[];
+    var seen={},out=[],times=deckMetaAll();
     var pins=(typeof pinnedPresentationNames==='function')
       ?pinnedPresentationNames():[];
     savedNameList().concat(draftNames()).forEach(function(n){
@@ -5558,18 +5673,23 @@
       var f=presFacts(n);
       if(!f||f.kind!=='binder') return;
       var ms=f.members||[],disk=folderDiskName(n);
-      var mt=(typeof deckMeta==='function')?deckMeta(n):{};
+      /* a project was last used when any file in it was */
+      var ed=0,op=0;
+      [n].concat(ms).forEach(function(k){
+        var t=times[k]||{};
+        ed=Math.max(ed,+t.edited||0);op=Math.max(op,+t.opened||0);});
       /* and its pictures and references */
       var rec=binderRec(n),other=(rec&&rec.files)?rec.files.length:0;
       out.push({name:n,files:ms.length,pinned:pins.indexOf(n)>=0,
-        at:Math.max(+mt.opened||0,+mt.edited||0),
+        at:Math.max(op,ed),
         words:(ms.length+other)+' file'+(ms.length+other===1?'':'s')+', '
+          +(ed?'edited '+histWhen(ed)+', ':op?'opened '+histWhen(op)+', ':'')
           +(disk?'saved in '+disk:deckWhere(n).kind==='project'
             ?deckWhere(n).text:'in this browser')});
     });
     /* pinned first, then by name */
     return out.sort(function(a,b){
-      return (b.pinned-a.pinned)||a.name.localeCompare(b.name);});
+      return (b.pinned-a.pinned)||nameCmp(a.name,b.name);});
   }
   /* Every file kept in a project, for Home's lists. Home lists only the
      twelve files opened last, so a notes page only ever opened inside its
@@ -5798,6 +5918,8 @@
         .filter(function(x){return x.deck===nm;})[0];
       if(m) fdpRename(bn,m,then); else pjRenameDeck(nm,then);
     };
+    window.SemApp.deckDuplicate=function(nm,then){
+      if(fileDuplicate(nm)&&then) then();};
     window.SemApp.deckFolderOf=folderOf;
     window.SemApp.deckFolderOpen=folderOpenNamed;
     window.SemApp.deckOpenFolderDir=function(h){
@@ -5823,6 +5945,18 @@
          control */
       folderNew(null,function(v){projEmptyHand(v);});
     };
+  }
+  /* A file copied where it is kept: one of a project's own beside it in the
+     project, any other among the files of this browser. Answers with the
+     copy's name, or '' with the reason said. */
+  function fileDuplicate(nm){
+    var bn=fileOwnProject(nm);
+    return bn?projDupDeck(bn,nm):duplicatePresentation(nm);
+  }
+  function fileOwnProject(nm){
+    return folderOf(nm).filter(function(bn){
+      return ((binderRec(bn)||{}).members||[]).some(function(m){
+        return m.deck===nm&&m.own;});})[0]||'';
   }
   function folderHasHere(nm){
     var b=binderRec(nm);

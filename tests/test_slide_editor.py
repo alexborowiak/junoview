@@ -1166,10 +1166,11 @@ def test_duplicating_clones_the_whole_selection(out):
     the pair still moves as one. Fully locked items are skipped, because an
     unlocked twin dropped on top of an unclickable original is a puzzle,
     not a duplicate. A position-locked item clones happily, and the copy is
-    a free item.
+    a free item. How far off the copies lie is dupStep's
+    (tests/test_keys_drops_and_cells_on_a_slide.py).
     """
     assert "function cloneAnnots(idxs,dx,dy,bare){" in out
-    assert "var made=cloneAnnots(idxs,CLONE_OFF,CLONE_OFF,bare);" in out
+    assert "var made=cloneAnnots(idxs,st.x,st.y,bare);" in out
     # one new group id per source group, allocated before any push --
     # nextGrp reads the max off s.annots and would repeat itself
     assert "if(gmap[gk]==null) gmap[gk]=gnext++;" in out
@@ -1444,7 +1445,7 @@ def test_an_equal_gap_snap_shows_both_gaps_and_the_measurement(out):
     # both marks are pushed, and the reference one is flagged
     assert "if(gx.src) gapMarks.push({horiz:true,at:gx.src.at," in out
     assert "if(gy.src) gapMarks.push({horiz:false,at:gy.src.at," in out
-    assert "el.className='snapgap'+(m.ref?' snapgap-ref':'');" in out
+    assert "dragMark(layer,bars,'snapgap'+(m.ref?' snapgap-ref':''));" in out
     assert ".snapgap.snapgap-ref{background:#f0a84826;border-style:dashed;" \
         in out
 
@@ -1455,12 +1456,13 @@ def test_the_gap_badge_reuses_the_readout_style_that_was_never_wired(out):
     The badge is that style, finally connected to something, rather than
     a second one that would drift away from it.
     """
-    assert "lab.className='dragtag snapgap-lab'" in out
+    assert ("var lab=dragMark(layer,labs,\n"
+            "        'dragtag snapgap-lab'+(m.ref?' snapgap-lab-ref':''));") in out
     assert ".snapgap-lab{transform:translate(-50%,-50%);" in out
     # cleared with the bars at the end of the gesture, not left behind.
-    # This asserts clearSnapGuides, the end-of-gesture cleanup, not
-    # drawGapMarks's own wipe at the top of a redraw, which is a different
-    # function and would not fail if the real cleanup regressed.
+    # This asserts clearSnapGuides, the end-of-gesture cleanup, not what
+    # drawGapMarks takes out as it redraws, which is a different function
+    # and would not fail if the real cleanup regressed.
     assert ("$$('.snapline,.snapgap,.snapgap-lab',layer)\n"
             "      .forEach(function(n){n.remove();});") in out
     # ...and the marks are dropped on every mousemove, beside sx/sy,
@@ -2954,7 +2956,9 @@ def test_a_new_slide_is_empty_and_the_frame_asks_what_goes_in_it(out):
     # read once and cleared, at the funnels a picture can arrive by
     # (placeImage, pasteImageFile, and a project's paste)
     assert out.count("var into=takeObjInto();") == 2
-    assert "    var into=ask?placeFrame(ask,s):takeObjInto();" in out
+    # (a picture being changed comes first: it takes the new one itself)
+    assert "    var into=ask?picChanging(ask,s)||placeFrame(ask,s)" \
+        ":takeObjInto();" in out
 
 
 # ---------------------------------------------------------------------------
@@ -2987,7 +2991,10 @@ def test_words_dropped_on_any_page_go_in(out):
     tests/test_words_dropped_on_any_page_in_a_browser.py."""
     # the page's own drop hands words to the box under them, after a
     # picture under the drop has become the page you are on
-    assert "svGoTo(+pic.dataset.si,x,y);" in out
+    assert "svGoTo(+pic.dataset.si,x,y);" in lift_fn(out, "dropOnPage")
+    words = out[out.index("window.SemApp.deckDropWords=function(e){"):
+                out.index("function pasteImageFile(")]
+    assert "e=dropOnPage(e);" in words
     assert "if(tx&&tx.__wdTake&&tx.__wdTake(e)) return true;" in out
     assert "room=isStarboard()?sr:r;" in out
     assert "return !!(lt&&lt.__wdTake&&lt.__wdTake(e));" in out
@@ -2996,7 +3003,7 @@ def test_words_dropped_on_any_page_go_in(out):
     # every box's drop is one function the page's drop can call too, and
     # off the words the caret goes beside the nearest line
     assert "el.__wdTake=function(e){" in out
-    assert "var r=wordsDropAt(el,e.clientX,e.clientY);" in out
+    assert "var r=wordsDropAt(el,e.clientX,e.clientY)" in out
     assert "function wordsDropAt(el,x,y){" in out
     assert "if(dy*4+dx<bd){bd=dy*4+dx;best=b;bn=n;}" in out
 

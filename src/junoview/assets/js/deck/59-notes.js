@@ -320,7 +320,7 @@
     if(by==='edited') l.sort(function(a,b){return (b.at||0)-(a.at||0);});
     else if(by==='made') l.sort(function(a,b){return (b.made||0)-(a.made||0);});
     else if(by==='title') l.sort(function(a,b){
-      return jnName(a).toLowerCase().localeCompare(jnName(b).toLowerCase());});
+      return nameCmp(jnName(a),jnName(b));});
     else if(by==='due') l.sort(function(a,b){
       return String(a.due||'9').localeCompare(String(b.due||'9'));});
     /* the daily notes, the newest day first */

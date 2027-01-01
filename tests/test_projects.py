@@ -45,8 +45,8 @@ def _run(fns, body, pre=""):
                  + pre + src + "\n" + body)
 
 
-_TREE_FNS = ("projTreeModel", "projPathNorm", "deviceSafe", "projBase",
-             "projParent", "projKindOf", "projExt", "binderShort")
+_TREE_FNS = ("nameCmp", "projTreeModel", "projPathNorm", "deviceSafe",
+             "projBase", "projParent", "projKindOf", "projExt", "binderShort")
 _PROJ = {"name": "Climate", "kind": "binder", "slides": [],
          "members": [{"deck": "Climate - Intro", "own": 1},
                      {"deck": "Climate - Methods", "own": 1,

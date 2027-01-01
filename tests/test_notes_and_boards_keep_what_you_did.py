@@ -64,7 +64,7 @@ console.log(JSON.stringify([c.id,c.title,'day' in c,'pin' in c,P.A[0].day]));"""
 
 
 BOARD = """
-var board=true,pres={slides:[{annots:[]}]},sbDrops=null,
+var board=true,pres={slides:[{annots:[]}]},cur=0,dropSpot=null,
   stage={querySelector:function(){return {};}};
 function isStarboard(){return board;}
 function pctPointFree(l,e){return {x:e.clientX,y:e.clientY};}
@@ -83,16 +83,18 @@ console.log(JSON.stringify(r));""")
 
 
 def test_pictures_dropped_on_a_board_land_at_the_drop():
-    out = _run(("sbDropNote", "sbDropTake"), BOARD + """
+    out = _run(("dropNote", "dropTake", "dropLess"), BOARD + """
+function isLogbook(){return false;}
 var e={clientX:250,clientY:-40},r=[];
-sbDropNote(e);sbDropNote(e);
-r.push(sbDropTake(40,20),sbDropTake(40,20),sbDropTake(40,20));
-sbDropNote(e);pres={slides:[]};r.push(sbDropTake(40,20));   // another file
-board=false;sbDropNote(e);r.push(sbDropTake(40,20));
+function take(){var a=dropTake(40,20);if(a) delete a.drop;r.push(a);}
+dropNote(e);dropNote(e);
+take();take();take();
+dropNote(e);pres={slides:[{annots:[]}]};take();   // another file
 console.log(JSON.stringify(r));""")
     # centred on the pointer, the second a step on, and no third
-    assert out == [{"x": 230, "y": -50, "w": 40, "h": 20},
-                   {"x": 233, "y": -45, "w": 40, "h": 20}, None, None, None]
+    assert out == [{"x": 230, "y": -50, "w": 40, "h": 20, "more": True},
+                   {"x": 233, "y": -45, "w": 40, "h": 20, "more": False},
+                   None, None]
 
 
 def test_another_version_of_a_board_moves_nothing():

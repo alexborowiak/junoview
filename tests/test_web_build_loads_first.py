@@ -877,6 +877,7 @@ function fetch(u,o){log.push('fetch:'+u+(o&&o.cache?':'+o.cache:''));
 /* what an open says and where it lands is Home's business, not this file's */
 var openWas={};
 function openFrom(){}
+function openAgain(){}
 function openCame(){}
 function openMovedOn(){return false;}
 var parsed='<python>';

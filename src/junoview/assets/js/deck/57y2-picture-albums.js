@@ -749,7 +749,7 @@
     m.className='sh-menu sht-menu pj-menu pic-keep';m.id='pic-keep';
     menuHead(m,'save '+picQuoted(bn,r)+' to');
     var albs=albList(bn).slice().sort(function(x,y){
-      return x.name.toLowerCase()<y.name.toLowerCase()?-1:1;});
+      return nameCmp(x.name,y.name);});
     if(albs.length) menuHead(m,'photo albums');
     albs.forEach(function(a){
       var inIt=r.k==='file'&&a.pics.indexOf(r.f.id)>=0;
@@ -771,7 +771,7 @@
     var top=pjtMenuRow(m,bic('folder'),'The top of the project',function(){
       picToFolder(bn,r,'');});
     if(here==='') top.classList.add('on');
-    Object.keys(dirs).sort().forEach(function(dd){
+    Object.keys(dirs).sort(nameCmp).forEach(function(dd){
       var row=pjtMenuRow(m,bic('folder'),dd,function(){picToFolder(bn,r,dd);},
         r.k!=='file'?'Save the picture as a file here'
         :here===dd?'The picture is here now':'Move the picture here');

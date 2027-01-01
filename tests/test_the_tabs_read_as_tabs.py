@@ -75,11 +75,11 @@ def test_an_unlit_tab_is_as_wide_as_a_lit_one():
         media, ".top-tabstrip .tab:not(.current) .tab-t,\n"
         "  body.welcoming .top-tabstrip .tab.current .tab-t,")
     assert "background" not in rest and "box-shadow" not in rest
-    assert ".top-tabstrip .tab:not(.current) .tab-b>*," in media
+    assert ".top-tabstrip .tab:not(.current) .tab-b>.bic," in media
     assert "opacity:.4;}" in media
     # the pointer or the keyboard brightens it
     assert (".top-tabstrip .tab:not(.current):is(:hover,:focus-within) "
-            ".tab-b>*,") in media
+            ".tab-b>.bic,") in media
     assert "opacity:.75;}" in media
     # a touch screen keeps every X in its place: only hover moves one (the
     # X and its icon, both inside the hover rule)

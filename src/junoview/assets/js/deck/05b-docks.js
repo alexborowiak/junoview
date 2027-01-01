@@ -90,7 +90,13 @@
     if(dockSt) return dockSt;
     var o=null;
     try{o=JSON.parse(lsGet(DOCK_KEY)||'null');}catch(e){}
-    dockSt=dockNorm(o||dockFromKeys(lsGet,SCOPE));
+    if(!o){
+      o=dockFromKeys(lsGet,SCOPE);
+      /* at a phone's width the slide or the page has all of it, and the
+         thumbnails come out over it when they are asked for */
+      if(window.innerWidth<600) o.auto[o.side.film||'left']=1;
+    }
+    dockSt=dockNorm(o);
     return dockSt;
   }
   function dockKeep(){lsSet(DOCK_KEY,JSON.stringify(dockS()),true);}
@@ -337,9 +343,10 @@
     });
   }
   /* what a panel is called where its tab's word changes with the file:
-     its View tile */
+     its View tile, and its button along the foot on a phone */
   function dockTitles(){
-    [['#vw-files','filespane'],['#vw-versions','film']].forEach(function(x){
+    [['#vw-files','filespane'],['#vw-versions','film'],
+     ['#sht-film','film']].forEach(function(x){
       var b=$(x[0]),nm=dockName(x[1]);
       if(b&&b.lastChild&&b.lastChild.nodeType===3
          &&b.lastChild.nodeValue!==' '+nm) b.lastChild.nodeValue=' '+nm;
@@ -584,6 +591,11 @@
       var b=$(p[0]),w=dockTab(p[1]),edge=!!w&&!w.hidden&&!none;
       if(b&&b.hidden!==edge){b.hidden=edge;moved=true;}
     });
+    /* (the thumbnails have a button along the foot there) */
+    var f=$('#sht-film'),foot=!!dockPhone&&dockPhone.matches&&dockHas('film')
+      &&dockSide('film')!=='bottom';
+    if(f&&f.hidden===foot){
+      f.hidden=!foot;if(typeof shtFit==='function') shtFit();}
     if(moved&&typeof syncRibbonGroups==='function') syncRibbonGroups();
   }
   /* ---- A file's own panels ----
@@ -963,12 +975,21 @@
     document.addEventListener('pointerdown',function(e){
       if(!dockHold||!e.target.closest) return;
       if(dockInside(dockHold,e.target)
-         ||e.target.closest('.sh-menu,.dc-menu,#vw-files,#vw-versions')) return;
+         ||e.target.closest(
+           '.sh-menu,.dc-menu,#vw-files,#vw-versions,#sht-film')) return;
       dockTuck(dockHold);
     },true);
     document.addEventListener('keydown',function(e){
       if(e.key==='Escape'&&dockHold) dockTuck(dockHold);});
-    [['#vw-files','filespane'],['#vw-versions','film'],
+    /* (a phone: the slide, page or heading chosen in it is what was wanted,
+       and the pane goes from in front of it) */
+    $('#deck-create').addEventListener('click',function(e){
+      if(dockPhone&&dockPhone.matches&&dockIsOut('film')
+         &&e.target.closest('.film-row,.lb-nav-i')
+         &&!e.target.closest('button:not(.lb-nav-i),input'))
+        dockTuck(dockSide('film'));
+    });
+    [['#vw-files','filespane'],['#vw-versions','film'],['#sht-film','film'],
      ['#vw-linked-pane','linkpane']].forEach(function(x){
       var b=$(x[0]);
       if(b) b.addEventListener('click',function(){dockToggle(x[1]);});

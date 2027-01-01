@@ -388,7 +388,7 @@ def test_a_repository_is_a_tab_of_its_own_not_a_pane_down_the_side():
     # one tab a repository: open again, it is brought forward
     assert "var rt=rtvOf(r.key),fresh=!rt;" in op
     assert "if(fresh) rt=rpShell(r);" in op
-    assert "activate(rtvKey(r.key))" in op and "if(o.behind) renderTabs();" \
+    assert "tabGo(rtvKey(r.key))" in op and "if(o.behind) renderTabs();" \
         in op
     # each tab is its own: two repositories side by side, each listed,
     # marked and searched on its own
@@ -506,7 +506,7 @@ def test_a_file_opens_in_front_or_behind_and_its_mark_is_seen():
     src = _app()
     op = lift_fn(src, "rpOpenFile")
     # open already and nothing new about it: its tab comes forward
-    assert "if(stem&&!mk){if(!behind) activate(stem);return;}" in op
+    assert "if(stem&&!mk){if(!behind) tabGo(stem);return;}" in op
     assert "rpSeen(rt,p);" in op
     assert "rpOpenAt(rt,f,target,!!behind)" in op
     # a repository already open and in no group comes into this one

@@ -1437,6 +1437,12 @@ document.documentElement.style.removeProperty('--chrome-h');}}}}catch(e){{}}</sc
 <div class="figmax" id="figmax" role="dialog" aria-modal="true"
   aria-label="Enlarged figure" hidden>
   <div class="figmax-bar" id="figmax-bar">
+    <button class="figmax-b" id="figmax-prev" type="button"
+      title="The figure before this one (&larr;)"
+      ><i data-ic="prev"></i> Previous</button>
+    <span class="figmax-n" id="figmax-n" role="status"></span>
+    <button class="figmax-b" id="figmax-next" type="button"
+      title="The next figure (&rarr;)">Next <i data-ic="next"></i></button>
     <button class="figmax-b" id="figmax-zout" type="button"
       title="Zoom out (−)" aria-label="Zoom out"
       ><i data-ic="minus"></i> Smaller</button>

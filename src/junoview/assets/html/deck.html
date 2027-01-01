@@ -427,6 +427,8 @@
         <button class="dc-mi" id="mi-parts" hidden
           title="List this presentation’s sections"
 >Contents</button>
+        <button class="dc-mi" id="mi-dup"
+          title="Make a copy of this file, and go to it">Duplicate</button>
         <!-- The talk with its parts copied in as its own slides, saved all
              together; the talk stays linked -->
         <!-- "embedded" is the word the Combine tab uses -->
@@ -6004,6 +6006,10 @@ With the keyboard: the arrows go along the list, Enter opens, F2 renames and Del
         tabindex="-1" hidden></div>
       <div class="deck-stage" id="deck-stage" tabindex="-1"
         role="region" aria-label="Slide"></div>
+      <!-- a board moved to an empty stretch of it (57i, The way back) -->
+      <button class="dbtn sb-lost" id="sb-lost" type="button" hidden
+        title="Nothing on this board is in view. Show all of it (End)"
+        ><i data-ic="expand"></i> Back to what is on the board</button>
       <button class="deck-arrow next" id="deck-next"
         title="Next slide (&#8594;)"
         aria-label="Next slide">&#8250;</button>
@@ -6224,6 +6230,11 @@ With the keyboard: the arrows go along the list, Enter opens, F2 renames and Del
        not. A row of the editor's grid, under everything beside the
        slide too. -->
   <div class="deck-sheets" id="deck-sheets" hidden>
+    <!-- at a phone's width, where the side tabs are put away: the
+         thumbnails, or a document's pages (05b homeShowSync) -->
+    <button class="dbtn sht-btn sht-film" id="sht-film" type="button"
+      hidden aria-pressed="false" title="Show or hide this pane"
+      ><i data-ic="film"></i> Thumbnails</button>
     <!-- the Contents page, first along the bar -->
     <button class="dbtn sht-btn sht-contents" id="sht-contents"
       type="button" hidden title="List this presentation’s sections"

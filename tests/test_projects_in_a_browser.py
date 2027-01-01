@@ -658,10 +658,17 @@ def test_file_control_details_and_large_icons(page):
     got = pg.evaluate(tiles)
     assert [t[:2] for t in got] == top, got
     # nothing on a tile but what is over the name, and the name; the open
-    # file says it is open
+    # file says it is open, and a file has its tick, unseen until the tile
+    # is pointed at
     plain = ["fdp-icon-th", "fdp-icon-nm"]
-    assert [t[2] for t in got] == [plain, plain, plain,
-                                   plain + ["fdp-open-label"], plain], got
+    assert [t[2] for t in got] == [
+        plain, plain, plain, plain + ["fdp-open-label", "fdp-tick"],
+        plain + ["fdp-tick"]], got
+    pg.mouse.move(4, 4)
+    pg.wait_for_timeout(300)
+    assert pg.evaluate("""()=>[...document.querySelectorAll(
+      '#deck-folder .fdp-icon .fdp-tick')].map(
+        e=>getComputedStyle(e).opacity)""") == ["0", "0"]
     # the project's own files have no way back over them
     path = "#deck-folder .fdp-path"
     assert not pg.evaluate(f"!!document.querySelector('{path}')")

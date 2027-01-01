@@ -219,11 +219,12 @@ it is, for a journal's template or Overleaf.
 
 A starboard is one endless board for mapping out ideas: notes, pictures and
 charts placed anywhere. A star marks where the board starts. Scroll to move
-across the board and Ctrl+scroll to zoom; **See everything** zooms out over
-the whole board and **Starting point** goes back to the star. **Look** on the
-Home tab sets the board's background, its grid (or none) and its star.
-**Present** opens the show on the starting point and pans and zooms the same
-way, and a PDF of a starboard is one page holding the whole board.
+across the board and Ctrl+scroll to zoom (or one finger to move and two to
+zoom); **See everything** zooms out over the whole board and **Starting
+point** goes back to the star. **Look** on the Home tab sets the board's
+background, its grid (or none) and its star. **Present** opens the show on the
+starting point and pans and zooms the same way, and a PDF of a starboard is
+one page holding the whole board.
 
 ![A starboard zoomed out: a chart and coloured notes round the starting point](https://junoview.com/demos/board/step-2.webp)
 

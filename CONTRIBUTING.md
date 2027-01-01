@@ -182,4 +182,5 @@ junoview --build-web docs
 ```
 
 The archive it writes is deterministic, so rebuilding without source changes
-produces no diff.
+produces no diff. Build it from a clone with the whole history (in a shallow
+one, `git fetch --unshallow` first): the build number on Home counts commits.

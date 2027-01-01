@@ -749,6 +749,16 @@
        stack watermarks */
     $$('.slide-wmark,.slide-head,.slide-foot,.slide-mast,.slide-citefoot,'
       +'.slide-pzlabel,.slide-pageno',slideEl).forEach(function(n){n.remove();});
+    /* percent of page height, resolved to px here, as fontPx does for text
+       items. A CSS percentage would resolve against the parent's font size
+       instead of the page. Measured the first time a piece asks: a deck
+       with no furniture -- most of them -- has nothing sized here, and the
+       measure is a forced layout on every slide change. */
+    var ph=0;
+    function px(pct,dflt){
+      if(!ph) ph=slideEl.getBoundingClientRect().height||720;
+      return Math.max(1,ph*(pct==null?dflt:pct)/100).toFixed(2)+'px';
+    }
     /* the references this slide cites, along its bottom edge, in the deck's
        own numbering. Furniture rather than an item: it is not selectable
        and has to rescale with the page like the footer. */
@@ -758,6 +768,9 @@
         var cf=document.createElement('div');
         cf.className='slide-citefoot';
         cf.textContent=cfoot;
+        var cfAt=citeFootAt(idx);
+        cf.style.fontSize=px(cfAt.size);
+        cf.style.bottom=cfAt.bottom+'%';
         slideEl.appendChild(cf);
       }
     }
@@ -779,17 +792,6 @@
         finally{mode=m0;selAnnot=sa0;selSet=ss0;}
         slideEl.insertBefore(ml,slideEl.firstChild);
       }
-    }
-    /* percent of page height, resolved to px here, as fontPx does for text
-       items. A CSS percentage would resolve against the parent's font size
-       instead of the page. */
-    /* measured the first time a piece asks: a deck with no watermark,
-       header or footer -- most of them -- has nothing sized here, and
-       the measure was a forced layout on every slide change */
-    var ph=0;
-    function px(pct,dflt){
-      if(!ph) ph=slideEl.getBoundingClientRect().height||720;
-      return Math.max(1,ph*(pct==null?dflt:pct)/100).toFixed(2)+'px';
     }
     var w=pres.wmark;
     if(w&&String(w.text||'').trim()){
@@ -861,9 +863,12 @@
        slide, and a repaint is not a request to go anywhere: the view moves
        only when you scroll, zoom or change slide. */
     var sameSlide=stage._shows===pres&&stage._showsAt===cur;
-    /* ...and it is not arriving either: only a slide that was not there
-       comes in */
-    var stays=sameSlide&&stage._showsIn===mode;
+    /* ...and it fades in only where there was no slide, and as a show
+       begins: on a slide that takes another's place the fade would be a
+       blink of the empty stage between the two (how one goes to the next
+       is its transition, 45c) */
+    var stays=!!stage.querySelector('.slide')
+      &&(mode!=='view'||stage._showsIn==='view');
     stage._shows=pres;stage._showsAt=cur;stage._showsIn=mode;
     if(typeof storyOpen==='function'&&storyOpen()
        &&(storySource!==s||storyDeck!==pres)){
@@ -911,8 +916,15 @@
       cur=pres.slides.length-1;
       s=pres.slides[cur];
       /* on the stand-in shown when there is no file, this is no edit: it
-         would keep a file nobody made */
-      if(deckFresh()) histReset(); else markDirty();
+         would keep a file nobody made. Nor is it one in a file that came
+         with no slide: undoing it would only have it made again, and that
+         would end the redo. A logbook's is kept all the same, and so are
+         the pages its words are laid out on next: they are what it says it
+         has, and it may be left on one of them */
+      if(deckFresh()||!(undoStack.length||redoStack.length)){
+        if(isLogbook()){lbEnsure();if(!deckFresh()) markDirty(true);}
+        histReset();
+      } else markDirty();
       renderFilm();
     }
     if(!s){
@@ -2953,6 +2965,8 @@
   function applyCellColor(el,a){
     if(a.txcol) el.style.setProperty('--nb-tx',tokVal(a.txcol));
     else el.style.removeProperty('--nb-tx');
+    /* (deck.css carries it to everything in the note) */
+    el.classList.toggle('an-nbtx',!!a.txcol);
     if(a.bgcol) el.style.setProperty('--nb-bg',
       a.bgcol==='none'?'transparent':tokVal(a.bgcol));
     else el.style.removeProperty('--nb-bg');

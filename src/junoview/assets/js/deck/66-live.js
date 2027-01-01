@@ -2574,8 +2574,8 @@
      (liveLeadSoon); a follower's never leaves their browser. It is an
      arrow where the mouse is, with no name. With the show's laser (P) or
      magnifier (M) in hand, the follower sees that same laser or
-     magnifier, drawn by the show's own code, and a black screen (B) is
-     black for them too. */
+     magnifier, drawn by the show's own code, and a black or white screen
+     (B, W) is theirs too. */
   var LIVE_ARROW='<svg viewBox="0 0 18 24" aria-hidden="true"><path '
     +'d="M1.5 1.5v18.2l4.6-4.4 3 6.9 3.1-1.3-3-6.8h6.3Z" fill="#fff" '
     +'stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>';
@@ -2597,7 +2597,7 @@
       liveToolOn=tool&&on?tool:'';
     }
     if(typeof talkBlack==='function')
-      talkBlack(!!(live&&st.black&&st.mode==='show'));
+      talkBlack(!!(live&&st.black&&st.mode==='show'),!!(st&&st.white));
     if(!on||tool){if(liveDotEl) liveDotEl.hidden=true;return;}
     if(!liveDotEl){
       liveDotEl=document.createElement('div');
@@ -2656,18 +2656,19 @@
       var L2=LIVE;
       if(!L2||!L2.canLead) return;
       var on=!!(pres&&pres.name===L2.name),s=on&&pres.slides[cur];
+      var scr=on&&mode==='view'&&typeof talkBlackEl!=='undefined'
+        ?talkBlackEl:null;
       var st={s:(s&&s.sid)||'',n:on?cur:0,step:on?revealCount:0,
         mode:mode==='view'?'show':'edit',
         x:on&&livePtr?livePtr[0]:null,y:on&&livePtr?livePtr[1]:null,
         away:!on,name:liveNick()||'The presenter',
-        /* the pointer in hand, and a black screen */
+        /* the pointer in hand, and a black screen or a white one */
         tool:on&&mode==='view'&&typeof talkTool==='string'?talkTool:'',
         /* the objects whose click has not come */
         hold:on?liveHeld():[],
         /* the sliders moved on the slide (48t) */
         kn:on&&mode==='view'?sldValues(s):{},
-        black:!!(on&&mode==='view'&&typeof talkBlackEl!=='undefined'
-          &&talkBlackEl)};
+        black:!!scr,white:!!scr&&scr.classList.contains('white')};
       var show=on&&st.mode==='show';
       var take=!!L2.takeNow||(show&&!liveLeadShow);
       liveLeadShow=show;L2.takeNow=false;

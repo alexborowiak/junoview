@@ -767,7 +767,11 @@ def test_command_search_indents_the_paragraph_you_were_in(app):
     pg.keyboard.press("Enter")
     pg.wait_for_timeout(600)
     assert [p["lvl"] for p in paras(pg)] == [0, 0, 1, 0, 0]
+    # the caret is back in its paragraph: typing goes on from there
+    assert editing(pg)
+    pg.keyboard.press("Escape")
     select_box(pg)
+    assert not editing(pg)
     press(pg, "#fmt-indent")
     assert [p["lvl"] for p in paras(pg)] == [1, 1, 2, 1, 1]
     assert errs == []

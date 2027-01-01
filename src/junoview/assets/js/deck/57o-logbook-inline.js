@@ -105,6 +105,29 @@
     a.x1=by(a.x1,dx);a.x2=by(a.x2,dx);a.y1=by(a.y1,dy);a.y2=by(a.y2,dy);
     if(a.mid) a.mid=arrowMids(a).map(function(m){return [by(m[0],dx),by(m[1],dy)];});
   }
+  /* The object you had selected is on another page now (lbObjPlace): dragged
+     there, or grown until its own had no room for it. That page is the one
+     edited, with the object selected and in view. */
+  var lbObjOn='';
+  function lbObjFollow(){
+    var id=lbObjOn,k=-1,i=-1;
+    lbObjOn='';
+    if(!id||mode!=='edit') return;
+    pres.slides.some(function(s,n){
+      i=(s.annots||[]).findIndex(function(a){return !!a&&a.oid===id;});
+      k=n;
+      return i>=0;
+    });
+    if(i<0) return;
+    if(k!==cur){
+      svFromScroll=true;
+      try{go(k);}finally{svFromScroll=false;}
+    }
+    var layer=stage.querySelector('.annot-layer');
+    if(!layer) return;
+    selectAnnot(layer,i);
+    selSee();
+  }
   /* After the settle: every picture is drawn where its line now is (the
      page its line is on, and the line's place on it). Returns whether any
      moved. */
@@ -165,8 +188,9 @@
         take.forEach(function(k){out[k]=got.s.annots.splice(k,1)[0];});
         take.slice().reverse().forEach(function(k){
           pres.slides[want].annots.push(out[k]);});
-        /* the object you had selected goes with it */
+        /* the object you had selected goes with it (lbObjFollow) */
         if(got.s===curS&&(selAnnot===got.i||(capA&&selAnnot===ci))){
+          lbObjOn=(selAnnot===ci?capA:a).oid||'';
           selAnnot=null;selSet=[];}
         /* ...and one selected after it on this page is one place up:
            left as it was, the selection named the next object, and Cut
@@ -449,7 +473,7 @@
      nothing and said to click in the text. Returns whether the words took
      the keys; the caller must not preventDefault, and the key goes on to
      them (as typeIntoSelected's does to a box, 55). */
-  var LB_BAR_BUTTONS='.edit-tools button,.rbn-tabs button';
+  var LB_BAR_BUTTONS='.edit-tools button,.rbn-tabs button,.lb-nav-tab';
   var LB_KEY_HOLDERS='button,a[href],summary,[role="button"],[role="tab"],'
     +'[role="checkbox"],[role="menuitem"]';
   var LB_WORD_KEYS={Backspace:1,Delete:1,Enter:1,ArrowLeft:1,ArrowRight:1,

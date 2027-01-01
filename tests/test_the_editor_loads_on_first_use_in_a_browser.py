@@ -287,7 +287,10 @@ WAYS_IN = {
         HUB_OPEN),
     "Collect showing": ("pg.click('#ab-collect')",
                         "!!document.querySelector('.col-menu')"),
+    # (on to the card first: a note's buttons come up over it with the
+    # pointer on it)
     "a card's Collect": (
+        "pg.locator('.nbshell:not([hidden]) .card').first.hover();"
         "pg.locator('.nbshell:not([hidden]) .cell-collect').first.click()",
         "!!document.querySelector('.col-menu')"),
     # every figure has one; the lineage it shows is the editor's

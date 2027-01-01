@@ -2,6 +2,190 @@
 
 ## Unreleased
 
+### Smoother all through
+
+- Zooming a slide, a board, a logbook or the Scroll view is smooth. The page
+  grows and shrinks with the wheel or the fingers and is drawn sharp once, when
+  you stop. It used to be drawn again at every step.
+- Dragging and resizing keep up with the hand on a full slide or board, with
+  the lines that show what lines up.
+- Slides change without a blink, in the editor and in the show, and F5 starts
+  the show sooner.
+- A project opens in about half the time. Searching a page with many notes,
+  and opening a note, are quicker too.
+- A hand on a starboard stops it gliding, and a flick runs on.
+- Going over Home's rows no longer leaves a preview behind, or puts one over a
+  name or a button.
+
+### A file is where you left it
+
+- A logbook, a starboard and a notes page open where you left them, also after
+  a visit to Home or to another file.
+- What you are reading stays put when a pane opens or closes, or the window
+  changes size.
+- The notes page stays where it is when a note is pinned, archived, deleted,
+  edited or brought back.
+- Where nothing of a starboard is in view, **Back to what is on the board**
+  takes you to it.
+- File control's list comes back where it was, and **Back** returns from it to
+  the file it names.
+
+### On a slide
+
+- After **New slide** the words you type go into its title. **Ctrl+Enter** goes
+  on to the next text box, and after the last one makes a new slide. **Ctrl+M**
+  works while you type in a box.
+- A box you are typing in stays open when you change its size, colour or
+  spacing, and when you undo. Its edge moves it.
+- A button pressed on the ribbon gives the keys back to the slide, so an arrow
+  key or Delete is for the object again.
+- What **Undo** puts back comes into view, on a zoomed slide, a board and in a
+  logbook too. The zoom's **+** and **−** keep what you selected in view.
+- **Change the picture**, on a picture's right-click menu, puts another picture
+  in the same place. The width, frame, caption, link and animations stay.
+- Pictures, videos and sounds you drop land where you drop them, selected
+  together, and one undo takes them back.
+- **Ctrl** held while you resize goes from the middle, and a handle's tip says
+  what **Shift** does.
+- **Ctrl+D** again puts the next copy as far on as you moved the last one.
+- An arrow takes hold of a box from just outside its edge, and the box is
+  outlined while you drag.
+- The arrow keys move a box as far up as across. Up and down used to be a
+  shorter step.
+- **Shift+Down** and **Shift+Up** select several slides in the thumbnails. Going
+  to another slide ends that selection. It used to stay, and **Delete** then
+  took slides you had gone on from.
+- Something dragged to the edge of a zoomed slide, a board, the notes or File
+  control scrolls for as long as it is held there.
+- A link's tip says where the link goes.
+- A click on a comment in the pane goes to its slide.
+
+### Tables and charts on a slide
+
+- A click in a selected table puts the caret where you click, and a drag in the
+  cell highlights its words. It used to take a double-click, and a drag moved
+  the table.
+- **Shift+Enter** starts a new line in a cell, and **Enter** or **F2** opens
+  the chosen one.
+- Bold, italic and the colours are for the cell you are in. They used to change
+  the whole table.
+- A right-click has **Add row above** and **Add column left** beside the two
+  there were.
+- A double-click on a chart opens its numbers. **Ctrl+Z** takes back what you
+  did there, and **Enter** on the last row adds another.
+
+### Writing
+
+- In a logbook **Page Down** and **Page Up** take the caret a window along and
+  back to the line it left. **Ctrl+Up** and **Ctrl+Down** go by paragraph.
+- The arrow keys and **Backspace** stop at a picture or a table and do not
+  skip it. A new page comes into view as you type past the foot of one.
+- The ribbon shows the typeface, the alignment and the raised or lowered
+  letters of the words you are in.
+- Bold and italic by key are still there after you used a colour, a size or a
+  typeface. They used to be lost when the file was opened again.
+- **Paint style** takes bold and italic along.
+- Words pasted from Google Docs, Word or a web page keep their bold, italic,
+  links and raised letters. Words from Google Docs used to come in all bold.
+- A double-click takes the word without the space after it. Words you drag
+  keep one space on each side, and one undo takes the move back, with **Track
+  changes** on as well.
+- A picture in a logbook stays selected when you drag it to another page, or
+  make it too large for its own, and that page comes into view. Pictures
+  dropped together are one undo.
+- A look you choose at the end of a word is for what you type next.
+- In a logbook `[] ` at the start of a line begins a checklist, as `- ` begins
+  a list.
+- A link on a line's first word no longer joins the line to the one before.
+- **Undo** pressed once too often keeps what **Redo** can bring back, in a file
+  that came without a page too.
+- The **Headings** list marks the heading you are reading.
+
+### Find
+
+- **Ctrl+F** starts from where you are, marks every match in view and takes
+  the highlighted words as the words to find. **F3** goes to the next one. It
+  no longer types over the words it found.
+- In a notebook it also searches again when you open it, leaves the page alone
+  when the match is in view, and counts only what can be shown.
+
+### In a notebook
+
+- A press in the outline, on a **Uses** button, in the graph or on a link puts
+  that cell right under the top bar, with its section and the ones over it
+  unfolded. The top bar used to cover its first lines. A cell that is hidden
+  says so.
+- The browser's **Back** returns to what you were reading.
+- A notebook that takes a while to open stays behind, in its tab, when you have
+  gone on to another one meanwhile. It used to come up over what you were
+  reading.
+- Filters, type menus, hidden sections and the outline's arrows and eyes keep
+  the cell you are reading where it is.
+- The outline follows you as you read.
+- An enlarged figure has **Previous** and **Next** (or the arrow keys) and says
+  which of how many it is.
+- **Copy** is there on a cell's open code.
+- A cell's buttons take no room until you point at the cell, so more of a long
+  title shows. A press on the empty place no longer hides or pins it.
+- A printed notebook has its long outputs whole.
+
+### Notes and boards
+
+- A note's buttons no longer cover its words.
+- Several objects selected on a board are each outlined.
+- The **Format** button beside what you selected goes along when you move it by
+  key, and steps aside while you drag.
+
+### The show
+
+- **Enter**, **Down**, **Up** and **Backspace** step as they do in PowerPoint.
+  **W** is a white screen, as **B** is a black one, and the people following
+  along see it too.
+- **Presenter** (or **N**) pressed during a show opens the presenter view and
+  the show goes on. Where the browser leaves full screen for the new window, it
+  used to end the show.
+- The pointer goes while it rests, and while the laser is on.
+- A presentation saved as a web page fills the whole window, says when it is
+  over, and has the black and white screens, slide numbers and hidden pointer
+  too.
+- References along the foot of a slide grow and shrink with it, sit above the
+  footer, and are in the PowerPoint file.
+
+### File control and Home
+
+- **Ctrl**+click, **Shift**+click and **Ctrl+A** tick files on File control, and
+  **Shift** on a tick box ticks every one from the last you pressed. Ticked
+  files are dragged together. Large icons have ticks too, and **Esc** takes
+  them off.
+- Only the folder a dragged file would go to is marked.
+- **Ctrl+F** on File control finds a file by its name.
+- The up arrow goes up File control's list. It used to stop at the row you were
+  on.
+- **Duplicate** makes a copy of a file, from the **File** menu or a
+  right-click on Home.
+- The × on a row of Home says the file is kept, and has **Undo**.
+- What you type straight after **Ctrl+K** goes into its search box.
+- **Save** pressed while an autosave was on its way said that another window had
+  saved too, and could keep a second copy of the file. It no longer does.
+- **History** always shows the version you chose. Two pressed quickly could
+  leave the first one on screen under the second one's name. **Open** lists the
+  folder you pressed last in the same way.
+- Home's **Find** takes words in any order, and the down arrow goes on into the
+  list, where **Enter**, **F2** and **Delete** work.
+- Home says when you last worked on a file and which folder it is in, and lists
+  Talk 2 before Talk 10 by name.
+- A double-click on a file opens it and does nothing else. The second click
+  used to land on what came up.
+- **Tab** on Home stays on Home.
+
+### On a phone or a tablet
+
+- One finger scrolls a logbook and moves a starboard. Hold it still first to
+  draw a selecting box. Two fingers zoom and move.
+- On a phone a file has the whole width, and **Thumbnails** or **Pages** at the
+  foot brings that pane out over it.
+- Home's **Sort** fits a phone's screen.
+
 ### A project to show people
 
 - **Present** on File control shows a page made for people to look at: the

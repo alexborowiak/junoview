@@ -163,7 +163,7 @@ def test_presenting_the_arrows_and_the_clicker_keys():
     # only bare arrows: Shift+Up/Down fall through to the code trail
     assert "var pk=!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey" in view
     assert view.index("if(pj){e.preventDefault();partJump(pj);}") \
-        < view.index("if((stage.scrollTop||0)<60) scrollToTrace();")
+        < view.index("          scrollToTrace();")
     assert "else if(pk&&e.key==='ArrowDown'){e.preventDefault();advance();}" \
         in view
     assert "else if(pk&&e.key==='ArrowUp'){e.preventDefault();backStep();}" \
@@ -173,8 +173,12 @@ def test_presenting_the_arrows_and_the_clicker_keys():
     assert ("else if(e.key==='ArrowRight'||e.key==='PageDown'\n"
             "         ||(e.key===' '&&tag!=='button')){e.preventDefault();"
             "advance();}") in view
-    assert ("else if(e.key==='ArrowLeft'||e.key==='PageUp'){\n"
+    assert ("else if(e.key==='ArrowLeft'||e.key==='PageUp'\n"
+            "         ||e.key==='Backspace'){\n"
             "        e.preventDefault();backStep();}") in view
+    # Down and Up step only where there is no code to read under the slide
+    step = view.index("if(e.key==='ArrowDown') advance(); else backStep();")
+    assert "&&!stage.querySelector('.vtrace')" in view[step - 300:step]
 
 
 def test_the_editor_walks_parts_with_nothing_selected():

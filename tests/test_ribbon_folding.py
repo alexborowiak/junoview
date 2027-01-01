@@ -95,7 +95,8 @@ def test_insert_is_tiles_a_named_cell_and_a_drawing_group(out):
             "cg.setAttribute('data-tab',at);") in out
     assert "var drawing='<span><b>Drawing: '+esc(word)+'</b></span>'" in out
     assert "if(stc.innerHTML!==drawing) stc.innerHTML=drawing;" in out
-    assert ".deck.erc-tight .et-status span+span{display:none;}" in out
+    assert (".deck.erc-tight .et-status>span:not(:first-child){display:none;}"
+            in out)
     assert "<span>From notebook</span></button>" in out   # a tile
     assert 'id="ins-chart"' not in out and "var ic2=$('#ins-chart');" not in out
     # ...and the shapes are tiles of their own

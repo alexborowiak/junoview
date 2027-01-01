@@ -1189,20 +1189,30 @@
   function savedDeck(list,name){
     return list.filter(function(p){return p&&p.name===name;})[0];
   }
-  /* One autosave at a time. Two writes in flight carry the same revision,
-     so the second comes back a conflict and is merged and re-sent with
-     every deck's copies: this window colliding with itself. An autosave
-     asked for while one is out waits for it, and several such asks become
-     one (the consolidation if any asked for it). A deliberate Save is
-     never held back. */
+  /* One write at a time. Two in flight carry the same revision, so the
+     second comes back a conflict: this window colliding with itself, which
+     it would put down to another window. What is asked for while one is out
+     waits for it and then writes what is on screen, and several such asks
+     become one: a Save if any was pressed, the consolidation if any asked
+     for it. */
   var projSaving=null,projSaveNext=null;
+  /* `op` is the write that is out, until it is over: one whose answer could
+     not be dealt with is over as well, or nothing would be saved again */
+  function projWriting(op){
+    function over(){if(projSaving===op) projSaving=null;}
+    projSaving=op;
+    op.then(over,over);
+  }
   function saveToProject(silent,embed){
-    if(silent&&projSaving){
+    if(projSaving){
       if(!projSaveNext){
-        var nx=projSaveNext={embed:!!embed,p:null};
-        nx.p=projSaving.then(function(){
-          projSaveNext=null;return saveToProject(true,nx.embed);});
-      } else if(embed) projSaveNext.embed=true;
+        var nx=projSaveNext={silent:true,embed:false,p:null};
+        var go=function(){
+          projSaveNext=null;return saveToProject(nx.silent,nx.embed);};
+        nx.p=projSaving.then(go,go);
+      }
+      if(embed) projSaveNext.embed=true;
+      if(!silent) projSaveNext.silent=false;
       return projSaveNext.p;
     }
     flushTextEdits();   /* the words still in the DOM are part of the save */
@@ -1300,6 +1310,8 @@
     var op;
     if(sliced){
       op=consolidateSliced(merged).then(function(b){
+        /* a Save pressed meanwhile writes every copy itself, and newer */
+        if(projSaveNext&&!projSaveNext.silent) return true;
         body=b.body;whole=embLoaded?b.whole:[];
         if(!whole.length&&asked===projAnswered) return true;
         return projSendSliced(body).then(landed).catch(refused);
@@ -1312,8 +1324,7 @@
        click waits behind the saved snapshot and migrates it as one unit. */
     if(savedHist) snapTake('saved',savedHist,op);
     if(typeof vsSaveSeen==='function') vsSaveSeen(op);   /* no older version is moved across a save */
-    projSaving=op;
-    op.then(function(){if(projSaving===op) projSaving=null;});
+    projWriting(op);
     return op;
   }
   /* ---- The idle consolidation in slices ---------------------------------
@@ -3330,6 +3341,8 @@
       &&deckOnStage())?pres.name:'';
     deckLeftAt=typeof cur==='number'?cur:0;
     if(!pres||!pres.name) return;
+    /* where it is scrolled to, for coming back to it (54b) */
+    if(typeof viewKeep==='function') viewKeep();
     if(typeof deckEndTyping==='function') deckEndTyping();
     if(typeof liveLeaving==='function') liveLeaving();
     flushDraftWrite();
@@ -6138,8 +6151,29 @@
         ending=null;
         on.forEach(function(x){try{x.cancel();}catch(e){}});};
     }
+    /* One screen over the slide: black, white, or the end of the show.
+       `w` is which, and the same again takes it away. */
+    var cover=null,digits='',digitsT=0,restT=0;
+    function covered(w){return !!cover&&cover.className==='jv-cover '+w;}
+    function covers(w){
+      var was=covered(w);
+      if(cover){cover.remove();cover=null;}
+      if(!w||was) return;
+      cover=d.createElement('div');cover.className='jv-cover '+w;
+      if(w==='end') cover.textContent='End of the show. Click to leave.';
+      ov.insertBefore(cover,bar);
+    }
+    /* the pointer goes while it rests on the show */
+    function rests(e){
+      if(!ov) return;
+      W.clearTimeout(restT);
+      if(ov.className&&!e.movementX&&!e.movementY) return;
+      ov.className='';
+      restT=W.setTimeout(function(){if(ov) ov.className='jv-rest';},2500);
+    }
     function show(i,self){
       if(!ov) return;
+      covers('');
       i=Math.max(0,Math.min(frames.length-1,i));
       /* Next at the end, Back at the start: what is up stays, with its
          entrances and its videos as they are */
@@ -6210,7 +6244,13 @@
       }catch(e){}
     }
     function step(n){
-      if(n>0&&LOOP&&at===frames.length-1) round(); else show(at+n);
+      /* the end screen, and one more Next leaves; Back is the slide again */
+      if(covered('end')){if(n>0) stop(); else covers('');return;}
+      if(cover){covers('');return;}
+      if(n>0&&at===frames.length-1){
+        if(LOOP) round(); else if(!auto) covers('end');
+      }
+      else show(at+n);
     }
     /* By touch (or with a pen). The buttons come up once the finger has
        been off the screen for a moment, and go by themselves: so none
@@ -6323,6 +6363,8 @@
          a gradient or a clip in a frame that is hidden paints nothing. */
       d.body.insertBefore(ov,d.body.firstChild);
       d.documentElement.style.overflow='hidden';   /* no page scrolling under it */
+      /* ...nor the strip the page keeps for its scroll bar */
+      d.documentElement.style.scrollbarGutter='auto';
       /* pinched bigger, a finger that goes past the page's edge would have
          the browser go back a page, or load this one again */
       d.documentElement.style.overscrollBehavior='none';
@@ -6343,9 +6385,10 @@
         /* a press on a clip is the clip's (htmlClips) */
         if(e.target.closest&&e.target.closest('a,button,input,textarea,'
           +'select,video,iframe,.an-video,.jv-bar')) return;
-        if(frames[at].getAttribute('data-jv-nc')) return;
+        if(frames[at].getAttribute('data-jv-nc')&&!cover) return;
         step(1);
       });
+      ov.addEventListener('mousemove',rests);
       ov.addEventListener('pointerdown',pressed);
       ov.addEventListener('touchmove',moved,{passive:false});
       ov.addEventListener('pointerup',lifted);
@@ -6372,11 +6415,13 @@
       full(false);
       var sl=frames[at].getAttribute('data-jv-s');
       if(ro) ro.disconnect();
-      ov.remove();ov=null;stage=null;
+      ov.remove();ov=null;stage=null;cover=null;
       filmsOn={};
       if(films) films.only(null);
       d.documentElement.style.overflow='';
+      d.documentElement.style.scrollbarGutter='';
       d.documentElement.style.overscrollBehavior='';
+      W.clearTimeout(restT);
       var pg=d.querySelector('#print-root>.print-page[data-jv-s="'+sl+'"]');
       if(pg&&pg.scrollIntoView) pg.scrollIntoView();
     }
@@ -6406,7 +6451,19 @@
       }
       var next={ArrowRight:1,ArrowDown:1,' ':1,PageDown:1,Enter:1,n:1,N:1};
       var prev={ArrowLeft:1,ArrowUp:1,PageUp:1,Backspace:1,p:1,P:1};
-      if(next[k]) step(1);
+      /* a slide's number, then Enter */
+      if(/^[0-9]$/.test(k)){
+        digits=(digits+k).slice(-4);
+        W.clearTimeout(digitsT);
+        digitsT=W.setTimeout(function(){digits='';},2500);
+        return;
+      }
+      var want=k==='Enter'?digits:'';
+      digits='';
+      if(want){if(slides[+want-1]!=null) show(frameAt(slides[+want-1],0));}
+      else if(k==='b'||k==='B'||k==='.') covers('black');
+      else if(k==='w'||k==='W'||k===',') covers('white');
+      else if(next[k]) step(1);
       else if(prev[k]) step(-1);
       else if(k==='s'||k==='S'){
         still=!still;
@@ -6415,7 +6472,7 @@
       }
       else if(k==='Home') show(0);
       else if(k==='End') show(frames.length-1);
-      else if(k==='Escape') stop();
+      else if(k==='Escape'){if(cover&&!covered('end')) covers(''); else stop();}
       else if(k==='f'||k==='F') full(!d.fullscreenElement);
       else return;
       e.preventDefault();e.stopImmediatePropagation();
@@ -6449,6 +6506,11 @@
     +'@media print{#jv-narrate{display:none!important;}}'
     +'#jv-show{position:fixed;inset:0;z-index:30;background:#000;'
     +'overflow:hidden;cursor:default;touch-action:pinch-zoom;}'
+    +'#jv-show.jv-rest,#jv-show.jv-rest *{cursor:none!important;}'
+    +'#jv-show .jv-cover{position:absolute;inset:0;display:flex;'
+    +'align-items:center;justify-content:center;background:#000;'
+    +'color:#ffffffb0;font:16px system-ui,sans-serif;}'
+    +'#jv-show .jv-cover.white{background:#fff;}'
     +'#jv-show .jv-box{position:absolute;left:0;top:0;width:100%;'
     +'height:100%;overflow:hidden;}'
     +'#jv-show .jv-sheet{position:absolute;inset:0;}'
@@ -8446,8 +8508,9 @@
     toast(msg);
   }
   /* A slide's furniture as text boxes: the watermark, the header and
-     footer, and the number, at the places and sizes paintFurniture gives
-     them (sizes in percent of the page height) */
+     footer, the references along its foot, the presentation's name and the
+     number, at the places and sizes paintFurniture gives them (sizes in
+     percent of the page height) */
   /* what each of a slide's groups is called, for those with a name */
   function pptxGroups(s){
     var o={};
@@ -8486,6 +8549,23 @@
         furnText(v.text,i),{size:sz,color:v.color?tokVal(v.color):quiet,
           align:v.align||'',name:f[1]}));
     });
+    var refs=citeFootFor((pres.slides||[])[i]);
+    if(refs){
+      /* as many lines as they run to, standing on the strip's bottom: a
+         letter is about half as wide as it is high */
+      var ra=citeFootAt(i),pgr=pageOf((pres.slides||[])[i]),
+        rh=Math.ceil(refs.length*ra.size*0.5/(88.5*pgr.aw/pgr.ah))
+          *ra.size*1.35+0.6;
+      front.push(box(4,100-ra.bottom-rh,88.5,rh,refs,
+        {size:ra.size,color:quiet,name:'References'}));
+    }
+    var mark=pzLabelOf(i),corner=pzMark().at;
+    if(mark){
+      var rt=corner.charAt(1)==='r';
+      front.push(box(rt?(corner==='br'?47:52):4,
+        corner.charAt(0)==='t'?2.4:100-2.4-3.2,44,3.2,mark,
+        {size:2,color:quiet,align:rt?'right':'',name:'Presentation name'}));
+    }
     if(pres.showNums){
       var nt=String((typeof pzPageNo==='function')?pzPageNo(i):(i+1));
       var nb=box(80,100-3.2-3.6,17.4,3.6,nt,
@@ -9859,7 +9939,7 @@
       var all={list:[],p:null};
       projAsks=all;
       all.p=Promise.resolve().then(function go(){
-        if(projSaving) return projSaving.then(go);
+        if(projSaving) return projSaving.then(go,go);
         projAsks=null;
         return projectWrite(all.list);
       });
@@ -9919,8 +9999,7 @@
             projFailed(e2,true,again);
             return false;});
       });
-    projSaving=op;
-    op.then(function(){if(projSaving===op) projSaving=null;});
+    projWriting(op);
     return op;
   }
   /* ---- The copy beside the notebooks of a file kept in a folder ----
@@ -10538,13 +10617,12 @@
         if(pop.hidden||mode!=='text'
            ||(foundGen===deckGen&&foundIn===pres)) return;
         scan();
-        if(at>=0) paintHit(hits[at]);
       },250);
     }
     function scan(){
-      hits=[];paintHit(null);
+      hits=[];
       /* another file is looked through from its start */
-      if(pres&&foundOf!==pres.name){foundOf=pres.name;at=-1;}
+      if(pres&&foundOf!==pres.name){foundOf=pres.name;at=-1;from=null;}
       foundGen=deckGen;foundIn=pres;
       var re=rx();
       if(re) fields().forEach(function(f,fi){
@@ -10560,7 +10638,30 @@
         }
       });
       if(at>=hits.length) at=hits.length-1;
-      render();
+      paint();render();
+    }
+    /* Where you are, which is where Find starts: {si: the slide on screen,
+       ord and start: the match last shown}, or in a logbook {si: the page
+       its section starts on, start: the letter the caret is at, flow:1}.
+       Null is the start of the file. */
+    var from=null;
+    function firstFrom(){
+      for(var i=0;from&&i<hits.length;i++){
+        var h=hits[i],f=h.f;
+        if(from.flow&&!f.flow) continue;
+        if(f.si>from.si||(f.si===from.si&&(from.ord==null||f.ord>from.ord
+           ||(f.ord===from.ord&&h.start>=from.start)))) return i;
+      }
+      return 0;
+    }
+    /* ...read off a logbook's caret, or off the slide on screen */
+    function fromHere(c){
+      var pl=c&&typeof lbPlaces==='function'?lbPlaces():null;
+      if(!pl){from=pres&&!isLogbook()?{si:cur}:null;return;}
+      var run=lbRunOf(pl.key);
+      from={si:run.at,ord:-1,start:pl.from(c),flow:1};
+      fields().forEach(function(f,i){
+        if(f.flow&&f.key===pl.key) from.ord=i;});
     }
     function preview(h){
       /* the words round it as they read: "Figure 1", not its source */
@@ -10582,15 +10683,16 @@
     }
     function render(){
       cntEl.textContent=hits.length
-        ?((at>=0?at+1:1)+' of '+hits.length)
+        ?((at>=0?at:firstFrom())+1)+' of '+hits.length
         :(qi.value?(rxBad?'not a pattern':'no matches'):'');
       listEl.innerHTML='';
+      var now=null;
       hits.slice(0,120).forEach(function(h,k){
         var b=document.createElement('button');
         b.className='find-hit'+(k===at?' cur':'');
         var n=document.createElement('span');n.className='fh-n';
         /* a box named by its own first words would say them twice */
-        var fl=String(h.f.label||''),fw='';
+        var fl=String(h.f.label||'').replace(/\s+/g,' '),fw='';
         try{fw=String(h.f.get()||'').replace(/\s+/g,' ').trim();}catch(e){}
         if(fl&&fw.indexOf(fl.replace(/\u2026$/,'').trim())===0) fl='';
         n.textContent=(h.f.flow||h.f.fn?'':slideNo(h.f.si)+'.'+(fl?' ':''))
@@ -10599,9 +10701,14 @@
         if(n.textContent) b.appendChild(n);
         b.appendChild(preview(h));
         b.addEventListener('click',function(){
-          fresh();at=Math.min(k,hits.length-1);goHit();});
+          fresh();at=Math.min(k,hits.length-1);
+          /* (the row pressed is drawn again: the keys go to the box) */
+          qi.focus({preventScroll:true});
+          goHit();});
         listEl.appendChild(b);
+        if(k===at) now=b;
       });
+      if(now) listEl.scrollTop=now.offsetTop-listEl.offsetTop-60;
       if(hits.length>120){
         var more=document.createElement('div');
         more.className='selpane-empty';
@@ -10610,42 +10717,114 @@
       }
     }
     /* land on the hit: go to its slide and select the item, so you can see
-       what you are about to change */
+       what you are about to change. In a logbook the page goes to the
+       words, and the keys stay where they were: in Find, or in the words,
+       where the match is then selected. */
     function goHit(){
-      var h=hits[at]; if(!h) return;
-      if(h.f.flow){lbRevealText(h.start,h.len,h.f.key);render();return;}
-      if(h.f.fn){lbFnReveal(h.f.fn,h.f.key,h.start,h.len);render();return;}
-      if(cur!==h.f.si){cur=h.f.si;refresh();}
-      if(h.f.step!=null&&chsOk()&&chsCur(h.f.a)!==h.f.step){
-        ensureOids(pres.slides[cur]);chsGoTo(h.f.a,h.f.step);}
-      var l=stage.querySelector('.annot-layer');
-      if(l) selectAnnot(l,h.f.idx);
-      paintHit(h);
+      var h=hits[at],ae=document.activeElement,r; if(!h) return;
+      var keys=pop.contains(ae)?ae:null;
+      from={si:h.f.si,ord:h.f.ord,start:h.start};
+      if(h.f.fn) lbFnReveal(h.f.fn,h.f.key,h.start,h.len);
+      else if(h.f.flow){
+        from.flow=1;
+        if(!keys) lbRevealText(h.start,h.len,h.f.key);
+        else lbEnterSection(h.f.key);
+        r=paint();
+        if(r&&keys) lbShow(r);
+      } else {
+        if(cur!==h.f.si){cur=h.f.si;refresh();}
+        if(h.f.step!=null&&chsOk()&&chsCur(h.f.a)!==h.f.step){
+          ensureOids(pres.slides[cur]);chsGoTo(h.f.a,h.f.step);}
+        var l=stage.querySelector('.annot-layer');
+        if(l) selectAnnot(l,h.f.idx);
+        r=paint();
+      }
+      if(r) clearOf(r);
       render();
+      if(keys&&keys.isConnected&&document.activeElement!==keys)
+        keys.focus({preventScroll:true});
     }
-    /* The words found are lit where they stand in the box, as a
-       logbook's are selected. A highlight, not a selection: the keys stay
-       in Find for the next Enter. The box's words are its paragraphs with
-       no line break between them, and what is lit is checked against what
-       was found, so a page of the box that is not the one drawn lights
-       nothing. */
-    function paintHit(h){
-      if(!window.CSS||!CSS.highlights||typeof window.Highlight!=='function')
-        return;
-      CSS.highlights.delete('jv-find');
-      if(!h||!h.f.box) return;
-      var l=stage.querySelector('.annot-layer');
-      var tx=l&&l.querySelector('.an-item[data-idx="'+h.f.idx+'"] .an-tx');
-      if(!tx) return;
+    /* The words found are lit where they stand, the match Find is at and,
+       more lightly, every other on the page. Highlights, not a selection:
+       the keys stay in Find, so what is typed next is still what to look
+       for. Returns the range of the match Find is at. */
+    var litIn=null;
+    function unlight(){
+      litIn=null;
+      if(window.CSS&&CSS.highlights){
+        CSS.highlights.delete('jv-find');CSS.highlights.delete('jv-found');}
+    }
+    function paint(){
+      unlight();
+      if(pop.hidden||mode!=='text'||!hits.length||!window.CSS
+         ||!CSS.highlights||typeof window.Highlight!=='function') return null;
+      var lb=isLogbook(),pl=lb?lbPlaces():null,now=null,
+        l=stage.querySelector('.annot-layer'),all=new window.Highlight();
+      litIn=lb?lbTx():l;
+      hits.slice(0,LIT_MOST).forEach(function(h,i){
+        var r=h.f.flow?(pl&&pl.key===h.f.key?pl.range(h.start,h.len):null)
+          :h.f.box&&h.f.si===cur&&l?boxRange(h,l):null;
+        if(!r) return;
+        if(i===at) now=r; else all.add(r);
+      });
+      if(all.size) CSS.highlights.set('jv-found',all);
+      if(now) CSS.highlights.set('jv-find',new window.Highlight(now));
+      return now;
+    }
+    var LIT_MOST=3000;
+    /* A box's words are its paragraphs with no line break between them, and
+       what is lit is checked against what was found, so a page of the box
+       that is not the one drawn lights nothing. */
+    function boxRange(h,l){
+      var tx=l.querySelector('.an-item[data-idx="'+h.f.idx+'"] .an-tx');
+      if(!tx) return null;
       var t=h.f.get(),s0=h.start-t.slice(0,h.start).split('\n').length+1;
       var r=runRange(tx,{s:s0,e:s0+h.len});
-      if(r&&r.toString()===t.substr(h.start,h.len))
-        CSS.highlights.set('jv-find',new window.Highlight(r));
+      return r&&r.toString()===t.substr(h.start,h.len)?r:null;
+    }
+    /* words of a logbook brought into view, clear of Find's own panel,
+       which stands over the right of the page */
+    function lbShow(r){
+      var w=r.getBoundingClientRect(),sr=stage.getBoundingClientRect(),
+        p=pop.getBoundingClientRect(),
+        side=w.right>p.left-6&&w.left<p.right+6;
+      var under=side&&w.bottom>p.top-6&&w.top<p.bottom+6;
+      if(!under&&w.top>=sr.top+30&&w.bottom<=sr.bottom-30) return;
+      var to=sr.top+sr.height/3;
+      if(side&&to<p.bottom+14&&p.bottom+14+w.height<sr.bottom-30)
+        to=p.bottom+14;
+      if(typeof svIgnoreUntil==='number')
+        svIgnoreUntil=performance.now()+250;
+      stage.scrollTop+=w.top-to;
+    }
+    /* The panel stands clear of the words it found: where it opens, or
+       under them, or at the other side of the page. */
+    function panelHome(){
+      pop.style.top=pop.style.left=pop.style.right='';
+      floatBelowRibbon(pop);
+    }
+    function clearOf(r){
+      if(pop.style.left||pop._under) panelHome();
+      pop._under=false;
+      var w=r.getBoundingClientRect(); if(!w.width) return;
+      function over(){
+        var p=pop.getBoundingClientRect();
+        return w.right>p.left-6&&w.left<p.right+6
+          &&w.bottom>p.top-6&&w.top<p.bottom+6;
+      }
+      if(!over()) return;
+      var h=pop.offsetHeight;
+      if(w.bottom+14+h<=window.innerHeight-8){
+        pop.style.top=(w.bottom+14)+'px';pop._under=true;return;}
+      pop.style.left=(stage.getBoundingClientRect().left+12)+'px';
+      pop.style.right='auto';
+      if(over()) panelHome();
     }
     function step(d){
       fresh();
       if(!hits.length) return;
-      at=at<0&&d<0?hits.length-1:(at+d+hits.length)%hits.length;
+      at=at>=0?(at+d+hits.length)%hits.length
+        :(firstFrom()+(d<0?-1:0)+hits.length)%hits.length;
       goHit();
     }
     /* one run of a field becomes v: a text box keeps its formatting
@@ -10654,11 +10833,13 @@
       /* with changes tracked in a logbook, the words found stay struck
          through beside the new ones */
       if(f.flow&&lbTrackOn()){
+        var ae=document.activeElement;
         lbRevealText(st,ln,f.key);
         var tx=lbEditor();
         if(tx){
           if(v) lbTrackInsert(tx,v); else lbTrackDelete(tx,'deleteByCut');
           flushTextEdits();
+          if(pop.contains(ae)) ae.focus({preventScroll:true});
           return;
         }
       }
@@ -10676,7 +10857,7 @@
     }
     function replaceOne(){
       fresh();
-      var h=hits[at]||hits[0]; if(!h) return;
+      var h=hits[at]||hits[firstFrom()]; if(!h) return;
       if(h.f.shut){
         var pid=partOfSlide(pres.slides[h.f.si]);
         toast(pid?partSays(pid)
@@ -10697,9 +10878,9 @@
         if(x.f.ord<h.f.ord||(x.f.ord===h.f.ord&&x.start<to)) return false;
         at=i;return true;});
       caretAfter(h.f,to);
-      /* (Enter in Replace with goes on replacing, so the keys stay there) */
-      if((h.f.flow||h.f.fn)&&document.activeElement!==ri&&hits.length) goHit();
-      else render();
+      /* (Enter in Replace with goes on replacing: the keys stay there) */
+      if((h.f.flow||h.f.fn)&&hits.length) goHit();
+      else{paint();render();}
       toast('Replaced 1');
     }
     /* where the caret goes back to when Find closes: after the words last
@@ -10742,6 +10923,7 @@
       if(shut) also+='. '+shut+' in locked objects '
         +(shut===1?'was':'were')+' left';
       if(!n){toast(also?'Nothing replaced'+also:'Nothing to replace',6000);return;}
+      at=-1;
       markDirty();refresh();scan();
       toast('Replaced '+n+(n===1?' match':' matches')+also,also?6000:undefined);
     }
@@ -10944,13 +11126,24 @@
        has already ticked into this non-modal popover. */
     function fmtSync(){
       if(pop.hidden) return;
-      if(mode==='text') freshSoon();
+      if(mode==='text'){
+        freshSoon();
+        /* the words were drawn again: lit where they are now */
+        if(litIn&&!litIn.isConnected) litSoon();
+      }
       if(mode!=='fmt') return;
       if(fmtRef()===fmtBuiltFor) return;
       fmtBuild();
     }
+    var litT=0;
+    function litSoon(){
+      clearTimeout(litT);
+      litT=setTimeout(function(){
+        if(!pop.hidden&&foundGen===deckGen&&foundIn===pres) paint();},60);
+    }
     function setMode(m){
       mode=m;
+      if(m==='text') litSoon(); else unlight();
       $$('#find-pop [data-fmode]').forEach(function(el){
         el.hidden=(el.getAttribute('data-fmode')!==m);});
       if(fmtPanel) fmtPanel.hidden=(m!=='fmt');
@@ -10974,16 +11167,25 @@
     /* where the caret was in a logbook's words when Find was opened from
        them (Ctrl+F), to go back to when Find closes with no match shown */
     var findLb=null;
+    /* the words highlighted in the page, when they are on one line */
+    function marked(){
+      var s=window.getSelection(),t=s&&s.rangeCount&&!s.isCollapsed
+        &&activeTextEditable()?String(s).replace(/\u200b/g,''):'';
+      return t.trim()&&t.length<=200&&!/[\n\t]/.test(t)?t.trim():'';
+    }
     function open(q){
       /* an open menu would stand over it */
       popsShut();if(APP.menusShut) APP.menusShut();
       /* on a notes page, the notes' own search */
       if(typeof jnFindOpen==='function'&&jnFindOpen(q)) return;
-      /* (only as it opens: asked again while open, the keys are in Find) */
-      if(pop.hidden) findLb=(typeof lbCaretGet==='function'
-        &&typeof isLogbook==='function'&&isLogbook())?lbCaretGet():null;
-      /* from Search, with what was typed there */
+      /* (asked again with the keys in Find, they say nothing new) */
+      var words=marked(),c=lbHere();
+      if(pop.hidden||c) findLb=c;
+      if(pop.hidden||c||words){
+        foundOf=pres?pres.name:'';fromHere(c);at=-1;}
+      /* from Search, with what was typed there; else what is highlighted */
       if(typeof q==='string'&&q) qi.value=q;
+      else if(words) qi.value=words;
       rangeSync();
       /* on the overlay owner's stack, so a top-bar menu closes it rather
          than opening underneath it */
@@ -10996,39 +11198,52 @@
          seeded by example, and a stale example is worse than none */
       if(mode==='fmt') fmtBuild();
       if(mode===(isLogbook()?'fmt':'go')) setMode('text');
-      /* seed from whatever text box you had selected — the thing you were
-         looking at is usually the thing you want to find */
       qi.focus();qi.select();
       scan();
+      /* the words highlighted are themselves a match: the one it is at */
+      if(words&&hits.length){at=firstFrom();paint();render();}
     }
     function close(){
       if(typeof overlayHide==='function') overlayHide(pop);
-      pop.hidden=true;at=-1;paintHit(null);}
+      pop.hidden=true;}
     [qi,ri].forEach(function(el){
       el.addEventListener('keydown',function(e){
         keysHeld(e);
-        if(e.key==='Enter'){e.preventDefault();
-          if(el===ri) replaceOne(); else step(e.shiftKey?-1:1);}
+        if(e.key==='F3'||(e.key==='Enter'&&el===qi)){
+          e.preventDefault();step(e.shiftKey?-1:1);}
+        else if(e.key==='Enter'){e.preventDefault();replaceOne();}
         else if(e.key==='Escape'){e.preventDefault();close();}
       });
     });
-    /* In a logbook the match is highlighted in the words, which puts the
-       keyboard in the words (lbRevealText). Without this the second Enter,
-       meant to go to the next match, would type over the first. While Find
-       is open, Enter in the running text is still Find's. */
+    /* the caret in a logbook's words, or null with the keys elsewhere */
+    function lbHere(){
+      return typeof isLogbook==='function'&&isLogbook()
+        &&typeof lbCaretGet==='function'?lbCaretGet():null;
+    }
+    /* With the keys in a logbook's words and Find open, F3 is the next
+       match from the caret and Escape closes Find. Every other key is the
+       words': they can be put right with Find standing by. */
     document.addEventListener('keydown',function(e){
-      if(pop.hidden) return;
-      var ae=document.activeElement;
-      if(!(ae&&ae.classList&&ae.classList.contains('lb-tx'))) return;
-      if(e.ctrlKey||e.metaKey||e.altKey) return;
-      if(e.key==='Enter'||e.key==='F3'){
-        e.preventDefault();e.stopPropagation();
-        step(e.shiftKey?-1:1);
-      } else if(e.key==='Escape'){
-        e.preventDefault();e.stopPropagation();
-        close();
-      }
+      if(pop.hidden||e.ctrlKey||e.metaKey||e.altKey) return;
+      if(e.key!=='F3'&&e.key!=='Escape') return;
+      var c=lbHere();
+      if(!c) return;
+      e.preventDefault();e.stopPropagation();
+      if(e.key==='Escape'){close();return;}
+      fresh();
+      /* (past the match the caret is on, which is selected) */
+      fromHere({a:c.b,ao:c.bo});at=-1;step(e.shiftKey?-1:1);
     },true);
+    /* back in Find from the words, it goes on from the caret there */
+    qi.addEventListener('focus',function(e){
+      var t=e.relatedTarget;
+      if(!t||!t.classList||!t.classList.contains('lb-tx')) return;
+      var k=typeof lbCaretKept==='function'?lbCaretKept():null;
+      if(!k||!k.c||k.key!==t._lbKey) return;
+      fromHere(k.c);findLb=k.c;at=-1;
+      if(foundGen===deckGen&&foundIn===pres){paint();render();}
+      else freshSoon();
+    });
     qi.addEventListener('input',function(){at=-1;scan();});
     [ckCase,ckWord,ckRx,rgSel,rgFrom,rgTo].forEach(function(c){
       if(c) c.addEventListener('change',function(){
@@ -11039,23 +11254,27 @@
        which hands the keys to the control Find hangs from: the Search box
        at the top. Left there, the next words typed would go into Search
        and its list of recent commands would open, so Search is closed
-       again. In a logbook the caret then goes back where it was, unless a
-       match is highlighted in the text (the keys are there already) or the
-       user went elsewhere. Watched on the panel itself, because Escape
-       does not go through close(). */
+       again. In a logbook the match Find was at is then selected, as Word
+       leaves it, or with none shown the caret goes back where it was,
+       unless the keys had gone elsewhere (keysIn). Watched on the panel
+       itself, because Escape does not go through close(). */
+    var keysIn=false;
+    document.addEventListener('focusin',function(e){
+      if(!pop.hidden) keysIn=pop.contains(e.target);},true);
     if(window.MutationObserver) new MutationObserver(function(){
       if(!pop.hidden) return;
-      paintHit(null);
-      var back=findLb;findLb=null;
+      unlight();
+      pop.style.left=pop.style.right='';pop._under=false;
+      var back=findLb,h=hits[at],mine=keysIn;findLb=null;at=-1;keysIn=false;
       var sb=document.activeElement;
       if(sb&&sb.id==='rbn-search-in'&&typeof cmdClose==='function') cmdClose();
-      if(!back||!(typeof isLogbook==='function'&&isLogbook())) return;
+      if(!mine||!(typeof isLogbook==='function'&&isLogbook())) return;
+      if(!(h&&h.f.flow&&foundGen===deckGen&&foundIn===pres)) h=null;
+      if(!back&&!h) return;
       setTimeout(function(){
         if(!pop.hidden) return;
-        var ae=document.activeElement;
-        if(ae&&ae.classList&&ae.classList.contains('lb-tx')) return;
-        if(ae&&ae!==document.body&&ae.id!=='rbn-search-in') return;
-        if(typeof lbCaretPut==='function') lbCaretPut(back);
+        if(h) lbRevealText(h.start,h.len,h.f.key);
+        else if(typeof lbCaretPut==='function') lbCaretPut(back);
       },0);
     }).observe(pop,{attributes:true,attributeFilter:['hidden']});
     $('#find-next').addEventListener('click',function(){step(1);});

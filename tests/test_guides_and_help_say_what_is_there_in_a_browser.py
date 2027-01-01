@@ -259,9 +259,12 @@ def test_a_command_acts_on_the_words_that_were_highlighted(app):
     _search(app, "bold")
     assert app.evaluate("()=>String(getSelection())") == "three"
     # with the caret in the words, nothing of an object's is offered live
+    # (the Duplicate that is there is the file's)
     app.keyboard.press("ArrowRight")
     rows = _search(app, "duplicate")
-    assert not rows or "Select an object first" in rows[0], rows
+    assert rows[0].startswith("Duplicate File "), rows
+    assert all("Select an object first" in r or r.startswith("Find ")
+               for r in rows[1:]), rows
 
 
 def test_a_logbook_has_no_show_to_find(app):

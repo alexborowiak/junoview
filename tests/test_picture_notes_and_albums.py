@@ -183,8 +183,8 @@ def test_notes_with_nothing_in_them_are_not_kept():
     assert got[7] == "t4" and got[8] == "t1"
 
 
-_TREE_FNS = ("projTreeModel", "projPathNorm", "deviceSafe", "projBase",
-             "projParent", "projKindOf", "projExt", "binderShort")
+_TREE_FNS = ("nameCmp", "projTreeModel", "projPathNorm", "deviceSafe",
+             "projBase", "projParent", "projKindOf", "projExt", "binderShort")
 _PROJ = {"name": "Climate", "kind": "binder", "slides": [],
          "members": [{"deck": "Climate - Talk", "own": 1}],
          "dirs": ["images", "papers"],

@@ -428,6 +428,11 @@
     var card=document.createElement('div');
     card.className='cmt-card'+(c.done?' done':'');
     card.dataset.cm=c.id;
+    /* a press on the card goes to what it is about: not one on its buttons,
+       nor the end of highlighting its words */
+    card.addEventListener('click',function(e){
+      if(!e.target.closest('button,a,input,select,textarea')
+         &&getSelection().isCollapsed) cmtReveal(r);});
     var head=document.createElement('div');head.className='cmt-head';
     var on=document.createElement('button');
     on.type='button';on.className='cmt-link';on.textContent=cmtWhere(s,c);

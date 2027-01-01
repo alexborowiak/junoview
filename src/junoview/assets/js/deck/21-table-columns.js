@@ -873,10 +873,10 @@
      A second kind of selection beside the item selection, needed for
      merging. It is as small as it can be: a click on a cell that does not
      move the table picks that cell, a Shift+click stretches it to a
-     rectangle, typing in a cell picks it, and it belongs to the one table
-     that is selected. Choosing anything else clears it. A region is picked
-     whole. The commands read it through tblPick(), which answers null when
-     it is stale. */
+     rectangle, typing in a cell picks it (`own`), and it belongs to the one
+     table that is selected. Choosing anything else clears it. A region is
+     picked whole. The commands read it through tblPick(), which answers null
+     when it is stale. */
   var tblSel=null;
   /* PURE. The cells from r0, c0 to r1, c1, grown until no merged one is cut
      by the edge: [r0, c0, r1, c1] */
@@ -923,13 +923,14 @@
     if(!tblSel) return;
     tblSel=null;tblPaint();
   }
-  /* A block of cells picked in the one selected table, {a,p}; null for a
-     single cell, which only says where the caret goes. Delete, copy and
-     cut are then about the cells and not the table. */
+  /* The cells picked in the one selected table, {a,p}: several, or the one
+     that is or was being typed in. Null for a cell only clicked as the table
+     was selected, which says where the caret goes and a row is added. Delete,
+     copy, cut and the colours are then about the cells and not the table. */
   function tblBlock(){
     var s=pres.slides[cur],a=s&&(s.annots||[])[selAnnot];
     var p=selSet.length===1?tblPick(a):null;
-    return p&&!p.one?{a:a,p:p}:null;
+    return p&&(!p.one||tblSel.own)?{a:a,p:p}:null;
   }
   /* their words taken out, the table kept */
   function tblBlockClear(){
@@ -987,9 +988,11 @@
     }catch(e){textOnly();}
     return b.p.n;
   }
-  /* B on them: bold, or not when they all are */
+  /* B on the picked cells, one or many: bold, or not when they all are */
   function tblBlockBold(){
-    var b=tblBlock(); if(!b||lockedAll(b.a)) return false;
+    var s=pres.slides[cur],a=s&&(s.annots||[])[selAnnot],
+      b={a:a,p:selSet.length===1?tblPick(a):null};
+    if(!b.p||lockedAll(a)) return false;
     var cs=tblCells(b.a,b.p),on=!tblBoldAll(b.a,cs);
     tblApply(function(t){tblBoldSet(t,cs,on);});
     return true;
@@ -1012,16 +1015,24 @@
       r=+td.dataset.r,c=+td.dataset.c;
     if(!p||r<p.r0||r>p.r1||c<p.c0||c>p.c1) tblPickCell(selAnnot,r,c);
   }
+  /* "4 cells copied", "1 cell cut" */
+  function cellsSay(n,did){return n+' cell'+(n===1?'':'s')+' '+did;}
   function tblBlockCut(){
     var n=tblBlock()&&!lockedAll(tblBlock().a)?tblBlockCopy():0;
     if(n) tblBlockClear();
     return n;
   }
-  /* the picked cells wear .tc-sel; drawn on the live table without a
-     re-render, and again by drawTable on every render after */
+  /* The picked cells wear .tc-sel; one that only says where (see tblBlock)
+     wears .tc-at with it, and is a ring without the tint. Drawn on the live
+     table without a re-render, and again by drawTable on every render
+     after. */
+  function tblPickMark(td,p){
+    td.classList.add('tc-sel');
+    td.classList.toggle('tc-at',p.one&&!tblSel.own);
+  }
   function tblPaint(){
     $$('.an-table td.tc-sel,.an-table th.tc-sel').forEach(function(td){
-      td.classList.remove('tc-sel');});
+      td.classList.remove('tc-sel','tc-at');});
     var s=pres.slides[cur],a=s&&(s.annots||[])[selAnnot];
     var p=tblPick(a); if(!p) return;
     var host=document.querySelector('.deck-stage .an-item.an-table[data-idx="'
@@ -1029,7 +1040,7 @@
     if(!host) return;
     $$('[data-r]',host).forEach(function(td){
       var r=+td.dataset.r,c=+td.dataset.c;
-      if(r>=p.r0&&r<=p.r1&&c>=p.c0&&c<=p.c1) td.classList.add('tc-sel');
+      if(r>=p.r0&&r<=p.r1&&c>=p.c0&&c<=p.c1) tblPickMark(td,p);
     });
   }
 

@@ -50,6 +50,7 @@ def test_the_stamp_from_git(fresh, monkeypatch):
     answers = {
         "log": "70c3964aaaa 70c3964 2026-10-09T12:17:59+01:00",
         "rev-list": "879",
+        "rev-parse": "false",
         "status": "",
     }
     seen = []
@@ -76,14 +77,27 @@ def test_the_stamp_from_git(fresh, monkeypatch):
 
 def test_the_build_number_carries_on(fresh, monkeypatch):
     answers = {"log": "f00 f00 2026-01-02T03:04:05+00:00", "rev-list": "1",
-               "status": ""}
+               "rev-parse": "false", "status": ""}
     monkeypatch.setattr(fresh, "_git", lambda *a: answers[a[0]])
     monkeypatch.setattr(fresh, "EARLIER_BUILDS", 2009)
     assert fresh.build_info()["build"] == "2010"
 
 
+def test_a_shallow_clone_does_not_count_its_few_commits(fresh, monkeypatch):
+    answers = {"log": "f00 f00 2026-01-02T03:04:05+00:00", "rev-list": "50",
+               "rev-parse": "true", "status": ""}
+    monkeypatch.setattr(fresh, "_git", lambda *a: answers[a[0]])
+    assert fresh.build_info() == {
+        "version": __version__, "commit": "f00",
+        "date": "2026-01-02T03:04:05+00:00"}
+    badge = fresh.build_badge()
+    assert f">v{__version__}</span>" in badge
+    assert "Last updated 2 Jan 2026 at 03:04 (commit f00)" in badge
+
+
 def test_a_working_copy_says_it_has_uncommitted_changes(fresh, monkeypatch):
     answers = {"log": "f00 f00 2026-01-02T03:04:05+00:00", "rev-list": "12",
+               "rev-parse": "false",
                "status": " M src/junoview/assets/css/app.css"}
     monkeypatch.setattr(fresh, "_git", lambda *a: answers[a[0]])
     assert fresh.build_info()["modified"] == "1"

@@ -264,18 +264,27 @@
   }
   /* ---- Several slides at once ----
      Ctrl+click adds a thumbnail to the slide you are on, and Shift+click
-     takes the run between them. The pick is held by the slides
-     themselves, so a reorder or an undo can never point it at others. It
-     is a way of looking, not a file key: a plain click or another file
-     clears it. Delete, a drag and the right-click menu act on all of it,
-     and the bar under the strip says how many. */
-  var filmPick=[],filmPickPres=null;
+     takes the run between them, as Shift+Down and Shift+Up do a slide at a
+     time. The pick is held by the slides themselves, so a reorder or an
+     undo can never point it at others. It is a way of looking, not a file
+     key: a plain click or another file clears it, and so does going to
+     another slide than the one it was made from (filmPickOn), or Delete
+     would take slides you had gone on from. Delete, a drag and the
+     right-click menu act on all of it, and the bar under the strip says how
+     many. */
+  var filmPick=[],filmPickPres=null,filmPickOn=null;
   function filmPickIdx(){
-    if(filmPickPres!==pres){filmPick=[];filmPickPres=pres;}
-    var out=[];
-    (pres.slides||[]).forEach(function(s,k){
+    var sl=pres.slides||[],out=[];
+    if(filmPickPres!==pres||filmPickOn!==sl[cur]) filmPick=[];
+    sl.forEach(function(s,k){
       if(k===cur||filmPick.indexOf(s)>=0) out.push(k);});
     return out.length>1?out:[];
+  }
+  /* copies just put in are picked, and you are on the first of them */
+  function filmPickNew(copies){
+    filmPick=copies.slice(1);filmPickPres=pres;filmPickOn=copies[0];
+    cur=pres.slides.indexOf(copies[0]);
+    activePane=-1;selAnnot=null;selSet=[];
   }
   /* What a menu or a ribbon button is about: the slide sorter's picks while
      it is open, which are its own, else the strip's. */
@@ -290,7 +299,8 @@
   function filmPickClick(at,range){
     var sl=pres.slides||[];
     if(!sl[at]) return false;
-    if(filmPickPres!==pres){filmPick=[];filmPickPres=pres;}
+    filmPickIdx();                       /* (an old one goes) */
+    filmPickPres=pres;filmPickOn=sl[cur];
     slidePicked=true;
     if(range){
       var a=Math.min(cur,at),b=Math.max(cur,at);
@@ -300,7 +310,8 @@
       /* the slide you are on leaves the pick: you stand on the next */
       if(!filmPick.length) return false;
       var nx=sl.indexOf(filmPick.shift());
-      if(nx>=0){cur=nx;activePane=-1;selAnnot=null;selSet=[];
+      if(nx>=0){cur=nx;filmPickOn=sl[nx];
+        activePane=-1;selAnnot=null;selSet=[];
         refreshNav();}
     } else {
       var p=filmPick.indexOf(sl[at]);
@@ -310,6 +321,15 @@
     if(layer) selectAnnot(layer,null);
     filmPickPaint();
     return true;
+  }
+  /* the run from the slide you are on, one slide longer or shorter */
+  function filmPickStep(d){
+    var p=filmPickIdx(),to=(!p.length?cur:p[0]<cur?p[0]:p[p.length-1])+d;
+    if(!pres.slides[to]||(typeof pzStepOK==='function'&&!pzStepOK(to)))
+      return;
+    filmPickClick(to,true);
+    var r=$('#film-list .film-row[data-idx="'+to+'"]');
+    if(r) r.scrollIntoView({block:'nearest'});
   }
   /* the picked rows wear it, and the bar says what can be done */
   function filmPickPaint(){
@@ -371,8 +391,7 @@
     var last=ix[ix.length-1],from=ix.map(function(k){return sl[k];});
     var copies=slideCopiesAt(from.map(function(c){return {s:c,was:c};}),last);
     if(!copies.length) return;
-    filmPick=copies.slice(1);cur=sl.indexOf(copies[0]);
-    activePane=-1;selAnnot=null;selSet=[];
+    filmPickNew(copies);
     normSections();markDirty();refresh();
     toast(copies.length+' slides copied, after slide '+slideNo(last),5000);
   }
@@ -2510,9 +2529,7 @@
     if(far) linksOfSlides(list.map(function(c){return c.s;}));
     var puts=slideCopiesAt(list,i);
     if(!puts.length) return false;
-    cur=pres.slides.indexOf(puts[0]);activePane=-1;selAnnot=null;selSet=[];
-    filmPickPres=pres;
-    filmPick=puts.slice(1);
+    filmPickNew(puts);
     normSections();markDirty();refresh();
     return true;
   }
@@ -2598,7 +2615,7 @@
         home:home,slides:f.slides});
     });
     return out.sort(function(a,b){
-      return a.label.localeCompare(b.label)||a.home.localeCompare(b.home);});
+      return nameCmp(a.label,b.label)||nameCmp(a.home,b.home);});
   }
   function rsOpen(){
     var d=$('#rs-dlg');
@@ -3728,6 +3745,7 @@
     return all;
   }
   function closeDeck(){
+    viewKeep();
     /* the project's show goes with the editor (57v) */
     if(typeof pjShowDrop==='function') pjShowDrop();
     /* a folder's page goes with the editor (its keys with it) */
@@ -3912,12 +3930,14 @@
   window.SemApp.deckOpen=function(name,slide,m){
     if(!name) return false;
     if(typeof fdpBackSoon==='function') fdpBackSoon(name);
-    /* a file of the project whose File control stands with nothing open
-       (Forward, or its address): it opens as its tab, over the page */
-    var pb=typeof projPageKey!=='undefined'&&projPageKey==='empty'
-      &&projPageBn&&typeof projRec==='function'?projRec(projPageBn):null;
+    /* a file of the project whose File control, or another page of its own,
+       is up (Back, Forward, or its address): it opens as its tab, over the
+       page */
+    var pn=typeof projPageKey==='undefined'?''
+        :projPageKey==='empty'?projPageBn:projUp()?binderOn():'',
+      pb=pn&&typeof projRec==='function'?projRec(pn):null;
     if(pb&&pb.members.some(function(m){return m.deck===name;})){
-      projTabShow(projPageBn,'d:'+name);
+      projTabShow(pn,'d:'+name);
       if(typeof slide==='number'&&slide>0&&pres.name===name) go(slide);
       return true;
     }
@@ -4150,7 +4170,10 @@
     });
     versionStripSync();
     mi('#pl-here',function(){$('#dc-play').click();});
-    mi('#pl-start',function(){cur=0;refresh();$('#dc-play').click();});
+    /* the show draws the slide it starts on: the editor, on its way out,
+       is not drawn again for it unless the show does not start */
+    mi('#pl-start',function(){cur=0;$('#dc-play').click();
+      if(mode!=='view') refresh();});
     mi('#pl-presenter',openPresenter);
     mi('#pl-window',showInWindow);
     mi('#pl-notes',function(){
@@ -5016,6 +5039,13 @@
        overlay, the trace) close via their own ✕ / scroll instead. A show
        that is in a window because it was asked to be goes on. */
     if(document.fullscreenElement) return;
+    if(presenterTookFull()
+       &&(presenting()||(typeof pjShowOn==='function'&&pjShowOn()))){
+      if(!showWin) toast('The show goes on in this window. Press F here to '
+        +'fill the screen',7000);
+      showWin=true;
+      return;
+    }
     /* the project's show (57v) ends with its full screen, and whatever
        file it was showing with it, unless it was asked into a window */
     if(typeof pjShowOn==='function'&&pjShowOn()&&!showWin){
@@ -5066,6 +5096,17 @@
       var cb=$('#fmt-clear');
       return !!(cb&&!cb.hidden)&&pptClick('#fmt-clear');
     }
+    /* Ctrl+M from the words is a new slide as well; the next words typed
+       are its title (freshSlot) */
+    if(!e.shiftKey&&(k==='m'||k==='M')){
+      var wd=document.activeElement;
+      if(!wd||!wd.closest('#deck-stage')||!kindDoor('#hm-newslide'))
+        return false;
+      wd.blur();
+      return pptClick('#hm-newslide');
+    }
+    if(!e.shiftKey&&k==='Enter'&&!pres.kind&&activeTextEditable())
+      return nextWords();
     if(!e.shiftKey&&(k==='l'||k==='L')) return pptClick('#fmt-al-left');
     if(!e.shiftKey&&(k==='e'||k==='E')) return pptClick('#fmt-al-center');
     if(!e.shiftKey&&(k==='r'||k==='R')) return pptClick('#fmt-al-right');
@@ -5076,6 +5117,86 @@
       return pptClick(e.shiftKey?'#fmt-sup':'#fmt-sub');
     if(e.shiftKey&&(k==='<'||e.code==='Comma')) return pptClick('#fmt-smaller');
     return false;
+  }
+  /* ---- The keys after a press ----
+     A browser leaves the keyboard on a button pressed with the mouse: the
+     next Space or Enter presses it again, and a letter typed for the slide
+     goes to the button. So once a press in the ribbon, under the thumbnails
+     or by the zoom has done its work, the keys go back to the page. They
+     stay where they are when the press opened a menu (the arrows walk it
+     from its button) or put them somewhere itself, and when the button was
+     pressed from the keyboard. A list picked from by mouse and a number
+     entered hand them back too. */
+  var KEYS_BARS='.edit-tools,.rbn-tabs,.film-adds,.film-pickbar,.deck-zoombar';
+  function keysToPage(){
+    var ae=document.activeElement;
+    if(ae&&ae!==document.body&&ae.blur) ae.blur();
+    deckFocusTake();
+  }
+  function keysBackSoon(){
+    setTimeout(function(){
+      var ae=document.activeElement;
+      if(mode==='edit'&&!deckEl.hidden&&!overlayNow&&ae&&ae.closest
+         &&ae.closest(KEYS_BARS)) keysToPage();
+    },0);
+  }
+  function keysBackBoot(){
+    var list=null;
+    deckEl.addEventListener('mousedown',function(e){
+      list=e.target.closest?e.target.closest('select'):null;
+    },true);
+    deckEl.addEventListener('click',function(e){
+      var b=e.detail&&e.target.closest?e.target.closest('button'):null;
+      if(b&&b.closest(KEYS_BARS)) keysBackSoon();
+    },true);
+    deckEl.addEventListener('change',function(e){
+      if(e.target===list&&list.closest(KEYS_BARS)) keysBackSoon();
+    },true);
+    deckEl.addEventListener('keydown',function(e){
+      var t=e.target;
+      if(e.key==='Enter'&&t.tagName==='INPUT'&&/^(number|text)$/.test(t.type)
+         &&t.closest(KEYS_BARS)) keysBackSoon();
+    },true);
+  }
+  /* The slide New slide has just made. A character typed with nothing
+     selected there is the first letter of its title, as in PowerPoint, and
+     not one of the plain keys that switch the grid and the rulers. Once:
+     after that the keys are what they are on any slide. */
+  var slideFresh=null;
+  /* its first empty text slot */
+  function freshSlot(){
+    var s=pres.slides[cur],at=s&&s===slideFresh?wordsInOrder(s)
+      .filter(function(i){return s.annots[i].ph;})[0]:null;
+    return at==null?-1:at;
+  }
+  /* The text boxes of a slide that can be typed in, as they are read: a
+     heading before the rest, then down the slide (a few percent apart is the
+     same line), left before right. Their places in s.annots. */
+  function wordsInOrder(s){
+    function rank(a){
+      return [a.style&&isHeadingStyle(a.style)?0:1,Math.round((a.y||0)/3),
+        a.x||0];}
+    return (s.annots||[]).map(function(a,i){return {a:a,i:i};})
+      .filter(function(o){
+        return o.a&&o.a.k==='text'&&!o.a.hide&&!lockedAll(o.a);})
+      .sort(function(p,q){
+        var b=rank(p.a),c=rank(q.a);
+        return b[0]-c[0]||b[1]-c[1]||b[2]-c[2];})
+      .map(function(o){return o.i;});
+  }
+  /* Ctrl+Enter goes into the slide's next box of words, which are selected,
+     as in PowerPoint: from the box typed in or selected, and into the first
+     with no box. After the last it makes a new slide, whose title takes the
+     next words typed; a poster is the one page. */
+  function nextWords(){
+    var s=pres.slides[cur],ae=document.activeElement; if(!s) return false;
+    var ring=wordsInOrder(s),to=ring[ring.indexOf(selAnnot)+1];
+    if(to==null&&(pageOf(s).poster||!kindDoor('#hm-newslide'))) return false;
+    if(ae&&ae.closest&&ae.closest('#deck-stage')) ae.blur();
+    if(to==null) return pptClick('#hm-newslide');
+    var layer=stage.querySelector('.annot-layer');
+    selectAnnot(layer,to);focusText(layer,to);
+    return true;
   }
   /* Typing with a text box or a table selected types in it. One click on a text
      box selects it and a second opens it. In between, a letter typed would
@@ -5091,11 +5212,17 @@
   function typeIntoSelected(e){
     if(e.ctrlKey||e.metaKey||e.altKey||e.isComposing) return false;
     if(!e.key||e.key.length!==1) return false;
-    if(tool!=='select'||selAnnot===null||selIdxs().length>1) return false;
+    if(tool!=='select'||selIdxs().length>1) return false;
     var t=e.target,onCanvas=(t===document.body)
       ||!!(t.closest&&t.closest('#deck-stage'));
     var layer=stage.querySelector('.annot-layer');
     if(!onCanvas||!layer) return false;
+    if(selAnnot===null){
+      var f=e.key===' '?-1:freshSlot();
+      if(f<0) return false;
+      slideFresh=null;
+      selectAnnot(layer,f);
+    }
     var s=pres.slides[cur],a=typeof selAnnot==='number'
       ?((s&&s.annots)||[])[selAnnot]:null;
     if(selAnnot!=='t'&&selAnnot!=='s'){
@@ -5140,6 +5267,7 @@
         window.SemDeckEquation(selAnnot);return true;}
       if(selAnnot==='t'||selAnnot==='s'||(a&&a.k==='text')){
         focusText(layer,selAnnot);return true;}
+      if(a&&a.k==='table') return tableTypeIn(layer,selAnnot);
       if(shpTakesWords(a)) return shpOpen(layer,selAnnot);
       /* a code box opens its editor, the caret at the end */
       if(a&&a.k==='code') return codeEditOpen(layer,selAnnot);
@@ -5195,6 +5323,7 @@
        before it takes it) */
     if(!e.shiftKey&&(e.key==='k'||e.key==='K')&&any) return linkNow();
     if(!e.shiftKey&&(e.key==='b'||e.key==='B')&&tblBlockBold()) return true;
+    if(!e.shiftKey&&e.key==='Enter'&&onCanvas&&!pres.kind) return nextWords();
     if(!pptTextish()) return false;
     if(!e.shiftKey&&(e.key==='b'||e.key==='B')) return pptClick('#fmt-bold');
     if(!e.shiftKey&&(e.key==='i'||e.key==='I')) return pptClick('#fmt-ital');
@@ -5539,7 +5668,7 @@
       }
       else if((e.ctrlKey||e.metaKey)&&(e.key==='c'||e.key==='C')){
         var nt=tblBlockCopy(),nc=nt?0:copySel();
-        if(nt){e.preventDefault();toast(nt+' cells copied');}
+        if(nt){e.preventDefault();toast(cellsSay(nt,'copied'));}
         else if(nc){e.preventDefault();
           toast(nc+' object'+(nc===1?'':'s')+' copied');}
         else if(slideCopy(cur)){
@@ -5547,7 +5676,7 @@
       }
       else if((e.ctrlKey||e.metaKey)&&(e.key==='x'||e.key==='X')){
         var nb=tblBlockCut(),nx=nb||cutSel();
-        if(nb) toast(nb+' cells cut');
+        if(nb) toast(cellsSay(nb,'cut'));
         if(nx){e.preventDefault();}
         else if(slideCut(cur)){
           e.preventDefault();}
@@ -5617,12 +5746,16 @@
            &&(e.key==='ArrowLeft'||e.key==='ArrowRight'))
           turnSel(e.key==='ArrowRight'?15:-15);
         else {
-          /* Ctrl nudges by about a screen pixel, Shift by a stride */
-          var st=e.shiftKey?2:(e.ctrlKey||e.metaKey)?0.1:0.4;
+          /* Ctrl nudges by about a screen pixel, Shift by a stride. The
+             steps are hundredths of the page, which is wider than it is
+             tall, or not: up and down is as far as across. */
+          var st=e.shiftKey?2:(e.ctrlKey||e.metaKey)?0.1:0.4,
+            nl=stage.querySelector('.annot-layer'),
+            sv=nl&&nl.clientHeight?st*nl.clientWidth/nl.clientHeight:st;
           /* quiet, and settled on keyup (below) or 300 ms after the last
              press: a held key is one gesture, one entry */
           nudgeSel(e.key==='ArrowLeft'?-st:e.key==='ArrowRight'?st:0,
-                   e.key==='ArrowUp'?-st:e.key==='ArrowDown'?st:0,true);
+                   e.key==='ArrowUp'?-sv:e.key==='ArrowDown'?sv:0,true);
           nudgeArm();
         }
       }
@@ -5633,8 +5766,11 @@
                  ||e.key==='PageDown'||e.key==='PageUp')){
         var dd=(e.key==='ArrowDown'||e.key==='PageDown')?1:-1;
         var nn=cur+dd;
+        if(e.shiftKey&&/^Arrow/.test(e.key)&&!pres.kind&&dockUp('film')){
+          e.preventDefault();filmPickStep(dd);
+        }
         /* one presentation at a time stops at its edges */
-        if(nn>=0&&nn<pres.slides.length
+        else if(nn>=0&&nn<pres.slides.length
            &&(typeof pzStepOK!=='function'||pzStepOK(nn))){
           e.preventDefault();
           /* walked from a thumbnail, the focus goes with the slide */
@@ -5817,11 +5953,23 @@
       else if(pk&&e.key==='ArrowUp'){e.preventDefault();backStep();}
       else if(e.key==='ArrowRight'||e.key==='PageDown'
          ||(e.key===' '&&tag!=='button')){e.preventDefault();advance();}
-      else if(e.key==='ArrowLeft'||e.key==='PageUp'){
+      else if(e.key==='ArrowLeft'||e.key==='PageUp'
+         ||e.key==='Backspace'){
         e.preventDefault();backStep();}
+      else if(e.key==='Enter'&&!/^(button|a|summary)$/.test(tag)){
+        e.preventDefault();advance();}
+      /* Down and Up read the code under the slide. With none there and
+         nothing to scroll they step, as in PowerPoint's show */
+      else if((e.key==='ArrowDown'||e.key==='ArrowUp')
+         &&!stage.querySelector('.vtrace')
+         &&stage.scrollHeight<=stage.clientHeight+4){
+        e.preventDefault();
+        if(e.key==='ArrowDown') advance(); else backStep();
+      }
       else if(e.key==='ArrowDown'){
         e.preventDefault();
-        if((stage.scrollTop||0)<60) scrollToTrace();
+        if((stage.scrollTop||0)<60&&stage.querySelector('.vtrace'))
+          scrollToTrace();
         else stage.scrollBy({top:stage.clientHeight*0.7,
           behavior:'smooth'});
       }
@@ -6207,6 +6355,13 @@
     var bn=typeof projOn==='function'?projOn():'';
     if(bn&&binderHas(bn,pres.name)) projRename(bn,'d:'+pres.name);
     else startQatRename();
+  });
+  /* the copy is what comes next, so it is the one on screen */
+  menuAction('#mi-dup',function(){
+    flushTextEdits();
+    var bn=fileOwnProject(pres.name),made=fileDuplicate(pres.name);
+    if(!made) return;
+    if(bn) projGoTo(bn,made); else choosePresentation(made);
   });
   menuAction('#mi-projname',function(){
     var bn=binderOn();

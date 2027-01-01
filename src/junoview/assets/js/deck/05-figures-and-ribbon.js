@@ -1971,6 +1971,13 @@
     ribbonFitOwed=false;
     fitEditRibbon();
   }
+  /* the same for a few steps in a row that each ask for a fit: one, when
+     they are done */
+  function ribbonFitOnce(fn){
+    if(ribbonFitHold) return fn();
+    ribbonFitHold=true;
+    try{return fn();}finally{ribbonFitRelease();}
+  }
   /* ---- Slide first, ribbon a frame later ----
      The ribbon's first fit of a session forces the editor's first layout
      and then climbs its rungs, which dominates the first deck open. On a

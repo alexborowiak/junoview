@@ -38,14 +38,23 @@ def _shown(pg, sel):
 
 
 def _press(pg, sel, idx=0):
-    """The mouse's own press on the idx-th `sel` that is on screen."""
-    c = pg.evaluate("""([q,i])=>{const els=[...document.querySelectorAll(q)]
-      .filter(e=>e.getClientRects().length);const e=els[i];if(!e) return null;
-      e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();
-      return [r.left+r.width/2,r.top+r.height/2];}""", [sel, idx])
-    assert c, f"nothing on screen at {sel}"
-    pg.mouse.move(c[0], c[1], steps=4)
-    time.sleep(.15)
+    """The mouse's own press on the idx-th `sel` that is on screen: first on
+    to the head of its cell, whose buttons come into their places with the
+    pointer on it, and then on to the button."""
+    def at(on):
+        return pg.evaluate("""([q,i,on])=>{
+          const els=[...document.querySelectorAll(q)]
+            .filter(e=>e.getClientRects().length);
+          const e=els[i];if(!e) return null;
+          e.scrollIntoView({block:'nearest'});
+          const c=on&&e.closest('.card'),r=(c||e).getBoundingClientRect();
+          return c?[r.right-30,r.top+20]
+            :[r.left+r.width/2,r.top+r.height/2];}""", [sel, idx, on])
+    for on in (True, False):
+        c = at(on)
+        assert c, f"nothing on screen at {sel}"
+        pg.mouse.move(c[0], c[1], steps=4)
+        time.sleep(.15)
     pg.mouse.click(c[0], c[1])
     time.sleep(.45)
 

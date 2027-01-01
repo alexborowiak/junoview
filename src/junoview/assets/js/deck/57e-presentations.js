@@ -133,11 +133,13 @@
     return r&&r.at?slideNo(r.at-1):0;
   }
   /* the name in the corner (paintFurniture: screen, print and export) */
-  function pzLabelPaint(slideEl,idx,px){
-    var at=pzMark().at;
-    if(!at) return;
+  function pzLabelOf(idx){
+    if(!pzMark().at) return '';
     var r=pzRunAt(idx);
-    var nm=r?((pzRunNames()[r.at]||{}).name||''):deckShownName(pres.name);
+    return r?((pzRunNames()[r.at]||{}).name||''):deckShownName(pres.name);
+  }
+  function pzLabelPaint(slideEl,idx,px){
+    var at=pzMark().at,nm=pzLabelOf(idx);
     if(!nm) return;
     var el=document.createElement('div');
     el.className='slide-pzlabel at-'+at;

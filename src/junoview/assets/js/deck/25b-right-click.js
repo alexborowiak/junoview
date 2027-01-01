@@ -230,7 +230,8 @@
   var CM_ONE=[
     ['edit'],
     ['note','table','chart','diagram','equation','code','drawing','source',
-     'caption','alt','filesize','keep','reference','weblink','comment'],
+     'picture','caption','alt','filesize','keep','reference','weblink',
+     'comment'],
     [{fly:'Text box',ic:'text',of:['autofit','pages','style']},
      {fly:'Animate',ic:'appear',of:['moves','ties','swap']},
      {fly:'Arrange',ic:'front',of:['group','order','lock']},
@@ -387,17 +388,24 @@
       var many=function(k,lo,hi){
         var n=p?p[hi]-p[lo]+1:1;
         return 'Remove '+(n>1?n+' '+k+'s':k);};
-      [['#fmt-tbl-rowplus','Add row','plus'],
-       ['#fmt-tbl-colplus','Add column','plus'],
+      /* (named as a logbook's table menu names them, 57n2) */
+      (p?[['row','Add row above','up'],
+        ['#fmt-tbl-rowplus','Add row below','down'],
+        ['col','Add column left','prev'],
+        ['#fmt-tbl-colplus','Add column right','next']]
+       :[['#fmt-tbl-rowplus','Add row','plus'],
+        ['#fmt-tbl-colplus','Add column','plus']]).concat([
        ['#fmt-tbl-rowminus',many('row','r0','r1'),'minus'],
-       ['#fmt-tbl-colminus',many('column','c0','c1'),'minus']]
+       ['#fmt-tbl-colminus',many('column','c0','c1'),'minus']])
         .forEach(function(t){
+          if(t[0]==='row'||t[0]==='col'){
+            c.row(t[1],'',function(){tblAddBefore(t[0]);},null,t[2]);return;}
           var tb=$(t[0]);
           if(tb&&!tb.disabled) c.row(t[1],'',function(){tb.click();},
             null,t[2]);
         });
-      if(p&&!c.cells){
-        c.row('Fill this cell','',function(){
+      if(p&&p.one){
+        if(!c.cells) c.row('Fill this cell','',function(){
           tblFillMenu(menuSpot(c.ev.clientX,c.ev.clientY));},
           'A colour, picture or pattern behind the words','fill');
         if(tableMergeAt(a,p.r0,p.c0)) c.row('Unmerge the cell','',function(){
@@ -535,6 +543,11 @@
     }
     var pics=c.sel.filter(function(i){
       return c.an[i]&&c.an[i].k==='image';});
+    if(c.one&&picCanChange(c.one)){
+      c.sec('picture');
+      c.row('Change the picture','',function(){picChange(c.sel[0]);},
+        'Put another picture in its place','swap');
+    }
     if(pics.length){
       c.sec('filesize');
       c.row(pics.length>1?'Make the files smaller':'Make the file smaller','',

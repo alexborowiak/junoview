@@ -921,6 +921,7 @@
     if(!list||!inp) return;
     list.innerHTML='';
     var q=inp.value.trim();
+    var named=q&&cmdOnFiles()?cmdNameRows(list,q):0;
     /* the empty box lists what was run lately */
     if(!q&&cmdHits.length){
       var rh=document.createElement('div');
@@ -931,9 +932,10 @@
       if(q){
         var none=document.createElement('div');
         none.className='rbn-search-none';
-        none.textContent='No command';
-        list.appendChild(none);
-        list.appendChild(cmdFindRow(q));
+        none.textContent=cmdOnFiles()?'Nothing is called that':'No command';
+        if(!named) list.appendChild(none);
+        if(!cmdOnFiles()) list.appendChild(cmdFindRow(q));
+        if(!cmdOnFiles()) cmdNameRows(list,q);
         cmdProjRows(list,q);
         cmdPlace(list,inp);
         cmdMark();
@@ -941,12 +943,15 @@
       inp.setAttribute('aria-expanded',(!list.hidden).toString());
       return;
     }
-    cmdHits.forEach(function(c,i){
+    if(named){
+      var ch=document.createElement('div');
+      ch.className='rbn-search-head';ch.textContent='Commands';
+      list.appendChild(ch);
+    }
+    cmdHits.forEach(function(c){
       var r=document.createElement('button');
-      r.type='button';r.className='rbn-search-row'+(i===cmdAt?' on':'')
-        +(c.need?' is-need':'');
+      r.type='button';r.className='rbn-search-row'+(c.need?' is-need':'');
       r.setAttribute('role','option');
-      r.setAttribute('aria-selected',(i===cmdAt).toString());
       var ic=c.el&&c.el.querySelector('svg');
       if(ic) r.appendChild(ic.cloneNode(true));
       else {var sp=document.createElement('span');sp.className='rbn-search-noic';
@@ -970,17 +975,12 @@
     /* and the words in the slides, and in the project's other files */
     if(q){
       if(!cmdOnFiles()) list.appendChild(cmdFindRow(q));
+      if(!cmdOnFiles()) cmdNameRows(list,q);
       cmdProjRows(list,q);
     }
-    var rr=inp.getBoundingClientRect();
-    list.style.top=Math.round(rr.bottom+4)+'px';
-    list.style.left=Math.round(Math.max(8,
-      Math.min(rr.left,window.innerWidth-list.offsetWidth-8)))+'px';
-    list.hidden=false;
+    cmdPlace(list,inp);
     inp.setAttribute('aria-expanded','true');
-    rr=inp.getBoundingClientRect();
-    list.style.left=Math.round(Math.max(8,
-      Math.min(rr.left,window.innerWidth-list.offsetWidth-8)))+'px';
+    cmdMark();
   }
   /* The paragraphs you were in. The search box takes the focus and the box
      being typed in closes behind it, so "indent" would otherwise act on
@@ -1009,6 +1009,47 @@
     }
     if(cmdOnNotes()&&typeof jnPageFind==='function'&&jnPageFind(q)) return;
     if(window.SemDeckFind) window.SemDeckFind(q);
+  }
+  /* ---- A file of the project by its name ----
+     Every typed word is somewhere in the name, in any order. On File control
+     these rows come first, so Enter opens the first file found. */
+  function cmdNameHits(rows,q){
+    var ws=q.toLowerCase().split(/\s+/).filter(Boolean);
+    return rows.filter(function(it){
+      var n=String(it.name||'').toLowerCase();
+      return it.k!=='dir'&&!it.missing&&!!ws.length
+        &&ws.every(function(w){return n.indexOf(w)>=0;});});
+  }
+  function cmdNameKind(it){
+    return it.k==='album'?'Photo album':it.k==='deck'?fdpKindName(it.kind)
+      :it.kind==='image'?'Picture':it.kind==='bib'?'References':'Text file';
+  }
+  function cmdNameRows(list,q){
+    var bn=typeof projOn==='function'?projOn():'',b=bn&&projRec(bn);
+    if(!b) return 0;
+    var hits=cmdNameHits(projTreeModel(b,{here:binderMemberHere,
+      kindOf:function(d){var f=presFacts(d);return f?presKind(f):'';}}),q)
+      .slice(0,8);
+    if(!hits.length) return 0;
+    var hd=document.createElement('div');
+    hd.className='rbn-search-head';hd.textContent='Files of “'+bn+'”';
+    list.appendChild(hd);
+    hits.forEach(function(it){
+      var r=document.createElement('button');
+      r.type='button';r.className='rbn-search-row';
+      r.setAttribute('role','option');
+      r.innerHTML=pjtIcon(it);
+      var t=document.createElement('span');t.className='rbn-search-t';
+      t.textContent=it.name;r.appendChild(t);
+      var w=document.createElement('span');w.className='rbn-search-w';
+      w.textContent=cmdNameKind(it);r.appendChild(w);
+      r.title='Open “'+it.name+'”';
+      r.addEventListener('mousedown',function(e){e.preventDefault();});
+      r.addEventListener('click',function(e){
+        e.stopPropagation();cmdClose();projTabShow(bn,it.key);});
+      list.appendChild(r);
+    });
+    return hits.length;
   }
   /* ---- Words in every file of the project ----
      In a project, what is typed is also looked for in the words of all its

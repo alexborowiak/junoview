@@ -513,9 +513,9 @@ def test_homes_binders_are_pinned_and_recent(page):
     pins = pg.evaluate("""()=>[...document.querySelectorAll(
       '#welcome-folders-pins .recent-nm')].map(e=>e.textContent)""")
     assert pins == ["post-doc folder"], pins
-    # the preview keeps off the row's name
-    pg.evaluate("""()=>document.querySelector('#welcome-folders-pins '
-      +'.recent-i').dispatchEvent(new MouseEvent('mouseenter'))""")
+    # the preview keeps off the row's name (and waits while the pointer is
+    # on the row's buttons, where the press on the pin left it)
+    pg.mouse.move(*center(pg, "#welcome-folders-pins .recent-nm")[:2])
     time.sleep(1.2)
     over = pg.evaluate("""()=>{const c=[...document.querySelectorAll(
       '.pv-card')].find(e=>!e.hidden&&e.getClientRects().length);

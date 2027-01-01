@@ -1440,8 +1440,14 @@
     });
     return out;
   }
+  /* the one allSaved() lists under this name. Only that one is copied: a
+     notebook's presentations are whole files, pictures and all, and one
+     press of a button asks for a file by name dozens of times. */
   function savedByName(name){
-    return allSaved().filter(function(p){return p.name===name;})[0]||null;
+    var p=savedRawByName(name);
+    if(!p||projectPres.indexOf(p)>=0) return p;
+    var cp=deep(p);cp.name=name;
+    return cp;
   }
 
   /* ---------- draft persistence scope ---------- */
@@ -2260,8 +2266,11 @@
       var ni=p.items||0;
       bits.push(ni+' item'+(ni===1?'':'s'));
     } else if(p.view){}
-    else if(p.kind&&typeof kindCount==='function')
-      bits.push(kindCount(p.kind,p.slides||0));
+    /* (a logbook's pages are counted once it has been laid out) */
+    else if(p.kind&&typeof kindCount==='function'){
+      if(p.slides||p.kind!=='logbook')
+        bits.push(kindCount(p.kind,p.slides||0));
+    }
     else if(p.slides!=null) bits.push(p.slides+' slide'+(p.slides===1?'':'s'));
     /* and what is grouped with it */
     if(p.group&&p.group.length)
@@ -2456,16 +2465,27 @@
   }
   /* Home's Remove from Recent: takes the presentation off the Recent list
      and nothing else. The presentation, its pin and its home are
-     untouched, and opening it again puts it back. */
+     untouched, and opening it again puts it back. Returns what puts it back
+     where it was in the list (Undo). */
   function dropRecentPresentation(name){
-    var recent=[];
-    try{recent=JSON.parse(lsGet(PRESENT_RECENT_KEY)||'[]');}catch(e){}
-    if(!Array.isArray(recent)) recent=[];
-    lsSet(PRESENT_RECENT_KEY,JSON.stringify(
-      recent.filter(function(n){return n!==name;})));
-    if(typeof renderDeckPresentationDrawer==='function')
-      renderDeckPresentationDrawer();
-    if(typeof renderPresentationHub==='function') renderPresentationHub();
+    function now(){
+      var r=[];
+      try{r=JSON.parse(lsGet(PRESENT_RECENT_KEY)||'[]');}catch(e){}
+      return Array.isArray(r)?r:[];
+    }
+    function put(r){
+      lsSet(PRESENT_RECENT_KEY,JSON.stringify(r));
+      if(typeof renderDeckPresentationDrawer==='function')
+        renderDeckPresentationDrawer();
+      if(typeof renderPresentationHub==='function') renderPresentationHub();
+    }
+    var at=now().indexOf(name);
+    put(now().filter(function(n){return n!==name;}));
+    return function(){
+      var r=now();
+      if(at<0||r.indexOf(name)>=0) return;
+      r.splice(at,0,name);put(r);
+    };
   }
   function forgetRememberedPresentation(name){
     var recent=[];
@@ -2758,10 +2778,11 @@
     draftsLoadLocal();
     var last=lsGet(PFX+'last');
     /* (a project's record is a list of files: it has no page to open on) */
-    var shut=allSaved().filter(function(p){return !isBinderPres(p);});
-    var lastOne=last&&(loadDraft(last)||savedByName(last));
+    var shut=savedNameList().filter(function(n){
+      return !isBinderPres(savedRawByName(n));});
+    var lastOne=last&&(loadDraft(last)||savedRawByName(last));
     if(lastOne&&!isBinderPres(lastOne)) loadPresentation(last);
-    else if(shut.length) loadPresentation(shut[0].name);
+    else if(shut.length) loadPresentation(shut[0]);
     /* the other two branches sync via histReset; this one must too —
        "every path that installs a new pres", as syncCustomTypes says */
     else {pres=defaultPres();source='auto';syncCustomTypes();}
@@ -4021,6 +4042,16 @@
     var gone=jump>0?was.length-pres.slides.length:0;
     if(gone>0&&was.slice(jump+gone).every(function(w2,k){
       return histSlideSig(w2)===histSlideSig(pres.slides[jump+k]);})) jump--;
+    /* what was selected goes back to another slide or page than it is on (it
+       was dragged from there): that one */
+    if(keepOids.length&&(isLogbook()||was.length===pres.slides.length)){
+      var holds=function(s){
+        return !!s&&(s.annots||[]).some(function(a){
+          return !!a&&a.oid===keepOids[0];});},
+        home=pres.slides.findIndex(function(s,k){
+          return holds(s)&&!holds(was[k]);});
+      if(home>=0) jump=home;
+    }
     if(jump>=0) cur=jump;
     if(d.showNums) pres.showNums=1; else delete pres.showNums;
     if(d.pzMark) pres.pzMark=d.pzMark; else delete pres.pzMark;
@@ -4213,6 +4244,44 @@
     if(typeof atxHistSync==='function') atxHistSync();
     /* ...and the References pane, a source removed or added back */
     if(typeof citePaneSync==='function') citePaneSync();
+    selSee();
+  }
+  /* What is selected comes into view, after an undo (which puts a thing back
+     where it was) or when a logbook's picture went on to another page: on a
+     zoomed slide, in a logbook or in the scroll view it may be off the part
+     on screen. A board goes to it as to anything selected (sbSeeSel). */
+  function selSee(){
+    if(mode!=='edit'||typeof selAnnot!=='number') return;
+    if(isStarboard()){sbSeenSel='';sbSeeSel();return;}
+    function look(){
+      if(mode!=='edit'||deckEl.hidden) return;
+      var v=stage.getBoundingClientRect(),bs=selIdxs().map(function(i){
+        return stage.querySelector('.annot-layer .an-item[data-idx="'+i+'"]');
+      }).filter(function(e){
+        return e&&e.getClientRects().length&&!e.classList.contains('lb-body');
+      }).map(function(e){return e.getBoundingClientRect();});
+      var to=offView(bs,v);
+      if(!to) return;
+      svIgnoreUntil=performance.now()+250;
+      stage.scrollLeft+=to.x;stage.scrollTop+=to.y;
+    }
+    requestAnimationFrame(look);
+    /* (a picture in line is placed a moment later, with its line) */
+    if(isLogbook()) setTimeout(look,200);
+  }
+  /* how far to scroll the view `v` for the first of `bs` to stand in the
+     middle of it, or null with one of them in view already */
+  function offView(bs,v){
+    function in1(a,z,lo,hi){
+      return Math.min(z,hi)-Math.max(a,lo)>=Math.min(12,z-a);}
+    if(!bs.length||bs.some(function(b){
+      return in1(b.left,b.right,v.left,v.right)
+        &&in1(b.top,b.bottom,v.top,v.bottom);})) return null;
+    var b=bs[0];
+    return {x:in1(b.left,b.right,v.left,v.right)?0
+        :(b.left+b.right-v.left-v.right)/2,
+      y:in1(b.top,b.bottom,v.top,v.bottom)?0
+        :(b.top+b.bottom-v.top-v.bottom)/2};
   }
   /* File control, or a page of the project's own (an album, a picture), on
      screen: Undo is theirs (a move, a rename or a delete there, 57v
@@ -5117,6 +5186,8 @@
   function layerH(layer){
     var p=layer._hPass;
     if(p&&p.h) return p.h;
+    /* (carried by a zoom, 00: what goes on it is sized as the rest was) */
+    if(layer._carry) return layer._carry.h;
     /* Every page of an export is the same page. buildPrintRoot lays out
        one .print-page per slide, all the size of the deck's page, so the
        first page measured answers for the rest of that build (printPageH,

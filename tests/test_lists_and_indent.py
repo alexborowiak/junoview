@@ -335,7 +335,8 @@ def test_the_editor_keeps_every_step_in_its_own_undo(out):
     assert "e.preventDefault();e.stopPropagation();" in kd
     assert "edHistory(el,(e.key==='z'||e.key==='Z')&&!e.shiftKey);" in kd
     # the menu's Undo and Redo too
-    bi = out.split("    el.addEventListener('beforeinput',function(e){")[1]
+    bi = out.split("    el.addEventListener('beforeinput',function(e){\n"
+                   "      if(!el.isContentEditable||!paraOn||el.__jvOp)")[1]
     bi = bi.split("\n    });\n")[0]
     assert "if(t==='historyUndo'||t==='historyRedo'){" in bi
     assert "edBefore(el,t);" in bi

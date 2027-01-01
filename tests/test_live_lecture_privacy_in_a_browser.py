@@ -113,11 +113,13 @@ def test_the_follower_sees_what_it_should_and_nothing_else(server, browser):
         p.mouse.move(x + w * 0.31, y + h * 0.6)
         f.wait_for_selector(".jv-laserdot", state="detached", timeout=5000)
         f.wait_for_selector(".live-lead-dot:not([hidden])", timeout=5000)
-        # a black screen is black for the follower too
+        # a black screen is black for the follower too, and a white one white
         p.keyboard.press("b")
-        f.wait_for_selector(".jv-black", timeout=5000)
+        f.wait_for_selector(".jv-black:not(.white)", timeout=5000)
         _shot(f, "black")
-        p.keyboard.press("b")
+        p.keyboard.press("w")
+        f.wait_for_selector(".jv-black.white", timeout=5000)
+        p.keyboard.press("w")
         f.wait_for_selector(".jv-black", state="detached", timeout=5000)
         p.keyboard.press("Escape")
         p.wait_for_function("window.SemLiveInfo().mode!=='view'",

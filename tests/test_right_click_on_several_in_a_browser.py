@@ -244,7 +244,7 @@ def test_a_right_click_on_another_cell_is_about_that_cell(open_deck):
     rows = menu_rows(pg)
     assert head(pg) == ""
     assert "Remove row" in rows and "Merge cells" not in rows
-    menu_row(pg, "Add row")
+    menu_row(pg, "Add row below")
     assert objs(pg)[0]["rows"][3:] == [["7", "8", "9"], ["", "", ""]]
     menu_on(pg, cell(0, 0))
     menu_row(pg, "Remove column")

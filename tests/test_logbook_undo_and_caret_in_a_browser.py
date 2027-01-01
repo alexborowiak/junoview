@@ -183,10 +183,22 @@ def test_typing_goes_on_after_a_word_is_sized_from_the_caret(page):
     pg, _ctx, _errors = page
     _new_logbook(pg)
     pg.keyboard.type("ice one", delay=0)
+    pg.keyboard.press("ArrowLeft")      # in the word: it is the word's
+    _press_id(pg, "fmt-bigger")
+    _press_id(pg, "fmt-bigger")
+    pg.keyboard.press("End")
+    pg.keyboard.type(" two", delay=0)
+    assert _html(pg) == [["", "ice one two", ["one two"], False]]
+
+
+def test_a_size_at_a_words_end_is_for_what_is_typed_next(page):
+    pg, _ctx, _errors = page
+    _new_logbook(pg)
+    pg.keyboard.type("ice one", delay=0)
     _press_id(pg, "fmt-bigger")
     _press_id(pg, "fmt-bigger")
     pg.keyboard.type(" two", delay=0)
-    assert _html(pg) == [["", "ice one two", ["one two"], False]]
+    assert _html(pg) == [["", "ice one two", [" two"], False]]
 
 
 def test_a_size_set_between_words_is_for_the_words_typed_next(page):
@@ -212,7 +224,9 @@ def test_a_colour_with_only_a_caret_is_its_words_not_the_logbooks(page):
     swatch = """w => {const b = [...document.querySelectorAll(w + ' button')]
       .filter(x => x.offsetWidth)[1];b.dispatchEvent(new MouseEvent(
         'mousedown', {bubbles: true, cancelable: true}));b.click();}"""
+    pg.keyboard.press("ArrowLeft")      # in the word: it is the word's
     pg.evaluate(swatch, "#fmt-txquick")
+    pg.keyboard.press("End")
     pg.keyboard.type(" two ", delay=0)
     pg.evaluate(swatch, "#fmt-hlquick")
     pg.keyboard.type("lit", delay=0)

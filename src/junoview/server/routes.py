@@ -574,8 +574,13 @@ def _make_handler(state: _AppState):
                     state.note_close(str(body.get("path") or ""))
                     self._json({"ok": True})
                 elif url.path == "/api/unrecent":
-                    # Remove from Recent, on a Recent row of Home or Open
-                    state.note_unrecent(str(body.get("path") or ""))
+                    # Remove from Recent, on a Recent row of Home or Open;
+                    # its Undo says the place the row had
+                    path, at = str(body.get("path") or ""), body.get("at")
+                    if path and isinstance(at, int):
+                        state.note_recent_again(path, at)
+                    else:
+                        state.note_unrecent(path)
                     self._json({"ok": True})
                 elif url.path == "/api/addnote":
                     self._json(self._add_note(body))

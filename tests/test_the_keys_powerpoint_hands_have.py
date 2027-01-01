@@ -54,11 +54,12 @@ def test_save_is_not_swallowed_by_the_box(out):
 
 def test_a_canvas_click_takes_the_keyboard(out):
     # from anything off the slide, and from a box being typed in when the
-    # press is on another object: driven in
+    # press is on another object, or on the box's own edge: driven in
     # test_a_press_closes_the_box_you_left_in_a_browser.py
     assert ("        if(!layer.contains(fa)\n"
-            "           ||(faItem&&!(t&&t.closest&&"
-            "t.closest('.an-item')===faItem)))\n"
+            "           ||(faItem&&(!(t&&t.closest&&"
+            "t.closest('.an-item')===faItem)\n"
+            "             ||(ev.button===0&&boxEdgeAt(faItem,ev)))))\n"
             "          fa.blur();") in out
 
 

@@ -13,7 +13,9 @@ does. (The count is of the whole history up to that commit, not of the
 package's own commits: ``rev-list --count HEAD -- .`` was far slower.)
 
 A copy with no git (an installed wheel, the browser's own Pyodide
-package) has none of this, and the stamp is the version alone.
+package) has none of this, and the stamp is the version alone. A shallow
+clone has only the newest commits, whose count would be too low a number,
+so its stamp has the date and the commit and no build number.
 
 Only the app server and the web build show it. A rendered notebook is a
 file someone keeps, and the build that wrote it is not its business, nor
@@ -44,7 +46,7 @@ def _git(*args: str) -> str:
 
 @functools.lru_cache(maxsize=1)
 def build_info() -> dict[str, str]:
-    """``version``, and ``build``/``commit``/``date`` when git knows them.
+    """``version``, and ``commit``/``date``/``build`` when git knows them.
 
     ``modified`` is present when the package has changes git has not
     committed, which is the local app running a working copy.
@@ -58,14 +60,16 @@ def build_info() -> dict[str, str]:
             return info
         full, commit, date = parts
         count = _git("rev-list", "--count", full)
+        shallow = _git("rev-parse", "--is-shallow-repository") == "true"
         dirty = _git("status", "--porcelain", "--", ".")
     # NotImplementedError: no processes at all (Pyodide)
     except (OSError, subprocess.SubprocessError, NotImplementedError):
         return info
     if not count.isdigit() or count == "0":
         return info
-    info.update(build=str(int(count) + EARLIER_BUILDS), commit=commit,
-                date=date)
+    if not shallow:
+        info["build"] = str(int(count) + EARLIER_BUILDS)
+    info.update(commit=commit, date=date)
     if dirty:
         info["modified"] = "1"
     return info

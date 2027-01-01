@@ -1032,7 +1032,8 @@
     d2.appendChild(svg);
     /* the handles every other object has, so the chart can be sized
        without typing W and H */
-    if(mode==='edit'){d2.appendChild(mkResize());d2.appendChild(mkRotate());}
+    if(mode==='edit'){d2.appendChild(mkResize(null,0,a));
+      d2.appendChild(mkRotate());}
     if(place) place(d2); else layer.appendChild(d2);
     if(step) chsPlay(layer._mopc,s,a,i,d2,step);
   }
@@ -1412,6 +1413,30 @@
     }
     function cellAt(r,c){
       return host.querySelector('input[data-r="'+r+'"][data-c="'+c+'"]');}
+    /* Ctrl+Z and Ctrl+Y are the whole grid's: the rows as they were before
+       each change (`at`: the cell typed in, one step while it is), and the
+       caret in the first cell that differs */
+    var past=[],next=[],stepIn='';
+    function cdStep(at){
+      if(at&&at===stepIn) return;
+      stepIn=at||'';past.push(JSON.stringify(rows));next=[];
+      if(past.length>200) past.shift();
+    }
+    function cdBack(from,onto){
+      if(!from.length) return;
+      var was=rows,at=null;
+      onto.push(JSON.stringify(rows));rows=JSON.parse(from.pop());stepIn='';
+      rows.forEach(function(r,i){r.forEach(function(v,j){
+        if(!at&&String(v)!==String((was[i]||[])[j])) at=[i,j];});});
+      at=at||[Math.max(1,rows.length-1),raw?1:0];
+      build(at[0],at[1]);preview();
+    }
+    host.addEventListener('keydown',function(e){
+      var k=(e.key||'').toLowerCase();
+      if(asText||!(e.ctrlKey||e.metaKey)||e.altKey||(k!=='z'&&k!=='y')) return;
+      e.preventDefault();e.stopPropagation();
+      if(k==='y'||e.shiftKey) cdBack(next,past); else cdBack(past,next);
+    },true);
     function build(focusR,focusC){
       host.innerHTML='';
       if(asText){
@@ -1451,7 +1476,7 @@
             tk.title='This row is a total';
             tk.setAttribute('aria-label','Total, '+(r[0]||'row '+ri));
             tk.addEventListener('change',function(){
-              rows[ri][ci]=tk.checked?'yes':'';preview();});
+              cdStep();rows[ri][ci]=tk.checked?'yes':'';preview();});
             td.classList.add('cd-tickcell');
             td.appendChild(tk);tr.appendChild(td);
             return;
@@ -1485,7 +1510,9 @@
               inp.removeAttribute('aria-invalid');inp.removeAttribute('title');}
           }
           cdBad();
+          inp.addEventListener('focus',function(){stepIn='';});
           inp.addEventListener('input',function(){
+            cdStep(ri+','+ci);
             rows[ri][ci]=inp.value;cdBad();preview();});
           inp.addEventListener('keydown',function(e){
             var to=null;
@@ -1499,13 +1526,16 @@
                 k=cs.indexOf(inp)+(e.shiftKey?-1:1);
               if(k<0) return;
               e.preventDefault();e.stopPropagation();
-              if(k>=cs.length){addRow();build(rows.length-1,raw?1:0);return;}
+              if(k>=cs.length){cdStep();addRow();
+                build(rows.length-1,raw?1:0);return;}
               cs[k].focus();cs[k].select();
               return;
             }
             if(!to) return;
             e.preventDefault();e.stopPropagation();
-            if(to[0]>=rows.length&&e.key==='Enter'){addRow();to=[ri+1,ci];}
+            /* (Enter past the last row makes one, as Tab does) */
+            if(to[0]>=rows.length&&e.key==='Enter'){
+              cdStep();addRow();build(ri+1,ci);return;}
             var n=cellAt(to[0],to[1]);
             if(n){n.focus();n.select();}
           });
@@ -1517,6 +1547,7 @@
             var b=clipRows(t,true)||t.replace(/\r/g,'').replace(/\n$/,'')
               .split('\n').map(function(l){return l.split('\t');});
             e.preventDefault();
+            cdStep();
             var at=chartPasteAt(b,ri,ci,ct);
             /* the whole table, and none of the rows that were here */
             if(at[0]===0&&at[1]===0) rows=[];
@@ -1542,7 +1573,7 @@
             xc.title='Remove this series';
             xc.setAttribute('aria-label','Remove series '+(r[ci]||ci));
             xc.addEventListener('click',function(e){
-              e.stopPropagation();
+              e.stopPropagation();cdStep();
               rows.forEach(function(rr){rr.splice(ci,1);});
               build();preview();});
             td.appendChild(xc);
@@ -1557,7 +1588,8 @@
           xr.title='Remove this row';
           xr.setAttribute('aria-label','Remove row '+(r[0]||ri));
           xr.addEventListener('click',function(e){
-            e.stopPropagation();rows.splice(ri,1);build();preview();});
+            e.stopPropagation();cdStep();
+            rows.splice(ri,1);build();preview();});
           tdx.appendChild(xr);
         }
         tr.appendChild(tdx);
@@ -1569,7 +1601,7 @@
       ar.type='button';ar.className='dbtn';ar.textContent='+ Row';
       ar.title='Add a category';
       ar.addEventListener('click',function(e){
-        e.stopPropagation();addRow();build(rows.length-1,0);});
+        e.stopPropagation();cdStep();addRow();build(rows.length-1,0);});
       var as=document.createElement('button');
       as.type='button';as.className='dbtn';as.textContent='+ Series';
       as.title='Add a column of numbers';
@@ -1577,7 +1609,7 @@
         as.textContent='+ Group';as.title='Add a column of values';}
       if(raw) ar.title='Add a row of values';
       as.addEventListener('click',function(e){
-        e.stopPropagation();
+        e.stopPropagation();cdStep();
         var n=width();
         rows.forEach(function(rr,i){
           rr.push(i===0?(ct==='box'?'Group ':'Series ')+n:'');});
@@ -1607,7 +1639,8 @@
       build();
     }
     gridB.addEventListener('click',function(e){e.stopPropagation();mode(false);});
-    textB.addEventListener('click',function(e){e.stopPropagation();mode(true);});
+    textB.addEventListener('click',function(e){
+      e.stopPropagation();cdStep();mode(true);});
     function putBack(){
       clearTimeout(previewT);
       chartTrial=null;holder();

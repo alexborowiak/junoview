@@ -12,7 +12,8 @@ from __future__ import annotations
 import tempfile
 from pathlib import Path
 
-from helpers_js import run_fn
+from helpers_js import lift_fn, run_fn, run_json
+from junoview import assets
 from junoview.server.notebook_edit import _store_version, _versions_dir
 
 
@@ -289,6 +290,36 @@ def test_the_old_deck_is_drawn_by_the_renderer_that_draws_the_new_one(out):
     assert ".dh-full{grid-column:2/4;" in out
     assert ".dh-fullframe .slide{" in out and "pointer-events:none;" in out
     assert ".dh-row.st-same.dh-open{opacity:1;}" in out
+
+
+def test_only_the_version_chosen_last_is_drawn():
+    """Two versions pressed one after the other are read at the speed they
+    come. The first, arriving last, is not drawn under the name of the
+    second: "Go back to this version" would bring back the wrong one."""
+    got = run_json("""
+var histSel='',histAgainst='',pres={},wait={};
+function normPres(p){return p;}
+function snapRead(id){return new Promise(function(f){wait[id]=f;});}
+var body={innerHTML:''},ov={querySelector:function(){return body;}};
+function pick(id){histSel=id;histCompare(ov,{id:id});}
+/* a version arrives (one that cannot be read, which is soon drawn) */
+async function drawn(id){
+  body.innerHTML='-';wait[id](null);
+  for(var i=0;i<9;i++) await Promise.resolve();
+  return body.innerHTML!=='-';}
+var histAsks=0;
+""" + lift_fn(assets.deck_js(), "histCompare") + """
+(async function(){
+  pick('a');pick('b');
+  var r=[await drawn('b'),await drawn('a')];
+  /* another is chosen, and its own reading not begun yet */
+  pick('c');histSel='d';
+  r.push(await drawn('c'));
+  pick('d');r.push(await drawn('d'));
+  console.log(JSON.stringify(r));
+})();
+""")
+    assert got == [True, False, False, True]
 
 
 def test_going_back_is_itself_undoable(out):

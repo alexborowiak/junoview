@@ -479,17 +479,62 @@
       if(l) lbTrackInsert(tx,l);
     });
   }
+  /* Words dragged to another place are two changes, out here and in there,
+     and one step to undo. Whole words take one space with them and have one
+     on each side where they land, as with changes not tracked (20
+     wordsMoveWire). `text` is what is dropped, or nothing as the words are
+     taken out. */
+  var lbMove=null,lbMoveN=0;
+  function lbTrackMove(tx,text){
+    var s=window.getSelection(),j=edFlush(tx),m=lbMove;
+    function top(){return j&&j.st[j.st.length-1];}
+    if(text==null){
+      var r=s.getRangeAt(0),had=top(),
+        d=(lbMove=m={run:'move'+(++lbMoveN),whole:wdWhole(tx,true)}).whole
+          ?wdSpare([wdBeside(tx,r.startContainer,r.startOffset)[0],
+            wdBeside(tx,r.endContainer,r.endOffset)[1]]):'';
+      if(d){
+        var n=d==='forward',q=r.cloneRange();
+        s.collapse(n?r.endContainer:r.startContainer,n?r.endOffset:r.startOffset);
+        s.modify('extend',d,'character');
+        if(/^\s$/.test(s.toString())){
+          var g=s.getRangeAt(0);
+          if(n) q.setEnd(g.endContainer,g.endOffset);
+          else q.setStart(g.startContainer,g.startOffset);
+        }
+        s.removeAllRanges();s.addRange(q);
+      }
+      lbTrackDelete(tx,'deleteByDrag');
+      if(top()===had) lbMove=null;
+      else edRun(tx,m.run,true);
+      return;
+    }
+    lbMove=null;
+    if(m&&m.whole&&s.rangeCount){
+      var at=s.getRangeAt(0);
+      if(WD_OUT.test(wdBeside(tx,at.endContainer,at.endOffset)[1])) text+=' ';
+      if(WD_IN.test(wdBeside(tx,at.startContainer,at.startOffset)[0]))
+        text=' '+text;
+    }
+    lbTrackInsert(tx,text);
+    if(m) edRun(tx,m.run,true);
+  }
   function lbTrackWire(tx){
     if(tx._lbTrackWired) return;
     tx._lbTrackWired=true;
     tx.addEventListener('beforeinput',function(e){
       if(!lbTrackOn()) return;
       var t=e.inputType||'';
+      if(t!=='insertFromDrop') lbMove=null;
       if(t==='insertText'||t==='insertReplacementText'||t==='insertFromDrop'){
         var text=e.data!=null?e.data:(e.dataTransfer?e.dataTransfer.getData('text/plain'):'');
         if(!text) return;
         e.preventDefault();
-        lbTrackInsert(tx,text);
+        if(t==='insertFromDrop') lbTrackMove(tx,text);
+        else lbTrackInsert(tx,text);
+      } else if(t==='deleteByDrag'){
+        e.preventDefault();
+        lbTrackMove(tx);
       } else if(/^delete/.test(t)&&t!=='deleteByCut'){
         e.preventDefault();
         lbTrackDelete(tx,t);

@@ -340,7 +340,7 @@ var findLand=null;   /* no Find landing under way (findShow) */
 
 
 def test_reload_keeps_the_card_being_read_where_it_sat():
-    got = _run(READ + _app("readingAt", "readingBack") + r"""
+    got = _run(READ + _app("readingAt", "readingOf", "readingBack") + r"""
 var out={};
 /* the outgoing shell: read down to y=900; cards at 0, 500, 1100 */
 y=900;

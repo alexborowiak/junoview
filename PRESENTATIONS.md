@@ -74,7 +74,9 @@ The editor also provides:
 
 Drop or paste an image directly onto the page. Images retain their full-size
 originals: cropping changes the view rather than cutting away pixels, so a
-cropped export still uses the original resolution.
+cropped export still uses the original resolution. **Change the picture**, on a
+picture's right-click menu, puts another in its place with the same width,
+frame, caption, link and animations.
 
 Text boxes support ordinary rich text, bullets and numbering. As in
 PowerPoint, a bullet belongs to a paragraph: List, Numbered, Tab and
@@ -670,7 +672,9 @@ project's name.
 **Present** plays the chosen version full-screen. Arrow keys and clicks move
 through builds and slides. On a slide containing notebook material, the down
 arrow opens the vertical code trail: one producing cell per screen in execution
-order. Up returns toward the slide, and left or right continues the talk.
+order. Up returns toward the slide, and left or right continues the talk. `B`
+makes the screen black and `W` white, a number and `Enter` goes to that slide,
+and `?` lists every key.
 
 **In a window**, on the Present tab and in the menu beside Present, plays the
 talk in the Junoview window and leaves the rest of the screen alone. A video
@@ -815,14 +819,19 @@ for the complete API example and validation rules.
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | copy / cut / paste |
 | `Ctrl+Shift+V` | paste at the original coordinates |
 | `Ctrl+Alt+V` | paste at the pointer |
-| `Ctrl+D` | duplicate |
+| `Ctrl+D` | duplicate; move the copy and press it again for the next as far on |
 | `Ctrl+Shift+D` | duplicate without the notebook source |
 | `Ctrl+G` | group selected objects |
 | `Del` | remove selected objects |
+| `Ctrl+M` | new slide; the next words typed are its title |
+| `Ctrl+Enter` | on to the next text box, and after the last a new slide |
+| `Shift`+`↓` / `↑` with nothing selected | select several slides |
 | Arrow keys | nudge; hold `Shift` for a larger step |
+| `Shift` / `Ctrl` while resizing | keep the shape (stretch a picture) / resize from the middle |
 | `Alt`-drag | clone while dragging |
 | `R` / `G` / `H` / `B` | rulers / grid / guides / guide box |
 | `/` in Present mode | search slides and notes |
+| `B` / `W` in Present mode | black screen / white screen |
 | `L` in Present mode | skip remaining optional slides |
 | `Esc` | leave the current tool, dialog or mode |
 

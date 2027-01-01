@@ -789,8 +789,9 @@ def test_undo_and_history_after_the_third_pass_19_to_22(out):
     assert "  function nudgeSel(dx,dy,quiet){" in out
     assert ("    markDirty(!!quiet);\n"
             "    var l=stage.querySelector('.annot-layer');") in out
-    assert ("                 e.key==='ArrowUp'?-st:e.key==='ArrowDown'"
-            "?st:0,true);") in out
+    # (up and down in hundredths of the page's height, as far as across)
+    assert ("                 e.key==='ArrowUp'?-sv:e.key==='ArrowDown'"
+            "?sv:0,true);") in out
     assert "        nudgeArm();" in out
     assert "    nudgeT=setTimeout(nudgeSettle,300);" in out
     assert "    if(e.key&&e.key.indexOf('Arrow')===0) nudgeSettle();" in out

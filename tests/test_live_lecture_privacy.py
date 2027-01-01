@@ -193,13 +193,14 @@ def test_the_pointer_goes_as_the_tool_in_hand(srv):
     qf = store.listen(room, f, "stu")
     call(f"{url}/rooms/{room}/lead", "POST", {
         "s": "a", "n": 0, "mode": "show", "x": 0.5, "y": 0.5,
-        "tool": "laser", "black": True, "name": "Alex"}, tok=owner)
+        "tool": "laser", "black": True, "white": True, "name": "Alex"},
+        tok=owner)
     lead = _events(qf)[0][1]
-    assert lead["tool"] == "laser" and lead["black"] is True
+    assert lead["tool"] == "laser" and lead["black"] and lead["white"] is True
     call(f"{url}/rooms/{room}/lead", "POST", {
         "s": "a", "n": 0, "tool": "<script>", "name": "Alex"}, tok=owner)
     lead = _events(qf)[0][1]
-    assert lead["tool"] == "" and lead["black"] is False
+    assert lead["tool"] == "" and lead["black"] is lead["white"] is False
     store.unlisten(room, qf)
 
 
@@ -209,7 +210,8 @@ def test_the_editor_keeps_the_lecture_private():
     assert "live-lead-name" not in LIVE_JS and "st.name" not in dot
     assert "LIVE_ARROW" in dot and "talkPointAt(tool,st.x*100,st.y*100)" \
         in dot
-    assert "talkBlack(!!(live&&st.black&&st.mode==='show'))" in dot
+    assert ("talkBlack(!!(live&&st.black&&st.mode==='show'),"
+            "!!(st&&st.white))") in dot
     assert "if(!L||!L.follow)" in dot      # never the presenter's own
     lead = lift_fn(LIVE_JS, "liveLeadSoon")
     assert "tool:on&&mode==='view'" in lead and "black:" in lead

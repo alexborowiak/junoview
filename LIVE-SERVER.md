@@ -150,7 +150,7 @@ from the 60 who can edit or comment. Followers see what you show:
 presenting, the slide as presented, click by click; editing, the whole
 slide you are on. Your mouse shows as an arrow over the slide, with no
 name; with the show's laser (P) or magnifier (M) in hand they see that
-laser or magnifier, and a black screen (B) is black for them too. A
+laser or magnifier, and a black or a white screen (B, W) is theirs too. A
 slider you move on a slide moves for them as well, with the drawing it
 changes or what the code printed for you. Code boxes, and drawings made in
 Python, run on your computer only. Only your pointer is sent: theirs never

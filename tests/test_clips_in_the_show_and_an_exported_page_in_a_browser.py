@@ -182,6 +182,10 @@ def test_a_finger_on_a_clips_controls_winds_it(chrome, tmp_path):
                   has_touch=True, viewport={"width": 780, "height": 560})
     p.tap("#jv-present")
     p.wait_for_selector("#jv-show")
+    # (full screen by then: a touch the change comes in the middle of has no
+    # end, and the page is never told that the finger was lifted)
+    p.wait_for_function("!!document.fullscreenElement")
+    p.wait_for_timeout(400)
     for _ in range(2):
         p.keyboard.press("ArrowRight")
     p.wait_for_function(NUM + "==='2 / 3'")

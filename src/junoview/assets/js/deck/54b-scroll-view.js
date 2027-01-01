@@ -50,6 +50,7 @@
   var svW=0,svH=0;                /* the live page's size, and every picture's */
   var svLastCur=-1,svFromScroll=false,svIgnoreUntil=0,svPointer=false;
   var svSettleT=null,svNearT=null,svFrame=0;
+  var svCarried=false;            /* the pictures are scaled, by a zoom (00) */
   var svDeckSigAt=0,svDeckSigWas='',svDeckSigGen=-1,svDeckSigOf=null;
   /* What every page wears (presLook, 55) redraws them all when it
      changes, but for these: a logbook's words are their own section's
@@ -164,8 +165,17 @@
     var z=(s&&pageRoom)?pageFit(pageOf(s),deckZoom||1):[svW,svH];
     sl.el.style.width=z[0]+'px';sl.el.style.height=z[1]+'px';
     var pg=sl.el.firstElementChild;
-    if(pg&&pg.dataset.pw)
-      pg.style.zoom=(z[0]/(+pg.dataset.pw)).toFixed(4);
+    if(!pg||!pg.dataset.pw) return;
+    var k1=z[0]/(+pg.dataset.pw),k0=+pg.style.zoom;
+    /* a zoom under way scales the picture as it was laid out (00, A zoom
+       carries the page); it is laid out again when the zoom stops */
+    if(zoomMoving&&k0){
+      pg.style.transformOrigin='0 0';
+      pg.style.transform='scale('+(k1/k0).toFixed(5)+')';
+      return;
+    }
+    pg.style.zoom=k1.toFixed(4);
+    if(pg.style.transform) pg.style.transform='';
   }
   /* a line as long as the join it marks: a page's width down the column,
      its height across the row */
@@ -174,20 +184,86 @@
     e.style.width=ac?'':svW+'px';
     e.style.height=ac?svH+'px':'';
   }
-  /* sizeSlideTo, every time the live page is sized */
-  function svSize(w,h){
+  /* ---- The place held ----
+     Where the view is, as a page and how far down it: what stays where it
+     is while the pages change size round it (a pane docks, the window is
+     resized) and what a file left and come back to shows again. The line
+     held is the one at the middle of the view or, while words are written
+     and the caret is in view, the caret's. {k: the page, f: how far down
+     it, o: how far down the view that is} */
+  function svPlaceGet(){
+    var live=svActive()&&stage.firstElementChild,ac=scrollAcross(),
+      r=stage.getBoundingClientRect(),lo=ac?r.left:r.top,
+      len=ac?r.width:r.height,at=lo+len/2,best=null,bd=1e9;
+    if(!live||!len) return null;
+    var ed=activeTextEditable(),sl=window.getSelection();
+    if(!ac&&ed&&sl&&sl.rangeCount&&ed.contains(sl.focusNode)){
+      var q=sl.getRangeAt(0).getClientRects()[0];
+      if(q&&q.top>=r.top&&q.bottom<=r.bottom) at=q.top+q.height/2;
+    }
+    svShown().forEach(function(k){
+      var el=k===cur?live:(svSlots[k]&&svSlots[k].el);
+      if(!el||!el.isConnected) return;
+      var b=el.getBoundingClientRect(),a=ac?b.left:b.top,
+        z=ac?b.right:b.bottom,d=at<a?a-at:at>z?at-z:0;
+      if(z>a&&d<bd){bd=d;best={k:k,f:(at-a)/(z-a),o:at-lo,cur:cur};}
+    });
+    return best;
+  }
+  function svPlacePut(p){
+    var el=p&&(p.k===cur?stage.firstElementChild
+      :(svSlots[p.k]&&svSlots[p.k].el));
+    if(!el||!el.isConnected||!svActive()) return false;
+    var ac=scrollAcross(),r=stage.getBoundingClientRect(),
+      b=el.getBoundingClientRect(),
+      o=Math.min(p.o,(ac?r.width:r.height)-30);
+    svIgnoreUntil=performance.now()+250;
+    if(ac) stage.scrollLeft+=b.left+p.f*b.width-(r.left+o);
+    else stage.scrollTop+=b.top+p.f*b.height-(r.top+o);
+    return true;
+  }
+  /* asked as the live page is about to be w by h: the place, when that
+     moves the pages and no zoom is holding a place of its own (zoomAt) */
+  function svHolds(w,h){
+    if(!svW||zoomAnchored||!svActive()
+       ||(Math.abs(w-svW)<0.5&&Math.abs(h-svH)<0.5)) return null;
+    return svPlaceGet();
+  }
+  /* Where each file was left, by name, for the visit: a page of the column
+     (svPlaceGet), or a board's view. Kept as the file goes off screen and
+     put back once as it comes, when it comes on the page it was left on.
+     viewCame: the file whose place was put back. */
+  var viewWas={},viewDue=true,viewCame=null;
+  function viewKeep(){
+    if(!pres||!pres.name||mode!=='edit'||deckEl.hidden||viewDue) return;
+    viewWas[pres.name]=isStarboard()?{sb:{x:sbX,y:sbY,z:deckZoom||1}}
+      :svPlaceGet();
+    viewDue=true;viewCame=null;
+  }
+  function viewBack(){
+    if(!viewDue||!pres||!svActive()) return viewCame===pres;
+    viewDue=false;
+    var p=viewWas[pres.name];
+    viewCame=p&&p.cur===cur&&svPlacePut(p)?pres:null;
+    return !!viewCame;
+  }
+  /* sizeSlideTo, every time the live page is sized. `held`: svHolds */
+  function svSize(w,h,held){
     if(!svActive()) return;
-    if(Math.abs(w-svW)<0.5&&Math.abs(h-svH)<0.5) return;
-    svW=w;svH=h;
+    var same=Math.abs(w-svW)<0.5&&Math.abs(h-svH)<0.5;
+    /* (a zoom that has stopped: the pictures it carried are drawn) */
+    if(same&&(zoomMoving||!svCarried)) return;
+    svW=w;svH=h;svCarried=zoomMoving;
     svSlots.forEach(function(sl,k){if(sl) svFit(sl,k);});
     svSeps.forEach(function(e){if(e) svSepFit(e);});
     /* a zoom keeps its own place (zoomAt) */
-    if(zoomAnchored) return;
-    /* every page above this one changed height too: a resize keeps the
-       slide you are on in view, once the column has settled */
+    if(same||zoomAnchored) return;
+    /* every page above changed height too: what was in view still is */
+    if(held&&svPlacePut(held)) return;
+    /* (the first time: the slide you are on, once the column has settled) */
     requestAnimationFrame(function(){
       var live=svActive()&&stage.firstElementChild;
-      if(live) svReveal(live);
+      if(live&&viewCame!==pres) svReveal(live);
     });
   }
   /* one picture, drawn the way the export draws a page: view mode,
@@ -506,6 +582,7 @@
     var moved=(cur!==svLastCur);
     svLastCur=cur;
     if(moved&&!svFromScroll) svReveal(live);
+    if(viewDue) viewBack();
     svPaintPass(false);       /* what is on screen, now: no empty page */
     svNearSoon();             /* and what is next to it, in a moment */
     /* a logbook's column, now its pages are in place */

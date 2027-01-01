@@ -122,9 +122,9 @@ def _click(pg, css, fx=.5, fy=.5, *, twice=False, shift=False):
 
 
 def _cell(pg, i, r, c):
-    css = f'{_item(i)} [data-r="{r}"][data-c="{c}"]'
-    _click(pg, css)
-    _click(pg, css, twice=True)
+    """A double-click, which types over what the cell holds. (A click in a
+    selected table puts the caret among its words.)"""
+    _click(pg, f'{_item(i)} [data-r="{r}"][data-c="{c}"]', twice=True)
 
 
 def _keys(pg, *ks):

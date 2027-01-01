@@ -181,10 +181,6 @@
       put(projParent(f.path),{k:'file',key:'f:'+f.id,id:f.id,path:f.path,
         name:projBase(f.path),kind:projKindOf(f),src:(f.from&&f.from.k)||''});
     });
-    function cmp(a,c){
-      a=String(a).toLowerCase();c=String(c).toLowerCase();
-      return a<c?-1:a>c?1:0;
-    }
     function match(it){return !q||it.name.toLowerCase().indexOf(q)>=0;}
     /* does anything under `p` match the filter? */
     function any(p){
@@ -195,7 +191,7 @@
     var rows=[];
     function walk(p,depth){
       var sub=Object.keys(dirs).filter(function(d){
-        return d&&projParent(d)===p;}).sort(cmp);
+        return d&&projParent(d)===p;}).sort(nameCmp);
       sub.forEach(function(d){
         if(q&&!match({name:projBase(d)})&&!any(d)) return;
         var n=(kids[d]||[]).length+(albs[d]||[]).length
@@ -206,7 +202,7 @@
           shut:isShut,n:n});
         if(!isShut) walk(d,depth+1);
       });
-      (albs[p]||[]).slice().sort(function(a,c){return cmp(a.name,c.name);})
+      (albs[p]||[]).slice().sort(function(a,c){return nameCmp(a.name,c.name);})
         .forEach(function(a){
           if(!match(a)) return;
           var r={k:'album',key:'a:'+a.id,id:a.id,name:a.name,depth:depth,
@@ -223,7 +219,7 @@
               open:!!open['f:'+id],cur:o.cur==='f:'+id});
           });
         });
-      (kids[p]||[]).slice().sort(function(a,c){return cmp(a.name,c.name);})
+      (kids[p]||[]).slice().sort(function(a,c){return nameCmp(a.name,c.name);})
         .forEach(function(it){
           if(!match(it)) return;
           var r=Object.assign({},it);
@@ -2199,8 +2195,7 @@
       var f=presFacts(n);
       if(f&&f.kind==='binder') out.push(n);
     });
-    return out.sort(function(a,b){
-      return a.localeCompare(b,undefined,{numeric:true});});
+    return out.sort(nameCmp);
   }
   function pjtSendRows(m,bn,key,ev){
     if(!projOthers(bn).length) return;
@@ -2366,7 +2361,7 @@
     var all={};
     projTreeModel(b,{}).forEach(function(r){if(r.k==='dir') all[r.path]=1;});
     var list=Object.keys(all).filter(function(d){
-      return self==null||(d!==self&&d.indexOf(self+'/')!==0);}).sort();
+      return self==null||(d!==self&&d.indexOf(self+'/')!==0);}).sort(nameCmp);
     if(!here&&!list.length) return;
     menuHead(m,'move to');
     var top=pjtMenuRow(m,bic('folder'),'The top of the project',function(){

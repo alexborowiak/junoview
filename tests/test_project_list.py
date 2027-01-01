@@ -29,7 +29,7 @@ def _deck() -> str:
 
 def _model(rows, folders=(), open_=(), cur="", q="", shut=None):
     from test_collections import _node
-    src = lift_fn(_deck(), "pjModel")
+    src = lift_fn(_deck(), "nameCmp") + lift_fn(_deck(), "pjModel")
     args = ",".join(json.dumps(x) for x in (
         rows, list(folders), list(open_), cur, q, shut or {}))
     call = f"pjModel({args})"
@@ -61,6 +61,29 @@ def test_folders_come_first_then_the_rest_by_name():
     # inside a folder is one step in
     depth = {it["name"]: it["depth"] for it in items if it["k"] == "pres"}
     assert depth == {"beta": 1, "talk": 1, "Alpha": 0, "zeta": 0}
+
+
+@needs_js
+def test_talk_2_comes_before_talk_10():
+    """Files, folders, notes and styles are listed in the order a person
+    reads their names, one comparison for every list (nameCmp)."""
+    from test_collections import _node
+    names = ["Talk 10", "talk 2", "Émile", "Zoo", "Talk 1", "eel", "Ebb"]
+    got = _node(lift_fn(_deck(), "nameCmp") + "\nconsole.log(JSON.stringify("
+                + json.dumps(names) + ".sort(nameCmp)));\n")
+    assert got == ["Ebb", "eel", "Émile", "Talk 1", "talk 2", "Talk 10",
+                   "Zoo"]
+    items = _model([_r("Talk 10"), _r("Talk 2"), _r("v10", "Part 10"),
+                    _r("v9", "Part 9"), _r("v11", "Part 9")])
+    assert _seq(items) == ["/Part 9", "v9", "v11", "/Part 10", "v10",
+                           "Talk 2", "Talk 10"]
+    # no list of names keeps an order of its own
+    deck = _deck()
+    for fn in ("projTreeModel", "pjModel", "binderPickRows", "fdpSortRows",
+               "fdpTickMoveMenu", "jnSorted", "cutList", "cmpList", "kitAll",
+               "partCandidates"):
+        body = lift_fn(deck, fn)
+        assert "nameCmp" in body and "localeCompare(b.name" not in body, fn
 
 
 @needs_js

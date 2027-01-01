@@ -744,10 +744,11 @@ class LiveStore:
                   "x": num(body.get("x"), 0, 1), "y": num(body.get("y"), 0, 1),
                   "away": bool(body.get("away")),
                   "name": str(body.get("name", ""))[:60],
-                  # the pointer tool, and a black screen
+                  # the pointer tool, and a black or a white screen
                   "tool": body.get("tool") if body.get("tool") in (
                       "laser", "lens") else "",
                   "black": bool(body.get("black")),
+                  "white": bool(body.get("white")),
                   "kn": _knob_values(body.get("kn")),
                   "t": int(time.time() * 1000)}
             self.leads[room] = st

@@ -872,8 +872,9 @@
       body.appendChild(e2);
     }
   }
+  var histAsks=0;
   function histCompare(ov,ent){
-    var body=ov.querySelector('#dh-body');
+    var body=ov.querySelector('#dh-body'),ask=++histAsks;
     /* a version is read as its text and each of its pictures, which can
        take a moment for a presentation with many, so a message is shown
        while it lasts */
@@ -881,6 +882,9 @@
       +'version and the pictures in this version\u2026</div>';
     var wantB=histAgainst?snapRead(histAgainst):Promise.resolve(null);
     Promise.all([snapRead(ent.id),wantB]).then(function(got){
+      /* versions come at their own speed: one that arrives after another
+         was chosen is not drawn under that one's name */
+      if(ask!==histAsks||histSel!==ent.id) return;
       /* the live deck in the same form a version is stored in. Raw `pres`
          would be compared against a normPres text, and slideSig is a
          JSON.stringify, so a slide whose keys were merely written in

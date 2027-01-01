@@ -92,9 +92,12 @@ def test_a_card_that_is_its_code_is_laid_out_on_one_row():
     # of no weight, so every rule that hides a card still hides this one
     assert (':where(.section>.card[data-noout="1"]:not([hidden]))'
             "{display:grid;}") in css
-    # the toggle at the end of the title's row, the code under both
+    # the toggle at the end of the title's row, Copy before it while the
+    # code is open, the code under all three
     assert ('.section>.card[data-noout="1"]>.codewrap>.codetoggle{\n'
-            "  grid-column:2;grid-row:1;white-space:nowrap;}") in css
+            "  grid-column:3;grid-row:1;white-space:nowrap;}") in css
+    assert ('.section>.card[data-noout="1"]>.codewrap>.codecopy{\n'
+            "  grid-column:2;grid-row:1;}") in css
     assert ('.section>.card[data-noout="1"]>.codewrap>.codebody'
             "{grid-column:1/-1;}") in css
     # Code: Off still takes the code away

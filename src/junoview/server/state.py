@@ -264,6 +264,15 @@ class _AppState:
             self.recent = [r for r in self.recent if r != path]
             self._write_lists()
 
+    def note_recent_again(self, path: str, at: int) -> None:
+        """Put ``path`` back on the recent list, at the place
+        :meth:`note_unrecent` took it from (the Undo of it)."""
+        with self.lock:
+            kept = [r for r in self.recent if r != path]
+            kept.insert(max(0, at), path)
+            self.recent = kept[:10]
+            self._write_lists()
+
     def save_presentations(self, pres: list, rev: int | None = None) -> int:
         """Replace the saved presentations. Returns the new revision.
 

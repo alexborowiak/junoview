@@ -381,6 +381,10 @@
       inn.appendChild(lane);
     });
     list.appendChild(wrap);
+    /* drawn again, it is as far along as it was */
+    if(B.kbX) scroll.scrollLeft=B.kbX;
+    scroll.addEventListener('scroll',function(){B.kbX=scroll.scrollLeft;},
+      {passive:true});
     if(!ro) jnKbDrag(B,wrap,by,rp,mine);
   }
   /* A column's head menu: New, its limit, fold it, its order, and the
@@ -501,12 +505,14 @@
           return false;
         });
         if(mark.parentNode!==l||mark.nextSibling!==ref) l.insertBefore(mark,ref);
-        /* the board scrolls sideways under a note held at its edge */
-        var sc=wrap.querySelector('.jn-kb-scroll'),rr=sc.getBoundingClientRect();
-        if(ev.clientX>rr.right-40) sc.scrollLeft+=14;
-        else if(ev.clientX<rr.left+40) sc.scrollLeft-=14;
+        /* the board scrolls sideways under a note held at its edge, and the
+           page up and down */
+        edges.forEach(function(g){g(ev);});
       }
+      var edges=[wrap.querySelector('.jn-kb-scroll'),B.main].map(function(el){
+        return edgeHold(el,move);});
       function up(ev){
+        edges.forEach(function(g){g();});
         document.removeEventListener('pointermove',move,true);
         document.removeEventListener('pointerup',up,true);
         document.removeEventListener('pointercancel',up,true);

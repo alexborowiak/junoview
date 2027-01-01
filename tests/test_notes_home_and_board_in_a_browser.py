@@ -1394,15 +1394,18 @@ def test_cut_and_paste_on_the_ribbon_are_the_words_being_written(
 
 
 def test_size_and_clear_with_only_a_caret_in_a_note(browser, site, tmp_path):
-    """A+ takes the word at the caret and typing goes on after it; between
-    words the size is for what is typed next; Clear takes its line back."""
+    """A+ takes the word the caret is in and typing goes on after it; at a
+    word's end and between words the size is for what is typed next; Clear
+    takes its line back."""
     _ctx, pg, errors = _page(browser, site, tmp_path)
     _files(pg, False)
     pg.keyboard.press("c")
     pg.wait_for_function("""() => document.activeElement.matches(
       '#deck-notes .jn-ed .an-tx')""", timeout=15000)
     pg.keyboard.type("ice one")
+    pg.keyboard.press("ArrowLeft")
     _press(pg, "#fmt-bigger")
+    pg.keyboard.press("End")
     pg.keyboard.type(" two")
     pg.keyboard.press("Enter")
     _press(pg, "#fmt-bigger")
@@ -1414,4 +1417,8 @@ def test_size_and_clear_with_only_a_caret_in_a_note(browser, site, tmp_path):
                                 ["three", "three"]]
     _press(pg, "#fmt-clear")
     assert pg.evaluate(big) == [["ice one two", "one two"], ["three", ""]]
+    _press(pg, "#fmt-bigger")
+    pg.keyboard.type(" four")
+    assert pg.evaluate(big) == [["ice one two", "one two"],
+                                ["three four", " four"]]
     assert not errors, errors

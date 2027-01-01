@@ -109,7 +109,8 @@ def test_the_source_window_holds_the_provenance_family(out):
     assert "#fmt-srcwrap.src-flat[hidden]{display:none!important;}" in css
     assert ('.rbn-fontgrp{order:0;}' in css
             and '.rbn-paragrp{order:1;}' in css)
-    assert ".deck.erc-tight .seq-cell:not(.fmt-path) span+span" in css
+    assert (".deck.erc-tight .seq-cell:not(.fmt-path)>span:not(:first-child)"
+            in css)
     # Caption and Crop stay outside: one creates, one is the common edit
     assert 'id="fmt-caption"' not in src and 'id="fmt-cropwrap"' not in src
 

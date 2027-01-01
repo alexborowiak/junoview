@@ -547,12 +547,12 @@
   var jnTxT=0;
   function jnTxSync(){
     clearTimeout(jnTxT);
-    jnTxT=setTimeout(function(){
+    jnTxT=setTimeout(function(){ribbonFitOnce(function(){
       if(typeof jnHomeSync==='function') jnHomeSync();
       if(typeof showFmt==='function') showFmt();
       if(typeof lbStyleSync==='function') lbStyleSync();
       if(typeof syncRibbonGroups==='function') syncRibbonGroups();
-    },0);
+    });},0);
   }
   /* what the Save button's readout says, for an open note: [words, a state
      for the look, the readout in full]. `pending`: words typed and not yet
@@ -2491,29 +2491,39 @@
     jnBoards.forEach(function(b){b.drawSoon();});
     if($('#deck-folder')) fdpNotesSoon();
   }
-  /* Take a note's words: on a board of a type's field, the column a note
-     taken goes into (design pass 60, 59k jnKanban) */
   /* A note longer than its card shows says so under its text, so the faded
-     foot does not hide that there is more or that a press opens the
-     note. */
-  function jnCutSay(c){
-    var b=c.querySelector('.jn-body');
-    if(!b||b.classList.contains('jn-blank')) return;
-    var w=c.querySelector('.jn-words');
-    if(c.classList.contains('has-ht')){
-      var was=c.querySelector('.jn-cut');if(was) was.remove();
-      /* the fade at its foot only when the height set hides words */
-      if(b.classList.contains('is-cut')) b.classList.remove('is-cut');
-      if(w) w.classList.toggle('is-cut',w.scrollHeight>w.clientHeight+2);
-      return;}
-    if(w&&w.classList.contains('is-cut')) w.classList.remove('is-cut');
-    var cut=b.scrollHeight>b.clientHeight+2,s=c.querySelector('.jn-cut');
-    if(b.classList.contains('is-cut')!==cut) b.classList.toggle('is-cut',cut);
-    if(cut&&!s){
-      s=jnEl('span','jn-cut','Open the note to read the rest');
-      b.parentNode.insertBefore(s,b.nextSibling);
-    } else if(!cut&&s) s.remove();
+     foot does not hide that there is more or that a press opens the note.
+     All the cards at once, in three steps (what was said last time comes
+     off, every card is measured, each says what it found), so the browser
+     lays the board out once and not once for every card. */
+  function jnCutSay(cards){
+    var all=cards.map(function(c){
+      return {c:c,b:c.querySelector('.jn-body'),w:c.querySelector('.jn-words'),
+        s:c.querySelector('.jn-cut'),ht:c.classList.contains('has-ht')};
+    }).filter(function(x){return x.b&&!x.b.classList.contains('jn-blank');});
+    function mark(el,on){
+      if(el&&el.classList.contains('is-cut')!==on)
+        el.classList.toggle('is-cut',on);
+    }
+    all.forEach(function(x){
+      if(!x.ht){mark(x.w,false);return;}
+      mark(x.b,false);
+      if(x.s) x.s.remove();
+    });
+    all.forEach(function(x){
+      /* of a height set, the fade at its foot only when it hides words */
+      var el=x.ht?x.w:x.b;
+      x.cut=!!el&&el.scrollHeight>el.clientHeight+2;});
+    all.forEach(function(x){
+      if(x.ht){mark(x.w,x.cut);return;}
+      mark(x.b,x.cut);
+      if(x.cut&&!x.s) x.b.parentNode.insertBefore(
+        jnEl('span','jn-cut','Open the note to read the rest'),x.b.nextSibling);
+      else if(!x.cut&&x.s) x.s.remove();
+    });
   }
+  /* Take a note's words: on a board of a type's field, the column a note
+     taken goes into (59k jnKanban) */
   function jnTakeWords(B){
     if(B&&B.st.view==='tpl') return 'New template';
     return B&&B.kbTake&&B.host&&B.host.classList.contains('is-board')
@@ -3118,15 +3128,27 @@
       if(hh){hh.id='jn-sec-'+(++jnSecN);g.setAttribute('aria-labelledby',hh.id);}
       g.dataset.page=page||'';
       if(drag) g.dataset.drag='1';
-      notes.forEach(function(x){g.appendChild(jnCard(B,x.page,x.note));});
+      g._in=document.createDocumentFragment();      /* gridsFill */
+      notes.forEach(function(x){g._in.appendChild(jnCard(B,x.page,x.note));});
       s.appendChild(g);
       list.appendChild(s);
+    }
+    /* The grids are measured empty and then given their cards: a card's
+       width is worked out from its grid's, so the browser is not asked to
+       lay every card out at a width it will not have. */
+    function gridsFill(){
+      var gs=$$('.jn-grid',list).filter(function(g){return g._in;});
+      gs.forEach(function(g){g._W=g.clientWidth;});
+      gs.forEach(function(g){g.appendChild(g._in);g._in=null;});
     }
     function pair(p){return function(n){return {page:p,note:n};};}
     var drawnOnce=false,drawT=0;
     function draw(){
       if(!host.isConnected||B.gone) return;
       cancelAnimationFrame(drawT);drawT=0;
+      /* the notes are taken out and put in again, and keep their height
+         meanwhile: with none, the page would be back at its top */
+      if(drawnOnce) list.style.minHeight=list.offsetHeight+'px';
       var was=drawnOnce?places():null,ae=document.activeElement,
         fid=ae&&ae.classList&&ae.classList.contains('jn-card')&&list.contains(ae)
           ?ae.dataset.id:'';
@@ -3230,6 +3252,7 @@
       list.innerHTML='';
       /* the notes as a graph, in the cards' place (59f) */
       if(typeof jnGraphBoard==='function'&&jnGraphBoard(B,list)){
+        list.style.minHeight='';
         drawnOnce=true;if(o.drawn) o.drawn();jnKeysBack(list,kk);return;}
       /* Reminders, Daily notes, Templates, Archive and the Bin say where
          this is over their notes, with the way back to them all. Notes
@@ -3347,9 +3370,11 @@
         }
       }
       if(!n) list.appendChild(empty(searching,ps));
+      gridsFill();
       if(B.st.q) jnMarkHits(list,B.st.q);   /* (design pass 42) */
       if(B.st.view==='tpl'&&ps[0]&&!searching) jnTplStrip(list,ps[0]);
-      lay(was);
+      lay(was,true);
+      list.style.minHeight='';
       drawnOnce=true;
       if(o.drawn) o.drawn();
       if(fid){
@@ -3399,13 +3424,13 @@
         out[c.dataset.id]={x:r.left,y:r.top};});
       return out;
     }
-    function lay(was){
+    function lay(was,fresh){
       var gap=o.kind==='pane'?8:12,
         min=o.kind==='pane'?180:host.classList.contains('is-gallery')?250:224,
         one=host.classList.contains('is-list');
       $$('.jn-grid',list).forEach(function(g){
-        var W=g.clientWidth;
-        if(W<10) return;
+        var W=fresh?g._W:g.clientWidth;
+        if(!(W>=10)) return;
         var cols=one?1:Math.max(1,Math.floor((W+gap)/(min+gap)));
         /* (Daily notes' days are rows as wide as the page) */
         var w=one?(host.classList.contains('is-days')?W:Math.min(W,680))
@@ -3427,8 +3452,8 @@
              dragged to: the height comes back as it opens */
           var ht=c.classList.contains('is-fold')?0:(+c.dataset.ht||0);
           c.style.height=ht?ht+'px':'';
-          c.classList.toggle('has-ht',!!ht);
-          jnCutSay(c);});
+          c.classList.toggle('has-ht',!!ht);});
+        jnCutSay(cards);
         var hs=cards.map(function(c){return c.offsetHeight;});
         var tops=[];
         for(var i=0;i<hc;i++) tops.push(0);
@@ -3454,19 +3479,24 @@
       /* Where less motion is asked for, a note that moved fades in where it
          is now rather than jumping there; a note or two new to the board
          fade in either way. */
-      var still=jnStill(),cs=$$('.jn-card',list),fresh=cs.filter(function(c){
+      var still=jnStill(),cs=$$('.jn-card',list),added=cs.filter(function(c){
         return !was[c.dataset.id];});
-      if(fresh.length>3) fresh=[];
-      cs.forEach(function(c){
-        var a=was[c.dataset.id];
+      if(added.length>3) added=[];
+      /* (every place is read before the first note is moved, and a note off
+         the screen before and after is not moved at all) */
+      var at=cs.map(function(c){return c.getBoundingClientRect();});
+      cs.forEach(function(c,k){
+        var a=was[c.dataset.id],r=at[k];
         if(!c.animate||c.classList.contains('drag')) return;
         if(!a){
-          if(fresh.indexOf(c)>=0) c.animate([{opacity:0},{opacity:1}],
+          if(added.indexOf(c)>=0) c.animate([{opacity:0},{opacity:1}],
             {duration:180,easing:'ease-out'});
           return;
         }
-        var r=c.getBoundingClientRect(),dx=a.x-r.left,dy=a.y-r.top;
+        var dx=a.x-r.left,dy=a.y-r.top;
         if(Math.abs(dx)<1&&Math.abs(dy)<1) return;
+        if(Math.max(a.y,r.top)+r.height<0||Math.min(a.y,r.top)>innerHeight)
+          return;
         if(still) c.animate([{opacity:.3},{opacity:1}],
           {duration:200,easing:'ease-out'});
         else c.animate([{transform:'translate('+dx+'px,'+dy+'px)'},
@@ -3502,7 +3532,8 @@
         var g=c.parentNode,can=g&&g.dataset.drag==='1',
           out=typeof o.dropOut==='function';
         if(!can&&!out) return;
-        var x0=e.clientX,y0=e.clientY,on=false,ghost=null,before=null,moved=false;
+        var x0=e.clientX,y0=e.clientY,on=false,ghost=null,before=null,moved=false,
+          edge=onPage?edgeHold(main,move):null;
         function start(){
           on=true;B.dragged=true;
           var r=c.getBoundingClientRect();
@@ -3523,6 +3554,7 @@
           ev.preventDefault();
           ghost.style.left=(ev.clientX-before.dx)+'px';
           ghost.style.top=(ev.clientY-before.dy)+'px';
+          if(edge) edge(ev);
           if(out&&o.dropOut('over',ev)){host.classList.add('jn-out');return;}
           host.classList.remove('jn-out');
           if(!can) return;
@@ -3544,6 +3576,7 @@
           lay(was);
         }
         function up(ev){
+          if(edge) edge();
           document.removeEventListener('pointermove',move,true);
           document.removeEventListener('pointerup',up,true);
           document.removeEventListener('pointercancel',up,true);
@@ -3781,6 +3814,13 @@
     });
     jnBoards.push(B);
     draw();
+    /* ...at the place it was left at */
+    if(onPage){
+      if(was0.top) main.scrollTop=was0.top;
+      B.top=main.scrollTop;
+      main.addEventListener('scroll',function(){
+        if(!B.gone) B.top=main.scrollTop;},{passive:true});
+    }
     return B;
   }
   /* Escape in a name being changed puts the name back (`was`), its box

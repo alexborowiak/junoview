@@ -780,13 +780,15 @@
     if(range&&window.Highlight&&window.CSS&&CSS.highlights)
       CSS.highlights.set(name,new window.Highlight(range));
   }
-  /* the highlighted words, live, or as the colour menu kept them */
+  /* the highlighted words, live, or as the colour menu kept them. A caret it
+     kept is none: in a box the preview is the box's (a click colours all of
+     it), and in a logbook there is nothing to show. */
   function pvHighlighted(){
     var el=activeTextEditable();
     if(el&&selectionInside(el))
       return {el:el,r:window.getSelection().getRangeAt(0).cloneRange()};
     var nt=cpRunEl(),r=nt?runRange(nt,cpKeep.o):null;
-    return r?{el:nt,r:r}:null;
+    return r&&(!r.collapsed||edIsPage(nt))?{el:nt,r:r}:null;
   }
   /* what a swatch under the pointer would do. One door for every swatch:
      the menu, the row on the ribbon, the mini toolbar and the picker. */
@@ -1088,7 +1090,7 @@
       if(activeTextEditable()) e.preventDefault();});
     b.addEventListener('click',function(){
       /* a logbook's caret sizes its word (20 lbCaretWord) */
-      if(lbCaretWord()==='none'){
+      if(lbCaretWord(true)==='none'){
         lbNextSet('size',sizePt(sizeClamp(ptSize(ptStep(selRunPt(),p[1])))));
         return;
       }
@@ -2711,45 +2713,56 @@
     listGallerySync(kinds.length&&kinds.every(function(k){return k===kinds[0];})
       ?kinds[0]:'');
   }
-  /* ...and as the caret moves while you type, so List and Numbered say
-     what the paragraph(s) under the caret are, as PowerPoint's do -- in a
-     box with a heading over its bullets they said the BOX's state ("not a
-     list") whichever line you were in. At most once a frame, only while a
-     box of paragraphs is being typed in, and the buttons are written only
-     when the answer changes. */
-  var listSyncPend=false;
-  function listStateBoot(){
-    document.addEventListener('selectionchange',soon);
-    function soon(){
-      if(listSyncPend) return;
-      listSyncPend=true;
-      requestAnimationFrame(function(){
-        listSyncPend=false;
-        var el=activeTextEditable();
-        if(el){
-          listButtonsSync(el,true);
-          var szb=$('#fmt-size'),sa=txBoxOf(el);
-          if(szb&&sa&&document.activeElement!==szb)
-            ptFieldShow(szb,drawnPts());
-          if(selectionAtEditable(el))
-            [['fmt-bold','bold'],['fmt-ital','italic'],
-             ['fmt-under','underline'],['fmt-strike','strikeThrough']]
-              .forEach(function(x){
-                var b=document.getElementById(x[0]);
-                /* (a note's semibold title asks at normal weight: 59b) */
-                var on=typeof jnTitleWeigh==='function'
-                  ?jnTitleWeigh(el,function(){
-                    return document.queryCommandState(x[1]);})
-                  :document.queryCommandState(x[1]);
-                if(b) b.setAttribute('aria-pressed',String(on));
-              });
-        } else listSyncSig='';
-      });
-    }
+  /* ---- What the caret is in ----
+     While a box is typed in, the ribbon says what the words under the
+     caret are, as PowerPoint's and Word's do: their list, size, typeface
+     and alignment, and bold, italic, raised and the rest. The box's own
+     answers are its first words' or all of them together: wrong on the
+     line after a heading, and a logbook is one box. Once a frame as the
+     caret moves, after a command on the words, and when the ribbon is
+     filled from the box (showFmt). Written only where it changes. */
+  var CARET_MARKS=[['fmt-bold','bold'],['fmt-ital','italic'],
+    ['fmt-under','underline'],['fmt-strike','strikeThrough'],
+    ['fmt-sup','superscript'],['fmt-sub','subscript']];
+  function pressSay(id,on){
+    var b=document.getElementById(id),v=String(!!on);
+    if(b&&b.getAttribute('aria-pressed')!==v) b.setAttribute('aria-pressed',v);
+  }
+  function caretSays(el,quick){
+    listButtonsSync(el,quick);
+    var szb=$('#fmt-size');
+    if(szb&&txBoxOf(el)&&document.activeElement!==szb)
+      ptFieldShow(szb,drawnPts());
+    if(!selectionAtEditable(el)) return;
+    CARET_MARKS.forEach(function(x){
+      function on(){return document.queryCommandState(x[1]);}
+      /* (a note's semibold title asks at normal weight: 59b) */
+      pressSay(x[0],typeof jnTitleWeigh==='function'?jnTitleWeigh(el,on):on());
+    });
+    fontFieldShow(selRunFont());
+    var n=window.getSelection().getRangeAt(0).startContainer,
+      al=getComputedStyle(n.nodeType===1?n:n.parentNode).textAlign;
+    ALIGNS.forEach(function(p){
+      pressSay('fmt-al-'+p[0],p[0]===(/^(center|right|justify)$/.test(al)
+        ?al:'left'));});
+  }
+  var caretSaysPend=false;
+  function caretSaysSoon(){
+    if(caretSaysPend) return;
+    caretSaysPend=true;
+    requestAnimationFrame(function(){
+      caretSaysPend=false;
+      var el=activeTextEditable();
+      if(el) caretSays(el,true); else listSyncSig='';
+    });
+  }
+  function caretSaysBoot(){
+    document.addEventListener('selectionchange',caretSaysSoon);
+    document.addEventListener('dblclick',wordAlone,true);
     document.addEventListener('keydown',function(e){
       /* Ctrl+B, a style's key: the look of what is typed next changes and
          the caret does not move */
-      if((e.ctrlKey||e.metaKey)&&activeTextEditable()) soon();
+      if((e.ctrlKey||e.metaKey)&&activeTextEditable()) caretSaysSoon();
       if(!(e.ctrlKey||e.metaKey)||!e.altKey||e.shiftKey
         ||(e.code!=='BracketLeft'&&e.code!=='BracketRight')
         ||!activeTextEditable()) return;
@@ -2780,7 +2793,8 @@
      A picked cell (see the cell selection in 21-table-columns.js) says
      where to act: Add row goes under it, Add column to its right, and
      Remove takes its row or column away. With nothing picked they act on
-     the end. */
+     the end. The right-click menu also puts one above it or to its left
+     (tblAddBefore). */
   function tblApply(fn){
     fmtApply(function(a){
       if(a.k!=='table') return;
@@ -2808,6 +2822,13 @@
     for(i=(what==='row'?p.r0:p.c0);i<=(what==='row'?p.r1:p.c1);i++)
       out.push(i);
     return out;
+  }
+  function tblAddBefore(what){
+    tblApply(function(a){
+      var at=tblAt(a,what,true); if(at==null) return;
+      tableGrow(a,what,1,at-1);
+      if(what==='row') tblSel.r0=tblSel.r1=at; else tblSel.c0=tblSel.c1=at;
+    });
   }
   onBtn('#fmt-tbl-rowplus',function(){tblApply(function(a){
     var at=tblAt(a,'row',false);
@@ -3683,7 +3704,8 @@
      too (liveTextEditable); the offsets are caretAt / caretPut, shared
      with the case change */
   function keepTyping(fn){
-    var el=liveTextEditable();
+    var el=liveTextEditable(),td=el?null:liveCell();
+    if(td){cellKeep(td,fn);return;}
     if(!el){fn();return;}
     var item=el.closest?el.closest('.an-item[data-idx]'):null;
     var idx=item?item.getAttribute('data-idx'):null;
@@ -4729,7 +4751,7 @@
       var v=this.value,fk=fontKeep;fontKeep=null;
       /* a logbook's caret takes its word's font (20 lbCaretWord) */
       var putOk=v!=='__custom'&&fk&&fontRunPut(fk);
-      if(putOk&&lbCaretWord()==='none'){
+      if(putOk&&lbCaretWord(true)==='none'){
         lbNextSet('font',v);pushRecentFont(v);return;}
       if(putOk&&fontSelection(v)){
         pushRecentFont(v);
@@ -4973,7 +4995,7 @@
     var k=szKeep;szKeep=null;
     var put=k&&fontRunPut(k);
     /* a logbook's caret sizes its word, or what is typed next */
-    if(put&&lbCaretWord()==='none'){
+    if(put&&lbCaretWord(true)==='none'){
       lbNextSet('size',sizePt(sizeClamp(ptSize(pt))));return;}
     if(put&&sizeSelection(pt)){
       if(typeof miniSize==='function') miniSize();
@@ -5202,6 +5224,20 @@
     delete cp.c1;delete cp.c2;
     while(put()) by+=3;
   }
+  /* Ctrl+D on the copies it has just made puts the next as far from them as
+     they are from what they were made of, as in PowerPoint: move the first
+     copy where it should be and press again for a row of them. Anything else
+     selected is copied a small step down and right. */
+  var dupLast=null;   /* {s, from: the objects copied, made: their copies} */
+  function dupStep(s,idxs){
+    var d=dupLast,here={x:CLONE_OFF,y:CLONE_OFF};
+    if(!d||d.s!==s||d.made.length!==idxs.length
+       ||!idxs.every(function(i){return d.made.indexOf(s.annots[i])>=0;}))
+      return here;
+    var a=d.from[0],b=d.made[0],line=a.k==='arrow',
+      x=line?b.x1-a.x1:b.x-a.x,y=line?b.y1-a.y1:b.y-a.y;
+    return isFinite(x)&&isFinite(y)&&(x||y)?{x:x,y:y}:here;
+  }
   function duplicateSel(bare){
     var s=pres.slides[cur]; if(!s||!s.annots) return;
     /* a fully locked item cannot even be clicked, so an unlocked twin
@@ -5218,8 +5254,10 @@
         :'Those '+held+' objects are locked. Unlock them first');
       return;
     }
-    var made=cloneAnnots(idxs,CLONE_OFF,CLONE_OFF,bare);
+    var st=dupStep(s,idxs),from=idxs.map(function(i){return s.annots[i];});
+    var made=cloneAnnots(idxs,st.x,st.y,bare);
     if(!made.length) return;
+    dupLast={s:s,from:from,made:made.map(function(i){return s.annots[i];})};
     /* A copy of a place-linked clone is a free object. The set shares one
        spot, so a second clone on the same slide would sit exactly on top
        of the first (cmpAddMenu refuses one for that reason). Without this,
@@ -5466,7 +5504,7 @@
   }
   function wordPaintPut(w){
     richSelectionEdit(function(){
-      try{document.execCommand('styleWithCSS',false,true);}catch(e){}
+      try{document.execCommand('styleWithCSS',false,false);}catch(e){}
       [['bold','b'],['italic','i'],['underline','u'],['strikeThrough','s']]
         .forEach(function(c){
           if(wordPaintQ(c[0])!==w[c[1]]){
@@ -5474,7 +5512,7 @@
           }
         });
       var ink=w.color||w.ink;
-      try{document.execCommand('foreColor',false,ink);}catch(e){}
+      cssMark(function(){document.execCommand('foreColor',false,ink);});
       /* words the colour their line has already carry none of their own */
       var ed=activeTextEditable();
       if(!w.color&&ed) $$('[style*="color"]',ed).forEach(function(n){
@@ -5524,7 +5562,7 @@
       return;
     }
     var nb=which==='copy'?tblBlockCopy():which==='cut'?tblBlockCut():0;
-    if(nb){toast(nb+' cells '+(which==='cut'?'cut':'copied'));return;}
+    if(nb){toast(cellsSay(nb,which==='cut'?'cut':'copied'));return;}
     if(which==='copy'){
       var nc=copySel();
       if(nc) toast(nc+' object'+(nc===1?'':'s')+' copied');
@@ -6187,6 +6225,85 @@
       return (out&&out.length<String(dataUrl||'').length)?out:dataUrl;
     }catch(e){return dataUrl;}
   }
+  /* ---- Where things are dropped ----
+     Pictures and clips (49) dropped on a slide or a board go where they were
+     let go, each as it has been read and a step on from the one before. They
+     are one step to undo and selected together (dropIn). On a logbook they go
+     in line where they fell (57o lbObjDropNote), beside the page too. */
+  var dropSpot=null;
+  function dropNote(e){
+    var s=pres.slides[cur],free=isStarboard()||isLogbook(),
+      l=(!pres.kind||free)&&typeof e.clientX==='number'
+        ?stage.querySelector('.annot-layer'):null;
+    var p=l&&pctPointFree(l,e),d=dropSpot;
+    /* beside the page is no place on it */
+    if(!p||(!free&&(p.x<0||p.y<0||p.x>100||p.y>100))){
+      dropSpot=null;return;}
+    if(!(d&&d.s===s&&d.x===p.x&&d.y===p.y&&Date.now()-d.t<1500))
+      dropSpot={s:s,x:p.x,y:p.y,n:0,left:0,got:[]};
+    dropSpot.t=Date.now();dropSpot.left++;
+  }
+  /* The next one's place, {w,h} its size in percent; null when none was
+     dropped here. A page keeps it from hanging over the edge. */
+  function dropTake(w,h){
+    var d=dropSpot;
+    if(!d||d.s!==pres.slides[cur]||Date.now()-d.t>20000) return null;
+    var x=d.x-w/2+3*d.n,y=d.y-h/2+5*d.n;
+    if(!isStarboard()){
+      x=Math.max(0,Math.min(100-w,x));y=Math.max(0,Math.min(100-h,y));}
+    d.n++;
+    return {x:x,y:y,w:w,h:h,drop:d,more:dropLess()};
+  }
+  /* one fewer to come (placed, or not a picture after all): are there
+     others? The last one's leaving is what closes the drop. */
+  function dropLess(){
+    var d=dropSpot; if(!d) return false;
+    if(--d.left>0) return true;
+    dropSpot=null;
+    return false;
+  }
+  /* A picture put on the page at `at`: drawn and selected, with those of the
+     same drop that came before it. Quiet until the last, which makes the one
+     step; "3 pictures added" is the caller's to say when this returns 3. In
+     a logbook each goes in line as it comes: the first makes the step and
+     the others join it. */
+  function dropIn(at,s,a){
+    var d=at&&at.drop,l=stage.querySelector('.annot-layer'),
+      lb=!!d&&isLogbook();
+    if(d) d.got.push(a);
+    if(lb&&d.got.length>1){markDirty(true);histSnap=histState();}
+    else markDirty(!lb&&!!(at&&at.more));
+    if(l){
+      renderAnnots(l,s);
+      if(d&&!lb&&d.got.length>1) selectMany(l,d.got.map(function(x){
+        return s.annots.indexOf(x);}).filter(function(i){return i>=0;}));
+      else selectAnnot(l,s.annots.indexOf(a));
+    }
+    return d&&!at.more?d.got.length:1;
+  }
+  /* A page that is a picture of itself (a logbook's pages other than the one
+     being typed in, the scroll view's slides) becomes the page you are on
+     when something is dropped on it, as a press on it does (svGoTo). Returns
+     the drop, at the same place on that page wherever it is now. A drop of
+     several files asks once for each. */
+  var dropSeen=null;
+  function dropOnPage(e){
+    if(dropSeen&&dropSeen.e===e) return dropSeen.at;
+    var x=e.clientX,y=e.clientY,at=e,
+      hit=document.elementFromPoint(x,y),
+      pic=hit&&hit.closest&&hit.closest('.sv-pic');
+    if(pic&&stage.contains(pic)&&pic.dataset.si){
+      var mv=svGoTo(+pic.dataset.si,x,y);
+      if(mv&&(mv.x!==x||mv.y!==y))
+        at={clientX:mv.x,clientY:mv.y,dataTransfer:e.dataTransfer,
+          target:e.target,
+          preventDefault:function(){e.preventDefault();},
+          stopPropagation:function(){e.stopPropagation();}};
+    }
+    dropSeen={e:e,at:at};
+    setTimeout(function(){dropSeen=null;},0);
+    return at;
+  }
   /* the same landing used by paste, exposed so a drop can use it (app.js's
      window drop handler only takes notebooks and decks, so a PNG dropped
      on a slide would otherwise raise the "Drop .ipynb files" sheet and be
@@ -6218,14 +6335,15 @@
       clearTimeout(flipDropTimer);flipDropTimer=setTimeout(flipDropFlush,0);
       return true;
     }
+    if(e){e=dropOnPage(e);s=pres.slides[cur];}
     /* dropped on an empty frame, the first picture fills it */
     var hit=e&&document.elementFromPoint(e.clientX,e.clientY),
       it=hit&&hit.closest&&hit.closest('.an-item[data-idx]');
     if(it&&stage.contains(it)) aimAtFrame((s.annots||[])[+it.dataset.idx]);
     /* in a logbook it goes in line where it was dropped (57o) */
     if(e&&typeof lbObjDropNote==='function') lbObjDropNote(e);
-    /* and on a board where it was dropped (57i) */
-    if(e&&typeof sbDropNote==='function') sbDropNote(e);
+    /* and on a slide or a board where it was dropped */
+    if(e) dropNote(e);
     return pasteImageFile(file);
   };
   /* A file of numbers or words dropped on a slide lands on it where it
@@ -6239,6 +6357,7 @@
     if(isNotesPage()||isLogbook()) return false;
     if($('#deck-folder')||(typeof projPageKey!=='undefined'&&projPageKey))
       return false;
+    if(e) e=dropOnPage(e);
     var s=pres.slides[cur]; if(!s) return false;
     var l=stage.querySelector('.annot-layer'),r=l&&l.getBoundingClientRect(),
       at={x:10,y:15};
@@ -6302,27 +6421,10 @@
     if(isNotesPage()) return false;
     if($('#deck-folder')||(typeof projPageKey!=='undefined'&&projPageKey))
       return false;
+    /* on the page under them: in its box there, or in a logbook's running
+       text */
+    e=dropOnPage(e);
     var x=e.clientX,y=e.clientY,hit=document.elementFromPoint(x,y);
-    /* A page that is a picture of itself (a logbook's pages other than the
-       one being typed in, the scroll view's slides) becomes the page you
-       are on, as a press on it does (svGoTo), and the words go in on it
-       where they fell: in its box under the drop, or in a logbook's
-       running text. */
-    var pic=hit&&hit.closest&&hit.closest('.sv-pic');
-    if(pic&&stage.contains(pic)&&pic.dataset.si){
-      /* (the page can move as it comes into view: the words go where
-         they fell on it, svGoTo's point) */
-      var mv=svGoTo(+pic.dataset.si,x,y);
-      if(mv&&(mv.x!==x||mv.y!==y)){
-        x=mv.x;y=mv.y;
-        var ev0=e;
-        e={clientX:x,clientY:y,dataTransfer:ev0.dataTransfer,
-          target:ev0.target,
-          preventDefault:function(){ev0.preventDefault();},
-          stopPropagation:function(){ev0.stopPropagation();}};
-      }
-      hit=document.elementFromPoint(x,y);
-    }
     var it=hit&&hit.closest&&hit.closest('.an-item'),
       tx=it&&stage.contains(it)&&it.querySelector('.an-tx');
     if(tx&&tx.__wdTake&&tx.__wdTake(e)) return true;
@@ -6392,8 +6494,8 @@
           toast('Pasted into the frame');
           return;
         }
-        var at=sbDropTake(w,h)||{x:50-w/2,y:50-h/2};
-        var na={k:'image',x:at.x,y:at.y,w:w,h:h,src:payload};
+        var at=dropTake(w,h)||roomSpot(w,h);
+        var na={k:'image',x:at.x,y:at.y,w:at.w,h:at.h,src:payload};
         /* the name the file had, where the browser gives one (a picture
            copied in a file manager, or dropped); a screenshot has none. A
            browser never gives a page the file's folder. */
@@ -6404,15 +6506,18 @@
            display copy is the original and a second copy of it would be
            pure waste. */
         if(payload!==fr.result) keepOriginal(na,fr.result);
-        markDirty();
-        var l=stage.querySelector('.annot-layer');
-        if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
+        var many=dropIn(at,s,na);
         picSmallNew(na);   /* File size's switch */
         /* a caller with more to say says it once the picture is in */
         if(said) said();
-        else toast(fname?'“'+fname+'” pasted':'Picture pasted');
+        else if(many>1) toast(many+' pictures added');
+        else toast((fname?'“'+fname+'” ':'Picture ')
+          +(at.drop?'added':'pasted'));
       };
-      img.onerror=function(){toast('That picture could not be read');};
+      img.onerror=function(){
+        /* the others of its drop are still one step */
+        if(dropSpot&&!dropLess()) markDirty();
+        toast('That picture could not be read');};
       img.src=fr.result;
     };
     fr.readAsDataURL(file);
@@ -7058,6 +7163,7 @@
     else if(l.querySelector('.an-grpframe')) paintSel(l);
     if(typeof mkFollow==='function') mkFollow(l,s);
     if(mode==='edit'){
+      miniSoon();                 /* the Format button goes with its box */
       moved.forEach(function(m){
         var r=annotSeenPct(l,s,m.i);
         if(r) m.el.classList.toggle('an-offpage',

@@ -172,6 +172,66 @@ def test_a_row_says_where_when_and_how_long():
     assert got[5] == "1 slide, opened just now, this browser"
 
 
+def test_a_logbook_never_laid_out_has_no_page_count():
+    got = _run(("deckRowWords", "kindCount"), """
+      console.log(JSON.stringify([
+        deckRowWords({kind:'logbook',slides:0,where:'this browser'}),
+        deckRowWords({kind:'logbook',slides:3,where:'this browser'}),
+        deckRowWords({kind:'notes',slides:0,where:'this browser'})]));
+    """)
+    assert got == ["this browser", "3 pages, this browser",
+                   "0 notes, this browser"]
+
+
+def test_a_project_was_used_when_a_file_in_it_was():
+    """Home's Recent first puts a project where the work in it puts it, and
+    its row says when that was."""
+    got = _run(("folderList", "nameCmp", "histWhen"), """
+      var now=Date.now(),h=3600000,
+        meta={Old:{opened:now-90*h},'Old - Talk':{opened:now-9*h},
+          Talk:{opened:now-2*h,edited:now-5*h}},
+        facts={Old:{kind:'binder',members:['Old - Talk','Old - Log']},
+          New:{kind:'binder',members:['Talk']},Idle:{kind:'binder'},
+          Talk:{kind:''}};
+      function savedNameList(){return Object.keys(facts);}
+      function draftNames(){return ['Old'];}
+      function presFacts(n){return facts[n];}
+      function pinnedPresentationNames(){return ['Idle'];}
+      function folderDiskName(){return '';}
+      function deckMetaAll(){return meta;}
+      function binderRec(n){return n==='Old'?{files:[1,2]}:{};}
+      function deckWhere(){return {kind:'browser'};}
+      console.log(JSON.stringify(folderList().map(function(f){
+        return [f.name,f.words,f.at?Math.round((now-f.at)/h):0];})));
+    """)
+    assert got == [
+        ["Idle", "0 files, in this browser", 0],
+        ["New", "1 file, edited 5 h ago, in this browser", 2],
+        ["Old", "4 files, opened 9 h ago, in this browser", 9]]
+
+
+def test_a_notebooks_row_says_which_folder_and_when():
+    """Two notebooks of one name are told apart by where they are."""
+    from test_gestures_do_only_what_shows import _run as run
+    got = run(assets.app_js(), ["nbRowWords", "svAgo", "ghFromUrl",
+                                "localKeyName", "isUrl"],
+              "var LOCAL_KEY='local:';", """
+var now=Date.now();
+console.log(JSON.stringify([
+  nbRowWords('/home/me/climate/analysis.ipynb',now-7200000),
+  nbRowWords('C:\\\\work\\\\rain\\\\analysis.ipynb',now),
+  nbRowWords('analysis.ipynb',0),
+  nbRowWords('https://github.com/me/repo/blob/main/a/b.ipynb',0),
+  nbRowWords('https://raw.githubusercontent.com/me/repo/main/b.ipynb',0),
+  nbRowWords('https://example.org/x/b.ipynb',now-300000),
+  nbRowWords('local:b.ipynb',0)]));
+""")
+    assert got == ["opened 2 h ago, in climate", "opened just now, in rain",
+                   "", "in me/repo", "in me/repo",
+                   "opened 5 min ago, from example.org",
+                   "from this computer"]
+
+
 # ------------------------------------------------------------ the wiring
 
 

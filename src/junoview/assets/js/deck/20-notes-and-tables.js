@@ -2574,6 +2574,7 @@
       n.remove();});
     pasteWordLists(t.content);
     pasteStyles(t.content);
+    pasteLooks(t.content);
     $$('[style],[color]',t.content).forEach(function(n){
       n.removeAttribute('style');n.removeAttribute('color');});
     return sanitizeRich(t.innerHTML).html;
@@ -2634,6 +2635,40 @@
     $$('p,div',root).forEach(function(p){
       var a=al(p);
       if(a&&!p.hasAttribute('data-al')) p.setAttribute('data-al',a);
+    });
+  }
+  /* Google Docs, Word and web pages say bold, italic and the rest as
+     styles as often as with tags: made tags, which is what a box keeps. A
+     <b> or <i> whose own style takes its look back says nothing and goes
+     (Google Docs wraps a whole copy in a <b> of normal weight). */
+  function pasteLooks(root){
+    $$('[style]',root).forEach(function(n){
+      var s=n.style,tag=n.tagName.toLowerCase(),w=String(s.fontWeight||''),
+        dec=String(s.textDecorationLine||s.textDecoration||''),
+        va=String(s.verticalAlign||''),add=[];
+      var heavy=/^(bold|bolder|[6-9]00)$/.test(w);
+      if(((tag==='b'||tag==='strong')&&w&&!heavy)
+         ||((tag==='i'||tag==='em')&&s.fontStyle==='normal')){
+        while(n.firstChild) n.parentNode.insertBefore(n.firstChild,n);
+        n.parentNode.removeChild(n);
+        return;
+      }
+      /* (a heading's weight is its style's) */
+      if(heavy&&!n.closest('b,strong,[data-st]')) add.push('b');
+      if(/italic|oblique/.test(s.fontStyle)&&!n.closest('i,em'))
+        add.push('i');
+      if(/underline/.test(dec)&&!n.closest('u,a')&&!n.querySelector('a'))
+        add.push('u');
+      if(/line-through/.test(dec)&&!n.closest('s,strike,del')) add.push('s');
+      if(/^(super|sub)$/.test(va)&&!n.closest('sup,sub'))
+        add.push(va==='super'?'sup':'sub');
+      if(!add.length||!n.firstChild||n.querySelector(
+        'p,div,ul,ol,li,table,tr,td,h1,h2,h3,h4,h5,h6')) return;
+      add.forEach(function(k){
+        var t=document.createElement(k);
+        while(n.firstChild) t.appendChild(n.firstChild);
+        n.appendChild(t);
+      });
     });
   }
   /* A word keeps the run it sits in. cloneContents holds only what the
@@ -2795,6 +2830,7 @@
     o=o||{};
     el.addEventListener('dragstart',function(){el.__wdDrag=1;});
     el.addEventListener('dragend',function(){el.__wdDrag=0;});
+    wordsMoveWire(el);
     el.addEventListener('dragover',function(e){
       if(!wordsDrop(e)||!(el.isContentEditable||o.open)) return;
       e.stopPropagation();
@@ -2819,15 +2855,109 @@
       try{t=dt.getData('text/plain')||'';h=dt.getData('text/html')||'';}
       catch(x){}
       if(!t&&!h) return false;
+      var own=el.__wdDrag&&el.isContentEditable&&selectionInside(el);
       if(!el.isContentEditable&&!(o.open&&o.open())) return false;
       e.preventDefault();e.stopPropagation();
-      var r=wordsDropAt(el,e.clientX,e.clientY);
+      var r=wordsDropAt(el,e.clientX,e.clientY),s=getSelection();
       if(o.at) r=o.at(r)||r;
-      try{el.focus({preventScroll:true});}catch(x){}
-      var s=getSelection();s.removeAllRanges();s.addRange(r);
-      put(t,h,e);
+      function into(){
+        try{el.focus({preventScroll:true});}catch(x){}
+        s.removeAllRanges();s.addRange(r);
+        put(t,h,e);
+      }
+      /* its own words, let go of beside the lines: moved, as they are when
+         let go of on one */
+      if(!own) into();
+      else edOneStep(el,function(){
+        var whole=wdWhole(el),a,b;
+        paraDelSel(el);
+        if(whole) wdCloseUp(el);
+        s.removeAllRanges();s.addRange(r);
+        a=edSelTxt(el);into();b=edSelTxt(el);
+        if(!whole||!a||!b) return;
+        edSelTxtPut(el,{a:a.a,b:b.b});
+        if(selectionInside(el)) wdMakeRoom(el,s.getRangeAt(0));
+      });
+      el.__wdDrag=0;
       return true;
     };
+  }
+  /* Whole words moved within a text leave one space where they were and
+     have one each side where they land, as Word's do: a double-click takes
+     the word without its space. Words picked up with a space of their own,
+     or from the middle of a word, go as they are. */
+  var WD_IN=/[^\s([{\u201c\u2018"'\/-]/,WD_OUT=/[^\s)\]}\u201d\u2019"'.,;:!?\/-]/;
+  /* the letter before a place and the one after it, in its paragraph */
+  function wdBeside(el,n,o){
+    var p=paraAt(el,n,o)||el,a=document.createRange(),b=document.createRange();
+    a.setStart(p,0);a.setEnd(n,o);
+    b.setStart(n,o);b.setEnd(p,p.childNodes.length);
+    var x=a.toString().replace(/\u200b/g,''),y=b.toString().replace(/\u200b/g,'');
+    return [x.slice(-1),y.charAt(0)];
+  }
+  function wordsMoveWire(el){
+    var whole=false;
+    el.addEventListener('beforeinput',function(e){
+      if(e.inputType==='deleteByDrag') whole=wdWhole(el);
+    });
+    el.addEventListener('input',function(e){
+      if(!whole) return;
+      if(e.inputType==='deleteByDrag'){wdCloseUp(el);return;}
+      whole=false;
+      var s=window.getSelection();
+      if(e.inputType!=='insertFromDrop'||!selectionInside(el)) return;
+      wdMakeRoom(el,s.getRangeAt(0));
+      var j=edFlush(el);
+      if(j&&j.open) j.open.after=edSel(el);
+      if(el.__jvSoon) el.__jvSoon();
+    });
+  }
+  /* whether whole words are highlighted, without a space of their own. With
+     changes tracked only `trk` asks: their move is two changes (57q
+     lbTrackMove). */
+  function wdWhole(el,trk){
+    var s=window.getSelection(),r=s.rangeCount&&s.getRangeAt(0);
+    if(!r||!/^\S([\s\S]*\S)?$/.test(r.toString())
+       ||(!trk&&el.classList.contains('lb-tx')&&lbTrackOn())) return false;
+    return !CW_LETTER.test(wdBeside(el,r.startContainer,r.startOffset)[0])
+      &&!CW_LETTER.test(wdBeside(el,r.endContainer,r.endOffset)[1]);
+  }
+  /* the caret is where words were taken out: a space that is now one too
+     many goes */
+  function wdCloseUp(el){
+    var s=window.getSelection(),r=s.getRangeAt(0),
+      d=wdSpare(wdBeside(el,r.startContainer,r.startOffset));
+    if(!d) return;
+    s.modify('extend',d,'character');
+    if(/^\s$/.test(s.toString())) s.getRangeAt(0).deleteContents();
+  }
+  /* on which side of words taken out a space is now one too many, from the
+     letters before and after them */
+  function wdSpare(at){
+    return /\s/.test(at[0])&&!WD_OUT.test(at[1])?'backward'
+      :!at[0]&&/\s/.test(at[1])?'forward':'';
+  }
+  /* `r` holds words just put in: a space each side that has words */
+  function wdMakeRoom(el,r){
+    var s=window.getSelection(),
+      a=wdBeside(el,r.startContainer,r.startOffset)[0],
+      b=wdBeside(el,r.endContainer,r.endOffset)[1];
+    if(WD_OUT.test(b)) wdSpaceIn(r,false);
+    if(WD_IN.test(a)) wdSpaceIn(r,true);
+    s.removeAllRanges();s.addRange(r);
+  }
+  /* a space put in at a range's start or end, outside the range */
+  function wdSpaceIn(r,start){
+    var n=start?r.startContainer:r.endContainer,
+      o=start?r.startOffset:r.endOffset;
+    if(n.nodeType===3){
+      n.insertData(o,' ');
+      if(start) r.setStart(n,o+1); else r.setEnd(n,o);
+      return;
+    }
+    var t=document.createTextNode(' ');
+    n.insertBefore(t,n.childNodes[o]||null);
+    if(start) r.setStartAfter(t); else r.setEndBefore(t);
   }
   /* where words dropped at (x, y) go in `el`: where they fell, or, off
      its words (a logbook page's margin, below the last line, the gap
@@ -2987,6 +3117,8 @@
     clearTimeout(j.inpT);
     j.inpT=setTimeout(function(){j.inp=false;},0);
     var kind=ED_RUN[t]||t,now=edSel(el),o=j.open;
+    /* words dragged to another place: taken out, then put in, is one step */
+    if(o&&t==='insertFromDrop'&&o.kind==='deleteByDrag') return;
     if(o&&ED_RUN[t]&&o.kind===kind
        &&(t==='insertCompositionText'||edSame(now,o.after))) return;
     if(o&&!o.recs.length){o.kind=kind;o.before=now;o.after=null;return;}
@@ -3145,8 +3277,9 @@
     if(idle&&el.isConnected) edHistory(el,back);
   }
   /* A slide's box with nothing of its own left to take back (or bring back):
-     the box is left and the press is the file's, as in PowerPoint. Words
-     typed here and taken back stay ahead of it, for Ctrl+Y. */
+     the press is the file's, and the typing goes on in the box after it, as
+     in PowerPoint. Words typed here and taken back stay ahead of it, for
+     Ctrl+Y. */
   function edHistOn(el,back){
     var j=el.__jvJ,top=undoStack[undoStack.length-1];
     if(!j||!(back?undoStack:redoStack).length||(!back&&j.st.length)) return;
@@ -3154,9 +3287,34 @@
       j.re=j.re.filter(function(r){return r.recs.length||r.put;});
       for(var n=j.re.length;n>0&&j.re.length;n--) edHistory(el,false);
     }
+    var was=cur,id=boxIdOf(el),at=caretAt(el);
     el.blur();
     if(back&&undoStack[undoStack.length-1]!==top) undo();
     if(back) undo(); else redo();
+    if(cur===was) boxOpenAgain(id,at);
+  }
+  /* The box an editor is in, by what stays the same over an undo: its own id,
+     or 't' and 's' for a title slide's two lines. */
+  function boxIdOf(el){
+    var it=el.closest('.an-item[data-idx]'),i=it&&it.dataset.idx;
+    if(i==='t'||i==='s') return i;
+    var a=it&&annotByIdx(pres.slides[cur],+i);
+    return (a&&a.oid)||null;
+  }
+  /* ...and that box open again with its caret, where it is still on the
+     slide. Fewer words than there were: the caret is after the last. */
+  function boxOpenAgain(id,at){
+    var s=pres.slides[cur],layer=stage.querySelector('.annot-layer'),i=id;
+    if(!id||!s||!layer) return;
+    if(id!=='t'&&id!=='s')
+      i=(s.annots||[]).findIndex(function(a){return !!a&&a.oid===id;});
+    var tx=i===-1?null
+      :layer.querySelector('.an-item[data-idx="'+i+'"] .an-tx');
+    if(!tx||!tx._beginEdit) return;
+    selectAnnot(layer,i);
+    tx._beginEdit();
+    var n=tx.textContent.length;
+    if(at) caretPut(tx,at.s+at.n<=n?at:{s:n,n:0});
   }
   /* One change to some of the editor's paragraphs: fn(p, i, element) on
      each one's attributes. `loud` is a ribbon command -- a step of the
@@ -3186,6 +3344,7 @@
       /* List and Numbered say what the caret's paragraph now is */
       listButtonsSync(el,true);
     }
+    caretSaysSoon();
     return did;
   }
   /* the paragraphs a command found in the search box is about: noted as
@@ -3234,9 +3393,11 @@
      Case, Shift+F3, a link) takes the word the caret is in, as Word's do,
      never the whole of them: the word is highlighted here. 'word' when one
      is highlighted now, 'none' when the caret is between words, '' where
-     this does not apply. */
+     this does not apply. `inside`: a caret at a word's first or last letter
+     is between words. It is where typing leaves it, and a colour, a face or
+     a size asked for there is for what is typed next, as Bold is. */
   var CW_LETTER=/[A-Za-z0-9\u00C0-\u024F\u0370-\u03FF\u0400-\u04FF'\u2019_-]/;
-  function lbCaretWord(){
+  function lbCaretWord(inside){
     var el=activeTextEditable();
     if(!edIsPage(el)) return '';
     var sel=window.getSelection();
@@ -3252,7 +3413,7 @@
     var t=n.data,a=o,b=o;
     while(a>0&&CW_LETTER.test(t.charAt(a-1))) a--;
     while(b<t.length&&CW_LETTER.test(t.charAt(b))) b++;
-    if(a===b) return 'none';
+    if(a===b||(inside&&(a===o||b===o))) return 'none';
     var nr=document.createRange(),was=edSelTxt(el);
     nr.setStart(n,a);nr.setEnd(n,b);
     sel.removeAllRanges();sel.addRange(nr);
@@ -3300,6 +3461,19 @@
     if(n.color) colorSelection(n.color);
     if(n.hl!=null) highlightSelection(n.hl);
     edSelTxtPut(el,{a:s.a,b:s.a});
+  }
+  /* A word double-clicked in words being typed in is the word alone.
+     Chrome on Windows takes the space after it too, and a word typed over
+     that ran into the next one. */
+  function wordAlone(){
+    var el=liveTextEditable(),s=window.getSelection();
+    if(!el||!s||!s.rangeCount||!/\S\s+$/.test(s.toString())) return;
+    var r=s.getRangeAt(0),n=r.endContainer,o=r.endOffset;
+    if(n.nodeType!==3||!el.contains(n)) return;
+    while(o>0&&/[ \u00a0]/.test(n.data.charAt(o-1))) o--;
+    if(o===r.endOffset) return;
+    r.setEnd(n,o);
+    s.removeAllRanges();s.addRange(r);
   }
   function selectionInside(el){
     var sel=window.getSelection();
@@ -3695,6 +3869,15 @@
     }
     return true;
   }
+  /* A mark the browser can only make as CSS: a colour, a size, a typeface.
+     Whether it writes tags or CSS is one switch for the whole document, and
+     its own Ctrl+B reads it, so the switch is off again after each: a bold
+     written as CSS is one sanitizeRich takes away. */
+  function cssMark(run){
+    try{document.execCommand('styleWithCSS',false,true);}catch(e){}
+    try{run();}catch(e){}
+    try{document.execCommand('styleWithCSS',false,false);}catch(e){}
+  }
   /* B / I / U / S on the highlighted words. styleWithCSS FALSE on
      purpose: we want real <b>/<i>/<u>/<strike> tags; sanitizeRich
      canonicalises Chromium's obsolete <strike> spelling to <s>. With it
@@ -3750,16 +3933,14 @@
   function highlightSelection(col){
     if(lbTblEach(function(){highlightSelection(col);})) return true;
     /* (a caret in a document's words: its word, or what is typed next) */
-    if(lbCaretWord()==='none'){lbNextSet('hl',col);return true;}
+    if(lbCaretWord(true)==='none'){lbNextSet('hl',col);return true;}
     var el=activeTextEditable();
     if(!el||!selectionInside(el)) return false;
     histSettle();
     edOneStep(el,function(){
-    try{document.execCommand('styleWithCSS',false,true);}catch(e){}
     /* a deck colour (@lift) is resolved here, as colorSelection does */
-    try{document.execCommand('hiliteColor',false,
-      col?(tokVal(col)||col):'transparent');}
-    catch(e){}
+    cssMark(function(){document.execCommand('hiliteColor',false,
+      col?(tokVal(col)||col):'transparent');});
     /* (a run that was all one bold or italic takes the background on
        that tag itself, not on a span) */
     $$('span,b,strong,i,em,u,s,strike,sub,sup,font,a',el).forEach(function(sp){
@@ -3860,15 +4041,14 @@
   function colorSelection(col){
     if(lbTblEach(function(){colorSelection(col);})) return true;
     /* (a caret in a document's words: its word, or what is typed next) */
-    if(lbCaretWord()==='none'){lbNextSet('color',col);return true;}
+    if(lbCaretWord(true)==='none'){lbNextSet('color',col);return true;}
     var el=activeTextEditable();
     if(!el||!selectionInside(el)) return false;
     histSettle();   /* as richSelectionEdit */
-    try{document.execCommand('styleWithCSS',false,true);}catch(e){}
     /* a deck colour is a name (@accent) only this page can read, so it is
        resolved here; the browser would ignore it */
-    try{document.execCommand('foreColor',false,tokVal(col)||col);}
-    catch(e){}
+    cssMark(function(){
+      document.execCommand('foreColor',false,tokVal(col)||col);});
     if(txOwnA(el)){txCommitTo(el);return true;}   /* a note's words */
     var s=pres.slides[cur],a=annotByIdx(s,selAnnot);
     if(a){
@@ -4115,8 +4295,7 @@
       if(step) had=txNodesIn(el).map(function(n){
         end+=n.nodeValue.length;
         return [end,parseFloat(getComputedStyle(n.parentNode).fontSize)||bx];});
-      try{document.execCommand('styleWithCSS',false,true);}catch(e){}
-      try{document.execCommand('fontSize',false,'7');}catch(e){}
+      cssMark(function(){document.execCommand('fontSize',false,'7');});
     });
     /* highlighted still, whatever became of the runs: a press after this
        one is for the same words */
@@ -4164,8 +4343,8 @@
         sp.setAttribute('data-font',id);sp.style.fontFamily=fontCss(id);
       });
     },function(){
-      try{document.execCommand('styleWithCSS',false,true);}catch(e){}
-      try{document.execCommand('fontName',false,'jvfontmark');}catch(e){}
+      cssMark(function(){
+        document.execCommand('fontName',false,'jvfontmark');});
     });
     txRunsKeep(runs);
     txCommitTo(el,a);
@@ -4217,8 +4396,8 @@
       [].slice.call(el.querySelectorAll('span[data-cs="'+id+'"]'))
         .forEach(function(sp){if(r.intersectsNode(sp)) unwrap(sp);});
     } else {
-      try{document.execCommand('styleWithCSS',false,true);}catch(e){}
-      try{document.execCommand('fontName',false,'jvcsmark');}catch(e){}
+      cssMark(function(){
+        document.execCommand('fontName',false,'jvcsmark');});
       [].slice.call(el.querySelectorAll('span,font')).forEach(function(sp){
         var mk=(sp.tagName==='FONT'&&sp.getAttribute('face')==='jvcsmark')
           ||/jvcsmark/.test(sp.style.fontFamily||'');
@@ -4289,6 +4468,28 @@
       if(started){
         var sl=window.getSelection();sl.removeAllRanges();sl.addRange(rg);}
     }catch(e){}
+  }
+  /* the place in the words under a point of the screen, as a range with
+     nothing in it, or null (Firefox has its own way to ask) */
+  function rangeAtPoint(x,y){
+    var r=null,p;
+    try{
+      if(document.caretRangeFromPoint) r=document.caretRangeFromPoint(x,y);
+      else if(document.caretPositionFromPoint
+              &&(p=document.caretPositionFromPoint(x,y))){
+        r=document.createRange();r.setStart(p.offsetNode,p.offset);
+      }
+      if(r) r.collapse(true);
+    }catch(e){r=null;}
+    return r;
+  }
+  /* the caret where the pointer is in these words; false when the point is
+     over none of them */
+  function caretToPoint(el,x,y){
+    var r=rangeAtPoint(x,y),sel=window.getSelection();
+    if(!r||!el.contains(r.startContainer)) return false;
+    sel.removeAllRanges();sel.addRange(r);
+    return true;
   }
   /* the words and their lines without their looks: every inline wrapper
      comes off (bold, a colour, a highlight, a raised run, a face) and the
@@ -4536,8 +4737,9 @@
      (startResize). `noH` drops the top and bottom handles for an item with
      no height of its own, such as a code box, whose height is its lines.
      `tip` is one title for every handle, or {c, s}: the corners' and the
-     sides'. */
-  function mkResize(tip,noH){
+     sides'. Without one, `a` is the item, whose corners say what Shift
+     does to its shape (arHeld). */
+  function mkResize(tip,noH,a){
     var frag=document.createDocumentFragment();
     var sides=noH?['nw','ne','sw','se','e','w']
       :['nw','ne','sw','se','n','e','s','w'];
@@ -4547,7 +4749,8 @@
       r.className='an-resize an-rs-'+cn;
       r.dataset.corner=cn;
       r.title=(cn.length===2?t.c:t.s)||(cn.length===2
-        ?'Drag to resize; Shift resizes freely'
+        ?(arHeld(a)?'Drag to resize (Shift to stretch)'
+          :'Drag to resize (Shift to keep the shape)')
         :(cn==='e'||cn==='w')?'Drag to change the width'
         :'Drag to change the height');
       frag.appendChild(r);
@@ -4880,7 +5083,8 @@
       if(wasEditing) return;   /* let the browser select the word */
       /* put the caret where the words were double-clicked, not at the end,
          with the word there selected, as a double-click does in PowerPoint
-         (and its space after, as the browser's own double-click takes) */
+         (without the space after it: a word typed over would run into the
+         next one) */
       try{
         var r=document.caretRangeFromPoint
           ? document.caretRangeFromPoint(e.clientX,e.clientY):null;
@@ -4889,10 +5093,7 @@
           var wa=r.startOffset,wb=wa,WCH=/[\p{L}\p{N}_'’]/u;
           while(wa>0&&WCH.test(wd.charAt(wa-1))) wa--;
           while(wb<wd.length&&WCH.test(wd.charAt(wb))) wb++;
-          if(wb>wa){
-            while(wb<wd.length&&wd.charAt(wb)===' ') wb++;
-            r.setStart(wn,wa);r.setEnd(wn,wb);
-          }
+          if(wb>wa){r.setStart(wn,wa);r.setEnd(wn,wb);}
           var sel=window.getSelection();sel.removeAllRanges();
           sel.addRange(r);}
       }catch(err){}
@@ -5170,6 +5371,7 @@
       var tn=sel4.focusNode,off4=sel4.focusOffset;
       if(!tn||tn.nodeType!==3||!el.contains(tn)) return;
       var p4=paraAt(el,tn,off4);
+      if(p4&&autoCheck(p4,tn,off4)) return;
       if(!p4||p4.hasAttribute('data-list')) return;
       var r4=document.createRange();
       try{r4.setStart(p4,0);r4.setEnd(tn,off4);}catch(err){return;}
@@ -5214,6 +5416,29 @@
       paraDecorate(el);
       commitNow(true);
       /* no toast: the bullet is the message */
+    }
+    /* "[] " or "[x] " at the start of a logbook's line makes it a
+       checklist's (57h): the box takes their place, and that of a bullet
+       they were typed after ("- [ ] "). */
+    function autoCheck(p,tn,off){
+      if(!el.classList.contains('lb-tx')) return false;
+      var r=document.createRange(),s=window.getSelection();
+      try{r.setStart(p,0);r.setEnd(tn,off);}catch(err){return false;}
+      var m=/^\[([ \xa0xX]?)\][ \xa0]$/.exec(r.toString());
+      if(!m||off<m[0].length) return false;
+      edOp(el,function(){
+        var q=s.rangeCount?paraAt(el,s.focusNode,s.focusOffset):null;
+        if(!q||!q.hasAttribute('data-list')) return;
+        var at=paraAttrs(q);paraListSet(at,'');paraAttrsSet(q,at);
+      },function(){
+        r.setStart(tn,off-m[0].length);
+        s.removeAllRanges();s.addRange(r);
+        document.execCommand('insertText',false,
+          (/x/i.test(m[1])?LB_CHK_DONE:LB_CHK_OPEN)+' ');
+      });
+      paraDecorate(el);
+      commitNow(true);
+      return true;
     }
     /* ...and what the browser's own steps did to the paragraphs: a <div>
        or bare words taken into a <p>, the numbers and the places worked
@@ -6294,10 +6519,10 @@
         if(!isHead&&m.t==='num') td.classList.add('an-tbl-num');
         td.dataset.r=ri;td.dataset.c=ci;
         if(pick&&ri>=pick.r0&&ri<=pick.r1&&ci>=pick.c0&&ci<=pick.c1)
-          td.classList.add('tc-sel');
+          tblPickMark(td,pick);
         if(editing){
-          /* a click that does not move the table picks the cell;
-             Shift+click stretches the pick to a rectangle */
+          /* the whole table drags from any cell but the one being typed
+             in; a click that does not move it is the cell's (cellPress) */
           var down=null;
           td.addEventListener('mousedown',function(e){
             down={x:e.clientX,y:e.clientY};});
@@ -6305,15 +6530,10 @@
             if(!down||e.detail>1) return;
             if(Math.abs(e.clientX-down.x)>4||Math.abs(e.clientY-down.y)>4)
               return;
-            if(td.isContentEditable) return;
-            tblPickCell(i,ri,ci,!!e.shiftKey);
+            cellPress(td,e);
           });
-          /* the whole table drags from any cell; only a double-click puts
-             a caret in one, the same contract text boxes keep */
           td.addEventListener('dblclick',function(e){
-            e.stopPropagation();
-            startTableEdit(layer,s,a,i,td,ri,ci);
-          });
+            e.stopPropagation();cellTwice(td);});
         }
         tr.appendChild(td);
       });
@@ -6335,6 +6555,27 @@
       tbl.appendChild(ctr);
     }
     host.appendChild(tbl);
+    /* A still click on a cell picks it, and on a table that was the
+       selection already it puts the caret there as well, as the second click
+       on a text box does. Shift+click stretches the pick to a rectangle. */
+    var ready=false,fresh=null;
+    function cellPress(td,e){
+      if(td.isContentEditable) return;
+      var r=+td.dataset.r,c=+td.dataset.c;
+      tblPickCell(i,r,c,!!e.shiftKey);
+      if(!ready||e.shiftKey) return;
+      startTableEdit(layer,s,a,i,td,r,c);
+      if(!caretToPoint(td,e.clientX,e.clientY)) caretEnd(td);
+      fresh=td;
+    }
+    /* A double-click types over what the cell holds (its first click may
+       have put the caret there); in a cell already being typed in it takes
+       a word, as the browser has it. */
+    function cellTwice(td){
+      if(!td.isContentEditable)
+        startTableEdit(layer,s,a,i,td,+td.dataset.r,+td.dataset.c);
+      else if(fresh===td) caretAll(td);
+    }
     if(editing){
       host.appendChild(mkResize({c:'Drag to resize'}));
       host.appendChild(mkRotate());
@@ -6352,15 +6593,20 @@
         return td&&!td.isContentEditable?td:null;
       };
       host.addEventListener('mousedown',function(e){
-        at0=[e.clientX,e.clientY];},true);
+        at0=[e.clientX,e.clientY];
+        if(e.detail>1) return;
+        fresh=null;
+        ready=mode==='edit'&&tool==='select'&&!canvasAsks()&&e.button===0
+          &&!e.ctrlKey&&!e.metaKey&&!e.altKey
+          &&selSet.length===1&&selAnnot===i;
+      },true);
       host.addEventListener('click',function(e){
         var td=e.detail>1?null:cellBelow(e);
-        if(td) tblPickCell(i,+td.dataset.r,+td.dataset.c,!!e.shiftKey);
+        if(td) cellPress(td,e);
       });
       host.addEventListener('dblclick',function(e){
         var td=cellBelow(e); if(!td) return;
-        e.stopPropagation();
-        startTableEdit(layer,s,a,i,td,+td.dataset.r,+td.dataset.c);
+        e.stopPropagation();cellTwice(td);
       });
     }
     if(place) place(host); else layer.appendChild(host);
@@ -6420,13 +6666,28 @@
     var m=(rc.top+rc.bottom)/2;
     return up?m-b.top<rc.height:b.bottom-m<rc.height;
   }
+  /* all of these words highlighted, and the caret after the last of them */
+  function caretAll(el){
+    try{
+      var r=document.createRange();r.selectNodeContents(el);
+      var sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);
+    }catch(e){}
+  }
+  function caretEnd(el){
+    caretAll(el);
+    try{window.getSelection().collapseToEnd();}catch(e){}
+  }
   /* type into one cell. contenteditable on the <td> itself, so the caret,
      selection and spellcheck all behave the way they do in a text box. */
   function startTableEdit(layer,s,a,idx,td,ri,ci){
     if(lockedAll(a)) return;
     /* the cell being typed in is the picked cell, so Cell fill and Merge
-       act on it without leaving the words */
-    tblSel={s:s,i:idx,r0:ri,c0:ci,r1:ri,c1:ci};
+       act on it without leaving the words, and the colour, B and Delete are
+       for it and not for the table (tblBlock) until Escape or another pick */
+    tblSel={s:s,i:idx,r0:ri,c0:ci,r1:ri,c1:ci,own:1};
+    /* what the listeners below ask: a cell opened again has those of each
+       time before, and only the last are its own */
+    var visit=td.__jvCell={};
     /* a cell with a reference opens as its token, or the number drawn would
        be what is written back */
     var raw0=a.rows&&a.rows[ri]?a.rows[ri][ci]:null;
@@ -6436,10 +6697,12 @@
     td.spellcheck=true;
     td.focus({preventScroll:true});
     tblPaint();
-    try{
-      var r=document.createRange();r.selectNodeContents(td);
-      var sel=window.getSelection();sel.removeAllRanges();sel.addRange(r);
-    }catch(e){}
+    caretAll(td);
+    /* a press in it is the words', as in a text box: it puts the caret there
+       or highlights, and does not take hold of the table */
+    td.addEventListener('mousedown',function(e){
+      if(td.__jvCell===visit&&td.isContentEditable&&tool==='select')
+        e.stopPropagation();});
     function writeCell(){
       a.rows[ri][ci]=(td.innerText||'').replace(/\r/g,'')
         .replace(/\n+$/,'');
@@ -6461,6 +6724,7 @@
     var cellIs=td.innerText,own=false,ahead=false,last='';
     var cellT=null;
     td.addEventListener('input',function(e){
+      if(td.__jvCell!==visit) return;
       if(e.inputType==='historyUndo'){ahead=true;own=td.innerText!==cellIs;}
       else {
         own=true;
@@ -6489,8 +6753,11 @@
     }
     td.addEventListener('blur',commit,{once:true});
     td.addEventListener('keydown',function(e){
+      if(td.__jvCell!==visit) return;
       /* the deck's own keys work from a cell, as from a text box */
       if(fileKey(e)||findKey(e)) return;
+      if((e.ctrlKey||e.metaKey)&&!e.altKey&&!e.shiftKey&&/^b$/i.test(e.key)){
+        e.preventDefault();e.stopPropagation();tblBlockBold();return;}
       if(pptTextKey(e)){e.preventDefault();e.stopPropagation();return;}
       e.stopPropagation();
       /* with nothing typed in the cell, Ctrl+Z and Ctrl+Y are the file's */
@@ -6504,6 +6771,13 @@
       }
       /* Enter and Tab end the word before the caret, as a space does */
       if((e.key==='Enter'||e.key==='Tab')&&!e.isComposing) acLeave(td,a);
+      /* a new line in the cell: Shift+Enter, as in a text box, and Alt+Enter,
+         as in a spreadsheet */
+      if(e.key==='Enter'&&(e.shiftKey||e.altKey)&&!e.isComposing){
+        e.preventDefault();
+        document.execCommand('insertLineBreak');
+        return;
+      }
       /* Tab along, Enter down - the two moves that make a table usable
          without reaching for the mouse between every cell */
       var nr=ri,nc=ci;
@@ -6514,9 +6788,15 @@
         /* Tab out of the last cell adds a row, as PowerPoint does, rather
            than ending the edit */
         if(nr>=a.rows.length&&!e.shiftKey){tableGrow(a,'row',1);}
-      } else if(e.key==='Enter'){e.preventDefault();
-        nr=ri+(e.shiftKey?-1:1);
-      } else if(e.key==='Escape'){e.preventDefault();td.blur();return;}
+      } else if(e.key==='Enter'){e.preventDefault();nr=ri+1;}
+      /* Escape is back to the table, which Delete and the arrows are then
+         for */
+      else if(e.key==='Escape'){
+        e.preventDefault();td.blur();
+        if(tblSel) tblSel.own=0;
+        tblPaint();showFmt();
+        return;
+      }
       /* Up from a cell's first line and Down from its last go to the cell
          above or below, as in PowerPoint; inside the cell they move the
          caret, and past the table's edge they do nothing more */
@@ -6528,7 +6808,7 @@
         e.preventDefault();
       }
       else return;
-      var up=e.key==='ArrowUp'||(e.key==='Enter'&&e.shiftKey);
+      var up=e.key==='ArrowUp';
       commit();
       /* past the cells a region covers, to the next one drawn: a region's
          corner is reached from its own row and column */
@@ -6594,8 +6874,35 @@
       +p.c0+'"]'))||layer.querySelector(at+'[data-r]');
     if(!td) return false;
     startTableEdit(layer,s,a,idx,td,+td.dataset.r,+td.dataset.c);
-    try{window.getSelection().collapseToEnd();}catch(e){}
+    caretEnd(td);
     return document.activeElement===td;
+  }
+  /* the cell being typed in, if one is */
+  function liveCell(){
+    var ae=document.activeElement;
+    return ae&&ae.isContentEditable&&ae.closest
+      ?ae.closest('.an-table [data-r]'):null;
+  }
+  /* keepTyping (30) for a cell: it is opened again, its caret where it was,
+     after a change that draws the table anew and leaves its rows and columns
+     as they were. */
+  function cellKeep(td,fn){
+    var i=+td.closest('.an-item').dataset.idx,at=caretAt(td),
+      r=+td.dataset.r,c=+td.dataset.c;
+    function shape(){
+      var a=annotByIdx(pres.slides[cur],i);
+      return a&&a.k==='table'
+        ?tableRows(a).length+'x'+(tableRows(a)[0]||[]).length:'';
+    }
+    var was=shape();
+    fn();
+    if((td.isConnected&&td.isContentEditable)||shape()!==was) return;
+    var layer=stage.querySelector('.annot-layer'),s=pres.slides[cur],
+      nt=layer&&layer.querySelector('.an-item[data-idx="'+i+'"] [data-r="'
+        +r+'"][data-c="'+c+'"]');
+    if(!nt) return;
+    startTableEdit(layer,s,s.annots[i],i,nt,r,c);
+    caretPut(nt,at);
   }
   /* drag a column boundary. Only the two columns either side of the grip
      change, so the table's own width never moves. */
@@ -7064,6 +7371,7 @@
      and the rest read it back. A render nested inside another keeps its own
      and puts the outer one back. */
   function renderAnnots(layer,s,incremental){
+    if(layer._carry) zoomSetDown(layer);      /* (a zoom under way, 00) */
     var was=layer._hPass;layer._hPass={h:0};
     layer._zoomStamp=null;   /* a render that throws leaves none */
     try{paintAnnots(layer,s,incremental);}
@@ -7267,7 +7575,7 @@
         }
         applyCommon(r,a);
         r.setAttribute('data-idx',i);
-        if(editing){r.appendChild(mkResize());
+        if(editing){r.appendChild(mkResize(null,0,a));
           r.appendChild(mkRotate());shpHandles(a,r);}
         placeAnnot(r);
       } else if(a.k==='draw'){
@@ -7280,7 +7588,8 @@
         dv.appendChild(mkOf(a)?mkSvg(a,layer,s):drawFreeSvg(a,layer,s));
         applyCommon(dv,a);
         dv.setAttribute('data-idx',i);
-        if(editing){dv.appendChild(mkResize());dv.appendChild(mkRotate());}
+        if(editing){dv.appendChild(mkResize(null,0,a));
+          dv.appendChild(mkRotate());}
         placeAnnot(dv);
       } else if(a.k==='cell'){
         var c=document.createElement('div');
@@ -7408,7 +7717,8 @@
         }
         if(editing){
           if(cropMode&&selAnnot===i) mkCropHandles(c,layer,s,i);
-          else {c.appendChild(mkResize());c.appendChild(mkRotate());}
+          else {c.appendChild(mkResize(null,0,a));
+            c.appendChild(mkRotate());}
         }
         placeAnnot(c);
       } else if(a.k==='text'){
@@ -8130,7 +8440,7 @@
           if(flipBarUp) fbar.classList.add('an-flipbar-up');
         }
         if(editing){
-          fl.appendChild(mkResize());fl.appendChild(mkRotate());
+          fl.appendChild(mkResize(null,0,a));fl.appendChild(mkRotate());
           /* the book's pages, one press from the book itself (shown while
              it is selected) */
           var fpb=document.createElement('button');

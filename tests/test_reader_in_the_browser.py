@@ -44,6 +44,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -364,6 +365,9 @@ def test_versions_is_not_modal_but_keeps_the_keyboard(two):
         "const r=b.getBoundingClientRect();return [r.x+r.width/2,"
         "r.y+r.height/2]})()")
     pg.wait_for_timeout(200)
+    # (on to the card first: a note's buttons come up over it with the
+    # pointer on it)
+    pg.locator(".nbshell:not([hidden]) .card").first.hover()
     pg.mouse.move(btn[0], btn[1])
     pg.mouse.click(btn[0], btn[1])
     pg.wait_for_selector("dialog.cell-history[open]")
@@ -457,6 +461,7 @@ def test_versions_is_seen_over_a_full_screen_presentation(two):
     pg.evaluate("document.querySelector('.nbshell:not([hidden]) .card "
                 ".cell-history-btn').scrollIntoView({block:'center'})")
     pg.wait_for_timeout(200)
+    pg.locator(".nbshell:not([hidden]) .card").first.hover()
     pg.locator(".nbshell:not([hidden]) .card .cell-history-btn").first.click()
     pg.wait_for_selector("dialog.cell-history[open]")
     seen = pg.evaluate(
@@ -926,7 +931,8 @@ def test_find_leaves_the_raw_view_with_raw_whichever_way(two):
         pg.wait_for_timeout(800)
         st = pg.evaluate(FOUND)
         assert st["raw"] == 0 and st["feed"] > 0 and st["shown"], (leave, st)
-        assert st["n"] == f"2 / {st['feed']}", (leave, st)
+        # (it goes on from what is in view, so which one is the page's)
+        assert re.fullmatch(rf"\d+ / {st['feed']}", st["n"]), (leave, st)
     ctx.close()
     assert not errors, errors
 

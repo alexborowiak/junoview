@@ -83,8 +83,8 @@ def test_ctrl_f_is_advertised_where_the_others_are():
     assert "    if(b) b.dataset.kbd='Ctrl+F';" in app
     helpdoc = assets.load("html/help.html")
     assert "<kbd>Ctrl</kbd>+<kbd>F</kbd>" in helpdoc
-    # the binding itself is unchanged -- one handler, one advertisement
-    assert "      if(!(e.ctrlKey||e.metaKey)||e.key!=='f') return;" in app
+    # one handler, which has F3 and Ctrl+G too, and one advertisement
+    assert app.count("      if(!next&&!(c&&k==='f')) return;") == 1
 
 
 def test_a_worded_rail_button_gets_a_row_of_its_own():

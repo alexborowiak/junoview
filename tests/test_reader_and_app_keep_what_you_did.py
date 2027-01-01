@@ -318,11 +318,13 @@ var nEl={textContent:''};function $(){return nEl;}
 var findHits=[],findAt=-1,findTerm='x',went=[];
 function findMark(sh,t){return new Array(sh.n).fill(0);}
 function findGo(d){findAt+=d;went.push(findAt);}
+function findHere(hits){return Math.min(2,hits.length-1);}
 [[5,3],[5,-1],[2,3],[5,0]].forEach(function(c){
   findAt=-1;findMarkAll({n:c[0]},c[1]);});
 console.log(JSON.stringify(went));
 """)
-    assert out == [3, 0, 1, 0]
+    # (with none to keep, the first from what is on screen down)
+    assert out == [3, 2, 1, 0]
 
 
 def test_the_reading_hold_yields_to_a_find_landing():

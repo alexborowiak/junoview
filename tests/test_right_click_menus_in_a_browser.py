@@ -163,9 +163,9 @@ def test_an_objects_menu_leads_with_what_is_done_most(open_deck):
     top = pg.evaluate(SEEN)["menus"][0]
     assert [r["t"] for r in top["rows"]] == [
         "Cut", "Copy", "Paste", "Duplicate", "Copy look", "Delete",
-        "Add a caption", "Alt text", "Make the file smaller", "Add a web link",
-        "New comment", "Animate", "Arrange", "Copy to other slides",
-        "Add a clone", "More"]
+        "Change the picture", "Add a caption", "Alt text",
+        "Make the file smaller", "Add a web link", "New comment", "Animate",
+        "Arrange", "Copy to other slides", "Add a clone", "More"]
     # Alt text is a row, with no heading over it, and opens its question
     assert top["heads"] == []
     menu_row(pg, "Alt text")

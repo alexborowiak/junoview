@@ -900,6 +900,31 @@
       slotFit(into,slotRect,s);
     }
   }
+  /* ---- Another picture in the same place ----
+     The old one's place, frame, caption, link and animations stay; what was
+     about its contents goes: its crop (not the shape it is cut to), its alt
+     text, and the file it came from. The new one keeps its own shape inside
+     the old one's box (frameTake, as in a panel for a picture). */
+  function picChange(i){
+    var a=((pres.slides[cur]||{}).annots||[])[i];
+    if(!picCanChange(a)) return;
+    ensureSids();
+    imgPickComputer(a.oid);
+  }
+  /* (one drawn from Mermaid text or by a film is changed there) */
+  function picCanChange(a){return !!a&&a.k==='image'&&!a.mmd&&!a.film;}
+  function picChanging(ask,s){
+    var a=ask&&ask.oid&&(s.annots||[]).filter(function(x){
+      return x&&x.oid===ask.oid;})[0];
+    if(!picCanChange(a)) return null;
+    var at=anchorPos(a,a.w,a.h),cut=a.crop&&a.crop.shape;
+    a.x=at.x;a.y=at.y;
+    ['anch','crop','win','stretch','alt','dec','fkey','fname','okey','pf',
+      'kp','psrc','ppath'].forEach(function(k){delete a[k];});
+    if(cut) a.crop={shape:cut};
+    a.want='picture';
+    return a;
+  }
   /* `ask`: where it was asked for (placeAsk), else the slide on screen.
      Returns the picture placed, null with nowhere to put it. */
   function placeImage(src,ar,link,full,ask){
@@ -911,7 +936,7 @@
        waiting on a source is filled in place and keeps its rect, rather
        than the picture landing centred at a size of its own. objInto is
        cleared by takeObjInto either way. */
-    var into=ask?placeFrame(ask,s):takeObjInto();
+    var into=ask?picChanging(ask,s)||placeFrame(ask,s):takeObjInto();
     if(!into&&!(link&&link.kp)){
       into=panelWaiting('picture',s);
       /* the picture's own shape, as large as the panel holds */
@@ -939,7 +964,7 @@
     h=Math.max(8,Math.min(86,h));
     s.annots=s.annots||[];
     var at=!here?{x:50-w/2,y:Math.max(2,50-h/2),w:w,h:h}
-      :(typeof sbDropTake==='function'&&sbDropTake(w,h))||roomSpot(w,h);
+      :dropTake(w,h)||roomSpot(w,h);
     var img={k:'image',x:at.x,y:at.y,w:at.w,h:at.h,src:src};
     /* the link, when the browser gave us a real handle to keep */
     if(link&&link.key){img.fkey=link.key;img.fname=link.name||'';}
@@ -952,11 +977,8 @@
     /* only when it really is bigger: otherwise the display copy is the
        original and a second copy of it would be pure waste */
     if(full&&full!==src) keepOriginal(img,full);
-    markDirty();
-    if(here){
-      setTool('select');
-      if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
-    } else renderFilm();
+    if(here){setTool('select');dropIn(at,s,img);}
+    else {markDirty();renderFilm();}
     picSmallNew(img,s);
     return img;
   }
@@ -1738,11 +1760,12 @@
   });
   /* A picture from this computer, kept in the presentation. The frame that
      asked, if one did, is noted first, so a file window closed with Cancel
-     leaves none waiting. */
+     leaves none waiting. `oid`: the picture it takes the place of. */
   var imgAsk=null;
-  function imgPickComputer(){
+  function imgPickComputer(oid){
     if(!imgFile) return;
     var ask=imgAsk=placeAsk();
+    if(typeof oid==='string') ask.oid=oid;
     /* showOpenFilePicker returns a handle, which lets the picture be
        re-read from disk later; the <input> only gives the bytes. It is
        tried first, and the input is the fallback. */
@@ -3932,6 +3955,7 @@
     else if(msg.do==='black'){
       if(typeof talkBlack==='function') talkBlack();
     }
+    else if(msg.do==='white') talkBlack(null,true);
     else if(msg.do==='end'){
       var xb=$('#deck-exit');
       if(xb) xb.click();
@@ -4153,7 +4177,9 @@
     if(bk){
       var blackOn=(typeof talkBlackEl!=='undefined'&&!!talkBlackEl);
       bk.setAttribute('aria-pressed',blackOn?'true':'false');
-      bk.textContent=blackOn?'Screen is black':'Black screen';
+      bk.textContent=!blackOn?'Black screen'
+        :talkBlackEl.classList.contains('white')?'Screen is white'
+        :'Screen is black';
     }
     var an=doc.getElementById('jvp-anims');
     if(an) an.hidden=!(inShow&&talkNoBuilds);
@@ -4374,9 +4400,20 @@
     if(presWin&&!presWin.closed) try{presWin.close();}catch(e){}
     presWin=null;
   }
+  /* A browser leaves full screen for a window it opens over it, so a show
+     that opens this one can be in a window a moment later. That is not its
+     end: it goes on there, as one started In a window does (51), until F
+     fills the screen again. Asked by the fullscreenchange handler (55). */
+  var presOpenT=-1e9;
+  function presenterTookFull(){
+    if(!presWin||presWin.closed||Date.now()-presOpenT>2500) return false;
+    presOpenT=-1e9;
+    return true;
+  }
   function openPresenter(){
     if(presWin&&!presWin.closed){presWin.focus();presenterPush();return;}
     var w=null;
+    if(document.fullscreenElement) presOpenT=Date.now();
     try{
       w=window.open('','junoview-presenter',
         'width=1100,height=720,menubar=no,toolbar=no');
@@ -4619,8 +4656,10 @@
         return;
       }
       pvNum='';
-      if(e.key==='b'||e.key==='B'){
+      if(e.key==='b'||e.key==='B'||e.key==='.'){
         e.preventDefault();send({jv:'cmd',do:'black'});return;}
+      if(e.key==='w'||e.key==='W'||e.key===','){
+        e.preventDefault();send({jv:'cmd',do:'white'});return;}
       /* Home and End work here too */
       if(e.key==='Home'||e.key==='End'){
         var sh0=shownSlides();
@@ -4646,10 +4685,13 @@
       if(pj){
         e.preventDefault();
         send({jv:'cmd',do:'part',dir:pj});}
+      /* (Enter on a button is that button's) */
       else if(e.key==='ArrowRight'||e.key==='PageDown'||e.key===' '
-         ||(pk&&e.key==='ArrowDown')){
+         ||e.key==='ArrowDown'||(e.key==='Enter'
+           &&!(e.target.closest&&e.target.closest('button,a')))){
         e.preventDefault();send({jv:'cmd',do:'next'});}
-      else if(e.key==='ArrowLeft'||e.key==='PageUp'||(pk&&e.key==='ArrowUp')){
+      else if(e.key==='ArrowLeft'||e.key==='PageUp'||e.key==='ArrowUp'
+         ||e.key==='Backspace'){
         e.preventDefault();send({jv:'cmd',do:'prev'});}
     });
     w.addEventListener('beforeunload',function(){

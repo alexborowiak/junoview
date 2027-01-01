@@ -91,7 +91,7 @@ def test_the_files_pane_lists_a_binders_presentations_under_it():
                members=["Week 1", "Lectures - Week 2"],
                own=["Lectures - Week 2"]),
             _r("Week 1"), _r("Lectures - Week 2"), _r("Other")]
-    items = _run(("pjModel",), "console.log(JSON.stringify(pjModel("
+    items = _run(("nameCmp", "pjModel"), "console.log(JSON.stringify(pjModel("
                  + json.dumps(rows) + ",[],[],'Week 1','',{})));\n")
     seq = [(it["k"], it["name"]) for it in items]
     # its own copy only under it; a linked one under it and loose too
@@ -103,7 +103,7 @@ def test_the_files_pane_lists_a_binders_presentations_under_it():
     assert all(m["of"] == "Lectures" for m in mem)
     assert items[0]["binder"] and items[0]["parts"] == 2
     # a filter finds an own copy too, flat
-    found = _run(("pjModel",), "console.log(JSON.stringify(pjModel("
+    found = _run(("nameCmp", "pjModel"), "console.log(JSON.stringify(pjModel("
                  + json.dumps(rows) + ",[],[],'','week 2',{})));\n")
     assert [it["name"] for it in found] == ["Lectures - Week 2"]
 

@@ -99,7 +99,7 @@
     kitMine.forEach(function(k){add(k,'mine');});
     var bn=kitProj();
     if(bn) kitProjList(bn).forEach(function(x){add(x.kit,'proj');});
-    return out.sort(function(a,b){return a.kit.name.localeCompare(b.kit.name);});
+    return out.sort(function(a,b){return nameCmp(a.kit.name,b.kit.name);});
   }
   function kitById(id){
     return kitAll().filter(function(e){return e.kit.id===id;})[0]||null;}

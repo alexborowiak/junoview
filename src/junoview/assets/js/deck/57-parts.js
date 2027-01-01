@@ -657,9 +657,9 @@
       var d=loadDraft(nm);
       if(d&&partLinksOf(d).indexOf(me)>=0) out.push(nm);
     });
-    allSaved().forEach(function(p){
-      if(p.name===me||out.indexOf(p.name)>=0||draftGet(p.name)) return;
-      if(partLinksOf(p).indexOf(me)>=0) out.push(p.name);
+    savedNameList().forEach(function(nm){
+      if(nm===me||out.indexOf(nm)>=0||draftGet(nm)) return;
+      if(partLinksOf(savedRawByName(nm)).indexOf(me)>=0) out.push(nm);
     });
     partParentsFor=pres;partParentsList=out;
     return out;
@@ -1076,7 +1076,7 @@
   /* the presentations that could be a part, for the picker */
   function partCandidates(relink){
     var seen={},out=[];
-    allSaved().map(function(p){return p.name;}).concat(draftNames())
+    savedNameList().concat(draftNames())
       .forEach(function(nm){
         if(!nm||seen[nm]||nm===pres.name) return;
         seen[nm]=1;
@@ -1088,7 +1088,7 @@
       });
     return out.sort(function(a,b){
       return (!!a.why-!!b.why)||((b.s.at||0)-(a.s.at||0))
-        ||a.name.localeCompare(b.name);});
+        ||nameCmp(a.name,b.name);});
   }
   function renderPartsPicker(body){
     var relink=partsPicking&&partsPicking.relink;

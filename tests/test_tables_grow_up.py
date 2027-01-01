@@ -257,7 +257,9 @@ def test_the_cells_are_drawn_from_the_regions_and_the_look():
     assert ("        else if(own) td.style.background=tokVal(own);\n"
             "        else if(fill) td.style.background=fill;\n"
             "        else if(lk.bg) td.style.background=lk.bg;") in draw
-    assert "tblPickCell(i,ri,ci,!!e.shiftKey);" in draw
+    # a press picks its cell, and Shift stretches the pick to it
+    assert "cellPress(td,e);" in draw
+    assert "tblPickCell(i,r,c,!!e.shiftKey);" in draw
 
 
 def test_the_look_is_the_decks_own_colours():

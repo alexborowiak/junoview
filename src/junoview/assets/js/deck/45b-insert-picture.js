@@ -334,7 +334,7 @@
     shown.sort(function(a,b){
       var ha=picDecks(a).indexOf(cur0)>=0?0:1,hb=picDecks(b).indexOf(cur0)>=0?0:1;
       return ha-hb||(a.k===b.k?0:a.k==='file'?-1:1)
-        ||picName(bn,a).localeCompare(picName(bn,b));
+        ||nameCmp(picName(bn,a),picName(bn,b));
     });
     if(!shown.length){
       grid.appendChild(pfEl('p','pfp-hint pp-none',rows.length

@@ -566,6 +566,16 @@
     });
     return out.join('   ');
   }
+  /* Where that strip stands on slide idx: its size, and its distance from
+     the bottom edge, in percent of the page's height as the footer's are.
+     Over the footer, or the name along the bottom, on a slide with one. */
+  function citeFootAt(idx){
+    var v=pres.foot,under=0;
+    if(v&&String(v.text||'').trim()&&!(v.skipFirst&&idx===0))
+      under=v.size==null?2:+v.size||2;
+    if(/^b/.test(pzMark().at)) under=Math.max(under,2);
+    return {size:1.8,bottom:under?2.4+under*1.2+0.6:1.2};
+  }
 
   /* ---- The pane -------------------------------------------------------- */
   function showCitePane(on){

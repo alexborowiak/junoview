@@ -329,7 +329,7 @@ def test_the_doors(out):
                                 / "99-boot.js").read_text("utf-8")
     boot = out.split("function mediaBoot(){")[1].split("\n  }")[0]
     assert "et.addEventListener('click',function(){fi.value='';fi.click();});" in boot
-    assert "window.SemApp.deckDropMedia=function(file){" in boot
+    assert "window.SemApp.deckDropMedia=function(file,e){" in boot
     assert "    '#fmt-mediawrap':'video'," in out
     assert out.count("'et-image','et-media',") >= 3
     # Corrections sits beside Crop in every layout
@@ -337,7 +337,7 @@ def test_the_doors(out):
                      "'fmt-lockar'") >= 8
     app = assets.app_js()
     drop = app.split("window.addEventListener('drop',function(e){")[1]
-    assert "if(APP.deckDropMedia(f)) tookM++;" in drop
+    assert "if(APP.deckDropMedia(f,e)) took++;" in drop
     # the importer lands a .pptx clip in the store
     imp = out.split("function pptxSettleImages(pr){")[1].split("\n  }")[0]
     assert "a.vkey=key;delete a.src;delete a.mime;" in imp

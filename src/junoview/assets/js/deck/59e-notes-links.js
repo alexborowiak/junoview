@@ -1295,7 +1295,7 @@
     });
     /* by the file's name, then the place in it */
     return out.sort(function(a,b){
-      return a.name.toLowerCase().localeCompare(b.name.toLowerCase())
+      return nameCmp(a.name,b.name)
         ||(a.si||0)-(b.si||0)||(a.pi||0)-(b.pi||0);});
   }
   /* one of them opened at its place */
@@ -1678,7 +1678,7 @@
       if(!low||v.indexOf(low)===0) a.push(x);
       else if(v.split(/[/_-]/).some(function(w){return w.indexOf(low)===0;})) b.push(x);
     });
-    function by(x,y){return x.l.toLowerCase().localeCompare(y.l.toLowerCase());}
+    function by(x,y){return nameCmp(x.l,y.l);}
     return a.sort(by).concat(b.sort(by)).slice(0,30);
   }
   /* a tag begun at the caret: # (the list of tags opens) */

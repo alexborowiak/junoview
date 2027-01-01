@@ -32,6 +32,15 @@
   var $=function(s,r){return (r||document).querySelector(s);};
   var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
   function esc(t){var d=document.createElement('div');d.textContent=(t==null?'':String(t));return d.innerHTML;}
+  /* Two names in the order a person reads them, for sort(): "Talk 2" before
+     "Talk 10", and a capital or an accent no reason to come first or last.
+     Every list of files, folders, notes and styles is in this order, so the
+     same ones stand in the same order wherever they are listed. */
+  function nameCmp(a,b){
+    var c=nameCmp.by||(nameCmp.by=new Intl.Collator(undefined,
+      {numeric:true,sensitivity:'base'}));
+    return c.compare(String(a),String(b));
+  }
   /* A copy that shares nothing with what it copies but the text of its
      strings. It is what JSON.parse(JSON.stringify(o)) gives, value for
      value: what JSON leaves out is left out, and toJSON is asked the same
@@ -1759,6 +1768,8 @@
       zoom=deckZoom||1;
     }
     var fit=pageFit(pg,zoom),w=fit[0],h=fit[1];
+    /* the scroll view's place, read while the pages are as they were */
+    var place=mode==='edit'&&typeof svHolds==='function'?svHolds(w,h):null;
     slideEl.style.width=w+'px';
     slideEl.style.height=h+'px';
     /* the stylesheet's flex:1 / max-height:100% must not fight the explicit
@@ -1781,7 +1792,7 @@
     if(typeof isStarboard==='function'&&isStarboard())
       sbPlace(slideEl,sw,sh);
     /* the scroll view's pictures are the live page's size */
-    if(mode==='edit'&&typeof svSize==='function') svSize(w,h);
+    if(mode==='edit'&&typeof svSize==='function') svSize(w,h,place);
   }
   /* `rendering`: renderSlide is the caller, and paints the furniture
      itself once the annots are in -- painting it here first only to be
@@ -1808,11 +1819,98 @@
     if(!sl||sl.parentNode!==stage||!sl.style) return;
     layer._zoomStamp=(pres.slides[cur]===s)?zoomStamp(sl,s):null;
   }
+  /* ---- A zoom carries the page, then draws it ----
+     Drawing everything on a page takes longer than a frame, and a zoom
+     that glides asks for a dozen. So while one is moving (zoomMoving) the
+     page takes each new size, and what is drawn on it is scaled to fit as
+     it stands: a transform, which lays nothing out. ZOOM_REST ms after the
+     last move it is drawn once, sharp, at the size it stopped at.
+
+     Each layer keeps the size it was drawn at for as long as it is carried
+     (_carry). A place on the page is a share of the layer's rectangle,
+     which a transform moves with it, so it needs nothing; a length in px
+     is asked of the size the layer was drawn at (layerH). A render sets
+     its layer down first (renderAnnots).
+
+     A page with something blended into what is under it is drawn at every
+     step: a scaled layer is a group of its own, and the colours would
+     change for the length of the zoom. */
+  var zoomMoving=false,zoomUp=false,zoomRestT=0,ZOOM_REST=120;
+  var ZOOM_LAYERS=':scope>.annot-layer,:scope>.slide-mast,:scope>.slide-paper';
+  /* picks the page up as it stands, before it takes its next size: w0, h0
+     is the size it has, which must be the one it was drawn at. Returns
+     whether it could. */
+  function zoomPickUp(slideEl,w0,h0){
+    var l=slideEl.querySelector(':scope>.annot-layer');
+    if(!l||l._fc||slideEl.classList.contains('has-blend')) return false;
+    if(l._carry) return true;
+    if(String(l._zoomStamp||'').indexOf(w0+'|'+h0+'|')!==0) return false;
+    /* every layer is measured before any is written to */
+    var up=$$(ZOOM_LAYERS,slideEl).map(function(n){
+      return {n:n,r:n.getBoundingClientRect()};
+    }).filter(function(x){return x.r.width&&x.r.height;});
+    up.forEach(function(x){
+      var st=x.n.style;
+      /* (fw, fh: the page's own frame, where it has one, is outside them) */
+      x.n._carry={w:x.r.width,h:x.r.height,
+        fw:parseFloat(w0)-x.r.width,fh:parseFloat(h0)-x.r.height};
+      st.right=st.bottom='auto';
+      st.width=x.r.width+'px';st.height=x.r.height+'px';
+      st.transformOrigin='0 0';st.willChange='transform';
+    });
+    return !!l._carry;
+  }
+  function zoomCarry(slideEl,h0){
+    var w=parseFloat(slideEl.style.width),h=parseFloat(slideEl.style.height);
+    zoomUp=true;
+    $$(ZOOM_LAYERS,slideEl).forEach(function(n){
+      var c=n._carry;
+      if(c) n.style.transform='scale('+((w-c.fw)/c.w).toFixed(5)+','
+        +((h-c.fh)/c.h).toFixed(5)+')';
+    });
+    /* the header, footer, number and watermark are words sized in px */
+    [].forEach.call(slideEl.children,function(n){
+      if(!n.style.fontSize) return;
+      if(!n._carryF) n._carryF=parseFloat(n.style.fontSize)/parseFloat(h0);
+      n.style.fontSize=(n._carryF*h).toFixed(2)+'px';
+    });
+  }
+  function zoomSetDown(n){
+    if(!n._carry) return;
+    n._carry=null;
+    ['right','bottom','width','height','transformOrigin','willChange',
+     'transform'].forEach(function(p){n.style[p]='';});
+  }
+  /* The zoom has stopped: the page is drawn. Not while the page is pressed
+     (54b svPointer), which would lose what the press is on. */
+  function zoomRestSoon(){
+    clearTimeout(zoomRestT);
+    zoomRestT=setTimeout(function(){
+      if(svPointer||zoomFrame||sbGlideF) zoomRestSoon();
+      else zoomRest();
+    },ZOOM_REST);
+  }
+  function zoomRest(){
+    clearTimeout(zoomRestT);zoomRestT=0;
+    if(!zoomUp) return;
+    var x=stage.scrollLeft,y=stage.scrollTop;
+    /* (not a scroll to settle on another slide, 54b) */
+    svIgnoreUntil=performance.now()+250;
+    applyZoom();
+    if(stage.scrollLeft!==x) stage.scrollLeft=x;
+    if(stage.scrollTop!==y) stage.scrollTop=y;
+  }
   function applyZoom(rendering){
     if(rendering) zoomOwed=false;
     else if(zoomHold){zoomOwed=true;return;}
     if(deckEl.hidden) return;
     var slideEl=stage.querySelector('.slide'); if(!slideEl) return;
+    var w0=slideEl.style.width,h0=slideEl.style.height,
+      carry=zoomMoving&&!rendering&&zoomPickUp(slideEl,w0,h0);
+    if(!carry&&zoomUp){
+      zoomUp=false;
+      $$(ZOOM_LAYERS,slideEl).forEach(zoomSetDown);
+    }
     if(mode==='edit'){
       sizeSlideTo(slideEl,deckZoom||1);
       /* Always a percentage, never the word "Fit": between a - and a +,
@@ -1847,6 +1945,14 @@
          window's shape while text and cell zoom key on layer height, so
          everything would scale by a different amount on every screen. */
       sizeSlideTo(slideEl,1);
+    }
+    if(carry){
+      zoomCarry(slideEl,h0);
+      syncGuides();
+      if(mode==='edit') miniSoon();
+      if(typeof lbHfFit==='function') lbHfFit();
+      zoomRestSoon();
+      return;
     }
     /* Text is sized as a percentage of the page, worked out from the
        layer's height when the annotations render. Zooming resizes the page
@@ -1920,8 +2026,8 @@
     var slideEl=stage.querySelector('.slide');
     if(!slideEl){setZoom(z);return;}
     var fx=zoomFX,fy=zoomFY;
-    zoomAnchored=true;
-    try{setZoom(z);}finally{zoomAnchored=false;}
+    zoomAnchored=zoomMoving=true;
+    try{setZoom(z);}finally{zoomAnchored=zoomMoving=false;}
     /* the scroll writes below are the zoom's, not a scroll to settle on
        another slide (54b) */
     if(typeof svIgnoreUntil==='number') svIgnoreUntil=performance.now()+250;
@@ -1934,9 +2040,10 @@
   function zoomNow(){return zoomFrame?zoomGoal:(deckZoom||1);}
   var zoomCost=0;
   function zoomGlide(z,cx,cy){
-    if(!zoomFrame||cx!==zoomCX||cy!==zoomCY) zoomPin(cx,cy);
     /* a board zooms out to see a lot of it, and in its show too */
     var sbz=typeof isStarboard==='function'&&isStarboard();
+    if(sbz) sbGlideStop();
+    if(!zoomFrame||cx!==zoomCX||cy!==zoomCY) zoomPin(cx,cy);
     zoomGoal=sbz?Math.min(SB_ZMAX,Math.max(SB_ZMIN,z))
       :Math.min(6,Math.max(0.25,z));
     zoomCX=cx;zoomCY=cy;
@@ -1956,19 +2063,36 @@
     }
     zoomFrame=requestAnimationFrame(step);
   }
-  /* the buttons and keys hold the middle of the view, or, while words
-     are being written, the caret, as Word's zoom does: zoomed about the
-     middle, the line being written went off the screen */
+  /* the buttons and keys hold the middle of the view or, so that what is
+     being worked on does not go off the screen, the caret while words are
+     being written and else the middle of what is selected */
   function zoomStep(k){
     var b=stage.getBoundingClientRect(),cx=b.left+b.width/2,cy=b.top+b.height/2;
     var ed=typeof activeTextEditable==='function'?activeTextEditable():null,
-      sl=window.getSelection();
+      sl=window.getSelection(),on=mode==='edit'&&!ed&&zoomSelAt(b);
+    if(on){cx=on.x;cy=on.y;}
     if(ed&&sl&&sl.rangeCount&&ed.contains(sl.focusNode)){
       var qs=sl.getRangeAt(0).getClientRects(),q=qs.length?qs[qs.length-1]:null;
       if(q&&q.top>=b.top&&q.bottom<=b.bottom&&q.left>=b.left&&q.right<=b.right){
         cx=q.left;cy=q.top+q.height/2;}
     }
     zoomGlide(zoomNow()*k,cx,cy);
+  }
+  /* the middle of what is selected, of as much of it as is in the view `b`;
+     null with none of it there */
+  function zoomSelAt(b){
+    var l=Infinity,t=Infinity,r=-Infinity,m=-Infinity;
+    selIdxs().forEach(function(i){
+      var e=stage.querySelector('.annot-layer .an-item[data-idx="'+i+'"]');
+      if(!e||e.classList.contains('lb-body')||!e.getClientRects().length)
+        return;
+      var q=e.getBoundingClientRect();
+      l=Math.min(l,q.left);t=Math.min(t,q.top);
+      r=Math.max(r,q.right);m=Math.max(m,q.bottom);
+    });
+    l=Math.max(l,b.left);t=Math.max(t,b.top);
+    r=Math.min(r,b.right);m=Math.min(m,b.bottom);
+    return r>=l&&m>=t?{x:(l+r)/2,y:(t+m)/2}:null;
   }
   function zoomFit(){
     if(zoomFrame){cancelAnimationFrame(zoomFrame);zoomFrame=0;}

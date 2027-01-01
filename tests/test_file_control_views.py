@@ -83,7 +83,9 @@ def test_large_icons_show_one_folder_at_a_time():
     # opened with a double-click or Enter, a folder as a file; the list's
     # menu on a right-click
     assert "if(dir){fdpIconGo(nm,it.path);return;}" in tile
-    assert "t.addEventListener('dblclick',openIt);" in tile
+    # (with Ctrl or Shift held the presses tick files: fdpTickKeys)
+    assert ("t.addEventListener('dblclick',function(e)"
+            "{if(!fdpTickKeys(e)) openIt();});") in tile
     assert "pjtMenu(t,e);" in tile
     # what is made next goes in the folder on screen
     assert "pjtSel=dir?'p:'+dir:'';" in lift_fn(js, "fdpIconGo")
@@ -132,7 +134,8 @@ function shown(b){
 @needs_js
 def test_large_icons_show_the_folder_the_picked_file_is_in():
     out = _run(("projBase", "projParent", "projExt", "projKindOf",
-                "binderShort", "projTreeModel", "fdpIcons"), ICONS + """
+                "binderShort", "nameCmp", "projTreeModel",
+                "fdpIcons"), ICONS + """
 var out={},b=project();
 out.top=shown(b);
 fdpIconAt={nm:'P',dir:'a',had:{}};pjtSel='p:a';

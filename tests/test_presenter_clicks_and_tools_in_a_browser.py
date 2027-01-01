@@ -146,3 +146,41 @@ def test_the_laser_and_the_grid_from_the_presenter(open_deck):
                           ".classList.contains('on')")
     assert w.evaluate("document.getElementById('jvp-count').textContent"
                       ).startswith("2 / 2")
+
+
+STATE = """() => {const b=document.querySelector('.jv-black'),
+    s=document.querySelector('#deck-stage .slide');
+  return [SemApp.deckWhere().slide+1,
+    b?(b.classList.contains('white')?'white':'black'):'',
+    s?getComputedStyle(s).cursor==='none':false];}"""
+
+
+def test_the_shows_keys_and_its_pointer(open_deck):
+    """The keys PowerPoint's show has: Enter, Down and Up step, B and W are a
+    black and a white screen that the same key takes away. The pointer goes
+    while it rests and comes back with the hand."""
+    pg = open_deck([
+        {"layout": "blank", "sid": f"s{n}", "annots": [
+            {"k": "image", "x": 70, "y": 60, "w": 10, "h": 17, "src": SQUARE},
+            {"k": "text", "x": 10, "y": 10, "w": 40, "html": f"Page {n}"}]}
+        for n in range(4)])
+    start_show(pg)
+    seen = []
+    for k in ("ArrowDown", "Enter", "ArrowUp", "w", "w", ".", "b"):
+        pg.keyboard.press(k)
+        pg.wait_for_timeout(450)
+        seen.append(pg.evaluate(STATE)[:2])
+    assert seen == [[2, ""], [3, ""], [2, ""], [2, "white"], [2, ""],
+                    [2, "black"], [2, ""]]
+    pg.mouse.move(500, 400)
+    pg.mouse.move(540, 420)
+    pg.wait_for_timeout(200)
+    assert pg.evaluate(STATE)[2] is False
+    pg.wait_for_timeout(2900)
+    assert pg.evaluate(STATE)[2] is True, "the pointer stayed on the slide"
+    pg.keyboard.press("ArrowRight")
+    pg.wait_for_timeout(450)
+    assert pg.evaluate(STATE) == [3, "", True], "a slide brought it back"
+    pg.mouse.move(560, 430)
+    pg.wait_for_timeout(200)
+    assert pg.evaluate(STATE)[2] is False

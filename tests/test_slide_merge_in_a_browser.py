@@ -479,8 +479,11 @@ def test_the_doors_and_a_press_on_an_object(pg):
     pg.evaluate("document.querySelector('#hm-history').click()")
     pg.wait_for_function("""()=>{const b=[...document.querySelectorAll(
       '#deck-history .dh-snap')].find(x=>x.textContent.includes(
-      'Short version'));if(!b) return false;b.click();return true;}""")
-    pg.wait_for_selector("#deck-history .dh-mergefrom")
+      'Short version'));if(!b) return false;
+      document.querySelectorAll('#dh-body>*').forEach(e=>e.dataset.was=1);
+      b.click();return true;}""")
+    # (the newest version is shown first, until this one is read)
+    pg.wait_for_selector("#dh-body>:not([data-was]) .dh-mergefrom")
     _shot(pg, "history-door")
     pg.evaluate("""()=>[...document.querySelectorAll('#deck-history .dh-tab')]
       .find(b=>b.textContent==='Pictures').click()""")

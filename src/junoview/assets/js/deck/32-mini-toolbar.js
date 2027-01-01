@@ -287,7 +287,10 @@
     var n,pos=0,r=document.createRange(),gotS=false;
     while((n=w.nextNode())){
       var len=n.nodeValue.length;
-      if(!gotS&&o.s<=pos+len){r.setStart(n,o.s-pos);gotS=true;}
+      /* (words that begin a line begin in it, not at the end of the line
+         before) */
+      if(!gotS&&(o.s<pos+len||(o.s>=o.e&&o.s<=pos+len))){
+        r.setStart(n,o.s-pos);gotS=true;}
       if(gotS&&o.e<=pos+len){r.setEnd(n,o.e-pos);break;}
       pos+=len;
     }
@@ -303,11 +306,11 @@
   /* the highlighted words, kept across a press on a list or the size box
      (which takes the focus and closes the box), and put back. A box of the
      slide is found again by its place there; words of an editor's own (a
-     note's, 20 txOwnA) are that editor's, which stays on the page. */
+     note's, 20 txOwnA) are that editor's, which stays on the page. With
+     `caret` a bare caret is kept as well, and typing goes on from it. */
   function fontRunKeep(caret){
     var el=activeTextEditable(),sel=window.getSelection();
-    if(!el||!sel||!sel.rangeCount||sel.isCollapsed
-       &&!(caret&&edIsPage(el))) return null;
+    if(!el||!sel||!sel.rangeCount||sel.isCollapsed&&!caret) return null;
     var r=sel.getRangeAt(0);
     if(!el.contains(r.startContainer)||!el.contains(r.endContainer)) return null;
     var k=null;

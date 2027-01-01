@@ -191,6 +191,7 @@ DECK_PARTS = (
     "57h5-logbook-templates",
     "57h6-logbook-word-count",
     "57h7-logbook-page-setup",
+    "57h8-logbook-keys",
     "57i-starboard",
     "57j-logbook-out",
     "57j2-word-lines",

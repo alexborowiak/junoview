@@ -26,7 +26,9 @@ def test_each_tool_is_a_key_in_the_show_and_a_button_on_the_panel(out):
         assert f'id="{cid}"' in out, cid
     assert "    if(k==='p'||k==='P'){setTalkTool('laser');return true;}" in out
     assert "    if(k==='m'||k==='M'){setTalkTool('lens');return true;}" in out
-    assert "    if(k==='b'||k==='B'){talkBlack();return true;}" in out
+    assert "    if(k==='b'||k==='B'||k==='.'){talkBlack();return true;}" in out
+    assert ("    if(k==='w'||k==='W'||k===','){talkBlack(null,true);"
+            "return true;}") in out
     # the show's key map asks first, and Escape puts everything down
     assert "      if(typeof talkToolKey==='function'&&talkToolKey(e)){" in out
     # and the ink tool with them
@@ -66,3 +68,67 @@ def test_the_magnifier_is_a_picture_that_cannot_take_a_click(out):
             "  margin:-8px 0 0 -8px;border-radius:50%;pointer-events:none;") in out
     assert (".jv-black{position:fixed;inset:0;z-index:430;background:#000;"
             "cursor:pointer;}") in out
+
+
+# ------------------------------------- what the functions do, run
+
+
+_SCREEN = """
+var mode='view',deckEl={hidden:false},talkBlackEl=null,shown=[];
+function El(){this.cls={};var c=this.cls;this.classList={
+  contains:function(k){return !!c[k];},
+  toggle:function(k,on){if(on) c[k]=1; else delete c[k];}};}
+El.prototype.addEventListener=function(){};
+El.prototype.remove=function(){};
+var document={createElement:function(){return new El();},
+  body:{appendChild:function(){}}};
+function talkToolsSync(){}
+function talkBlackSync(){}
+function advHold(){}
+function press(on,white){
+  talkBlack(on,white);
+  shown.push(!talkBlackEl?'slide':talkBlackEl.cls.white?'white':'black');}
+"""
+
+
+def test_b_and_w_turn_into_each_other_and_back_to_the_slide():
+    """B over a white screen is a black one, not the slide: each key is its
+    own screen, and the same key twice brings the slide back."""
+    from test_gestures_do_only_what_shows import _deck, _run
+    got = _run(_deck(), ["talkBlack"], _SCREEN, """
+press();press();                       /* B, B */
+press(null,true);press(null,true);     /* W, W */
+press();press(null,true);press();      /* B, W, B */
+press(false);press(true);press(false);
+mode='edit';press();                   /* only in the show */
+console.log(JSON.stringify(shown));
+""")
+    assert got == ["black", "slide", "white", "slide", "black", "white",
+                   "black", "slide", "black", "slide", "slide"]
+
+
+_POINTER = """
+var mode='view',PTR_REST=2500,ptrT=0,ptrRest=false,said=[],due=null;
+function setTimeout(f,ms){due=f;return 1;}
+function clearTimeout(){due=null;}
+function ptrSay(){said.push(ptrRest);}
+function move(x,y,type){
+  ptrMoved({type:type||'mousemove',movementX:x,movementY:y});}
+"""
+
+
+def test_the_pointer_goes_while_it_rests():
+    """...and comes back at the first move of the hand. A slide that comes
+    up under a still pointer sends a move of no distance, which is none."""
+    from test_gestures_do_only_what_shows import _deck, _run
+    got = _run(_deck(), ["ptrMoved"], _POINTER, """
+move(3,0);var o=[!!due];due();
+o.push(ptrRest);
+move(0,0);o.push(ptrRest);
+move(0,2);o.push(ptrRest,!!due);
+move(1,1,'mouseleave');o.push(!!due);
+mode='edit';move(5,5);o.push(!!due);
+console.log(JSON.stringify([o,said]));
+""")
+    assert got == [[True, True, True, False, True, False, False],
+                   [True, False]]

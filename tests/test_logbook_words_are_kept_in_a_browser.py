@@ -95,7 +95,9 @@ def test_find_and_replace_reaches_every_cell(open_file):  # noqa: F811
     _find(pg, "Temp", "Salinity")
     pg.focus("#find-q")
     _key(pg, "Enter")
-    assert pg.evaluate("String(getSelection())") == "Temp"
+    # lit, not highlighted: what is typed next must not go over it
+    assert pg.evaluate("[...CSS.highlights.get('jv-find')].map(String)") == [
+        "Temp"]
     pg.click("#find-rep")
     pg.wait_for_timeout(600)
     assert pg.evaluate(CELLS) == [["Site", "Salinity", "Depth"],

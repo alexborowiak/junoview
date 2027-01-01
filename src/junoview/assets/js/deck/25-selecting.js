@@ -289,6 +289,28 @@
     }
     if(provOpen) renderProvPane();
   }
+  /* the typeface list on `fv` */
+  function fontFieldShow(fv){
+    var fontSel=$('#fmt-font');
+    if(!fontSel||document.activeElement===fontSel
+       ||(fontSel.value===fv&&fontSel.style.fontFamily)) return;
+    /* a typed family is not one of the listed options — show it as
+       its own entry rather than silently reading back as "Sans" */
+    var ex=fontSel.querySelector('option[data-typed]');
+    if(ex) ex.remove();
+    /* (unless it is already there, among the recent faces) */
+    var listed=[].some.call(fontSel.options,function(o){
+      return o.value===fv;});
+    if(!FONTMAP[fv]&&!listed){
+      fontSel.insertAdjacentHTML('afterbegin',
+        '<option data-typed="1" value="'
+        +esc(fv).replace(/"/g,'&quot;')+'">'+esc(fv)
+        +'</option>');
+    }
+    fontSel.value=fv;
+    /* the closed list wears the face it names, too */
+    fontSel.style.fontFamily=fontCss(fv)||'';
+  }
   function showFmt(){
     if(typeof miniSoon==='function') miniSoon();
     if(typeof sbSeeSel==='function') sbSeeSel();
@@ -510,25 +532,7 @@
     var fontSel=$('#fmt-font');
     if(fontSel){
       fontSel.hidden=!isText;
-      if(isText){
-        var fv=a.font||'sans';
-        /* a typed family is not one of the listed options — show it as
-           its own entry rather than silently reading back as "Sans" */
-        var ex=fontSel.querySelector('option[data-typed]');
-        if(ex) ex.remove();
-        /* (unless it is already there, among the recent faces) */
-        var listed=[].some.call(fontSel.options,function(o){
-          return o.value===fv;});
-        if(!FONTMAP[fv]&&!listed){
-          fontSel.insertAdjacentHTML('afterbegin',
-            '<option data-typed="1" value="'
-            +esc(fv).replace(/"/g,'&quot;')+'">'+esc(fv)
-            +'</option>');
-        }
-        fontSel.value=fv;
-        /* the closed list wears the face it names, too */
-        fontSel.style.fontFamily=fontCss(fv)||'';
-      }
+      if(isText) fontFieldShow(a.font||'sans');
     }
     var liveText=activeTextEditable();
     var liveRun=liveText&&selectionAtEditable(liveText);
@@ -1187,6 +1191,8 @@
           +'showFmt, so they will show for every selection: '
           +stray.join(', '));
     }
+    /* words being typed in answer for themselves, not their box for them */
+    if(liveRun) caretSays(liveText);
     /* the windows: doors over empty rooms go, headings over empty rows
        go, and an open window is redrawn for what is selected now */
     syncOptDoors();
@@ -1467,6 +1473,14 @@
        changes the box, so the first Ctrl+Z after Bold undoes the bold and
        not the whole sentence (see histSettle). */
     if(!quiet) histSettle();
+    /* (a logbook's words keep their own caret: 57h lbKeeping) */
+    if(typeof isLogbook==='function'&&isLogbook()) fmtPut(s,fn,quiet);
+    else keepTyping(function(){fmtPut(s,fn,quiet);});
+  }
+  /* the change made and drawn. The box is drawn anew, so one being typed in
+     is opened again with its caret (30 keepTyping): only the slide, Escape
+     and another box close it. */
+  function fmtPut(s,fn,quiet){
     /* apply to every selected item (a group or shift-multi-select), not just
        the primary — otherwise formatting a multi-selection silently changes
        only one item and collapses the selection */
@@ -1790,14 +1804,24 @@
     var mm=Math.abs(pctMm(v,horiz));
     return (mm<10?Math.round(mm*10)/10:Math.round(mm))+' mm';
   }
+  /* A mark drawn while something is dragged: one that is on the slide
+     already (taken off the front of `had`) is given its new place, and only
+     then is another made. Taking a mark out and putting one in at every
+     step has the browser look at everything on the slide each time: a rule
+     about two neighbours, like the `input + label` in the style an xarray
+     output brings with it, is about any two. */
+  function dragMark(layer,had,cls){
+    var n=had.shift()||layer.appendChild(document.createElement('div'));
+    if(n.className!==cls) n.className=cls;
+    return n;
+  }
   function drawGapMarks(layer,marks){
-    $$('.snapgap,.snapgap-lab',layer).forEach(function(n){n.remove();});
+    var bars=$$('.snapgap',layer),labs=$$('.snapgap-lab',layer);
     marks.forEach(function(m){
       var lo=Math.min(m.a,m.b),hi=Math.max(m.a,m.b);
-      var el=document.createElement('div');
       /* the gap you are making is solid; the one it matched is drawn
          faint, because it is evidence rather than an instruction */
-      el.className='snapgap'+(m.ref?' snapgap-ref':'');
+      var el=dragMark(layer,bars,'snapgap'+(m.ref?' snapgap-ref':''));
       if(m.horiz){
         el.style.left=lo+'%';el.style.width=(hi-lo)+'%';
         el.style.top=(m.at-0.35)+'%';el.style.height='0.7%';
@@ -1805,15 +1829,15 @@
         el.style.top=lo+'%';el.style.height=(hi-lo)+'%';
         el.style.left=(m.at-0.35)+'%';el.style.width='0.7%';
       }
-      layer.appendChild(el);
       /* The badge. A bar says "these two distances agree"; the number
          says what the distance is, which is the question you were
          actually asking when you started dragging (T7). It reuses
          .dragtag, which was styled for exactly this kind of readout and
          then never wired to anything. */
-      var lab=document.createElement('div');
-      lab.className='dragtag snapgap-lab'+(m.ref?' snapgap-lab-ref':'');
-      lab.textContent=gapMm(hi-lo,m.horiz);
+      var lab=dragMark(layer,labs,
+        'dragtag snapgap-lab'+(m.ref?' snapgap-lab-ref':''));
+      var say=gapMm(hi-lo,m.horiz);
+      if(lab.textContent!==say) lab.textContent=say;
       if(m.horiz){
         lab.style.left=((lo+hi)/2)+'%';
         lab.style.top=m.at+'%';
@@ -1821,8 +1845,8 @@
         lab.style.left=m.at+'%';
         lab.style.top=((lo+hi)/2)+'%';
       }
-      layer.appendChild(lab);
     });
+    bars.concat(labs).forEach(function(n){n.remove();});
   }
   function bestSnap(cands,vals,thr){
     var best=null;
@@ -1844,19 +1868,12 @@
     return v===0||v===50||v===100;
   }
   function drawSnapGuides(layer,sx,sy){
-    $$('.snapline',layer).forEach(function(n){n.remove();});
-    if(sx!=null){
-      var v=document.createElement('div');
-      v.className='snapline snap-v'+(isPageLine(sx)?' snap-page':'');
-      v.style.left=sx+'%';
-      layer.appendChild(v);
-    }
-    if(sy!=null){
-      var h=document.createElement('div');
-      h.className='snapline snap-h'+(isPageLine(sy)?' snap-page':'');
-      h.style.top=sy+'%';
-      layer.appendChild(h);
-    }
+    [['snap-v','left',sx],['snap-h','top',sy]].forEach(function(g){
+      var had=$$('.snapline.'+g[0],layer);
+      if(g[2]!=null) dragMark(layer,had,'snapline '+g[0]
+        +(isPageLine(g[2])?' snap-page':'')).style[g[1]]=g[2]+'%';
+      had.forEach(function(n){n.remove();});
+    });
   }
   function clearSnapGuides(layer){
     /* .snapgap-lab is named explicitly: the badge carries `dragtag` and
@@ -1872,15 +1889,28 @@
      other command changes the slide under it, since an undo would swap the
      objects it is holding. Shift, Alt and Ctrl are read from the pointer's
      own events. A button let go where the page did not hear of it gives the
-     keys back at the next move. Returns what stops the listening. */
-  function dragHold(mm,mu,back){
-    var held=true;
+     keys back at the next move. With `far` the page moves along under a drag
+     held at the stage's edge. Returns what stops the listening. */
+  function dragHold(mm,mu,back,far){
+    var held=true,edge=far?stageEdge(mm):null,x0=null,y0=null,bare=false;
+    /* the Format button is out of the way until it is let go */
+    function clear(ev){
+      if(x0==null){x0=ev.clientX;y0=ev.clientY;}
+      if(bare||Math.abs(ev.clientX-x0)+Math.abs(ev.clientY-y0)<5) return;
+      bare=miniHeld=true;miniHide();
+    }
     function off(){
+      if(edge) edge();
+      if(bare){miniHeld=false;miniSoon();}
       document.removeEventListener('mousemove',go);
       document.removeEventListener('mouseup',end);
       window.removeEventListener('keydown',key,true);
     }
-    function go(ev){held=!!ev.buttons;mm(ev);}
+    function go(ev){
+      held=!!ev.buttons;
+      if(held) clear(ev);
+      mm(ev);if(edge) edge(held?ev:null);
+    }
     function end(ev){off();mu(ev);}
     function key(e){
       if(!held||/^(Shift|Alt|AltGraph|Control|Meta)$/.test(e.key)) return;
@@ -1891,6 +1921,76 @@
     document.addEventListener('mouseup',end);
     window.addEventListener('keydown',key,true);
     return off;
+  }
+  /* ---- Held at an edge ----
+     What is dragged to the edge of a place that scrolls scrolls it for as
+     long as it is held there, faster the nearer the edge. edgeHold returns
+     what hears each move of the drag, and nothing at its end. `then` hears
+     the last move again when the view has moved, since something else is
+     under the pointer. `by(x,y)` moves a view that is not a scroller (a
+     board's), and `box()` is its sides, where they are not the element's. A
+     drag begun in the strip along an edge counts there once it has gone
+     further into it, or out and back. */
+  var EDGE_PX=36,EDGE_SPEED=1100;     /* the strip; px a second at the edge */
+  /* how hard the edges `lo` and `hi` pull at a place between them: 0 away
+     from both, 1 at `hi` and past it, -1 at `lo`. Pure. */
+  function edgePull(at,lo,hi){
+    var w=Math.min(EDGE_PX,(hi-lo)/4);
+    return at<lo+w?-Math.min(1,(lo+w-at)/w)
+      :at>hi-w?Math.min(1,(at-hi+w)/w):0;
+  }
+  /* is a drag whose first pull this way was `from` free of where it began,
+     now that it is `p`? Pure. */
+  function edgeFree(p,from){
+    return p*from<=0||(Math.abs(from)<.7&&Math.abs(p)>Math.abs(from)+.3);
+  }
+  function edgeHold(el,then,by,box){
+    var ev=null,raf=0,last=0,from=null,restX=0,restY=0;
+    function pull(){
+      var r=box?box():el.getBoundingClientRect(),
+        p=[edgePull(ev.clientX,r.left,r.right),
+          edgePull(ev.clientY,r.top,r.bottom)];
+      if(!from) from=p.slice();
+      return p.map(function(q,i){
+        if(edgeFree(q,from[i])) from[i]=0;
+        return from[i]?0:q;});
+    }
+    function stop(){cancelAnimationFrame(raf);raf=0;last=0;restX=restY=0;}
+    function tick(t){
+      raf=0;
+      var p=ev&&pull();
+      if(!p||(!p[0]&&!p[1])){stop();return;}
+      var d=EDGE_SPEED*(last?Math.min(50,t-last):16)/1000;
+      last=t;
+      restX+=p[0]*d;restY+=p[1]*d;
+      var x=Math.trunc(restX),y=Math.trunc(restY),a=el.scrollLeft,
+        b=el.scrollTop,went=true;
+      restX-=x;restY-=y;
+      if(x||y){
+        if(by) by(x,y);
+        else {el.scrollLeft=a+x;el.scrollTop=b+y;
+          went=el.scrollLeft!==a||el.scrollTop!==b;}
+        /* (at its end: until the pointer moves again) */
+        if(!went){stop();return;}
+      }
+      raf=requestAnimationFrame(tick);
+      if((x||y)&&then) then(ev);
+    }
+    return function(e){
+      ev=e||null;
+      if(!ev) stop();
+      else {if(!from) pull();if(!raf) raf=requestAnimationFrame(tick);}
+    };
+  }
+  /* the stage's: a slide or a page larger than its window scrolls, a board
+     is moved along, and its panels' sides are its edges */
+  function stageEdge(then){
+    if(!isStarboard()) return edgeHold(stage,then);
+    var over=sbPanesOver();
+    return edgeHold(stage,then,sbPanBy,function(){
+      var r=stage.getBoundingClientRect();
+      return {left:r.left+over.l,right:r.right-over.r,top:r.top,
+        bottom:r.bottom};});
   }
   /* an object put back as it was, in place (the panes and the selection hold
      it by reference), its keys in the order they were: a step of undo is a
@@ -2181,7 +2281,7 @@
          uses to find the selection. */
       if(movedAny) markDirty(); else histAdoptIds();
     }
-    dragHold(mm,mu,back);
+    dragHold(mm,mu,back,1);
   }
   /* Ctrl+drag copies, as in PowerPoint (and as Alt+drag does here), and
      Shift+drag moves straight. A press with either key held is a click
@@ -2369,6 +2469,12 @@
           else if(north) ny=oy+oh-nh;  /* keep the bottom edge anchored */
         }
       }
+      /* Ctrl resizes from the middle: the other side moves as far as the
+         one being dragged, the other way */
+      if(ev.ctrlKey||ev.metaKey){
+        nw=Math.max(mnX,2*nw-ow);nx=ox+(ow-nw)/2;
+        if(hBox){nh=Math.max(mnH,2*nh-oh);ny=oy+(oh-nh)/2;}
+      }
       /* worked out as if the box were straight; turned, the side it is
          held by is kept where it is on the page */
       if(tdeg){
@@ -2430,7 +2536,7 @@
     }
     dragHold(mm,mu,function(){
       if(!movedAny) return;
-      dragPut(a,was);dragUndone(layer,s);});
+      dragPut(a,was);dragUndone(layer,s);},1);
   }
   /* where a picture drawn in its own shape sits in its box (`el`), in
      page percent of the layer rect `lr`; null before it has loaded */
@@ -2974,6 +3080,7 @@
         else clearSnapGuides(layer);
       }
       renderAnnots(layer,s);
+      if(endQ) lineTieShow(layer,endQ.tie);
     }
     /* Escape: nothing was drawn. The pen stays in hand for the next stroke,
        any other tool is put down. */
@@ -2996,7 +3103,7 @@
         if(pw) a.pw=pw; else delete a.pw;
       }
       if(a.k==='arrow'){
-        clearSnapGuides(layer);
+        clearSnapGuides(layer);lineTieShow(layer);
         if(endQ) lineEndLet(layer,s,idx,a,'2',endQ);
         /* a line drawn from inside a shape to another place inside it is
            a mark on that shape, not a link from it (lineTieAt) */
@@ -3094,7 +3201,8 @@
           setTimeout(function(){startPick(idx);},0);
       }
     }
-    dragHold(mm,mu,back);
+    /* (a pen's stroke stays where it is drawn) */
+    dragHold(mm,mu,back,kind!=='draw');
   }
   /* put the caret in a fresh text box with its placeholder selected, so
      the first thing you type replaces "Text" */
@@ -3176,20 +3284,34 @@
      an arrow drawn into one points at a place in it, and rides with it as
      it is (35 tips). The topmost wins. Nor one that holds the line's
      other end (ox,oy) as well, as a panel does an arrow drawn on it, or
-     one that is locked in place, which a background is. */
+     one that is locked in place, which a background is. An end over none of
+     them goes to the nearest one over that it stops just short of
+     (LINE_NEAR_PX). */
+  var LINE_NEAR_PX=8;
   function lineTieAt(layer,s,skip,x,y,ox,oy){
-    var an=s.annots||[];
+    var an=s.annots||[],lr=layer.getBoundingClientRect(),near=-1,
+      far=LINE_NEAR_PX;
     function inR(r,px,py){
       return px>=r.l&&px<=r.r&&py>=r.t&&py<=r.b;}
     for(var i=an.length-1;i>=0;i--){
       var t=an[i];
       if(i===skip||!t||t.hide||(t.k!=='rect'&&t.k!=='text')) continue;
-      var r=annotRectPct(layer,s,i);
-      if(!r||!inR(r,x,y)) continue;
-      if(pinned(t)||(ox!=null&&inR(r,ox,oy))) return -1;
-      return i;
+      var r=annotRectPct(layer,s,i); if(!r) continue;
+      var not=pinned(t)||(ox!=null&&inR(r,ox,oy));
+      if(inR(r,x,y)) return not?near:i;
+      var d=Math.hypot(Math.max(r.l-x,x-r.r,0)*lr.width/100,
+        Math.max(r.t-y,y-r.b,0)*lr.height/100);
+      if(!not&&d<far){far=d;near=i;}
     }
-    return -1;
+    return near;
+  }
+  /* the shape a line's end is about to be tied to is outlined while the end
+     is dragged; no number, none */
+  function lineTieShow(layer,i){
+    $$('.an-tieto',layer).forEach(function(x){
+      if(i==null||+x.dataset.idx!==i) x.classList.remove('an-tieto');});
+    var it=i==null?null:layer.querySelector('.an-item[data-idx="'+i+'"]');
+    if(it) it.classList.add('an-tieto');
   }
   /* let go: joined, unless that end is joined to this line already,
      which would be a ring with nothing to stand on */
@@ -3215,17 +3337,18 @@
       a['x'+ep]=q.x;a['y'+ep]=q.y;
       if(q.tie!=null) a['c'+ep]={i:q.tie};
       renderAnnots(layer,s);selectAnnot(layer,idx);
+      lineTieShow(layer,q.tie);
       if(q.join) drawSnapGuides(layer,q.x,q.y);
       else clearSnapGuides(layer);
     }
     function mu(){
-      clearSnapGuides(layer);
+      clearSnapGuides(layer);lineTieShow(layer);
       if(!q) return;
       lineEndLet(layer,s,idx,a,ep,q);
       markDirty();
     }
     dragHold(mm,mu,function(){
-      if(q){dragPut(a,was);dragUndone(layer,s);}});
+      if(q){dragPut(a,was);dragUndone(layer,s);}},1);
   }
   /* drag one corner. Deliberately the same snapping every other drag
      gets, so a corner lines up with the things around it. */
@@ -3311,14 +3434,35 @@
     for(var i=0;i<all.length;i++) if(all[i]._beginEdit) return all[i];
     return null;
   }
+  /* Is the press on the edge of a box: the line round it when it is
+     selected, and the first pixels inside? A box being typed in is moved by
+     its edge (deck.css gives it the cursor that says so), and a still click
+     there picks the box up as an object, so Delete and the arrows are for
+     the box and not its words. */
+  var BOX_EDGE=3;
+  function boxEdgeAt(item,ev){
+    if(!item||ev.target!==item) return false;
+    var x=ev.offsetX,y=ev.offsetY;
+    return x<BOX_EDGE||y<BOX_EDGE||x>item.clientWidth-BOX_EDGE
+      ||y>item.clientHeight-BOX_EDGE;
+  }
+  /* is the canvas a picker just now (match, order, link, a link's snip), so
+     that a click answers that and not the object? */
+  function canvasAsks(){
+    return !!(matchArm||(typeof seqOn==='function'&&seqOn())
+      ||(typeof lnkPickOn==='function'&&lnkPickOn())
+      ||(typeof lnkSnipOn!=='undefined'&&lnkSnipOn));
+  }
   function textClickArm(layer,s,idx,item,ev0){
     /* Detail 2 is the second press of a double-click. If the first press
        selected this box, it must still enter the editor so the browser can
        apply its normal word selection on the following dblclick event. */
     if(ev0.button!==0||ev0.detail>2||ev0.altKey) return false;
-    if(item.classList.contains('an-editing')) return false;
+    if(item.classList.contains('an-editing')||boxEdgeAt(item,ev0)) return false;
     if(!(selSet.length===1&&selSet[0]===idx)) return false;
     var a=(typeof idx==='number')?(s.annots||[])[idx]:null;
+    /* (a table's cell takes the caret itself: 20 cellPress) */
+    if(a&&a.k==='table') return !!ev0.target.closest('[data-r]');
     if(typeof idx==='number'){
       if(!a||a.k!=='text'||a.bib||a.arc) return false;
       if(a.note) return false;   /* a double-click opens the note */
@@ -3336,14 +3480,7 @@
         var tx=textEditorIn(it);
         if(!tx||tx.isContentEditable) return;
         tx._beginEdit();
-        try{
-          var r=document.caretRangeFromPoint
-            ?document.caretRangeFromPoint(x0,y0):null;
-          if(r&&tx.contains(r.startContainer)){
-            var sel=window.getSelection();
-            sel.removeAllRanges();sel.addRange(r);
-          }
-        }catch(err){}
+        caretToPoint(tx,x0,y0);
       },0);
     }
     document.addEventListener('mouseup',up,true);
@@ -3391,12 +3528,26 @@
      pointerdown becomes a mousedown on what was touched, each pointermove
      a mousemove on what is under it, pointerup the mouseup, and
      preventDefault on pointerdown stops the browser adding its own
-     copies. A second finger is ignored while the first is down. Two taps
-     in the same place are a double-click (which starts typing in a box),
-     and a touch held still is the right-click menu. While presenting, a
+     copies. Two taps in the same place are a double-click (which starts
+     typing in a box), and a touch held still is the right-click menu.
+     Two fingers move and zoom the canvas (pinchBoot). While presenting, a
      horizontal swipe is the next or previous step. pointerType 'mouse' is
      never bridged. */
-  var touchId=null;
+  var touchId=null,touchDrop=null;
+  /* What a finger does off the objects. It moves a board ('board'), where
+     held a moment and then dragged it draws the selecting box; it scrolls a
+     logbook's pages ('page'), over anything there that is not selected. A
+     pen, and a finger with a tool in hand, does what the mouse does. */
+  function touchFree(e,t){
+    if(e.pointerType!=='touch'||tool!=='select') return '';
+    var on=t.closest('.an-item:not(.lb-body),.an-endpt,.an-resize,.an-rot,'
+      +'.an-adj,.an-flipbar,.an-svgtop *');
+    if(typeof isStarboard==='function'&&isStarboard())
+      return sbPan||!on?'board':'';
+    if(typeof isLogbook==='function'&&isLogbook())
+      return !on||on.matches('.an-item:not(.sel)')?'page':'';
+    return '';
+  }
   function touchFire(target,type,src,buttons){
     if(!target||!target.dispatchEvent) return;
     target.dispatchEvent(new MouseEvent(type,{bubbles:true,cancelable:true,
@@ -3415,18 +3566,27 @@
       if(mode==='view'){touchSwipe(e);return;}
       if(mode!=='edit') return;
       var t=e.target;
-      if(!t||!t.closest||!t.closest('.annot-layer')) return;
+      if(!t||!t.closest) return;
+      var free=touchFree(e,t);
+      if(free!=='board'&&!t.closest('.annot-layer')) return;
       /* typing in a box: the caret is the browser's to place */
       if(t.closest('[contenteditable="true"]')) return;
       if(touchId!==null) return;
       touchId=e.pointerId;
-      e.preventDefault();
-      var x0=e.clientX,y0=e.clientY,moved=false;
-      touchFire(t,'mousedown',e,1);
+      /* (a page's scroll is the browser's, and begins with this event) */
+      if(free!=='page') e.preventDefault();
+      var x0=e.clientX,y0=e.clientY,t0=Date.now(),moved=false,down=!free,
+        last=[x0,y0,t0],v=[0,0];
+      function press(){
+        down=true;
+        touchFire(t,'mousedown',e,1);
+      }
+      if(down) press();
       /* held still for 600 ms: the right-click menu */
       clearTimeout(holdT);
       holdT=setTimeout(function(){
         if(moved||touchId===null) return;
+        if(!down) press();
         var tg=document.elementFromPoint(x0,y0)||t;
         touchFire(document,'mouseup',{clientX:x0,clientY:y0,
           screenX:e.screenX,screenY:e.screenY},0);
@@ -3440,15 +3600,28 @@
         ev.preventDefault();
         if(Math.abs(ev.clientX-x0)>4||Math.abs(ev.clientY-y0)>4){
           moved=true;clearTimeout(holdT);}
+        if(!down){
+          if(!moved||free==='page') return;
+          if(Date.now()-t0>280) press();
+          else {down=true;sbDragStart(e);}
+        }
+        var at=Date.now(),dt=at-last[2];
+        if(dt>12){v=[(ev.clientX-last[0])/dt,(ev.clientY-last[1])/dt];
+          last=[ev.clientX,ev.clientY,at];}
         var tg=document.elementFromPoint(ev.clientX,ev.clientY)||document;
         touchFire(tg,'mousemove',ev,1);
       }
       function up(ev){
         if(ev.pointerId!==touchId) return;
         clearTimeout(holdT);
+        /* the page was scrolled: nothing was pressed */
+        if(!down&&(moved||ev.type==='pointercancel')){end();return;}
+        if(!down) press();
+        var flung=!!sbDrag&&free==='board'&&moved&&Date.now()-last[2]<60;
         touchFire(document,'mouseup',ev,0);
         end();
         if(ev.type==='pointercancel') return;
+        if(flung) sbCoast(v[0],v[1]);
         /* two taps in one place are a double-click */
         var now=Date.now();
         if(!moved&&lastTap&&now-lastTap.t<400
@@ -3460,15 +3633,72 @@
         } else lastTap=moved?null:{t:now,x:ev.clientX,y:ev.clientY};
       }
       function end(){
-        touchId=null;
+        touchId=null;touchDrop=null;
         document.removeEventListener('pointermove',mv,true);
         document.removeEventListener('pointerup',up,true);
         document.removeEventListener('pointercancel',up,true);
       }
+      /* a second finger came down: what this one began goes back to where
+         it was, and is let go of there */
+      touchDrop=function(){
+        clearTimeout(holdT);
+        if(down){
+          if(moved) touchFire(document,'mousemove',e,1);
+          touchFire(document,'mouseup',e,0);
+        }
+        end();
+      };
       document.addEventListener('pointermove',mv,true);
       document.addEventListener('pointerup',up,true);
       document.addEventListener('pointercancel',up,true);
     });
+    pinchBoot();
+  }
+  /* ---- Two fingers ----
+     They move and zoom the canvas, whatever the kind of file: the place
+     that was between them stays between them, drawn once a frame. */
+  function pinchBoot(){
+    var on=null,f=0;
+    function mid(e){
+      var a=e.touches[0],b=e.touches[1];
+      return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,
+        d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)||1};
+    }
+    function step(){
+      f=0;
+      if(!on||!on.to||mode!=='edit') return;
+      var m=on.to,k=m.d/on.d,board=isStarboard();
+      /* two fingers only moved along are never quite as far apart */
+      if(!on.zooms&&Math.abs(k-1)>.06){
+        on.zooms=true;on.d=m.d;on.z=zoomNow();zoomPin(m.x,m.y);}
+      if(!on.zooms){
+        if(board) sbPanBy(on.x-m.x,on.y-m.y);
+        else {stage.scrollLeft+=on.x-m.x;stage.scrollTop+=on.y-m.y;}
+      } else {
+        var z=on.z*m.d/on.d;
+        zoomAt(board?Math.min(SB_ZMAX,Math.max(SB_ZMIN,z))
+          :Math.min(6,Math.max(.25,z)),m.x,m.y);
+      }
+      on.x=m.x;on.y=m.y;
+    }
+    stage.addEventListener('touchstart',function(e){
+      on=null;
+      if(mode!=='edit'||e.touches.length!==2||!e.cancelable) return;
+      e.preventDefault();
+      if(touchDrop) touchDrop();
+      if(zoomFrame){cancelAnimationFrame(zoomFrame);zoomFrame=0;}
+      if(isStarboard()) sbGlideStop();
+      on=mid(e);
+    },{passive:false});
+    stage.addEventListener('touchmove',function(e){
+      if(!on||e.touches.length!==2) return;
+      if(e.cancelable) e.preventDefault();
+      on.to=mid(e);
+      if(!f) f=requestAnimationFrame(step);
+    },{passive:false});
+    ['touchend','touchcancel'].forEach(function(t){
+      stage.addEventListener(t,function(e){
+        if(e.touches.length<2) on=null;});});
   }
   /* the finger lifting after a hold sends a click of its own, which would
      shut the menu the hold opened */
@@ -3514,9 +3744,9 @@
   }
   /* ---- Marquee: drag a box on empty canvas to select what it encloses ----
      It starts in the canvas around the page too, scrolls a zoomed canvas
-     at its edge, and selects only objects wholly inside it. Hold Shift or
-     Ctrl to add to the selection. A drag under the threshold is just a
-     click. */
+     and moves a board at the edge, and selects only objects wholly inside
+     it. Hold Shift or Ctrl to add to the selection. A drag under the
+     threshold is just a click. */
   var MARQUEE_PX=4;
   function startMarquee(layer,s,ev0){
     /* Marquee presses must call preventDefault, like the other drag
@@ -3546,7 +3776,7 @@
        slide). An object is taken only when the band is all the way round
        it. */
     var p0=pctPointFree(layer,ev0);
-    var band=null,moved=false,lastEv=null,scrollX=0,scrollY=0,scrollFrame=0;
+    var band=null,moved=false;
     /* nothing moves while the band is drawn: each box is measured once */
     var boxes=null;
     function selectAt(ev){
@@ -3588,32 +3818,17 @@
       selAnnot=hit.length?hit[hit.length-1]:null;
       paintSel(layer);
     }
-    function scrollTick(){
-      scrollFrame=0;
-      if(!moved||(!scrollX&&!scrollY)||!lastEv) return;
-      stage.scrollBy(scrollX,scrollY);
-      selectAt(lastEv);
-      scrollFrame=requestAnimationFrame(scrollTick);
-    }
     function mm(ev){
       if(!ev.buttons){mu();return;}
-      lastEv=ev;selectAt(ev);
-      if(!moved) return;
-      var sr=stage.getBoundingClientRect(),edge=32;
-      scrollX=ev.clientX<sr.left+edge?-18:ev.clientX>sr.right-edge?18:0;
-      scrollY=ev.clientY<sr.top+edge?-18:ev.clientY>sr.bottom-edge?18:0;
-      if((scrollX||scrollY)&&!scrollFrame)
-        scrollFrame=requestAnimationFrame(scrollTick);
+      selectAt(ev);
     }
     /* Escape: what was selected when it began */
     function back(){
-      if(scrollFrame) cancelAnimationFrame(scrollFrame);
       if(band) band.remove();
       if(base.length) selectMany(layer,base); else selectAnnot(layer,null);
     }
     function mu(){
       off();
-      if(scrollFrame) cancelAnimationFrame(scrollFrame);
       if(band) band.remove();
       if(!moved){
         /* a plain click on empty canvas: clear, unless you were adding */
@@ -3625,7 +3840,7 @@
       lastSelSig='';
       showFmt();renderSelPane();
     }
-    var off=dragHold(mm,mu,back);
+    var off=dragHold(mm,mu,back,1);
   }
   /* Empty means decorative, and the prompt says so, so that "skipped" and
      "carries nothing" do not look the same. Cancel changes nothing, which
@@ -3706,6 +3921,18 @@
     var a=(n&&n.closest)?n.closest('a'):null;
     return (a&&el.contains(a))?a:null;
   }
+  /* Where the link under the pointer goes, for its tip: an address is
+     under the words, and nothing else shows it (app.js asks). */
+  function linkTip(t){
+    var a=mode==='edit'&&!deckEl.hidden&&t.closest?t.closest('.an-tx a'):null;
+    if(!a||!stage.contains(a)) return '';
+    var sid=a.getAttribute('data-sid'),to=a.getAttribute('data-to'),
+      go=to&&typeof lbToOk==='function'&&lbToOk(to)?lbToLabel(to)
+        :sid?linkSlideSay(sid):a.getAttribute('href')||'';
+    if(!go||/^https:\/\/jv-link\.invalid/.test(go)) return '';
+    return go+(isLogbook()?'\nCtrl+click to open':'');
+  }
+  if(window.SemApp) SemApp.linkTip=linkTip;
   function linkWords(el){
     var sel=window.getSelection();
     var inA=wordLinkAt(el);
@@ -4045,7 +4272,8 @@
          is the one place a press closes the box being typed in (a text
          box, a code box or an HTML box's source, each editor inside its
          .an-item), and a press on the bare page closes it too (the marquee
-         starts below this). */
+         starts below this). A press on its edge closes it as well, and
+         takes hold of the box. */
       var fa=document.activeElement;
       /* Shift+click adds an object; it never extends the browser's text
          selection. A shift-press is the browser's "select from the last
@@ -4065,7 +4293,8 @@
       if(fa&&fa!==document.body&&fa.blur){
         var faItem=layer.contains(fa)&&fa.closest?fa.closest('.an-item'):null;
         if(!layer.contains(fa)
-           ||(faItem&&!(t&&t.closest&&t.closest('.an-item')===faItem)))
+           ||(faItem&&(!(t&&t.closest&&t.closest('.an-item')===faItem)
+             ||(ev.button===0&&boxEdgeAt(faItem,ev)))))
           fa.blur();
         if(pressAgain(layer,ev)) return;
       }
@@ -4243,7 +4472,8 @@
           if(!textClickArm(layer,s,idx,item,ev)
              &&selSet.indexOf(idx)>=0
              &&selSet.length===groupMembers(s,idx).length
-             &&!item.classList.contains('an-editing'))
+             &&!item.classList.contains('an-editing')
+             &&!boxEdgeAt(item,ev))
             clickThroughArm(layer,idx,ev);
           /* clicking an item already in a multi-selection keeps the set and
              drags the whole group */
@@ -4280,10 +4510,7 @@
        drawn over it. A press on the object's own grip is left to the
        ladder below, which does the same. */
     layer.addEventListener('mousedown',function(ev){
-      if(mode!=='edit'||tool!=='select'||ev.button!==0) return;
-      if(matchArm||(typeof seqOn==='function'&&seqOn())
-         ||(typeof lnkPickOn==='function'&&lnkPickOn())
-         ||(typeof lnkSnipOn!=='undefined'&&lnkSnipOn)) return;
+      if(mode!=='edit'||tool!=='select'||ev.button!==0||canvasAsks()) return;
       var t=ev.target,g=gripUnder(layer,ev.clientX,ev.clientY);
       if(!g||t===g) return;
       if(t&&t.classList&&(t.classList.contains('an-endpt')
@@ -4329,6 +4556,11 @@
         var pk=on&&!(ev.target.closest&&ev.target.closest('.an-cellpick'))
           &&on.querySelector('.an-cellpick');
         if(pk){ev.preventDefault();ev.stopPropagation();pk.click();return;}
+        /* on a chart, its numbers */
+        if(on&&on.classList.contains('an-chart')&&!(ev.target.classList
+           &&/\ban-(resize|rotate|rotz)\b/.test(ev.target.getAttribute('class')))){
+          ev.preventDefault();ev.stopPropagation();
+          chartDataDlg(+on.getAttribute('data-idx'));return;}
         /* a double-click on a shape types in it */
         if(on&&on.classList.contains('an-rect')&&!(ev.target.classList
            &&/\ban-(adj|resize|rotate|rotz)\b/.test(ev.target.className))){

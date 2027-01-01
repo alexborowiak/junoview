@@ -28,8 +28,27 @@
     if(bb) bb.setAttribute('aria-pressed',(!!talkBlackEl).toString());
     document.body.classList.toggle('jv-laser',talkTool==='laser');
     document.body.classList.toggle('jv-lens',talkTool==='lens');
+    ptrSay();
     /* the pointer the people following along see is this one */
     if(typeof liveLeadSoon==='function') liveLeadSoon();
+  }
+  /* ---- The pointer in the show ----
+     It goes once it has rested on the slide a moment, and comes back as it
+     moves; under the laser the dot is all there is. Over the show's own
+     buttons it stays. */
+  var PTR_REST=2500,ptrT=0,ptrRest=false;
+  function ptrSay(){
+    if(stage) stage.classList.toggle('ptr-off',
+      mode==='view'&&(ptrRest||talkTool==='laser'));
+  }
+  function ptrMoved(e){
+    if(mode!=='view') return;
+    clearTimeout(ptrT);
+    /* (a new slide under a still pointer is a move of none) */
+    if(ptrRest&&!e.movementX&&!e.movementY) return;
+    if(ptrRest){ptrRest=false;ptrSay();}
+    if(e.type==='mouseleave') return;
+    ptrT=setTimeout(function(){ptrRest=true;ptrSay();},PTR_REST);
   }
   function laserMove(e){
     if(!laserEl) return;
@@ -151,8 +170,8 @@
      slide, and ?, Escape or a click puts the list away. The one list is
      here, beside the keys it describes. */
   var TALK_KEYS=[
-    ['\u2192  Space  Page Down','Next click, or the next slide'],
-    ['\u2190  Page Up','Back a click, or the slide before'],
+    ['\u2192  Space  Enter  Page Down','Next click, or the next slide'],
+    ['\u2190  Backspace  Page Up','Back a click, or the slide before'],
     ['Home  End','The first slide, the last slide'],
     ['a number, then Enter','Go to that slide'],
     ['/  Ctrl+F','Find a slide'],
@@ -165,12 +184,13 @@
     ['I  H  X','Pen, highlighter, eraser'],
     ['E','Erase all ink on this slide'],
     ['Ctrl+Z  Ctrl+Y','Undo, redo the ink'],
-    ['B','Black screen'],
+    ['B  .','Black screen'],
+    ['W  ,','White screen'],
     ['N','Presenter window'],
     ['F','Full screen, or in a window'],
     ['T','Talk settings'],
     ['+  \u2212  0','Text bigger, smaller, as it was'],
-    ['\u2193  \u2191','The code under the slide, and back'],
+    ['\u2193  \u2191','On and back. Where code is under the slide, the code'],
     ['Esc','Stop using the tool. Press again to end the show'],
     ['?  F1','This list']];
   /* a board's: it has no slides, and the arrows move it (57i sbKey) */
@@ -183,7 +203,8 @@
     ['M','Magnifier'],
     ['I  H  X','Pen, highlighter, eraser'],
     ['Ctrl+Z  Ctrl+Y','Undo, redo the ink'],
-    ['B','Black screen'],
+    ['B  .','Black screen'],
+    ['W  ,','White screen'],
     ['N','Presenter window'],
     ['F','Full screen, or in a window'],
     ['T','Talk settings'],
@@ -216,19 +237,26 @@
     deckEl.appendChild(box);
     talkKeysEl=box;
   }
-  function talkBlack(on){
-    if(on==null) on=!talkBlackEl;
+  /* `white`: a white one, for a dark room or a whiteboard. B over a white
+     screen makes it black and W over a black one white; the same key again
+     brings the slide back. */
+  function talkBlack(on,white){
+    var was=talkBlackEl&&talkBlackEl.classList.contains('white');
+    if(on==null) on=!talkBlackEl||was!==!!white;
     if(on&&(mode!=='view'||deckEl.hidden)) on=false;
     if(!on){
       if(talkBlackEl){talkBlackEl.remove();talkBlackEl=null;}
-    } else if(!talkBlackEl){
-      talkBlackEl=document.createElement('div');
-      talkBlackEl.className='jv-black';
-      talkBlackEl.title='Black screen. Press B, Esc or click to '
-        +'bring the slide back';
-      talkBlackEl.addEventListener('click',function(e){
-        e.stopPropagation();talkBlack(false);});
-      document.body.appendChild(talkBlackEl);
+    } else{
+      if(!talkBlackEl){
+        talkBlackEl=document.createElement('div');
+        talkBlackEl.className='jv-black';
+        talkBlackEl.addEventListener('click',function(e){
+          e.stopPropagation();talkBlack(false);});
+        document.body.appendChild(talkBlackEl);
+      }
+      talkBlackEl.classList.toggle('white',!!white);
+      talkBlackEl.title=(white?'White screen. Press W':'Black screen. Press B')
+        +', Esc or click to bring the slide back';
     }
     talkToolsSync();
     talkBlackSync();
@@ -317,6 +345,7 @@
   }
   /* leaving the show puts every tool down: setUIMode calls this */
   function talkToolsReset(){
+    clearTimeout(ptrT);ptrRest=false;ptrSay();
     if(talkTool) setTalkTool('');
     if(talkBlackEl) talkBlack(false);
     if(inkTool) setInkTool('');
@@ -375,7 +404,8 @@
     if(k==='x'||k==='X'){setInkTool('erase');return true;}
     if(k==='e'||k==='E'){inkClearHere();return true;}
     if(k==='m'||k==='M'){setTalkTool('lens');return true;}
-    if(k==='b'||k==='B'){talkBlack();return true;}
+    if(k==='b'||k==='B'||k==='.'){talkBlack();return true;}
+    if(k==='w'||k==='W'||k===','){talkBlack(null,true);return true;}
     /* PowerPoint's S, for a show with times */
     if((k==='s'||k==='S')&&advStopToggle()) return true;
     if(k==='f'||k==='F'){showFull();return true;}
@@ -387,6 +417,8 @@
     return false;
   }
   function talkToolsBoot(){
+    ['mousemove','mouseleave'].forEach(function(t){
+      if(stage) stage.addEventListener(t,ptrMoved,{passive:true});});
     var la=$('#talk-laser'),le=$('#talk-lens'),bl=$('#talk-black');
     if(la) la.addEventListener('click',function(e){
       e.stopPropagation();setTalkTool('laser');});

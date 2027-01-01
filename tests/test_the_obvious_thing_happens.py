@@ -72,6 +72,8 @@ def test_an_image_dropped_on_a_slide_lands_on_the_slide(out):
     # has nowhere to go, and saying nothing there is at least honest
     assert "    if(deckEl.hidden||mode!=='edit') return false;" in out
     assert "      var imgs=files.filter(function(f){" in out
-    assert "      if(imgs.length&&APP.deckDropImage){" in out
-    # ...and it does not fall through to the notebook parsers after
-    assert "        if(took) return;" in out
+    assert ("      if(APP.deckDropImage)\n        imgs.forEach(function(f){"
+            "if(APP.deckDropImage(f,e)) took++;});") in out
+    # ...and it does not fall through to the notebook parsers after, once
+    # the clips and the text files of the same drop are on the slide too
+    assert "took++;});\n      if(took) return;" in out

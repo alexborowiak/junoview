@@ -145,7 +145,7 @@
       var ae=a.k==null||a.k==='',be=b.k==null||b.k==='';
       if(ae!==be) return ae?1:-1;           /* the empty ones last */
       var c=typeof a.k==='number'&&typeof b.k==='number'?a.k-b.k
-        :String(a.k).localeCompare(String(b.k));
+        :nameCmp(a.k,b.k);
       return (c&&q.r?-c:c)||a.i-b.i;
     });
     return keyed.map(function(x){return x.g;});

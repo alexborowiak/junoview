@@ -218,7 +218,8 @@
     function put(key){return function(ref){return function(t){
       cs.forEach(function(q){
         tableCellSet(t,key,q[0],q[1],ref==='none'?'':ref);});};};}
-    menuHead(m,cs.length+' cells').setAttribute('data-sel','');
+    menuHead(m,cs.length===1?'1 cell':cs.length+' cells')
+      .setAttribute('data-sel','');
     m._sel=sevSig();m._sync=[];
     var k=sevKit(m);
     k.colours('Text colour',it,put('inks'),
@@ -231,8 +232,9 @@
     c.row('Copy','Ctrl+C',function(){clipBtn('copy');},
       'For this table, another table or a spreadsheet','copy');
     c.row('Clear the words','Del',function(){tblBlockClear();},null,'eraser');
-    c.row('Merge cells','',function(){$('#fmt-tbl-merge').click();},
-      null,'cellmerge');
+    if(!c.cells.p.one)
+      c.row('Merge cells','',function(){$('#fmt-tbl-merge').click();},
+        null,'cellmerge');
     cmOn(c.row('Bold','Ctrl+B',function(){tblBlockBold();},null,
       '<b class="cm-ic">B</b>'),tblBoldAll(a,cs));
   }

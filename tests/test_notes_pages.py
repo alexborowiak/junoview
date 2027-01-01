@@ -33,7 +33,7 @@ PURE = ("jnColors", "jnColor", "jnIdOk", "jnId", "jnDueOk", "jnLabelOf",
         "jnNormCards", "jnNumber", "jnBoardNorm",
         "jnViewsNorm", "jnViewKinds", "jnEmpty", "jnLive", "jnWords", "jnName",
         "jnTblLayNorm", "jnTblNorm", "jnThWords",
-        "jnHasLink", "jnMatch", "jnPick", "jnSorted", "jnDueAt", "jnDayOf",
+        "jnHasLink", "jnMatch", "jnPick", "nameCmp", "jnSorted", "jnDueAt", "jnDayOf",
         "jnPad", "jnDueStr", "jnDueSay", "jnDueGone", "jnOp", "jnFromKeep",
         "jnFromText", "jnSig", "jnWash",
         # a note's properties and the page's types are checked too

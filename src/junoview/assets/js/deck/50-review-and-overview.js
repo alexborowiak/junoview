@@ -1147,7 +1147,7 @@
     var m=cutMap();
     return Object.keys(m).map(function(id){
       return {id:id,name:String((m[id]&&m[id].name)||id)};
-    }).sort(function(a,b){return a.name.localeCompare(b.name);});
+    }).sort(function(a,b){return nameCmp(a.name,b.name);});
   }
   function cutId(){
     var m=cutMap(),n=1;
@@ -2953,8 +2953,8 @@
     /* (the presentations the example notebook demonstrates with are the
        example's: not among your files unless one is open) */
     var ex=APP.exampleDecks?APP.exampleDecks():[],open=rawOpenNames();
-    allSaved().forEach(function(p){
-      if(ex.indexOf(p.name)<0||open.indexOf(p.name)>=0) add(p.name);});
+    savedNameList().forEach(function(n){
+      if(ex.indexOf(n)<0||open.indexOf(n)>=0) add(n);});
     draftNames().forEach(add);
     /* (with the editor shut, or a project's own page over it, a file
        nothing keeps is no file; nor is one of a project somebody shared) */
@@ -3392,14 +3392,19 @@
     var form=$('#presentation-hub-folderform');
     if(form&&!create) form.hidden=true;
     presentationHubDeckInert(true);
-    setTimeout(function(){
+    function keys(){
+      if(root.hidden||root.contains(document.activeElement)) return;
       /* Find is focused when finding is what was asked for; the folder's
          first file when the folder is the dialog */
       var b=$(create?'#presentation-hub-new'
         :folder?'#presentation-hub-dir .presentation-hub-row'
         :(opts&&opts.find)?'#presentation-hub-find':'#presentation-hub-file');
       if(folder&&!b) b=$('#presentation-hub-find');
-      if(b) b.focus();},0);
+      if(b) b.focus();
+    }
+    /* now, or a name typed right after Ctrl+K loses its first letters; and
+       once the press is over, for what that gave the keyboard to */
+    keys();setTimeout(keys,0);
   }
   /* The audience view owns one compact open-items drawer. The editor uses
      the real app rail instead, so its logo, tabs and rows cannot drift. */
@@ -7489,9 +7494,10 @@
     return d;
   }
   function syncStripBtn(){
-    var vb=$('#vw-versions'); if(!vb) return;
-    vb.setAttribute('aria-pressed',
+    var vb=$('#vw-versions'),fb=$('#sht-film');
+    if(vb) vb.setAttribute('aria-pressed',
       (!deckEl.classList.contains('strip-off')).toString());
+    if(fb) fb.setAttribute('aria-pressed',String(dockUp('film')));
   }
   /* `lay` is a layout from the catalogue when a Home tile asked for this
      slide, `arr` a saved layout whose shapes it should carry. The film
@@ -7558,6 +7564,7 @@
        are one undo step */
     if(typeof animRuleNewSlide==='function') animRuleNewSlide(ns);
     cur=at;activePane=-1;selAnnot=null;selSet=[];
+    slideFresh=ns;
     normSections();markDirty();refresh();
   }
   /* ---- The outline ----------------------------------------------------

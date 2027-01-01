@@ -199,6 +199,9 @@ def test_a_project_is_not_the_page_opened_on_nor_written_over_at_boot():
         "function allSaved(){return saved;}",
         "function savedByName(n){return saved.filter(function(p){"
         "return p.name===n;})[0];}",
+        "function savedNameList(){return saved.map(function(p){"
+        "return p.name;});}",
+        "var savedRawByName=savedByName;",
         "function loadDraft(n){return DRAFTS[n];}",
         "function draftSet(n){wrote.push(n);}",
         "function loadPresentation(n){flushDraftWrite();"

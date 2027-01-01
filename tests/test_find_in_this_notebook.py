@@ -11,6 +11,7 @@ matched letters.
 
 from __future__ import annotations
 
+from helpers_js import lift_fn
 from junoview import assets
 
 
@@ -59,7 +60,12 @@ def test_a_hit_opens_what_the_filters_folded_around_it():
 
 def test_the_current_match_is_the_one_you_can_see():
     app = assets.app_js()
-    assert "    m.scrollIntoView({block:'center',behavior:'smooth'});" in app
+    # in the middle of the page; what is taller than the page, from its top
+    show = lift_fn(app, "findShow")
+    assert ("m.scrollIntoView({block:atHead(m.getBoundingClientRect())\n"
+            "        ?'start':'center',behavior:'smooth'});") in show
+    # ...and the page stays where it is for one that is in view already
+    assert "&&r0.bottom<=window.innerHeight-40) hold(r0.top);" in show
     assert "    if(nEl) nEl.textContent=(findAt+1)+' / '+findHits.length;" in app
     css = assets.load("css/app.css")
     assert "mark.jv-hit{background:color-mix(in srgb," in css
@@ -70,7 +76,7 @@ def test_the_current_match_is_the_one_you_can_see():
 
 def test_ctrl_f_opens_it_unless_no_notebook_is_on_screen():
     app = assets.app_js()
-    assert "      if(!(e.ctrlKey||e.metaKey)||e.key!=='f') return;" in app
+    assert "      if(!next&&!(c&&k==='f')) return;" in app
     # the editor has a Find of its own; Home and a tab group's page have no
     # notebook to look in, and the browser's find is left to them
     assert ("      if(cl.contains('deck-open')||cl.contains('welcoming')\n"

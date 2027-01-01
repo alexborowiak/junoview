@@ -80,7 +80,7 @@
        board when it is zoomed out, down to a third, so they do not cover
        what is next to them (deck.css) */
     var ui=Math.max(0.33,Math.min(1,deckZoom||1)).toFixed(2);
-    if(slideEl._sbUi!==ui){slideEl._sbUi=ui;
+    if(slideEl._sbUi!==ui&&!zoomMoving){slideEl._sbUi=ui;
       slideEl.style.setProperty('--sb-ui',ui);}
     slideEl.style.margin='0';
     slideEl.style.position='absolute';
@@ -88,6 +88,7 @@
     slideEl.style.transform='translate('+sbX.toFixed(2)+'px,'
       +sbY.toFixed(2)+'px)';
     sbGrid(slideEl);
+    sbLostSoon();
     if(typeof lassoLay==='function') lassoLay();
   }
   function sbApplyPos(){
@@ -201,6 +202,13 @@
     if(st.width-o.l-o.r<240) o={l:0,r:0};
     return o;
   }
+  /* what of the board can be seen: the window's view, without what a panel
+     covers of it */
+  function sbSeen(){
+    var v=sbViewRect(),o=sbPanesOver(),w=stage.clientWidth||1,k=v.w/w;
+    v.x+=o.l*k;v.w-=(o.l+o.r)*k;
+    return v;
+  }
   function sbViewFor(rc){
     var f1=sbFrameAt(1),rm=sbRoom(),gap=(mode==='edit')?16:0,
       over=sbPanesOver();
@@ -216,8 +224,12 @@
     return {z:z,x:x+over.l,y:y};
   }
   var sbGlideF=0;
+  /* the wheel, a drag or a zoom by hand takes the board where it stands */
+  function sbGlideStop(){
+    if(sbGlideF){cancelAnimationFrame(sbGlideF);sbGlideF=0;}
+  }
   function sbGlideTo(v,instant){
-    cancelAnimationFrame(sbGlideF);sbGlideF=0;
+    sbGlideStop();
     if(zoomFrame){cancelAnimationFrame(zoomFrame);zoomFrame=0;}
     var z0=deckZoom||1,x0=sbX,y0=sbY,t0=performance.now(),D=420;
     var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -234,7 +246,9 @@
     function step(){
       var k=Math.min(1,(performance.now()-t0)/D);
       var e=k<0.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
-      at(e);
+      /* carried until it stops, then drawn (00, A zoom carries the page) */
+      zoomMoving=true;
+      try{at(e);}finally{zoomMoving=false;}
       if(k<1) sbGlideF=requestAnimationFrame(step); else sbGlideF=0;
     }
     sbGlideF=requestAnimationFrame(step);
@@ -243,14 +257,12 @@
     var st=sbStart();
     sbGlideTo(sbViewFor({x:st.x,y:st.y,w:st.w,h:st.w}),instant);
   }
-  /* everything on the board, in the frame's percent, with a margin */
-  function sbExtent(pad){
-    var s=pres.slides[0],b=null;
+  /* every thing shown on the board, as boxes in the frame's percent */
+  function sbBoxes(){
+    var s=pres.slides[0],out=[];
     function add(l,t,r,bt){
       if(!isFinite(l)||!isFinite(t)||!isFinite(r)||!isFinite(bt)) return;
-      if(!b) b={l:l,t:t,r:r,b:bt};
-      else{b.l=Math.min(b.l,l);b.t=Math.min(b.t,t);
-        b.r=Math.max(b.r,r);b.b=Math.max(b.b,bt);}
+      out.push({l:l,t:t,r:r,b:bt});
     }
     var lay=stage.querySelector('.annot-layer');
     ((s&&s.annots)||[]).forEach(function(a,i){
@@ -274,7 +286,14 @@
         add(ap.x,ap.y,ap.x+a.w,ap.y+(a.h||a.fh||6));
       }
     });
-    if(!b) b={l:0,t:0,r:100,b:100};
+    return out;
+  }
+  /* everything on the board, in the frame's percent, with a margin */
+  function sbExtent(pad){
+    var b=sbBoxes().reduce(function(a,c){
+      return a?{l:Math.min(a.l,c.l),t:Math.min(a.t,c.t),
+        r:Math.max(a.r,c.r),b:Math.max(a.b,c.b)}:c;
+    },null)||{l:0,t:0,r:100,b:100};
     var p=(pad==null?4:pad);
     var w=b.r-b.l,h=b.b-b.t,mx=Math.max(w,h*16/9)*p/100;
     return {x:b.l-mx,y:b.t-mx*9/16,w:w+2*mx,h:h+2*mx*9/16};
@@ -376,6 +395,30 @@
     document.addEventListener('mousemove',mv,true);
     document.addEventListener('mouseup',up,true);
   }
+  /* ---- The way back ----
+     A board moved to an empty stretch of it says so, with a button back to
+     what is on it. Asked once the board has come to rest, not while it
+     moves. A board with nothing on it has nothing to go back to, and a
+     show has its own bar. */
+  var sbLostT=0;
+  function sbLostSoon(){
+    clearTimeout(sbLostT);
+    sbLostT=setTimeout(sbLostSay,260);
+  }
+  /* is any of these boxes in the view `v`? Pure. */
+  function sbAnyIn(boxes,v){
+    return boxes.some(function(b){
+      return b.r>v.x&&b.l<v.x+v.w&&b.b>v.y&&b.t<v.y+v.h;});
+  }
+  function sbLostSay(){
+    var b=$('#sb-lost'),on=false;
+    if(!b) return;
+    if(sbOn()&&mode==='edit'){
+      var all=sbBoxes();
+      on=all.length>0&&!sbAnyIn(all,sbSeen());
+    }
+    if(b.hidden===on) b.hidden=!on;
+  }
   /* ---- What is selected is in view ----
      A match found, a row of Layers, a link, a comment, Tab or an undo can
      select something out of the window. The board moves to it, at the
@@ -393,9 +436,8 @@
       var i=(s.annots||[]).indexOf(a),lay=stage.querySelector('.annot-layer');
       if(i<0||a.hide||!lay||!isStarboard()||mode!=='edit'||sbDrag) return;
       var r=annotRectPct(lay,s,i); if(!r||!isFinite(r.l)) return;
-      var v=sbViewRect(),o=sbPanesOver(),w=stage.clientWidth||1;
-      v.x+=o.l/w*v.w;v.w-=(o.l+o.r)/w*v.w;
-      if(r.r>v.x&&r.l<v.x+v.w&&r.b>v.y&&r.t<v.y+v.h) return;
+      if(sbAnyIn([r],sbSeen())) return;
+      var o=sbPanesOver();
       var to=sbViewFor({x:r.l,y:r.t,w:Math.max(1,r.r-r.l),h:Math.max(1,r.b-r.t)}),
         f1=sbFrameAt(1),z=deckZoom||1,rm=sbRoom();
       if(to.z>z) to={z:z,
@@ -419,19 +461,29 @@
     if(!on){
       sbPvBg='';
       stage.style.background='';
+      sbLostSoon();
       return;
     }
-    /* a board opens on its starting point, once per deck opened */
-    if(sbArrived!==pres){
+    /* a board opens on its starting point, and one left and come back to
+       where it was left (54b viewKeep); the one that never went (from Home)
+       has not moved, and its next leaving is kept as well */
+    if(sbArrived===pres) viewDue=false;
+    else {
       sbArrived=pres;
       sbX=0;sbY=0;
       sbKnowAll();
-      setTimeout(function(){if(isStarboard()) sbGoStart(true);},0);
+      var was=(viewWas[pres.name]||{}).sb;
+      viewDue=false;
+      setTimeout(function(){
+        if(!isStarboard()) return;
+        if(was) sbGlideTo(was,true); else sbGoStart(true);
+      },0);
     }
   }
   /* a show starts at the starting point; the editor's view comes back */
   function sbModeChanged(){
     if(!isStarboard()) return;
+    sbLostSay();
     if(mode==='view'){
       sbEditView={z:deckZoom||1,x:sbX,y:sbY};
       setTimeout(function(){if(isStarboard()&&mode==='view') sbGoStart(true);},0);
@@ -455,8 +507,30 @@
     if(e.shiftKey&&!dx){dx=dy;dy=0;}
     if(sbScrolls(e.target,dx,dy)) return;
     e.preventDefault();
+    sbPanBy(dx,dy);
+  }
+  /* the board moved along, as a scroller is by the same */
+  function sbPanBy(dx,dy){
+    sbGlideStop();
     sbX-=dx;sbY-=dy;
     sbApplyPos();
+  }
+  /* A board let go of while it was moving runs on and slows down, from
+     `vx`,`vy` pixels a millisecond. Anything that takes the board stops it
+     (sbGlideStop). */
+  function sbCoast(vx,vy){
+    if(Math.hypot(vx,vy)<.25||(window.matchMedia
+       &&matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    var was=performance.now();
+    function run(now){
+      var dt=Math.min(40,Math.max(0,now-was)),k=Math.exp(-dt/260);
+      was=now;
+      sbPanBy(-vx*dt,-vy*dt);
+      vx*=k;vy*=k;
+      sbGlideF=sbOn()&&Math.hypot(vx,vy)>.02?requestAnimationFrame(run):0;
+    }
+    sbGlideStop();
+    sbGlideF=requestAnimationFrame(run);
   }
   /* something under the pointer with more of itself to show that way: a
      long code box or its output, words being typed in. The wheel is its,
@@ -485,6 +559,7 @@
     sbWheel(e);
   }
   function sbDragStart(e){
+    sbGlideStop();
     sbDrag={x:e.clientX,y:e.clientY,sx:sbX,sy:sbY,moved:false};
     deckEl.classList.add('sb-panning');
     e.preventDefault();e.stopPropagation();
@@ -620,8 +695,8 @@
     var sl=stage.querySelector('.slide');
     if(!sl){setZoom(z);return;}
     var fx=zoomFX,fy=zoomFY;
-    zoomAnchored=true;
-    try{setZoom(z);}finally{zoomAnchored=false;}
+    zoomAnchored=zoomMoving=true;
+    try{setZoom(z);}finally{zoomAnchored=zoomMoving=false;}
     var nr=sl.getBoundingClientRect();
     sbX+=cx-(nr.left+fx*nr.width);
     sbY+=cy-(nr.top+fy*nr.height);
@@ -935,26 +1010,6 @@
       }
     });
     setTimeout(function(){if(isStarboard()&&mode==='edit') renderSlide();},0);
-  }
-  /* Where pictures were dropped on the board. Each goes there as it has
-     been read, a step from the one before it; {w,h} its size in percent. */
-  var sbDrops=null;
-  function sbDropNote(e){
-    var l=isStarboard()&&typeof e.clientX==='number'
-      ?stage.querySelector('.annot-layer'):null;
-    if(!l){sbDrops=null;return;}
-    var p=pctPointFree(l,e),d=sbDrops;
-    if(!(d&&d.pres===pres&&d.x===p.x&&d.y===p.y&&Date.now()-d.t<1500))
-      sbDrops={pres:pres,x:p.x,y:p.y,n:0,left:0};
-    sbDrops.t=Date.now();sbDrops.left++;
-  }
-  function sbDropTake(w,h){
-    var d=sbDrops;
-    if(!d||d.pres!==pres||!isStarboard()||Date.now()-d.t>20000) return null;
-    var at={x:d.x-w/2+3*d.n,y:d.y-h/2+5*d.n,w:w,h:h};
-    d.n++;
-    if(!--d.left) sbDrops=null;
-    return at;
   }
   /* where the last press was: on the board, or on a door */
   var sbPressOn=null;
@@ -1327,6 +1382,9 @@
     if(set) set.addEventListener('click',sbSetStart);
     var fit=$('#sb-fit');
     if(fit) fit.addEventListener('click',sbFitAll);
+    var lost=$('#sb-lost');
+    if(lost) lost.addEventListener('click',function(){
+      lost.hidden=true;deckFocusTake();sbFitAll();});
     var pan=$('#sb-pan');
     if(pan) pan.addEventListener('click',function(){
       sbPan=!sbPan;sbPanSync();});

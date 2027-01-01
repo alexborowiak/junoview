@@ -219,13 +219,14 @@ def test_the_exported_page_presents_click_by_click(open_deck):
     p2.wait_for_timeout(700)
     out = os.environ.get("JUNOVIEW_SHOT_DIR")
     steps = []
-    for i in range(5):
+    for i in range(4):
         steps.append(p2.evaluate(SEEN))
         if out:
             p2.screenshot(path=str(Path(out) / f"present-{i}.png"))
-        p2.keyboard.press("ArrowRight")
-        p2.wait_for_timeout(700)
-    s0, s1, s2, s3, s4 = steps
+        if i < 3:
+            p2.keyboard.press("ArrowRight")
+            p2.wait_for_timeout(700)
+    s0, s1, s2, s3 = steps
     assert s0["seen"] == {"Always here": True, "First click": False,
                           "Second click": False, "Leaves": True}
     assert s0["num"].startswith("1 / 2") and "click 0 of 2" in s0["num"]
@@ -234,13 +235,17 @@ def test_the_exported_page_presents_click_by_click(open_deck):
     assert s2["seen"]["Second click"] and not s2["seen"].get("Leaves")
     assert s3["seen"] == {"Picture slide": True}
     assert s3["num"] == "2 / 2"
-    assert s4["num"] == "2 / 2"             # the end stays at the end
-    # ...and the slide there is not drawn (and played) again
+    # past the last slide the show says it is over, and a step back is the
+    # slide again, which is not drawn (and played) again
     kept = "document.querySelector('#jv-show .print-page').kept"
+    over = "!!document.querySelector('#jv-show .jv-cover.end')"
     p2.evaluate(kept + "=1")
     p2.keyboard.press("ArrowRight")
     p2.wait_for_timeout(300)
-    assert p2.evaluate(kept) == 1
+    assert p2.evaluate(over)
+    p2.keyboard.press("ArrowLeft")
+    p2.wait_for_timeout(300)
+    assert not p2.evaluate(over) and p2.evaluate(kept) == 1
     _fits(p2)
     assert p2.evaluate("""[...document.querySelectorAll('#jv-show img')]
       .every(i=>i.complete&&i.naturalWidth>0)""")
@@ -631,4 +636,50 @@ def test_the_keys_go_from_page_to_page(open_deck):
         got = p2.evaluate(tops)
         at.append([i for i, t in enumerate(got) if abs(t) <= 24])
     assert at == [[1], [2], [1]], got
+    p2.close()
+
+
+COVER = """() => {const o=document.getElementById('jv-show');
+  if(!o) return 'no show';
+  const c=o.querySelector('.jv-cover');
+  return [o.querySelector('.jv-num').textContent,
+    c?c.className.replace('jv-cover ',''):'',
+    Math.round(o.getBoundingClientRect().width)];}"""
+
+
+def test_the_show_fills_the_window_and_says_when_it_is_over(
+        open_deck, tmp_path):
+    """The exported show has the keys the app's has: a black and a white
+    screen, a slide by its number, and an end that says so and that one more
+    step leaves. It is as wide as the window: no strip is kept for a
+    scrollbar that is not there."""
+    pg = open_deck([
+        {"layout": "blank", "sid": f"e{n}", "annots": [
+            {"k": "text", "x": 8, "y": 8, "w": 60, "text": f"Page {n}"},
+            {"k": "image", "x": 75, "y": 50, "w": 15, "h": 27,
+             "src": SQUARE}]} for n in range(3)])
+    url = _export(pg, tmp_path / "over.html")
+    p2 = pg.context.new_page()
+    p2.set_viewport_size({"width": 1100, "height": 640})
+    p2.goto(url)
+    p2.wait_for_timeout(1000)
+    p2.click("#jv-present")
+    p2.wait_for_selector("#jv-show")
+    p2.wait_for_timeout(500)
+
+    def key(*ks):
+        for k in ks:
+            p2.keyboard.press(k)
+            p2.wait_for_timeout(250)
+        return p2.evaluate(COVER)
+
+    wide = p2.evaluate("innerWidth")
+    assert p2.evaluate(COVER) == ["1 / 3", "", wide]
+    assert key("w") == ["1 / 3", "white", wide]
+    assert key("w", "b") == ["1 / 3", "black", wide]
+    assert key("b", "3", "Enter") == ["3 / 3", "", wide]
+    assert key("ArrowRight")[1].startswith("end")
+    assert key("ArrowLeft") == ["3 / 3", "", wide]
+    key("ArrowRight", "ArrowRight")
+    assert p2.evaluate(COVER) == "no show"
     p2.close()

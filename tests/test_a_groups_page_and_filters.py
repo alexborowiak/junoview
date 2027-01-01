@@ -291,7 +291,7 @@ def test_the_open_pop_up_has_every_kind_and_file_is_its_door():
     src = _app()
     fill = lift_fn(src, "opFill")
     assert "APP.deckRecentNames()" in fill and "repoRecent()" in fill
-    assert "if(open&&APP.shells[open]){opShut(false);activate(open);" in fill
+    assert "if(open&&APP.shells[open]){opShut(false);tabGo(open);" in fill
     op = lift_fn(src, "opOpen")
     assert "jvDeck.then(function(){if(!p.hidden) opFill();});" in op
     assert "var real=$('#'+b.dataset.for);" in lift_fn(src, "opBoot")

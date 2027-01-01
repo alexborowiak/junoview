@@ -152,4 +152,5 @@ def test_typing_keeps_its_highlight(out):
         "\n  }\n")[0]
     assert "edits.forEach(function(x){x[0].nodeValue=x[1];});" in dom
     keep = out.split("  function keepTyping(fn){")[1].split("\n  }\n")[0]
-    assert "var el=liveTextEditable();" in keep
+    # (a table's cell being typed in is kept by cellKeep)
+    assert "var el=liveTextEditable(),td=el?null:liveCell();" in keep

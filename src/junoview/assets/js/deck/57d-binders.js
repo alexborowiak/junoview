@@ -686,8 +686,7 @@
       if(!groups[f]){groups[f]=[];if(f) order.push(f);}
       groups[f].push(r);
     });
-    order=[''].concat(order.slice(1).sort(function(a,b){
-      return a.localeCompare(b);}));
+    order=[''].concat(order.slice(1).sort(nameCmp));
     order.forEach(function(f){
       if(!groups[f]) return;
       if(f){
@@ -697,7 +696,7 @@
         h.appendChild(document.createTextNode(' '+f));
         list.appendChild(h);
       }
-      groups[f].sort(function(a,b){return a.name.localeCompare(b.name);})
+      groups[f].sort(function(a,b){return nameCmp(a.name,b.name);})
         .forEach(function(r){
           var b=document.createElement('div');
           b.className='bp-row';b.dataset.name=r.name;b.dataset.folder=f;
