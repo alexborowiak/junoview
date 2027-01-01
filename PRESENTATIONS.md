@@ -135,7 +135,7 @@ hide or reorder individual controls within the chosen arrangement.
 
 ## Find and fix inconsistency
 
-Open **Home → Style system → Check** to find things that look as
+Open **Home → Style system → Check consistency** to find things that look as
 though they should agree but do not. The check can report:
 
 - a Heading 1, title or other named text box changed by hand after its style
@@ -143,6 +143,7 @@ though they should agree but do not. The check can report:
 - one heading or text band with a different size, typeface, colour, alignment
   or spacing from the others;
 - headings that change width or jump sideways between slides;
+- a box a few millimetres away from where the rest of its style sits;
 - figure frames with inconsistent size or content zoom;
 - different typefaces inside vector SVG figures.
 
@@ -154,6 +155,20 @@ checking applies only to vector figures.
 This complements **Match slide**. Consistency checking finds a stray heading
 in an otherwise coherent deck; matching deliberately makes one slide take the
 arrangement and appearance of a known-good slide.
+
+### See where the text sits
+
+**Placement**, in the Style system, draws every box of one style over a single
+page, from all the slides. Boxes in the same spot count as one place, numbered
+on the page and in the list beside it. Choose the place to keep and press
+**Move … to place 1** to bring the others to it, or drag a place, or type its
+millimetres, to move its boxes on every slide at once. Locked boxes stay where
+they are, and so does a box that sits beside another on the same slide, such
+as the second of two columns. **Individual boxes** shows the same boxes one to
+a row, each with its words, place, size and font to type over.
+
+Right-click a text box and choose **Text box → Compare places on other
+slides** to open Placement at that box.
 
 ## Keep figures connected to notebooks
 
