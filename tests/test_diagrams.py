@@ -299,7 +299,7 @@ def test_a_hierarchy_drops_from_the_middle_of_each_box():
            "return {l:a.x,r:a.x+a.w,t:a.y,b:a.y+a.h};}\n"
            + "\n".join(lift_fn(js, f) for f in
                        ("tiedRect", "edgePoint", "elbowPoint", "arrowMids",
-                        "joinedEnd", "arrowEnds",
+                        "joinedEnd", "arrowEnds", "tiedPoint",
                         "outlinePoint")) + "\n"
            "var s={annots:[{k:'text',x:44,y:36,w:12,h:13},"
            "{k:'text',x:9,y:62,w:12,h:8},{k:'text',x:23,y:62,w:12,h:8},"

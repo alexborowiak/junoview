@@ -825,38 +825,63 @@
       });
       return any;
     }
+    /* A name given in one cell (\newcommand, \def) is for the formulas of
+       every later one, and a formula set before it shows the name in red.
+       So the cells of a notebook that give one are set before whatever of
+       it is read first. (Each in a pass of its own: in one pass MathJax
+       takes the formulas of several elements by turns.) */
+    function namesOf(els){
+      var out=[];
+      els.forEach(function(el){
+        var sh=el.closest&&el.closest('.nbshell');
+        if(!sh||sh.__jvNames===gen) return;
+        sh.__jvNames=gen;
+        out=out.concat($$('[data-mathdef][data-math=""]',sh).filter(
+          function(n){return !inClosedRaw(n);}));
+      });
+      return out;
+    }
+    /* one pass: what to wait for when it needs an extension, else null */
+    function pass(els){
+      try{MathJax.typeset(els);}
+      catch(e){
+        if(e&&e.retry&&e.retry.then) return e.retry.then(resume).catch(noop);
+        /* not a retry: TeX errors are drawn in place, never thrown, so
+           this is MathJax itself failing -- marked done, not looped on */
+      }
+      return null;
+    }
     function now(els){
       /* ready && !running */
-      els=els.filter(function(el,i){
+      var names=namesOf(els);
+      els=names.concat(els.filter(function(el){
+        return names.indexOf(el)<0;})).filter(function(el,i,els){
         /* Find has wrapped words in <mark>: a $..$ split by one is not
            maths any more. It stays waiting until Find lets go. */
         if(finds.length&&el.querySelector&&el.querySelector('mark.jv-doc'))
           return false;
         /* one container per equation: inside another one asked for in
            the same pass, MathJax would find it twice */
-        for(var j=0;j<els.length;j++)
+        if(names.indexOf(el)<0) for(var j=0;j<els.length;j++)
           if(j!==i&&els[j]!==el&&els[j].contains&&els[j].contains(el))
             return false;
         return true;
       });
       if(!els.length) return true;
       els.forEach(keptGlyphs);
-      try{MathJax.typeset(els);}
-      catch(e){
-        if(e&&e.retry&&e.retry.then){
-          mark(els);
-          held=els;
-          var p=running=e.retry.then(resume).catch(noop).then(function(){
-            if(running===p){running=null;held=[];}
-            pump();idleLater();
-          });
-          return false;
-        }
-        /* not a retry: TeX errors are drawn in place, never thrown, so
-           this is MathJax itself failing -- marked done, not looped on */
-      }
+      var wait=null,rest=[],turns=[];
+      els.forEach(function(el){
+        if(names.indexOf(el)<0) rest.push(el); else turns.push([el]);});
+      turns.concat(rest.length?[rest]:[]).forEach(function(l){
+        wait=wait?wait.then(function(){return pass(l);}):pass(l);});
       mark(els);
-      return true;
+      if(!wait) return true;
+      held=els;
+      var p=running=wait.then(function(){
+        if(running===p){running=null;held=[];}
+        pump();idleLater();
+      });
+      return false;
     }
     /* typeset `root` (an element, or a list) now if MathJax can, else as
        soon as it can. Resolves once done; never rejects. Elements with
@@ -1238,6 +1263,9 @@
     /* an open presentation owns the window even with no notebook behind
        it — a self-contained deck is a document in its own right */
     var deckOn=!!(APP.deckState&&APP.deckState());
+    /* (up over the Servers or the References page, it is where you are, and
+       the page's tab is there to go back by) */
+    if(deckOn){svLeave();rfLeave();}
     /* an open collection needs no notebook either */
     var act=APP.active&&APP.shells[APP.active];
     var colOn=!!(act&&act.collection)&&!atHome;
@@ -1935,15 +1963,14 @@
   }
   /* File's Open rows that are app.js's own, not held for the editor.
      Project presses Home's Open a project in this press, so its folder
-     picker is one that was asked for (a browser that cannot open a folder
-     is offered neither); Logbook, Starboard and Notes open the Open
-     pop-up at that kind's list. */
+     picker is one that was asked for; Logbook, Starboard and Notes open
+     the Open pop-up at that kind's list. */
   function fileOpenRowsBoot(){
     var menu=$('#app-file-menu');
     if(!menu) return;
     var op=$('#file-openproj'),opReal=$('#welcome-openfolder');
     if(op){
-      if(!opReal||!window.showDirectoryPicker) op.hidden=true;
+      if(!opReal) op.hidden=true;
       else op.addEventListener('click',function(){opReal.click();});
     }
     $$('.dc-mi[data-op]',menu).forEach(function(r){
@@ -3602,7 +3629,6 @@
       var b=row.querySelector(q);
       return b?function(){b.click();}:null;}
     var file=row.dataset.file,proj=row.dataset.project,rows=[],
-      ren=file?APP.deckRename:proj?APP.deckFolderRename:null,
       fold=row.querySelector('.recent-fold'),pin=press('.recent-pin'),
       off=row.querySelector('.recent-x:not(.recent-bin)'),
       bin=press('.recent-bin');
@@ -3610,12 +3636,17 @@
       if(proj&&APP.deckFolderOpen){APP.deckFolderOpen(proj,'');goHome(false);}
       else row.click();}]);
     if(fold) rows.push(['folder','Open the project',press('.recent-fold')]);
-    if(ren) rows.push(['text','Rename',function(){
-      ren(file||proj,function(){
-        if(proj) renderWelcomeFolders(); else renderWelcomePres();});}]);
+    if(file||proj) rows.push(['text','Rename',function(){
+      homeRowRename(row);}]);
     if(file&&row.dataset.dup&&APP.deckDuplicate)
       rows.push(['copy','Duplicate',function(){
         APP.deckDuplicate(file,renderWelcomePres);}]);
+    var into=file&&APP.deckProjectsFor?APP.deckProjectsFor(file):[];
+    if(into.length) rows.push(['folder','Move to project',function(){
+      tmRows(row,into.map(function(bn){
+        return ['folder',bn,function(){
+          APP.deckToProject(file,bn,renderWelcomePres);}];}),x,y,
+        'Move to');}]);
     if(pin) rows.push(['pin',row.classList.contains('pinned')?'Unpin':'Pin',
       pin]);
     if(off||bin) rows.push(null);
@@ -4101,8 +4132,7 @@
   }
   function gpShow(id){
     if(!tgFind(id)) return;
-    var cl=document.body.classList;
-    if(cl.contains('slide-editing')&&APP.deckClose) APP.deckClose();
+    deckAside();
     atHome=false;
     svLeave();
     rfLeave();
@@ -4409,8 +4439,7 @@
     /* {guide:1}: Live share with no server to share on opens the steps
        for getting one */
     if(o&&o.guide){svGuide=true;svAdding=false;}
-    var cl=document.body.classList;
-    if(cl.contains('slide-editing')&&APP.deckClose) APP.deckClose();
+    deckAside();
     gpLeave();
     rfLeave();
     atHome=false;
@@ -5099,27 +5128,24 @@
     atRefs=false;
     rfTabSync();
   }
-  /* the file or project the page was opened over: Close goes back to it */
-  var rfFrom=null;
+  /* the address of what was in the editor when the page was opened: Close
+     goes back to it, to the same slide or page and in the same project */
+  var rfFrom='';
   function rfOff(){
     if(!atRefs) return;
-    var a=APP.active,f=rfFrom;rfFrom=null;
-    if(f&&f.proj?APP.deckFolderOpen:f&&APP.deckChoose){
-      rfLeave();
-      if(f.proj) APP.deckFolderOpen(f.proj,''); else APP.deckChoose(f.name);
-      goHome(false);
-      return;
-    }
-    if(a&&APP.shells[a]){rfLeave();activate(a);}
-    else {rfLeave();goHome(true);}
+    var a=APP.active,f=rfFrom;rfFrom='';
+    rfLeave();
+    /* (the page's own entry in the history becomes the file's) */
+    if(f){lastView=null;routeTo(f);}
+    if(APP.deckState&&APP.deckState()) goHome(false);
+    else if(a&&APP.shells[a]) activate(a);
+    else goHome(true);
   }
   /* o.view: 'all' | 'global' | 'proj' | 'file'; o.proj, o.file: which */
   function rfShow(o){
     if(!rfPlace()) return;
-    var cl=document.body.classList;
-    if(!atRefs) rfFrom=(cl.contains('slide-editing')&&APP.deckHere)
-      ?APP.deckHere():null;
-    if(cl.contains('slide-editing')&&APP.deckClose) APP.deckClose();
+    var from=deckAside();
+    if(from||!atRefs) rfFrom=from;
     gpLeave();svLeave();
     atHome=false;
     atRefs=true;rfKeep(true);
@@ -5404,7 +5430,9 @@
   }
   function opOutside(e){
     var p=$('#open-pop'),t=e.target;
-    if(p&&!p.contains(t)&&!(opFrom&&opFrom.contains(t))) opShut(false);
+    /* (nor the message that says why something did not open) */
+    if(p&&!p.contains(t)&&!(opFrom&&opFrom.contains(t))
+       &&!(t.closest&&t.closest('#ask-dlg'))) opShut(false);
   }
   function opKey(e){
     var p=$('#open-pop'),ae=document.activeElement;
@@ -5538,8 +5566,12 @@
     try{list=APP.deckRecentNames()||[];}catch(e){}
     function deckRow(host,p){
       var words=APP.deckRowWords?APP.deckRowWords(p):'';
-      /* under its project's heading, without the project's name again */
-      var nm=pj&&p.name.indexOf(pj+' - ')===0?p.name.slice(pj.length+3):p.name;
+      /* a project's file goes by its name there. Under its project's
+         heading that is all; another says which project it is in. */
+      var of=p.binder?'':p.proj||((APP.deckFolderOf
+        &&APP.deckFolderOf(p.name))||[])[0]||'';
+      var nm=homeShortName(p.name,of);
+      if(of&&of!==pj) words='in “'+of+'”'+(words?', '+words:'');
       opRow(host,p.binder?'folder':p.col?'collect':p.view?'eye'
         :p.kind==='logbook'?'logbook':p.kind==='starboard'?'starboard'
         :p.kind==='notes'?'notes'
@@ -5726,10 +5758,11 @@
       if(!v) return;
       var go=nbf.querySelector('.dbtn');
       if(go){go.disabled=true;go.textContent='Opening';}
-      Promise.resolve(openTyped(v)).then(function(){},function(){})
-        .then(function(){
+      Promise.resolve(openTyped(v)).then(null,function(){return '';})
+        .then(function(was){
           if(go){go.disabled=false;go.textContent='Open';}
-          opShut(false);
+          /* what did not open stays in its box, to be put right */
+          if(was!=='') opShut(false);
         });
     });
     var rf=$('#op-repo-form');
@@ -5791,29 +5824,35 @@
       .filter(Boolean).map(function(p){
         try{return decodeURIComponent(p);}catch(e){return p;}});
   }
+  /* the address of what is in the editor, '' with the editor not up */
+  function deckHash(){
+    /* a project's File control with no file open: the project's own
+       address, so Back never lands on the file loaded under the page */
+    var w=APP.deckWhere&&APP.deckWhere();
+    /* a project somebody shared keeps the address it was opened by */
+    if(w&&w.hash) return w.hash;
+    if(w&&w.files) return '#/pres/'+encodeURIComponent(w.name)+'/files'
+      +(w.page?'/'+encodeURIComponent(w.page):'');
+    var d=APP.deckState&&APP.deckState();
+    return d&&d.name
+      ?(d.learn?'#/learn/'+d.learn:'#/pres/'+encodeURIComponent(d.name))
+        +(d.slide!=null?('/s'+(d.slide+1)):''):'';
+  }
   function updateHash(){
     if(!routeReady) return;
     /* on the way to an address: written once, there (routeTo) */
     if(routeGoing){routeOwed=true;return;}
     /* the address is a presentation's that is still on its way */
     if((APP.learnOpening&&APP.learnOpening())||hashComing()) return;
-    /* a project's File control with no file open: the project's own
-       address, so Back never lands on the file loaded under the page */
-    var w=APP.deckWhere&&APP.deckWhere();
-    /* a project somebody shared keeps the address it was opened by */
-    if(w&&w.hash){setHash(w.hash);return;}
-    if(w&&w.files){
-      setHash('#/pres/'+encodeURIComponent(w.name)+'/files');return;}
-    var d=APP.deckState&&APP.deckState();
-    if(d&&d.name){
+    var at=deckHash();
+    if(at){
       /* A presentation is on screen while the address the page opened with
          still waits for its notebook (one a refresh could not bring back).
          Opening the presentation is the newer place to be: without this the
          address is applied when the next notebook arrives, and closes the
          editor a moment after that notebook was opened from it. */
       if(pendingRoute&&routeParse(pendingRoute)[0]==='doc') pendingRoute=null;
-      setHash((d.learn?'#/learn/'+d.learn:'#/pres/'+encodeURIComponent(d.name))
-        +(d.slide!=null?('/s'+(d.slide+1)):''));
+      setHash(at);
       return;
     }
     /* Home over open notebooks is a view of its own, so Back from a
@@ -5854,6 +5893,18 @@
   function learnNamed(name){
     var l=(APP.mode==='web'&&APP.web&&APP.web.learn)||{};
     return Object.keys(l).filter(function(id){return l[id]===name;})[0]||'';
+  }
+  /* The editor put away for a page of the app's own, which writes its own
+     address: nothing between the two is an entry in the history, so Back
+     goes from the page to the file. The file's address, or '' with the
+     editor not up. */
+  function deckAside(){
+    if(!document.body.classList.contains('slide-editing')||!APP.deckClose)
+      return '';
+    var from=deckHash(),was=routeGoing;
+    routeGoing=true;
+    try{APP.deckClose();}finally{routeGoing=was;}
+    return from;
   }
   /* idempotent: applying the hash for the view already showing is a no-op,
      so a programmatic setHash -> hashchange never loops or double-renders */
@@ -5913,19 +5964,18 @@
       if(atHome&&APP.order.length) goHome(false);
       if(atGroup) gpOff();
       if(atServers) svOff();
+      rfFrom='';
       if(atRefs) rfOff();
       return;
     }
-    /* the Servers page */
+    /* the Servers page (it and the next put the editor away: deckAside) */
     if(parts[0]==='servers'){
-      if(open&&APP.deckClose) APP.deckClose();
-      if(!atServers) svShow();
+      if(open||!atServers) svShow();
       return;
     }
     /* the References page */
     if(parts[0]==='references'){
-      if(open&&APP.deckClose) APP.deckClose();
-      if(!atRefs) rfShow();
+      if(open||!atRefs) rfShow();
       return;
     }
     /* a group's page; a group that has gone is the view showing */
@@ -5942,10 +5992,18 @@
       goHome(true);
       return;
     }
+    /* The copy of it in the browser's store may be newer than its file's,
+       and is not here yet: opened now it would show the older one, and the
+       next edit would go to that. The store's answer tries again. */
+    if(parts[0]==='pres'&&parts[1]&&APP.draftAwaited
+       &&APP.draftAwaited(parts[1])){
+      pendingRoute=hash;routeWaits=true;return;
+    }
     if(parts[0]==='pres'&&parts[1]&&parts[2]==='files'&&APP.deckFilesOpen){
       var wh=APP.deckWhere&&APP.deckWhere();
-      if(wh&&wh.files&&wh.name===parts[1]) return;
-      if(APP.deckFilesOpen(parts[1])) return;
+      if(wh&&wh.files&&wh.name===parts[1]
+         &&(wh.page||'')===(parts[3]||'')) return;
+      if(APP.deckFilesOpen(parts[1],parts[3])) return;
     }
     if(parts[0]==='pres'&&parts[1]){
       var slide=routeSlide(parts[2]);
@@ -7762,7 +7820,10 @@
         if(c&&c.dataset.noout==='1'){
           var vn=otVal(s.ck.nooutput); if(vn) exp.push(vn);}
         var eff=exp.length?exp.reduce(stricterState):s.code;
-        setCodeOpen(w,eff==='visible');
+        /* (Fold leaves open what the author shows: `#| code: show`, and the
+           code in a page of words) */
+        setCodeOpen(w,eff==='visible'
+          ||(!exp.length&&eff==='collapsed'&&w.dataset.show==='1'));
       });
     });
   }
@@ -7779,12 +7840,12 @@
       if(key==='code') applyCodeState(activeShellEl());
     });
   }
-  /* Run `fn`, which folds or hides cells, and keep the page where it is: of
-     the cells in view, the one with the most of the window stays where it
-     stands (but one that begins above the window and that `fn` changed is
-     the last choice). The same cell is held, where it was first, until the
-     reader moves the page: Markdown pressed from On to On again ends where
-     it began. */
+  /* Run `fn`, which folds, hides or sizes cells, and keep the page where it
+     is: of the cells in view, the one with the most of the window stays
+     where it stands (but one that begins above the window and that `fn`
+     changed is the last choice). The same cell is held, where it was first,
+     until the reader moves the page, or is taken to another place on it
+     (findShow): Markdown pressed from On to On again ends where it began. */
   var viewAt=null;
   function viewMoved(e){
     if(viewAt&&(e.type==='keydown'?!/^( |Enter|Tab)$/.test(e.key)
@@ -7794,16 +7855,22 @@
   ['wheel','touchmove','mousedown','keydown'].forEach(function(t){
     window.addEventListener(t,viewMoved,{capture:true,passive:true});});
   function viewHeld(fn){
-    var sh=activeShellEl(),top=findBandTop(true),seen=[];
+    var sh=activeShellEl(),top=findBandTop(true),seen=[],cells=null;
     if(viewAt&&viewAt.sh!==sh) viewAt=null;
-    if(sh&&(viewAt||window.scrollY>0)) $$('.content .card[data-anchor]',sh)
-      .some(function(c){
-        var r=c.getBoundingClientRect(),
-          px=Math.min(r.bottom,window.innerHeight)-Math.max(r.top,top);
-        if(r.height&&px>0) seen.push([c,r.top,r.height,px]);
-        return r.top>=window.innerHeight;});
+    if(sh&&(viewAt||window.scrollY>0)) cellsOn(sh).some(function(c){
+      var r=c.getBoundingClientRect(),
+        px=Math.min(r.bottom,window.innerHeight)-Math.max(r.top,top);
+      if(r.height&&px>0) seen.push([c,r.top,r.height,px]);
+      return r.top>=window.innerHeight;});
     fn();
-    function shown(c){return c.isConnected&&c.getClientRects().length;}
+    /* a cell as it stands now: itself, or, when `fn` opened or shut Raw,
+       the same cell in the view that took its place */
+    function shown(c){
+      if(c.isConnected&&c.getClientRects().length) return c;
+      cells=cells||cellsOn(sh);
+      return cells.filter(function(x){
+        return x.dataset.anchor===c.dataset.anchor;})[0];
+    }
     function still(s){
       return s[1]>=top
         ||Math.abs(s[0].getBoundingClientRect().height-s[2])<2?1:0;}
@@ -7815,7 +7882,7 @@
       if(!viewAt) viewAt=hold||null;
     }
     if(!hold) return;
-    var at=readingOf(sh,hold.c,hold.top);
+    var at=readingOf(sh,shown(hold.c),hold.top);
     at.foot=top+120;
     readingBack(sh,at,0);
   }
@@ -8334,16 +8401,23 @@
   if(rawBtn) rawBtn.addEventListener('click',function(){
     var sh=APP.active&&APP.shells[APP.active];
     if(!sh) return;
-    var on=sh.el.classList.toggle('raw');
-    if(on) sh.el.classList.remove('tree');   /* raw + tree are exclusive */
-    if(on) populateRawView(sh.el);
-    /* the raw view's maths waits until it is opened: its cells are
-       typeset as they come into view, the rest at idle (jvMath) --
-       picked up again here on a second open, the idle walk having
-       stepped past them while the view was shut */
-    if(on) jvMath.kick();
+    /* it opens, and shuts, at the cell being read, or the one that was
+       when the tree took its place */
+    var was=sh.el.classList.contains('tree')?sh.docAt:null;
+    viewHeld(function(){
+      var on=sh.el.classList.toggle('raw');
+      if(on) sh.el.classList.remove('tree');   /* raw + tree are exclusive */
+      if(on) populateRawView(sh.el);
+      /* the raw view's maths waits until it is opened: its cells are
+         typeset as they come into view, the rest at idle (jvMath) --
+         picked up again here on a second open, the idle walk having
+         stepped past them while the view was shut */
+      if(on) jvMath.kick();
+    });
+    if(was) readingBack(sh.el,was,0);
     renderRawBtn();renderViewBtns();
     findAgain();   /* an open Find follows what is on screen */
+    scheduleSaveLayout();
   });
 
   /* ---- tree view: the analysis graph as a full, expandable view, plus a
@@ -8537,22 +8611,21 @@
   function toggleTree(){
     var sh=APP.active&&APP.shells[APP.active];
     if(!sh||sh.repo) return;   /* it is a tree and nothing else */
-    var tv=$('.treeview',sh.el),fresh=!(tv&&tv.dataset.built);
     /* the tree starts at the top of the page, and the document is given
-       back where it was left (read before the page gets shorter) */
-    var y0=window.scrollY;
+       back at the cell that was being read (Raw may have been, whose
+       cells are of other heights), found before the page gets shorter */
+    var y0=window.scrollY,at0=y0?readingMost(sh.el):null;
     var on=sh.el.classList.toggle('tree');
     if(on){
-      sh.docY=y0;
+      sh.docY=y0;sh.docAt=at0;
       sh.el.classList.remove('raw'); buildTree(sh);
     }
     window.scrollTo({top:on?0:(sh.docY||0),left:0,behavior:'instant'});
+    if(!on&&sh.docAt) readingBack(sh.el,sh.docAt,0);
     renderRawBtn();renderViewBtns();
     if(on) relayoutActiveTree();
-    /* the first time, fitted to its frame */
-    if(on&&fresh) requestAnimationFrame(function(){
-      treeFit($('.treeview',sh.el));});
     findFollow();   /* Raw left for the Tree */
+    scheduleSaveLayout();
   }
   if(treeBtn) treeBtn.addEventListener('click',toggleTree);
   var treeFitBtn=$('#tree-fit');
@@ -8613,7 +8686,12 @@
   function relayoutActiveTree(){
     var sh=APP.active&&APP.shells[APP.active];
     if(!sh||!sh.el.classList.contains('tree')) return;
-    relayoutTreeHost($('.treeview',sh.el));
+    var host=$('.treeview',sh.el),cv=host&&$('.tree-canvas',host);
+    relayoutTreeHost(host);
+    /* the first time it is on screen, fitted to its frame */
+    if(!cv||cv.__jvFit||sh.repo) return;
+    cv.__jvFit=1;
+    requestAnimationFrame(function(){treeFit(host);});
   }
   /* tree zoom: CSS zoom on the canvas (layout scales, scrollbars stay
      honest); edges divide their measurements back into layout pixels */
@@ -10153,6 +10231,7 @@
   }
   function findShow(m,head){
     if(findLand) findLand.stop();
+    viewAt=null;
     var tries=0,quiet=0,ro=null,me={stop:stop};
     var EVS=['wheel','keydown','mousedown','touchstart'],
       OPT={capture:true,passive:true};
@@ -10255,7 +10334,7 @@
     var s=e.state,sh=s&&s.jump===APP.active&&APP.shells[s.jump],c;
     /* (an entry with another address is the routes': hashchange) */
     if(!sh||!sh.el||location.hash!==hashHad) return;
-    jumpT=0;
+    jumpT=0;viewAt=null;
     if(findLand) findLand.stop();
     if(s.to){goToCard($('[id="'+s.to+'"]',sh.el));return;}
     c=s.at&&$$('.content .card[data-anchor]',sh.el).filter(function(x){
@@ -14079,7 +14158,7 @@
     var cap=probe?maxZoomFor(probe):2.5;
     figAll=Math.max(0.4,Math.min(Math.max(1,Math.min(2.5,cap)),
       Math.round(figAll*mult*100)/100));
-    applyFigAll();
+    viewHeld(applyFigAll);
   }
   (function(){
     var i=$('#fig-bigger'),o=$('#fig-smaller'),v=$('#fig-size-val');
@@ -14091,7 +14170,7 @@
     if(o) o.addEventListener('click',function(){
       if(!APP.ribbonSizeStep(-1)) bumpFigAll(1/1.15);});
     if(v) v.addEventListener('click',function(){
-      if(!APP.ribbonSizeStep(0)){figAll=1;applyFigAll();}});
+      if(!APP.ribbonSizeStep(0)){figAll=1;viewHeld(applyFigAll);}});
   })();
   /* ---- markdown / prose text size (the same idea, for words) ---- */
   function applyMdAll(){
@@ -14108,11 +14187,12 @@
     var i=$('#md-bigger'),o=$('#md-smaller'),v=$('#md-size-val');
     function bump(m){
       mdAll=Math.max(0.7,Math.min(2,Math.round(mdAll*m*100)/100));
-      applyMdAll();
+      viewHeld(applyMdAll);
     }
     if(i) i.addEventListener('click',function(){bump(1.12);});
     if(o) o.addEventListener('click',function(){bump(1/1.12);});
-    if(v) v.addEventListener('click',function(){mdAll=1;applyMdAll();});
+    if(v) v.addEventListener('click',function(){
+      mdAll=1;viewHeld(applyMdAll);});
   })();
   APP.applyFigAll=applyFigAll;
   /* Per-card behaviours, shared by the docs shell and the Plot-trace tab so
@@ -14479,6 +14559,12 @@
      with the marks. */
   function renderMarks(shell,stem){
     if(stem===(APP.active||'')) renderMarkGate();
+  }
+  /* the pins and labels kept for a notebook, on its cells and rows */
+  function paintMarks(shell,stem){
+    Object.keys(marksFor(stem)).forEach(function(id){
+      paintMark(shell,stem,id);});
+    renderMarks(shell,stem);
   }
   /* A peek reveals the view temporarily. The eyes report and edit the
      SAVED state, so ending the peek only hides what still has a slash. */
@@ -14961,9 +15047,7 @@
         setCellOff(id,false,false);
       else setCellOff(id,true,false);
     }
-    Object.keys(marksFor(stem)).forEach(function(id){
-      paintMark(shell,stem,id);});
-    renderMarks(shell,stem);
+    paintMarks(shell,stem);
     /* ---- section collapse + hide: available in the MAIN view and the sidebar,
        kept in sync. Collapse folds a section's cards; hide drops the whole
        section (it stays in the sidebar, dimmed, so you can bring it back).
@@ -16594,7 +16678,7 @@
   function autoItemMetrics(card,kind){
     var out={words:0,text:'',lines:0,sourceWidth:0,sourceHeight:0,
       sourceFontSize:0,sourceLineHeight:0,aspect:0,
-      part:kind==='note'?'output':'figure'};
+      part:kind==='note'?'output':kind==='code'?'code':'figure'};
     if(!card) return out;
     if(kind==='note'){
       var note=card.querySelector('.note');
@@ -16909,7 +16993,9 @@
   }
   function wakeShell(stem){
     var sh=APP.shells[stem];
-    if(sh&&sh.lazy&&sh.el) initShell(sh.el);
+    if(!sh||!sh.lazy||!sh.el) return;
+    initShell(sh.el);
+    layoutBack(stem);
   }
   APP.wakeShell=wakeShell;
   /* the boot wires one notebook, then filters and tabs once for all of
@@ -16919,14 +17005,18 @@
   var BOOTING=false;
   /* A notebook with no cells, or one never run (code, and no output
      anywhere), says so at the top of its page rather than opening blank
-     or as folded code with no word */
+     or as folded code with no word. So does any other file with nothing in
+     it: the code in one is there to be read. Headings alone are something
+     (sec-overview is the one a page without any is given) */
   function nbEmptyNote(shell,data){
     var ct=$('.content',shell);
     if(!ct||$('.nb-emptynote',ct)||!$('.nb-data',shell)
        ||shell.classList.contains('coltab')) return;
-    var items=(data&&data.items)||[],say='';
-    if(!items.length) say='This notebook has no cells.';
-    else if(items.some(function(it){return it.hasCode;})
+    var items=(data&&data.items)||[],say='',file=!!shell.dataset.srckind;
+    if(!items.length){
+      if(!$('.section:not([data-sec="sec-overview"])',ct))
+        say=file?'This file is empty.':'This notebook has no cells.';
+    } else if(!file&&items.some(function(it){return it.hasCode;})
        &&!$('.card .cb-fig,.card .cb-out',shell))
       say='This notebook has not been run, so it has no outputs. Run it in '
         +'Jupyter and save it to see what it makes.';
@@ -17077,7 +17167,7 @@
         }
         if(shell.classList.contains('raw')||shell.classList.contains('tree')){
           shell.classList.remove('raw');shell.classList.remove('tree');
-          renderRawBtn();renderViewBtns();findFollow();
+          renderRawBtn();renderViewBtns();findFollow();scheduleSaveLayout();
         }
         var id=(a.getAttribute('href')||'').slice(1);
         var el=id?$('[id="'+id+'"]',shell):null;
@@ -17193,7 +17283,7 @@
           e.preventDefault();
           if(shell.classList.contains('raw')||shell.classList.contains('tree')){
             shell.classList.remove('raw');shell.classList.remove('tree');
-            renderRawBtn();renderViewBtns();findFollow();
+            renderRawBtn();renderViewBtns();findFollow();scheduleSaveLayout();
           }
           var id=(a.getAttribute('href')||'').slice(1);
           if(id.indexOf('card-')===0) gotoItem(id.slice(5));
@@ -17373,6 +17463,9 @@
     /* wired just now: its index is made from what it holds now, and only
        it needs filtering -- the notebooks already up are as they were */
     shellIdxDrop(shell);
+    /* its pins and labels are kept by its path (markKey), which a notebook
+       new to the page has from here on */
+    if(!woke) paintMarks(shell,stem);
     if(!BOOTING) applyFilters(stem);
     applyCodeState(shell);   /* fold/hide code to match the current state */
     jvMath.watch(shell);     /* its maths, typeset as it is read */
@@ -17476,6 +17569,13 @@
   function viewKey(path){
     return 'junoview:layout:'+String(path||'');
   }
+  /* A notebook with no path is kept under its name; in a saved page, under
+     the page's address too, as files opened from a disk share one store. */
+  function layoutKey(stem){
+    var sh=APP.shells[stem];
+    return (sh&&sh.path)||((APP.mode==='static'
+      ?'page:'+location.pathname+':':'stem:')+stem);
+  }
   /* "your whole view", as data: hidden cells and sections, hidden
      headings, collapsed sections, tree/raw, every filter (including the
      per-section ones) and the figure/text sizes. One function builds it,
@@ -17517,7 +17617,9 @@
     st.v=1;
     return st;
   }
-  function applySnapshot(shell,stem,st){
+  /* `sizes`: with its figure and text sizes, as a view has its own; a
+     notebook's layout leaves them, as they are every open one's (sizesBack) */
+  function applySnapshot(shell,stem,st,sizes){
     if(!st) return false;
     /* the filter state first, so the one applyFilters below is enough */
     if(st.def) defBy[String(stem)]=cloneF(st.def);
@@ -17539,8 +17641,10 @@
       scopeKnown[String(stem)]=kn;
     }
     invalidateSids();
-    if(APP.setFigAll) APP.setFigAll(st.figall||1);
-    if(APP.setMdAll) APP.setMdAll(st.mdall||1);
+    if(sizes){
+      if(APP.setFigAll) APP.setFigAll(st.figall||1);
+      if(APP.setMdAll) APP.setMdAll(st.mdall||1);
+    }
     pageBy[stem]=st.page||'';
     $$('.card.has-fig',shell).forEach(function(c){
       c.style.removeProperty('--fz');syncZoomed(c);});
@@ -17577,18 +17681,17 @@
     $$('.navitem.cell-off',sh.el).forEach(function(n){
       n.classList.remove('cell-off');});
     sh.el.classList.remove('tree','raw');
-    return applySnapshot(sh.el,stem,st);
+    return applySnapshot(sh.el,stem,st,true);
   };
+  /* (not one with its layout still to come back, nor one under a view of
+     it, which wears the view's) */
   function saveLayout(stem){
     try{
       var sh=APP.shells[stem];
-      if(!sh||!sh.el||sh.trace) return;
-      /* a static export has no path — fall back to the notebook's name so
-         the layout still sticks for that page */
-      var key=sh.path||('stem:'+stem);
+      if(!sh||!sh.el||sh.trace||sh.lazy||(styOwn&&styOwn.nb===stem)) return;
       var st=layoutSnapshot(stem);
       if(!st) return;
-      localStorage.setItem(viewKey(key),JSON.stringify(st));
+      localStorage.setItem(viewKey(layoutKey(stem)),JSON.stringify(st));
     }catch(e){}
   }
   /* Saving runs at idle and is never lost. It runs 400 ms after a change,
@@ -17607,6 +17710,7 @@
       if(st!==APP.active&&APP.shells[st]) saveLayout(st);});
     if(!APP.active) return;
     saveLayout(APP.active);
+    if(!styOwn) sizesSave();
     /* a custom view is this snapshot plus its styling, so every filter
        or hide you change while editing one belongs to it */
     if(APP.syncStylingView) APP.syncStylingView(stems);
@@ -17636,6 +17740,27 @@
     }catch(e){}
     if(!st||st.v!==1) return false;
     return applySnapshot(shell,stem,st);
+  }
+  /* A notebook that came with the page finds its layout and its group's
+     filters, as one opened into it does (mountShellHTML). */
+  function layoutBack(stem){
+    loadLayout(APP.shells[stem].el,stem,layoutKey(stem));
+    tgfJoin(stem);
+  }
+  /* The figure and text sizes are one pair for every open notebook, kept
+     once for the project or the page: the last ones chosen, in any. */
+  function sizesStore(){
+    return tabsStore().replace(/^junoview:tabs:/,'junoview:sizes:');}
+  function sizesSave(){
+    try{localStorage.setItem(sizesStore(),JSON.stringify([figAll,mdAll]));}
+    catch(e){}
+  }
+  function sizesBack(){
+    var v=null;
+    try{v=JSON.parse(localStorage.getItem(sizesStore())||'null');}catch(e){}
+    if(!Array.isArray(v)) return;
+    if(+v[0]>0&&+v[0]!==figAll) APP.setFigAll(+v[0]);
+    if(+v[1]>0&&+v[1]!==mdAll) APP.setMdAll(+v[1]);
   }
   /* ================= Custom view: styling the document =================
      A custom view is a saved, restyled, filtered view of one notebook. It
@@ -17982,8 +18107,20 @@
       if(bb) bb.setAttribute('aria-pressed','true');
     }
   }
+  /* What the notebook wears of its own while a view of it is on: its
+     filters, hidden cells and sizes. It has them back when the view is left
+     (exitStyling), and until then they are what is kept for it. */
+  var styOwn=null;
+  function styWear(nb,st){
+    if(st) viewHeld(function(){APP.applySnapshot(nb,st);});}
   APP.enterStyling=function(view,onChange){
     if(!view) return false;
+    /* a change still waiting to be saved was made before this */
+    if(saveT||saveIdle) saveLayoutsNow();
+    var nb=view.nb||APP.active;
+    if(!styOwn)
+      styOwn={nb:nb,st:JSON.parse(JSON.stringify(layoutSnapshot(nb)))};
+    styWear(nb,view.view);
     styView=view;
     STY=view.style||(view.style={});
     styOnChange=onChange||null;
@@ -18006,6 +18143,8 @@
     document.body.classList.remove('styling');
     var b=$('#stylebar'); if(b) b.hidden=true;
     measureChrome();
+    var own=styOwn;styOwn=null;
+    if(own) styWear(own.nb,own.st);
   };
   APP.stylingView=function(){return styView;};
   /* the view's own notebook alone: `stems` are the notebooks whose look
@@ -18080,24 +18219,44 @@
      until seen), so the same scrollY would land on another card. The first
      card of the feed on screen and how far down it sat are taken from the
      outgoing shell. Anchors survive a re-parse (an anchor a notebook
-     repeats is told apart by which of its cards it was, n). A shell
-     showing Raw or Tree, or not shown, has no card on screen, and its
-     scrollY is all there is. */
+     repeats is told apart by which of its cards it was, n). Raw's cells
+     carry the anchors of their cards, so a place in one is a place in the
+     other. A shell showing Tree, or not shown, has no cell on screen, and
+     its scrollY is all there is. */
+  function cellsOn(el){
+    return $$('.content .card[data-anchor],.rawview .rawcell[data-anchor]',el)
+      .filter(function(c){return c.getClientRects().length;});
+  }
   function readingAt(el){
     if(!el||el.hidden) return null;
-    var cards=$$('.content .card[data-anchor]',el);
+    var cards=cellsOn(el);
     for(var i=0;i<cards.length;i++){
       var r=cards[i].getBoundingClientRect();
-      if(r.bottom>0&&cards[i].getClientRects().length)
-        return readingOf(el,cards[i],r.top);
+      if(r.bottom>0) return readingOf(el,cards[i],r.top);
     }
     return null;
   }
   function readingOf(el,card,top){
     var a=card.dataset.anchor;
-    return {anchor:a,top:top,
-      n:$$('.content .card[data-anchor]',el).filter(function(c){
-        return c.dataset.anchor===a;}).indexOf(card)};
+    return {anchor:a,top:top,n:cellsOn(el).filter(function(c){
+      return c.dataset.anchor===a;}).indexOf(card)};
+  }
+  /* the cell being read, for a page that is about to be another: one whose
+     head is in view before one that only ends there, then the one with the
+     most to see. Its end stays in view where it is shorter there. */
+  function readingMost(el){
+    var top=findBandTop(true),best=null,at;
+    cellsOn(el).some(function(c){
+      var r=c.getBoundingClientRect(),
+        px=Math.min(r.bottom,window.innerHeight)-Math.max(r.top,top);
+      if(r.height&&px>0&&(!best||(r.top>=top?1e6:0)+px>best.px))
+        best={c:c,top:r.top,px:(r.top>=top?1e6:0)+px};
+      return r.top>=window.innerHeight;
+    });
+    if(!best) return null;
+    at=readingOf(el,best.c,best.top);
+    at.foot=top+120;
+    return at;
   }
   /* ...and put back: that card where it sat, every frame for a second
      -- the cards around it are laid out for the first time as they come
@@ -18107,10 +18266,10 @@
     /* the anchor compared, not put in a selector: a lenient read keeps
        a cell id as it is, and one holding a newline made the selector
        invalid -- the Reload then threw and said "Open failed" */
-    var cs=at?$$('.content .card[data-anchor]',shell).filter(function(x){
+    var cs=at?cellsOn(shell).filter(function(x){
       return x.dataset.anchor===at.anchor;}):[];
     var c=cs[at&&at.n]||cs[0]||null;
-    if(!c||!c.getClientRects().length){
+    if(!c){
       /* ...neither, while Find is taking you to its match (findShow):
          an instant scroll here stops its glide where it is */
       if(y&&!findLand){
@@ -18316,7 +18475,8 @@
     var rt=document.createElement('h1');rt.className='railtitle';
     rt.textContent=title||'Plot trace';
     var rmeta=document.createElement('div');rmeta.className='railmeta';
-    rmeta.textContent=lineage.length+' steps, from '+stem;
+    rmeta.textContent=lineage.length+(lineage.length===1?' step':' steps')
+      +', from '+stem;
     rh.appendChild(rt);rh.appendChild(rmeta);rail.appendChild(rh);
     var nav=document.createElement('nav');nav.className='nav';
     nav.setAttribute('aria-label','Plot trace');
@@ -19060,7 +19220,8 @@
       nav.textContent='';
       aug.forEach(function(it){nav.appendChild(traceNavItem(it));});
     }
-    if(meta) meta.textContent=aug.length+' steps, from '+sh.source
+    if(meta) meta.textContent=aug.length
+      +(aug.length===1?' step':' steps')+', from '+sh.source
       +(files.length?', '+files.length+' file'
         +(files.length===1?'':'s')+' from the repository':'');
     /* the Tree is drawn when first shown: one already drawn is drawn
@@ -19354,6 +19515,7 @@
       } else stem=mountShellHTML(j.shell,came,false,behind);
       openCame(path);openCame(came);
       if(!keep) hideDlg();
+      if(j.note) docToast(j.note,null,null,9000);
       return stem||'';
     }).catch(function(e){
       delete OPENBUSY[path];setDlgBusy(false);openCame(path);
@@ -21224,7 +21386,12 @@
     var w=path&&openWas[path];
     if(w&&w.n) frontN=w.n;
   }
-  function tabGo(stem){frontN=++openN;activate(stem);}
+  function tabGo(stem){
+    frontN=++openN;
+    /* a view of it, over it, is another tab */
+    if(styView&&styView.nb===stem&&APP.viewAside) APP.viewAside();
+    activate(stem);
+  }
   function webOpenUrl(url,silent,behind){
     if(isDeckPath(url)){fetchDeckUrl(url);return;}
     url=normNbUrl(url);
@@ -23439,8 +23606,10 @@
      name like `paper.tex` is opened rather than listed as a directory.
      What it opens is returned, to wait on. */
   function openTyped(v){
-    /* Windows' Copy as path puts quotes round it */
+    /* Windows' Copy as path puts quotes round it; a browser or an editor
+       gives a file's path as a file:// link */
     v=String(v||'').trim().replace(/^"(.*)"$/,'$1').trim();
+    if(APP.mode!=='web') v=fileLinkPath(v);
     if(!v) return null;
     /* a link of Share a link, pasted instead of followed */
     if(/^https?:\/\/[^#]*#\/open\/./i.test(v)){
@@ -23462,6 +23631,13 @@
     if(!dlg||dlg.hidden){dlgDir=v;showDlg();}
     else listDir(v);
     return null;
+  }
+  function fileLinkPath(v){
+    if(!/^file:\/\//i.test(v)) return v;
+    /* (//server/share, on another computer, keeps its two slashes) */
+    v=v.slice(7).replace(/^localhost(?=\/)/i,'').replace(/^(?!\/)/,'//')
+      .replace(/^\/([a-z]:)/i,'$1');
+    try{return decodeURIComponent(v);}catch(e){return v;}
   }
   var listAsk=0;   /* only the folder asked for last is listed */
   function listDir(dir){
@@ -23650,7 +23826,7 @@
   function renderRecent(){
     var host=$('#welcome-recent'),pinHost=$('#welcome-nb-pins');
     if(!host||!pinHost) return;
-    var pins=nbPinned();
+    var pins=nbPinned(),at=homeFocusAt();
     var rec=((APP.project&&APP.project.recent)||[])
       .filter(function(r){return pins.indexOf(r)<0;}).slice(0,6);
     /* the repositories opened lately head Recent, three at most, and never
@@ -23660,6 +23836,7 @@
       .slice(0,3).concat(rec);
     fillRecent(pinHost,pins,pins);
     fillRecent(host,rec,pins);
+    homeFocusBack(at);
     syncJump();
     homeAllAgain();
   }
@@ -23801,6 +23978,17 @@
       return t&&!t.hidden&&t.querySelector('button')
         ?Math.min(y,t.getBoundingClientRect().top||y):y;},window.innerHeight);
   }
+  /* A row that comes up under a pointer at rest (Home, shown by a button
+     pressed there) is not pointed at, so its card waits until the pointer
+     moves. The browser sends the row a mouseover all the same, at the place
+     the pointer already was. */
+  var pvAt='',pvRest=false;
+  ['mouseover','mousemove','mouseup'].forEach(function(t){
+    window.addEventListener(t,function(e){
+      var at=e.screenX+','+e.screenY;
+      if(at!==pvAt) pvRest=false; else if(t==='mouseover') pvRest=true;
+      pvAt=at;
+    },{capture:true,passive:true});});
   /* `key` says what the card shows, so the same one is not drawn twice
      over; `fill(card)` draws it, or answers false when there is nothing to
      show */
@@ -23813,7 +24001,8 @@
       if(!row.isConnected||!pvRowSeen(row)) return;
       /* on one of the row's buttons the pointer is there to press it, and
          perhaps the next row's after it: the card waits until it is off */
-      if(pvRowEnd(row).some(function(b){return b.matches(':hover');})){
+      if(pvRowEnd(row).some(function(b){return b.matches(':hover');})
+         ||(pvRest&&row.matches(':hover')&&document.activeElement!==row)){
         pvShowT=setTimeout(show,280);return;}
       var c=pvCardEl();
       if(pvFor!==key){
@@ -23921,6 +24110,7 @@
        keeps twelve) */
     var pins=list.filter(function(p){return p.pinned;});
     var rest=list.filter(function(p){return !p.pinned;});
+    var at=homeFocusAt();
     [[pinHost,pins],[host,rest]].forEach(function(x){
       x[0].innerHTML='';x[0].hidden=!x[1].length;
       x[1].forEach(function(p){x[0].appendChild(homeDeckRow(p));});
@@ -23934,19 +24124,17 @@
         e.stopPropagation();homeShowOff=!homeShowOff;renderWelcomePres();});
       host.appendChild(mo);host.hidden=false;
     }
+    homeFocusBack(at);
     if(sideNow==='folder') renderWelcomeFolders();
     syncJump();
     homeAllAgain();
   }
   /* the files `have` (the recent ones) does not list already, a project's
      and your others, less those taken off the list by their row's x
-     (homeHiddenAdd); with `off`, those alone */
+     (homeHide); with `off`, those alone */
   function homeProjectFiles(have,off){
-    var seen={},out=[],hid=homeHidden();
+    var seen={},out=[],hid=homeOffLeft(have);
     (have||[]).forEach(function(p){if(p) seen[p.name]=1;});
-    /* opened again: on the list again */
-    if(hid.some(function(n){return seen[n];}))
-      homeHiddenSet(hid=hid.filter(function(n){return !seen[n];}));
     var pf=[];
     try{pf=(APP.deckProjectFiles&&APP.deckProjectFiles())||[];}catch(e){}
     pf.forEach(function(p){
@@ -23954,10 +24142,18 @@
         seen[p.name]=1;out.push(p);}});
     return out;
   }
-  /* Home lists every file, so a row's x keeps its file off the list in
-     this browser as well as off Recent. Opened again it is back, and the
-     line under the list shows them. */
+  /* Home lists every file, so a row's x keeps its file or project off the
+     list in this browser as well as off Recent. Opened again it is back, and
+     the line under the list shows them. */
   var HOME_OFF_FILES_KEY='junoview:home-off-files';
+  /* the names still off it: less any Recent (`have`) has again */
+  function homeOffLeft(have){
+    var hid=homeHidden(),seen={};
+    (have||[]).forEach(function(p){if(p) seen[p.name]=1;});
+    if(hid.some(function(n){return seen[n];}))
+      homeHiddenSet(hid=hid.filter(function(n){return !seen[n];}));
+    return hid;
+  }
   /* A row opens on the first press of a double-click. The second would land
      on what that opened (an object picked up, the caret moved), so the rest
      of the double-click goes nowhere. */
@@ -23993,9 +24189,19 @@
       JSON.stringify(o.slice(-200)));}
     catch(e){}
   }
-  function homeHiddenAdd(name){
-    var o=homeHidden();
+  /* a file or project off the list: answers with the way back */
+  function homeHide(name){
+    var o=homeHidden(),
+      back=APP.deckRecentDrop?APP.deckRecentDrop(name):null;
     if(o.indexOf(name)<0) homeHiddenSet(o.concat([name]));
+    return function(){homeShow(name);if(back) back();};
+  }
+  function homeShow(name){
+    function not(n){return n!==name;}
+    homeHiddenSet(homeHidden().filter(not));
+    var a=homeHiddenKept();
+    if(a.length) try{localStorage.setItem(HOME_HIDDEN_KEY,
+      JSON.stringify(a.filter(not)));}catch(e){}
   }
   var homeShowOff=false;
   /* a file's name as its project shows it: a copy kept in a project is
@@ -24136,17 +24342,10 @@
       x.addEventListener('click',function(e){
         e.stopPropagation();e.preventDefault();
         pvCardHide();
-        if(p.off) homeHiddenSet(homeHidden().filter(function(n){
-          return n!==p.name;}));
+        if(p.off) homeShow(p.name);
         else {
-          var back=APP.deckRecentDrop(p.name);
-          homeHiddenAdd(p.name);
-          homeOffSaid(nm.textContent,function(){
-            homeHiddenSet(homeHidden().filter(function(n){
-              return n!==p.name;}));
-            if(back) back();
-            renderWelcomePres();
-          });
+          var back=homeHide(p.name);
+          homeOffSaid(nm.textContent,function(){back();renderWelcomePres();});
         }
         renderWelcomePres();
       });
@@ -24217,7 +24416,7 @@
       hiddenN++;return false;});
     /* Pinned, and the rest by when each was last opened (as the
        presentations' two columns) */
-    var pinned=list.filter(function(f){return f.pinned;});
+    var pinned=list.filter(function(f){return f.pinned;}),at=homeFocusAt();
     var rest=list.filter(function(f){return !f.pinned;}).sort(function(a,b){
       return ((b.at||0)-(a.at||0))||rpByName(a.name,b.name);});
     if(pinHost){pinHost.innerHTML='';pinHost.hidden=!pinned.length;}
@@ -24242,6 +24441,7 @@
         homeShowHidden=!homeShowHidden;renderWelcomeFolders();});
       host.appendChild(more);
     }
+    homeFocusBack(at);
     syncJump();
     homeAllAgain();
   }
@@ -24280,9 +24480,11 @@
     x.setAttribute('aria-label',x.title);
     x.addEventListener('click',function(e){
       e.stopPropagation();e.preventDefault();pvCardHide();
-      homeHideFolder(f.name,!isHid);
-      if(!isHid) homeOffSaid(f.name,function(){
-        homeHideFolder(f.name,false);renderWelcomeFolders();});
+      if(isHid) homeShow(f.name);
+      else {
+        var back=homeHide(f.name);
+        homeOffSaid(f.name,function(){back();renderWelcomeFolders();});
+      }
       renderWelcomeFolders();
     });
     b.appendChild(x);
@@ -24308,22 +24510,14 @@
       if(APP.deckFolderOpen) APP.deckFolderOpen(f.name,'');
       goHome(false);
     }
-    function rename(){
-      clearTimeout(wait);pvCardHide();
-      if(APP.deckFolderRename) APP.deckFolderRename(f.name,
-        renderWelcomeFolders);
-    }
     b.addEventListener('click',function(e){
       pvCardHide();clearTimeout(wait);
       if(!nm.contains(e.target)){homeOpened(e);open();}
       else if(e.detail<2) wait=setTimeout(open,350);
     });
     nm.addEventListener('dblclick',function(e){
-      e.stopPropagation();e.preventDefault();rename();});
-    b.addEventListener('keydown',function(e){
-      if(e.key!=='F2'||e.target!==b) return;
-      e.preventDefault();rename();
-    });
+      e.stopPropagation();e.preventDefault();
+      clearTimeout(wait);homeRowRename(b);});
     b.addEventListener('mouseenter',function(){pvCardShow(b,f.name);});
     b.addEventListener('mouseleave',pvCardHideSoon);
     b.addEventListener('focus',function(){pvCardShow(b,f.name);});
@@ -24333,16 +24527,57 @@
   /* ---- Home's rows by key ----
      Up, Down, Home and End go from row to row of the list on screen, F2
      renames the one they are on and Delete asks to delete it: what its menu
-     has (homeRowMenu). */
+     has (homeRowMenu). Ctrl+Z is the Undo of the message that is up: a file
+     deleted, or taken off a list.
+     A list is made again on every change, so what the keyboard is on is
+     looked for in the new one (homeFocusAt before it, homeFocusBack after):
+     the same button of the same row or, when that file has gone, the row now
+     in its place. Nothing is looked for while the pointer is in use. */
+  var homeByKey=false,homeWas=null;
+  function homeRowsIn(side){
+    return $$('.recent-i',side).filter(function(x){
+      return x.getClientRects().length;});
+  }
+  function homeRowName(r){
+    return r.dataset.project||r.dataset.file||r.title;}
+  function homeFocusAt(){
+    var a=document.activeElement;
+    /* (a question asked from a row has the focus until it is answered) */
+    if(a&&a.closest('#ask-dlg')) a=homeWas;
+    var r=homeByKey&&a&&a.closest('.recent-i'),
+      side=r&&r.closest('.wj-side');
+    return side?{side:side,nm:homeRowName(r),i:homeRowsIn(side).indexOf(r),
+      b:$$('button',r).indexOf(a)}:null;
+  }
+  function homeFocusBack(at){
+    if(!at||at.side.contains(document.activeElement)) return;
+    var all=homeRowsIn(at.side),
+      to=all.filter(function(r){return homeRowName(r)===at.nm;})[0];
+    to=(to&&$$('button',to)[at.b])||to||all[Math.min(at.i,all.length-1)];
+    if(to) to.focus({preventScroll:true});
+  }
+  /* a new name for the row's file or project: the keyboard goes with it */
+  function homeRowRename(b){
+    var proj=b.dataset.project,side=b.closest('.wj-side'),
+      ren=proj?APP.deckFolderRename:APP.deckRename;
+    pvCardHide();
+    if(ren) ren(proj||b.dataset.file,function(to){
+      if(proj) renderWelcomeFolders(); else renderWelcomePres();
+      if(homeByKey) homeRowsIn(side).forEach(function(r){
+        if(homeRowName(r)===to) r.focus();});
+    });
+  }
   (function(){
     var wel=$('#welcome'); if(!wel) return;
+    wel.addEventListener('keydown',function(){homeByKey=true;},true);
+    wel.addEventListener('pointerdown',function(){homeByKey=false;},true);
+    wel.addEventListener('focusin',function(e){homeWas=e.target;});
     wel.addEventListener('keydown',function(e){
       var b=e.target;
       if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey
          ||!b.classList||!b.classList.contains('recent-i')) return;
       if(/^(ArrowUp|ArrowDown|Home|End)$/.test(e.key)){
-        var all=$$('.recent-i',b.closest('.wj-side')||wel).filter(
-            function(x){return x.getClientRects().length;}),
+        var all=homeRowsIn(b.closest('.wj-side')||wel),
           i=all.indexOf(b),n=all.length-1,
           to=e.key==='Home'?0:e.key==='End'?n:e.key==='ArrowUp'?i-1:i+1;
         e.preventDefault();
@@ -24350,10 +24585,20 @@
       } else if(e.key==='Delete'){
         var bin=$('.recent-bin',b);
         if(bin){e.preventDefault();bin.click();}
-      } else if(e.key==='F2'&&b.dataset.file&&APP.deckRename){
-        e.preventDefault();
-        APP.deckRename(b.dataset.file,renderWelcomePres);
+      } else if(e.key==='F2'&&(b.dataset.file||b.dataset.project)){
+        e.preventDefault();homeRowRename(b);
       }
+    });
+    document.addEventListener('keydown',function(e){
+      if(e.defaultPrevented||e.altKey||e.shiftKey||!(e.ctrlKey||e.metaKey)
+         ||String(e.key).toLowerCase()!=='z'
+         ||!document.body.classList.contains('welcoming')
+         ||(e.target.closest&&e.target.closest('input,textarea,select')))
+        return;
+      var u=$$('#deck-toast .toast-act,#doc-toast .toast-act').filter(
+        function(b){return b.textContent==='Undo'&&b.getClientRects().length;
+        })[0];
+      if(u){e.preventDefault();u.click();}
     });
   })();
   /* ---- All: one list of every file ----
@@ -24474,15 +24719,18 @@
        pinned one stays. */
     var fqAll=String(($('#wj-all-find')||{}).value||'').trim();
     if(!fqAll) files=files.filter(function(p){return p.pinned||!p.proj;});
+    /* ...as it does those taken off the list, each with its way back */
+    else if(!kept) homeProjectFiles(decks,true).forEach(function(p){
+      p.off=1;files.push(p);});
     decks.concat(files).forEach(function(p){
       if(!p.binder) items.push({pin:!!p.pinned,at:p.at||0,key:'d:'+p.name,
-        nm:p.short||p.name,kind:p.kind||'presentation',
+        nm:p.name,p:p,kind:p.kind||'presentation',
         row:function(){return homeDeckRow(p);}});
     });
     var hid=homeHiddenFolders();
     folds.forEach(function(f){
-      if(hid.indexOf(f.name)<0) items.push({pin:!!f.pinned,at:f.at||0,
-        key:'f:'+f.name,nm:f.name,kind:'project',
+      if(fqAll||hid.indexOf(f.name)<0) items.push({pin:!!f.pinned,
+        at:f.at||0,key:'f:'+f.name,nm:f.name,kind:'project',
         row:function(){return homeFolderRow(f,hid);}});
     });
     var pins=nbPinned(),at=nbAtAll(),seen={};
@@ -24504,7 +24752,13 @@
     if(fq) items=items.filter(function(it){
       var n=String(it.nm||'').toLowerCase();
       return fq.split(/\s+/).every(function(w){return n.indexOf(w)>=0;});});
-    function byName(a,b){return rpByName(a.nm||'',b.nm||'');}
+    /* (a project's file by the name its row has, without the project's) */
+    if(so) items.forEach(function(it){
+      var p=it.p,f=p&&(p.proj||(APP.deckFolderOf?APP.deckFolderOf(p.name)
+        :p.folds0||[])[0]);
+      it.sn=f?homeShortName(p.name,f):it.nm;
+    });
+    function byName(a,b){return rpByName(a.sn||'',b.sn||'');}
     if(so==='name') items.sort(byName);
     else if(so==='kind') items.sort(function(a,b){
       return String(a.kind||'').localeCompare(String(b.kind||''))||byName(a,b);});
@@ -24512,6 +24766,7 @@
     var nof=$('#wj-all-nofind');
     if(nof) nof.hidden=!(fq&&allN&&!items.length);
     var N=12;
+    var on=homeFocusAt();
     host.innerHTML='';
     host.hidden=!items.length;
     (homeAllMore||fq?items:items.slice(0,N)).forEach(function(it){
@@ -24519,12 +24774,13 @@
       if(it.key) el.dataset.homeKey=it.key;
       host.appendChild(el);
     });
+    homeFocusBack(on);
     var none=$('#wj-none-all');
     /* (kept rows shown: the editor's are on their way, not "Loading") */
     if(none) none.hidden=!!items.length||(!!kept&&!items.length)||!!allN;
     if(more){
       more.hidden=items.length<=N||!!fq;
-      more.textContent=homeAllMore?'Show the newest '+N
+      more.textContent=homeAllMore?'Show '+(so?'the first ':'the newest ')+N
         :'Show all '+items.length+' files';
     }
   }
@@ -24611,16 +24867,20 @@
     return shut;
   }
   var HOME_HIDDEN_KEY='junoview:home-hidden-folders',homeShowHidden=false;
-  function homeHiddenFolders(){
+  /* The projects off the list: those among the files off it, and a list of
+     projects alone, which a browser may hold and which stay off until the
+     row's own button. */
+  function homeHiddenKept(){
     var a=[];
     try{a=JSON.parse(localStorage.getItem(HOME_HIDDEN_KEY)||'[]');}
     catch(e){a=[];}
     return Array.isArray(a)?a:[];
   }
-  function homeHideFolder(name,hide){
-    var a=homeHiddenFolders().filter(function(n){return n!==name;});
-    if(hide) a.push(name);
-    try{localStorage.setItem(HOME_HIDDEN_KEY,JSON.stringify(a));}catch(e){}
+  function homeHiddenFolders(){
+    var rec=[];
+    if(homeHidden().length)
+      try{rec=(APP.deckRecentNames&&APP.deckRecentNames())||[];}catch(e){}
+    return homeHiddenKept().concat(homeOffLeft(rec));
   }
 
   /* ---- Home's click-through players ----
@@ -25766,7 +26026,9 @@
     });
     /* a new folder (the editor's question), and a folder on this computer:
        its picker is opened in the press itself, as Open/Import's is, and
-       the folder is handed to the editor once it is here */
+       the folder is handed to the editor once it is here. A browser that
+       cannot open a folder opens a project's one file instead, down
+       Open/Import's own path. */
     var wNewFold=$('#welcome-newfolder');
     if(wNewFold) wNewFold.addEventListener('click',function(){
       if(!APP.deckFolderNew) return;
@@ -25774,9 +26036,12 @@
     });
     var wOpenFold=$('#welcome-openfolder');
     if(wOpenFold){
-      if(!window.showDirectoryPicker) wOpenFold.hidden=true;
       wOpenFold.addEventListener('click',function(){
-        if(!window.showDirectoryPicker) return;
+        if(!window.showDirectoryPicker){
+          var one=$('#openimportfile');
+          if(one) one.click();
+          return;
+        }
         window.showDirectoryPicker({mode:'readwrite',id:'junoview-folders'})
           .then(function(h){
             jvDeck.load();
@@ -26382,9 +26647,10 @@
      registered now and wired when first shown (registerLazyShell) */
   BOOTING=true;
   $$('.nbshell').forEach(function(sh){
-    if(sh.hidden) registerLazyShell(sh); else initShell(sh);
+    if(sh.hidden) registerLazyShell(sh); else layoutBack(initShell(sh));
   });
   BOOTING=false;
+  sizesBack();
   rpRestore();                /* the repositories' tabs, behind */
   if(APP.order.length){applyFilters();activate(APP.order[0]);}
   else renderTabs();

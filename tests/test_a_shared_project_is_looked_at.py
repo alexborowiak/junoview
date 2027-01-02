@@ -249,7 +249,7 @@ def test_the_editor_says_where_it_is_and_the_address_follows():
     """The address is written from deckWhere before the file's own name, so
     a visit keeps its link and a project's show is the project's."""
     got = run_json("\n".join(lift_fn(APP, n) for n in (
-        "routeParse", "updateHash")) + """
+        "routeParse", "deckHash", "updateHash")) + """
       var routeReady=true,routeGoing=false,routeOwed=false,pendingRoute=null,
         said=[],w=null,atServers=false,atRefs=false,atHome=false,atGroup='',
         APP={order:[],shells:{},active:'',deckWhere:function(){return w;},
@@ -259,12 +259,14 @@ def test_the_editor_says_where_it_is_and_the_address_follows():
       updateHash();
       w={name:'x',hash:'#/open/https://x.org/reef.html'};updateHash();
       w={name:'My reef',files:true};updateHash();
+      w={name:'My reef',files:true,page:'f:a'};updateHash();
       /* on the way to an address nothing is written, and it is owed */
       routeGoing=true;updateHash();said.push(routeOwed);
       console.log(JSON.stringify(said));""")
     assert got == ["#/pres/Reef%20-%20Talk/s2",
                    "#/open/https://x.org/reef.html",
-                   "#/pres/My%20reef/files", True]
+                   "#/pres/My%20reef/files",
+                   "#/pres/My%20reef/files/f%3Aa", True]
 
 
 def test_following_an_address_writes_it_once():

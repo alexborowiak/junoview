@@ -21,7 +21,7 @@ sensible layout from each cell's outputs.
 | `#\| subsection:`| Nested group inside the current section.                             |
 | `#\| title:`     | Human title for the card. Otherwise inferred from the code: a leading `# comment` heading, then the plot's own title (`fig.suptitle`, `ax.set_title`, `plt.title`, or a literal `title=` keyword), then function names. |
 | `#\| display:`   | Card type: `figure` `dataset` `transform` `diagnostic` `metric` `text` `code` `hidden`. |
-| `#\| code:`      | Default code visibility: `hidden` (default) or `show`.              |
+| `#\| code:`      | Default code visibility: `hidden` (default), or `show` to have this cell's code open while the **Code** filter says Fold. |
 | `#\| id:`        | Stable slug for this cell — makes it a node in the provenance graph. |
 | `#\| depends:`   | Comma-separated `id`s this cell derives from — draws the graph edges.|
 | `#\| caption:`   | Interpretation text / what to look for, shown under the output.     |
@@ -46,6 +46,12 @@ line:
 #(c) Shading: anomaly (m). Contours: climatology.
 plot()
 ```
+
+**Quarto options.** Quarto writes its own options as `#|` lines too
+(`#| label:`, `#| echo:`, `#| fig-width:`, a list with one item a line). They
+may stand among the directives and are left out of the code that is shown.
+`#| fig-cap:` and `#| tbl-cap:` are read as the card's caption when the cell
+has no `#| caption:`.
 
 ## A figure cell
 
@@ -175,7 +181,10 @@ A Markdown cell whose first line is a heading opens structure:
 
 Any prose under a heading (or any plain Markdown cell) becomes an
 **interpretation note** — rendered in a serif face to set human commentary
-apart from machine output.
+apart from machine output. A note may hold footnotes (`[^1]`) and the boxes
+that GitHub (`> [!NOTE]`), Quarto (`::: {.callout-tip}`), Jupyter Book
+(`:::{warning}`) and MkDocs (`!!! note`) write. In the outline it goes by the
+words it opens with.
 
 You can mix styles: use `##` headings for some sections and `#| section:` on a
 code cell for others. The example notebook does both.

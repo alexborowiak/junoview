@@ -93,4 +93,5 @@ def test_the_lit_chip_beats_the_theme(out):
     assert '.rbn-row .rbn-cell .dbtn.rbn-sm[aria-pressed="true"]{' in out
     assert ".cfg-chip.on{background:var(--accent-deep,var(--cyan-deep));" in out
     # ...and the status line says what to do, not only where you are
-    assert "st.innerHTML='Press what appears on click <b>'+(seqArm.n+1)" in out
+    assert ("      :'Press what appears on click <b>'+seqNext()+'</b>';"
+            ) in out

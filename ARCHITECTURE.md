@@ -30,12 +30,16 @@ dropped);
 `render_notebook_file`; `notebook/outputs.py` emits the HTML fragments for
 stored rich outputs (a figure, an xarray repr) rather than describing them
 abstractly -- with what would run taken out of those that are shown and not
-meant to run (below); `notebook/sources.py` takes `table_cells` from
-`render/markdown.py`, so a standalone `.md` file's tables and a note's split
-into the same cells, and `notebook/outputs.py` takes `md_to_html` for an
+meant to run (below); `notebook/sources.py` and `notebook/parser.py` ask
+`render/markdown.py` what a text's Markdown is (where a block of it ends, a
+table's cells, a heading's plain words, the address a link names, whether it
+shows anything), so a standalone `.md` file and a notebook's note are read
+alike, and `notebook/outputs.py` takes `md_to_html` for an
 output that is Markdown; `server/vcs.py` uses the parser's card identities and the public
 `render/sanitize.py` allowlist for safe, selected Git-history previews;
-`render/` reaches back for `_as_text` and `_HEADING_RE`; and
+`render/` reaches back for `_as_text` and `_HEADING_RE`, and asks
+`notebook/languages.py` what the pieces of a cell's code are in the language
+it is written in; and
 `render/page.py` and `render/items.py` take `deck_pack.script_safe` -- the
 one escape for JSON written into a script block -- for the page's own data
 (the app's presentations, a notebook's cards and decks), so a page and a
@@ -58,7 +62,10 @@ src/junoview/
 │   ├── model.py           Document / Section / Item / CodeStep  ← start here
 │   ├── directives.py      the `#| key: value` lines an author writes
 │   ├── classify.py        inference for everything they didn't write
+│   ├── languages.py       R, Julia and the other languages a cell may be
+│   │                      in: their pieces, the names a cell makes
 │   ├── outputs.py         what a stored output actually is (figure? repr? text?)
+│   ├── widgets.py         a saved widget as the outputs it stood for
 │   ├── parser.py          the single pass that ties the above together
 │   ├── chains.py          provenance: which cell feeds which
 │   ├── repo_trace.py      provenance across a repository: the definitions
@@ -84,7 +91,8 @@ src/junoview/
 │   ├── items.py           one card, the nav rail, the raw view
 │   ├── page.py            assembling the finished page from templates
 │   ├── static.py          the CSS/JS as content-hashed files (app, web)
-│   ├── highlight.py       Python syntax highlighting
+│   ├── highlight.py       syntax highlighting: Python by its tokenizer,
+│   │                      the rest by notebook/languages.py's
 │   ├── markdown.py        just enough Markdown for notebook prose
 │   ├── maths.py           which fragments hold maths (data-math), so the
 │   │                      page typesets as it is read

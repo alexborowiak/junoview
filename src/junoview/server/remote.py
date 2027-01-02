@@ -5,10 +5,10 @@ server of its own, separate from the app's: it listens on the network
 only once the presenter presses "Let a phone on this network connect",
 and never by default. It knows one random key, which is in the address
 the QR code carries, and with it serves one page
-(``assets/html/remote.html``), the slide number and the current slide's
-speaker notes as text, and takes two presses, Next and Back. It reads and
-writes no file and runs nothing. It stops when the presenter stops it, or
-a minute after the editor last asked (its window was closed).
+(``assets/html/remote.html``), the slide and click the show is at and the
+slide's speaker notes as text, and takes two presses, Next and Back. It
+reads and writes no file and runs nothing. It stops when the presenter stops
+it, or a minute after the editor last asked (its window was closed).
 
 The app's own server stays on 127.0.0.1. The editor reaches this one
 through it (``/api/remotestart``, ``/api/remotesync``,
@@ -54,6 +54,7 @@ class RemoteState:
         self.key = key
         self.lock = threading.Lock()
         self.show: dict[str, Any] = {"on": False, "n": 0, "of": 0,
+                                     "click": 0, "clicks": 0, "end": False,
                                      "title": "", "notes": ""}
         self.presses: list[str] = []
         self.phone_at = 0.0
@@ -69,7 +70,8 @@ class RemoteState:
             return v if isinstance(v, int) and 0 <= v < 100000 else 0
 
         clean = {"on": bool(s.get("on")), "n": count(s.get("n")),
-                 "of": count(s.get("of")),
+                 "of": count(s.get("of")), "click": count(s.get("click")),
+                 "clicks": count(s.get("clicks")), "end": bool(s.get("end")),
                  "title": str(s.get("title") or "")[:TITLE_MAX],
                  "notes": str(s.get("notes") or "")[:NOTES_MAX]}
         with self.lock:

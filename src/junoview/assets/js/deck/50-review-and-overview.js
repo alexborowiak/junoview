@@ -254,7 +254,7 @@
           ||(nm&&all.toLowerCase().indexOf(nm.toLowerCase())>=0);
         if(named) return;
         out.push({sev:'warn',si:si,i:i,
-          head:'Slide '+slideNo(si)+': a figure with no caption',
+          head:'Slide '+slideNoSay(si)+': a figure with no caption',
           why:'Nothing on the slide says what the figure is.'});
       });
       /* --- 2. a caption with no figure --- */
@@ -265,11 +265,11 @@
         if(a.capOf){
           if(figOfCap(sl,a)>=0) return;
           out.push({sev:'err',si:si,i:i,
-            head:'Slide '+slideNo(si)+': a caption with no figure',
+            head:'Slide '+slideNoSay(si)+': a caption with no figure',
             why:'The figure of “'+t.slice(0,60)+'” was deleted.'});
         } else if(looks){
           out.push({sev:'warn',si:si,i:i,
-            head:'Slide '+slideNo(si)+': a caption that is not attached to '
+            head:'Slide '+slideNoSay(si)+': a caption that is not attached to '
               +'anything',
             why:'“'+t.slice(0,60)+'” is not attached to a figure.'});
         }
@@ -280,7 +280,7 @@
         return a&&!a.hide&&!a.priv&&!a.capOf;}).length;
       if(wc>DENSE_WORDS||ic>DENSE_ITEMS)
         out.push({sev:'warn',si:si,i:null,
-          head:'Slide '+slideNo(si)+': a lot on one slide',
+          head:'Slide '+slideNoSay(si)+': a lot on one slide',
           why:wc+' words, '+ic+' thing'+(ic===1?'':'s')+'.'});
       /* Collect the surfaces for lint 3: single words and adjacent pairs.
          "sea-level" is one token and "sea level" is two, so looking only
@@ -332,7 +332,7 @@
         if(a.dec||(a.alt&&String(a.alt).trim())) return;
         var what=a.k==='chart'?'chart':'picture';
         out.push({sev:'warn',si:si,i:i,
-          head:'Slide '+slideNo(si)+': a '+what+' with no alt text',
+          head:'Slide '+slideNoSay(si)+': a '+what+' with no alt text',
           why:'It is read aloud as “'+(annotLabel(a)||what)+'”.'});
       });
     });
@@ -396,7 +396,7 @@
       if(seen[key]!=null){
         out.push({sev:'warn',si:si,i:null,
           head:'This slide is a copy of an earlier one',
-          why:'Same as slide '+slideNo(seen[key])+'.'});
+          why:'Same as slide '+slideNoSay(seen[key])+'.'});
       } else seen[key]=si;
     });
     /* --- 8. steps that are not what their code says now ---
@@ -417,12 +417,18 @@
      (a pre-submission check in CI, for example). Neither recomputes: both
      read reviewLints(), so an export always matches what the panel
      showed. */
+  /* what was found, and on which slide: some of the findings say so
+     themselves */
+  function reviewSay(l){
+    return l.si==null||/^Slide \d/.test(l.head)?l.head
+      :'Slide '+slideNoSay(l.si)+': '+l.head.charAt(0).toLowerCase()
+        +l.head.slice(1);
+  }
   function reviewMarkdown(text,lints){
     if(!lints.length) return text;
     var head='## What this review found\n\n';
     var body=lints.map(function(l){
-      var where=(l.si!=null)?('Slide '+slideNo(l.si)+': '):'';
-      return '- **'+(l.sev==='err'?'':'')+where+l.head+'.** '+l.why;
+      return '- **'+reviewSay(l)+'.** '+l.why;
     }).join('\n');
     return head+body+'\n\n---\n\n'+text;
   }
@@ -503,12 +509,12 @@
       var b=document.createElement('button');
       b.className='rv-lint sev-'+l.sev;
       var h=document.createElement('span');
-      h.className='rv-lh';h.textContent=l.head;
+      h.className='rv-lh';h.textContent=reviewSay(l);
       var w=document.createElement('span');
       w.className='rv-lw';w.textContent=l.why;
       b.appendChild(h);b.appendChild(w);
       if(l.si!=null){
-        b.title='Go to slide '+slideNo(l.si);
+        b.title='Go to slide '+slideNoSay(l.si);
         b.addEventListener('click',function(){
           reviewClose();
           cur=l.si;selAnnot=(l.i==null?null:l.i);
@@ -1593,6 +1599,7 @@
      an earlier slide or the one already there. */
   function goFresh(n){
     if(mode!=='view'){go(n);return;}
+    talkUncover();
     if(n===cur){
       showEndSet(false);
       if(!revealCount) return;
@@ -1714,11 +1721,16 @@
         syncLateButton();
       },1000);
   }
+  var talkBuildsAt=null;
   function talkBuilds(on){
+    var s=pres.slides[cur],was=talkBuildsAt,at=revealCount,plan=flipPlan(s);
     talkNoBuilds=on?1:0;
     /* a slide part-way through its builds must not be left showing
-       fewer things than it now claims to have */
-    if(talkNoBuilds) revealCount=0;
+       fewer things than it now claims to have, nor its book or its chart
+       go back. Played again, it is where it was. */
+    talkBuildsAt=talkNoBuilds?{s:s,k:at}:null;
+    if(talkNoBuilds) revealCount=stopsKept(s,plan,at);
+    else if(was&&was.s===s) revealCount=Math.min(was.k,slideStops(s));
     /* no toast: the button beside it says Skipped or Playing */
     syncTalk();renderSlide();presenterSync();
     advStepped();
@@ -1812,6 +1824,7 @@
     },secs*1000);
   }
   function advance(){
+    if(talkUncover()) return;
     autoStop();
     var s=pres.slides[cur];
     /* A flip book's frames are stops in this same sequence, so the space
@@ -1861,9 +1874,11 @@
     if(was!==!!on) setTimeout(presenterSync,0);
   }
   function backStep(){
+    if(talkUncover()) return;
     autoStop();
     if(showEndIs()){showEndSet(false);return;}
-    if(mode==='view'&&revealCount>0){revealCount--;renderSlide(true);
+    var to=mode==='view'?stopBack(pres.slides[cur],revealCount):-1;
+    if(to>=0){revealCount=to;renderSlide(true);
       presenterSync();
       advStepped();
       if(typeof narrStepped==='function') narrStepped();}
@@ -2454,7 +2469,6 @@
     /* a file with no slides to draw (a .pptx) says what it is */
     if(!d&&!opts.about){note('Nothing to show for \u201c'+name+'\u201d.');return 0;}
     var sm=opts.sub==null?presentationSummary(name):null;
-    if(sm&&sm.binder) sm.files=((binderRec(name)||{}).files||[]).length;
     host.appendChild(pvHead(opts.title||deckShownName(name),
       sm?deckRowWords(sm):opts.sub||'',
       {pin:opts.pin,verb:opts.verb,
@@ -2619,7 +2633,8 @@
   function hubMatch(p,q){
     p.rank=0;
     if(!q) return true;
-    p.rank=hubRank(p.name,q);
+    /* (a project's file by its name there, or with the project's) */
+    p.rank=Math.min(hubRank(p.name,q),p.proj?hubRank(p.short,q):3);
     if(p.rank<3) return true;
     p.hits=pvMatches(p.name,q);
     return p.hits.length>0;
@@ -2652,6 +2667,26 @@
     if(r===hubOver) return;
     hubOver=r;
     if(r) r.__show();
+  }
+  /* The keyboard's place in the rows: which row, and which of its buttons.
+     They are made again on every change, so it is looked for in the new ones:
+     the same file's or, when that has gone, the row now in its place. (A
+     question asked from a row has the keyboard until it is answered.) */
+  var hubAt=null;
+  function hubFocusNote(t){
+    var r=t.closest('.presentation-hub-row');
+    hubAt=r?{nm:r.dataset.name,i:hubRows().indexOf(r),
+      b:$$('[role="button"]',r).indexOf(t)}:null;
+  }
+  function hubRowOf(nm){
+    return hubRows().filter(function(r){return r.dataset.name===nm;})[0];}
+  function hubFocusBack(){
+    var a=document.activeElement;
+    if(!hubAt||(a&&a!==document.body&&!a.closest('#ask-dlg'))) return;
+    var rows=hubRows(),r=hubRowOf(hubAt.nm),
+      to=(r&&$$('[role="button"]',r)[hubAt.b])||r
+        ||rows[Math.min(hubAt.i,rows.length-1)]||$('#presentation-hub-find');
+    if(to) to.focus({preventScroll:true});
   }
   /* Up and Down go from row to row, Home and End to the first and the last,
      and Up from the first back to Find */
@@ -2980,17 +3015,20 @@
   }
   function presentationLibraryRow(p,click){
     var b=document.createElement('button');
+    /* a project's file goes by its name there, and says which project */
+    var said=p.short||p.name;
     b.type='button';b.className='presentation-hub-row';
-    b.title='Open “'+p.name+'” (Ctrl+click to stay here)';
+    b.dataset.name=p.name;
+    b.title='Open “'+said+'” (Ctrl+click to stay here)';
     var ic=document.createElement('span');ic.innerHTML=presentationIcon(p);
     var name=document.createElement('span');name.className='presentation-hub-row-name';
-    name.textContent=p.name;
+    name.textContent=said;
     var kind=document.createElement('span');kind.className='presentation-hub-row-kind';
     /* only when it says something, so rows do not all read PRESENTATION
        and squeeze the line that tells two rows apart */
     var kw=presentationKind(p);
-    kind.textContent=(kw==='presentation'?'':kw)
-      +(p.folder?((kw==='presentation'?'':', ')+p.folder):'');
+    kind.textContent=[kw==='presentation'?'':kw,p.folder,
+      p.proj?'in “'+p.proj+'”':''].filter(Boolean).join(', ');
     /* where it lives and when it was touched, under its name, so two decks
        with the same name can be told apart */
     var sub=document.createElement('span');
@@ -3025,21 +3063,19 @@
        and Delete as well as Open. They are spans with role="button", not
        buttons, because the row itself is a button and a button inside a
        button is invalid. */
-    hubRowAct(b,'copy','Duplicate \u201c'+p.name+'\u201d',function(){
+    hubRowAct(b,'copy','Duplicate \u201c'+said+'\u201d',function(){
       var made=duplicatePresentation(p.name);
       if(made) renderPresentationHub();
     });
-    hubRowAct(b,'text','Rename \u201c'+p.name+'\u201d',function(){
-      askText({title:'Rename this presentation',value:p.name,ok:'Rename'},
-      function(v){
-      if(!v||!v.trim()) return;
-      if(typeof renamePresByName==='function') renamePresByName(p.name,v.trim());
+    hubRowAct(b,'text','Rename \u201c'+said+'\u201d',function(){
+      deckRenameAsk(p.name,function(to){
       renderPresentationHub();
+      if(hubRowOf(to)) hubRowOf(to).focus();
       if(typeof renderDeckPresentationDrawer==='function')
         renderDeckPresentationDrawer();
       });
     });
-    hubRowAct(b,'minus','Delete \u201c'+p.name+'\u201d for good',function(){
+    hubRowAct(b,'minus','Delete \u201c'+said+'\u201d',function(){
       if(fdpDeleteOwned(p.name,renderPresentationHub)) return;
       askDeleteDeck(p.name,function(){
         if(typeof deletePresByName==='function') deletePresByName(p.name);
@@ -3054,7 +3090,7 @@
       if(e&&(e.ctrlKey||e.metaKey||e.shiftKey)){
         noteSessionOpen(p.name);
         renderPresTabs();
-        toast('\u201c'+p.name+'\u201d added to open tabs',5000);
+        toast('\u201c'+said+'\u201d added to open tabs',5000);
         return;
       }
       click(e);
@@ -3193,10 +3229,16 @@
     root.classList.toggle('finding',!!q);
     /* the copies kept in a binder are its, not loose here, but a search
        still finds them */
-    var kept=(!q&&typeof binderOwnNames==='function')?binderOwnNames():{};
-    var recent=savedRecentPresentationNames().filter(function(p){
+    var own=typeof binderOwnNames==='function'?binderOwnNames():{};
+    var kept=q?{}:own;
+    function named(p){
+      var bn=own[p.name];
+      if(bn){p.proj=bn;p.short=binderShort(bn,{deck:p.name,own:1});}
+      return p;
+    }
+    var recent=savedRecentPresentationNames().map(named).filter(function(p){
       return hubMatch(p,q)&&!kept[p.name];});
-    var all=libraryRows().filter(function(p){
+    var all=libraryRows().map(named).filter(function(p){
       return hubMatch(p,q)&&!kept[p.name];});
     if(!recent.length) emptyPresentationList(recentHost,
       q?'No match':'None yet');
@@ -3274,6 +3316,7 @@
        into: the second list would be the first again */
     root.classList.toggle('few',!q&&!order.length
       &&all.length<=recent.length);
+    hubFocusBack();
     var names=recent.concat(all).map(function(p){return p.name;});
     if(!root.hidden){  /* a list re-drawn behind a closed dialog paints none */
       if(/^file:/.test(hubPvName)){
@@ -3330,7 +3373,7 @@
     if(root){root.hidden=true;root.classList.remove('is-folder');}
     presentationHubDeckInert(false);
     pvForget();   /* parsed copies are for one visit */
-    hubPvStop();hubPvName='';hubOver=null;
+    hubPvStop();hubPvName='';hubOver=null;hubAt=null;
     hubDirRows=null;hubDirH=null;hubDirOnly=false;
     var back=hubOpener;hubOpener=null;
     if(!had) return;
@@ -3421,6 +3464,9 @@
     if(d){
       if(typeof overlayHide==='function') overlayHide(d);
       d.hidden=true;
+      /* a docked one gives its room back */
+      if(barDocked()&&mode==='view'){
+        deckEl.classList.remove('openbar-left','openbar-top');applyZoom();}
     }
     drawerDoors().forEach(function(b){b.setAttribute('aria-expanded','false');});
   }
@@ -3480,6 +3526,10 @@
       drawerDoors().forEach(function(b){b.setAttribute('aria-expanded','false');});
       return;
     }
+    /* docked from the pop-up, it is no longer one: a press outside it and
+       Escape leave it where it is */
+    if(c.dock!=='pop'&&overlayStack.some(function(o){return o.menu===d;}))
+      overlayHide(d);
     if(c.dock!=='pop'&&d.hidden){d.hidden=false;renderDeckPresentationDrawer();}
     drawerDoors().forEach(function(b){
       b.setAttribute('aria-expanded',(!d.hidden).toString());});
@@ -3536,6 +3586,29 @@
     host.appendChild(w);
     return w;
   }
+  /* A file pressed in the drawer is shown, and the show goes on in it:
+     where this show left it, else its start, as with the Talk panel's
+     File. What has no slides of its own to show opens as it does from
+     Home, which ends the show. */
+  function drawerEnds(nm){
+    var f=presFacts(nm);
+    return !f||(!!f.kind&&f.kind!=='logbook'&&f.kind!=='starboard')
+      ||f.group.length>0||!!binderHomeOf(nm);
+  }
+  function drawerShow(nm){
+    if(drawerEnds(nm)){choosePresentation(nm);return;}
+    partShowAt['m:'+pres.name]=cur;
+    var at=partShowAt['m:'+nm];
+    goFile(function(){
+      noteOpenSlide(pres.name,cur);
+      /* out of the project that was being shown */
+      binderCtx=null;folderPlay=null;folderPlayFrom=null;
+      lsSet(PFX+'last',nm);
+      loadPresentation(nm);activePane=-1;
+      cur=typeof at==='number'?at:0;
+    });
+    renderPresTabs();renderDeckPresentationDrawer();
+  }
   /* A closed drawer is not drawn. Redrawing it on every deck opened and
      talk started (each open deck's summary, and the version list read from
      IndexedDB and formatted) is wasted work. A hidden drawer is drawn when
@@ -3575,20 +3648,38 @@
       h.className='deck-pres-sec';h.textContent=txt;
       host.appendChild(h);
     }
+    /* ---- the files of the project being shown ---- */
+    var bn=binderOn(),own=bn&&c.pres?partTalkTabs():[];
+    if(own.length){
+      head('the project “'+bn+'”');
+      own.forEach(function(t){
+        var q=presentationSummary(t.deck)||{name:t.deck};
+        row(t.on?'current':'',presentationIcon(q),t.name,presentationKind(q),
+          t.on?'You are in this file':'Switch to “'+t.name+'”',
+          t.on?null:function(){
+            if(!barDocked()) closeDeckPresentationDrawer();
+            partTalkGo(t.key);
+            renderDeckPresentationDrawer();
+          });
+      });
+    }
     /* ---- the presentations open in this tab ---- */
-    if(c.pres){
+    var names=!c.pres?[]:openPresentationNames().filter(function(n){
+      return !bn||(n!==bn&&!binderHas(bn,n));});
+    if(c.pres&&!bn&&pres&&pres.name&&names.indexOf(pres.name)<0)
+      names.unshift(pres.name);
+    if(names.length){
       head('presentations');
-      var names=openPresentationNames().slice();
-      if(pres&&pres.name&&names.indexOf(pres.name)<0) names.unshift(pres.name);
       names.forEach(function(nm){
         var mine=(nm===pres.name);
         var q=presentationSummary(nm)||{name:nm};
         var r=row(mine?'current':'',presentationIcon(q),nm,
           presentationKind(q),
-          mine?'You are in this file':'Switch to “'+nm+'”',
+          mine?'You are in this file':drawerEnds(nm)
+            ?'End the show and go to “'+nm+'”':'Switch to “'+nm+'”',
           mine?null:function(){
             if(!barDocked()) closeDeckPresentationDrawer();
-            choosePresentation(nm);
+            drawerShow(nm);
           });
         var pinned=(typeof isPinnedPresentation==='function')
           &&isPinnedPresentation(nm);
@@ -3596,7 +3687,8 @@
           [bic('copy'),'Duplicate “'+nm+'”',function(){
             duplicatePresentation(nm);}],
           mine?[bic('text'),'Rename “'+nm+'”',function(){
-            askText({title:'Rename this presentation',value:nm,ok:'Rename'},
+            askText({title:'Rename this presentation',value:nm,ok:'Rename',
+              check:renameCheck(nm)},
             function(v){
             if(v&&v.trim()&&typeof renamePresentation==='function')
               renamePresentation(v.trim());
@@ -3622,7 +3714,7 @@
             closeOpenPresentation(nm);
             renderPresTabs();renderDeckPresentationDrawer();
           }],
-          [bic('minus'),'Delete “'+nm+'” for good',function(){
+          [bic('trash'),'Delete “'+nm+'”',function(){
             if(fdpDeleteOwned(nm,renderDeckPresentationDrawer)) return;
             askDeleteDeck(nm,function(){
               if(typeof deletePresByName==='function') deletePresByName(nm);
@@ -3630,16 +3722,11 @@
             });
           }]]);
       });
-      if(!names.length){
-        var e0=document.createElement('div');e0.className='deck-pres-empty';
-        e0.textContent='No presentation is open.';
-        host.appendChild(e0);
-      }
     }
     /* ---- the notebooks ---- */
-    if(c.nb){
+    var nbs=c.nb?openNotebookRows():[];
+    if(nbs.length){
       head('notebooks');
-      var nbs=openNotebookRows();
       nbs.forEach(function(n){
         var r=row('',bic('doc'),n.label,n.kind,
           'End the show and go to this notebook',
@@ -3655,28 +3742,17 @@
           renderDeckPresentationDrawer();
         }]]);
       });
-      if(!nbs.length){
-        var e=document.createElement('div');e.className='deck-pres-empty';
-        e.textContent='No notebook is open.';
-        host.appendChild(e);
-      }
     }
     /* ---- this deck's saved versions ---- */
     if(c.vers&&typeof histIndex==='function'){
-      head('versions');
-      var vh=document.createElement('div');
-      vh.className='deck-pres-empty';vh.textContent='Looking';
-      host.appendChild(vh);
-      var want=pres&&pres.name;
+      /* (which drawing of the list this is: it may be drawn again, or the
+         deck changed, under the promise) */
+      var mark=host._vers={};
       histIndex().then(function(ix){
-        /* the deck may have changed under the promise */
-        if(!pres||pres.name!==want||!vh.parentNode) return;
+        if(host._vers!==mark) return;
         var rows=(ix||[]).slice(-6).reverse();
-        if(!rows.length){
-          vh.textContent='No versions yet';
-          return;
-        }
-        vh.remove();
+        if(!rows.length) return;
+        head('versions');
         rows.forEach(function(v){
           /* The index's fields are `nm` (a checkpoint's name), `why`
              (opened / saved / checkpoint) and `at` (ms). The History rail's
@@ -3696,9 +3772,7 @@
             r.title=lab+', '+histClock(v.at)+(v.why?(', '+v.why):'');
           r.classList.add('deck-pres-ver');
         });
-      }).catch(function(){
-        if(vh.parentNode) vh.textContent='Versions could not be read.';
-      });
+      }).catch(function(){});
     }
   }
   /* the dock menu: where it sits, and what it lists */
@@ -3748,7 +3822,7 @@
        docked bar is part of the frame, not an overlay. */
     if(!barDocked()&&typeof overlayShow==='function')
       overlayShow($('#deck-pres-open')||null,d);
-    else d.hidden=false;
+    else {d.hidden=false;barApply();}
     /* drawn as it opens: a closed drawer is never kept up to date */
     renderDeckPresentationDrawer();
     drawerDoors().forEach(function(b){b.setAttribute('aria-expanded','true');});
@@ -3845,6 +3919,7 @@
       hub.addEventListener('mousemove',function(e){
         if(e.movementX||e.movementY) hubPoint(e.target);});
       hub.addEventListener('focusin',function(e){hubPoint(e.target);});
+      hub.addEventListener('focusin',function(e){hubFocusNote(e.target);});
       hub.addEventListener('keydown',hubArrow);
     }
     var newer=$('#presentation-hub-new');
@@ -3975,9 +4050,6 @@
       if(o) o.addEventListener('click',function(){
         if(menu) overlayHide(menu);openPresentationHub();});
     });
-    /* a browser that cannot open a folder cannot open a project's */
-    var mop=$('#mi-openproj');
-    if(mop&&!window.showDirectoryPicker) mop.hidden=true;
     /* Open's Logbook, Starboard and Notes: the Open pop-up (app.js) at
        that kind's list. It shuts on a click outside it, this one too. */
     var dm=$('#dc-menu');
@@ -4292,8 +4364,6 @@
       renderPresTabs();status();viewNbShut();return;}
     if(pres.nb&&A.shells&&A.shells[pres.nb]&&A.activate)
       A.activate(pres.nb);
-    if(pres.view&&A.applySnapshot)
-      A.applySnapshot(pres.nb||A.active,pres.view);
     A.enterStyling(pres,function(){markDirty();});
     renderPresTabs();
     status();
@@ -4833,8 +4903,7 @@
     applyCellColor(box,a);
     b.style.zoom=((a.ts||1)*miniHNow/SW_REF_H).toFixed(4);
     b.setAttribute('aria-hidden','true');   /* decorative */
-    b.removeAttribute('id');
-    $$('[id]',b).forEach(function(n){n.removeAttribute('id');});
+    stripIds(b);
     /* cut as the canvas cuts it */
     applyCrop(b,a);
     if(a.crop) box.classList.add('an-cropped');
@@ -4981,14 +5050,9 @@
      6% of a 116x66px miniature is ~7x4px, and the fallback box proxy
      below is already only 8% tall, so this is no outlier. */
   var DG_HIT=6;
-  /* Which slides. One selector builder with two independent scopes (the
-     outline sheet's and the put's), because "move the headings in section
-     2" and "show me outlines of slides 4-9" are different questions asked
-     at different moments. */
-  /* The put button's own scope is gone: it reads the selection, so a
-     second answer to "which slides" would only be a way to disagree with
-     itself. The sheet keeps one, because it says which slides the column
-     shows. */
+  /* Which slides the side column lists: every one, a section's, or a run
+     of numbers. The boxes of the slides it lists are the ones shown, and a
+     slide picked there narrows that to the picked ones (dgSlideOn). */
   var dgSheetScope={kind:'all'};
   function dgInScope(sc,si){
     if(!sc||sc.kind==='all') return true;
@@ -4998,21 +5062,16 @@
     return no>=sc.from&&no<=sc.to;
   }
   function dgScopeLabel(sc){
-    if(!sc||sc.kind==='all') return 'on every slide';
+    if(!sc||sc.kind==='all') return 'Every slide';
     if(sc.kind==='sec'){
       var meta=(pres.sections||{})[sc.sec];
-      return 'in \u00a7'+((meta&&meta.name)||'section');
+      return '\u00a7 '+((meta&&meta.name)||'Section');
     }
-    return 'slides '+sc.from+'\u2013'+sc.to;
+    return sc.from===sc.to?'Slide '+sc.from
+      :'Slides '+sc.from+'\u2013'+sc.to;
   }
-  /* a typed range, made safe (JVR-05). Sort first, then clamp both
-     ends: clamping the first endpoint only upward and the second only
-     downward and swapping afterwards let a reversed out-of-range input
-     like 999-1 store from=1,to=999 on a twelve-slide deck. dgInScope
-     compares against real slide numbers, so the selection was never
-     wrong -- but dgScopeLabel is the only place a user can read back
-     which slides are in scope, and it read those numbers out. An empty
-     deck yields 1..1 rather than the degenerate 1..0. */
+  /* a typed range, made safe: in order first, then both ends on the
+     presentation, so 999-1 on twelve slides is 1 to 12 */
   function dgRange(a,b,total){
     var last=Math.max(1,total);
     function fit(n){return Math.min(last,Math.max(1,n));}
@@ -5020,38 +5079,41 @@
   }
   function dgScopeSelect(sc,onchange){
     var sel=document.createElement('select');
-    sel.className='dg-scope';
-    sel.title='Which slides this applies to';
+    sel.className='dg-scope';sel.dataset.ck='dg-scope';
+    sel.title='Which slides to show';
+    sel.setAttribute('aria-label',sel.title);
     function opt(v,label){
       var o=document.createElement('option');
       o.value=v;o.textContent=label;sel.appendChild(o);return o;
     }
-    opt('all','on every slide');
+    opt('all','Every slide');
     /* only sections actually in use: an empty registry entry is not a
        place a slide can be */
     var used={};
     (pres.slides||[]).forEach(function(sl){
       if(sl&&sl.sec) used[sl.sec]=1;});
     Object.keys(used).forEach(function(id){
-      var meta=(pres.sections||{})[id];
-      opt('sec:'+id,'in \u00a7'+((meta&&meta.name)||'section'));
-    });
-    opt('range','slides');
-    sel.value=sc.kind==='all'?'all'
-      :sc.kind==='sec'?('sec:'+sc.sec):'range';
+      opt('sec:'+id,dgScopeLabel({kind:'sec',sec:id}));});
+    /* the run of numbers in use has a row of its own, so that choosing the
+       one below asks for others */
+    if(sc.kind==='range') opt('now',dgScopeLabel(sc));
+    opt('range',sc.kind==='range'?'Other slide numbers':'Some slide numbers');
+    function now(){
+      return sc.kind==='sec'?'sec:'+sc.sec:sc.kind==='range'?'now':'all';}
+    sel.value=now();
     sel.addEventListener('change',function(){
       var v=sel.value;
       if(v==='all'){sc.kind='all';}
       else if(v.indexOf('sec:')===0){sc.kind='sec';sc.sec=v.slice(4);}
-      else {
+      else if(v==='range'){
         var total=(pres.slides||[]).length;
         /* the editor asks the question itself; the change lands in its
            answer */
         askText({title:'Which slides?',label:'Slide numbers, such as 4-9',
-          value:'1-'+total,ok:'Use these slides'},function(got){
+          value:sc.kind==='range'?sc.from+'-'+sc.to:'1-'+total,
+          ok:'Use these slides'},function(got){
           var mm=got&&got.match(/^\s*(\d+)\s*(?:[-\u2013]\s*(\d+))?\s*$/);
-          if(!mm){sel.value=sc.kind==='all'?'all'
-            :sc.kind==='sec'?('sec:'+sc.sec):'range';return;}
+          if(!mm){sel.value=now();return;}
           sc.kind='range';
           var r=dgRange(parseInt(mm[1],10),
             parseInt(mm[2]||mm[1],10),total);
@@ -5073,6 +5135,38 @@
      by a write that lays the new body out inside the click. A second
      redraw before that frame keeps the place the first one was keeping. */
   var dgKeepOwed=null;
+  /* The control in hand keeps the keyboard when what it is in is drawn
+     again: the one of the same data-ck gets it, and a field of words its
+     caret. */
+  function dgHeld(el){
+    var at=document.activeElement;
+    if(!at||!el.contains(at)||!at.dataset.ck) return null;
+    return {k:at.dataset.ck,at:at.isContentEditable?caretAt(at):null,
+      pos:/^text/.test(at.type||'')?[at.selectionStart,at.selectionEnd]:null};
+  }
+  function dgHeldBack(el,was){
+    if(!was) return;
+    var to=$$('[data-ck]',el).filter(function(e){
+      return e.dataset.ck===was.k;})[0];
+    if(!to||to===document.activeElement) return;
+    to.focus({preventScroll:true});
+    if(was.at) caretPut(to,was.at);
+    if(was.pos) to.setSelectionRange(was.pos[0],was.pos[1]);
+  }
+  /* A field here keeps its keys from the slide. With nothing typed in it
+     (`same`), Ctrl+Z and Ctrl+Y are the presentation's. */
+  function dgKeys(e,same){
+    if(same&&(e.ctrlKey||e.metaKey)&&!e.altKey&&/^[zy]$/i.test(e.key||'')){
+      e.preventDefault();e.stopPropagation();
+      if(/y/i.test(e.key)||e.shiftKey) redo(); else undo();
+    } else keysHeld(e,true);
+  }
+  /* The screen that is open (this one, or All text) drawn again once the
+     press or the key that changed a field is over (paneRebuild): a field is
+     left by pressing a button, or by Tab, and what it goes to has to be
+     there still. */
+  var dgAgain=null;
+  function dgSoon(){if(dgAgain) dgAgain.soon();}
   function dgBodyKeep(ov){
     var b=ov&&ov.querySelector('#dg-body');
     var g=ov&&ov.querySelector('.dgt-grid');
@@ -5132,8 +5226,9 @@
     return held.apply().n;
   }
   function dgClose(){
+    if(plcDragOff) plcDragOff();
     var ov=$('#deck-design');
-    if(ov) ov.remove();
+    if(ov){ov.remove();dgAgain=null;}
     document.removeEventListener('keydown',dgKey,true);
   }
   function dgKey(e){
@@ -5143,17 +5238,14 @@
          its own */
       var sd=$('#ss-dlg'); if(sd&&!sd.hidden) return;
       e.preventDefault();e.stopPropagation();
-      /* an armed match is let go of first */
+      /* a drag is put back, and an armed match let go of, first */
+      if(plcDragOff){plcDragOff();return;}
       if(dgMatchArm){dgMatchArm=false;dgBodyKeep($('#deck-design'));return;}
       dgClose();}
   }
   /* whether a row of the side list still has anything to show */
   function dgListed(key){
-    if(/^obj:/.test(key)){
-      var was=dgSel;dgSel=key;
-      var n=dgRows().length;dgSel=was;
-      return n>0;
-    }
+    if(/^obj:/.test(key)) return dgHowMany(key)>0;
     if(/^(ws|ps):/.test(key)) return tstyleWearers(key.slice(3))>0;
     return !!styleDef(key)&&dgFamilyWearers(key).length>0;
   }
@@ -5193,8 +5285,7 @@
   /* the table showing only what differs; the screen opened by Change
      styles (and the row it asked for) */
   var dgOnlyOdd=false,dgDoor=false,dgWant='';
-  /* The slides picked in the strip are a set, and the table is what they
-     narrow. Empty means every slide. */
+  /* The slides picked in the side column. None picked is all it lists. */
   var dgSheetPick={};
   function dgPickedAny(){
     for(var k in dgSheetPick) if(dgSheetPick[k]) return true;
@@ -5205,14 +5296,37 @@
     for(var k in dgSheetPick) if(dgSheetPick[k]) n++;
     return n;
   }
-  /* `text` is every text box whatever style it wears, or none: a box
-     that has never been given a named style appeared in no table at
-     all, and an unstyled box is exactly the thing you go looking for */
-  var DG_OBJ_KINDS=[['text','All text boxes','text'],
-    ['cell','Figures','cellcard'],
-    ['image','Pictures','image'],['rect','Shapes','shapes'],
-    ['table','Tables','table'],['flip','Flip books','flipbook'],
-    ['arrow','Arrows and lines','arrow']];
+  /* whether the boxes of a slide are shown */
+  function dgSlideOn(si){
+    return dgPickedAny()?!!dgSheetPick[si]:dgInScope(dgSheetScope,si);
+  }
+  function dgSomeOff(){
+    return (pres.slides||[]).some(function(_s,si){return !dgSlideOn(si);});}
+  /* the way back from some of the slides to all of them */
+  function dgShowAll(ov){
+    if(!dgSomeOff()) return null;
+    var n=dgPickedCount(),b=document.createElement('button');
+    b.type='button';b.className='dbtn dg-b primary dg-allof';
+    b.dataset.ck='dg-allof';
+    b.textContent=(n?n+' slide'+(n===1?'':'s')+' picked'
+      :dgScopeLabel(dgSheetScope)+' only')+'. Show all';
+    b.title='Show the boxes of every slide again';
+    b.addEventListener('click',function(e){
+      e.stopPropagation();dgSheetPick={};dgSheetScope={kind:'all'};
+      dgBodyKeep(ov);});
+    return b;
+  }
+  /* What is not a style of text: each kind of object, its name in the list,
+     and one of them. `text` is every text box, whatever it wears, and
+     `loose` the ones that wear nothing. */
+  var DG_OBJ_KINDS=[['text','All text boxes','box'],
+    ['loose','Text with no style','box'],['cell','Figures','figure'],
+    ['image','Pictures','picture'],['chart','Charts','chart'],
+    ['rect','Shapes','shape'],['table','Tables','table'],
+    ['flip','Flip books','flip book'],['arrow','Arrows and lines','line'],
+    ['code','Code boxes','code box'],['html','HTML boxes','HTML box'],
+    ['video','Films and sounds','film'],['web','Web pages','web page'],
+    ['camera','Cameras','camera']];
   function dgIsObj(){return /^obj:/.test(dgSel);}
   /* ---- A word or paragraph style, on the Style system ----
      ('ws:term', 'ps:h1') what it looks like, every field one control,
@@ -5228,8 +5342,7 @@
     var own=(pres.tstyles&&pres.tstyles[id])||{};
     function put(k,v){
       tstyleSet(id,k,v);
-      tstylesApply();markDirty();
-      dgRail(ov);dgBody(ov);
+      tstylesApply();markDirty();dgSoon();
     }
     var head=document.createElement('div');head.className='dg-viewhead';
     var n=tstyleWearers(id);
@@ -5312,15 +5425,9 @@
     }
     colours('Colour','color');
     colours('Background','bg');
-    var fr=row('Typeface');
-    var fs=document.createElement('select');
-    fs.setAttribute('aria-label','Typeface');
-    var o0=document.createElement('option');o0.value='';
-    o0.textContent='The text’s own';fs.appendChild(o0);
-    FONTS.forEach(function(f){
-      var o=document.createElement('option');o.value=f.id;o.textContent=f.label;
-      fs.appendChild(o);});
-    fs.value=d.font||'';
+    var fr=row('Font');
+    var fs=fontMenu(d.font,'The text’s own');
+    fs.setAttribute('aria-label','Font');
     fs.addEventListener('change',function(){put('font',fs.value);});
     fr.appendChild(fs);
     var sr=row('Size');
@@ -5342,7 +5449,7 @@
     rs.disabled=!Object.keys(own).length;
     rs.title='Back to how '+base.label+' looks in a new presentation';
     rs.addEventListener('click',function(){
-      tstyleReset(id);tstylesApply();markDirty();dgRail(ov);dgBody(ov);});
+      tstyleReset(id);tstylesApply();markDirty();dgSoon();});
     foot.appendChild(rs);
     if(word){
       var how=document.createElement('span');how.className='dg-tshow';
@@ -5365,12 +5472,25 @@
     DG_OBJ_KINDS.forEach(function(p){if(p[0]===k) out=p[1];});
     return out;
   }
+  /* one of them, or several: "box", "pictures" */
+  function dgWord(n){
+    var w='box';
+    if(dgIsObj()) DG_OBJ_KINDS.forEach(function(p){
+      if(p[0]===dgObjKind()) w=p[2];});
+    return n===1?w:w+(/x$/.test(w)?'es':'s');
+  }
+  /* the row of the side list a thing is on */
+  function dgRowOf(a){
+    if(a.k==='text') return a.style&&styleDef(a.style)?a.style:'obj:loose';
+    return /^(arrow|line|draw)$/.test(a.k)?'obj:arrow':'obj:'+a.k;
+  }
   function dgAnnotMatches(a){
     if(!a) return false;
     if(dgIsObj()){
       var k=dgObjKind();
-      if(k==='arrow') return a.k==='arrow'||a.k==='line'||a.k==='draw';
-      return a.k===k;
+      return k==='text'||k==='loose'
+        ?a.k==='text'&&(k==='text'||dgRowOf(a)==='obj:loose')
+        :dgRowOf(a)===dgSel;
     }
     return a.k==='text'&&dgInFamily(a.style,dgSel);
   }
@@ -5378,8 +5498,7 @@
   function dgRows(){
     var out=[];
     (pres.slides||[]).forEach(function(sl,si){
-      /* the slides picked in the strip narrow the table to them */
-      if(dgPickedAny()&&!dgSheetPick[si]) return;
+      if(!dgSlideOn(si)) return;
       (sl.annots||[]).forEach(function(a,ai){
         if(dgAnnotMatches(a)) out.push({si:si,ai:ai,a:a});
       });
@@ -5387,6 +5506,31 @@
     return out;
   }
   function dgRowKey(r){return r.si+':'+r.ai;}
+  /* how many of a row of the list there are, on every slide */
+  function dgHowMany(key){
+    var was=dgSel,n=0;
+    dgSel=key;
+    (pres.slides||[]).forEach(function(sl){
+      (sl.annots||[]).forEach(function(a){if(dgAnnotMatches(a)) n++;});});
+    dgSel=was;
+    return n;
+  }
+  /* not to be changed from here: locked, or on a slide of a linked
+     presentation that is read only */
+  function dgShut(r){
+    return lockedAll(r.a)||slideReadOnly(pres.slides[r.si]);}
+  function dgShutSay(n){
+    return !n?'':n===1?'. 1 is locked and stayed as it was'
+      :'. '+n+' are locked and stayed as they were';}
+  /* Boxes changed from here. What is cloned from them, or linked to them,
+     follows as it does an edit on the slide. */
+  function dgEdited(rows){
+    var tied=rows.filter(function(r){return r.a.cmp||lnkOnALink(r.a);});
+    /* (a link to a middle or a foot reads the slide as it is drawn) */
+    if(tied.some(function(r){return r.si===cur;})) refresh();
+    tied.forEach(function(r){lnkFollowOne(r.si,r.a);});
+    dgWrite();
+  }
   function dgMarkedRows(rows){
     return rows.filter(function(r){return dgMarked[dgRowKey(r)];});
   }
@@ -5395,7 +5539,7 @@
      out of step with itself. */
   var DG_MATCH={
     pos:['x','y'],
-    size:['w','h','size'],
+    size:['w','h','fh','size'],
     colour:['color','bg','bgc','bdc','fill','fillc','fp','grad',
       'txcol','bgcol'],
     font:['font','b','i','align','lh','pspace']
@@ -5409,22 +5553,28 @@
     });
     return out;
   }
+  /* The boxes changed to be as `src` is, in what was chosen. One whose
+     position is locked stays where it is, and a tied caption goes with its
+     figure. */
   function dgMatchTo(src,rows){
-    var fields=dgMatchFields(),n=0;
+    var fields=dgMatchFields(),did=[];
     rows.forEach(function(r){
-      if(r.a===src) return;
-      fields.forEach(function(f){
-        if(src[f]===undefined) delete r.a[f];
-        else r.a[f]=(typeof src[f]==='object'&&src[f])
-          ?deep(src[f]):src[f];
+      if(r.a===src||dgShut(r)) return;
+      var go=fields.filter(function(f){
+        return !(pinned(r.a)&&(f==='x'||f==='y'));});
+      plcCarry(r,function(){
+        go.forEach(function(f){
+          if(src[f]===undefined) delete r.a[f];
+          else r.a[f]=(typeof src[f]==='object'&&src[f])
+            ?deep(src[f]):src[f];
+        });
+        /* its place is measured from the corner the other's is */
+        if(go.indexOf('x')>=0){
+          if(src.anch) r.a.anch=src.anch; else delete r.a.anch;}
       });
-      /* a matched box is no longer anchored to whatever it was, but to
-         what the position it was given is measured from */
-      if(fields.indexOf('x')>=0){
-        if(src.anch) r.a.anch=src.anch; else delete r.a.anch;}
-      n++;
+      did.push(r);
     });
-    return n;
+    return did;
   }
   function dgSwatch(v,fallback){
     var s=document.createElement('span');
@@ -5436,11 +5586,10 @@
   }
   /* The table edits colour, fill and face too. A colour cell is the swatch
      as a picker, with a Default (or None, for the fill) button beside it,
-     and the Face cell is the ribbon's typeface list. Every write goes the
-     way dgNum's does: markDirty, refresh, the strip, the body kept. */
+     and the Face cell is the ribbon's typeface list. */
   function dgWrite(){
     markDirty();refresh();renderFilm();
-    var ov=$('#deck-design'); if(ov){dgRail(ov);dgBodyKeep(ov);}
+    dgSoon();
   }
   /* which of the two a box has at all: its words' or lines' colour, and a
      fill behind it. A picture and a figure have neither, and a control that
@@ -5477,6 +5626,8 @@
     ci.classList.toggle('dgt-unset',!own||none);
     ci.classList.toggle('dgt-nofill',none);
     ci.title=isFill?'Fill colour':'Colour';
+    ci.dataset.ck=(isFill?'fill:':'ink:')+dgRowKey(r);
+    ci.disabled=dgShut(r);
     ci.addEventListener('click',function(e){e.stopPropagation();});
     wellHold(ci,a,['color','txcol','bg','bgc','bgcol','fill','fillc',
       'grad','fp'],dgWrite);
@@ -5485,10 +5636,12 @@
       ci.classList.remove('dgt-unset','dgt-nofill');
       markDirty();refresh();
     });
-    ci.addEventListener('change',function(){dgWrite();});
+    ci.addEventListener('change',function(){dgEdited([r]);});
     wrap.appendChild(ci);
     var nb=document.createElement('button');
     nb.className='dbtn dgt-colb';nb.type='button';
+    nb.dataset.ck=(isFill?'nofill:':'noink:')+dgRowKey(r);
+    nb.disabled=dgShut(r);
     nb.textContent=isFill?'None':'Default';
     nb.title=!isFill?'Back to the style’s colour'
       :none?'Put the fill back':'Take the fill off';
@@ -5505,105 +5658,98 @@
       else if(isCell) delete a.bgcol;
       else if(isShp(a)) a.fill=1;
       else delete a.bg;
-      dgWrite();
+      dgEdited([r]);
     });
     /* Default with no colour of its own did nothing */
     if(isFill||own) wrap.appendChild(nb);
     return wrap;
   }
-  /* One list of typefaces, copied into each row's menu. Building the
-     seventeen options per row was a sixth of the table's cost. */
-  var dgFaceTpl=null;
-  function dgFaceList(){
-    if(!dgFaceTpl){
-      dgFaceTpl=document.createElement('select');
-      var o0=document.createElement('option');
-      o0.value='';o0.textContent='Default';dgFaceTpl.appendChild(o0);
-      FONTS.forEach(function(f){
-        var o=document.createElement('option');
-        o.value=f.id;o.textContent=f.label;dgFaceTpl.appendChild(o);
-      });
-    }
-    return dgFaceTpl;
-  }
   function dgFaceCell(r){
-    var sel=dgFaceList().cloneNode(true);
+    var sel=fontMenu(r.a.font,'Default');
     sel.className='dgt-face dgt-facesel';
-    var seen={};
-    FONTS.forEach(function(f){seen[f.id]=1;});
-    /* a typed family name is not in the table: offer it as itself */
-    if(r.a.font&&!seen[r.a.font]){
-      var ox=document.createElement('option');
-      ox.value=r.a.font;ox.textContent=r.a.font;sel.appendChild(ox);
-    }
-    sel.value=r.a.font||'';
     sel.title='Font';
+    sel.dataset.ck='font:'+dgRowKey(r);
+    sel.disabled=dgShut(r);
     sel.addEventListener('click',function(e){e.stopPropagation();});
-    sel.addEventListener('keydown',keysHeld);
+    sel.addEventListener('keydown',function(e){dgKeys(e,true);});
     sel.addEventListener('change',function(){
       if(sel.value) r.a.font=sel.value; else delete r.a.font;
-      dgWrite();
+      dgEdited([r]);
     });
     return sel;
   }
   /* A box's place on the page, in per cent: one pinned to a corner is
-     stored as its distance from it. A text box's height is measured on the
-     slide on screen, and a guess off it. */
+     stored as its distance from it. A text box is as tall as its words: on
+     the slide on screen they are measured there, and the others' where
+     dgMeasure drew them. */
   function dgBox(a){
     var s=pres.slides[cur],i=(s&&s.annots||[]).indexOf(a),
       l=i>=0&&stage?stage.querySelector('.annot-layer'):null,
       b=l?annotBoxPct(l,s,i):null;
-    var h=b?b.b-b.t:(a.h!=null?a.h:wordsTall(a.text,a.w||30));
+    var h=b?b.b-b.t:a.h!=null?a.h:isShapeText(a)&&a.fh?a.fh
+      :dgTalls&&dgTalls.get(a);
+    if(h==null) h=wordsTall(a.text,a.w||30);
     var p=anchorPos(a,a.w,h);
     return {x:p.x,y:p.y,h:h};
   }
-  /* pt: the cell reads and writes points, the unit the ribbon's Text size
-     box and the type screen use. A box that says nothing shows what it
-     gets, greyed, rather than an empty cell. */
-  function dgNum(r,key,step,pt){
+  /* A box's number, in the unit the ribbon has for it: its place and its
+     width in millimetres of its page, its text size in points. A box that
+     says nothing shows what it gets, greyed, rather than an empty cell. */
+  var DG_NUM={x:'X, in millimetres',y:'Y, in millimetres',
+    w:'Width, in millimetres',size:'Text size, in points'};
+  function dgNum(r,key){
+    var a=r.a,pt=key==='size',horiz=key!=='y';
     var inp=document.createElement('input');
-    inp.type='number';inp.step=step||'0.5';inp.className='dgt-n';
-    var v0=r.a[key],placed=!!r.a.anch&&(key==='x'||key==='y');
-    if(placed) v0=dgBox(r.a)[key];
-    if(pt){
-      inp.value=(v0!=null)?Math.round(sizePt(v0)):'';
-      /* what an empty size is drawn at: the slide's default (fontPx), not
-         the type's size, which only applying the type writes onto a box */
-      var eff=r.a.k==='table'?2.2:2.6;
-      inp.placeholder=String(Math.round(sizePt(eff)));
-      inp.title='Text size, in points';
-    } else {
-      inp.value=(v0!=null)?Math.round(v0*10)/10:'';
-      inp.title=key.toUpperCase()+' of this box';
+    inp.type='number';inp.step=pt?'1':'0.5';inp.className='dgt-n';
+    inp.dataset.ck=key+':'+dgRowKey(r);
+    inp.title=DG_NUM[key];
+    inp.setAttribute('aria-label',DG_NUM[key]+', slide '+slideNoSay(r.si));
+    inp.disabled=pt||key==='w'?dgShut(r):plcHeld(r);
+    function now(){
+      var v=pt?a.size:key==='w'?a.w:dgBox(a)[key];
+      return v==null?'':pt?String(Math.round(sizePt(v)))
+        :String(Math.round(plcMm(v,horiz,r.si)*10)/10);
     }
+    /* what an empty size is drawn at: the slide's default (fontPx), not the
+       style's size, which only applying the style writes onto a box */
+    if(pt) inp.placeholder=String(Math.round(sizePt(a.k==='table'?2.2:2.6)));
+    inp.value=now();
     inp.addEventListener('click',function(e){e.stopPropagation();});
     inp.addEventListener('keydown',function(e){
-      keysHeld(e,true);
+      dgKeys(e,inp.value===now());
       if(e.key==='Enter') inp.blur();
     });
     inp.addEventListener('change',function(){
       var v=parseFloat(inp.value);
-      /* an emptied size is the style's again; a box cannot be without a
-         place or a width, so those fields go back to what they were */
-      if(!isFinite(v)){if(pt) delete r.a[key];}
-      else if(placed){
-        var q=dgBox(r.a);
-        anchorSet(r.a,key==='x'?v:q.x,key==='y'?v:q.y,r.a.w,q.h);
+      if(pt){
+        /* an emptied size is the default again */
+        if(v>0) dgSizeTo(a,v); else delete a.size;
+      } else {
+        /* a box cannot be without a place or a width */
+        if(!isFinite(v)||(key==='w'&&v<=0)||inp.value===now()){
+          inp.value=now();return;}
+        var to=plcPct(v,horiz,r.si);
+        plcPut(r,key==='x'?to:null,key==='y'?to:null,key==='w'?to:null);
       }
-      else r.a[key]=pt?Math.round(ptSize(v)*100)/100:Math.round(v*10)/10;
-      if(isFinite(v)&&pt) r.a[key]=sizeClamp(r.a[key]);
-      if(isFinite(v)&&key==='w'&&r.a.w<1) r.a.w=1;
-      markDirty();refresh();renderFilm();
-      var ov=$('#deck-design'); if(ov){dgRail(ov);dgBodyKeep(ov);}
+      dgEdited([r]);
+      inp.value=now();
     });
     return inp;
   }
-  /* a column's width, by its heading; the numbers share what is left */
-  var DG_COLW={'':'26px','Slide':'40px','Contents':'minmax(150px,1.7fr)',
-    'Differs from style':'minmax(190px,1.6fr)','Font':'minmax(86px,.7fr)',
+  /* a box's words at a size in points, all of them, as on the ribbon */
+  function dgSizeTo(a,pt){
+    runSizesOff(a);
+    a.size=sizeClamp(Math.round(ptSize(pt)*100)/100);
+  }
+  /* a column's width, by its heading */
+  var DG_COLW={'':'26px','Slide':'52px','Contents':'minmax(150px,1.7fr)',
+    'Differs from style':'minmax(190px,1.6fr)','X (mm)':'minmax(62px,.45fr)',
+    'Y (mm)':'minmax(62px,.45fr)','Width (mm)':'minmax(88px,.5fr)',
+    'Size (pt)':'minmax(66px,.45fr)','Font':'minmax(86px,.7fr)',
     'Colour':'88px','Fill':'74px'};
   function dgOddRow(r){
-    var d=r.a.k==='text'&&!r.a.hide&&r.a.style&&styleDef(r.a.style);
+    var d=r.a.k==='text'&&!r.a.hide&&r.a.style
+      &&!slideReadOnly(pres.slides[r.si])&&styleDef(r.a.style);
     return !!d&&!stdMatchesStyle(r.a,d);
   }
   /* what is not as the style says, in words, and the way back */
@@ -5616,8 +5762,9 @@
     var b=document.createElement('button');
     b.type='button';b.className='dbtn dgt-colb dgt-reset';b.textContent='Reset';
     b.title='Put the '+d.label+' style back on this box';
+    b.disabled=dgShut(r);
     b.addEventListener('click',function(e){
-      e.stopPropagation();styleReset(r.a,r.a.style);dgWrite();});
+      e.stopPropagation();styleReset(r.a,r.a.style);dgEdited([r]);});
     wrap.appendChild(b);
     return wrap;
   }
@@ -5626,8 +5773,12 @@
   function dgOneLine(a){
     return a.k==='text'&&!boxHasList(a)&&!/\n/.test(String(a.text||''));
   }
+  /* one pinned to a corner of the page is as far down it as it is tall */
+  function dgMeasurePins(rows){
+    dgMeasure(rows.filter(function(r){return r.a.anch;}));}
   function dgTable(body,ov){
     var rows=dgRows();
+    dgMeasurePins(rows);
     var odd=rows.filter(dgOddRow);
     if(!odd.length) dgOnlyOdd=false;
     /* a match needs its source, which may well be one that does not */
@@ -5638,15 +5789,16 @@
       var b=document.createElement('button');
       b.className='dbtn dg-b'+(cls?' '+cls:'');
       b.innerHTML=label;b.title=title;
+      b.dataset.ck='dgt-'+bar.childNodes.length;
       b.addEventListener('click',function(e){e.stopPropagation();fn(b);});
       bar.appendChild(b);
       return b;
     }
-    btn('Select all','Tick all of this kind',
+    if(rows.length) btn('Select all','Tick every one shown',
       function(){
         shown.forEach(function(r){dgMarked[dgRowKey(r)]=1;});
         dgBodyKeep(ov);
-      }).disabled=!rows.length;
+      });
     if(odd.length){
       var ob=btn(bic('eye')+' Only the '+odd.length
           +(odd.length===1?' that differs':' that differ'),
@@ -5678,14 +5830,13 @@
       what.appendChild(o);
     });
     what.title='Choose what is matched';
+    what.dataset.ck='dgt-what';
     what.addEventListener('change',function(){
       dgMatchWhat=what.value;dgBodyKeep(ov);});
     if(picked) bar.appendChild(what);
-    /* The size for all of them at once. A named type has its size on the
-       left, but the plain-text-boxes bucket had only a table with a blank
-       Size cell per row. This is one box in points, applied to the ticked
-       rows, or to every row when none is ticked. */
-    var isTx=!dgIsObj()||dgObjKind()==='text';
+    /* The size for all of them at once: one box in points, for the ticked
+       rows, or for every row when none is ticked. */
+    var isTx=!dgIsObj()||/^(text|loose)$/.test(dgObjKind());
     if(isTx&&rows.length){
       var szw=document.createElement('span');szw.className='dgt-szw';
       var szl=document.createElement('span');szl.className='dgt-szlab';
@@ -5694,20 +5845,21 @@
       szi.type='number';szi.className='dgt-n dgt-szin';
       szi.step='1';szi.min='4';szi.max='200';szi.placeholder='pt';
       szi.title='Text size, in points';
+      szi.setAttribute('aria-label',szi.title);
+      var all=marked.length?marked:shown,
+        open=all.filter(function(r){return !dgShut(r);});
       var setSize=function(){
         var pt=parseFloat(szi.value);
         if(!isFinite(pt)||pt<=0){toast('Type a size in points first');
           return;}
-        var to=marked.length?marked:shown;
-        to.forEach(function(r){
-          r.a.size=sizeClamp(Math.round(ptSize(pt)*100)/100);});
-        dgWrite();
-        toast(to.length+' box'+(to.length===1?'':'es')+' at '
-          +Math.round(pt)+' pt');
+        open.forEach(function(r){dgSizeTo(r.a,pt);});
+        dgEdited(open);
+        toast(open.length+' box'+(open.length===1?'':'es')+' at '
+          +Math.round(pt)+' pt'+dgShutSay(all.length-open.length));
       };
       szi.addEventListener('click',function(e){e.stopPropagation();});
       szi.addEventListener('keydown',function(e){
-        keysHeld(e,true);
+        dgKeys(e,!szi.value);
         if(e.key==='Enter'){e.preventDefault();setSize();}
       });
       szw.appendChild(szi);
@@ -5718,33 +5870,27 @@
         :shown.length===1?'Set 1 box'
         :((shown.length<rows.length?'Set these ':'Set all ')+shown.length);
       szb.title='Change the text size of these boxes';
+      szb.disabled=!open.length;
       szb.addEventListener('click',function(e){
         e.stopPropagation();setSize();});
       szw.appendChild(szb);
       bar.appendChild(szw);
     }
-    var count=document.createElement('span');
-    count.className='dgt-count';
-    if(dgPickedAny()){
-      var np=dgPickedCount();
-      var only=document.createElement('button');
-      only.className='dbtn dg-b primary';
-      only.textContent=np+' slide'+(np===1?'':'s')+' picked. Show all';
-      only.title='Show every slide again';
-      only.addEventListener('click',function(e){
-        e.stopPropagation();dgSheetPick={};dgBodyKeep(ov);});
-      bar.appendChild(only);
+    var only=dgShowAll(ov);
+    if(only) bar.appendChild(only);
+    if(marked.length){
+      var count=document.createElement('span');
+      count.className='dgt-count';
+      count.textContent=marked.length+' of '+rows.length+' ticked';
+      bar.appendChild(count);
     }
-    count.textContent=marked.length+' of '+rows.length+' ticked';
-    if(marked.length) bar.appendChild(count);
     wrap.appendChild(bar);
 
     if(!rows.length){
       var e=document.createElement('div');
       e.className='pf-ok';
-      e.textContent='Nothing in this '
-        +(kindWord(presKind(pres))||'presentation')+' is a '+dgKindLabel()
-        +' yet.';
+      e.textContent='No '+dgWord(2)+(dgSomeOff()?' on the slides shown'
+        :' in this '+(kindWord(presKind(pres))||'presentation')+' yet')+'.';
       wrap.appendChild(e);
       body.appendChild(wrap);
       return;
@@ -5757,9 +5903,11 @@
        in it. A box with a list, and anything that is not text, shows its
        label, because a one-line input cannot show a three-level list. */
     /* (which slide, where there is more than one) */
-    var many=pres.slides.length>1;
-    var heads=['','Slide','Contents',' X',' Y',' Width'];
-    if(isTx) heads=heads.concat(['Size','Font']);
+    var many=pres.slides.length>1,heads=['','Slide','Contents'];
+    /* (a line has two ends, and no box) */
+    var boxes=rows.some(function(r){return r.a.k!=='arrow';});
+    if(boxes) heads=heads.concat(['X (mm)','Y (mm)','Width (mm)']);
+    if(isTx) heads=heads.concat(['Size (pt)','Font']);
     /* a column only where some box here has the thing it sets */
     var hasInk=rows.some(function(r){return dgCan(r.a).ink;});
     var hasFill=rows.some(function(r){return dgCan(r.a).fill;});
@@ -5768,24 +5916,21 @@
     if(odd.length) heads.splice(3,0,'Differs from style');
     if(!many) heads.splice(1,1);
     tbl.style.gridTemplateColumns=heads.map(function(h){
-      return DG_COLW[h.trim()]||'minmax(52px,.5fr)';}).join(' ');
+      return DG_COLW[h];}).join(' ');
     tbl.classList.toggle('dgt-arming',dgMatchArm);
     heads.forEach(function(h){
       var c=document.createElement('div');
-      c.className='dgt-h';c.textContent=h.trim();
+      c.className='dgt-h';c.textContent=h;
       tbl.appendChild(c);
     });
     /* One row's cells, built when the row comes into view (dgtVirtual) */
     function rowCells(r){
       var on=!!dgMarked[dgRowKey(r)];
-      /* clicking a box on the sheet highlights it in the table below. The
-         table is a CSS grid, so a row is lit cell by cell. */
-      var inPl=!!(dgPlacePick&&dgPlaceKey(r.a)===dgPlacePick);
       var cells=[];
+      /* the table is a CSS grid, so a row is lit cell by cell */
       function cell(node,cls){
         var c=document.createElement('div');
-        c.className='dgt-c'+(cls?' '+cls:'')+(on?' on':'')
-          +(inPl?' dgt-inplace':'');
+        c.className='dgt-c'+(cls?' '+cls:'')+(on?' on':'');
         if(typeof node==='string') c.textContent=node;
         else if(node) c.appendChild(node);
         cells.push(c);
@@ -5794,6 +5939,7 @@
       var ck=document.createElement('input');
       ck.type='checkbox';ck.checked=on;ck.className='dgt-ck';
       ck.title='Tick the boxes to change together';
+      ck.dataset.ck='tick:'+dgRowKey(r);
       ck.addEventListener('click',function(e){e.stopPropagation();});
       ck.addEventListener('change',function(){
         if(ck.checked) dgMarked[dgRowKey(r)]=1;
@@ -5801,12 +5947,26 @@
         dgBodyKeep(ov);
       });
       cell(ck,'dgt-ckc');
-      if(many) cell(String(slideNo(r.si)),'dgt-si');
+      if(many){
+        /* the way to it, as a chip of the Placement list is */
+        var gb=document.createElement('button');
+        gb.type='button';gb.className='plc-chip';
+        gb.textContent=slideNoSay(r.si);
+        if(dgShut(r)) gb.insertAdjacentHTML('beforeend',bic('lock'));
+        gb.title='Go to it on slide '+slideNoSay(r.si)
+          +(slideReadOnly(pres.slides[r.si])?'. It is read only here'
+            :dgShut(r)?'. It is locked':'');
+        gb.addEventListener('click',function(e){
+          e.stopPropagation();plcGo(r);});
+        cell(gb,'dgt-si');
+      }
       if(dgOneLine(r.a)){
         var ti=document.createElement('input');
         ti.type='text';ti.className='dgt-tx';
         ti.value=String(r.a.text||'');
         ti.title='Change the words here';
+        ti.dataset.ck='words:'+dgRowKey(r);
+        ti.readOnly=dgShut(r);
         /* Each is a specimen of its own box, falling back to the style
            where the box says nothing itself, so a column of identical grey
            inputs does not hide which box is which. */
@@ -5825,15 +5985,13 @@
         })();
         ti.addEventListener('click',function(e){e.stopPropagation();});
         ti.addEventListener('keydown',function(e){
-          keysHeld(e,true);
+          dgKeys(e,ti.value===String(r.a.text||''));
           if(e.key==='Enter') ti.blur();
         });
         ti.addEventListener('change',function(){
-          var v=ti.value;
           /* the words, as the box's one paragraph */
-          parasReplaceText(r.a,v);
-          markDirty();refresh();renderFilm();
-          var ov2=$('#deck-design'); if(ov2) dgBodyKeep(ov2);
+          parasReplaceText(r.a,ti.value);
+          dgEdited([r]);
         });
         cell(ti,'dgt-what');
       } else {
@@ -5849,12 +6007,11 @@
         cell(lb2,'dgt-what');
       }
       if(odd.length) cell(dgOddCell(r),'dgt-oddc');
-      cell(dgNum(r,'x'),'dgt-num');
-      cell(dgNum(r,'y'),'dgt-num');
-      cell(dgNum(r,'w'),'dgt-num');
+      if(boxes) ['x','y','w'].forEach(function(k){
+        cell(r.a.k==='arrow'?null:dgNum(r,k),'dgt-num');});
       if(isTx){
-        cell(dgNum(r,'size','1',true),'dgt-num');   /* in pt */
-        cell(dgFaceCell(r),'dgt-face-c');           /* editable */
+        cell(dgNum(r,'size'),'dgt-num');
+        cell(dgFaceCell(r),'dgt-face-c');
       }
       var can=dgCan(r.a);
       if(hasInk) cell(can.ink?dgColCell(r,'color',false):null,'dgt-swc');
@@ -5863,11 +6020,12 @@
         /* the row is the click target: matching, and going to look at it */
         c.addEventListener('click',function(){
           if(dgMatchArm){
-            var n=dgMatchTo(r.a,dgMarkedRows(dgRows()));
+            var to=dgMarkedRows(dgRows()),did=dgMatchTo(r.a,to),n=did.length;
             dgMatchArm=false;
-            if(n){dgWrite();
-              toast(n+' box'+(n===1?'':'es')+' now match slide '
-                +slideNo(r.si));}
+            if(n){dgEdited(did);
+              toast(n+' '+dgWord(n)+' now '+(n===1?'matches':'match')
+                +' slide '+slideNoSay(r.si)
+                +dgShutSay(to.filter(dgShut).length));}
             else dgBodyKeep(ov);
             return;
           }
@@ -5985,271 +6143,174 @@
       }
     });
   }
-  /* the outline sheet, lifted out of dgBody so the object views can show
-     it too, unchanged */
+  /* ---- The slides, down the side ----
+     The boxes shown are those of the slides listed here, or of the ones
+     picked among them. With the outlines on, an object is moved by dragging
+     its outline, and ticked in the table by a click on it. */
+  var DG_THUMB=212;   /* a thumbnail's width, in px */
   function dgSheet(_unused,ov){
     var body=ov&&ov.querySelector('#dg-sheetcol');
     if(!body) return;
     body.innerHTML='';
-    dgSectionHead(body,'Slides',
-      'Choose slides to filter this view. Turn on outlines to move objects.');
-    var tg=document.createElement('button');
-    tg.className='dbtn dg-b';
-    tg.setAttribute('aria-pressed',dgOutline?'true':'false');
-    tg.innerHTML=bic('outline')+(dgOutline?' Outlines on':' Outlines off');
-    tg.title='Draw a box round every object on every slide';
-    tg.addEventListener('click',function(){
-      dgOutline=!dgOutline;dgBody(ov);});
-    body.appendChild(tg);
-    var sheetScope=dgScopeSelect(dgSheetScope,function(){dgBodyKeep(ov);});
-    sheetScope.title='Choose which slides to show';
+    dgSectionHead(body,'Slides','Only the boxes on these slides are shown. '
+      +'Click one or more to see just those.');
+    var sheetScope=dgScopeSelect(dgSheetScope,function(){
+      dgSheetPick={};dgBodyKeep(ov);});
     body.appendChild(sheetScope);
-    /* The column picks slides, so it needs the same two buttons the table
-       has. Select all takes the slides this column is actually showing,
-       which is what the scope above says. */
     var picks=document.createElement('div');picks.className='dg-picks';
     function pickBtn(label,title,fn){
       var b=document.createElement('button');
-      b.className='dbtn dg-b';b.textContent=label;b.title=title;
+      b.type='button';b.className='dbtn dg-b';b.textContent=label;
+      b.title=title;b.dataset.ck='dg-pick-'+label;
       b.addEventListener('click',function(e){e.stopPropagation();fn();});
       picks.appendChild(b);
       return b;
     }
-    pickBtn('All slides','Pick every slide shown here',function(){
+    /* (all of them, to take a few away from) */
+    pickBtn('Pick all','Pick every slide listed here',function(){
       (pres.slides||[]).forEach(function(_sl,i){
         if(dgInScope(dgSheetScope,i)) dgSheetPick[i]=1;});
       dgBodyKeep(ov);
     });
-    pickBtn('Clear','Pick none',function(){
-      dgSheetPick={};dgBodyKeep(ov);
-    }).disabled=!dgPickedAny();
-    var pc=document.createElement('span');
-    pc.className='dg-pickn';
-    /* with no slides picked, the table below covers all of them */
-    pc.textContent=dgPickedAny()
-      ?(dgPickedCount()+' of these slides')
-      :'all slides';
-    picks.appendChild(pc);
+    if(dgPickedAny()) pickBtn('Clear','Pick none',function(){
+      dgSheetPick={};dgBodyKeep(ov);});
+    var tg=document.createElement('button');
+    tg.type='button';tg.className='dbtn dg-b dg-outl';
+    tg.dataset.ck='dg-outline';
+    tg.setAttribute('aria-pressed',dgOutline?'true':'false');
+    tg.innerHTML=bic('outline')+' Outlines';
+    tg.title='Outline every object, to move it by dragging';
+    tg.addEventListener('click',function(){
+      dgOutline=!dgOutline;dgBodyKeep(ov);});
+    picks.appendChild(tg);
     body.appendChild(picks);
+    if(dgOutline){
+      var how=document.createElement('p');
+      how.className='dg-sub';how.textContent='Drag an outline to move it.';
+      body.appendChild(how);
+    }
     var sheet=document.createElement('div');
     sheet.className='dg-sheet'+(dgOutline?' outlined':'');
-    (pres.slides||[]).forEach(function(sl,i){
-      if(!dgInScope(dgSheetScope,i)) return;
-      var cell=document.createElement('button');
-      cell.className='dg-cell';
-      /* the slide's name, not just its number, since hovering is for
-         finding out which slide you are looking at */
-      var nm=slideTitle(sl);
-      cell.title='Go to slide '+slideNo(i)+(nm?': '+nm:'');
-      var mini=miniAt(MINI_H,sl);
-      cell.appendChild(mini);
-      /* Move it from here. One drag proxy per object, at the same page
-         percentages inside the same relatively-positioned miniature, shown
-         only while outlines are on. A drag writes the move through
-         shiftAnnot, the one translate helper, so a tied caption travels
-         and an arrow moves by its endpoints exactly as on the canvas. A
-         plain click still navigates: nothing is claimed until the pointer
-         has actually moved. */
-      (sl.annots||[]).forEach(function(a){
-        if(!a||a.hide) return;
-        /* An arrow is its two ends, not a box. shiftAnnot already
-           translates both endpoints and any dragged corners, as a canvas
-           drag does, so only the handle is needed here. It is the bounding
-           box of the line the miniature already draws. arrowEnds is the
-           same call the renderer makes, so a tied end puts the handle where
-           the line really is rather than on the stale stored endpoint. */
-        var bx,by,bw,bh;
-        if(a.k==='arrow'){
-          var ae=arrowEnds(null,sl,a,0);
-          var axs=[ae.x1,ae.x2],ays=[ae.y1,ae.y2];
-          arrowMids(a).forEach(function(m){
-            axs.push(m[0]);ays.push(m[1]);});
-          bx=Math.min.apply(null,axs);by=Math.min.apply(null,ays);
-          bw=Math.max.apply(null,axs)-bx;bh=Math.max.apply(null,ays)-by;
-          if(!isFinite(bx)||!isFinite(by)||!isFinite(bw)||!isFinite(bh))
-            return;
-          /* grow the hit target about the line without moving the line */
-          if(bw<DG_HIT){bx-=(DG_HIT-bw)/2;bw=DG_HIT;}
-          if(bh<DG_HIT){by-=(DG_HIT-bh)/2;bh=DG_HIT;}
-        } else {
-          bx=(a.x||0);by=(a.y||0);bw=(a.w||10);bh=(a.h||8);
-        }
-        var px=document.createElement('span');
-        px.className='dg-drag'+(a.k==='arrow'?' is-arrow':'');
-        px.style.left=bx+'%';px.style.top=by+'%';
-        px.style.width=bw+'%';px.style.height=bh+'%';
-        px.title=(annotLabel(a)||a.k)+'. Drag to move it';
-        px.addEventListener('pointerdown',function(e){
-          var sx=e.clientX,sy=e.clientY,dragging=false;
-          var mr=mini.getBoundingClientRect();
-          if(!mr.width||!mr.height) return;
-          try{px.setPointerCapture(e.pointerId);}catch(err){}
-          function mv(ev){
-            var dx=ev.clientX-sx,dy=ev.clientY-sy;
-            if(!dragging&&Math.abs(dx)+Math.abs(dy)<3) return;
-            dragging=true;
-            ev.preventDefault();
-            px.style.transform='translate('+dx+'px,'+dy+'px)';
-          }
-          function up(ev){
-            px.removeEventListener('pointermove',mv);
-            px.removeEventListener('pointerup',up);
-            if(!dragging) return;   /* a plain click: the cell navigates */
-            ev.preventDefault();ev.stopPropagation();
-            px.style.transform='';
-            /* pixels in the miniature are percent of the page, which is
-               the whole reason the proxies live inside it */
-            shiftAnnot(a,(ev.clientX-sx)/mr.width*100,
-              (ev.clientY-sy)/mr.height*100);
-            markDirty();
-            if(i===cur) refresh();
-            renderFilm();
-            dgBodyKeep(ov);
-            toast('Moved on slide '+slideNo(i));
-          }
-          px.addEventListener('pointermove',mv);
-          px.addEventListener('pointerup',up);
-        });
-        /* a completed drag must not fall through as the cell's click */
-        /* A click ticks this box in the table rather than closing the
-           screen. A box of another kind switches the rail to its kind. */
-        px.addEventListener('click',function(e){
-          if(px.style.transform) return;
-          e.stopPropagation();
-          if(!dgAnnotMatches(a)){
-            dgSel=(a.k==='text'&&a.style)?a.style:('obj:'+a.k);
-            dgMarked={};dgMatchArm=false;
-            dgRail(ov);dgBody(ov);
-            return;
-          }
-          var ai=(sl.annots||[]).indexOf(a);
-          var k2=i+':'+ai;
-          if(dgMarked[k2]) delete dgMarked[k2]; else dgMarked[k2]=1;
-          dgBodyKeep(ov);
-        });
-        mini.appendChild(px);
-      });
-      var n=document.createElement('span');
-      n.className='dg-celln';n.textContent=slideNo(i);
-      cell.appendChild(n);
-      /* ...and the slide itself narrows the table to it rather than
-         walking you out of the screen. Click it again for all of them. */
-      cell.classList.toggle('dg-pick',!!dgSheetPick[i]);
-      cell.addEventListener('click',function(){
-        /* cumulative: each click adds or removes one */
-        if(dgSheetPick[i]) delete dgSheetPick[i]; else dgSheetPick[i]=1;
-        dgBodyKeep(ov);
-      });
-      sheet.appendChild(cell);
-    });
+    var shown=(pres.slides||[]).map(function(sl,i){return {sl:sl,si:i};})
+      .filter(function(x){return dgInScope(dgSheetScope,x.si);});
+    if(dgOutline){
+      var all=[];
+      shown.forEach(function(x){
+        (x.sl.annots||[]).forEach(function(a,ai){
+          if(a) all.push({si:x.si,ai:ai,a:a});});});
+      dgMeasure(all);
+    }
+    shown.forEach(function(x){sheet.appendChild(dgSheetCell(x.sl,x.si,ov));});
     body.appendChild(sheet);
   }
-  /* what each colour on the board means, and only for the kinds that
-     are actually there */
-  /* Where they actually are, grouped. The board draws one dashed rectangle
-     (the default this type is given when you Apply) and a filled one per
-     real box, and says which is which in words. The real boxes are grouped
-     by the place they sit in, so "these nine are all in the same spot,
-     these two are somewhere else" is readable without comparing rectangles
-     by eye. Positions are rounded to the nearest 2%, since a box nudged by
-     a pixel is in the same place for practical purposes. */
-  function dgPlaceKey(a){
-    function q(v){return Math.round((+v||0)/2)*2;}
-    return q(a.x)+','+q(a.y)+','+q(a.w)+(a.anch?','+a.anch:'');
-  }
-  /* which place the others are matched to. A group key, not a rectangle:
-     the standard is one of your own slides. */
-  var dgPlacePick='';
-  function dgPickedPlace(id){
-    var hit=null;
-    dgPlaceGroups(id).forEach(function(g){
-      if(!hit&&g.key===dgPlacePick) hit=g;});
-    return hit;
-  }
-  function dgPlaceGroups(id){
-    var by={},order=[];
-    dgFamilyWearers(id).forEach(function(w){
-      if(dgPickedAny()&&!dgSheetPick[w.s]) return;
-      var k=dgPlaceKey(w.a);
-      if(!by[k]){by[k]={key:k,a:w.a,ws:[]};order.push(k);}
-      by[k].ws.push(w);
-    });
-    /* the biggest group first: it is the one that is the standard */
-    return order.map(function(k){return by[k];}).sort(function(x,y){
-      return y.ws.length-x.ws.length;});
-  }
-  function dgKeyList(key,id){
-    $$('.dg-keyit,.dg-place',key).forEach(function(n){n.remove();});
-    var groups=dgPlaceGroups(id);
-    groups.forEach(function(g,gi){
-      var wrap=document.createElement('div');
-      wrap.className='dg-place';
-      /* The group is the choice. Clicking it lights its boxes in the table
-         below and makes it the one the others are moved onto. */
-      var head=document.createElement('button');
-      head.type='button';
-      head.className='dg-placehead'+(dgPlacePick===g.key?' on':'');
-      head.textContent=g.ws.length+' box'+(g.ws.length===1?'':'es')+' here';
-      head.title=dgPlacePick===g.key?'Unpick this place'
-        :'Pick this place for the others';
-      head.addEventListener('click',function(e){
-        e.stopPropagation();
-        dgPlacePick=(dgPlacePick===g.key)?'':g.key;
-        dgBodyKeep($('#deck-design'));
-      });
-      wrap.appendChild(head);
-      if(dgPlacePick===g.key) wrap.className='dg-place on';
-      var list=document.createElement('span');
-      list.className='dg-placeslides';
-      var slidesLabel=document.createElement('span');
-      slidesLabel.className='dg-placeslides-label';
-      slidesLabel.textContent='Slides';list.appendChild(slidesLabel);
-      g.ws.forEach(function(w){
-        var s=document.createElement('button');
-        s.className='dg-slidechip';
-        s.textContent=(w.s+1);
-        s.title='Go to slide '+slideNo(w.s);
-        s.addEventListener('click',function(e){
-          e.stopPropagation();dgClose();go(w.s);});
-        list.appendChild(s);
-      });
-      wrap.appendChild(list);
-      key.appendChild(wrap);
-    });
-    if(!groups.length){
-      var none=document.createElement('span');
-      none.className='dg-keyit';
-      none.textContent='No box uses this style yet';
-      key.appendChild(none);
+  function dgSheetCell(sl,i,ov){
+    var cell=document.createElement('div'),pg=pageOf(sl),on=!!dgSheetPick[i];
+    cell.className='dg-cell'+(on?' dg-pick':'');
+    cell.tabIndex=0;cell.setAttribute('role','button');
+    cell.setAttribute('aria-pressed',String(on));
+    cell.dataset.ck='dg-slide-'+i;
+    var nm=slideTitle(sl);
+    cell.title='Slide '+slideNoSay(i)+(nm?': '+nm:'')
+      +(on?'. Click to leave it out':'. Click to see only its boxes');
+    var mini=miniAt(Math.round(DG_THUMB*pg.ah/pg.aw),sl);
+    mini.style.width=DG_THUMB+'px';
+    mini.style.height=Math.round(DG_THUMB*pg.ah/pg.aw)+'px';
+    cell.appendChild(mini);
+    if(dgOutline) (sl.annots||[]).forEach(function(a,ai){
+      if(a&&!a.hide) dgSheetBox(cell,mini,{si:i,ai:ai,a:a},ov);});
+    var n=document.createElement('span');
+    n.className='dg-celln';n.textContent=slideNoSay(i);
+    cell.appendChild(n);
+    function pick(){
+      /* cumulative: each click adds or removes one */
+      if(dgSheetPick[i]) delete dgSheetPick[i]; else dgSheetPick[i]=1;
+      dgBodyKeep(ov);
     }
-    if(!dgShowOthers) return;
-    var seen={};
-    dgBoardSlides().forEach(function(e){
-      (e.sl.annots||[]).forEach(function(a){
-        if(!a||a.hide) return;
-        if(a.k==='text'&&dgInFamily(a.style,id)) return;
-        seen[a.k]=1;
-      });
+    cell.addEventListener('click',pick);
+    cell.addEventListener('keydown',function(e){
+      if(e.target!==cell||(e.key!=='Enter'&&e.key!==' ')) return;
+      e.preventDefault();pick();});
+    return cell;
+  }
+  /* One object's outline on a thumbnail. A drag writes the move through
+     shiftAnnot, the one translate helper, so a tied caption travels and an
+     arrow moves by its endpoints, as on the canvas. Nothing is claimed until
+     the pointer has moved: a click ticks the box in the table, or turns the
+     screen to its kind. */
+  function dgSheetBox(cell,mini,r,ov){
+    var a=r.a,q=plcBounds(pres.slides[r.si],a);
+    if(!q||mkOf(a)) return;
+    /* a line's handle is the box round it, grown about the line where that
+       is too thin to press */
+    if(q.w<DG_HIT){q.x-=(DG_HIT-q.w)/2;q.w=DG_HIT;}
+    if(q.h<DG_HIT){q.y-=(DG_HIT-q.h)/2;q.h=DG_HIT;}
+    var px=document.createElement('span'),held=plcHeld(r)||!!a.flow;
+    px.className='dg-drag'+(a.k==='arrow'?' is-arrow':'')
+      +(held?' is-held':'');
+    px.style.left=q.x+'%';px.style.top=q.y+'%';
+    px.style.width=q.w+'%';px.style.height=q.h+'%';
+    px.title=(annotLabel(a)||a.k)+(held?'. Locked':'. Drag to move it');
+    px.addEventListener('pointerdown',function(e){
+      if(held||e.button) return;
+      var sx=e.clientX,sy=e.clientY,dragging=false;
+      var mr=mini.getBoundingClientRect();
+      if(!mr.width||!mr.height) return;
+      try{px.setPointerCapture(e.pointerId);}catch(err){}
+      function mv(ev){
+        var dx=ev.clientX-sx,dy=ev.clientY-sy;
+        if(!dragging&&Math.abs(dx)+Math.abs(dy)<3) return;
+        dragging=true;
+        ev.preventDefault();
+        px.style.transform='translate('+dx+'px,'+dy+'px)';
+      }
+      function off(){
+        px.removeEventListener('pointermove',mv);
+        px.removeEventListener('pointerup',up);
+        px.removeEventListener('pointercancel',back);
+        plcDragOff=null;
+      }
+      function back(){off();px.style.transform='';}
+      function up(ev){
+        off();
+        if(!dragging) return;   /* a plain click: see below */
+        ev.preventDefault();ev.stopPropagation();
+        /* (and the click that ends a drag is not one) */
+        px.addEventListener('click',function(c){c.stopImmediatePropagation();},
+          true);
+        /* pixels in the miniature are per cent of the page, which is why
+           the outlines live inside it */
+        shiftAnnot(a,(ev.clientX-sx)/mr.width*100,
+          (ev.clientY-sy)/mr.height*100,pres.slides[r.si]);
+        dgEdited([r]);
+        toast('Moved on slide '+slideNoSay(r.si));
+      }
+      plcDragOff=back;
+      px.addEventListener('pointermove',mv);
+      px.addEventListener('pointerup',up);
+      px.addEventListener('pointercancel',back);
     });
-    Object.keys(seen).forEach(function(k){
-      var it=document.createElement('span');
-      it.className='dg-keyit';
-      it.style.setProperty('--dg-kc',DG_KIND_COL[k]||'#8aa0b0');
-      it.textContent=DG_KIND_WORD[k]||k;
-      key.appendChild(it);
+    px.addEventListener('click',function(e){
+      e.stopPropagation();
+      if(!dgAnnotMatches(a)){
+        dgSel=dgRowOf(a);
+        dgMarked={};dgMatchArm=false;dgOnlyOdd=false;plcAt=null;
+        dgRail(ov);dgBodyKeep(ov);
+        return;
+      }
+      if(dgViewNow()==='place'){plcAt={si:r.si,ai:r.ai};dgBodyKeep(ov);return;}
+      var k2=dgRowKey(r);
+      if(dgMarked[k2]) delete dgMarked[k2]; else dgMarked[k2]=1;
+      dgBodyKeep(ov);
     });
+    mini.appendChild(px);
   }
   /* ---- Who wears what ----
      One row per style the deck uses: how many boxes wear it, how many of
      those were changed by hand since, and the one click that puts the
-     style back on them. Then the boxes wearing nothing, banded by size,
-     with the style the check would give them. It is the same survey the
-     standardise check runs, read as a table instead of a list of
-     complaints. */
-  /* The per-style counts are folded into the style rows. The count, the
-     "changed by hand" note and its Match button live on the style's own
-     row (dgOddNote, under styleRow). This table keeps only what has no row
-     of its own: the boxes wearing nothing, banded by size. */
+     style back on them (dgOddNote). Then the boxes wearing nothing, by
+     size, with the style the check would give them (dgCounts). It is the
+     same survey the standardise check runs, read as a list of the styles
+     instead of a list of complaints. */
   /* the boxes of a type, its looks with it (as its count is), that are not
      as their own style says */
   function dgOdd(id,r){
@@ -6273,7 +6334,7 @@
     note.addEventListener('click',function(e){
       e.stopPropagation();
       dgSel=id;dgView='boxes';dgOnlyOdd=true;dgMatchArm=false;dgDoor=false;
-      dgSheetPick={};dgRail(ov);dgBody(ov);
+      dgSheetPick={};dgSheetScope={kind:'all'};dgRail(ov);dgBody(ov);
     });
     row.appendChild(note);
     var b=document.createElement('button');
@@ -6284,35 +6345,34 @@
     b.addEventListener('click',function(e){
       e.stopPropagation();
       stdFix(odd,function(a){styleReset(a,a.style);},
-        odd.length+' box'+(odd.length===1?'':'es')+' put back');
+        function(n){return stdN(n,' put back');});
       dgRail(ov);dgBody(ov);
     });
     row.appendChild(b);
     return row;
   }
-  function dgCounts(rail,ov){
-    if(typeof standardise!=='function') return;
-    var r=standardise();
-    var host=document.createElement('div');host.className='dg-counts';
-    var h=document.createElement('div');
-    h.className='dg-family-name';h.textContent='no style yet';
-    host.appendChild(h);
-    var any=false;
-    function cntRow(n,label,cls){
-      var row=document.createElement('div');row.className='dg-cnt'+(cls||'');
-      var nn=document.createElement('span');
-      nn.className='dg-cnt-n';nn.textContent=String(n);
-      var l=document.createElement('span');
-      l.className='dg-cnt-l';l.textContent=label;l.title=label;
-      row.appendChild(nn);row.appendChild(l);
-      return row;
+  /* The boxes wearing nothing, by size, and the style each size is nearest
+     to: under the No style row, or, where nothing wears a style and there is
+     no such row, at the foot with a heading of their own. */
+  function dgCounts(rail,ov,std,under){
+    var host=document.createElement('div');
+    host.className='dg-counts'+(under?' dg-under':'');
+    if(!under){
+      var h=document.createElement('div');
+      h.className='dg-family-name';h.textContent='No style yet';
+      host.appendChild(h);
     }
-    (r.bands||[]).forEach(function(bd){
+    var any=false;
+    ((std&&std.bands)||[]).forEach(function(bd){
       if(bd.boxes.length<2) return;
       any=true;
       var sug=(styleDef(bd.suggest)||{}).label||bd.suggest;
-      var row=cntRow(bd.boxes.length,'at about '+Math.round(sizePt(bd.size))
-        +' pt',' dg-cnt-loose');
+      var row=document.createElement('div');
+      row.className='dg-cnt dg-rownote dg-cnt-loose';
+      var l=document.createElement('span');l.className='dg-cnt-l';
+      l.textContent=bd.boxes.length+' at about '+Math.round(sizePt(bd.size))
+        +' pt';
+      row.appendChild(l);
       var b=document.createElement('button');
       b.type='button';b.className='dbtn dg-cnt-fix';
       b.textContent='Change to '+sug;
@@ -6324,16 +6384,21 @@
     });
     if(any) rail.appendChild(host);
   }
+  /* another row of the list */
+  function dgGo(key,ov){
+    dgSel=key;dgMatchArm=false;dgOnlyOdd=false;dgDoor=false;plcAt=null;
+    dgRail(ov);dgBody(ov);
+  }
   function dgRail(ov){
     var rail=ov.querySelector('#dg-list');
-    var railTop=rail.scrollTop;
+    var railTop=rail.scrollTop,was=dgHeld(rail);
     rail.innerHTML='';
-    /* one survey for the rail: the loose bands at the foot, the odd-wearer
-       notes under the rows */
-    var std=(typeof standardise==='function')?standardise():null;
+    /* one survey for the rail: the notes under its rows */
+    var std=(typeof standardise==='function')?standardise(true):null;
     function styleRow(id,isVar){
       var d=styleDef(id); if(!d) return;
       var b=document.createElement('button');
+      b.type='button';b.dataset.ck='row:'+id;
       b.className='dg-row'+(id===dgSel?' on':'')+(isVar?' dg-rowvar':'');
       var nm=document.createElement('span');
       nm.className='dg-name';nm.textContent=d.label||id;
@@ -6365,9 +6430,7 @@
       var par=isVar?parentOf(id):'';
       b.title=(n?'Used by '+n+' box'+(n===1?'':'es'):'Not used yet')
         +(par?', a variation of '+(styleDef(par)||{}).label:'');
-      b.addEventListener('click',function(){
-        dgSel=id;dgMatchArm=false;dgOnlyOdd=false;dgDoor=false;
-        dgRail(ov);dgBody(ov);});
+      b.addEventListener('click',function(){dgGo(id,ov);});
       rail.appendChild(b);
       /* "N changed by hand · Match N", under the row it is about */
       var oddRow=dgOddNote(id,d,ov,std);
@@ -6404,11 +6467,19 @@
       if(listed[id]) return;       /* a variation whose parent has gone */
       if(dgWearers(id).length||id===dgSel) styleRow(id,false);
     });
+    /* ...and the boxes that wear none, where some do */
+    var loose=rail.childNodes.length>headAt?dgHowMany('obj:loose'):0;
+    if(loose||dgSel==='obj:loose'){
+      kindRow('obj:loose','No style',loose,
+        'Text boxes that wear no style: '+loose);
+      dgCounts(rail,ov,std,true);
+    }
     if(rail.childNodes.length===headAt) rail.removeChild(stylesHead);
     /* word and paragraph styles: only the used ones, like every row on this
        rail */
     function tsRow(key,lab,n,unit){
       var b=document.createElement('button');
+      b.type='button';b.dataset.ck='row:'+key;
       b.className='dg-row'+(key===dgSel?' on':'');
       var nm=document.createElement('span');
       nm.className='dg-name';nm.textContent=lab;
@@ -6423,8 +6494,7 @@
       ct.textContent=String(n);
       b.appendChild(ct);
       b.title=lab+', used by '+n+' '+unit+(n===1?'':'s');
-      b.addEventListener('click',function(){
-        dgSel=key;dgMatchArm=false;dgDoor=false;dgRail(ov);dgBody(ov);});
+      b.addEventListener('click',function(){dgGo(key,ov);});
       rail.appendChild(b);
     }
     function tsList(set,prefix,title,unit){
@@ -6446,17 +6516,23 @@
        edit, but it has a position, a size and a place in the table. */
     /* Do not print a heading for a section with no rows. */
     var hd=null;
-    DG_OBJ_KINDS.forEach(function(pr){
-      var key='obj:'+pr[0];
+    function kindRow(key,lab,n2,tip){
       var b2=document.createElement('button');
+      b2.type='button';b2.dataset.ck='row:'+key;
       b2.className='dg-row'+(key===dgSel?' on':'');
       var nm2=document.createElement('span');
       nm2.className='dg-name';
-      nm2.textContent=pr[1];
+      nm2.textContent=lab;
       var ct2=document.createElement('span');ct2.className='dg-count';
-      var was=dgSel; dgSel=key;
-      var n2=dgRows().length;
-      dgSel=was;
+      ct2.textContent=String(n2);
+      b2.appendChild(nm2);b2.appendChild(ct2);
+      b2.title=tip;
+      b2.addEventListener('click',function(){dgGo(key,ov);});
+      rail.appendChild(b2);
+    }
+    DG_OBJ_KINDS.forEach(function(pr){
+      var key='obj:'+pr[0],n2=dgHowMany(key);
+      if(pr[0]==='loose') return;   /* among the text styles */
       /* a kind this deck has none of is not a row. The kind being shown
          stays whatever its count, or choosing an empty kind would make its
          own row vanish. */
@@ -6469,14 +6545,9 @@
         hd.className='hd-lab';hd.textContent='Objects';
         rail.appendChild(hd);
       }
-      ct2.textContent=String(n2);
-      b2.appendChild(nm2);b2.appendChild(ct2);
-      b2.title=pr[1]+' in this '+(kindWord(presKind(pres))||'presentation')
-        +(n2?(': '+n2):': none yet');
-      b2.addEventListener('click',function(){
-        dgSel=key;dgView='boxes';dgMatchArm=false;dgOnlyOdd=false;
-        dgDoor=false;dgRail(ov);dgBody(ov);});
-      rail.appendChild(b2);
+      kindRow(key,pr[1],n2,pr[1]+' in this '
+        +(kindWord(presKind(pres))||'presentation')
+        +(n2?(': '+n2):': none yet'));
     });
     /* a heading is for a list: over a single row it is only a line between
        that row and the ones above */
@@ -6489,143 +6560,9 @@
       if(h.previousElementSibling){h.className='cm-line';h.textContent='';}
       else h.remove();
     });
-    /* the boxes wearing nothing, banded by size, after the rows, since they
-       are the one thing without a row of their own */
-    dgCounts(rail,ov);
+    if(!loose) dgCounts(rail,ov,std,false);
     rail.scrollTop=railTop;
-  }
-  /* ---- the board: where a named type sits by default ------------------
-     The one genuinely new idea. A style has always said how a Heading
-     looks and never where it goes, so "global heading layouts" could not
-     be expressed at all. x/y/w live on the same pres.styles record, so
-     no new deck key and no new documentation: `styles` is already "this
-     deck's overrides of the named text types". */
-  /* ---- The board shows the real boxes ----
-     The board shows every box that wears the style and, when asked,
-     everything else on those slides, one colour per kind, so "will my
-     heading land on the figure" is answered by looking rather than by
-     applying and undoing. It starts focused on the selected style, and Show
-     other objects is directly above the canvas when overlap context is
-     useful. */
-  var dgShowOthers=false;
-  var DG_KIND_COL={text:'#6b9bff',cell:'#f0a848',image:'#a586e8',
-    rect:'#46a892',table:'#e0a5c6',flip:'#39a9c0',arrow:'#ff6b57',
-    line:'#ff6b57',draw:'#ff6b57',chart:'#7fd7c0'};
-  /* the key uses the user's word for each kind, not the model's ("cell") */
-  var DG_KIND_WORD={text:'other text',cell:'figure',image:'picture',
-    rect:'shape',table:'table',flip:'flip book',arrow:'arrow',line:'line',
-    draw:'drawing',chart:'chart',web:'web page',code:'code box',
-    html:'HTML box'};
-  function dgKindCol(a){
-    return (a&&DG_KIND_COL[a.k])||'#8aa0b0';
-  }
-  function dgBoardSlides(){
-    var out=[];
-    (pres.slides||[]).forEach(function(sl,si){
-      if(dgPickedAny()&&!dgSheetPick[si]) return;
-      out.push({sl:sl,si:si});
-    });
-    return out;
-  }
-  function dgBoardWords(b,a,def){
-    var st=def||((a.style&&typeof styleDef==='function')
-      ?styleDef(a.style):null)||{};
-    var words=String(a.text||'').replace(/\s+/g,' ').trim();
-    var t=document.createElement('span');
-    t.className='dg-realtx';
-    t.textContent=words||annotLabel(a);
-    if(!words) t.classList.add('dg-realempty');
-    var size=a.size||st.size||2.6;
-    t.style.fontSize=size.toFixed(2)+'cqh';
-    var col=a.color||st.color;
-    t.style.color=tokVal(col||'@ink');
-    var fam=a.font||st.font;
-    if(fam) t.style.fontFamily=fontCss(fam);
-    if(a.b||st.b) t.style.fontWeight='700';
-    if(a.i||st.i) t.style.fontStyle='italic';
-    t.style.textAlign=a.align||st.align||'left';
-    b.appendChild(t);
-  }
-  function dgGhostsFor(board,id){
-    $$('.dg-real,.dg-other',board).forEach(function(n){n.remove();});
-    /* The board marks each wearer of the style as keeping to it or not,
-       using the same predicate as the Fix-mismatched-text screen, read once
-       per repaint. */
-    var def=(typeof styleDef==='function')?styleDef(id):null;
-    var off=0;
-    /* One set of words per place. The first box at a place carries the
-       words and the rest are outlines, so many headings at the same spot
-       do not draw on top of each other. */
-    var wordsAt={};
-    dgBoardSlides().forEach(function(e){
-      (e.sl.annots||[]).forEach(function(a){
-        if(!a||a.hide) return;
-        var mine=(a.k==='text'&&dgInFamily(a.style,id));
-        if(!mine&&!dgShowOthers) return;
-        var own=mine&&a.style!==id?styleDef(a.style):def;
-        var bad=!!(mine&&own&&typeof stdMatchesStyle==='function'
-          &&!stdMatchesStyle(a,own));
-        if(bad) off++;
-        var b=document.createElement('div');
-        b.className=(mine?'dg-real':'dg-other')+(bad?' dg-off':'');
-        /* An arrow has endpoints, not a box. Use the same bounding box the
-           outline sheet draws its proxies from. */
-        var gx=a.x||0,gy=a.y||0,gw=a.w||10,gh=a.h||6;
-        if(a.anch){var pb=dgBox(a);gx=pb.x;gy=pb.y;}
-        if(a.k==='arrow'&&typeof arrowEnds==='function'){
-          var ae=arrowEnds(null,e.sl,a,0);
-          var axs=[ae.x1,ae.x2],ays=[ae.y1,ae.y2];
-          if(typeof arrowMids==='function')
-            arrowMids(a).forEach(function(m){axs.push(m[0]);ays.push(m[1]);});
-          gx=Math.min.apply(null,axs);gy=Math.min.apply(null,ays);
-          gw=Math.max.apply(null,axs)-gx;gh=Math.max.apply(null,ays)-gy;
-          if(!isFinite(gx)||!isFinite(gy)||!isFinite(gw)||!isFinite(gh)) return;
-        }
-        b.style.left=gx+'%';
-        b.style.top=gy+'%';
-        b.style.width=Math.max(1.5,gw)+'%';
-        b.style.height=Math.max(1.5,gh)+'%';
-        /* a text box has no height of its own: the words give it one,
-           or a big heading is cut in half */
-        if(a.k==='text'&&!a.h){b.style.minHeight=b.style.height;
-          b.style.height='auto';}
-        b.style.borderColor=mine?'':dgKindCol(a);
-        /* The words, in the box. Each text box carries its own words at its
-           own size (container-query units, so 2.6% of the page height is
-           2.6cqh of the board), in its colour, face, weight and slant, as
-           the Fix-mismatched-text chips do. Other text is drawn faint so the
-           board reads as the slide it is. */
-        var at=(mine?'m':'o')+a.k+':'+dgPlaceKey(a);
-        if(a.k==='text'){
-          dgBoardWords(b,a,mine?def:null);
-          /* fourteen boxes on one place: only the first shows its words
-             and tint (the rest, filled, made a solid block over them), and
-             the rest keep their words unseen so their edges line up */
-          if(wordsAt[at]) b.classList.add('dg-again');
-          wordsAt[at]=1;
-        }
-        /* Hovering an object shows an information bubble such as "chart
-           from slide 7", and clicking it goes to that slide (or lists them
-           when there are several). A title attribute waits a second and
-           cannot be clicked, so the board has a real bubble (see
-           dgBoard). */
-        b.dataset.si=e.si;
-        b.dataset.what=(mine?((styleDef(id)||{}).label||id):annotLabel(a))
-          +', slide '+slideNo(e.si)
-          +(bad?', no longer matches this style':'');
-        board.appendChild(b);
-      });
-    });
-    /* and say so in words as well as in weight, because a board you have
-       to compare box-borders across is not an answer */
-    var note=board.parentNode
-      &&board.parentNode.querySelector('.dg-offnote');
-    if(note){
-      note.textContent=off
-        ?(off+' of these no longer match the style')
-        :'';
-      note.hidden=!off;
-    }
+    dgHeldBack(rail,was);
   }
   /* ---- The looks this type comes in ----
      The ready-made looks were only drawn in the Text-styles dropdown, which
@@ -6733,86 +6670,6 @@
     host.appendChild(wrap);
   }
   function d0(id){return styleDef(id)||{};}
-  function dgBoard(host,id){
-    var board=document.createElement('div');
-    board.className='dg-board';
-    var page=pageOf();
-    board.style.aspectRatio=(page.mm[0]/page.mm[1]).toFixed(4);
-    /* No dashed rectangle. A "default place" for a type, stamped onto every
-       box in the deck by Apply, would overwrite real decisions: a Heading 1
-       on a section divider and a Heading 1 over two panels share no correct
-       position. The board shows where these boxes are. */
-    host.appendChild(board);
-    /* the count in words, beside the board. Appended to the same host
-       before the ghosts are drawn, because dgGhostsFor writes into it and
-       looks for it as a sibling of the board. */
-    var offnote=document.createElement('div');
-    offnote.className='dg-offnote';offnote.hidden=true;
-    host.appendChild(offnote);
-    dgGhostsFor(board,id);
-    /* One bubble for the whole board, moved and filled on hover -- a
-       node per object would be hundreds of them on a real deck. Every
-       object under the pointer is named, because "which of these am I
-       pointing at" is exactly the question a board of overlapping
-       rectangles raises, and each name is a button to its slide. */
-    var bub=document.createElement('div');
-    bub.className='dg-bub';bub.hidden=true;
-    host.appendChild(bub);
-    board.addEventListener('mousemove',function(ev){
-      var r=board.getBoundingClientRect();
-      var hits=$$('.dg-real,.dg-other',board).filter(function(n){
-        var q=n.getBoundingClientRect();
-        return ev.clientX>=q.left&&ev.clientX<=q.right
-          &&ev.clientY>=q.top&&ev.clientY<=q.bottom;
-      });
-      if(!hits.length){bub.hidden=true;return;}
-      bub.innerHTML='';
-      hits.slice(0,8).forEach(function(n){
-        var line=document.createElement('button');
-        line.className='dg-bubline';
-        line.textContent=n.dataset.what||'';
-        line.addEventListener('click',function(e2){
-          e2.stopPropagation();dgClose();go(+n.dataset.si||0);});
-        bub.appendChild(line);
-      });
-      if(hits.length>8){
-        var more=document.createElement('span');
-        more.className='dg-bubmore';
-        more.textContent='and '+(hits.length-8)+' more here';
-        bub.appendChild(more);
-      }
-      bub.hidden=false;
-      var bw=bub.offsetWidth||160;
-      bub.style.left=Math.max(0,Math.min(r.width-bw,
-        ev.clientX-r.left+12))+'px';
-      bub.style.top=Math.max(0,ev.clientY-r.top+14)+'px';
-    });
-    board.addEventListener('mouseleave',function(){bub.hidden=true;});
-    /* the key, and the switch that turns the rest of the page on */
-    var key=document.createElement('div');key.className='dg-key';
-    /* the same switch as the sheet column's Outlines, in the same shape */
-    var ck=document.createElement('button');
-    ck.type='button';ck.className='dbtn dg-b dg-keyck';
-    function ckPaint(){
-      ck.setAttribute('aria-pressed',dgShowOthers?'true':'false');
-      ck.innerHTML=bic('eye')+' Show other objects';
-    }
-    ckPaint();
-    ck.addEventListener('click',function(e){
-      e.stopPropagation();
-      dgShowOthers=!dgShowOthers;
-      ckPaint();
-      dgGhostsFor(board,id);
-      dgKeyList(key,id);
-    });
-    ck.title='Show everything else on the slides too';
-    key.appendChild(ck);
-    dgKeyList(key,id);
-    /* The board can fill a laptop-height viewport. Put its controls first,
-       so the way to reveal context is never hidden below the canvas. */
-    host.insertBefore(key,board);
-
-  }
   function dgSectionHead(host,text,sub){
     var h=document.createElement('div');
     h.className='dg-h';h.textContent=text;
@@ -6823,36 +6680,50 @@
       host.appendChild(p);
     }
   }
-  /* the slides can narrow the list, where there is more than one */
+  /* the slides can narrow what is shown, where there is more than one */
   function dgSheetOn(){return dgSheetOpen&&pres.slides.length>1;}
   function dgSheetButton(ov){
-    var b=document.createElement('button');
+    var b=document.createElement('button'),
+      n=pres.slides.filter(function(_s,si){return dgSlideOn(si);}).length;
     b.type='button';b.className='dbtn dg-sheet-toggle';
+    b.dataset.ck='dg-sheet';
     b.setAttribute('aria-pressed',dgSheetOpen?'true':'false');
     b.innerHTML=bic('present')+' Slides'
-      +(dgPickedAny()?' ('+dgPickedCount()+')':'');
-    b.title='Show slide thumbnails to filter this view';
+      +(n<pres.slides.length?' ('+n+')':'');
+    b.title='Choose the slides whose boxes are shown';
     b.addEventListener('click',function(){
       dgSheetOpen=!dgSheetOpen;dgBodyKeep(ov);});
     return b;
   }
+  /* The ways to see a row of the list. A picture has no appearance to set
+     here, and a line no one place. The way chosen is kept from row to row,
+     where the row has it. */
+  function dgViews(){
+    return (dgIsObj()?[]:[['look','Appearance']])
+      .concat(plcHas()?[['place','Placement']]:[])
+      .concat([['boxes','Individual '+dgWord(2)]]);
+  }
+  function dgViewNow(){
+    var vs=dgViews().map(function(v){return v[0];});
+    return vs.indexOf(dgView)>=0?dgView:vs[0];
+  }
   function dgTabs(body,ov){
     var nav=document.createElement('div');nav.className='dg-navrow';
-    var tabs=document.createElement('div');
+    var tabs=document.createElement('div'),vs=dgViews(),now=dgViewNow();
     tabs.className='dg-tabs';tabs.setAttribute('role','tablist');
-    [['look','Appearance'],['place','Placement'],
-     ['boxes','Individual boxes']].forEach(function(pr){
+    if(vs.length>1) vs.forEach(function(pr){
       var b=document.createElement('button');
       b.type='button';b.className='dbtn dg-tab';b.textContent=pr[1];
+      b.dataset.ck='tab:'+pr[0];
       b.setAttribute('role','tab');
-      b.setAttribute('aria-selected',(dgView===pr[0]).toString());
+      b.setAttribute('aria-selected',(now===pr[0]).toString());
       b.addEventListener('click',function(){
         dgView=pr[0];dgBodyKeep(ov);});
       tabs.appendChild(b);
     });
     nav.appendChild(tabs);
-    if(dgView!=='look'&&pres.slides.length>1) nav.appendChild(dgSheetButton(ov));
-    body.appendChild(nav);
+    if(now!=='look'&&pres.slides.length>1) nav.appendChild(dgSheetButton(ov));
+    if(nav.childNodes.length>1||vs.length>1) body.appendChild(nav);
   }
   function dgSample(wear){
     for(var i=0;i<wear.length;i++){
@@ -6864,54 +6735,49 @@
   }
   function dgBody(ov){
     if(!ov) return;
+    var was=dgHeld(ov);
+    dgBodyDraw(ov);
+    dgHeldBack(ov,was);
+  }
+  function dgBodyDraw(ov){
     var body=ov.querySelector('#dg-body');
     body.innerHTML='';
     body.className='dg-body';
     var sheetcol=ov.querySelector('#dg-sheetcol');
     if(sheetcol){sheetcol.innerHTML='';sheetcol.hidden=true;}
     if(dgIsTs()){dgTsBody(body,ov);return;}
-    var id=dgSel,d=styleDef(id);
-    /* an object kind has no look to edit: it has a table */
-    if(dgIsObj()){
-      /* a deck with nothing to standardise says so, rather than showing an
-         empty table and dead buttons */
-      if(!dgRows().length&&!dgAnyStyleWorn()){
-        body.innerHTML='<div class="selpane-empty">Nothing here yet. Add '
-          +'text, pictures or tables to the slides first.</div>';
-        return;
-      }
-      var objHead=document.createElement('div');objHead.className='dg-viewhead';
-      dgSectionHead(objHead,dgKindLabel()+' in this '
-        +(kindWord(presKind(pres))||'presentation'));
-      if(pres.slides.length>1) objHead.appendChild(dgSheetButton(ov));
-      body.appendChild(objHead);
-      body.className='dg-body dg-view-boxes';
-      dgTable(body,ov);
-      if(dgSheetOn()){
-        if(sheetcol) sheetcol.hidden=false;
-        dgSheet(body,ov);
-      }
+    var id=dgSel,d=styleDef(id),view=dgViewNow();
+    /* a deck with nothing to standardise says so, rather than showing an
+       empty table and dead buttons */
+    if(dgIsObj()&&!dgHowMany(id)&&!dgAnyStyleWorn()){
+      body.innerHTML='<div class="selpane-empty">Nothing here yet. Add '
+        +'text, pictures or tables to the slides first.</div>';
       return;
     }
-    if(!d){body.innerHTML='<div class="selpane-empty">Pick a style on the '
-      +'left.</div>';return;}
+    if(!dgIsObj()&&!d){body.innerHTML='<div class="selpane-empty">Pick a '
+      +'style on the left.</div>';return;}
+    dgSectionHead(body,dgKindLabel());
+    dgTabs(body,ov);
+    body.className='dg-body dg-view-'+view;
+    /* one question at a time: how they look, where they are, or the boxes
+       one by one */
+    if(view==='look') dgLook(body,ov,id,d);
+    else if(view==='place') plcView(body,ov);
+    else dgTable(body,ov);
+    if(view!=='look'&&dgSheetOn()){
+      if(sheetcol) sheetcol.hidden=false;
+      dgSheet(body,ov);
+    }
+  }
+  /* ---- how it looks ---- Every control says what it is by being what it
+     is. */
+  function dgLook(body,ov,id,d){
     /* what this deck changes of it, for the controls below to write to */
     var rec=(pres.styles&&pres.styles[id])||{};
     var wear=dgFamilyWearers(id);
-
-    /* ---- how it looks ----
-       One line of prose for the whole screen. Every control below says what
-       it is by being what it is. */
-    dgSectionHead(body,d.label||id);
-    dgTabs(body,ov);
-    body.className='dg-body dg-view-'+dgView;
-    /* One question at a time. Look, Position and the individual Boxes keep
-       their controls and model; the tabs only decide which is in view. */
     var top=document.createElement('div');top.className='dg-top';
     var left=document.createElement('div');left.className='dg-typecol';
-    var right=document.createElement('div');right.className='dg-placecol';
-    left.hidden=dgView!=='look';right.hidden=dgView!=='place';
-    top.appendChild(left);top.appendChild(right);
+    top.appendChild(left);
     body.appendChild(top);
     var spec=document.createElement('div');
     spec.className='dg-spec';
@@ -6927,6 +6793,8 @@
     dgLooks(left,id,ov);
 
     var row=document.createElement('div');row.className='dg-ctrls';
+    /* (the slide at once, and this screen when the press is over) */
+    function done(){markDirty();refresh();dgSoon();}
     /* Clusters, not one long row. Each group is a box with its name on it,
        as a ribbon run is. */
     var cur_=null;
@@ -6941,11 +6809,11 @@
     }
     function ctl(label,title,on,fn){
       var b=document.createElement('button');
-      b.className='dbtn dg-b';b.textContent=label;b.title=title;
+      b.className='dbtn dg-b';b.innerHTML=label;b.title=title;
       if(on!=null) b.setAttribute('aria-pressed',on?'true':'false');
       b.addEventListener('click',function(){
         dgRestamp(id,function(){fn();dgStylePut(id,rec);});
-        markDirty();refresh();dgRail(ov);dgBody(ov);});
+        done();});
       (cur_||row).appendChild(b);
       return b;
     }
@@ -6960,11 +6828,11 @@
     var szIn=document.createElement('input');
     szIn.type='number';szIn.className='dgt-n dg-sizein';
     szIn.step='1';szIn.min='4';szIn.max='200';
-    szIn.value=String(Math.round(sizePt(typePct)));
+    szIn.defaultValue=String(Math.round(sizePt(typePct)));
     szIn.setAttribute('aria-label','Text size in points');
     szIn.title='Text size, in points';
     szIn.addEventListener('keydown',function(e){
-      keysHeld(e,true);
+      dgKeys(e,szIn.value===szIn.defaultValue);
       if(e.key==='Enter'){e.preventDefault();szIn.blur();}
     });
     szIn.addEventListener('change',function(){
@@ -6974,7 +6842,7 @@
         rec.size=sizeClamp(Math.round(ptSize(pt)*100)/100);
         dgStylePut(id,rec);
       });
-      markDirty();refresh();dgRail(ov);dgBody(ov);
+      done();
     });
     sz.appendChild(szIn);
     var szU=document.createElement('span');szU.textContent=' pt';
@@ -6983,35 +6851,29 @@
     ctl('+','Bigger',null,function(){
       rec.size=sizeClamp(Math.round(((d.size||2.6)+0.2)*10)/10);});
     grp('Emphasis');
-    ctl('B','Bold',!!d.b,function(){
+    ctl('<b>Bold</b>','Bold',!!d.b,function(){
       if(d.b) rec.b=0; else rec.b=1;});
-    ctl('I','Italic',!!d.i,function(){
+    ctl('<i>Italic</i>','Italic',!!d.i,function(){
       if(d.i) rec.i=0; else rec.i=1;});
     grp('Alignment');
-    ['left','center','right'].forEach(function(al){
-      ctl(al==='left'?'←':al==='right'?'→':'↔',
-        'Align '+al,(d.align||'left')===al,function(){rec.align=al;});
-    });
+    [['left','Left'],['center','Centre'],['right','Right']]
+      .forEach(function(al){
+        ctl(bic('align'+al[1].toLowerCase())+' '+al[1],
+          'Align '+al[1].toLowerCase(),(d.align||'left')===al[0],
+          function(){rec.align=al[0];});
+      });
     /* ---- Everything a style is ----
        The typeface, then three colours, each writing the same override
        record the size and weight do. */
-    grp('Typeface');
-    var fsel=document.createElement('select');
+    grp('Font');
+    var fsel=fontMenu(d.font,'Default');
     fsel.className='dg-font';
     fsel.title='The font of every box with this style';
-    [['','Default face'],['sans','Sans'],['serif','Serif'],
-     ['mono','Mono'],['system','System'],['hand','Handwritten']]
-      .forEach(function(pr){
-        var o=document.createElement('option');
-        o.value=pr[0];o.textContent=pr[1];
-        if((d.font||'')===pr[0]) o.selected=true;
-        fsel.appendChild(o);
-      });
     fsel.addEventListener('change',function(){
       dgRestamp(id,function(){
         if(fsel.value) rec.font=fsel.value; else delete rec.font;
         dgStylePut(id,rec);});
-      markDirty();refresh();dgRail(ov);dgBody(ov);
+      done();
     });
     (cur_||row).appendChild(fsel);
     grp('Colours');
@@ -7033,13 +6895,13 @@
         if(!held) held=styleHold([id]);
         rec[key]=ci.value;dgStylePut(id,rec);
         held.apply();markDirty();refresh();});
-      ci.addEventListener('change',function(){dgRail(ov);dgBody(ov);});
+      ci.addEventListener('change',dgSoon);
       /* the picker closed without Apply puts the colour back */
       ci.addEventListener('cancel',function(){
         if(was[0]) rec[key]=was[1]; else delete rec[key];
         dgStylePut(id,rec);
         if(held) held.apply();
-        markDirty();refresh();dgRail(ov);dgBody(ov);
+        done();
       });
       wrap.appendChild(ci);
       if(none){
@@ -7051,7 +6913,7 @@
           dgRestamp(id,function(){
             if(v==='none') delete rec[key]; else rec[key]='none';
             dgStylePut(id,rec);});
-          markDirty();refresh();dgRail(ov);dgBody(ov);
+          done();
         });
         wrap.appendChild(nb);
       }
@@ -7074,102 +6936,19 @@
           if(st[id]&&st[id][k]!=null) keep[k]=st[id][k];});
         dgStylePut(id,keep);
       });
-      markDirty();refresh();dgRail(ov);dgBody(ov);
+      done();
     });
     (cur_||row).appendChild(rst);
     left.appendChild(row);
-
-    /* the bubble is placed against the board's own box, so the board
-       needs a positioned parent of its own, not the column with a
-       label above it */
-    var boardWrap=document.createElement('div');
-    boardWrap.className='dg-boardwrap';
-    right.appendChild(boardWrap);
-    dgBoard(boardWrap,id);
-    /* the put, scoped: everywhere stays the default, but "these headings,
-       in this section" is also available, and a numeric range covers the
-       rest */
-    var putRow=document.createElement('div');
-    putRow.className='dg-putrow';
-    /* ---- Apply to what is selected ----
-       The button reads the selection, in the order you would say it: the
-       boxes you ticked, or failing that the slides you picked, or failing
-       that all of them. */
-    var pickMode=function(){
-      var ticked=wear.filter(function(w){
-        return dgMarked[w.s+':'+w.i];});
-      if(ticked.length) return {ws:ticked,how:'ticked'};
-      if(dgPickedAny()) return {ws:wear.filter(function(w){
-        return dgSheetPick[w.s];}),how:'picked'};
-      return {ws:wear,how:'all'};
-    };
-    var inScope=function(){return pickMode().ws;};
-    var put=document.createElement('button');
-    put.className='dbtn primary dg-put';
-    function putWhat(){
-      var m=pickMode();
-      if(m.how==='ticked') return m.ws.length+' ticked box'
-        +(m.ws.length===1?'':'es');
-      if(m.how==='picked') return m.ws.length+' box'
-        +(m.ws.length===1?'':'es')+' on the '+dgPickedCount()
-        +' slide'+(dgPickedCount()===1?'':'s')+' you picked';
-      return (m.ws.length>1?'all ':'')+m.ws.length+' box'
-        +(m.ws.length===1?'':'es');
-    }
-    function putSync(){
-      var m=pickMode(),ws=m.ws;
-      /* a zero-target command was the biggest button on the surface
-         (JVUX-10): a zero-target command is an empty state, not a call
-         to action */
-      /* the button says "Apply to all" */
-      /* The target is a group you picked on the board. With nothing picked
-         there is nothing to match to, and the button says which half is
-         missing rather than going grey for two different reasons. */
-      var tgt=dgPickedPlace(id);
-      var others=tgt
-        ?ws.filter(function(w){return dgPlaceKey(w.a)!==tgt.key;}):[];
-      put.innerHTML=!ws.length
-        ?(m.how==='all'
-          ?'No boxes use this style'
-          :'None of what you selected uses this style')
-        :(!tgt
-          ?'Pick a place above to match'
-          :(others.length
-            ?(bic('align')+' Move the other '+others.length+' box'
-              +(others.length===1?'':'es')+' here')
-            :'Every box is in this place already'));
-      put.classList.toggle('primary',!!others.length);
-      put.disabled=!others.length;
-      put.title=others.length?(m.how==='all'?'Tick rows to move fewer':'')
-        :(ws.length&&!tgt?'Click a group above first':'');
-    }
-    put.addEventListener('click',function(){
-      var tgt=dgPickedPlace(id); if(!tgt) return;
-      var n=0;
-      inScope().forEach(function(w){
-        if(dgPlaceKey(w.a)===tgt.key) return;
-        w.a.x=tgt.a.x;w.a.y=tgt.a.y;
-        if(tgt.a.w!=null) w.a.w=tgt.a.w;
-        /* an anchored box measures from its anchor, so a moved box takes
-           the one its new place has or it lands somewhere else */
-        if(tgt.a.anch) w.a.anch=tgt.a.anch; else delete w.a.anch;
-        n++;
-      });
-      if(!n) return;
-      markDirty();refresh();renderFilm();dgBodyKeep(ov);
-      toast(n+' '+(d.label||id)+' box'+(n===1?'':'es')+' moved');
-    });
-    putRow.appendChild(put);
-    putSync();
-    right.appendChild(putRow);
-
-    if(dgView==='boxes') dgTable(body,ov);
-    if((dgView==='place'||dgView==='boxes')&&dgSheetOn()){
-      if(sheetcol) sheetcol.hidden=false;
-      dgSheet(body,ov);
-    }
   }
-  function openDesign(){
+  /* the style of the one text box selected on the slide: the screen opens
+     at it */
+  function dgOfSelected(){
+    var a=selSet.length===1&&typeof selSet[0]==='number'
+      &&((pres.slides[cur]||{}).annots||[])[selSet[0]];
+    return a&&a.k==='text'&&a.style&&styleDef(a.style)?a.style:'';
+  }
+  function openDesign(at){
     dgClose();
     var ov=document.createElement('div');
     ov.className='deck-design';ov.id='deck-design';
@@ -7204,7 +6983,7 @@
       +'style, such as Title, in everything '
       +'you did not change.\n\nWhat you set by hand on a box stays. Reset '
       +'puts the style back.\n\nCheck consistency finds boxes that differ '
-      +'from their style.',
+      +'from their style, or are a little out of place.',
       'Style system'),dgt.nextSibling);
     document.body.appendChild(ov);
     ov.querySelector('#dg-close').addEventListener('click',dgClose);
@@ -7236,18 +7015,20 @@
     document.addEventListener('keydown',dgKey,true);
     /* nothing ticked, picked or filtered is carried over from last time:
        the boxes it pointed at may be others by now */
-    dgMarked={};dgSheetPick={};dgPlacePick='';dgOnlyOdd=false;
-    dgMatchArm=false;
+    dgMarked={};dgSheetPick={};dgSheetScope={kind:'all'};dgOnlyOdd=false;
+    dgMatchArm=false;plcAt=at&&at.si!=null?at:null;plcBacks={};
+    dgAgain=paneRebuild(ov,function(){dgRail(ov);dgBodyKeep(ov);});
     dgDoor=!!dgWant;
     if(dgWant){dgSel=dgWant;dgWant='';}
-    else if(!dgListed(dgSel)) dgSel=dgFirst();
+    else dgSel=dgOfSelected()||(dgListed(dgSel)?dgSel:dgFirst());
     dgRail(ov);dgBody(ov);
   }
   window.SemDeckDesign=openDesign;
-  /* the Style system, open at one row ('ws:em', 'ps:h1', a type) */
-  function openDesignAt(key){
-    dgWant=key;dgView='look';
-    openDesign();
+  /* the Style system, open at one row ('ws:em', 'ps:h1', a type), and on one
+     of its tabs: Placement with the place of the box `at` chosen */
+  function openDesignAt(key,view,at){
+    dgWant=key;dgView=view||'look';
+    openDesign(at);
   }
   /* A slide's thumbnail is the shape of its page. A strip of slides can
      hold an A0 portrait beside a 16:9, so the box takes its shape from the

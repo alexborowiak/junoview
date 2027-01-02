@@ -69,12 +69,16 @@ def test_a_docked_bar_does_not_close_under_you(out):
 def test_the_bar_lists_three_kinds_and_you_choose_which(out):
     """"swap a lot between presentation and tabs and version": the
     three sections, each with a heading and each switchable from the
-    dock menu's second half."""
+    dock menu's second half. One with nothing in it is left out, heading
+    and all."""
     for head in ("      head('presentations');", "      head('notebooks');",
-                 "      head('versions');"):
+                 "        head('versions');"):
         assert head in out, head
-    assert "    if(c.pres){" in out
-    assert "    if(c.nb){" in out
+    assert "    var names=!c.pres?[]:openPresentationNames()" in out
+    assert "    var nbs=c.nb?openNotebookRows():[];" in out
+    for rows in ("names", "nbs"):
+        assert f"    if({rows}.length){{\n      head(" in out
+    assert "        if(!rows.length) return;\n        head('versions');" in out
     assert "    if(c.vers&&typeof histIndex==='function'){" in out
     assert "    menuHead(m,'position');" in out
     assert "    menuHead(m,'show');" in out

@@ -557,7 +557,7 @@ def test_the_wiring():
     assert "t.put.forEach(function(p){citeKeep(p[0],p[1]);});" in deck
     # Move into project, beside Copy into project
     assert "partBtn('folder','Move into project'" in deck
-    assert "projMoveIn(nm,x[0],x[1])" in deck
+    assert "var step=move?projMoveAll(nm,picked,loc):null;" in deck
     html = (ASSETS / "html" / "deck.html").read_text(encoding="utf-8")
     for i in ("pjt-new", "pjt-folder", "pjt-upload", "pjt-add",
               "pjt-settings", "pjt-find", "pjt-list", "pjt-file"):

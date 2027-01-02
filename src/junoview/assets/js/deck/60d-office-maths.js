@@ -822,6 +822,9 @@
       ti.x=at.x;ti.y=at.y;ti.w=at.w;ti.h=at.h;ti.va='m';ti.fit='fixed';
     }
     if(at) ti.mbox={x:at.x,y:at.y,w:at.w,h:at.h};
+    /* an equation box's formula is at the side the box says */
+    if(whole&&(a.align==='left'||a.align==='right'))
+      g.paras.forEach(function(p){if(p.eq) p.runs[0].jc=a.align;});
     function beside(no2,y,h){
       items.push({t:'text',x:ti.x,y:y,w:ti.w,h:h,rot:a.rot,op:a.op,text:no2,
         sizePct:ti.sizePct,color:ti.color,font:ti.font,align:left?'left':'right',

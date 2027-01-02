@@ -170,7 +170,8 @@ done; the original document is untouched.</p>
 <h3>Raw notebook</h3>
 <p><b>View</b> &rsaquo; <b>Raw</b> shows the notebook exactly as authored:
 cells in order, directives visible, so you can always see where a title or
-caption came from. Press it again to go back.</p>
+caption came from. It opens at the cell you are reading. Press it again to
+go back.</p>
 
 <h3>Keyboard shortcuts</h3>
 <div class="help-keys">
@@ -220,7 +221,8 @@ too)</span>
 <span>Nudge the selection (fine / coarse)</span>
 <span><kbd>Shift</kbd> / <kbd>Ctrl</kbd>, dragging a handle</span>
 <span>Keep the shape as you resize (a picture keeps its shape: Shift
-stretches it) / resize from the middle</span>
+stretches it) / resize from the middle. While you draw a shape: equal
+sides / out from its middle</span>
 <span><kbd>+</kbd> <kbd>&minus;</kbd> <kbd>0</kbd></span>
 <span>Zoom in / out / fit (<kbd>Ctrl</kbd>+scroll zooms at the
 pointer, and these on what is selected)</span>
@@ -297,6 +299,8 @@ in the graph and a reliable slide anchor</td></tr>
 the graph edges</td></tr>
 <tr><td><code>#| display:</code></td><td>force a card type: figure,
 dataset, metric, text, code, hidden</td></tr>
+<tr><td><code>#| code: show</code></td><td>this cell&rsquo;s code is open
+while the <b>Code</b> filter says Fold</td></tr>
 <tr><td><code>#| group:</code> / <code>#| stack:</code></td><td>fold
 several cells under one figure (see the README for details)</td></tr>
 </table>
@@ -457,8 +461,9 @@ styles</b> clears them so they follow the view again.</li>
 sections, figure sizes and text size are saved <i>with</i> the view,
 so it is also the place to keep an elaborate filter setup you
 want back later.</li>
-<li>Click the view&rsquo;s tab to reopen it; <b>Done</b> returns the
-document to its normal styling.</li>
+<li>Click the view&rsquo;s tab to reopen it; <b>Done</b>, or the
+notebook&rsquo;s own tab, gives the notebook its own filters, sizes and
+styling back.</li>
 </ul>
 
 <h3>Presentations</h3>
@@ -1038,6 +1043,11 @@ the rhythm of its gaps, and where the run starts. No size and no colour move,
 the counts need not match (three can be
 laid out like four), and the objects tidy up in <b>their own band</b>
 rather than jumping on top of the row you pointed at.</li>
+<li><b><i data-ic="spacing"></i> Spacing</b> on <i>Design</i> makes the gaps
+between things small (<i>Tight</i>), even (<i>Normal</i>) or wide
+(<i>Airy</i>). The slide keeps its layout: the heading stays where it is,
+columns stay columns, and captions and arrows go with their objects. Things on
+top of each other are put in rows.</li>
 <li>Select two or more items for <b><i data-ic="align"></i>
 Arrange</b>: agree on any
 edge or centre, or space three or more out with <b>equal gaps</b>.
@@ -1074,9 +1084,11 @@ its <b>typeface</b>, at its <b>size</b>, in its <b>colour</b>, with its
 <i>Select objects like this on this slide</i>, under Match&rsquo;s caret, is
 the same list from the ribbon.</li>
 <li><b>Find &amp; replace</b> (<kbd>Ctrl+F</kbd>) has two halves.
-<b>Text</b> searches every text box, title and subtitle on every slide, from
-where you are on. Every match in view is marked, <kbd>Enter</kbd> or
-<kbd>F3</kbd> goes to the next, and highlighted words are the words to find.
+<b>Text</b> searches every text box, table, title and subtitle on every slide,
+and the speaker notes, from where you are on. Every match in view is marked,
+<kbd>Enter</kbd> or <kbd>F3</kbd> goes to the next, and highlighted words are
+the words to find. <b>Replace</b> changes the match you are at and goes to the
+next.
 <b>Formatting</b> is the other kind of replace: pick an object
 as an example, tick which parts of its description to match (its type,
 typeface, size, colour, fill, line thickness), tick which fields to
@@ -1242,7 +1254,9 @@ both. A logbook has the button on <i>Review</i>.</li>
 remembered), the talk&rsquo;s clock with <i>Pause</i> and <i>Reset</i>,
 the time now, where you are against your plan, <i>Running late</i>,
 <i>Black screen</i> for the room (<kbd>B</kbd>; <kbd>W</kbd> makes it
-white) and <i>End show</i>.
+white) and <i>End show</i>. The show&rsquo;s keys work in its window too:
+<kbd>A</kbd>, <kbd>L</kbd>, <kbd>S</kbd>, <kbd>/</kbd> to find a slide and
+<kbd>Esc</kbd>.
 Type a slide&rsquo;s number and <kbd>Enter</kbd> (in the show or in the
 presenter view) to go straight there, as in PowerPoint (a hidden
 slide too); the search under the notes takes a number as well.</li>
@@ -1328,7 +1342,8 @@ in none of them returns to all of them. The thumbnails label slides
 faint <i>Controls</i> tab shows at the top edge. Move the pointer to the
 top of the screen to bring the bar (End show, Open now, Running
 late) for a moment, or click the tab to keep it until <i>Hide</i>.
-<kbd>Esc</kbd> stops presenting either way.</li>
+Press another presentation in <i>Open now</i> and the show goes on in
+it. <kbd>Esc</kbd> stops presenting either way.</li>
 <li><b>Hide a slide.</b> <i>Present &rsaquo; Hide slide</i> (or right-click
 its thumbnail) keeps a slide in the presentation, in its place and with its
 number, and the show goes straight past it, as with PowerPoint&rsquo;s Hide Slide.
@@ -1642,8 +1657,11 @@ lists its files in their folders; <b>double-click</b> a file to open it as a
 tab. A project opens on <b>File control</b>, which lists all of it: point at a
 file to see what is in it, and <b>double-click</b> it to open it. <b>Pin
 below</b>, on the preview, keeps it at the foot of the page, for the file
-you pick. <b>Large icons</b> show one folder at a time: the arrow keys go from
-file to file, <b>Enter</b> opens one and <b>Backspace</b> goes back up.
+you pick. In the list, Up and Down go from row to row, Right opens a folder,
+Left shuts it or goes to the folder a file is in, <b>Enter</b> opens a file and
+<b>F2</b> renames it. <b>Large icons</b> show one folder at a time: the arrow
+keys go from file to file, <b>Enter</b> opens one and <b>Backspace</b> goes
+back up.
 <b>Ctrl+F</b> finds a file by its name. Tick several files (<b>Ctrl</b>+click,
 <b>Shift</b>+click on a file or its box, or <b>Ctrl+A</b> for all of them) to
 drag, move or delete them together; <b>Esc</b> takes the ticks off.
@@ -1657,6 +1675,10 @@ project&rsquo;s name. A file you open is a tab under the page: a presentation
 or a starboard is played, and any other file is there to read. <b>Esc</b>
 goes back to File control, and <b>End show</b> or <b>Esc</b> on File control
 ends it.
+A project is a folder on your computer. Firefox and Safari cannot write to a
+folder, so a project made there is kept in the browser, and <b>File &rsaquo;
+Download the project as one file</b> makes a copy of it that <b>Open &rsaquo;
+Projects</b> opens.
 A project&rsquo;s file opened from Home opens by itself; the button with the
 project&rsquo;s name, beside Save, opens the project around it.
 The tabs along the top are that project&rsquo;s open files, beside the tabs of
@@ -1914,11 +1936,26 @@ slides become this one&rsquo;s own). Save&rsquo;s &#9662; can then save
 .pptx and the saved file all see ordinary slides.</li>
 <li><b>Check what should match.</b> <i>Home &rsaquo; Style system &rsaquo; Check consistency</i>
 groups text and figures that look as though they should use the same
-formatting. It never changes a slide by itself: each card names one
+formatting, and finds the heading that sits a little lower on one slide
+than on the rest. It never changes a slide by itself: each card names one
 possible difference and offers its own fix. It can also compare figure
 sizes, frame zoom and, for <b>vector</b> figures only, the
 typefaces read from SVG. A PNG carries no font name, so that finding has
 no automatic fix.</li>
+<li><b>See where every heading sits.</b> In the <b>Style system</b>, choose a
+style on the left and press <b>Placement</b>: its boxes from every slide are
+drawn over one page. Boxes in the same spot are one numbered place. Click a
+place to compare the others with it, and press <b>Move&nbsp;&hellip; to
+place&nbsp;1</b> to put them there. Drag a place, or type its
+<b>X</b>, <b>Y</b> and <b>Width</b>, and its boxes move on all their slides
+together. A locked box stays, and so does one beside another on the same
+slide. <b>Slides</b> shows some of the slides only. To start from one box,
+right-click it and choose <i>Text box &rsaquo; Compare places on other
+slides</i>.</li>
+<li><b>Change many boxes from one list.</b> <b>Individual boxes</b>, beside
+Placement, lists the boxes of a style one to a row, with the words, place,
+width, size, font and colours of each to type over. <b>All text</b>, on the
+Text tab, is the same list for every text box of the presentation.</li>
 <li><b>Pictures keep their originals.</b> A picture you add is shown on
 the page at a size the screen can actually use, and its <b>full-size
 original is kept aside</b>. Crop is a view over the whole picture rather than
@@ -1978,7 +2015,7 @@ only the arrangement and the look travel, never the content. <i>Unlink</i>
 turns a copy back into ordinary objects. A clone has
 one size: copies are placed, not stretched.</li>
 <li><b>Text that will not fit (AutoFit).</b> <i>Text box &#9662;
-&rsaquo; Autofit</i> (or the right-click menu) says what happens when the
+&rsaquo; AutoFit</i> (or the right-click menu) says what happens when the
 words outgrow their box, with PowerPoint&rsquo;s three answers. <b>Grow the
 box</b> is where every box starts: it grows with its words. <b>Shrink the
 words</b> remembers the height the box has now and asks the words to live
@@ -2191,8 +2228,8 @@ Microsoft and PowerPoint are trademarks of the Microsoft group of companies.</sm
 &larr;/&rarr; step through builds and slides; on slides with code, &darr;
 descends the <b>code trail</b> (every cell that made the figure, one
 per screen, in execution order), and &uarr; climbs back out. <kbd>B</kbd> makes
-the screen black and <kbd>W</kbd> white, and the same key brings the slide
-back. The pointer goes while it rests. <kbd>?</kbd> lists every key of the
+the screen black and <kbd>W</kbd> white, and the same key or the next step
+brings the slide back. The pointer goes while it rests. <kbd>?</kbd> lists every key of the
 show.</li>
 <li><b><i data-ic="window"></i> In a window</b>, on the Present tab and in the
 menu beside Present, plays in the Junoview window and leaves the rest of the

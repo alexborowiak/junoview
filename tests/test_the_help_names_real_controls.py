@@ -24,7 +24,7 @@ from junoview import assets
 # and three of the Style/Object doors, the notebook's Info, a logbook's
 # Insert, the Save menu, + Add under the slide and Home's Presentations
 DOORS = {"new", "paragraph", "text box", "arrange", "info", "insert",
-         "save", "add", "presentations"}
+         "save", "add", "presentations", "open"}
 
 
 def _norm(s: str) -> str:

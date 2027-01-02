@@ -349,3 +349,16 @@ def test_a_file_renamed_in_one_window_follows_in_the_other(two):
     _add_slide(b)
     assert _stored_n(a, new) == 5
     assert a.evaluate(STORED, METHODS) is None
+
+
+def test_a_file_deleted_in_one_window_is_said_in_the_other(two):
+    """by the name its tab had there, and the window goes on to another of
+    the project's files"""
+    _, a, b, _ = two
+    a.evaluate("n=>{SemApp.deckDelete(n);}", METHODS)
+    a.wait_for_selector("#ask-dlg:not([hidden])")
+    a.click("#ask-ok")
+    _wait(b, "()=>(document.getElementById('deck-toast')||{}).textContent"
+             "==='“Methods” was deleted in another window'")
+    sb = _s(b)
+    assert sb["name"] == INTRO and sb["tabs"] == ["d:" + INTRO], sb

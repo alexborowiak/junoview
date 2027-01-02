@@ -99,6 +99,12 @@ with equal spacing. **Tidy page** reports almost-aligned edges, almost-equal
 gaps and accidental duplicates; it never moves anything until you accept a
 specific fix.
 
+**Spacing** on the Design tab makes the gaps between things small (Tight), even
+(Normal) or wide (Airy). The layout is kept: the heading stays where it is,
+columns stay columns, captions stay with their figures and arrows with what
+they join. Pictures change size only when the slide is full. Things that lie
+on top of each other are put in rows first.
+
 Three matching tools handle repeated layouts:
 
 - **Match slide** makes the current slide follow another slide's geometry and
@@ -135,7 +141,7 @@ hide or reorder individual controls within the chosen arrangement.
 
 ## Find and fix inconsistency
 
-Open **Home → Style system → Check** to find things that look as
+Open **Home → Style system → Check consistency** to find things that look as
 though they should agree but do not. The check can report:
 
 - a Heading 1, title or other named text box changed by hand after its style
@@ -143,6 +149,7 @@ though they should agree but do not. The check can report:
 - one heading or text band with a different size, typeface, colour, alignment
   or spacing from the others;
 - headings that change width or jump sideways between slides;
+- a box a few millimetres away from where the rest of its style sits;
 - figure frames with inconsistent size or content zoom;
 - different typefaces inside vector SVG figures.
 
@@ -154,6 +161,20 @@ checking applies only to vector figures.
 This complements **Match slide**. Consistency checking finds a stray heading
 in an otherwise coherent deck; matching deliberately makes one slide take the
 arrangement and appearance of a known-good slide.
+
+### See where the text sits
+
+**Placement**, in the Style system, draws every box of one style over a single
+page, from all the slides. Boxes in the same spot count as one place, numbered
+on the page and in the list beside it. Choose the place to keep and press
+**Move … to place 1** to bring the others to it, or drag a place, or type its
+millimetres, to move its boxes on every slide at once. Locked boxes stay where
+they are, and so does a box that sits beside another on the same slide, such
+as the second of two columns. **Individual boxes** shows the same boxes one to
+a row, each with its words, place, size and font to type over.
+
+Right-click a text box and choose **Text box → Compare places on other
+slides** to open Placement at that box.
 
 ## Keep figures connected to notebooks
 
@@ -673,8 +694,8 @@ project's name.
 through builds and slides. On a slide containing notebook material, the down
 arrow opens the vertical code trail: one producing cell per screen in execution
 order. Up returns toward the slide, and left or right continues the talk. `B`
-makes the screen black and `W` white, a number and `Enter` goes to that slide,
-and `?` lists every key.
+makes the screen black and `W` white until the same key or the next step, a
+number and `Enter` goes to that slide, and `?` lists every key.
 
 **In a window**, on the Present tab and in the menu beside Present, plays the
 talk in the Junoview window and leaves the rest of the screen alone. A video
@@ -759,7 +780,9 @@ A new file goes to a folder on your computer, which you pick once. This
 browser is the other choice, and the only one in Firefox and Safari, which
 cannot write to a folder. While anything is kept only in the browser, Home has
 **Save everything to a folder** (**Download everything** in Firefox and Safari,
-one `.zip` that Junoview opens again).
+one `.zip` that Junoview opens again). A project made in those two is kept in
+the browser as well, and **File > Download the project as one file** makes a
+copy of it that **Open > Project** opens.
 
 Opening a file of something you already have asks when the two differ. **Merge**
 brings what changed in the file into your copy, slide by slide, and asks where
@@ -828,6 +851,7 @@ for the complete API example and validation rules.
 | `Shift`+`↓` / `↑` with nothing selected | select several slides |
 | Arrow keys | nudge; hold `Shift` for a larger step |
 | `Shift` / `Ctrl` while resizing | keep the shape (stretch a picture) / resize from the middle |
+| `Shift` / `Ctrl` while drawing a shape | equal sides (a square, a circle) / out from its middle |
 | `Alt`-drag | clone while dragging |
 | `R` / `G` / `H` / `B` | rulers / grid / guides / guide box |
 | `/` in Present mode | search slides and notes |

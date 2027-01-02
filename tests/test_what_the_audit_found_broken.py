@@ -62,7 +62,7 @@ def test_an_opened_file_is_remembered_under_the_key_that_is_read():
 
 def test_undo_keeps_the_masters():
     deck = assets.deck_js()
-    state = deck.split("  function histState(){")[1].split("\n  function ")[0]
+    state = deck.split("  function histState(keys){")[1].split("\n  function ")[0]
     assert "masters:" in state, "histState must serialise the registry"
     # empty-is-null, like its neighbours: opening the Masters panel
     # creates pres.masters={} lazily and must not record a phantom step

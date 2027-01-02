@@ -285,6 +285,26 @@
       JSON.stringify(arr.slice(0,12)));}catch(e){}
     quickSwatchSync(true);
   }
+  /* a colour as it is drawn, however it was written */
+  function colDrawn(v){
+    return String(tokVal(v)||'').replace(/\s/g,'').toLowerCase();}
+  /* Each colour once: one of this file's colours, picked as itself and as
+     its number, is one swatch, the one that follows the file. What draws
+     nothing here (the section's colour, on a slide in no section) is left
+     out. */
+  function colsOnce(list){
+    var own={},seen={};
+    Object.keys(tokens().c).forEach(function(k){
+      var d=colDrawn('@'+k);
+      if(d&&!own[d]) own[d]='@'+k;});
+    return list.map(function(v){
+      return tokRef(v)?v:own[colDrawn(v)]||v;
+    }).filter(function(v){
+      var d=colDrawn(v),had=seen[d];
+      seen[d]=1;
+      return !!d&&!had;
+    });
+  }
   /* what a chip for a stored colour is called */
   function colorLabel(str){
     var k=tokRef(str),sh=tokShadeOf(str);
@@ -836,7 +856,7 @@
   function renderSwRecents(menu){
     var box=menu.querySelector('.sw-recrow');
     if(!box) return;
-    var rec=recentColors().slice(0,7);
+    var rec=colsOnce(recentColors()).slice(0,7);
     box.innerHTML='';
     box.hidden=!rec.length;
     if(!rec.length) return;
@@ -2358,15 +2378,8 @@
      circles would outshout the page. */
   var quickSwatchSync=function(){};
   function quickRow(){
-    var out=[],seen={};
-    recentColors().forEach(function(s){
-      if(out.length>=6||seen[s]) return;
-      seen[s]=1;out.push(s);});
-    Object.keys(tokens().c).forEach(function(k){
-      var ref='@'+k;
-      if(out.length>=6||seen[ref]) return;
-      seen[ref]=1;out.push(ref);});
-    return out;
+    return colsOnce(recentColors().concat(
+      Object.keys(tokens().c).map(function(k){return '@'+k;}))).slice(0,6);
   }
   function quickSwatchBoot(){
     var hosts=[['#fmt-txquick','text'],['#fmt-bgquick','fill'],
@@ -2428,9 +2441,9 @@
     }
     function mark(){
       hosts.forEach(function(h){
-        var now=curColor(h.target);
+        var now=colDrawn(curColor(h.target));
         $$('.qk-sw',h.el).forEach(function(b){
-          var on=(now===b.dataset.c);
+          var on=!!now&&now===colDrawn(b.dataset.c);
           b.classList.toggle('on',on);
           b.setAttribute('aria-pressed',on.toString());
           name(b,h);
@@ -3061,13 +3074,14 @@
            typeface is drawn too. */
         t.style.fontWeight=d.b?'700':'400';
         if(d.i) t.style.fontStyle='italic';
-        if(d.font) t.style.fontFamily=d.font;
+        if(d.font) t.style.fontFamily=fontCss(d.font);
         t.style.fontSize=Math.max(11,Math.min(21,d.size*3.1))+'px';
         if(d.color) t.style.color=tokVal(d.color);
         specimenGround(t,d);
         b.appendChild(t);
         b.title=d.label+': '+Math.round(sizePt(d.size))+' pt, '
-          +(d.font||'Sans')+(d.b?', bold':'')+(d.i?', italic':'')
+          +(d.font?fontLabel(d.font):'Sans')+(d.b?', bold':'')
+          +(d.i?', italic':'')
           +(d.color?', '+tokVal(d.color):'');
         b.addEventListener('mouseenter',function(){
           pvEnd(true);pvShow(function(x){
@@ -3110,7 +3124,7 @@
           var d=styleDef(base)||{},dd=look.delta;
           t.style.fontWeight=(dd.b===0?0:(dd.b||d.b))?'700':'400';
           if(d.i) t.style.fontStyle='italic';
-          if(d.font) t.style.fontFamily=d.font;
+          if(d.font) t.style.fontFamily=fontCss(d.font);
           t.style.fontSize=Math.max(11,Math.min(21,(d.size||2.6)*3.1))+'px';
           var col=tokVal(dd.color||d.color||'');
           if(col) t.style.color=col;
@@ -3286,6 +3300,9 @@
       floatMenu(btn,menu);
     });
     menu.addEventListener('mouseleave',function(){pvEnd(false);});
+    /* Escape shuts it with the pointer still on a style */
+    new MutationObserver(function(){if(menu.hidden) pvEnd(false);})
+      .observe(menu,{attributes:true,attributeFilter:['hidden']});
   })();
   /* ---- The type, saved and applied, on the row ----
      "The type" is the style the box wears. A caption tied to a figure is
@@ -3350,10 +3367,10 @@
       return;}
     var n=0,N=(pres.slides||[]).length;
     (pres.slides||[]).forEach(function(sl,si){
-      if(scope==='slide'&&si!==cur) return;
+      if((scope==='slide'&&si!==cur)||slideReadOnly(sl)) return;
       if(scope==='range'&&(slideNo(si)<from||slideNo(si)>to)) return;
       (sl.annots||[]).forEach(function(x){
-        if(x===a||!k.has(x)) return;
+        if(x===a||lockedAll(x)||!k.has(x)) return;
         STYLE_LOOK.forEach(function(p){matchProp(a,x,p);});
         if(x.k==='text') runSizesOff(x);
         n++;
@@ -3375,8 +3392,9 @@
   function styleKinCount(k,scope){
     var n=0,s=pres.slides[cur],a=s&&annotByIdx(s,selAnnot);
     (pres.slides||[]).forEach(function(sl,si){
-      if(scope==='slide'&&si!==cur) return;
-      (sl.annots||[]).forEach(function(x){if(x!==a&&k.has(x)) n++;});
+      if((scope==='slide'&&si!==cur)||slideReadOnly(sl)) return;
+      (sl.annots||[]).forEach(function(x){
+        if(x!==a&&!lockedAll(x)&&k.has(x)) n++;});
     });
     return n;
   }
@@ -5087,6 +5105,15 @@
         if(nl) cp.lid=nl; else delete cp.lid;
       }
     });
+    /* pictures that zoom together are, copied together, a set of their own;
+       one copied without the others zooms by itself */
+    var sets={};
+    copies.forEach(function(cp){
+      if(cp.sync!=null)
+        (sets['z'+cp.sync]=sets['z'+cp.sync]||[]).push(cp);});
+    Object.keys(sets).forEach(function(k,n){
+      sets[k].forEach(function(cp){
+        if(sets[k].length>1) cp.sync=nextSync(s)+n; else delete cp.sync;});});
     copies.forEach(function(cp){
       if(cp.grp!=null) cp.grp=gmap['g'+cp.grp];
       if(cp.capOf){
@@ -5109,12 +5136,23 @@
           var to=l&&lidMap['l'+l.of];
           return to?{of:to,k:l.k}:l;});
     });
+    /* a group keeps its name, or is a copy beside one that has it */
+    var used={};
+    (s.annots||[]).forEach(function(a){
+      var g=a&&a.grp!=null&&(s.grpmeta||{})[a.grp];
+      if(g&&g.name) used['n'+g.name]=1;});
+    function nameFree(nm){
+      var base=nm.replace(/ copy( \d+)?$/,'')+' copy',n=1;
+      while(used['n'+nm]){nm=base+(n>1?' '+n:'');n++;}
+      used['n'+nm]=1;
+      return nm;
+    }
     Object.keys(gmap).forEach(function(gk){
       var old=gk.slice(1),m=sourceMeta&&sourceMeta[old];
       if(!m) return;
       s.grpmeta=s.grpmeta||{};
       var m2=deep(m);
-      if(m2.name) m2.name+=' copy';
+      if(m2.name) m2.name=nameFree(String(m2.name));
       s.grpmeta[gmap[gk]]=m2;
     });
     return copies;
@@ -5139,7 +5177,8 @@
   function hasContext(a){
     if(!a) return false;
     if(a.k==='cell') return !!(a.ref||a.part||a.lockver);
-    if(a.k==='flip') return !!(a.frames&&a.frames.length);
+    if(a.k==='flip') return (a.frames||[]).some(function(f){
+      return !!(f&&f.ref);});
     return false;
   }
   function stripContext(cp){
@@ -5150,9 +5189,16 @@
     /* a picture's link back to the file it came from -- what Refresh
        follows, and the only thing fkey is for */
     delete cp.fkey;delete cp.fname;
-    /* a flip book is a LIST of refs; emptied, it is exactly the newborn
-       flip book the Insert button makes */
-    if(cp.k==='flip'){cp.frames=[];cp.at=0;}
+    /* a flip book keeps its pictures. Its notebook pages become blank
+       leaves, so the other pages keep their numbers and what is tied to
+       them; with no picture in it, it is the empty book the Insert button
+       makes */
+    if(cp.k==='flip'&&hasContext(cp)){
+      cp.frames=cp.frames.some(function(f){return f&&!f.ref;})
+        ?cp.frames.map(function(f){
+          return f&&f.ref?(f.label?{own:1,label:f.label}:{own:1}):f;}):[];
+      if(!cp.frames.length) cp.at=0;
+    }
     return cp;
   }
   function cloneAnnots(idxs,dx,dy,bare){
@@ -5648,13 +5694,14 @@
          &&pasteCells(txt,html)) return;
       if(ed&&document.contains(ed)){
         ed.focus({preventScroll:true});
-        try{document.execCommand('insertText',false,txt);}catch(e){}
+        if(ed.__jvPaste) ed.__jvPaste(txt,html,which==='plain');
+        else try{document.execCommand('insertText',false,txt);}catch(e){}
         return;
       }
       if(which==='plain') pasteTextBox(txt);
       else if(mmdPaste(txt)) return;
       else if(looksLikeCode(txt)) pasteCodeBox(txt);
-      else pasteTextBox(txt,true);
+      else pasteTextBox(txt,true,html);
     }
   }
   function clipBoot(){
@@ -6537,68 +6584,22 @@
      say so. It is centred on its own computed width and placed high,
      because code is usually the thing being talked about rather than the
      thing in the corner. */
-  /* the ordinary half of pasting words: a text box, in the deck's default
-     body face, centred the way the code box is. Without it, prose would
-     fall off the end of the paste handler and Ctrl+V would appear
-     broken. */
-  /* the words of copied markup: a paragraph (p, li, heading, a div that
-     is one) to a line and a <br> a line, white space as a page shows it
-     (kept in a <pre>); an empty <p>, or a block that holds only a <br> (an
-     editor's blank line), is an empty line. null when the markup cannot be
-     read. */
+  /* what stands on lines of its own in copied markup */
   var PASTE_BLOCK={P:1,DIV:1,LI:1,H1:1,H2:1,H3:1,H4:1,H5:1,H6:1,PRE:1,
     BLOCKQUOTE:1,TR:1,TABLE:1,TBODY:1,THEAD:1,UL:1,OL:1,DL:1,DT:1,DD:1,
     SECTION:1,ARTICLE:1,HEADER:1,FOOTER:1,FIGURE:1,FIGCAPTION:1,
     ADDRESS:1,HR:1,MAIN:1,ASIDE:1,NAV:1};
-  var PASTE_SKIP={SCRIPT:1,STYLE:1,TEMPLATE:1,HEAD:1,TITLE:1,META:1,
-    LINK:1,NOSCRIPT:1};
-  function pasteHtmlText(html){
-    var body=null;
-    try{body=new DOMParser().parseFromString(String(html),'text/html').body;}
-    catch(e){return null;}
-    if(!body) return null;
-    var out=[],cur='';
-    function flush(){
-      var t=cur.replace(/[ \t\f\v ]+/g,' ').replace(/ *\n */g,'\n')
-        .replace(/^\s+|\s+$/g,'');
-      if(t) out.push(t);
-      cur='';
-    }
-    function walk(n,pre){
-      for(var c=n.firstChild;c;c=c.nextSibling){
-        if(c.nodeType===3){
-          cur+=pre?c.nodeValue:c.nodeValue.replace(/\s+/g,' ');
-        } else if(c.nodeType===1){
-          var t=c.nodeName;
-          if(PASTE_SKIP[t]) continue;
-          if(t==='BR'){cur+='\n';continue;}
-          if(!PASTE_BLOCK[t]){walk(c,pre);continue;}
-          flush();
-          var had=out.length;
-          walk(c,pre||t==='PRE');
-          flush();
-          if(out.length===had&&(t==='P'||c.querySelector('br'))
-             &&!c.querySelector('img,svg,table,video,canvas'))
-            out.push('');
-        }
-      }
-    }
-    walk(body,false);flush();
-    while(out.length&&out[0]==='') out.shift();
-    while(out.length&&out[out.length-1]==='') out.pop();
-    return out.length?out.join('\n'):null;
-  }
+  /* the ordinary half of pasting words: a text box, in the deck's body
+     face, centred the way the code box is. Without it, prose would fall
+     off the end of the paste handler and Ctrl+V would appear broken. */
   function pasteTextBox(txt,keepType,htmlIn,at){
     var s=pres.slides[cur];if(!s) return false;
     var src=String(txt).replace(/\r/g,'').trim();
     if(!src) return false;
     s.annots=s.annots||[];
-    var na={k:'text',x:8,y:14,text:src,
-      w:Math.max(24,Math.min(60,Math.round(src.length/3)))};
     /* Put it back the way it was copied, but only when the words on the
-       clipboard are the ones we watched leave a box of ours. A paste from
-       anywhere else still lands as a plain box, and the memory cannot
-       dress up text it has never seen. keepType is false on
+       clipboard are the ones we watched leave a box of ours: the memory
+       cannot dress up text it has never seen. keepType is false on
        Ctrl+Shift+V, which means "plain". */
     var mem=(keepType&&lastTextCopy&&lastTextCopy.txt===src)
       ?lastTextCopy.a:null;
@@ -6606,10 +6607,25 @@
     var ours=(!mem&&keepType&&htmlIn)?pasteOurs(htmlIn):'';
     /* and what they point at comes with them, in the same step */
     if(mem||ours) needsPut(mem?lastTextCopy.need:needsRead(htmlIn));
-    if(ours){
-      var pso=paraTrim(parasParse(ours,null));
-      if(pso.length) textPageSet(na,0,parasText(pso),
-        parasPlain(pso,na)?'':parasHtml(pso));
+    /* Words from elsewhere are a box of body words, like one typed here,
+       whatever type the Text tool is holding. */
+    var na={k:'text'},held=pendingStyle;
+    if(!mem){
+      pendingStyle='';na=textBorn({x:0,y:0});pendingStyle=held;
+      delete na.h;
+    }
+    na.text=src;
+    /* Their paragraphs are the markup's, read as a paste into an open box
+       reads it: bold, links and lists stay, and two paragraphs are two
+       lines, where the plain words have an empty one between them. Markup
+       that makes one line of several says less than the plain words. */
+    var ps=(!mem&&keepType&&htmlIn)
+      ?paraTrim(parasParse(ours||pasteClean(htmlIn),null)):[];
+    if(!ours&&!mem){
+      if(ps.length<2&&src.indexOf('\n')>=0) ps=[];
+      ps=ps.length
+        ?ps.map(function(q){return paraNew({lvl:q.lvl,list:q.list},q.h);})
+        :src.split('\n').map(function(l){return paraNew({},esc(l));});
     }
     if(mem){
       if(mem.style&&STYLE_DEFAULTS[mem.style]) na.style=mem.style;
@@ -6619,33 +6635,28 @@
       ['size','b','i','u','strike','font','color','align','lh','pspace',
        'paft','bg','bgc','bdc','md','maths'].concat(TFX_KEYS).forEach(function(k){
         if(mem[k]!==undefined) na[k]=mem[k];});
-      if(mem.w) na.w=mem.w;
       /* the words as they looked, not the box's colour: taking the source
          box's colour would lose the colours on its words, so an ink word
          from a box that held purple underneath would come out purple */
-      if(lastTextCopy.ps&&lastTextCopy.ps.length){
-        var ps0=deep(lastTextCopy.ps);
-        linksHere(ps0,null,pres.slides);
-        textPageSet(na,0,parasText(ps0),
-          parasPlain(ps0,na)?'':parasHtml(ps0));
-      }
+      ps=deep(lastTextCopy.ps||[]);
+      linksHere(ps,null,pres.slides);
     }
-    /* One line a paragraph. Words copied from a page, a document or
-       another program come as text/plain with a blank line between
-       paragraphs, so two paragraphs would become a box with an empty line
-       between them. Where the copy carries its markup, the lines are its
-       paragraphs (an empty paragraph stays a line of its own), as long as
-       they hold exactly the plain text's words. */
-    if(!mem&&!ours&&htmlIn){
-      var hl=pasteHtmlText(htmlIn);
-      if(hl&&hl!==src&&hl.replace(/\s+/g,'')===src.replace(/\s+/g,'')){
-        na.text=hl;
-        na.w=Math.max(24,Math.min(60,Math.round(hl.length/3)));
-      }
-    }
-    na.x=Math.max(4,50-na.w/2);
+    /* the lines of a page of a PDF are its paragraphs again (22b) */
+    var raw=ps,pj=(!mem&&!ours&&!looksLikeCode(src)&&ps.every(function(q){
+      return !q.list&&!q.lvl&&q.h.indexOf('<')<0;}))
+      ?pdfJoin(ps.map(function(q){return paraPlain(q.h);}).join('\n')):null;
+    if(pj) ps=pj.paras.map(function(l){return paraNew({},esc(l));});
+    function words(qs){
+      textPageSet(na,0,parasText(qs),parasPlain(qs,na)?'':parasHtml(qs));}
+    if(ps.length) words(ps);
+    /* as wide as its longest line, up to a good length to read */
+    var pg=pageOf(),most=na.text.split('\n').reduce(function(n,l){
+      return Math.max(n,l.length);},0);
+    na.w=(mem&&mem.w)||Math.round(Math.max(24,Math.min(70,
+      4+most*0.52*(na.size||2.6)*pg.mm[1]/pg.mm[0])));
+    na.x=Math.max(4,50-na.w/2);na.y=14;
     if(!at){
-      var spot=freeSpot(na.x,na.y,na.w,wordsTall(na.text,na.w));
+      var spot=freeSpot(na.x,na.y,na.w,wordsTall(na.text,na.w,na.size));
       na.x=spot.x;na.y=spot.y;
     }
     /* words dropped begin where they fell, on the slide */
@@ -6656,10 +6667,21 @@
       na.y=Math.round((sb?at.y:Math.max(0,Math.min(92,at.y)))*10)/10;
     }
     s.annots.push(na);
-    markDirty();
-    var l=stage.querySelector('.annot-layer');
-    if(l){renderAnnots(l,s);selectAnnot(l,s.annots.length-1);}
+    function draw(){
+      markDirty();
+      var l=stage.querySelector('.annot-layer');
+      if(l&&pres.slides[cur]===s){
+        renderAnnots(l,s);selectAnnot(l,s.annots.indexOf(na));}
+    }
+    draw();
     toast(at?'Text dropped':'Text pasted');
+    if(!pj) return true;
+    var made=na.text;
+    toastUndo(pdfJoinSaid(pj),'Keep the '+pj.lines+' lines',function(){
+      if(s.annots.indexOf(na)<0||na.text!==made){
+        toast('The words have changed since they were pasted',4000);return;}
+      words(raw);draw();
+    },12000);
     return true;
   }
   /* Ctrl+Shift+V with nothing in the internal buffer means "paste the
@@ -7060,27 +7082,28 @@
   /* nudge the selection with the arrow keys (Shift = bigger step) */
   /* Move one item by a delta. A line has no x/y: it is two endpoints and
      any corners dragged into it, so "move" is different for it. One
-     function, so no caller has to remember that. */
-  function shiftAnnot(a,dx,dy){
+     function, so no caller has to remember that. `s` is its slide, where
+     that is not the one on screen. */
+  function shiftAnnot(a,dx,dy,s){
     if(!a||(!dx&&!dy)) return;
+    s=s||pres.slides[cur];
     /* A tied caption travels with its figure. This is the one translate
        helper, so every mover gets it: nudge, layout match, tidy-up,
        arrange. `_capMoving` stops the two ping-ponging when a caller
        moves both. */
     if(a.cap&&!_capMoving){
-      var s2=pres.slides[cur];
-      var ci=capOfFig(s2,a);
+      var ci=capOfFig(s,a);
       /* (one locked in place stays, as in a drag) */
-      if(ci>=0&&!pinned(s2.annots[ci])){
+      if(ci>=0&&!pinned(s.annots[ci])){
         _capMoving=1;
-        try{shiftAnnot(s2.annots[ci],dx,dy);}finally{_capMoving=0;}
+        try{shiftAnnot(s.annots[ci],dx,dy,s);}finally{_capMoving=0;}
       }
     }
     if(a.k==='arrow'){
       /* an end on what it is joined to goes with that */
-      var s3=pres.slides[cur],on=!!s3&&(s3.annots||[]).indexOf(a)>=0;
-      if(!(on&&endHeld(s3,a,1))){a.x1+=dx;a.y1+=dy;}
-      if(!(on&&endHeld(s3,a,2))){a.x2+=dx;a.y2+=dy;}
+      var on=!!s&&(s.annots||[]).indexOf(a)>=0;
+      if(!(on&&endHeld(s,a,1))){a.x1+=dx;a.y1+=dy;}
+      if(!(on&&endHeld(s,a,2))){a.x2+=dx;a.y2+=dy;}
       if(Array.isArray(a.mid)) a.mid=a.mid.map(function(m){
         return [m[0]+dx,m[1]+dy];});
     } else if(a.anch){

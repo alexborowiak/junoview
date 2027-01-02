@@ -267,7 +267,7 @@ def test_a_style_changed_in_the_style_system_is_an_edit(browser, tmp_path):
         ribbon_click(pg, "#dsg-design-btn")
         pg.wait_for_selector("#deck-design .dg-ctrls")
         assert pg.evaluate(style) == "null"
-        pg.evaluate(press, "I")
+        pg.evaluate(press, "Italic")
         pg.wait_for_timeout(400)
         assert pg.evaluate(style) == '{"i":1}'
         assert pg.evaluate("()=>SemApp.deckPres().slides[0].annots[0].i") == 1

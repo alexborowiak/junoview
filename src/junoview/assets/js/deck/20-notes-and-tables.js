@@ -418,7 +418,7 @@
       });
     }
     (pres.slides||[]).forEach(function(sl,si){
-      if(scope&&scope.indexOf(si)<0) return;
+      if((scope&&scope.indexOf(si)<0)||slideReadOnly(sl)) return;
       (sl.annots||[]).forEach(function(a){
         if(a&&a.k==='text'&&a.style&&(!want||want[a.style])){
           if(keep&&keep.has(a)) restampStyle(a,keep.get(a));
@@ -559,17 +559,9 @@
          the colour of the edge. Each writes the same override record the
          toggles do and re-stamps every box wearing it. */
       var crow=document.createElement('div');crow.className='stm-erow';
-      var fsel=document.createElement('select');
+      var fsel=fontMenu(d.font,'Default font');
       fsel.className='stm-font';
       fsel.title='The font of every box with this style';
-      [['','Default face'],['sans','Sans'],['serif','Serif'],
-       ['mono','Mono'],['system','System'],['hand','Handwritten']]
-        .forEach(function(pr){
-          var o=document.createElement('option');
-          o.value=pr[0];o.textContent=pr[1];
-          if((d.font||'')===pr[0]) o.selected=true;
-          fsel.appendChild(o);
-        });
       fsel.addEventListener('click',function(e){e.stopPropagation();});
       fsel.addEventListener('change',function(){
         styleEdit([id],function(){
@@ -2570,9 +2562,11 @@
     var ours=pasteOurs(html);
     if(ours) return ours;
     var t=document.createElement('template');t.innerHTML=String(html||'');
-    $$('style,script,meta,title,head,link,xml',t.content).forEach(function(n){
-      n.remove();});
+    $$('style,script,meta,title,head,link,xml,noscript,template',t.content)
+      .forEach(function(n){n.remove();});
     pasteWordLists(t.content);
+    pasteSpaces(t.content);
+    pasteBlocks(t.content);
     pasteStyles(t.content);
     pasteLooks(t.content);
     $$('[style],[color]',t.content).forEach(function(n){
@@ -2594,6 +2588,73 @@
         :n[1]?(n[6]===')'?'paren':'number')
         :n[2]?'roman':n[3]?'roman-upper':n[4]?'alpha':'alpha-upper');
       if(+m[1]>1) p.setAttribute('data-lvl',String(+m[1]-1));
+    });
+  }
+  /* White space as the page showed it. Markup is wrapped and indented
+     wherever its writer liked (Word wraps its own every eighty letters), and
+     a browser draws that as one space, or between two blocks as nothing. A
+     box draws every space and line it holds, so the words would come broken
+     in the middle, with empty lines between them. */
+  function pasteSpaces(root){
+    /* `shut`: a space here would not be drawn. `last`: the words that end
+       in one that would not be, should the line end now. */
+    var shut=false,last=null;
+    function edge(){
+      if(last){last.nodeValue=last.nodeValue.replace(/ $/,'');last=null;}
+      shut=true;
+    }
+    /* what stands round the copied part is no part of it */
+    ['firstChild','lastChild'].forEach(function(at){
+      var n;
+      while((n=root[at])&&(n.nodeType===8||(n.nodeType===3
+        &&/^\s*\n\s*$/.test(n.nodeValue)))) n.remove();
+    });
+    (function walk(n,pre){
+      for(var c=n.firstChild,nx;c;c=nx){
+        nx=c.nextSibling;
+        if(c.nodeType===3){
+          if(pre){shut=false;last=null;continue;}
+          var v=c.nodeValue.replace(/[ \t\r\n\f]+/g,' ');
+          if(shut) v=v.replace(/^ /,'');
+          if(v!==c.nodeValue) c.nodeValue=v;
+          if(v){shut=/ $/.test(v);last=shut?c:null;}
+          continue;
+        }
+        if(c.nodeType!==1) continue;
+        var ws=String((c.style||{}).whiteSpace||''),blk=PASTE_BLOCK[c.tagName]
+          ||/^T[DH]$/.test(c.tagName);
+        if(blk||c.tagName==='BR') edge();
+        walk(c,c.tagName==='PRE'||/pre|break-spaces/.test(ws)
+          ||(pre&&!ws));
+        if(blk) edge();
+      }
+    })(root,false);
+  }
+  /* The blocks a box has no paragraph for (a section, a list of terms, a
+     picture's caption) are lines of their own, and a table's row is one
+     line, its cells a tab apart, as in the plain words of the copy. */
+  function pasteBlocks(root){
+    $$('tr',root).forEach(function(r){
+      if(r.querySelector('tr')) return;   /* a table that lays out a page */
+      var p=document.createElement('p');
+      [].slice.call(r.children).forEach(function(c,i){
+        if(i) p.appendChild(document.createTextNode('\t'));
+        /* (a cell of several paragraphs is still one line) */
+        $$('br',c).forEach(function(b){b.replaceWith(' ');});
+        $$('p,div,ul,ol,li,h1,h2,h3,h4,h5,h6,blockquote,pre',c)
+          .forEach(function(b){
+            if(b.previousSibling) b.before(' ');
+            b.replaceWith.apply(b,[].slice.call(b.childNodes));
+          });
+        p.append.apply(p,[].slice.call(c.childNodes));
+      });
+      r.replaceWith(p);
+    });
+    $$('hr,pre,table,tbody,thead,tr,dl,dt,dd,section,article,header,footer,'
+      +'figure,figcaption,address,main,aside,nav',root).forEach(function(b){
+      var d=document.createElement('div');
+      d.append.apply(d,[].slice.call(b.childNodes));
+      b.replaceWith(d);
     });
   }
   /* A web page's or Word's paragraph styles, made ours before the styling
@@ -2703,7 +2764,8 @@
     paraNormalize(el);
     edOp(el,function(){
       var s2=window.getSelection(); if(!s2.rangeCount) return;
-      var r=s2.getRangeAt(0),p0=paraAt(el,r.startContainer,r.startOffset);
+      var r=lkBeside(el,s2.getRangeAt(0)),
+        p0=paraAt(el,r.startContainer,r.startOffset);
       if(!p0) return;
       var tail=document.createRange();
       tail.setStart(r.startContainer,r.startOffset);
@@ -2805,6 +2867,74 @@
     },s.isCollapsed?null:function(){paraDelSel(el);});
     paraDecorate(el);
     if(el.__jvFlush) el.__jvFlush();
+  }
+  /* ---- A link's own words ----
+     The browser puts what is typed at either end of a link beside it. That
+     is right for the words round a link, and wrong for its own: typed over,
+     they would leave their first letter in the link and the rest after it.
+     So typing that has changed a link's words goes on in the link, until
+     the caret goes elsewhere. Where its last letters were only put right (a
+     Backspace from the end), a space ends it. */
+  var lkOn=null;     /* {a: the link, at: the caret after the key, over} */
+  function lkOf(el,n){
+    if(n&&n.nodeType===3) n=n.parentNode;
+    var a=n&&n.closest?n.closest('a'):null;
+    return a&&el.contains(a)?a:null;
+  }
+  /* is a caret at the very end of link `a`, in it or after it? */
+  function lkEnd(a,c){
+    if(!c||c.sc!==c.ec||c.so!==c.eo) return false;
+    if(!a.contains(c.sc)) return c.sc.nodeType===3
+      ?!c.so&&c.sc.previousSibling===a:c.sc.childNodes[c.so-1]===a;
+    var r=document.createRange();r.selectNodeContents(a);r.setStart(c.sc,c.so);
+    return !r.toString();
+  }
+  /* a key is about to act: the link it may change, and its words now */
+  function lkKey(el,t){
+    var c=edSel(el),a=null;
+    if(lkOn&&!(el.contains(lkOn.a)&&edSame(c,lkOn.at))) lkOn=null;
+    if(!c||!/^(insertText|delete.+)$/.test(t)){lkOn=null;return null;}
+    a=lkOf(el,c.sc)||lkOf(el,c.ec)
+      ||(c.sc.nodeType===3&&!c.so?c.sc.previousSibling:null);
+    return a&&a.nodeName==='A'?{a:a,t:a.textContent}:null;
+  }
+  /* ...and has acted */
+  function lkKeyed(el,e,was){
+    var c=edSel(el),d=String(e.data||''),n=c&&c.sc,a;
+    if(!c) return;
+    if(e.inputType!=='insertText'){
+      lkOn=was&&el.contains(was.a)&&was.a.textContent
+        &&was.a.textContent!==was.t&&lkEnd(was.a,c)?{a:was.a,at:c}:null;
+      return;
+    }
+    if(lkOn&&d&&n.nodeType===3&&n.previousSibling===lkOn.a&&c.so===d.length){
+      if(!lkOn.over&&/[\s\u00a0]/.test(d)){lkOn=null;return;}
+      var w=document.createTreeWalker(lkOn.a,NodeFilter.SHOW_TEXT,null),x,to;
+      while((x=w.nextNode())) to=x;
+      if(!to) to=lkOn.a.appendChild(document.createTextNode(''));
+      to.nodeValue=(to.nodeValue+n.nodeValue.slice(0,d.length))
+        .replace(/([^\s\u00a0])\u00a0(?=[^\s\u00a0]+$)/,'$1 ');
+      n.deleteData(0,d.length);
+      if(!n.nodeValue) n.remove();
+      edSelPut({sc:to,so:to.nodeValue.length,ec:to,eo:to.nodeValue.length});
+      lkOn.at=edSel(el);
+      return;
+    }
+    a=lkOf(el,n);
+    lkOn=a&&lkEnd(a,c)?{a:a,at:c,over:1}:null;
+  }
+  /* A caret at either end of a link, for words put in there at once: the
+     place beside it. Any other range is itself. */
+  function lkBeside(el,r){
+    var a=r.collapsed?lkOf(el,r.startContainer):null,q,n;
+    if(!a) return r;
+    q=document.createRange();q.selectNodeContents(a);
+    q.setEnd(r.startContainer,r.startOffset);
+    n=q.toString().length;
+    if(n&&n<a.textContent.length) return r;
+    if(n) q.setStartAfter(a); else q.setStartBefore(a);
+    q.collapse(true);
+    return q;
   }
   /* ---- Words dropped where words are written ----
      The page's own drop (app.js), which takes dropped files, stops every
@@ -3034,6 +3164,21 @@
     if(!j) return;
     try{j.mo.disconnect();}catch(e){}
     delete el.__jvJ;
+    updateUndoBtns();
+  }
+  /* The box being typed in whose own undo answers Undo and Redo on the
+     title bar too, as it does the keys: a slide's, a logbook's. */
+  function edTyped(){
+    var el=activeTextEditable();
+    return el&&el.__jvJ&&!txOwnA(el)?el:null;
+  }
+  /* Is there something for Undo (or Redo) in the box being typed in, or in
+     the file after it (edHistOn)? null with no box open. */
+  function edHas(back){
+    var el=edTyped(),j=el&&el.__jvJ;
+    if(!j) return null;
+    return back?j.st.length+undoStack.length>0
+      :j.re.length>0||(!j.st.length&&redoStack.length>0);
   }
   /* records into the step that is open (a new one if none is) */
   function edTake(el,rs){
@@ -3060,7 +3205,7 @@
     j.dirty=true;
     if(!j.open) j.open=edPush(j,{kind:'',recs:[],before:j.sel||null,after:null});
     j.open.recs.push.apply(j.open.recs,keep);
-    j.re.length=0;
+    if(j.re.length){j.re.length=0;updateUndoBtns();}
   }
   /* whatever the observer still holds, into the open step, now */
   function edFlush(el){
@@ -3099,6 +3244,7 @@
   function edPush(j,st){
     j.st.push(st);
     if(j.st.length>200) j.st.shift();
+    else if(j.st.length===1) updateUndoBtns();
     return st;
   }
   /* a key the browser is about to act on (beforeinput): the same step
@@ -3219,11 +3365,16 @@
      read as it is undone, for the redo) and the caret goes where the
      step found it, or left it. */
   function edHistory(el,back){
-    /* (a logbook's words: what was typed until now is a step of the file's
-       undo before this one is taken, and where this one lands is another:
-       histTyped) */
-    var lb=el.classList.contains('lb-tx')&&el.__jvFlush;
-    if(lb) el.__jvFlush();
+    /* (what was typed until now is a step of the file's undo before this
+       one is taken, and where this one lands is another: histTyped. So the
+       file's undo, once the box has nothing of its own left or is left,
+       goes on from here) */
+    var mine=!txOwnA(el)&&el.__jvFlush;
+    if(mine){
+      el.__jvFlush();
+      if(!el.classList.contains('lb-tx')&&el.__jvJ&&el.__jvJ.st.length)
+        histPush();
+    }
     var j=edSeal(el);
     if(!j) return;
     var from=back?j.st:j.re,to=back?j.re:j.st;
@@ -3266,8 +3417,9 @@
     j.mute--;
     to.push(top);
     j.dirty=true;j.sel=edSel(el);
-    if(lb) el.__jvFlush(back?-1:1);
+    if(mine) el.__jvFlush(back?-1:1);
     else if(el.__jvSoon) el.__jvSoon();
+    updateUndoBtns();
     /* (what was brought back may stand for something that changed while it
        was out of the words: a note's embed, 59b jnTxWire) */
     if(txOwnA(el)) try{el.dispatchEvent(new CustomEvent('jvhistory'));}catch(e){}
@@ -3278,15 +3430,10 @@
   }
   /* A slide's box with nothing of its own left to take back (or bring back):
      the press is the file's, and the typing goes on in the box after it, as
-     in PowerPoint. Words typed here and taken back stay ahead of it, for
-     Ctrl+Y. */
+     in PowerPoint. */
   function edHistOn(el,back){
     var j=el.__jvJ,top=undoStack[undoStack.length-1];
     if(!j||!(back?undoStack:redoStack).length||(!back&&j.st.length)) return;
-    if(back){
-      j.re=j.re.filter(function(r){return r.recs.length||r.put;});
-      for(var n=j.re.length;n>0&&j.re.length;n--) edHistory(el,false);
-    }
     var was=cur,id=boxIdOf(el),at=caretAt(el);
     el.blur();
     if(back&&undoStack[undoStack.length-1]!==top) undo();
@@ -4076,6 +4223,18 @@
     return !!(el&&sel&&sel.rangeCount&&!sel.isCollapsed
       &&selectionInside(el));
   }
+  /* The size the words at `n` are said to have, in pixels. Raised and
+     lowered letters are drawn smaller than it: they are of the size of the
+     words beside them, as in Word and PowerPoint. */
+  function txSaidPx(n,box){
+    if(n.nodeType!==1) n=n.parentNode;
+    var px=parseFloat(getComputedStyle(n).fontSize)||0;
+    for(;n&&n!==box&&n.nodeType===1;n=n.parentNode)
+      if(n.tagName==='SUP'||n.tagName==='SUB')
+        px*=(parseFloat(getComputedStyle(n.parentNode).fontSize)||1)
+          /(parseFloat(getComputedStyle(n).fontSize)||1);
+    return px;
+  }
   function selRunPt(){
     var el=activeTextEditable(); if(!el) return 0;
     var s=pres.slides[cur],a=txBoxOf(el); if(!a) return 0;
@@ -4094,8 +4253,7 @@
     }
     if(!el.contains(n)) n=el;
     var bx=parseFloat(getComputedStyle(el).fontSize)||16;
-    var px=parseFloat(getComputedStyle(n).fontSize)||bx;
-    return sizePt(a.size||2.6)*txFitOf(el)*px/bx;
+    return sizePt(a.size||2.6)*txFitOf(el)*(txSaidPx(n,el)||bx)/bx;
   }
   /* Shrink to fit draws a box's words smaller than its size says, as a
      factor on the box (--an-fit, fitEach). The size boxes show and set
@@ -4134,7 +4292,7 @@
       if(cn&&el.contains(cn)){
         var ce=cn.nodeType===3?cn.parentNode:cn,nx=lbNextAt(el);
         if(nx&&nx.size) return {lo:ptShow(nx.size),hi:ptShow(nx.size)};
-        var at=ptShow(base*(parseFloat(getComputedStyle(ce).fontSize)||bx)/bx);
+        var at=ptShow(base*(txSaidPx(ce,el)||bx)/bx);
         return {lo:at,hi:at};
       }
     }
@@ -4149,8 +4307,9 @@
         if(r.compareBoundaryPoints(Range.START_TO_END,nr)<=0
            ||r.compareBoundaryPoints(Range.END_TO_START,nr)>=0) continue;
       }
-      var px=parseFloat(getComputedStyle(n.parentNode).fontSize)||bx;
-      var pt=ptShow(base*px/bx);
+      /* (a typeset equation's letters are its own business) */
+      if(n.parentNode.closest('mjx-container')) continue;
+      var pt=ptShow(base*(txSaidPx(n,box)||bx)/bx);
       if(pt<lo) lo=pt;
       if(pt>hi) hi=pt;
     }
@@ -4259,7 +4418,7 @@
         sp=txRunSpan(sp,'fontSize');
         if(sp!==was) moved=true;
         sp.style.fontSize='';
-        var par=parseFloat(getComputedStyle(sp.parentNode).fontSize)||bx;
+        var par=txSaidPx(sp.parentNode,el)||bx;
         var em=Math.round(want/par*10000)/10000;
         if(step){
           /* its own size, one step on; words of several sizes that the
@@ -4293,8 +4452,7 @@
     },function(){
       var end=0;
       if(step) had=txNodesIn(el).map(function(n){
-        end+=n.nodeValue.length;
-        return [end,parseFloat(getComputedStyle(n.parentNode).fontSize)||bx];});
+        end+=n.nodeValue.length;return [end,txSaidPx(n,el)||bx];});
       cssMark(function(){document.execCommand('fontSize',false,'7');});
     });
     /* highlighted still, whatever became of the runs: a press after this
@@ -5204,8 +5362,22 @@
         /* ...and of the text's own undo, so the two keep in step */
         if(!walk&&j) edPause(el);
       }
-      /* a slide's box: a pause in the typing ends a step of its own undo
-         too, as in Word (the deck's step is the box, made as it is left) */
+      /* a slide's box: what its own undo took back or brought back is so in
+         the deck's too. With every word taken back it is what it was before
+         them: a slot, a shape (shpAsLeft) */
+      else if(walk&&!txOwnA(el)){
+        if(walk<0&&!w.v.trim()&&el._slotWas){
+          var sw=pres.slides[cur],aw=sw&&annotByIdx(sw,idx);
+          if(aw&&aw.oid===el._slotWas.oid){
+            Object.keys(aw).forEach(function(k){delete aw[k];});
+            Object.assign(aw,deep(el._slotWas));
+            el.classList.add('an-ph');
+          }
+        }
+        shpAsLeft(el,idx,function(){histTyped(walk);});
+      }
+      /* ...and a pause in the typing ends a step of its own undo, as in
+         Word (the deck's step is the box, made as it is left) */
       else if(quiet&&!walk&&j) edPause(el);
     }
     /* `walk`: the text's own undo (-1) or redo (1) changed the words, so
@@ -5255,7 +5427,13 @@
       /* an auto-list sets the paragraph's marker in place and does not
          replace this node, so there is no stale blur to skip */
       var w=readNow();
-      setVal(w.v,w.r,w.ps);
+      /* Words no key has changed since they were last stored are the
+         file's. A command that changed the box's own words (a style taking
+         off a size some of them had, Clear formatting) draws the box again,
+         which leaves this one: writing these back would undo it. */
+      var j6=paraOn&&!el.classList.contains('lb-tx')&&!txOwnA(el)
+        ?edFlush(el):null;
+      if(!j6||j6.dirty||!w.v) setVal(w.v,w.r,w.ps);
       /* A typed \label is lifted onto what it names (a caption's figure, an
          equation, the slide) and never shown; the box is drawn again
          without it below. A logbook's text is excluded: it lifts the label
@@ -5456,17 +5634,20 @@
         return;
       }
       edBefore(el,t);
+      lkWas=lkKey(el,t);
       joinLook=/^(delete|insert)/.test(t)&&e.getTargetRanges
         ?paraJoinLook(el,e.getTargetRanges()[0],t.charAt(0)==='d'):null;
       if(joinLook) setTimeout(function(){joinLook=null;},0);
     });
     /* (a line joined, its words' look put right once they are there: the
        input follows in this same task, or never) */
-    var joinLook=null;
+    var joinLook=null,lkWas=null;
     el.addEventListener('input',function(e){
       /* a command of ours writes its own step and draws it itself */
       if(!el.isContentEditable||!paraOn||el.__jvOp) return;
       if(joinLook){joinLook();joinLook=null;}
+      if(!e.isComposing) lkKeyed(el,e,lkWas);
+      lkWas=null;
       var t=(e&&e.inputType)||'';
       if(t==='insertText'||t==='insertCompositionText'){
         /* never move the words an input method is still composing */
@@ -5518,10 +5699,11 @@
          a list is left.
        * Ctrl+Z / Ctrl+Y (and Ctrl+Shift+Z) are the box's own undo and
          redo (edHistory, see The editor's own undo). */
-    el.addEventListener('mousedown',function(){lbWordAt=lbNext=null;});
+    el.addEventListener('mousedown',function(){lbWordAt=lbNext=lkOn=null;});
     el.addEventListener('keydown',function(e){
       if(!el.isContentEditable) return;
       if(lbWordAt||lbNext) lbWordBack(el,e);
+      if(lkOn&&/^(Arrow|Home|End|Page)/.test(e.key)) lkOn=null;
       /* Escape ends the edit, as it does in a table cell */
       /* (a note's own Escape closes the note: 59b) */
       if(e.key==='Escape'&&!txOwnA(el)){
@@ -5846,8 +6028,10 @@
       }
       var own=false;
       if(mine){ps=paraTrim(mps);own=true;}
-      else if(html&&/<(p|div|li|br|h[1-6]|tr|pre|blockquote)\b/i.test(html)){
-        ps=paraTrim(parasParse(pasteClean(html),null));own=true;}
+      else if(html&&/<[a-z]/i.test(html)){
+        ps=paraTrim(parasParse(pasteClean(html),null));
+        /* (words from inside one line bring no paragraph of their own) */
+        own=/<(p|div|li|br|h[1-6]|tr|pre|blockquote)\b/i.test(html);}
       if((!ps||ps.length<2)&&(txt.trim().indexOf('\n')>=0
          ||(!ps&&txt.indexOf('\n')>=0))){
         ps=txt.replace(/\n+$/,'').split('\n').map(function(l){
@@ -5862,7 +6046,16 @@
          joins the caret's like any first paragraph. A blank line between
          pasted lines is the writer's and stays. */
       ps=paraTrim(ps||[]);
-      if(!ps.length) return false;
+      if(!ps.length){
+        /* one line of plain words is the browser's to put in, but at either
+           end of a link: it would make them the link's */
+        var rl=txt&&sp&&sp.rangeCount?sp.getRangeAt(0):null;
+        if(!rl||lkBeside(el,rl)===rl||inLb&&lbTrackOn()) return false;
+        e.preventDefault();e.stopPropagation();
+        edOp(el,function(){document.execCommand('insertText',false,txt);});
+        if(el.__jvSoon) el.__jvSoon();
+        return true;
+      }
       /* a copied heading is not the one the references point at: its label
          stays only when nothing holds it any more (a cut) */
       ps.forEach(function(p){
@@ -5947,6 +6140,19 @@
       if(l5){renderAnnots(l5,s5);selectAnnot(l5,idx);}
       toast('Pasted as '+cbLangName(a5.lang)+' code');
     });
+    /* The same paste from a button or a menu, which hold the clipboard's
+       words where a key's own paste event brings them. What nothing takes
+       (words in a title) goes in as it is. */
+    el.__jvPaste=function(t,h,plain){
+      var dt=new DataTransfer();
+      dt.setData('text/plain',t);
+      if(h&&!plain) dt.setData('text/html',h);
+      codePlain=plain?1:0;
+      if(el.dispatchEvent(new ClipboardEvent('paste',
+        {clipboardData:dt,bubbles:true,cancelable:true})))
+        edOp(el,function(){document.execCommand('insertText',false,t);});
+      codePlain=0;
+    };
     /* Words dropped on the box go in where they fall, as pasted ones do. In
        a box of paragraphs a line is a paragraph and the words take the
        page's colours (pasteParas); in a title they are words. A box not
@@ -7766,6 +7972,10 @@
         var deco=(a.u?'underline ':'')+(a.strike?'line-through':'');
         if(deco.trim()) d2.style.textDecoration=deco.trim();
         if(a.align) d2.style.textAlign=a.align;
+        /* the maths library centres a display formula whatever its box
+           says, so a box that is one equation puts it there by class */
+        if((a.align==='left'||a.align==='right')&&refEqWhole(a))
+          d2.classList.add('an-eq-'+a.align);
       /* Markers travel with the words. `list-style-position` defaults to
          `outside`, which pins every bullet to the fixed 1.15em gutter, so a
          centred or right-aligned list would have its words in the middle
@@ -7999,6 +8209,7 @@
                   tx2.innerHTML='';
                   return;
                 }
+                tx2._slotWas=deep(a);
                 delete a.ph;
                 /* committing writes into the element in place and never
                    re-renders the layer (see the blur comment above), so
@@ -8891,12 +9102,21 @@
     }
   }
   var lastSelSig='';
+  /* of objects picked in one go, the one the tabs describe: the last, and a
+     line only among lines (an arrow has no width to type for the boxes it
+     joins) */
+  function mainOf(idxs){
+    var an=(pres.slides[cur]||{}).annots||[];
+    var box=idxs.filter(function(i){return !an[i]||an[i].k!=='arrow';});
+    if(!box.length) box=idxs;
+    return box.length?box[box.length-1]:null;
+  }
   /* select a whole BATCH at once. selectAnnot(...,true) toggles, so
      looping it over a set whose members share a group takes them back
      out again -- which is why the marquee sets selSet directly too. */
   function selectMany(layer,idxs){
     selSet=idxs.slice();
-    selAnnot=idxs.length?idxs[idxs.length-1]:null;
+    selAnnot=mainOf(idxs);
     lastSelSig='';
     if(layer) paintSel(layer);
     showFmt();renderSelPane();

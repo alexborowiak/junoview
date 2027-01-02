@@ -359,7 +359,8 @@
   function hohClearAll(){
     flushTextEdits();
     histSettle();
-    var n=hohList().length;
+    var n=hohList().filter(function(x){
+      return !slideReadOnly((pres.slides||[])[x.si]);}).length;
     function words(a){
       textPages(a).forEach(function(pg,k){
         if(!pg.h||pg.h.indexOf('data-hh')<0) return;
@@ -373,8 +374,7 @@
       if(typeof lbHistIn==='function') lbHistIn();
       lbSecList().forEach(function(r){words(lbFlowOf(r.id));});
     }
-    (pres.slides||[]).forEach(function(s){
-      if(!s) return;
+    slidesOwn().forEach(function(s){
       ['tprops','sprops'].forEach(function(k){if(s[k]) delete s[k].hoh;});
       (s.annots||[]).forEach(function(a){
         if(!a) return;

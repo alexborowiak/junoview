@@ -209,7 +209,7 @@ console.log(JSON.stringify(o));
 
 _OPENING = """
 var openWas={},openN=0,frontN=0,atHome=false,inDeck=false;
-var APP={active:'a',shells:{a:{},b:{}}};
+var APP={active:'a',shells:{a:{},b:{}}},styView=null;
 var document={body:{classList:{contains:function(c){
   return c==='slide-editing'&&inDeck;}}}};
 function $(){return null;}

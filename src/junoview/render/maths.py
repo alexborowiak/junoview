@@ -29,6 +29,14 @@ import re
 #: so, and a clone of an untouched one is still waiting.
 MATH_ATTR = ' data-math=""'
 
+#: ...and beside it where the maths names something for the formulas after
+#: it (``\\newcommand{\\ket}...``): app.js sets these before the rest of their
+#: notebook, whichever part of it is read first.
+NAMES_ATTR = ' data-mathdef=""'
+_NAMES_RE = re.compile(
+    r"\\(?:(?:(?:re)?new|provide)command|[gx]?def|let|require|"
+    r"DeclareMathOperator|DeclarePairedDelimiter|newenvironment)(?![A-Za-z])")
+
 # MathJax's skipHtmlTags (mathjax.html): no maths is looked for inside
 # these, so neither is it here. Non-greedy to the matching close tag.
 _SKIP_RE = re.compile(
@@ -63,5 +71,11 @@ def has_math(fragment: str) -> bool:
 
 
 def math_attr(*fragments: str) -> str:
-    """``MATH_ATTR`` when any fragment holds maths, else ``""``."""
-    return MATH_ATTR if any(has_math(f) for f in fragments) else ""
+    """``MATH_ATTR`` when any fragment holds maths, and ``NAMES_ATTR`` with
+    it when that names something, else ``""``."""
+    maths = [f for f in fragments if has_math(f)]
+    if not maths:
+        return ""
+    named = any("\\" in f and _NAMES_RE.search(_SKIP_RE.sub(" ", f))
+                for f in maths)
+    return MATH_ATTR + (NAMES_ATTR if named else "")

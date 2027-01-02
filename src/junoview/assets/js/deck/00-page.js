@@ -2248,7 +2248,7 @@
     var slideEl=stage?stage.querySelector('.slide'):null;
     var layer=slideEl?slideEl.querySelector('.annot-layer'):null;
     var r=(s&&layer&&typeof selAnnot==='number')
-      ?annotRectPct(layer,s,selAnnot):null;
+      ?annotTurnedPct(layer,s,selAnnot):null;
     if(r){
       hs.style.display='';
       hs.style.left=(r.l/100*rulerPx.w)+'px';
@@ -3284,8 +3284,8 @@
       row.className='pf-row pf-'+f.sev+' a11y-row';
       var go=document.createElement('button');
       go.type='button';go.className='a11y-go';
-      go.title='Go to slide '+slideNo(f.si);
-      go.innerHTML='<span class="pf-what">'+esc('Slide '+slideNo(f.si)+': '
+      go.title='Go to slide '+slideNoSay(f.si);
+      go.innerHTML='<span class="pf-what">'+esc('Slide '+slideNoSay(f.si)+': '
         +f.what)+'</span><span class="pf-why">'+esc(f.why)+'</span>';
       go.addEventListener('click',function(){a11yGo(f.si,f.i);});
       row.appendChild(go);
@@ -3748,7 +3748,7 @@
       /* a pinned object is not moved by anything else on the canvas, so
          offering to move it here would be a button that lies (T3) */
       if(pinned(a)) return;
-      var r=annotRectPct(layer,s,i);
+      var r=annotTurnedPct(layer,s,i);
       if(r) out.push({i:i,a:a,r:r});
     });
     return out;
@@ -3799,6 +3799,13 @@
     ['cy','middles',function(r){return (r.t+r.b)/2;},false],
     ['b','bottom edges',function(r){return r.b;},false]
   ];
+  /* One of the objects `all`, moved by its own amount. A figure's caption
+     goes along with it, unless the caption is one of them too. */
+  function tidyShift(x,all,dx,dy){
+    _capMoving=all.some(function(y){
+      return x.a.cap&&y.a.capOf===x.a.cap;})?1:0;
+    try{shiftAnnot(x.a,dx,dy);}finally{_capMoving=0;}
+  }
   function tidyFindings(){
     var s=pres.slides[cur];
     var layer=stage?stage.querySelector('.annot-layer'):null;
@@ -3824,9 +3831,10 @@
           why:'Their '+e[1]+' are '+gapMm(sp,e[3])+' apart.',
           act:'Line up the '+e[1],
           fix:(function(cl2,rd,horiz,tgt){return function(){
+            var all=cl2.map(function(m){return m.x;});
             cl2.forEach(function(m){
               var d=tgt-rd(m.x.r);
-              shiftAnnot(m.x.a,horiz?d:0,horiz?0:d);
+              tidyShift(m.x,all,horiz?d:0,horiz?0:d);
             });
             return cl2.length;
           };})(cl,e[2],e[3],target)};
@@ -3880,7 +3888,7 @@
             var pos=lo+g;
             inner.forEach(function(y){
               var d=pos-(horiz2?y.r.l:y.r.t);
-              shiftAnnot(y.a,horiz2?d:0,horiz2?0:d);
+              tidyShift(y,rs2,horiz2?d:0,horiz2?0:d);
               pos+=(horiz2?(y.r.r-y.r.l):(y.r.b-y.r.t))+g;
             });
             return inner.length;

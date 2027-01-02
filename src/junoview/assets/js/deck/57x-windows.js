@@ -315,6 +315,12 @@
     setTimeout(function(){winGoneCheck(name);},400);
     winRedrawSoon();
   }
+  /* deleted in another window: the project file's copy held here goes too,
+     or this window would go on listing it and could write it back */
+  function winGoneIn(name){
+    projectPres=projectPres.filter(function(p){return !p||p.name!==name;});
+    winDelIn(name);
+  }
   /* the file on screen deleted in another window: its tab closes */
   function winGoneCheck(name){
     if(!pres||pres.name!==name||draftGet(name)||savedByName(name)) return;
@@ -338,6 +344,11 @@
      its file shown last and the file on screen follow the name */
   function winRenamedIn(old,nm){
     if(!old||!nm||old===nm) return;
+    /* the project file's copy held here, unless the new one has come */
+    var come=projectPres.some(function(p){return p&&p.name===nm;});
+    projectPres=projectPres.filter(function(p){
+      return !p||p.name!==old||!come;});
+    projectPres.forEach(function(p){if(p&&p.name===old) p.name=nm;});
     if(binderCtx&&binderCtx.name===old)
       binderCtx={name:nm,under:binderCtx.under};
     var at=binderAtAll(),moved=false;
@@ -393,6 +404,9 @@
     }
     renderPresTabs();
     if(typeof pjtRender==='function') pjtRender();
+    /* Home's lists, while it is up */
+    if(APP.homeLists&&document.body.classList.contains('welcoming'))
+      APP.homeLists();
   }
   function winMessage(e){
     var m=e&&e.data;
@@ -418,6 +432,7 @@
     } else if(m.t==='draft') winDraftIn(m.name,m.json);
     else if(m.t==='copy') winCopyIn(m.key,m.e);
     else if(m.t==='del') winDelIn(m.name);
+    else if(m.t==='gone') winGoneIn(m.name);
     else if(m.t==='saved') winSavedIn(m);
     else if(m.t==='file') winFileIn(m);
     else if(m.t==='blob'){
@@ -494,8 +509,8 @@
   function winName(d){
     var bn=(binderCtx&&binderCtx.name)||projMine(),b=projRec(bn),
       m=b&&b.members.filter(function(x){return x.deck===d;})[0];
-    if(m) return binderShort(bn,m);
-    return d;
+    /* (one deleted elsewhere is out of the project's list already) */
+    return m||(bn&&d.indexOf(bn+' - ')===0)?binderShort(bn,{deck:d}):d;
   }
   function winBar(){
     var bar=$('#win-bar');

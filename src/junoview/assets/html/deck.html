@@ -363,8 +363,7 @@
         <div class="dc-mhead">open</div>
         <div class="dc-mchips">
         <!-- a project's folder: Home's Open a project, pressed in this
-             press so its folder picker opens (hidden where a browser has
-             none, tabRowBoot) -->
+             press so its picker opens -->
         <button class="dc-mi" type="button" id="mi-openproj"
           data-for="welcome-openfolder"
           title="Open a project saved on this computer"
@@ -429,6 +428,9 @@
 >Contents</button>
         <button class="dc-mi" id="mi-dup"
           title="Make a copy of this file, and go to it">Duplicate</button>
+        <!-- a file of no project, while there is a project (kindMenuWords) -->
+        <button class="dc-mi" id="mi-toproj" hidden
+          title="Make this one of a project’s files">Move to project</button>
         <!-- The talk with its parts copied in as its own slides, saved all
              together; the talk stays linked -->
         <!-- "embedded" is the word the Combine tab uses -->
@@ -938,12 +940,12 @@
             data-fold-ic="spacing">
             <span class="rbn-row">
               <span class="rbn-tall strip-frame" id="hm-lay-tidy"
-              aria-label="Arrange what is on this slide">
+              aria-label="The gaps between the things on this slide">
                 <span class="fx-strip trans-strip" id="hm-lay-tidy-strip"
                   role="group" aria-label="Spacing">
-                <button class="fx-tile" data-tidy="tight" title="Make the gaps smaller"><i data-ic="collapse"></i><span>Tight</span></button>
-                <button class="fx-tile" data-tidy="normal" title="Make the gaps even"><i data-ic="spacing"></i><span>Normal</span></button>
-                <button class="fx-tile" data-tidy="airy" title="Make the gaps bigger"><i data-ic="expand"></i><span>Airy</span></button>
+                <button class="fx-tile" data-tidy="tight" title="Small, even gaps between the things on this slide"><i data-ic="collapse"></i><span>Tight</span></button>
+                <button class="fx-tile" data-tidy="normal" title="Even gaps between the things on this slide"><i data-ic="spacing"></i><span>Normal</span></button>
+                <button class="fx-tile" data-tidy="airy" title="Wide, even gaps between the things on this slide"><i data-ic="expand"></i><span>Airy</span></button>
                 </span>
               </span>
             </span>
@@ -3970,9 +3972,9 @@
                   hidden></div>
               </span>
               <button class="dbtn etm" id="fmt-front"
-                title="In front of everything else on this page"><i data-ic="front"></i> Bring to front</button>
+                title="In front of everything else on this page (Ctrl+Shift+])"><i data-ic="front"></i> Bring to front</button>
               <button class="dbtn etm" id="fmt-back"
-                title="Behind everything else on this page"><i data-ic="back"></i> Send to back</button>
+                title="Behind everything else on this page (Ctrl+Shift+[)"><i data-ic="back"></i> Send to back</button>
               <button class="dbtn etm" id="fmt-group"
                 title="Ctrl+G"><i data-ic="group"></i>
                 Group</button>
@@ -4876,7 +4878,7 @@
                   <div class="opt-row" id="fmt-para-va"></div>
                   <!-- AutoFit: the box grows, the text shrinks, or
                        neither -->
-                  <div class="hd-lab">autofit</div>
+                  <div class="hd-lab">AutoFit</div>
                   <div class="opt-row" id="fmt-para-fit"></div>
                   <!-- one, two or three columns, and their gap -->
                   <div class="hd-lab">columns</div>

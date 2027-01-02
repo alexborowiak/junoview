@@ -198,13 +198,13 @@ def test_when_reads_like_a_person_wrote_it():
 def test_the_reply_box_takes_the_focus_once_not_on_every_redraw():
     js = assets.deck_js()
     card = lift_fn(js, "cmtCard")
-    assert ("      if(cmtReplyFocus){\n        cmtReplyFocus=false;\n"
-            "        setTimeout(function(){try{ra.focus();}catch(e){}},0);"
-            ) in card
+    assert ("      if(cmtReplyFocus){\n"
+            "        cmtReplyFocus=false;cmtWrite(ra,rr);") in card
     assert "cmtReplyTo=c.id;cmtReplyDraft='';cmtReplyFocus=true;" in card
-    # the only focus() in the card is the guarded one, and the edit box's,
-    # each once as it opens
-    assert card.count(".focus()") == 2
+    # the card gives the focus to the reply box and to the edit box, each
+    # once as it opens, and to nothing else
+    assert card.count("cmtWrite(") == 2 and ".focus()" not in card
+    assert "cmtEditing.focus=false;cmtWrite(ea,er);" in card
 
 
 def test_half_written_words_survive_a_redraw():

@@ -92,9 +92,10 @@ def test_what_the_open_dialog_says_is_seen_and_not_in_a_talk():
     slideshow, where the notebook would open out of sight."""
     js = assets.deck_js()
     host = js.split("  function askHost(dlg){", 1)[1].split("\n  }\n", 1)[0]
-    assert ("    if(document.querySelector('#opendlg:not([hidden]),'\n"
-            "      +'#presentation-hub:not([hidden])')) host=document.body;"
-            ) in host
+    assert "    if(openDlgUp()) host=document.body;" in host
+    up = js.split("  function openDlgUp(){", 1)[1].split("\n  }\n", 1)[0]
+    assert ("return document.querySelector('#opendlg:not([hidden]),'\n"
+            "      +'#presentation-hub:not([hidden])');") in up
     hub = js.split("  function openPresentationHub(opts){", 1)[1].split(
         "\n  }\n", 1)[0]
     # and not in Home's Open/Import, a folder of presentations

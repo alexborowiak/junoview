@@ -58,10 +58,10 @@ def test_a_line_with_pipes_that_is_no_table_is_left_alone():
     """A pipe alone makes no table: it takes a delimiter row under a
     header with the same number of cells."""
     assert md_to_html("x | y and z") == "<p>x | y and z</p>"
-    assert md_to_html("a | b\nc | d") == "<p>a | b<br>c | d</p>"
+    assert md_to_html("a | b\nc | d") == "<p>a | b\nc | d</p>"
     # the counts disagree
     assert md_to_html("a | b | c\n--- | ---") \
-        == "<p>a | b | c<br>--- | ---</p>"
+        == "<p>a | b | c\n--- | ---</p>"
     # not a delimiter row: something other than dashes and colons
     assert "<table" not in md_to_html("| a | b |\n|---|-x-|")
     # `a` over `---` is a setext heading in GFM, never a one-cell table

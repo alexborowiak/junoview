@@ -45,6 +45,7 @@ from decks_browser_helpers import (
     open_from_file_control,
     peek_files,
     serve,
+    until,
 )
 from decks_browser_helpers import (
     pane_click as click,
@@ -286,7 +287,7 @@ def test_refresh_from_source_reaches_every_use(page):
     assert "now 64×32, was 64×64" in said, said
     _show(pg, "d:Climate - Intro")
     assert _uses_src(pg, fid) == [_data(WIDE)]
-    pg.wait_for_function(f"""async ()=>{{const d=await ({STORED})(
+    until(pg, f"""async ()=>{{const d=await ({STORED})(
       'Climate - Methods');let ok=false;(d.slides||[]).forEach(s=>
       (s.annots||[]).forEach(a=>{{if(a.pf==='{fid}'&&a.src==={json.dumps(
         _data(WIDE))}) ok=true;}}));return ok;}}""", timeout=8000)
@@ -551,7 +552,7 @@ def test_figures_from_a_notebook_are_kept_and_refreshed(page):
     pg.wait_for_function("id=>SemApp.projSrcState(id)==='changed'",
                          arg=img_f["id"], timeout=5000)
     pg.evaluate("id=>SemApp.projSrcRefresh(id)", img_f["id"])
-    pg.wait_for_function("async ([id,d])=>(await SemApp.projBlob(id))===d",
+    until(pg, "async ([id,d])=>(await SemApp.projBlob(id))===d",
                          arg=[img_f["id"], _data(WIDE)], timeout=8000)
     assert pg.evaluate("id=>SemApp.projSrcState(id)", img_f["id"]) == "same"
     # the picker again: a figure in the project says where, and the button's
@@ -647,7 +648,7 @@ def test_a_project_on_disk_never_writes_over_a_change_made_there(page):
     click(pg, "#fc-save-folder")
     pg.fill("#ask-in", "disk")
     click(pg, "#ask-ok")
-    pg.wait_for_function("""async()=>{try{await __jvAt('disk.junoview/images/map.png');
+    until(pg, """async()=>{try{await __jvAt('disk.junoview/images/map.png');
       await __jvAt('disk.junoview/group.junoview.html');return true;}
       catch(e){return false;}}""", timeout=15000)
     time.sleep(1.0)
@@ -661,14 +662,14 @@ def test_a_project_on_disk_never_writes_over_a_change_made_there(page):
     said = _wait_toast(pg, "images/map.png changed on disk. The copy on disk was kept",
                        timeout=12000)
     assert said
-    pg.wait_for_function("""async()=>{try{
+    until(pg, """async()=>{try{
       await __jvAt('disk.junoview/images/other.png');
       return true;}catch(e){return false;}}""", timeout=8000)
     assert pg.evaluate("__jvRead('disk.junoview/images/map.png')") == B64["wide"]
-    pg.wait_for_function("async (d)=>(await SemApp.projBlob('fimg1'))===d",
+    until(pg, "async (d)=>(await SemApp.projBlob('fimg1'))===d",
                          arg=_data(WIDE), timeout=8000)
     # ...and its uses (Methods, closed) take it
-    pg.wait_for_function(f"""async ()=>{{const d=await ({STORED})(
+    until(pg, f"""async ()=>{{const d=await ({STORED})(
       'Climate - Methods');let ok=false;(d.slides||[]).forEach(s=>
       (s.annots||[]).forEach(a=>{{if(a.pf==='fimg1'&&a.src==={json.dumps(
         _data(WIDE))}) ok=true;}}));return ok;}}""", timeout=8000)
@@ -684,7 +685,7 @@ def test_a_project_on_disk_never_writes_over_a_change_made_there(page):
                       [_pic_for("lost.png")])
     assert fid
     _wait_toast(pg, "images/lost.png was not saved", timeout=12000)
-    pg.wait_for_function("""async()=>{const f=await (await __jvAt(
+    until(pg, """async()=>{const f=await (await __jvAt(
       'disk.junoview/group.junoview.html')).getFile();
       return (await f.text()).includes('images/lost.png');}""", timeout=8000)
     # the window back in front: a picture changed in the folder is read in
@@ -696,7 +697,7 @@ def test_a_project_on_disk_never_writes_over_a_change_made_there(page):
     pg.evaluate("SemApp.projDiskRecheck()")
     pg.wait_for_function("SemApp.projFiles().some(f=>f.path==='images/new.png')",
                          timeout=10000)
-    pg.wait_for_function(f"""async ()=>{{const d=await ({STORED})(
+    until(pg, f"""async ()=>{{const d=await ({STORED})(
       'Climate - Methods');let ok=false;(d.slides||[]).forEach(s=>
       (s.annots||[]).forEach(a=>{{if(a.pf==='fimg1'&&a.src==={json.dumps(
         _data(SQUARE))}) ok=true;}}));return ok;}}""", timeout=10000)
@@ -726,7 +727,7 @@ def _save_into(pg, name):
     click(pg, "#fc-save-folder")
     pg.fill("#ask-in", name)
     click(pg, "#ask-ok")
-    pg.wait_for_function("""async(n)=>{try{
+    until(pg, """async(n)=>{try{
       await __jvAt(n+'.junoview/images/map.png');
       await __jvAt(n+'.junoview/group.junoview.html');return true;}
       catch(e){return false;}}""", arg=name, timeout=15000)
@@ -773,7 +774,7 @@ def test_a_name_taken_on_disk_is_never_written_over_or_swept(page):
     assert said.startswith("other/map.png was already on disk")
     pg.wait_for_function("SemApp.projFiles().some(f=>f.id==='fimg1'"
                          "&&f.path==='other/map 2.png')", timeout=8000)
-    pg.wait_for_function(f"""async()=>{{const t=await ({GROUP_TEXT})('clash');
+    until(pg, f"""async()=>{{const t=await ({GROUP_TEXT})('clash');
       return t.includes('other/map 2.png')&&!t.includes('"other/map.png"');}}""",
                          timeout=8000)
     assert pg.evaluate("__jvRead('clash.junoview/other/map.png')") == B64["wide"]
@@ -805,7 +806,7 @@ def test_a_failed_write_still_owes_its_files_and_keeps_its_stamps(page):
     pg.evaluate(TOASTS)
     pg.evaluate("([p,b])=>__jvPut(p,b)", ["src/fw.png", B64["square"]])
     fid = pg.evaluate("__jvUp('src/fw.png','images')")
-    pg.wait_for_function("""async(b)=>{try{return (await __jvRead(
+    until(pg, """async(b)=>{try{return (await __jvRead(
       'fail.junoview/images/fw.png'))===b;}catch(e){return false;}}""",
                          arg=B64["square"], timeout=10000)
     time.sleep(1.0)
@@ -820,7 +821,7 @@ def test_a_failed_write_still_owes_its_files_and_keeps_its_stamps(page):
       for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
       return SemApp.projUploadMany('images',
         [{file:new File([u],'later.png',{type:'image/png'})}]);}""", [B64["small"]])
-    pg.wait_for_function("""async(b)=>{try{return (await __jvRead(
+    until(pg, """async(b)=>{try{return (await __jvRead(
       'fail.junoview/images/fw.png'))===b;}catch(e){return false;}}""",
                          arg=B64["wide"], timeout=12000)
     time.sleep(1.0)
@@ -835,7 +836,7 @@ def test_a_failed_write_still_owes_its_files_and_keeps_its_stamps(page):
     time.sleep(0.5)
     pg.evaluate("([p,b])=>__jvPut(p,b)", ["src/fw.png", B64["square"]])
     pg.evaluate("id=>SemApp.projSrcRefresh(id)", fid)
-    pg.wait_for_function("""async(b)=>{try{return (await __jvRead(
+    until(pg, """async(b)=>{try{return (await __jvRead(
       'fail.junoview/images/fw.png'))===b;}catch(e){return false;}}""",
                          arg=B64["square"], timeout=12000)
     time.sleep(1.0)
@@ -1184,7 +1185,7 @@ def test_a_look_at_the_folder_never_stamps_over_an_edit_still_owed(page):
     pg.evaluate(TOASTS)
     pg.evaluate("""()=>SemApp.projUploadMany('',
       [{file:new File(['v1'],'held.txt',{type:'text/plain'})}])""")
-    pg.wait_for_function(f"async()=>(await ({TEXT_AT})('held.junoview/held.txt'))"
+    until(pg, f"async()=>(await ({TEXT_AT})('held.junoview/held.txt'))"
                          "==='v1'", timeout=10000)
     time.sleep(1.0)
     fid = _file(pg, "held.txt")["id"]
@@ -1205,7 +1206,7 @@ def test_a_look_at_the_folder_never_stamps_over_an_edit_still_owed(page):
     pg.evaluate("""()=>SemApp.projUploadMany('',
       [{file:new File(['x'],'later.txt',{type:'text/plain'})}])""")
     _said(pg, "held.txt changed on disk. The copy on disk was kept")
-    pg.wait_for_function(f"async()=>(await ({TEXT_AT})('held.junoview/later.txt'))"
+    until(pg, f"async()=>(await ({TEXT_AT})('held.junoview/later.txt'))"
                          "==='x'", timeout=10000)
     assert pg.evaluate(TEXT_AT, "held.junoview/held.txt") == "changed outside"
     pg.wait_for_function("(id)=>SemApp.projFiles().some(f=>f.id===id"
@@ -1261,7 +1262,7 @@ def test_a_refresh_reaches_the_window_holding_the_file(site):
                             ".some(x=>x.pf===id&&x.src===d))",
                             arg=[fid, _data(WIDE)], timeout=8000)
         # ...and B's next save keeps it
-        b.wait_for_function(f"""async ()=>{{const d=await ({STORED})(
+        until(b, f"""async ()=>{{const d=await ({STORED})(
           'Climate - Methods');return JSON.stringify(d).includes(
           {json.dumps(_data(WIDE))});}}""", timeout=10000)
         # B gone: the closed file is changed here instead
@@ -1269,7 +1270,7 @@ def test_a_refresh_reaches_the_window_holding_the_file(site):
         time.sleep(1.0)
         a.evaluate("([p,x])=>__jvPut(p,x)", ["src/two.png", B64["small"]])
         a.evaluate("id=>SemApp.projSrcRefresh(id)", fid)
-        a.wait_for_function(f"""async ()=>{{const d=await ({STORED})(
+        until(a, f"""async ()=>{{const d=await ({STORED})(
           'Climate - Methods');return JSON.stringify(d).includes(
           {json.dumps(_data(SMALL))});}}""", timeout=10000)
     finally:
@@ -1317,7 +1318,7 @@ def test_a_refresh_reaches_a_window_with_a_project_page_open(site):
         # file takes it -- and B's copy too
         a.evaluate("([p,x])=>__jvPut(p,x)", ["src/two.png", B64["wide"]])
         a.evaluate("id=>SemApp.projSrcRefresh(id)", fid)
-        a.wait_for_function(f"""async ()=>{{const d=await ({STORED})(
+        until(a, f"""async ()=>{{const d=await ({STORED})(
           'Climate - Methods');return JSON.stringify(d).includes(
           {json.dumps(_data(WIDE))});}}""", timeout=10000)
         # B back on Methods shows the refreshed picture...
@@ -1329,7 +1330,7 @@ def test_a_refresh_reaches_a_window_with_a_project_page_open(site):
         b.evaluate("([p,x])=>__jvPut(p,x)", ["src/three.png", B64["small"]])
         fid3 = b.evaluate("__jvUp('src/three.png','images')")
         _put_on_slide(b, fid3)
-        b.wait_for_function(f"""async (id3)=>{{const d=await ({STORED})(
+        until(b, f"""async (id3)=>{{const d=await ({STORED})(
           'Climate - Methods');const s=JSON.stringify(d);
           return s.includes(id3)&&s.includes({json.dumps(_data(WIDE))})
             &&!s.includes({json.dumps(_data(SQUARE))});}}""", arg=fid3,
@@ -1363,7 +1364,7 @@ def test_a_refresh_reaches_a_file_open_by_itself(site):
         fid = a.evaluate("__jvUp('src/two.png','images')")
         _put_on_slide(a, fid)
         _show(a, "d:Climate - Intro")
-        a.wait_for_function(f"""async ()=>{{const d=await ({STORED})(
+        until(a, f"""async ()=>{{const d=await ({STORED})(
           'Climate - Methods');return JSON.stringify(d).includes(
           {json.dumps(_data(SQUARE))});}}""", timeout=10000)
         b = _boot2(ctx, url, errors)
@@ -1378,7 +1379,7 @@ def test_a_refresh_reaches_a_file_open_by_itself(site):
         b.wait_for_function("([id,d])=>(SemApp.deckPres().slides||[]).some(s=>"
                             "(s.annots||[]).some(x=>x.pf===id&&x.src===d))",
                             arg=[fid, _data(WIDE)], timeout=8000)
-        b.wait_for_function(f"""async ()=>{{const d=await ({STORED})(
+        until(b, f"""async ()=>{{const d=await ({STORED})(
           'Climate - Methods');return JSON.stringify(d).includes(
           {json.dumps(_data(WIDE))});}}""", timeout=10000)
     finally:

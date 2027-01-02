@@ -969,7 +969,7 @@
     svg.__segs=[];
     function px(b){return {l:b.l*W/100,r:b.r*W/100,t:b.t*H/100,b:b.b*H/100};}
     function boxAt(x){
-      var r=annotRectPct(layer,s,x.i);
+      var r=annotTurnedPct(layer,s,x.i);
       return r?px(r):null;
     }
     var both={},stubs={},order=[];
@@ -1037,7 +1037,7 @@
       var one=st.list.length===1;
       var lb=document.createElement('button');
       lb.type='button';lb.className='an-lnkstub';
-      lb.textContent='Slide '+slideNo(st.si)
+      lb.textContent='Slide '+slideNoSay(st.si)
         +(one?'':(', '+st.list.length+' objects'));
       lb.title=st.list.map(function(q){return lnkShort(q.o.a);}).join(', ');
       lb.style.top=(sy/H*100)+'%';
@@ -1331,9 +1331,9 @@
       'Also draw the links of the objects at the other end',function(){
         lnkGroupSet(!lnkGroupOn);again();});
     var all=lnkCheckRow(box,lnkAllOn,LNK_LINE,
-      withSel?(isStarboard()?'Entire board':'Entire slide')
+      withSel?'Entire '+pageWord()
         :'Show every link line',
-      'Draw every link on this '+(isStarboard()?'board':'slide'),
+      'Draw every link on this '+pageWord(),
       function(){lnkAllSet(!lnkAllOn);again();});
     all.id='lnk-show-all';
     if(withSel){
@@ -1588,7 +1588,7 @@
       });
     [L,F].forEach(function(x){
       if(x.si===cur) return;
-      lnkActRow(m,'locate','Go to slide '+slideNo(x.si),'Go to \u201c'+lnkShort(x.a)+'\u201d',function(){
+      lnkActRow(m,'locate','Go to slide '+slideNoSay(x.si),'Go to \u201c'+lnkShort(x.a)+'\u201d',function(){
           overlayDrop(m);
           var g=$('#lnk-graph'); if(g) overlayDrop(g);
           lnkGoTo(x);
@@ -1793,10 +1793,10 @@
         var nm=lnkName(n.x.a);
         b.innerHTML='<span class="lnk-g-sl"></span><span class="lnk-g-nm">'
           +'</span>';
-        b.firstChild.textContent='Slide '+slideNo(n.x.si)
+        b.firstChild.textContent='Slide '+slideNoSay(n.x.si)
           +(n.d===0?', selected':'');
         b.lastChild.textContent=nm;
-        b.title='Go to slide '+slideNo(n.x.si);
+        b.title='Go to slide '+slideNoSay(n.x.si);
         b.addEventListener('click',function(e){
           e.stopPropagation();overlayDrop(m);lnkGoTo(n.x);});
         pane.appendChild(b);

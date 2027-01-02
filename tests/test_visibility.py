@@ -670,7 +670,8 @@ def test_the_review_reports_only_the_undecided_pictures(out):
     described, one decorative, one neither -- the review named exactly
     one."""
     # charts are asked too, so the noun is the object's own
-    assert "head:'Slide '+slideNo(si)+': a '+what+' with no alt text'," in out
+    assert "head:'Slide '+slideNoSay(si)+': a '+what+' with no alt text'," \
+        in out
     assert "if(a.dec||(a.alt&&String(a.alt).trim())) return;" in out
 
 
@@ -724,6 +725,27 @@ def test_the_exported_review_carries_the_findings(out):
     assert "function reviewMarkdown(text,lints){" in out
     assert "var head='## What this review found" in out
     assert "reviewMarkdown(text,lints)" in out
+
+
+def test_a_finding_says_its_slide_once():
+    """In the panel and in the export alike: some of the findings have the
+    number in their own words."""
+    from helpers_js import lift_fn, run_json
+    from junoview import assets
+    js = assets.deck_js()
+    got = run_json(lift_fn(js, "reviewSay") + lift_fn(js, "reviewMarkdown")
+                   + """
+      function slideNoSay(i){return String(i+1);}
+      var l=[{si:2,head:'Slide 3: a lot on one slide',why:'90 words.'},
+        {si:4,head:'This link is broken',why:'It goes nowhere.'},
+        {si:null,head:'This runs long',why:'By 4 min.'}];
+      console.log(JSON.stringify([l.map(reviewSay),
+        reviewMarkdown('The words',l)]));
+    """)
+    assert got[0] == ["Slide 3: a lot on one slide",
+                      "Slide 5: this link is broken", "This runs long"]
+    assert "- **Slide 3: a lot on one slide.** 90 words." in got[1]
+    assert got[1].endswith("The words")
 
 
 def test_there_is_a_door_for_something_that_is_not_a_person(out):

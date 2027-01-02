@@ -19,7 +19,8 @@ from test_a_custom_heading_is_a_heading import _run
 #: colour resolver stubbed: names compare as names here
 FUNCTIONS = ("stdSize", "stdCol", "stdInk", "colDrift", "stdDiffs",
              "stdMatchesStyle", "styleParts", "styleStamp", "styleFollows",
-             "stylePut", "styleMoved", "styleReset", "styleHold")
+             "stylePut", "styleMoved", "styleReset", "styleHold",
+             "slideReadOnly", "slidesOwn")
 STUBS = """
 var STD_SIZE_TOL=1.03,STD_LUM_TOL=0.05,STD_CHAN_TOL=0.10;
 function tokVal(v){return v||'';}

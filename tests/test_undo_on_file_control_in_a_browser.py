@@ -20,7 +20,13 @@ import time
 
 import pytest
 
-from decks_browser_helpers import center, click, dblclick
+from decks_browser_helpers import (
+    center,
+    click,
+    dblclick,
+    kept_versions,
+    until,
+)
 from test_a_projects_file_opened_again_in_a_browser import _answer, _open
 from test_picture_notes_and_albums_in_a_browser import (
     _ask,
@@ -511,6 +517,78 @@ def test_a_file_worked_on_since_is_not_deleted_again(page):
     assert _said(pg) == "“Results” was changed since, so it stays"
 
 
+def test_a_file_brought_back_has_its_versions(page):
+    """A file deleted takes its versions with it, checkpoints too, and the
+    Undo that brings the file back brings them: from the message, by the
+    key, and again after Redo."""
+    pg = page
+
+    def versions():
+        """what History lists for the file, the newest first"""
+        _show(pg, "d:Climate - Results")
+        pg.wait_for_function("SemApp.deckState().name==='Climate - Results'",
+                             timeout=8000)
+        pg.evaluate("document.getElementById('hm-history').click()")
+        pg.wait_for_selector("#deck-history .dh-snap", timeout=8000)
+        time.sleep(0.5)
+        rows = pg.evaluate("""[...document.querySelectorAll(
+          '#deck-history .dh-snap')].map(r=>r.innerText.trim())""")
+        pg.keyboard.press("Escape")
+        _on_file_control(pg)
+        return rows
+
+    def delete():
+        click(pg, "#deck-folder [data-key='d:Climate - Results']")
+        pg.keyboard.press("Delete")
+        _ask_yes(pg)
+        assert "Climate - Results" not in _decks(pg)
+
+    _on_file_control(pg)
+    _show(pg, "d:Climate - Results")
+    pg.evaluate("document.getElementById('hm-check').click()")
+    _ask(pg, "Sent to the journal")
+    had = versions()
+    assert sum("Sent to the journal" in r for r in had) == 1
+    delete()
+    click(pg, "#deck-toast .toast-act")
+    time.sleep(0.8)
+    assert versions() == had
+    delete()
+    _keys(pg, "Control+z")
+    _keys(pg, "Control+y")
+    assert "Climate - Results" not in _decks(pg)
+    _keys(pg, "Control+z")
+    assert versions() == had
+
+
+def test_a_file_moved_to_another_project_keeps_its_versions(page):
+    """A move takes the file's versions and checkpoints with it. Undo brings
+    them back with the file, and Redo takes them over again."""
+    pg, was, now = page, "Climate - Results", "Course - Results"
+    _project(pg, "Course")
+    _project(pg, "Climate")
+    _show(pg, "d:" + was)
+    pg.wait_for_function("n=>SemApp.deckState().name===n", arg=was,
+                         timeout=8000)
+    pg.evaluate("document.getElementById('hm-check').click()")
+    _ask(pg, "Sent to the journal")
+    _on_file_control(pg)
+    had = kept_versions(pg, was)
+    assert had, "the file has no version to move"
+
+    def at(name, other):
+        assert name in _decks(pg, name.split(" - ")[0])
+        assert kept_versions(pg, name) == had
+        assert kept_versions(pg, other) == []
+
+    _copy_to(pg, "d:" + was, "Course", "Move to project")
+    at(now, was)
+    _keys(pg, "Control+z")
+    at(was, now)
+    _keys(pg, "Control+y")
+    at(now, was)
+
+
 def test_the_copy_open_made_goes_and_its_original_stays(page):
     pg = page
     _on_file_control(pg)
@@ -542,7 +620,7 @@ def test_a_file_that_was_on_disk_already_is_not_taken_off_it(page):
     assert pg.evaluate("__jvUp('undo-disk.junoview/images/own.png','images')")
     assert "images/own.png" in _files(pg)
     _add(pg, "sun.png", "square")
-    pg.wait_for_function("""async()=>{try{
+    until(pg, """async()=>{try{
       await __jvAt('undo-disk.junoview/sun.png');return true;}
       catch(e){return false;}}""", timeout=15000)
     _on_file_control(pg)
@@ -550,13 +628,13 @@ def test_a_file_that_was_on_disk_already_is_not_taken_off_it(page):
         _keys(pg, "Control+z")
     assert "images/own.png" in _files(pg) and "sun.png" not in _files(pg)
     # what Undo took away goes from the disk, and nothing else does
-    pg.wait_for_function("""async()=>{try{
+    until(pg, """async()=>{try{
       await __jvAt('undo-disk.junoview/sun.png');return false;}
       catch(e){return true;}}""", timeout=15000)
     for path in ("images/own.png", "images/map.png", "references.bib"):
         assert _on_disk(pg, "undo-disk.junoview/" + path), path
     _keys(pg, "Control+y")
-    pg.wait_for_function("""async()=>{try{
+    until(pg, """async()=>{try{
       await __jvAt('undo-disk.junoview/sun.png');return true;}
       catch(e){return false;}}""", timeout=15000)
 
@@ -581,7 +659,7 @@ def test_a_project_replaced_and_put_back_is_so_on_disk_too(page):
 
     def on_disk(first):
         """the two files there, once the .bib begins with `first`"""
-        pg.wait_for_function("""async([p,w])=>
+        until(pg, """async([p,w])=>
           atob(await __jvRead(p)).startsWith(w)""",
                              arg=[f"{name}.junoview/references.bib", first],
                              timeout=15000)

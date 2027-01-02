@@ -87,11 +87,13 @@ def test_the_presenting_drawer_lists_the_other_open_presentations(out):
     yours still switches to it."""
     start = out.index("  function renderDeckPresentationDrawer(){")
     body = out[start:out.index("  /* the dock menu:", start)]
-    assert "      var names=openPresentationNames().slice();" in body
-    assert ("      if(pres&&pres.name&&names.indexOf(pres.name)<0) "
-            "names.unshift(pres.name);") in body
+    assert "    var names=!c.pres?[]:openPresentationNames()" in body
+    assert ("    if(c.pres&&!bn&&pres&&pres.name&&names.indexOf(pres.name)<0)\n"
+            "      names.unshift(pres.name);") in body
     assert "      names.forEach(function(nm){" in body
-    assert "mine?'You are in this file':'Switch to “'+nm+'”'," in body
+    assert ("mine?'You are in this file':drawerEnds(nm)\n"
+            "            ?'End the show and go to “'+nm+'”'"
+            ":'Switch to “'+nm+'”',") in body
 
 
 def test_the_css_for_doors_and_library_folders(out):

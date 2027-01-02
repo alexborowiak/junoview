@@ -1441,10 +1441,12 @@ def test_a_deck_file_beside_a_notebook_is_read_with_the_limit(
     # one character past it, the reader says why -- for the file named
     # after the notebook and for one asked for by name, as for a file
     # of either kind that cannot be read...
-    with pytest.raises(deck_pack.TooLarge, match="too large to open"):
-        loader.load_doc(tmp_path / "nb.ipynb")
-    with pytest.raises(deck_pack.TooLarge, match="too large to open"):
-        loader.load_doc(other, deck_path=side)
+    for nb_path, by_name in ((tmp_path / "nb.ipynb", None), (other, side)):
+        with pytest.raises(loader.DeckFileError, match="too large to open") \
+                as err:
+            loader.load_doc(nb_path, deck_path=by_name)
+        assert str(err.value).startswith("nb.junoview.html could not be read")
+        assert isinstance(err.value.__cause__, deck_pack.TooLarge)
     # ...and a download that only sits beside the notebook is left out,
     # as one that cannot be read is, and the notebook opens
     doc = loader.load_doc(lab / "analysis.ipynb")

@@ -80,14 +80,17 @@
     if(out.length>=body.length) return null;
     return {paras:out,lines:body.length};
   }
+  function pdfJoinSaid(pj){
+    var n=pj.paras.length;
+    return 'Pasted as '+n+(n===1?' paragraph':' paragraphs')+': the '
+      +pj.lines+' lines of the page were joined';
+  }
   /* said once the joined paragraphs are in, with the way back: the same
      paste undone and made again line by line, while it is still the last
      thing done to the words */
   function pdfJoinTell(el,pj,raw){
-    var j=el.__jvJ,top=j&&j.st.length?j.st[j.st.length-1]:null,
-      n=pj.paras.length;
-    toastUndo('Pasted as '+n+(n===1?' paragraph':' paragraphs')+': the '
-      +pj.lines+' lines of the page were joined','Keep the '+pj.lines
+    var j=el.__jvJ,top=j&&j.st.length?j.st[j.st.length-1]:null;
+    toastUndo(pdfJoinSaid(pj),'Keep the '+pj.lines
       +' lines',function(){
         var now=el.__jvJ;
         if(!el.isContentEditable||!now||!top

@@ -11,7 +11,12 @@ from __future__ import annotations
 import html
 import re
 
-_DIRECTIVE_RE = re.compile(r"^\s*#\|\s*([A-Za-z_]+)\s*:\s*(.*?)\s*$")
+_DIRECTIVE_RE = re.compile(r"^\s*#\|\s*([A-Za-z_][\w-]*)\s*:\s*(.*?)\s*$")
+#: ...and any line of it, which may go on with the value above it
+_DIRECTIVE_MORE_RE = re.compile(r"^\s*#\|(\s*)(.*?)\s*$")
+
+#: A caption as Quarto writes it. Its other options are for Quarto alone.
+_QUARTO_CAPTIONS = ("fig-cap", "tbl-cap")
 
 # the bracket shorthand: `#(t) My title`, a short key in brackets with no
 # colon. Full names work in brackets too (`#(title) ...`), and `#()`
@@ -26,7 +31,14 @@ _SHORT_KEYS = {
 
 def is_directive_line(line: str) -> bool:
     """True for either directive spelling — ``#| k: v`` or ``#(k) v``."""
-    return bool(_DIRECTIVE_RE.match(line) or _SHORT_RE.match(line))
+    return bool(_DIRECTIVE_MORE_RE.match(line) or _SHORT_RE.match(line))
+
+
+def _unquoted(value: str) -> str:
+    """``"A title"`` without its quotes, which are YAML's and not its own."""
+    q = value[:1]
+    return (value[1:-1] if q in ("'", '"') and len(value) > 1
+            and value.endswith(q) and q not in value[1:-1] else value)
 
 
 #: The closing #s of `## Title ##` stand apart: the one in `## C#` is its own.
@@ -54,15 +66,17 @@ _COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
 _TAG_RE = re.compile(r"<[^>]+>")
 
 
-#: `<a id="methods"></a>`: a place a link goes to, with nothing to see
+#: `<a id="methods"></a>`, or Jupyter Book's `(methods)=` on a line of its
+#: own: a place a link goes to, with nothing to see
 _ANCHOR_RE = re.compile(
-    r"<a\s+(?:id|name)\s*=\s*[\"']?([^\"'\s>]+)[\"']?\s*(?:/>|>\s*</a\s*>)",
-    re.IGNORECASE)
+    r"<a\s+(?:id|name)\s*=\s*[\"']?([^\"'\s>]+)[\"']?\s*(?:/>|>\s*</a\s*>)"
+    r"|^\(([\w:.-]+)\)=[ \t]*$", re.IGNORECASE | re.MULTILINE)
 
 
 def anchors_in(text: str) -> tuple[list[str], str]:
     """The names of the bare anchors in ``text``, and it without them."""
-    return _ANCHOR_RE.findall(text), _ANCHOR_RE.sub("", text)
+    return ([a or b for a, b in _ANCHOR_RE.findall(text)],
+            _ANCHOR_RE.sub("", text))
 
 
 #: a cell whose first words stand four columns in, which makes them code
@@ -125,6 +139,9 @@ def split_directives(source: str) -> tuple[dict[str, str], str]:
     wrapped sentence), while repeating ``caption`` / ``title`` joins with
     a newline / a space (a deliberate new line vs a long title). Other
     repeated keys keep last-wins.
+
+    Quarto's options are written the same way, as YAML that may go on over
+    several lines: its caption is the card's when the cell has no other.
     """
     lines = source.splitlines()
     directives: dict[str, str] = {}
@@ -137,7 +154,19 @@ def split_directives(source: str) -> tuple[dict[str, str], str]:
             continue
         key: str | None = None
         value = ""
+        more = _DIRECTIVE_MORE_RE.match(line) if last_key else None
         m = _DIRECTIVE_RE.match(line)
+        if more and (not m or (last_key in _QUARTO_CAPTIONS
+                               and len(more.group(1)) > 1)):
+            # the next line of a caption in YAML, or the next of a list
+            words = re.sub(r"^-\s+", "", more.group(2))
+            if last_key in _QUARTO_CAPTIONS and words:
+                apart = " " if words == more.group(2) else "\n"
+                directives[last_key] = apart.join(
+                    (directives[last_key].strip("|>-+"),
+                     _unquoted(words))).strip()
+            i += 1
+            continue
         if m:
             key, value = m.group(1).lower(), m.group(2)
         else:
@@ -148,6 +177,8 @@ def split_directives(source: str) -> tuple[dict[str, str], str]:
                 key = _SHORT_KEYS.get(short, short)   # "" stays ""
         if key is None:
             break
+        if key in ("title", "caption", *_QUARTO_CAPTIONS):
+            value = _unquoted(value)
         if key == "":                       # `#()` — continue previous
             if last_key and value:
                 directives[last_key] = (
@@ -161,5 +192,10 @@ def split_directives(source: str) -> tuple[dict[str, str], str]:
             directives[key] = value
         last_key = key
         i += 1
+    if "caption" not in directives:
+        caption = next((directives[k] for k in _QUARTO_CAPTIONS
+                        if directives.get(k)), "")
+        if caption:
+            directives["caption"] = caption
     remaining = "\n".join(lines[i:]).strip("\n")
     return directives, remaining

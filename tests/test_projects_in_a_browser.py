@@ -43,6 +43,7 @@ from decks_browser_helpers import (
     peek_files,
     ribbon_click,
     serve,
+    until,
 )
 from decks_browser_helpers import click as _click
 from junoview.web import build_web
@@ -477,7 +478,7 @@ def test_rename_project_and_its_open_file(page):
     pg.reload()
     pg.wait_for_function("window.SemApp && SemApp.deckLoad", timeout=60000)
     pg.evaluate("SemApp.deckLoad()")
-    pg.wait_for_function("SemApp.deckFolderOpen", timeout=30000)
+    pg.wait_for_function("!!SemApp.deckFolderOpen", timeout=30000)
     pg.wait_for_function("SemApp.deckFolders().length>0", timeout=10000)
     pg.evaluate("SemApp.deckFolderOpen('New project')")
     time.sleep(1)
@@ -931,7 +932,7 @@ def test_existing_project_can_be_saved_as_a_folder(page):
     assert 'choose where to create it' in pg.inner_text('#ask-dlg')
     pg.fill('#ask-in', 'post-doc-collection')
     click(pg, '#ask-ok')
-    pg.wait_for_function("""async () => {
+    until(pg, """async () => {
       try {
         const root=await navigator.storage.getDirectory();
         const dir=await root.getDirectoryHandle('post-doc-collection.junoview');
@@ -948,7 +949,7 @@ def test_existing_project_can_be_saved_as_a_folder(page):
     pg.reload()
     pg.wait_for_function("window.SemApp && SemApp.deckLoad", timeout=60000)
     pg.evaluate("SemApp.deckLoad()")
-    pg.wait_for_function("SemApp.deckOpenFolderDir", timeout=30000)
+    pg.wait_for_function("!!SemApp.deckOpenFolderDir", timeout=30000)
     pg.evaluate("""async () => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle('post-doc-collection.junoview');
@@ -969,7 +970,7 @@ def test_save_into_an_existing_folder_and_protect_other_projects(page):
     click(pg, '#top-tabstrip .tg-project')
     click(pg, '#fc-save-folder')
     click(pg, '#ask-alt')
-    pg.wait_for_function("""async () => {
+    until(pg, """async () => {
       try {await window.destination.getFileHandle('group.junoview.html');return true;}
       catch(e){return false;}
     }""", timeout=15000)
@@ -1046,37 +1047,37 @@ def test_new_project_saves_files_in_the_selected_folder(page):
     pg.mouse.down()
     pg.mouse.move(target[0], target[1], steps=12)
     pg.mouse.up()
-    pg.wait_for_function("""async name => {
+    until(pg, """async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
       try {const sub=await dir.getDirectoryHandle('chapter');
         await sub.getFileHandle('Presentation.junoview.html');return true;
       } catch(e){return false;}
-    }""", project, timeout=15000)
+    }""", arg=project, timeout=15000)
     # (the new file is written before the old one goes)
-    pg.wait_for_function("""async name => {
+    until(pg, """async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
       try{await dir.getFileHandle('Presentation.junoview.html');return false;}
       catch(e){return e.name==='NotFoundError';}
-    }""", project, timeout=15000)
-    pg.wait_for_function("""async name => {
+    }""", arg=project, timeout=15000)
+    until(pg, """async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
       const file=await (await dir.getFileHandle('group.junoview.html')).getFile();
       return (await file.text()).includes('chapter/Presentation.junoview.html');
-    }""", project, timeout=15000)
+    }""", arg=project, timeout=15000)
     pg.evaluate("""() => {SemApp.projUpload('chapter',[
       new File(['alpha'],'notes.txt',{type:'text/plain'})]);}""")
     pg.wait_for_function("""() => [...document.querySelectorAll('.fdp-files .pjt-file')]
       .some(e=>e.textContent.includes('notes.txt'))""", timeout=10000)
-    pg.wait_for_function("""async name => {
+    until(pg, """async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
       try {const sub=await dir.getDirectoryHandle('chapter');
         await sub.getFileHandle('notes.txt');return true;
       } catch(e){return false;}
-    }""", project, timeout=15000)
+    }""", arg=project, timeout=15000)
     start = center(pg, '.fdp-files .pjt-file', 0, 'notes.txt')
     # every file is in a folder: just under the list is the project's own
     # level
@@ -1087,7 +1088,7 @@ def test_new_project_saves_files_in_the_selected_folder(page):
     pg.mouse.down()
     pg.mouse.move(target[0], target[1], steps=12)
     pg.mouse.up()
-    pg.wait_for_function("""async name => {
+    until(pg, """async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
       try {await dir.getFileHandle('notes.txt');
@@ -1095,7 +1096,7 @@ def test_new_project_saves_files_in_the_selected_folder(page):
         try{await sub.getFileHandle('notes.txt');return false;}
         catch(e){return e.name==='NotFoundError';}
       } catch(e){return false;}
-    }""", project, timeout=15000)
+    }""", arg=project, timeout=15000)
     pg.evaluate("""() => {const f=SemApp.projFiles().find(x=>x.path==='notes.txt');
       SemApp.projTabShow('f:'+f.id);}""")
     # an uploaded text file is kept in step with the file it came from
@@ -1107,38 +1108,38 @@ def test_new_project_saves_files_in_the_selected_folder(page):
       const f=SemApp.projFiles().find(x=>x.path==='notes.txt');
       return f&&!f.from&&!document.getElementById('pfp-from');
     }""", timeout=5000)
-    pg.wait_for_function("""async name => {
+    until(pg, """async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
       const f=await (await dir.getFileHandle('notes.txt')).getFile();
       return (await f.text())==='updated notes';
-    }""", project, timeout=15000)
+    }""", arg=project, timeout=15000)
     pg.evaluate("document.getElementById('pjt-settings').click()")
     pg.wait_for_function("!!document.getElementById('deck-folder')", timeout=5000)
     click(pg, '#fc-new-folder')
     pg.fill('#ask-in', 'empty')
     click(pg, '#ask-ok')
-    pg.wait_for_function("""async name => {
+    until(pg, """async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
       try{await dir.getDirectoryHandle('empty');return true;}catch(e){return false;}
-    }""", project, timeout=15000)
+    }""", arg=project, timeout=15000)
     click(pg, '.fdp-files .pjt-dir', 0, 'empty', button='right')
     click(pg, '#pjt-menu .vw-opt', 0, 'Delete the folder')
-    pg.wait_for_function("""async name => {
+    until(pg, """async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
       try{await dir.getDirectoryHandle('empty');return false;}
       catch(e){return e.name==='NotFoundError';}
-    }""", project, timeout=15000)
+    }""", arg=project, timeout=15000)
     click(pg, '#fc-new-folder')
     pg.fill('#ask-in', 'untracked')
     click(pg, '#ask-ok')
-    pg.wait_for_function("""async name => {
+    until(pg, """async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
       try{await dir.getDirectoryHandle('untracked');return true;}catch(e){return false;}
-    }""", project, timeout=15000)
+    }""", arg=project, timeout=15000)
     pg.evaluate("""async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
@@ -1159,14 +1160,14 @@ def test_new_project_saves_files_in_the_selected_folder(page):
     pg.reload()
     pg.wait_for_function("window.SemApp && SemApp.deckLoad", timeout=60000)
     pg.evaluate("SemApp.deckLoad()")
-    pg.wait_for_function("SemApp.deckOpenFolderDir", timeout=30000)
+    pg.wait_for_function("!!SemApp.deckOpenFolderDir", timeout=30000)
     pg.evaluate("""async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
       SemApp.deckOpenFolderDir(dir);
     }""", project)
     pg.wait_for_function("name => SemApp.projOn && SemApp.projOn()===name",
-                         project, timeout=15000)
+                         arg=project, timeout=15000)
     assert pg.evaluate("SemApp.deckState().name").endswith(' - Presentation')
 
 
@@ -1232,18 +1233,18 @@ def test_existing_flat_project_moves_members_into_their_folders(page):
       SemApp.deckOpenFolderDir(dir);
     }""", {'project': project, 'record': record, 'deck': deck(name, 2)})
     pg.wait_for_function("name => SemApp.projOn && SemApp.projOn()===name",
-                         project, timeout=15000)
+                         arg=project, timeout=15000)
     click(pg, '#sht-contents')
     click(pg, '#fc-new-folder')
     pg.fill('#ask-in', 'another')
     click(pg, '#ask-ok')
-    pg.wait_for_function("""async name => {
+    until(pg, """async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
       try {const sub=await dir.getDirectoryHandle('chapter');
         await sub.getFileHandle('Talk.junoview.html');return true;
       } catch(e){return false;}
-    }""", project, timeout=15000)
+    }""", arg=project, timeout=15000)
     assert pg.evaluate("""async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
@@ -1277,7 +1278,7 @@ def test_project_move_does_not_overwrite_an_untracked_file(page):
       SemApp.deckOpenFolderDir(dir);
     }""", {'project': project, 'record': record, 'deck': deck(name, 2)})
     pg.wait_for_function("name => SemApp.projOn && SemApp.projOn()===name",
-                         project, timeout=15000)
+                         arg=project, timeout=15000)
     click(pg, '#sht-contents')
     click(pg, '#fc-new-folder')
     pg.fill('#ask-in', 'another')
@@ -1314,14 +1315,14 @@ def test_splitting_a_standalone_presentation_chooses_a_project_folder(page):
     pg.fill('#ask-in', project)
     click(pg, '#ask-ok')
     pg.wait_for_function("name => SemApp.projOn && SemApp.projOn()===name",
-                         project, timeout=15000)
-    pg.wait_for_function("""async name => {
+                         arg=project, timeout=15000)
+    until(pg, """async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
       try {await dir.getFileHandle('Loose talk.junoview.html');
         await dir.getFileHandle('Presentation.junoview.html');return true;
       } catch(e){return false;}
-    }""", project, timeout=15000)
+    }""", arg=project, timeout=15000)
     assert pg.evaluate("SemApp.deckNames().some(x=>x.name==='Loose talk')")
 
 
@@ -1338,23 +1339,23 @@ def test_renamed_project_keeps_its_files_and_reopens(page):
     click(pg, '#fc-new-pres')
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden", timeout=5000)
     pg.keyboard.press('Enter')
-    pg.wait_for_function("""async name => {
+    until(pg, """async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
       try{await dir.getFileHandle('Presentation.junoview.html');return true;}
       catch(e){return false;}
-    }""", project, timeout=15000)
+    }""", arg=project, timeout=15000)
     click(pg, '#sht-contents')
     pg.evaluate("document.querySelector('.fdp-name').dispatchEvent("
                 "new MouseEvent('dblclick',{bubbles:true}))")
     pg.fill('#ask-in', renamed)
     click(pg, '#ask-ok')
-    pg.wait_for_function("""async info => {
+    until(pg, """async info => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(info.old+'.junoview');
       const f=await (await dir.getFileHandle('group.junoview.html')).getFile();
       return (await f.text()).includes(info.newname);
-    }""", {'old': project, 'newname': renamed}, timeout=15000)
+    }""", arg={'old': project, 'newname': renamed}, timeout=15000)
     assert pg.evaluate("""async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
@@ -1364,13 +1365,13 @@ def test_renamed_project_keeps_its_files_and_reopens(page):
     pg.reload()
     pg.wait_for_function("window.SemApp && SemApp.deckLoad", timeout=60000)
     pg.evaluate('SemApp.deckLoad()')
-    pg.wait_for_function('SemApp.deckOpenFolderDir', timeout=30000)
+    pg.wait_for_function('!!SemApp.deckOpenFolderDir', timeout=30000)
     pg.evaluate("""async name => {
       const root=await navigator.storage.getDirectory();
       SemApp.deckOpenFolderDir(await root.getDirectoryHandle(name+'.junoview'));
     }""", project)
     pg.wait_for_function("name => SemApp.projOn && SemApp.projOn()===name",
-                         renamed, timeout=15000)
+                         arg=renamed, timeout=15000)
     assert pg.evaluate('SemApp.deckState().name') == renamed+' - Presentation'
 
 
@@ -1403,19 +1404,19 @@ def test_a_new_file_whose_own_file_is_already_there_saves(page):
     }""", {'project': project, 'record': record, 'deck': deck(first, 2),
            'own': deck(project + ' - Story board', 1)})
     pg.wait_for_function("name => SemApp.projOn && SemApp.projOn()===name",
-                         project, timeout=15000)
+                         arg=project, timeout=15000)
     click(pg, '#sht-contents')
     click(pg, '#fc-new-star')
     pg.wait_for_function("!document.getElementById('ask-dlg').hidden",
                          timeout=5000)
     pg.fill('#ask-in', 'Story board')
     click(pg, '#ask-ok')
-    pg.wait_for_function("""async name => {
+    until(pg, """async name => {
       const root=await navigator.storage.getDirectory();
       const dir=await root.getDirectoryHandle(name+'.junoview');
       const g=await (await dir.getFileHandle('group.junoview.html')).getFile();
       return (await g.text()).includes('Story board.junoview.html');
-    }""", project, timeout=15000)
+    }""", arg=project, timeout=15000)
     assert "already exists" not in pg.evaluate(
         "document.getElementById('deck-toast').textContent")
 

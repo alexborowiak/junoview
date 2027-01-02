@@ -393,7 +393,7 @@ def test_the_animation_pane_does_not_need_a_selection(out):
     # moments
     assert "animPaneSync();animRibbonSync();" in out       # selection
     i = out.index("function seqEnd(commitIt){")
-    assert "animPaneSync();" in out[i:i + 900]             # mode closing
+    assert "animPaneSync();" in out[i:out.index("function seqHit(", i)]
     # the tiles act on the selection through setType, whose commit() calls
     # the pane's own render, and the whole-slide builds go through the same
     # commit
@@ -874,11 +874,12 @@ def test_an_image_resizes_the_picture_not_the_letterbox(out):
     assert "?((canFree&&ev.shiftKey)?0:baseRatio)" in out
     assert ":(ev.shiftKey?boxRatio:0);" in out
     # the snap ladder and the height derivation both follow the live
-    # decision, not the one made at mousedown. The height only snaps on a
-    # drag that owns the vertical axis; a ratio-locked drag lets the leading
-    # axis snap and the other follow (hBox: a box whose height the handles
-    # move, which includes a text box keeping a height, a.fh).
-    assert ("if(hBox&&(north||south)&&(!ratio||axisY)){") in out
+    # decision, not the one made at mousedown. A ratio-locked drag lets one
+    # axis snap and the other follow: a side handle the one it owns, a
+    # corner the width, or else the height (hBox: a box whose height the
+    # handles move, which includes a text box keeping a height, a.fh).
+    assert ("if(hBox&&(north||south)&&(!ratio||axisY||(diag&&sx===null))){"
+            ) in out
     # the axis that leads depends on the handle: a side handle dragged
     # vertically has the height lead and the width follow
     assert "if(ratio&&lr.height&&lr.width){" in out
@@ -1369,10 +1370,10 @@ def test_undo_can_see_the_whole_presentation_not_just_its_slides(out):
     either leaves the slides identical. They must be in the snapshot, or
     histPush's "nothing changed" guard skips the undo entry.
     """
-    assert "function histState(){" in out
+    assert "function histState(keys){" in out
     # the three that were missing
     assert "page:pres.page||null," in out
-    assert "cropMarks:pres.cropMarks||0});" in out
+    assert "cropMarks:pres.cropMarks||0};" in out
     assert "?pres.styles:null," in out
     # restored as well as recorded: 'layouts' is in the snapshot, so making
     # or deleting a custom slide layout can be undone

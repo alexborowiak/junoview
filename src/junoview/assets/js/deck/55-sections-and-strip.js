@@ -120,6 +120,13 @@
       if(!slideIsAltOf(d,k)) n++;
     return n;
   }
+  /* the number as a list of things on slides says it: "3", and "3, Version
+     2" for another version of slide 3, which has the same number */
+  function slideNoSay(i){
+    var r=altRunOf(pres,i);
+    return slideNo(i)+(r&&i>r.at
+      ?', '+(pres.slides[i].label||('Version '+(i-r.at+1))):'');
+  }
   /* The slides a person means by these numbers, each with its versions,
      and the numbers of some slides, each once. */
   function slidesNumbered(nos){
@@ -2163,9 +2170,10 @@
     return null;
   }
   /* ---- Lock all / Unlock all / prefetch locked versions ---- */
-  function allCellAnnots(){
+  /* (`list`: the slides to look on, every one where it is not given) */
+  function allCellAnnots(list){
     var out=[];
-    (pres.slides||[]).forEach(function(s){
+    (list||pres.slides||[]).forEach(function(s){
       (s.annots||[]).forEach(function(a){
         if(a.k==='cell'&&a.ref) out.push(a);});});
     return out;
@@ -2174,7 +2182,8 @@
     /* the web build locks figures from GitHub notebooks */
     if(APP.mode!=='app'&&APP.mode!=='web'){
       toast('Locking needs the Junoview app');return;}
-    var ann=allCellAnnots().filter(function(a){return !a.lockver;});
+    var ann=allCellAnnots(slidesOwn()).filter(function(a){
+      return !a.lockver;});
     if(!ann.length){toast('Every figure is already locked');return;}
     var byStem={};
     ann.forEach(function(a){
@@ -2215,7 +2224,7 @@
     });
   }
   function unlockAllFrames(){
-    var ann=allCellAnnots().filter(function(a){return a.lockver;});
+    var ann=allCellAnnots(slidesOwn()).filter(function(a){return a.lockver;});
     if(!ann.length){toast('No locked figures');return;}
     askYes({title:'Unlock '+ann.length+' figure'+(ann.length===1?'':'s')+'?',
       what:'The figures will update from their notebooks again. The locked '
@@ -3040,7 +3049,7 @@
       fn();
     });});
   }
-  var talkPanesKept=[];
+  var talkPanesKept=[],talkStoryKept=null;
   function setUIMode(m){
     /* a page of the project's own is up: the file under it is out of
        sight, so the show is the project's */
@@ -3161,7 +3170,10 @@
     if(m!=='edit'&&typeof seqOn==='function'&&seqOn()) seqEnd(true);
     /* the Story strip is the editor's; the show's stage is not its to
        watch (it would re-render the strip on every click of the show, and
-       its zoom would leak into the show) */
+       its zoom would leak into the show). It is back when the show ends,
+       as the panes are. */
+    if(startingTalk) talkStoryKept=
+      typeof storyKept==='function'?storyKept():null;
     if(m!=='edit'&&typeof storyOpen==='function'&&storyOpen()
        &&typeof storyShow==='function') storyShow(false);
     if(m!=='view'&&typeof closeDeckPresentationDrawer==='function')
@@ -3392,6 +3404,8 @@
       talkPanesKept.forEach(function(p){paneShow(p);});
       if(talkPanesKept.indexOf('notespane')>=0) renderNotesPane();
       talkPanesKept=[];
+      if(talkStoryKept) storyAgain(talkStoryKept);
+      talkStoryKept=null;
     }
   }
   function refresh(){
@@ -3836,23 +3850,37 @@
   /* Where the address points (app.js updateHash). A project with File
      control up and no file open is the project's own place, from the moment
      it is opened (folderPageSoon has the page a task later): the file the
-     editor loaded under the page is no place to go Back to. A visited
-     project has an address of its own, `hash` (57z3). */
+     editor loaded under the page is no place to go Back to. `page`: the
+     key of the page of the project's own on screen (a picture, a
+     references or text file, a photo album), File control up over it or
+     not, or of the one it is opening on (projPageNext). A visited project
+     has an address of its own, `hash` (57z3). */
   window.SemApp.deckWhere=function(){
     if(deckEl.hidden) return null;
     if(visitOn()&&visitWhere()) return visitWhere();
+    if(projPageKey&&projPageKey!=='empty'&&projRec(projPageBn))
+      return {name:projPageBn,files:true,page:projPageKey};
     if(deckEl.classList.contains('pj-veil')&&projRec(binderOn()))
-      return {name:binderOn(),files:true};
+      return {name:binderOn(),files:true,page:projPageNext};
     if(typeof projPageKey!=='undefined'&&projPageKey==='empty'&&projPageBn)
-      return {name:projPageBn,files:true};
+      return {name:projPageBn,files:true,page:projPageNext};
     return {name:pres.name,slide:cur};
   };
   /* ...and that place reached again, by Back or Forward or the address:
-     the project's File control with no file open, its tabs as they are */
-  window.SemApp.deckFilesOpen=function(nm){
-    if(!nm||typeof projRec!=='function'||!projRec(nm)) return false;
-    if(binderOn()===nm&&!deckEl.hidden){projEmptyOpen(nm);return true;}
-    return window.SemApp.deckOpen(nm,0);
+     the project's File control with no file open, or its `page`, its tabs
+     as they are */
+  window.SemApp.deckFilesOpen=function(nm,page){
+    var b=nm&&typeof projRec==='function'&&projRec(nm);
+    if(!b) return false;
+    if(!page||!projTabKeyOk(b,page)) page='';
+    if(binderOn()===nm&&!deckEl.hidden){
+      if(page) projTabShow(nm,page); else projEmptyOpen(nm);
+      return true;
+    }
+    projPageNext=page;
+    if(window.SemApp.deckOpen(nm,0)) return true;
+    projPageNext='';
+    return false;
   };
   /* each slide's page, for the browser suites */
   window.SemApp.deckPages=function(){
@@ -3988,7 +4016,8 @@
   var prNewView=document.getElementById('pr-newview');
   if(prNewView) prNewView.addEventListener('click',newCustomView);
   var sbDone=document.getElementById('sb-done');
-  if(sbDone) sbDone.addEventListener('click',closeCustomView);
+  if(sbDone) sbDone.addEventListener('click',function(){
+    window.SemApp.viewAside();});
   /* guarded like its neighbours: a lookup that throws at script evaluation
      takes the rest of the IIFE with it, and tests/test_js_contract.py
      refuses an unguarded one */
@@ -4253,17 +4282,17 @@
   var playBtn=$('#dc-play');
   if(playBtn) playBtn.addEventListener('click',function(){
     setUIMode('view');});
-  /* A press leaves the keyboard where it was. In a logbook, and in a note
-     being written, the caret stays in the words, whose own undo answers;
-     anywhere else the button lets go of the focus, or the next space typed
-     would press it again. */
+  /* A press leaves the keyboard where it was. In a box being typed in, a
+     logbook and a note being written, the caret stays in the words, whose
+     own undo answers as it does the keys; anywhere else the button lets go
+     of the focus, or the next space typed would press it again. */
   function histBtnWire(b,back){
     if(!b) return;
     b.addEventListener('mousedown',function(e){
       var r=typeof jnEdNow==='function'&&jnEdNow();
-      if(lbEditor()||(r&&r.contains(document.activeElement))) e.preventDefault();});
+      if(edTyped()||(r&&r.contains(document.activeElement))) e.preventDefault();});
     b.addEventListener('click',function(e){
-      var ed=histOnFiles()?null:lbEditor();
+      var ed=histOnFiles()?null:edTyped();
       if(ed) edHistory(ed,back);
       else if(!histOnFiles()&&typeof jnUndoHere==='function'&&jnUndoHere(back)){}
       else if(back) undo(); else redo();
@@ -4289,6 +4318,14 @@
     if(fa&&fa!==document.body&&fa.blur) fa.blur();
     var l=stage.querySelector('.annot-layer');
     if(l) selectAnnot(l,null);
+  });
+  /* While presenting the room beside the slide is the show's too, and a
+     click there goes on as one on the slide does (15). Under a slide with
+     its code the stage is a page to scroll, and a board has no beside. */
+  if(stage) stage.addEventListener('click',function(ev){
+    if(mode==='view'&&ev.target===stage&&!overlayNow&&!inkTool
+       &&!isStarboard()&&!stage.querySelector('.vtrace')
+       &&!advNoClick()) advance();
   });
   /* a press anywhere on the slide is not a slide chosen */
   if(stage) stage.addEventListener('mousedown',function(){
@@ -4734,7 +4771,7 @@
       more.addEventListener('click',function(e){
         e.stopPropagation();
         /* the effects have a window of their own, that plays them */
-        if(strip.id==='anim-strip'){fxpOpen(more,false);return;}
+        if(strip.id==='anim-strip'){fxpOpen(more,false,seqOn());return;}
         if(!panel) build();
         if(!panel.hidden){overlayHide(panel);return;}
         /* the frame keeps the strip's width while the strip is in the
@@ -5958,11 +5995,11 @@
         e.preventDefault();backStep();}
       else if(e.key==='Enter'&&!/^(button|a|summary)$/.test(tag)){
         e.preventDefault();advance();}
-      /* Down and Up read the code under the slide. With none there and
-         nothing to scroll they step, as in PowerPoint's show */
+      /* Down and Up read the code under the slide. With none there they
+         step, as in PowerPoint's show. (A slide zoomed to one thing is
+         bigger than the screen too, and is not scrolled.) */
       else if((e.key==='ArrowDown'||e.key==='ArrowUp')
-         &&!stage.querySelector('.vtrace')
-         &&stage.scrollHeight<=stage.clientHeight+4){
+         &&!stage.querySelector('.vtrace')){
         e.preventDefault();
         if(e.key==='ArrowDown') advance(); else backStep();
       }

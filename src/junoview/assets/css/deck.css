@@ -88,8 +88,6 @@ body.deck-open{overflow:hidden;}
   white-space:nowrap;}
 .deck-pres-row-kind{flex:none;color:var(--chrome-ink-2);
   font:500 11px var(--sans);}
-.deck-pres-empty{padding:8px;border:1px dashed var(--chrome-line);
-  border-radius:6px;color:var(--chrome-ink-2);font:11px var(--sans);}
 .deck-pres-doors{display:flex;gap:6px;}
 .deck-pres-doors .dbtn{white-space:nowrap;}
 .deck-pres-row[disabled]{cursor:default;}
@@ -120,6 +118,13 @@ body.deck-open{overflow:hidden;}
 .deck.openbar-top>.edit-tools{grid-row:4;}
 .deck.openbar-top>.deck-main{grid-row:5;}
 .deck.openbar-top>.deck-sheets{grid-row:6;}
+/* Over a docked bar the presenting bar would hide the rail's head, or the
+   whole strip. Kept out it has the row above them; brought by the pointer
+   it takes no room, and the strip goes down with it until it folds. */
+.deck.top-pinned:is(.openbar-left,.openbar-top) .deck-top{position:relative;
+  box-shadow:none;}
+.deck.top-peek.openbar-top>.deck-pres-drawer{position:relative;z-index:39;
+  left:0;top:var(--presbar-h,51px);}
 /* across the top it is a ROW of rows, not a column: the head, the items
    and the doors flow left to right so the strip stays one band deep */
 .deck-pres-drawer.dock-top{flex-direction:row;align-items:center;
@@ -130,6 +135,10 @@ body.deck-open{overflow:hidden;}
   align-items:center;gap:6px;flex:1;min-width:0;}
 .deck-pres-drawer.dock-top .deck-pres-row{width:auto;max-width:260px;
   padding:5px 8px;}
+/* its verbs have a place of their own after the name: over a row as short
+   as this they would cover it, and the one beside it */
+.deck-pres-drawer.dock-top .deck-pres-row:has(>.deck-pres-acts){
+  padding-right:128px;max-width:360px;}
 .deck-pres-drawer.dock-top .deck-pres-sec{margin:0;}
 .deck-pres-drawer.dock-top .deck-pres-doors{flex:none;}
 /* a section heading inside the bar, so three lists read as three */
@@ -145,14 +154,18 @@ body.deck-open{overflow:hidden;}
   position:absolute;right:5px;top:50%;transform:translateY(-50%);
   padding-left:14px;border-radius:5px;
   background:linear-gradient(90deg,transparent,var(--chrome-2) 14px);
-  transition:opacity .12s;}
+  /* unseen, they take no press: in a strip they reach past a short row */
+  pointer-events:none;transition:opacity .12s;}
 .deck-pres-row:hover .deck-pres-acts,
 .deck-pres-row:focus-within .deck-pres-acts,
-.deck-pres-acts:has(>.deck-pres-act.on){opacity:1;}
+.deck-pres-acts:has(>.deck-pres-act.on){opacity:1;pointer-events:auto;}
 .deck-pres-act{display:inline-flex;align-items:center;justify-content:center;
   width:21px;height:21px;padding:0;border:1px solid transparent;
   border-radius:5px;background:none;color:var(--chrome-ink-2);
   cursor:pointer;}
+/* a rail's rows are short: the verbs keep to their right half, so that a
+   press on the middle of a row goes to its file */
+.deck-pres-drawer.dock-left .deck-pres-act{width:18px;}
 .deck-pres-act:hover{border-color:var(--chrome-line);
   background:color-mix(in srgb,var(--accent) 22%,transparent);
   color:var(--chrome-ink);}
@@ -628,7 +641,6 @@ body.th-contrast .rbn-tabs .rbn-tab.rbn-ctx[aria-selected="true"]{color:#fff;}
    (.cmt-link, later in the file, would set the pane's font and accent) */
 .cmt-row .cmt-name{margin-right:auto;font:11.5px var(--sans);
   color:var(--chrome-ink-2);}
-.cmt-reedit{font-size:11px;margin-left:6px;}
 /* a custom show's length beside its name */
 .pl-cutlen{color:var(--chrome-ink-3);font-size:11px;margin-left:4px;
   flex:none;white-space:nowrap;}
@@ -758,7 +770,7 @@ body.th-contrast .rbn-tabs .rbn-tab.rbn-ctx[aria-selected="true"]{color:#fff;}
 body.light .tok-nm{color:var(--ink-2);}
 /* AutoCorrect's list (22): the person's own rows, then every built-in one
    in two columns of ticks */
-.sh-menu.ac-pop{width:min(380px,94vw);}
+.sh-menu.ac-pop{width:min(460px,94vw);}
 .ac-pop .find-ck{padding:2px 4px;border-radius:5px;color:var(--chrome-ink);
   min-width:0;}
 .ac-pop .find-ck:hover{background:var(--surface-hover);}
@@ -769,7 +781,10 @@ body.light .tok-nm{color:var(--ink-2);}
 .tok-pop .ac-f .ff-in{width:100%;box-sizing:border-box;}
 .ac-pop :is(.ac-new,.ac-row) .dbtn{flex:none;}
 .ac-row{display:flex;align-items:center;gap:8px;padding:2px 4px;}
-.ac-pair{display:flex;flex:1;gap:8px;font-size:11.5px;min-width:0;}
+/* (what is typed is shown as typed: the interface's typeface draws -> as an
+   arrow) */
+.ac-pair{display:flex;flex:1;gap:8px;font-size:11.5px;min-width:0;
+  font-variant-ligatures:none;}
 .ac-pair>span{flex:1;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;}
 .ac-all .ac-pair>span:first-child{flex:none;width:86px;}
@@ -3478,7 +3493,8 @@ body.light #dc-play.primary:not(:hover){
 /* Settings with a name each: the names down one column, each control
    beside its own, and the window as wide as they need */
 .sh-menu.opt-panel.opt-names:not([hidden]){display:grid;width:max-content;
-  min-width:0;grid-template-columns:max-content max-content;
+  min-width:0;max-width:min(94vw,600px);
+  grid-template-columns:max-content minmax(0,max-content);
   align-items:center;gap:7px 14px;}
 .opt-names>.hd-lab{grid-column:1;padding:0;font-size:12px;font-weight:400;}
 .opt-names>.opt-row{grid-column:2;}
@@ -3672,6 +3688,8 @@ body.light .dbtn.opt-chip[aria-pressed="true"]{color:var(--ink);}
 /* In the Animation pane they are two columns of plain rows, the chosen
    one filled, as a menu's are: twenty boxes are a wall */
 .anim-cfg .cfg-chips{display:grid;gap:1px 6px;grid-template-columns:1fr 1fr;}
+/* (with a key after its name, one is as wide as both are) */
+.anim-quick .cfg-chips{grid-template-columns:minmax(max-content,1fr) 1fr;}
 .anim-cfg .cfg-chip{min-height:26px;padding:3px 7px;font-size:12px;
   gap:7px;text-align:left;}
 .anim-cfg .cfg-chip:not(.on){border-color:transparent;background:none;}
@@ -4646,14 +4664,16 @@ button.an-code-more:focus-visible{opacity:1;outline:none;
 .mediapane .md-btns{gap:6px;flex-wrap:wrap;}
 .mediapane .md-info{opacity:.75;font-size:11px;}
 .mediapane .empty > *:not(#md-name){display:none;}
-/* The Chart pane. Rows wrap; a series row is a colour well, its name and
-   the switches; the pressed switch wears the accent. */
+/* The Chart pane. Rows wrap; a series is its colour, its name and Shown on
+   one line, and how it is drawn on the next; the pressed switch wears the
+   accent. */
 .chartpane .cp-row{flex-wrap:wrap;gap:4px;align-items:center;}
 .chartpane .cp-series{padding:4px 0;border-top:1px solid #ffffff12;}
 .chartpane .cp-col{width:26px;height:22px;padding:0;flex:none;
   border:1px solid #ffffff26;border-radius:4px;background:none;
   cursor:pointer;}
 .chartpane .cp-name,.chartpane .cp-text{flex:1 1 90px;min-width:70px;}
+.chartpane .cp-series .cp-name{flex-basis:150px;}
 .chartpane .cp-btn{font-size:11px;padding:2px 7px;}
 .chartpane .cp-btn.on{background:color-mix(in srgb,var(--accent) 22%,
   transparent);border-color:color-mix(in srgb,var(--accent) 55%,
@@ -4700,8 +4720,9 @@ button.an-code-more:focus-visible{opacity:1;outline:none;
 .chart-gallery .ck-pic{width:68px;height:45px;}
 /* a number box of the pane, its word beside it */
 .chartpane .cp-num,.chart-data .cp-num{width:76px;flex:none;}
-.chartpane .cp-lim{display:flex;align-items:center;gap:5px;
+.chartpane .cp-lim{display:flex;align-items:center;gap:5px;flex:1 1 0;
   font-family:var(--sans);font-size:11px;color:var(--chrome-ink-2);}
+.chartpane .cp-lim .cp-num{flex:1 1 76px;min-width:0;}
 /* an axis's name and its Automatic, over its least and most */
 .chartpane .cp-limhead{display:flex;align-items:center;
   justify-content:space-between;}
@@ -5516,6 +5537,26 @@ body.light .sw-menu>.color-pop.cp-inline{border-top-color:var(--chrome-line);}
    The light page's rule below wins. */
 .mini-it.is-cell pre.result,.mini-it.is-cell pre.stream{
   background:#0b141d;border-color:#1a2a38;color:#c4d0da;}
+/* An error, a warning, a stored table and an xarray summary likewise, the
+   same on the canvas, in the show and in a thumbnail */
+:is(.slide,.mini-diagram):not(.page-light) pre.error{
+  background:#2d2730;border-color:#ff796a73;color:#ff8d80;}
+:is(.slide,.mini-diagram).page-light pre.error{
+  background:#fbf0ee;border-color:#f0d2cc;color:#8a3221;}
+:is(.slide,.mini-diagram):not(.page-light) pre.error.ansi{color:#e7edf3;}
+:is(.slide,.mini-diagram).page-light pre.error.ansi{color:#16202b;}
+:is(.slide,.mini-diagram):not(.page-light) pre.stream.ot-warning{
+  background:#23292a;border-color:#c99a3a66;color:#dcbc78;}
+:is(.slide,.mini-diagram).page-light pre.stream.ot-warning{
+  background:#fbf6ea;border-color:#ecdcb4;color:#6e5212;}
+:is(.slide,.mini-diagram) .rich:not(.rawmd){
+  border:1px solid var(--output-line);border-radius:8px;padding:8px;}
+.mini-it.is-cell{--paper-2:#0b141d;--line:#ffffff1f;
+  --ink:#e7edf3;--ink-2:#c4d0da;--ink-3:#91a3b2;}
+.page-light .mini-it.is-cell{--paper-2:#eef2f6;--line:#d8e0e8;
+  --ink:#16202b;--ink-2:#465767;--ink-3:#596b7d;}
+:is(.slide,.mini-diagram) .note .alert{
+  --success:#46a892;--warning:#e0a33a;--danger:#ff796a;}
 /* The light page's defaults are the fallback of the same tokens the dark
    page reads, so Body text, Box background and Lines and edges govern a
    white page too. Plain literals here would outrank the token rules. */
@@ -6654,6 +6695,7 @@ body.light .oh-h{color:var(--ink-3);}
 .std-chip.std-ok:hover{opacity:1;}
 body.light .std-chip.std-odd{color:#7a4b00;
   background:color-mix(in srgb,#f0a848 22%,transparent);}
+.std-acts{display:flex;flex-wrap:wrap;gap:6px;}
 .std-do{align-self:flex-start;font-size:11px;padding:3px 9px;}
 .std-do2{opacity:.8;}
 body.light .std-h{color:var(--ink);}
@@ -6935,81 +6977,125 @@ body.light .std-chip{background:var(--surface-hover);border-color:var(--line);
    the first column's first paragraph would start .18em below the next
    column's */
 .an-cols>.an-p:first-child{margin-top:0;}
-/* the slide column picks slides, so it gets the same two buttons the
-   table has, and says how many are picked */
 .dg-picks{display:flex;align-items:center;gap:6px;flex-wrap:wrap;
   margin:8px 0 4px;}
-.dg-pickn{font-family:var(--sans);font-size:11px;color:var(--chrome-ink-2);}
 
-/* ---- The board shows the real boxes ----
-   The dragged rectangle is the default this style stamps: thicker,
-   amber and glowing. Behind it, every box that wears the style, and on
-   request everything else, one colour per kind. */
-.dg-real{position:absolute;border:1px solid rgba(240,168,72,.55);
-  border-radius:3px;background:rgba(240,168,72,.07);pointer-events:none;
-  overflow:hidden;}
-/* a box that wears this style and no longer keeps to it. Two channels, a
-   double-weight border and a corner badge, so it survives a colour-blind
-   reader and the light theme. */
-.dg-real.dg-off{border-width:2px;border-style:solid;
-  border-color:rgba(240,168,72,.95);
-  background:color-mix(in srgb,#f0a848 16%,transparent);}
-.dg-real.dg-again{background:none;}
-.dg-again .dg-realtx{visibility:hidden;}
-.dg-real.dg-off::after{content:"!";position:absolute;top:-1px;right:2px;
-  font:700 9px var(--sans);color:var(--warning);line-height:1;}
-.dg-offnote{margin-top:6px;font-family:var(--sans);font-size:11px;color:var(--warning);}
-.dg-offnote[hidden]{display:none!important;}
-.dg-other{position:absolute;border:1px dashed currentColor;
-  border-radius:3px;opacity:.55;pointer-events:none;
-  border-color:#8aa0b0;overflow:hidden;}
-.dg-key{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
-  margin:0 0 12px;font-family:var(--sans);font-size:11.5px;
-  color:var(--chrome-ink-2);}
-.dg-keyck{display:inline-flex;align-items:center;gap:6px;cursor:pointer;}
-.dg-keyit{display:inline-flex;align-items:center;gap:5px;}
-.dg-keyit::before{content:"";width:11px;height:11px;border-radius:3px;
-  border:1px dashed var(--dg-kc,#8aa0b0);}
-/* where they are, grouped: one row per place, its count, and the slides
-   in it as chips you can press */
-.dg-place{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:baseline;
-  gap:4px 8px;padding:4px 0;border-top:1px solid #ffffff12;}
-/* the group you picked, and the rows it owns */
-.dg-place.on{border-color:var(--cyan);
-  background:color-mix(in srgb,var(--accent) 10%,transparent);}
-.dg-placehead.on{color:var(--cyan);}
-.dgt-c.dgt-inplace{background:color-mix(in srgb,var(--accent) 12%,transparent);}
-.dg-placehead{font:11.5px var(--sans);flex:0 0 auto;cursor:pointer;
-  padding:3px 8px;border-radius:5px;background:none;
-  color:var(--chrome-ink);border:1px solid var(--border-strong,#ffffff26);}
-.dg-placeslides{display:flex;align-items:center;flex-wrap:wrap;gap:3px;}
-.dg-placeslides-label{margin-right:3px;color:var(--chrome-ink-3);}
-.dg-slidechip{font-family:var(--sans);font-size:11px;line-height:1;
-  padding:2px 5px;border-radius:4px;cursor:pointer;color:var(--chrome-ink-2);
-  background:none;border:1px solid var(--border-strong,#ffffff26);font-variant-numeric:tabular-nums;}
-.dg-slidechip:hover{border-color:color-mix(in srgb,var(--accent) 55%,
+/* ---- Placement ----
+   The Style system's page with the places of one kind of box on it, and the
+   list of them beside it. --plc is a place's colour, --ar the page's shape.
+   The page is as tall as the window lets it be without scrolling, and stays
+   in sight while a long list scrolls. */
+.dg-view-place{container:plc/inline-size;}
+.plc{display:grid;gap:14px 22px;align-items:start;
+  --plc-w:calc((min(860px,100vh - 48px) - 206px)*var(--ar,1.7778));
+  grid-template-columns:min(calc(100% - 302px),var(--plc-w))
+    minmax(280px,400px);}
+.plc-page{position:sticky;top:0;min-width:0;}
+.plc-side{min-width:0;}
+@container plc (max-width:700px){
+  .plc{grid-template-columns:minmax(0,1fr);}
+  .plc-page{position:static;width:min(100%,var(--plc-w));}
+}
+.plc-bar{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;
+  margin:0 0 8px;font-size:11.5px;color:var(--chrome-ink-2);}
+.plc-key{display:inline-flex;align-items:center;gap:5px;}
+.plc-key::before{content:"";width:11px;height:11px;border-radius:3px;
+  border:1px dashed var(--plc);}
+.plc-board{position:relative;width:100%;aspect-ratio:var(--ar,1.7778);
+  box-sizing:border-box;border:1px solid var(--chrome-line,#ffffff2b);
+  border-radius:6px;overflow:hidden;user-select:none;}
+.plc-out,.plc-tag{touch-action:none;}
+/* the slide itself, faint: the outlines are what is being read */
+.plc-back{position:absolute;inset:0;opacity:.34;pointer-events:none;}
+.plc-back .mini-diagram{width:100%;height:100%;padding:0;border:0;
+  border-radius:0;}
+.plc-backn{position:absolute;right:6px;bottom:6px;padding:1px 6px;
+  border-radius:4px;font-size:11px;background:var(--chrome-1);
+  color:var(--chrome-ink);}
+.plc-out{position:absolute;box-sizing:border-box;cursor:grab;
+  border:1.5px solid var(--plc);border-radius:3px;
+  background:color-mix(in srgb,var(--plc) 9%,transparent);}
+.plc-out.on{border-width:2.5px;
+  background:color-mix(in srgb,var(--plc) 17%,transparent);}
+.plc-out.plc-fixed{cursor:default;}
+.plc-out.plc-of{cursor:pointer;}
+.plc-dim .plc-out:not(.hot),.plc-dim .plc-tag:not(.hot){opacity:.22;}
+.plc-out.hot{background:color-mix(in srgb,var(--plc) 26%,transparent);}
+.plc-going .plc-out.on,.plc-going .plc-tag,.plc-going{cursor:grabbing;}
+.plc-other{position:absolute;box-sizing:border-box;pointer-events:none;
+  border:1px dashed var(--plc);border-radius:3px;opacity:.7;}
+/* a place's number: on its corner on the page, and on its card */
+.plc-tag,.plc-num{background:var(--plc);color:#0c141b;
+  font:700 11px/16px var(--sans);text-align:center;border-radius:4px;
+  font-variant-numeric:tabular-nums;}
+.plc-light .plc-tag,.plc-num.plc-light{background:var(--plc);color:#fff;}
+.plc-tag{position:absolute;box-sizing:border-box;min-width:17px;height:16px;
+  padding:0 4px;white-space:nowrap;cursor:grab;}
+.plc-tag.plc-name{font-weight:600;cursor:pointer;}
+.plc-num{flex:none;display:inline-block;min-width:18px;height:18px;
+  line-height:18px;padding:0 3px;box-sizing:border-box;}
+/* the sides of the chosen place, for its width */
+.plc-ew{position:absolute;top:50%;width:7px;height:18px;margin-top:-9px;
+  border-radius:3px;background:var(--plc);cursor:ew-resize;}
+.plc-ew-l{left:-1px;} .plc-ew-r{right:-1px;}
+/* ---- the places, listed */
+.plc-sum{margin:0 0 10px;font-size:13px;font-weight:600;
+  color:var(--chrome-ink);line-height:30px;}
+.plc-all{margin:0 0 12px;}
+.plc-side .dg-allof{margin:0 0 12px;}
+.plc-none{font-size:12.5px;color:var(--chrome-ink-2);}
+.plc-list{display:grid;gap:8px;}
+.plc-card{box-sizing:border-box;padding:8px 10px;cursor:pointer;
+  border:1px solid var(--chrome-line,#ffffff1f);border-radius:8px;
+  background:#ffffff05;font-size:12px;color:var(--chrome-ink-2);}
+.plc-card.hot{border-color:var(--chrome-ink-3);}
+.plc-card.on{cursor:default;background:#ffffff0d;
+  border-color:var(--chrome-ink-2);}
+body.light .plc-card{background:#00000004;}
+body.light .plc-card.on{background:#0000000a;}
+.plc-head{display:flex;align-items:center;justify-content:space-between;
+  gap:8px;min-height:26px;}
+.plc-pick{display:flex;align-items:center;gap:8px;min-width:0;padding:0;
+  border:0;background:none;cursor:inherit;text-align:left;
+  font:600 12.5px var(--sans);color:var(--chrome-ink);}
+.plc-mv{flex:none;font-size:11.5px;}
+.plc-off{margin:3px 0 0;line-height:1.45;}
+.plc-held{display:flex;align-items:center;gap:5px;margin:4px 0 0;}
+.plc-held .bic,.plc-chip .bic{width:12px;height:12px;}
+.plc-fields{display:grid;grid-template-columns:repeat(3,minmax(0,84px));
+  gap:10px;margin:6px 0 2px;}
+.plc-f{display:grid;gap:3px;min-width:0;font-size:11px;}
+.plc-f .dgt-n{width:100%;max-width:none;}
+.plc-slides{display:flex;align-items:center;flex-wrap:wrap;gap:4px;
+  margin:7px 0 0;}
+.plc-lab{margin-right:2px;}
+.plc-chip{display:inline-flex;align-items:center;gap:3px;cursor:pointer;
+  min-width:22px;justify-content:center;box-sizing:border-box;
+  font:11px/1 var(--sans);font-variant-numeric:tabular-nums;
+  padding:4px 5px;border-radius:5px;color:var(--chrome-ink);
+  background:none;border:1px solid var(--border-strong,#ffffff2e);}
+.plc-chip[hidden]{display:none;}
+.plc-chip:hover{border-color:color-mix(in srgb,var(--accent) 55%,
   transparent);background:color-mix(in srgb,var(--accent) 14%,
-  transparent);color:var(--chrome-ink);}
-/* the board's own bubble: what is under the pointer, and a way there */
-.dg-bub{position:absolute;z-index:30;min-width:120px;max-width:230px;
-  display:flex;flex-direction:column;gap:2px;padding:4px;
-  background:var(--chrome-2,#16273a);border:1px solid #ffffff2e;
-  border-radius:7px;box-shadow:0 10px 26px #0009;}
-/* display:flex would beat the hidden attribute, leaving an empty bubble
-   over the key's checkbox from the moment the board is drawn */
-.dg-bub[hidden]{display:none!important;}
-.dg-bubline{text-align:left;font-family:var(--sans);font-size:11px;
-  line-height:1.25;padding:3px 6px;border-radius:4px;cursor:pointer;
-  color:var(--chrome-ink);background:none;border:1px solid transparent;}
-.dg-bubline:hover{background:color-mix(in srgb,var(--accent) 18%,
-  transparent);border-color:color-mix(in srgb,var(--accent) 45%,
-  transparent);color:var(--chrome-ink);}
-.dg-bubmore{font-size:11px;opacity:.7;padding:0 6px 2px;}
-.dg-keyit.dg-keymine::before{border:2px solid var(--amber,#f0a848);
-  background:rgba(240,168,72,.18);}
-/* the table's boxes were as wide as their column; a percentage never
-   needs five digits */
-.dgt-n{max-width:74px;}
+  transparent);}
+/* ---- all text: a style to a row */
+.plc-kind{display:flex;align-items:center;gap:8px;width:100%;
+  text-align:left;font-family:var(--sans);}
+.plc-kind .plc-num{min-width:12px;width:12px;height:12px;}
+.plc-kname{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;font-weight:600;color:var(--chrome-ink);}
+.plc-kn{flex:none;}
+/* where the words of other slides are drawn to be measured */
+.plc-sizer.mini-diagram{position:fixed;left:-20000px;top:0;padding:0;
+  border:0;visibility:hidden;}
+/* the table's numbers need no more than five digits, and step on the arrow
+   keys: a browser's own arrows over the digits would take the press meant
+   for the field */
+.dgt-n{max-width:74px;-moz-appearance:textfield;}
+.dgt-n::-webkit-outer-spin-button,
+.dgt-n::-webkit-inner-spin-button{-webkit-appearance:none;margin:0;}
+.dgt-n:disabled,.dgt-tx:read-only,.dgt-facesel:disabled,
+.dgt-col:disabled{opacity:.5;cursor:default;}
 .dgt-tx{width:100%;min-width:0;height:24px;padding:0 6px;
   box-sizing:border-box;font-family:var(--sans);font-size:12px;
   color:#e8f1f8;background:#ffffff0d;border:1px solid #ffffff22;
@@ -8751,13 +8837,12 @@ body.light .deck-create .film-head .dbtn:not(:hover,:focus-visible,
 .deck-toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
   background:var(--chrome-2,#16273a);border:1px solid var(--cyan);color:var(--chrome-ink);
   font-size:12.5px;font-family:var(--sans);padding:9px 16px;border-radius:8px;
-  z-index:120;box-shadow:0 8px 30px #00000066;
+  z-index:430;box-shadow:0 8px 30px #00000066;
   width:max-content;max-width:80vw;
   pointer-events:none;}
 /* the editor's toasts keep the ordinary 24px, and only their width is the
    editor's own */
 .deck.editing .deck-toast{max-width:min(80vw,760px);}
-.deck-toast.over-panel{z-index:430;}   /* over History & co. */
 /* the light themes' toast is their own white chrome, so its text is their
    chrome ink; the dark theme's pale text would be all but invisible on
    it. Its Undo and Update replies live here. */
@@ -9139,10 +9224,9 @@ body.light .eq-box{background:var(--chrome-2);
 /* the Style sets picker opened from the Style system sits over that
    screen (z-index 400), not under it */
 .aa-dlg.over-design{z-index:410;}
-/* the editor's own question sits over every other dialog and menu (the
-   apply dialog, the masters panel, the library) */
-.aa-dlg.ask-dlg{z-index:300;}
-.aa-dlg.ask-dlg.over-design{z-index:420;}
+/* the editor's own question sits over every other dialog, panel and menu,
+   and the answer it gets (.deck-toast) over that */
+.aa-dlg.ask-dlg{z-index:425;}
 .ask-box{width:min(440px,94vw);}
 .ask-lab{font-family:var(--sans);font-size:12.5px;color:var(--chrome-ink-2);}
 .ask-in{width:100%;box-sizing:border-box;font:13.5px var(--sans);
@@ -9638,8 +9722,10 @@ body.light .np-ftitle,body.light .np-ntitle{color:var(--ink);}
    things on it arrive */
 .story-play>.story-slide{position:absolute;left:0;top:0;
   animation:none!important;}
-/* (the end of the row can be scrolled clear of the side tabs) */
-.deck.editing.rail-right .story-row{padding-right:30px;}
+/* (the end of the row can be scrolled clear of the side tabs, and a card
+   that is lit is) */
+.deck.editing.rail-right .story-row{padding-right:30px;
+  scroll-padding-right:30px;}
 .deck.editing.rail-left .story-head{margin-left:34px;}
 .story-row{flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;
   padding-bottom:4px;scrollbar-width:thin;}
@@ -9932,7 +10018,7 @@ body.light .sv-rail{border-top-color:#0000001f;}
    that can be typed in, a clip): the press goes to the slide's own */
 .jv-lensbox *{pointer-events:none!important;}
 body.jv-lens .deck-stage{cursor:crosshair;}
-.jv-black{position:fixed;inset:0;z-index:430;background:#000;cursor:pointer;}
+.jv-black{position:fixed;inset:0;z-index:435;background:#000;cursor:pointer;}
 .jv-black.white{background:#fff;}
 
 /* the free-crop lasso. An overlay over the annot layer, so the canvas
@@ -9997,6 +10083,7 @@ body.jv-lens .deck-stage{cursor:crosshair;}
 .atx-t{width:100%;border-collapse:collapse;font-size:12px;
   color:var(--chrome-ink);}
 .atx-t th{position:sticky;top:0;z-index:1;padding:8px 6px;text-align:left;
+  white-space:nowrap;
   font-weight:600;color:var(--chrome-ink-2);
   background:var(--chrome-0,#0b141d);border-bottom:1px solid #ffffff22;}
 .atx-t td{padding:6px;vertical-align:top;border-bottom:1px solid #ffffff14;}
@@ -10008,47 +10095,31 @@ body.jv-lens .deck-stage{cursor:crosshair;}
 .atx-w:focus{border-color:var(--cyan);}
 textarea.atx-w{display:block;width:100%;box-sizing:border-box;resize:vertical;
   font:13px/1.45 var(--mono);}
-.atx-tyc,.atx-si{white-space:nowrap;}
-.atx-ty{display:inline-block;padding-top:6px;}
+.atx-t .atx-si{padding-top:12px;white-space:nowrap;}
 /* the words column takes what is left, so the controls carry their own
    widths (the Style system's are a share of a grid) */
 .atx-t .atx-num .dgt-n{width:58px;max-width:none;}
-.atx-t .atx-face .dgt-facesel{width:124px;}
-.atx-t .atx-colc{white-space:nowrap;min-width:84px;}
-.atx-go{white-space:nowrap;}
+.atx-t :is(.atx-face,.atx-tyc) .dgt-facesel{width:124px;}
+.atx-t :is(.dgt-n,.dgt-facesel){box-sizing:border-box;height:30px;
+  margin-top:2px;}
+.atx-t .atx-colc{white-space:nowrap;min-width:84px;padding-top:11px;}
 .atx-none{padding:24px 0;color:var(--chrome-ink-2);}
 .deck-design{position:fixed;inset:0;z-index:400;display:flex;
   flex-direction:column;background:var(--chrome-0,#0b141d);
   font-family:var(--sans);}
 .dg-main{display:flex;flex:1 1 auto;min-height:0;}
-/* the count table in the rail: the loose bands only, after the style
-   rows. A style's own count and its odd wearers sit on its row. */
+/* under a row of the list: how many of its boxes are not as it says, or the
+   style a size is nearest to, and the button that puts it right */
 .dg-counts{margin-top:8px;padding-top:6px;
   border-top:1px solid var(--chrome-line);}
-.dg-cnt.dg-rownote{margin:-3px 7px 4px;padding:2px 3px 3px;cursor:default;
-  flex-wrap:nowrap;}
-.dg-cnt.dg-rownote:hover{background:none;}
-.dg-cnt.dg-rownote .dg-cnt-note,.dg-cnt.dg-rownote .dg-cnt-fix{
-  margin-left:0;}
-.dg-cnt.dg-rownote .dg-cnt-note{flex:1 1 auto;}
-.dg-cnt.dg-rownote .dg-cnt-fix{flex:none;width:auto;padding:2px 8px;}
-.dg-cnt{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;
-  padding:4px 6px;border-radius:6px;font:12px var(--sans);
-  color:var(--chrome-ink);cursor:pointer;}
-.dg-cnt:hover{background:#ffffff0c;}
-.dg-cnt-n{font:600 13px var(--mono);min-width:22px;text-align:right;
-  color:var(--cyan);}
-.dg-cnt-l{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;
-  white-space:nowrap;}
-.dg-cnt-odd .dg-cnt-l{color:var(--amber);}
-.dg-cnt-note{flex:1 0 calc(100% - 28px);margin-left:28px;min-width:0;
-  font-size:11px;color:var(--amber);}
-.dg-cnt-loose .dg-cnt-l{color:var(--chrome-ink-2);}
-/* the fix on its own line under the words, so neither is squeezed */
-.dg-cnt-loose{display:grid;grid-template-columns:minmax(22px,auto) 1fr;}
-.dg-cnt .dg-cnt-fix{font-size:11px;padding:2px 6px;box-sizing:border-box;
-  width:auto;justify-content:center;}
-.dg-cnt-loose .dg-cnt-fix{grid-column:2;justify-self:start;}
+.dg-counts.dg-under{margin:0;padding:0;border:0;}
+.dg-cnt{display:flex;align-items:center;gap:4px 6px;margin:-3px 7px 4px;
+  padding:2px 3px 3px;font:11px var(--sans);}
+.dg-cnt-l{flex:1 1 auto;color:var(--chrome-ink-2);white-space:nowrap;}
+.dg-cnt-note{flex:1 1 auto;min-width:0;font-size:11px;color:var(--amber);}
+.dg-cnt .dg-cnt-fix{flex:none;width:auto;box-sizing:border-box;
+  justify-content:center;font-size:11px;padding:2px 8px;}
+.dg-cnt-loose{flex-wrap:wrap;}
 /* the deck colours panel's preview */
 .tok-preview{margin:4px 0 8px;}
 .tok-pv-page{border-radius:6px;padding:8px 10px;font:12px var(--sans);
@@ -10069,7 +10140,7 @@ textarea.atx-w{display:block;width:100%;box-sizing:border-box;resize:vertical;
 .dg-rail .cm-line{flex:none;}
 .dg-row:hover{background:#ffffff0d;}
 .dg-row.on{background:#ffffff14;border-color:#ffffff2b;}
-.dg-name{line-height:1.15;min-width:0;overflow:hidden;
+.dg-name{line-height:1.35;min-width:0;overflow:hidden;
   text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500;
   font-style:normal;font-family:var(--sans);}
 /* a variation sits under the type it varies, and its colour rides on a
@@ -10099,7 +10170,8 @@ body.light .dg-swatch{border-color:#00000026;}
   text-overflow:ellipsis;white-space:nowrap;}
 /* one job at a time: the style editor, placement board, instance table
    and slide navigator are not shown simultaneously */
-.dg-navrow{display:flex;align-items:center;gap:8px;margin:2px 0 12px;
+.dg-navrow{display:flex;align-items:flex-end;gap:0 8px;margin:0 0 12px;
+  min-height:36px;box-sizing:border-box;flex-wrap:wrap-reverse;
   border-bottom:1px solid var(--chrome-line,#ffffff1f);}
 .dg-tabs{display:flex;flex:1 1 auto;gap:18px;margin:0;overflow-x:auto;}
 /* tabs, not a row of buttons: words, the open one underlined */
@@ -10186,28 +10258,13 @@ body.light .dg-swatch{border-color:#00000026;}
 .dg-top{display:block;width:100%;max-width:980px;margin-top:2px;}
 .dg-typecol .dg-ctrls{margin-top:12px;}
 .dg-typecol .dg-spec{white-space:normal;line-height:1.2;}
-.dg-boardwrap{position:relative;}
-/* the board is a slide: the page's own colour, and a size container so
-   the words on it are set in percent of its height (cqh), the same
-   currency a style's size is written in */
-.dg-board{position:relative;width:100%;container-type:size;
-  background:var(--page-bg,#ffffff0a);border:1px solid #ffffff2b;
-  border-radius:6px;margin:0 0 8px;overflow:hidden;}
-.dg-realtx{display:block;width:100%;line-height:1.15;overflow:hidden;
-  padding:.5cqh .6cqw;box-sizing:border-box;pointer-events:none;
-  word-break:break-word;}
-.dg-realtx.dg-realempty{opacity:.45;font-style:italic;}
-.dg-other .dg-realtx{opacity:.4;}
-.dg-put{margin-bottom:6px;}
-/* the contact sheet */
-/* the contact sheet, a column down the right-hand side */
+/* the slides, a column down the right-hand side */
 .dg-sheetcol{width:250px;flex:none;overflow-y:auto;
   padding:14px 12px 40px;border-left:1px solid #ffffff14;
   background:#ffffff04;}
 .dg-sheetcol[hidden]{display:none!important;}
 .dg-sheetcol .dg-h{font-size:13.5px;margin:0 0 4px;}
 .dg-sheetcol .dg-sub{font-size:11.5px;margin-bottom:8px;max-width:none;}
-.dg-sheetcol .dg-putrow{flex-wrap:wrap;}
 .dg-sheetcol .dg-scope{max-width:100%;}
 .dg-sheet{display:grid;gap:10px;margin-top:10px;
   grid-template-columns:1fr;}
@@ -10477,9 +10534,10 @@ body.light .cd-grid th,body.light .cd-grid td:not(.cd-rowx){
 .cd-adds .dbtn{height:24px;font-size:12px;}
 /* the reading-order panel and its on-slide numbers */
 /* left:auto, or .sh-menu's left:0 wins the over-constrained box and the
-   panel opens on the left over the slide */
-.rd-order{position:fixed;left:auto;right:16px;top:110px;z-index:420;
-  width:252px;
+   panel opens on the left over the slide; a block, where .sh-menu is a
+   grid of three. Where it opens is openReadingOrder's. */
+.sh-menu.rd-order{display:block;position:fixed;left:auto;right:16px;top:110px;
+  z-index:420;width:252px;
   max-height:64vh;overflow-y:auto;padding:8px 10px 12px;}
 .rd-order .hd-lab{position:relative;padding-right:26px;}
 .rd-close{position:absolute;right:0;top:-4px;}
@@ -10526,8 +10584,6 @@ body.light .sh-menu.lay-ideas{background:var(--chrome-2);}
 .li-card .mini-tx{outline:1px solid #ffffff2e;outline-offset:1px;
   border-radius:1px;}
 .li-lab{font-size:10.5px;color:var(--chrome-ink);}
-/* the put button and its slide scope, side by side */
-.dg-putrow{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;}
 .dg-scope{background:var(--input-bg);color:var(--chrome-ink);
   border:1px solid var(--border-strong);
   border-radius:6px;padding:4px 6px;font:inherit;font-size:11px;
@@ -10628,12 +10684,13 @@ body.light .strip-nav{border-left-color:var(--line);
 .sh-menu.strip-all .fx-strip>.hd-lab,.sh-menu.strip-all .fx-strip>.lay-sec{
   display:none;}
 /* every row ends at the window's edge: tiles of one size in columns, the
-   text boxes, as wide as their names, sharing what is left */
-:is(#layout-strip-all,#anim-strip-all) .fx-strip{display:grid;
+   text boxes' wide enough for their names */
+:is(#layout-strip-all,#anim-strip-all,#tx-strip-all) .fx-strip{display:grid;
   grid-template-columns:repeat(auto-fill,minmax(64px,1fr));}
-:is(#layout-strip-all,#anim-strip-all) .fx-strip>*{width:auto;min-width:0;}
-#tx-strip-all{width:640px;}
-#tx-strip-all .fx-strip>*{flex:1 0 auto;}
+:is(#layout-strip-all,#anim-strip-all,#tx-strip-all) .fx-strip>*{width:auto;
+  min-width:0;}
+#tx-strip-all .fx-strip{
+  grid-template-columns:repeat(auto-fill,minmax(108px,1fr));}
 body.light .sh-menu.strip-all{background:var(--chrome-2);
   border-color:var(--line);}
 /* the direction and the duration beside the effects, one over the other */
@@ -11457,6 +11514,7 @@ body.light .img-ov .std-find{background:var(--surface-hover);
 .lay-ideas .img-ov-t{margin-right:auto;}
 .lay-ideas .li-card{padding:10px;}
 .lay-ideas .li-lab{font-size:13px;}
+.li-none{margin:6px 2px;color:var(--chrome-ink);font-size:14px;}
 
 /* ---- A run says what it is ----
    The spacing trio wears a small caption inside its cell. */
@@ -11533,6 +11591,10 @@ body.light .img-ov .pf-row{background:var(--surface-hover);
   box-shadow:0 24px 70px #000000a6,0 0 0 100vmax rgb(3 8 13 / .58);}
 /* writing surfaces fill the height the sheet may have */
 .deck-review,.deck-notesed,.vfull{height:calc(100vh - 48px);}
+/* the Style system keeps one size, so that it does not move about as its
+   rows and tabs are gone through, and has room for a page beside a list */
+.deck-design:not(.deck-alltext){width:min(1320px,calc(100vw - 48px));
+  height:min(860px,calc(100vh - 48px));}
 /* the dimmed editor is not clickable through the sheet: this layer is
    the sheet's own (a press on it is a press on the sheet, which
    sheetBoot reads as "close"), transparent, under everything in it */
@@ -11670,6 +11732,8 @@ body.jv-inking .deck-toast{bottom:64px;}
   color:var(--warning,#f0a848);}
 .film-mark.cmt .bic{width:10px;height:10px;}
 .compane .selpane-list{display:flex;flex-direction:column;gap:8px;}
+/* (the list scrolls; what is in it keeps its height) */
+.compane .selpane-list>*{flex:none;}
 .cmt-tabs{margin:-2px -10px 2px;}
 .cmt-compose{display:flex;flex-direction:column;gap:5px;}
 .cmt-on{font:11.5px var(--sans);color:var(--chrome-ink-2);}
@@ -11695,11 +11759,15 @@ body.jv-inking .deck-toast{bottom:64px;}
   white-space:pre-wrap;overflow-wrap:anywhere;}
 .cmt-re{margin-left:10px;padding-left:8px;border-left:1px solid
   var(--chrome-line);display:flex;flex-direction:column;gap:2px;}
+/* who replied and when, and the way to change it */
+.cmt-refoot{display:flex;align-items:baseline;gap:10px;}
+.cmt-refoot .cmt-link{font:11px var(--sans);}
 .cmt-acts{display:flex;gap:4px;flex-wrap:wrap;}
 .cmt-act{padding:3px 8px;font-size:10.5px;}
 .cmt-done>summary{cursor:pointer;font:600 11px var(--sans);
   color:var(--chrome-ink-2);padding:4px 0;}
 .cmt-done>.cmt-card{margin-top:6px;}
+.cmt-done>.cmt-slide{display:block;max-width:100%;}
 
 /* ---- Proofread: the pane, and the tints in the text ----
    The tints are the browser's highlight ranges (lbProofPaint): a colour for
@@ -12310,11 +12378,20 @@ body.light .fdp-pick{background:#fff;}
   .img-ov-sub{flex:1 1 120px;}
   .pf-see{margin-left:0;}
   #ask-note:not(:empty){flex:1 0 100%;}
-  /* and a list beside a page goes over it */
-  .dg-main{flex-direction:column;}
-  .dg-rail{width:auto;max-height:34vh;border-right:0;
+  .dh-head{flex-wrap:wrap;gap:6px 10px;}
+  .dh-head>.dh-t{flex:1 1 calc(100% - 44px);}
+  .dh-head>.deck-spring{display:none;}
+  /* and a list beside a page goes over it. The Style system's go on top of
+     each other, its slides in a row, and scroll together */
+  .dg-main{flex-direction:column;overflow-y:auto;}
+  .dg-rail{flex:none;width:auto;max-height:34vh;border-right:0;
     border-bottom:1px solid #ffffff14;}
-  .dg-body{min-height:0;padding:12px 14px 24px;}
+  .dg-sheetcol{order:1;width:auto;padding:12px 14px;border-left:0;
+    border-bottom:1px solid #ffffff14;overflow:visible;}
+  .dg-sheetcol .dg-sheet{display:flex;overflow-x:auto;padding-bottom:4px;}
+  .dg-sheetcol .dg-cell{flex:none;}
+  .dg-body{order:2;flex:none;overflow:visible;padding:12px 14px 24px;}
+  .dg-view-boxes .dgt-grid{max-height:60vh;}
   .dg-ctrls{grid-template-columns:minmax(0,1fr);}
   .dh-main{grid-template-columns:minmax(0,1fr);
     grid-template-rows:auto minmax(0,1fr);}
@@ -13030,6 +13107,11 @@ body.light .sw,body.light .sw.sw-tok,body.light .sw-rc{border-color:#0000002e;}
 ::highlight(jv-find){background-color:var(--cyan);color:var(--on-accent);}
 /* every other match on the page: see-through, the words keep their ink */
 ::highlight(jv-found){background-color:rgba(64,170,220,.32);}
+/* the line of the speaker notes Find is at, which scrolls with the words */
+textarea.np-notes.np-hit{background-repeat:no-repeat;
+  background-attachment:local;background-position:0 var(--hit-y);
+  background-size:100% var(--hit-h);background-image:
+  linear-gradient(rgba(64,170,220,.32),rgba(64,170,220,.32));}
 ::highlight(jv-pv-c){color:var(--pv);}
 ::highlight(jv-pv-b){background-color:var(--pv);}
 .an-tx.pv-box{color:var(--pv)!important;}
@@ -13356,6 +13438,13 @@ body.cp-dropping .an-tx::selection{background:transparent;}
 .an-eqno{position:absolute;right:.2em;top:50%;transform:translateY(-50%);
   white-space:nowrap;pointer-events:none;}
 .an-eqno.is-l{right:auto;left:.2em;}
+/* an equation at a side of its box, clear of a number on that side */
+.an-item.an-eq-left mjx-container[display="true"]{text-align:left;}
+.an-item.an-eq-right mjx-container[display="true"]{text-align:right;}
+.an-item.an-eq-left:has(>.an-eqno.is-l) mjx-container[display="true"]{
+  padding-left:2.6em;}
+.an-item.an-eq-right:has(>.an-eqno:not(.is-l)) mjx-container[display="true"]{
+  padding-right:2.6em;}
 .eq-lblw{display:inline-flex;align-items:center;gap:6px;font-size:12px;}
 .eq-lblw[hidden],.eq-linesck[hidden]{display:none!important;}
 .eq-lbl{width:128px;font:12px/1.3 var(--mono);}
@@ -14899,13 +14988,14 @@ input.fx-num:focus{outline:none;border-color:var(--accent);color:var(--chrome-in
 /* ---- File control: list or large icons, and show details ----
    Size, storage and editing details are shown on request. See
    57v-folders.js fdpViewBar and fdpIcons. */
-.fdp-viewbar{display:flex;align-items:center;gap:8px;margin:0 0 4px;}
+.fdp-viewbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;
+  margin:0 0 4px;}
 /* held under the head as the files scroll, as the head itself is: the
    views are for the files, so they stay beside them. One layer under the
    head, so the head's "?" opens over it. */
 .fdp-viewbar{position:sticky;top:62px;z-index:1;padding:4px 0 4px;
   background:var(--chrome-0,#0b141d);}
-.fdp-viewseg{display:inline-flex;border:1px solid var(--chrome-line);
+.fdp-viewseg{display:inline-flex;flex:none;border:1px solid var(--chrome-line);
   border-radius:8px;overflow:hidden;}
 .fdp-viewseg .fdp-viewb{border:0;border-radius:0;margin:0;}
 .fdp-viewseg .fdp-viewb+.fdp-viewb{border-left:1px solid var(--chrome-line);}
@@ -14964,6 +15054,23 @@ input.fx-num:focus{outline:none;border-color:var(--accent);color:var(--chrome-in
   .deck-folder.fdp-detailed .fdp-files .ct-c-opt{grid-column:1/-1;
     grid-row:3;}
   .deck-folder.fdp-detailed .fdp-cols{display:none;}}
+/* A phone's width: the name has the line, less Open where it is, and the
+   details the lines under it. */
+@container (max-width:460px){
+  .deck-folder:not(.fdp-detailed) .fdp-files .ct-hd,
+  .deck-folder:not(.fdp-detailed) .fdp-files>.fdp-tree-file{
+    grid-template-columns:minmax(0,1fr) auto 70px;}
+  .deck-folder.fdp-detailed .fdp-files .ct-hd,
+  .deck-folder.fdp-detailed .fdp-files>.fdp-tree-file{
+    grid-template-columns:auto auto minmax(0,1fr) auto;}
+  .deck-folder.fdp-detailed .fdp-files .ct-c-name,
+  .deck-folder.fdp-detailed .fdp-tree-main{grid-column:1/4;}
+  .deck-folder.fdp-detailed .fdp-files .fdp-open-cell{grid-column:4;}
+  .deck-folder.fdp-detailed .fdp-files .ct-c-kind{grid-column:3/5;
+    grid-row:2;}
+  .deck-folder.fdp-detailed .fdp-files .ct-c-where{grid-column:1/-1;
+    grid-row:3;padding-left:30px;}
+  .deck-folder.fdp-detailed .fdp-files .ct-c-opt{grid-row:4;}}
 /* Large icons: one folder at a time, a grid of tiles. Inside a folder
    the row over them is the way back: the project, then each folder down
    to the one on screen. */

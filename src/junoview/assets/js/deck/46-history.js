@@ -881,7 +881,8 @@
     body.innerHTML='<div class="selpane-empty" role="status">Reading this '
       +'version and the pictures in this version\u2026</div>';
     var wantB=histAgainst?snapRead(histAgainst):Promise.resolve(null);
-    Promise.all([snapRead(ent.id),wantB]).then(function(got){
+    Promise.all([snapRead(ent.id),wantB,ent.id===histHead
+        ?histLiveIs(ent.id):false]).then(function(got){
       /* versions come at their own speed: one that arrives after another
          was chosen is not drawn under that one's name */
       if(ask!==histAsks||histSel!==ent.id) return;
@@ -915,6 +916,16 @@
         nts=presKind(newer)==='notes',
         wd=lbk?hwDiff(older,newer):null,wsay=wd?hwSay(wd):'',
         wordsOn=lbk&&histWords;
+      /* the version the file is at, as it was kept: there is nothing in it
+         to go back to or to bring over, and while it is the only one,
+         nothing to read it against */
+      var here=!!got[2];
+      if(here&&histIxCache.length<2){
+        body.innerHTML='<div class="selpane-empty">This is the only version '
+          +'so far. Another is kept when you save, and after five minutes '
+          +'of work.</div>';
+        return;
+      }
       /* ---- what this version is, and what it is being read against */
       var head=document.createElement('div');
       head.className='dh-head2';
@@ -954,7 +965,7 @@
             histRestoreDeck(then,ent.id,ent.br||'');histPanelClose();});
         });
       });
-      acts.appendChild(restoreAll);
+      if(!here) acts.appendChild(restoreAll);
       /* Same restore, plus a name, so the work you do next is recorded as
          descending from this version instead of whatever was latest. */
       var branch=document.createElement('button');
@@ -981,7 +992,7 @@
       acts.appendChild(branch);
       /* take a slide, objects of it, or one thing about an object, and
          stay where you are */
-      if(mgCan()){
+      if(mgCan()&&!here){
         var mrg=document.createElement('button');
         mrg.className='dbtn dh-all dh-mergefrom';
         mrg.innerHTML=bic('merge')+' Merge '
@@ -1245,8 +1256,16 @@
       toast('Checkpoint \u201c'+nm+'\u201d saved');
       histLiveAtHead=true;   /* the deck is the checkpoint, just taken */
       if(ov&&document.body.contains(ov))
-        histIndex().then(function(ix){histIxCache=ix;histRows(ov,ix);
-          histIdle(ov,ix);});
+        histIndex().then(function(ix){
+          histIxCache=ix;
+          /* the checkpoint is the one shown, against the one before it */
+          var e=ix.filter(function(x){return x.id===histHead;})[0];
+          if(e) histSel=e.id;
+          histRows(ov,ix);histIdle(ov,ix);
+          if(e) histAutoAgainst(ix,e).then(function(ag){
+            if(histSel!==e.id) return;
+            histAgainst=ag;histCompare(ov,e);});
+        });
     });
     });
   }

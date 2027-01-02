@@ -8,7 +8,9 @@
   narration, and a slide that moves on by itself does; Back into the file
   before finds its last slide as it was left, built;
 * each file's part of the show is a rehearsal of that file;
-* a voice recorded over two files is kept in both.
+* a voice recorded over two files is kept in both;
+* Open now lists the project's files by their own names, and the show goes on
+  from the one picked, or in a presentation of no project.
 
 Opt-in like every Chromium check (``JUNOVIEW_BROWSER_TESTS=1``).
 """
@@ -228,3 +230,60 @@ def test_a_voice_recorded_over_two_files_is_kept_in_both(browser, tmp_path):
             pg.wait_for_timeout(700)
             narr = pg.evaluate("SemApp.deckPres().slides.map(s=>s.narr)")
             assert 1.5 <= narr[0]["dur"] <= 5 and not narr[1], (n, narr)
+
+
+def _open_now(pg) -> list[str]:
+    """Open now's rows, by heading"""
+    pg.mouse.move(700, 3)
+    pg.wait_for_timeout(300)
+    pg.evaluate("document.getElementById('deck-pres-open').click()")
+    pg.wait_for_timeout(500)
+    return pg.evaluate("""()=>[...document.getElementById('deck-pres-list')
+      .children].map(e=>e.classList.contains('deck-pres-sec')
+        ?'# '+e.textContent
+        :e.querySelector('.deck-pres-row-name').textContent)""")
+
+
+def _pick(pg, name: str) -> str:
+    pg.click(f"#deck-pres-list .deck-pres-row-name:text-is('{name}')")
+    pg.wait_for_timeout(700)
+    return pg.evaluate(AT)
+
+
+def test_the_show_goes_on_from_the_file_picked_in_open_now(browser, tmp_path):
+    names = ["one", "two", "three"]
+    files = [{**_file(n), "name": f"Trip - {n}"} for n in names]
+    notes = {"name": "Trip - list", "kind": "notes", "slides": [],
+             "cards": []}
+    trip = {"name": "Trip", "kind": "binder", "slides": [], "members": [
+        {"deck": d["name"], "own": 1} for d in [*files, notes]]}
+    talk = _file("Talk")
+    with app(browser, tmp_path, [*files, notes, talk, trip],
+             name="Talk") as pg:
+        pg.evaluate("SemApp.deckChoose('Trip')")
+        pg.wait_for_timeout(1000)
+        pg.evaluate("document.getElementById('pr-fall').click()")
+        pg.wait_for_timeout(1000)
+        assert pg.evaluate(AT) == "Trip - one 0"
+        # by their short names, the notes page left out, the open talk under
+        # them; no heading over what there is none of
+        rows = _open_now(pg)
+        assert rows[:6] == ["# the project “Trip”", *names,
+                            "# presentations", "Talk"], rows
+        assert "# notebooks" not in rows
+        # past the second file to the third: back from it is the second
+        assert _pick(pg, "three") == "Trip - three 0"
+        assert _walk(pg, "ArrowLeft", 1) == ["Trip - two 3"]
+        _open_now(pg)
+        assert _pick(pg, "one") == "Trip - one 0"
+        assert _walk(pg, "ArrowRight", 4)[-1] == "Trip - two 0"
+        # out of the project, and still in the show
+        _open_now(pg)
+        assert _pick(pg, "Talk") == "Talk 0"
+        assert _walk(pg, "ArrowRight", 4) == ["Talk 1", "Talk 2", "Talk 3",
+                                              "end"]
+        pg.keyboard.press("Escape")
+        pg.keyboard.press("Escape")
+        pg.wait_for_timeout(700)
+        assert pg.evaluate("[SemApp.deckState().name,SemApp.projOn()]") \
+            == ["Talk", ""]

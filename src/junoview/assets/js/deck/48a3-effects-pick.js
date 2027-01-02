@@ -167,8 +167,8 @@
     return list.length?fxTry(list,then):0;
   }
   /* ---- The pop-up ----
-     `quick`: Quick animate's own choice, {now, pick}, which is about the
-     next click and not about what is selected. */
+     `quick`: Quick animate's (seqPick), which is about the next click and
+     not about what is selected. */
   var fxp=null;
   function fxpClose(){if(fxp) overlayDrop(fxp.el);}
   function fxpOpen(btn,out,quick){
@@ -353,7 +353,7 @@
     if(!fxp) return;
     clearTimeout(fxp.t);
     fxTryStop();
-    if(fxp.quick){var q=fxp.quick;fxpClose();q.pick(t);return;}
+    if(fxp.quick){fxpClose();seqPick(t);return;}
     if(!fxpSel().length) return;
     if(fxp.out) animOutSet(t); else animSetType(t);
     fxpSync();fxpSay();
@@ -361,7 +361,7 @@
   /* what the chosen one does */
   function fxpSay(){
     if(!fxp) return;
-    var t=fxp.quick?fxp.quick.now():fxpNow(fxp.out),f=fxDef(t);
+    var t=fxp.quick?seqType:fxpNow(fxp.out),f=fxDef(t);
     fxp.say.textContent=!fxp.quick&&!fxpSel().length
       ?'Select something on the slide first'
       :f?(fxp.out?f.bye:f.say)
@@ -429,7 +429,7 @@
     }
     var u=fxp;
     if(!u) return;
-    var sel=fxpSel(),now=u.quick?u.quick.now():fxpNow(u.out);
+    var sel=fxpSel(),now=u.quick?seqType:fxpNow(u.out);
     l=fxpLead(u.out);
     u.who.textContent=u.quick||!sel.length?''
       :itemLabel(pres.slides[cur],sel[0].i)

@@ -476,6 +476,13 @@
   }
   /* ...its one element */
   function keptNode(html){return keptBody(html).firstElementChild;}
+  /* the drawing in a figure's frame: in the page, or in a picture of its own */
+  function figSvg(frame){
+    var im=frame&&frame.querySelector('img'),
+      x=im?mmdSvgOf(im.getAttribute('src')):'';
+    return x?keptBody(x).querySelector('svg')
+      :frame&&frame.querySelector('svg');
+  }
   /* what a copy looks like as it is shown, when that may differ from how
      it is written: the notebook's card has its scripts, and a copy saved
      since has not (sameCardHtml) */
@@ -489,7 +496,23 @@
   function embBody(ref){
     var e=embFor(ref); if(!e||!e.html) return null;
     if(!e._node) e._node=keptNode(e.html);
-    return e._node;
+    return embWhole(ref,e)||e._node;
+  }
+  /* A copy may have been kept without the names its drawing's parts are used
+     by (stripIds). Where the notebook's card is the same figure it is shown
+     in place of such a copy, and the next save keeps it. */
+  function embWhole(ref,e){
+    var n=e._node,c,b;
+    if(e._bare===undefined) e._bare=!!n&&!!n.querySelector('svg')
+      &&!n.querySelector('svg [id]')&&/\bhref="#|url\([^)]*#/.test(e.html);
+    if(!e._bare||!(c=cardEl(ref))) return null;
+    if(e._from===c) return e._whole;
+    b=cloneBody(ref,1);
+    if(!b||$$('.plotly-embed[data-plotly]',b).some(function(d){
+      return !d.firstElementChild;})) return null;
+    e._from=c;
+    e._whole=sameCardHtml(e.html,b.outerHTML)?b:null;
+    return e._whole;
   }
   /* What the refresh is about to destroy, kept for one step. This store
      has one slot per ref and no history, and nothing else in the deck can
@@ -1730,6 +1753,10 @@
   /* the router asks this before it gives up on a #/pres route: a
      browser-kept deck is invisible to deckOpen until the store answers */
   APP.draftsPending=function(){return !draftsLoaded;};
+  /* ...and this before it opens one that has a file as well. (The one the
+     boot opened on is read again by the boot: initFirstPresentation) */
+  APP.draftAwaited=function(nm){
+    return !draftsLoaded&&draftUnread(nm)&&!(pres&&pres.name===nm);};
   /* ---- IndexedDB, one entry point for every store ----
      The draft store above uses it. Function declarations hoist, `var`
      initialisers do not, and this runs from initFirstPresentation in the
@@ -2056,8 +2083,10 @@
     /* the presentations a talk is made of, which the Files pane lists
        under it (typeof: a test lifts this alone) */
     f.parts=(typeof partLinksOf==='function')?partLinksOf(p):[];
-    /* a binder's members, and which are its own copies */
+    /* a binder's members, which are its own copies, and how many pictures
+       and other files it has beside them */
     f.members=[];f.own=[];
+    f.files=(p.kind==='binder'&&Array.isArray(p.files))?p.files.length:0;
     /* the documents grouped with it */
     f.group=Array.isArray(p.group)?p.group.slice():[];
     /* how many notes a notes page shows (not archived, not binned) */
@@ -2117,11 +2146,13 @@
     var raw=draftGet(name),d=null,hit=false;
     if(raw){try{d=JSON.parse(raw);}catch(e){d=null;}}
     var saved=savedRawByName(name);
+    /* (the draft last: it is the one read back, so what `fn` finds as it
+       goes, such as a name that is free, is the draft's) */
+    if(saved&&fn(saved)) hit=true;
     if(d&&fn(d)){
       draftSet(name,JSON.stringify(d),true);hit=true;
       if(typeof fileStale==='function') fileStale(name);
     }
-    if(saved&&fn(saved)) hit=true;
     if(!d&&saved&&hit&&!(APP.mode==='app'&&projectPres.indexOf(saved)>=0)){
       /* under the name it is listed by (a notebook's deck whose name
          clashes is "name (notebook)", allSaved) */
@@ -2227,6 +2258,7 @@
       where:w.text,whereKind:w.kind,
       parts:p.parts||[],
       binder:p.kind==='binder',members:p.members||[],own:p.own||[],
+      files:p.files||0,
       /* when it was last touched (what a list is ordered by), and of that
          when it was changed and when it was only opened (what its row
          says) */
@@ -2253,9 +2285,7 @@
   function deckRowWords(p){
     if(!p) return '';
     var bits=[];
-    /* a binder has no slides of its own, so it must not read "0 slides".
-       `files`: its pictures and other files, where the caller counted
-       them */
+    /* a binder has no slides of its own, so it must not read "0 slides" */
     if(p.binder){
       var nb=(p.members||[]).length+(p.files||0);
       if(p.members) bits.push(nb+' file'+(nb===1?'':'s'));
@@ -3182,6 +3212,8 @@
   function markDirty(quiet){
     /* a file another window is editing is read only here */
     if(typeof winRefuse==='function'&&winRefuse(quiet)) return;
+    /* ...and so is what is on a linked presentation's slide */
+    if(!quiet&&typeof partRefuse==='function') partRefuse();
     /* a guide's practice file changed after its guide is a file now */
     if(typeof gdScratchEdit==='function') gdScratchEdit(quiet);
     filmGen++;
@@ -3325,8 +3357,8 @@
   /* the section names alone, or null when there are none — the same
      empty-is-null trick pres.styles uses, so a deck with no sections
      serialises into the snapshot exactly as it did before they existed */
-  function secNames(){
-    var m=pres&&pres.sections,out=null;
+  function secNames(of){
+    var m=arguments.length?of:pres&&pres.sections,out=null;
     if(m) Object.keys(m).forEach(function(k){
       if(!m[k]) return;
       out=out||{};
@@ -3478,7 +3510,7 @@
       histBigBack.delete(id);histBig.delete(v);
     });
   }
-  function histState(){
+  function histState(keys){
     /* every object is named before it is snapshotted. A render names what
        it draws (ensureOids), and a slide just made (New slide, a layout's
        slots) is first drawn after the markDirty that took its snapshot, so
@@ -3492,7 +3524,11 @@
       ensureOids(s);
       if(s&&s.layout==='title'){titleProps(s,'t');titleProps(s,'s');}
     });
-    return histJson({slides:pres.slides||[],
+    var st={
+      /* how many of the changes others made in a live share it holds
+         (histWithOthers). First, as histLv reads it there. */
+      lv:(typeof histOthN==='number'&&histOthN)||undefined,
+      slides:pres.slides||[],
       layouts:pres.layouts||[],
       talkMins:pres.talkMins||0,auto:pres.auto||null,
       showNums:pres.showNums||0,tapzoom:pres.tapzoom||0,
@@ -3647,7 +3683,8 @@
       col:pres.col||null,
       /* the name of the talk's own slides: a rename is a step */
       ownName:pres.ownName||null,
-      cropMarks:pres.cropMarks||0});
+      cropMarks:pres.cropMarks||0};
+    return keys?Object.keys(st):histJson(st);
   }
   /* the same slide, with the identity renderAnnots mints left out: a box
      drawn since the last snapshot carries an oid the snapshot does not,
@@ -3702,9 +3739,89 @@
        snapshot: following them is not an edit */
     if(typeof jnLinksOnLoad==='function') jnLinksOnLoad();
     if(typeof mastKeep==='function') mastKeep();
+    histOth=[];histOthN=0;
     histSnap=histState();undoStack=[];redoStack=[];histHeadMarks=[];
     histOf=pres;
     updateUndoBtns();
+  }
+  /* ---- Other people's changes are in no step ----
+     In a live share (66-live.js) a colleague's change reaches the deck
+     between this page's own steps. A step kept from before it does not hold
+     it, and put back as it is would take their work away. So each change is
+     written down as it lands, with what was there before it (histOther). A
+     snapshot says how many of them it holds (`lv`), and the ones it lacks
+     are put on it before it is compared or put back (histWithOthers). */
+  var histOth=[],histOthN=0,histKeys=null;
+  function histLv(snap){
+    snap=String(snap||'');
+    return snap.slice(1,6)==='"lv":'?parseInt(snap.slice(6,20),10):0;
+  }
+  function histOther(op,pre){
+    if(op.o==='E') return;     /* a picture's copy is in the stores */
+    /* a setting no step holds: only a guide's copy of the file wants it */
+    var no=op.o==='d'
+      &&(histKeys=histKeys||histState(true)).indexOf(op.f)<0;
+    /* a snapshot holds the sections' names and links, not their folds */
+    if(op.o==='d'&&op.f==='sections'){
+      pre=secNames(pre);
+      op=op.x?op:{o:'d',f:op.f,v:secNames(op.v)};
+    }
+    var k=liveOpKey(op),e=histOth[histOth.length-1];
+    /* their typing is a run of changes to one thing: one, while no step
+       holds the start of it */
+    if(e&&e.k===k&&liveIsField(op)
+       &&Math.max(histLv(histSnap),histLv(undoStack[undoStack.length-1]),
+         histLv(redoStack[redoStack.length-1]))<e.n){
+      e.op=op;return;}
+    histOth.push({n:++histOthN,k:k,op:op,pre:pre,no:no});
+    /* the ones every step holds are needed no more (a guide keeps steps of
+       its own: gdBeforeTake) */
+    if(histOth.length>400&&!(typeof gdBefore!=='undefined'&&gdBefore)){
+      var held=histLv(undoStack[0]||redoStack[0]||histSnap);
+      histOth=histOth.filter(function(x){return x.n>held;});
+    }
+  }
+  /* The changes after the nth, put on the deck `d`, or on a step. What they
+     set is as they set it, over whatever this page had there before. */
+  function histOthersOn(d,n,step){
+    histOth.forEach(function(x){
+      if(x.n<=n||(step&&x.no)) return;
+      var op=x.op,h=liveIsField(op)&&LIVE_OPS_WORDS[op.f]?liveHost(d,op):null;
+      if(h&&typeof h[op.f]==='string'&&typeof x.pre==='string'
+        &&typeof op.v==='string') h[op.f]=histSplice(x.pre,op.v,h[op.f]);
+      else liveApply(d,op);
+    });
+    return d;
+  }
+  /* Words they changed from `pre` to `theirs`, in a step that has `was`.
+     Both changes go in when they are apart or side by side. A change they
+     made inside words the step does not have (this page wrote them later)
+     goes with those words, and where they wrote over this page's words,
+     theirs stay. */
+  function histSplice(pre,theirs,was){
+    if(pre===was||theirs===was) return theirs;
+    if(pre===theirs) return was;
+    var e=liveSpan(pre,theirs),o=liveSpan(pre,was);
+    var after=e.a>=o.z;      /* (at one place, this page's own stand first) */
+    if(after||o.a>=e.z){
+      var x=after?o:e,y=after?e:o;
+      return pre.slice(0,x.a)+x.mid+pre.slice(x.z,y.a)+y.mid+pre.slice(y.z);
+    }
+    return e.a>=o.a&&e.z<=o.z&&(e.a>o.a||e.z<o.z)?was:theirs;
+  }
+  function histWithOthers(snap){
+    var n=histLv(snap);
+    if(typeof snap!=='string'||n>=histOthN) return snap;
+    var d=histOthersOn(histParse(snap),n,true),o={lv:histOthN};
+    Object.keys(d).forEach(function(k){if(k!=='lv') o[k]=d[k];});
+    return histJson(o);
+  }
+  /* the step the deck is at, with what others have done since it was taken:
+     with nothing of this page's own, it is the deck as it is */
+  function histCatch(){
+    if(histSnap==null||histLv(histSnap)===histOthN) return;
+    var st=histState(),up=histWithOthers(histSnap);
+    histSnap=histSame(st,up)?st:up;
   }
   /* ---- Undo history stays with its file ----
      A file that is left keeps its undo steps in memory for the rest of the
@@ -3725,7 +3842,8 @@
     undoStack.concat(redoStack,[histSnap]).forEach(function(s){n+=s.length;});
     histBigBack.forEach(function(v){n+=v.length;});
     undoKept.push({name:nm,undo:undoStack,redo:redoStack,snap:histSnap,
-      marks:histHeadMarks,big:histBig,back:histBigBack,n:n});
+      marks:histHeadMarks,big:histBig,back:histBigBack,n:n,
+      oth:histOth,othN:histOthN});
     for(n=0,i=undoKept.length-1;i>=0;i--){
       n+=undoKept[i].n;
       if(n>UNDO_KEEP) break;
@@ -3740,8 +3858,10 @@
     if(!k) return;
     /* the pictures by the names its steps call them */
     histBig=k.big;histBigBack=k.back;
+    histOth=k.oth||[];histOthN=k.othN||0;
     st=histState();
-    if(!histSame(st,k.snap)){histBig=big;histBigBack=back;return;}
+    if(!histSame(st,k.snap)){
+      histBig=big;histBigBack=back;histOth=[];histOthN=0;return;}
     histSnap=st;undoStack=k.undo;redoStack=k.redo;histHeadMarks=k.marks;
     updateUndoBtns();
   }
@@ -3789,6 +3909,7 @@
     /* what a master draws is kept with the step that changed it, never
        after it: a change of its own would be a step, and end the redo */
     if(typeof mastKeep==='function') mastKeep();
+    if(typeof histCatch==='function') histCatch();
     var st=histState();
     if(st===histSnap) return;         /* nothing actually changed */
     /* nor when only names were minted (an oid, a figure's id) or a link
@@ -3821,13 +3942,15 @@
      everything since the caret went in. So a pause in typing is a step, as
      in Word, and Ctrl+Z from outside the text takes back the last run of
      words.
-     The text's own Ctrl+Z (its journal, while the caret is in it) is kept
-     in step with this stack rather than pushed onto it: words that go back
-     a step are an undo here too, and words that come forward again a redo.
+     The text's own Ctrl+Z (its journal, while the caret is in it; a slide's
+     box has one too) is kept in step with this stack rather than pushed
+     onto it: words that go back a step are an undo here too, and words that
+     come forward again a redo.
      Otherwise leaving the text and pressing Ctrl+Z would bring back what
      was just undone. `walk`: that Ctrl+Z (-1) or its redo (1) is what
      changed the words (histWalk). */
   function histTyped(walk){
+    if(typeof histCatch==='function') histCatch();
     var st=histState();
     if(st===histSnap) return;
     /* (a logbook's layout can differ by a hair for the same words, 57h
@@ -3890,6 +4013,7 @@
   }
   function histAdoptIds(){
     if(!pres||histSnap==null) return;
+    if(typeof histCatch==='function') histCatch();
     var st=histState();
     if(st===histSnap) return;
     try{if(histNoIds(st)===histNoIds(histSnap)) histSnap=st;}catch(e){}
@@ -4149,6 +4273,7 @@
     } else delete pres.sections;
     if(cur>=pres.slides.length) cur=Math.max(0,pres.slides.length-1);
     activePane=-1;selAnnot=null;selSet=[];
+    if(typeof storyFollow==='function') storyFollow(sWas);
     /* Select by oid on the slide we land on. Set before refresh() so
        renderAnnots' paintSel draws it and showFmt at the end sees the same
        signature: a surviving selection must not read as a fresh one and
@@ -4215,6 +4340,7 @@
     deckMetaSet(pres.name||'untitled',{edited:Date.now(),
       slides:(pres.slides||[]).length});
     status();scheduleAutosave();
+    if(typeof liveEdited==='function') liveEdited();   /* a live share's too */
     if(pageChanged) applyPage();
     if(typeof applyPageBg==='function') applyPageBg();
     if(typeof cropAfterUndo==='function') cropAfterUndo();
@@ -4294,6 +4420,7 @@
   }
   function undo(){
     if(histOnFiles()){if(folderUndoNext(folderUndos)>=0) fdpUndo();return;}
+    if(typeof seqHist==='function'&&seqHist(true)) return;
     /* read only here: a step back is an edit too */
     if(typeof roHere==='function'&&roHere()){roSay();return;}
     if(typeof nudgeSettle==='function') nudgeSettle();
@@ -4304,7 +4431,9 @@
       return;
     }
     toastAway();
-    redoStack.push(histSnap);histSnap=undoStack.pop();
+    histCatch();
+    var was=histSnap;
+    redoStack.push(histSnap);histSnap=histWithOthers(undoStack.pop());
     /* stepping back over a whole-deck restore moves the head back; over
        an Update, the figures' old copies come back */
     var put=[];
@@ -4315,19 +4444,32 @@
     updateUndoBtns();histRestore(histSnap);
     put.forEach(histEmbCut);
     presentRowsSync();
+    if(histNoStep(was)&&undoStack.length) undo();
+  }
+  /* After a step in a live share: the deck as it is now is the step. True
+     when it changed nothing (someone else has since changed or deleted what
+     it held), and the next one is wanted. */
+  function histNoStep(was){
+    if(!histOthN) return false;
+    histSnap=histState();
+    return histSame(histSnap,was);
   }
   function redo(){
     if(histOnFiles()){if(folderUndoNext(folderRedos)>=0) fdpRedo();return;}
+    if(typeof seqHist==='function'&&seqHist(false)) return;
     if(typeof roHere==='function'&&roHere()){roSay();return;}
     if(typeof nudgeSettle==='function') nudgeSettle();
     if(typeof jnSettle==='function') jnSettle();
     if(!redoStack.length) return;
     toastAway();
-    undoStack.push(histSnap);histSnap=redoStack.pop();
+    histCatch();
+    var was=histSnap;
+    undoStack.push(histSnap);histSnap=histWithOthers(redoStack.pop());
     histHeadMarks.forEach(function(m){
       if(m.depth!==undoStack.length) return;
       if(m.emb) histEmbPut(m.emb.now); else histHeadTo(m.to);});
     updateUndoBtns();histRestore(histSnap);presentRowsSync();
+    if(histNoStep(was)&&redoStack.length) redo();
   }
   function updateUndoBtns(){
     var u=$('#dc-undo'),r=$('#dc-redo');
@@ -4336,10 +4478,17 @@
       if(r) r.disabled=folderUndoNext(folderRedos)<0;
       return;
     }
-    /* (a note being written has steps of its own: 59b) */
+    /* (a note being written has steps of its own: 59b; so has a box being
+       typed in: edHas) */
     var nt=typeof jnEdNow==='function'?jnEdNow():null,
       can=nt&&nt.__jnCan||function(){return false;};
+    if(!nt&&typeof edHas==='function'&&edHas(true)!==null){
+      if(u) u.disabled=!edHas(true);
+      if(r) r.disabled=!edHas(false);
+      return;
+    }
     if(u) u.disabled=!undoStack.length&&!can(true)
+      &&!(typeof seqOn==='function'&&seqOn())
       &&!(typeof cpsCanUnmake==='function'&&cpsCanUnmake());
     if(r) r.disabled=!redoStack.length&&!can(false);
   }
@@ -4446,7 +4595,11 @@
   }
   function stripIds(node){
     if(node.removeAttribute) node.removeAttribute('id');
-    $$('[id]',node).forEach(function(n){n.removeAttribute('id');});
+    /* (not in a drawing, which uses its own parts by their names: without
+       them its letters, its points and what cuts a line off at the axes
+       are gone once the notebook is shut) */
+    $$('[id]',node).forEach(function(n){
+      if(!n.closest('svg')) n.removeAttribute('id');});
     /* a figure the notebook draws smaller (View > Images) goes onto a
        slide, into a kept copy, at its full saved size */
     if(APP.jvqOriginals) APP.jvqOriginals(node);
@@ -4999,6 +5152,8 @@
       /* nor the number of the notebook's cell, which one more cell above
          changes, nor the buttons over the figure */
         .replace(/(<[a-z][^<>]*)\sdata-jvout="[^"]*"/g,'$1')
+        /* nor the name an output's own stylesheet knows it by */
+        .replace(/\sdata-jvcss="\w+"|\[data-jvcss="\w+"\] /g,'')
         .replace(/<div class="figzoom"[^]*?<\/div>/g,'');
     };
     function same(){
@@ -5012,10 +5167,26 @@
     /* nor what a kept copy is shown without: a save writes the copy as it
        is shown, and the notebook's card has its scripts */
     if(typeof DOMParser!=='function') return false;
-    var a2=keptText(a),b2=keptText(b);
-    if(a2===a&&b2===b) return false;
-    a=a2;b=b2;
+    a=keptText(a);b=keptText(b);
+    if(same()) return true;
+    if(a.indexOf('<svg')<0&&b.indexOf('<svg')<0) return false;
+    a=drawnOut(a);b=drawnOut(b);
     return same();
+  }
+  /* ...nor how a drawing is held: in the page or in a picture of its own,
+     with the names of its parts or without them. A Plotly figure is its
+     numbers: each page that draws it names the parts anew. */
+  function drawnOut(h){
+    var n=keptNode(h); if(!n) return h;
+    $$('.plotly-embed[data-plotly]',n).forEach(function(d){
+      d.textContent='';
+      ['class','style'].forEach(function(k){d.removeAttribute(k);});});
+    $$('.figframe',n).forEach(function(f){
+      var sv=figSvg(f);
+      if(sv){f.textContent='';f.appendChild(sv);}
+    });
+    $$('svg[id],svg [id]',n).forEach(function(s){s.removeAttribute('id');});
+    return n.outerHTML;
   }
   function mjxNeutral(h){
     return h.replace(/<mjx-container\b[^>]*>/g,function(t){
@@ -5281,6 +5452,20 @@
     var t=Math.min(sx,sy);
     return {x:cx+dx*t,y:cy+dy*t};
   }
+  /* ...and where it leaves a box turned by `deg` about its middle, or the
+     ellipse in that box (`round`). Worked along the box's own axes, in
+     millimetres, because a percent across and a percent down are different
+     lengths. */
+  function turnedEdge(r,deg,round,far,pg){
+    var cx=(r.l+r.r)/2,cy=(r.t+r.b)/2,W=pg.mm[0]||1,H=pg.mm[1]||1;
+    var t=deg*Math.PI/180,c=Math.cos(t),n=Math.sin(t);
+    var dx=(far.x-cx)*W,dy=(far.y-cy)*H,u=dx*c+dy*n,v=dy*c-dx*n;
+    var hw=(r.r-r.l)/2*W,hh=(r.b-r.t)/2*H;
+    if((!dx&&!dy)||!hw||!hh) return {x:cx,y:cy};
+    var k=round?1/Math.sqrt((u/hw)*(u/hw)+(v/hh)*(v/hh))
+      :Math.min(u?hw/Math.abs(u):Infinity,v?hh/Math.abs(v):Infinity);
+    return {x:cx+(far.x-cx)*k,y:cy+(far.y-cy)*k};
+  }
   /* Where a line meets a shape: its outline as drawn (a star's point, an
      ellipse's curve), not its box. Returns the crossing nearest the other
      end along the line from the shape's middle, or null where there is no
@@ -5292,15 +5477,9 @@
     var id=t.shape||'rect';
     if(id==='rect'||id==='square') return null;
     /* an ellipse is drawn by its box's rounded corners: its curve, worked
-       out (one turned keeps its box) */
-    if(id==='ellipse'||id==='circle'||id==='oval'){
-      if(+t.rot) return null;
-      var ex0=(r.l+r.r)/2,ey0=(r.t+r.b)/2,hw=(r.r-r.l)/2,hh=(r.b-r.t)/2,
-        ddx=far.x-ex0,ddy=far.y-ey0;
-      if((!ddx&&!ddy)||!hw||!hh) return null;
-      var tk=1/Math.sqrt((ddx/hw)*(ddx/hw)+(ddy/hh)*(ddy/hh));
-      return {x:ex0+ddx*tk,y:ey0+ddy*tk};
-    }
+       out */
+    if(id==='ellipse'||id==='circle'||id==='oval')
+      return turnedEdge(r,+t.rot||0,true,far,pageOf(s));
     if(!layer||!layer.querySelector) return null;
     var el=layer.querySelector('.an-item[data-idx="'+c.i+'"]');
     var p=el&&el.querySelector('svg path,svg ellipse,svg circle,svg polygon,'
@@ -5381,13 +5560,24 @@
     var far2=r1?{x:(r1.l+r1.r)/2,y:(r1.t+r1.b)/2}:{x:a.x1,y:a.y1};
     /* corners dragged in by hand win over the canned route (arrowPath) */
     var bd=((a.bend==='v'||a.bend==='h')&&!arrowMids(a).length)?a.bend:'';
-    if(r1){var p1=(bd&&elbowPoint(r1,bd,far1))
-      ||(!bd&&outlinePoint(layer,s,a.c1,r1,far1))||edgePoint(r1,far1.x,far1.y);
-      e.x1=p1.x;e.y1=p1.y;}
-    if(r2){var p2=(bd&&elbowPoint(r2,bd,far2))
-      ||(!bd&&outlinePoint(layer,s,a.c2,r2,far2))||edgePoint(r2,far2.x,far2.y);
-      e.x2=p2.x;e.y2=p2.y;}
+    if(r1){var p1=tiedPoint(layer,s,a.c1,r1,bd,far1);e.x1=p1.x;e.y1=p1.y;}
+    if(r2){var p2=tiedPoint(layer,s,a.c2,r2,bd,far2);e.x2=p2.x;e.y2=p2.y;}
     return e;
+  }
+  /* where an end stands on what it is tied to (`r`, tiedRect), turned as
+     that is: on its border, on the way to the other end, and for an elbow
+     straight out of its middle */
+  function tiedPoint(layer,s,c,r,bd,far){
+    var deg=+s.annots[c.i].rot||0;
+    if(deg){
+      /* the box itself, where `r` is (a motion path may have moved it) */
+      var b=annotBoxPct(layer,s,c.i)||r,mx=(r.l+r.r)/2,my=(r.t+r.b)/2,
+        w=(b.r-b.l)/2,h=(b.b-b.t)/2;
+      r={l:mx-w,r:mx+w,t:my-h,b:my+h};
+    }
+    far=(bd&&elbowPoint(deg?turnedBounds(r,deg,pageOf(s)):r,bd,far))||far;
+    return outlinePoint(layer,s,c,r,far)
+      ||(deg?turnedEdge(r,deg,false,far,pageOf(s)):edgePoint(r,far.x,far.y));
   }
   /* An end (1 or 2) that stands on what it is joined to. Its stored place
      is only what it falls back to, so writing that moves nothing. */

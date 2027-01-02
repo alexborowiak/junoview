@@ -168,6 +168,10 @@ def test_the_style_table_draws_what_shows_and_shows_every_row(app, size):
     pg.wait_for_timeout(700)
     pg.evaluate("[...document.querySelectorAll('button')].find(b=>"
                 "/^All text boxes/.test(b.textContent.trim())).click()")
+    pg.wait_for_timeout(300)
+    # (every slide's boxes drawn over one page, then the table of them)
+    pg.evaluate("[...document.querySelectorAll('#dg-body .dg-tab')].find(b=>"
+                "/^Individual/.test(b.textContent.trim())).click()")
     pg.wait_for_timeout(700)
     rows = 80
     drawn = pg.evaluate("document.querySelectorAll('.dgt-grid .dgt-si').length")

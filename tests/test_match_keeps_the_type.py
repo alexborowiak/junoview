@@ -30,7 +30,9 @@ def test_all_three_loops_use_it(out):
     # Apply to all of this type
     body = out.split("function applyToType(key,src,want,idxs){")[1]
     body = body.split("\n  }")[0]
-    assert "if(w2[p]) matchProp(as,a,p);" in body
+    # (one locked in place takes the look and stays where it is)
+    assert ("if(w2[p]&&!(still&&MATCH_GEOM[p])) matchProp(as,a,p);"
+            in body)
     assert "delete a[p]" not in body
     # Copy this look to objects I click
     body = out.split("function matchCopy(from,to,want){")[1].split("\n  }")[0]

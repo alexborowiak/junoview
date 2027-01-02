@@ -21,6 +21,7 @@
                                 (the right-click, Ctrl+Alt+M) said so */
   var cmtFlash=null;          /* the comment a marker click asked to see */
   var cmtReplyTo=null;        /* the comment whose reply box is open */
+  var cmtDoneOpen=false;      /* the list of resolved ones is unfolded */
   var cmtReplyFocus=false;    /* focus that box once, when Reply opens it:
                                  every later redraw of the pane rebuilt it
                                  and pulled the keys off the slide */
@@ -218,7 +219,7 @@
     open.forEach(function(c){
       var i=cmtIdx(s,c),key,x,y;
       if(i>=0){
-        var r=annotRectPct(layer,s,i);
+        var r=annotTurnedPct(layer,s,i);
         if(!r) return;
         key='o'+i;x=r.r;y=r.t;
       } else if(c.x!=null&&c.y!=null){
@@ -389,28 +390,33 @@
       body.appendChild(none);
     }
     var lastSi=-1;
-    function slideHead(r){
+    function slideHead(r,host){
       if(cmtScope!=='all'||r.si===lastSi) return;
       lastSi=r.si;
       var h=document.createElement('button');
       h.type='button';h.className='cmt-slide';
       var U=cmtUnit();
-      h.textContent=U.charAt(0).toUpperCase()+U.slice(1)+' '+slideNo(r.si)+': '
+      h.textContent=U.charAt(0).toUpperCase()+U.slice(1)+' '+slideNoSay(r.si)+': '
         +(U==='page'?'':(filmText(r.s)||''));
       h.title='Go to this '+U;
       h.addEventListener('click',function(){
         if(r.si!==cur){go(r.si);}
       });
-      body.appendChild(h);
+      host.appendChild(h);
     }
-    open.forEach(function(r){slideHead(r);body.appendChild(cmtCard(r));});
+    open.forEach(function(r){slideHead(r,body);body.appendChild(cmtCard(r));});
     if(done.length){
       var det=document.createElement('details');det.className='cmt-done';
+      /* as it was left, and open on the one being changed or asked for */
+      if(done.some(function(r){return r.c.id===cmtFlash||r.c.id===cmtReplyTo
+        ||!!cmtEditing&&r.c.id===cmtEditing.id;})) cmtDoneOpen=true;
+      det.open=cmtDoneOpen;
+      det.addEventListener('toggle',function(){cmtDoneOpen=det.open;});
       var sum=document.createElement('summary');
       sum.textContent='Resolved ('+done.length+')';
       det.appendChild(sum);
       lastSi=-1;
-      done.forEach(function(r){det.appendChild(cmtCard(r));});
+      done.forEach(function(r){slideHead(r,det);det.appendChild(cmtCard(r));});
       body.appendChild(det);
     }
     if(cmtFlash){
@@ -422,6 +428,11 @@
       }
       cmtFlash=null;
     }
+  }
+  /* the caret in a box just opened, its buttons in view with it */
+  function cmtWrite(box,row){
+    setTimeout(function(){
+      try{box.focus();row.scrollIntoView({block:'nearest'});}catch(e){}},0);
   }
   function cmtCard(r){
     var c=r.c,s=r.s;
@@ -471,8 +482,7 @@
         er.appendChild(ec);er.appendChild(es);
         host.appendChild(ea);host.appendChild(er);
         /* once, as the editing starts -- not on every redraw */
-        if(cmtEditing.focus){cmtEditing.focus=false;
-          setTimeout(function(){try{ea.focus();}catch(e){}},0);}
+        if(cmtEditing.focus){cmtEditing.focus=false;cmtWrite(ea,er);}
         return;
       }
       var t0=document.createElement('div');t0.className='cmt-text';
@@ -482,16 +492,17 @@
     (Array.isArray(c.re)?c.re:[]).forEach(function(rp,ri){
       var re=document.createElement('div');re.className='cmt-re';
       words(re,rp.text,ri);
+      var rf=document.createElement('div');rf.className='cmt-refoot';
       var rw=document.createElement('span');rw.className='cmt-when';
       rw.textContent=cmtWho(rp,cmtWhen(rp.t));
-      re.appendChild(rw);
+      rf.appendChild(rw);re.appendChild(rf);
       if(!(cmtEditing&&cmtEditing.id===c.id&&cmtEditing.re===ri)){
         var reb=document.createElement('button');
         reb.type='button';reb.className='cmt-link cmt-reedit';
         reb.textContent='Edit';reb.title='Change the words of this reply';
         reb.addEventListener('click',function(e){e.stopPropagation();
           cmtEditing={id:c.id,re:ri,focus:true};cmtRender(true);});
-        re.appendChild(reb);
+        rf.appendChild(reb);
       }
       card.appendChild(re);
     });
@@ -530,8 +541,7 @@
       rr.appendChild(rc);rr.appendChild(rp2);
       card.appendChild(ra);card.appendChild(rr);
       if(cmtReplyFocus){
-        cmtReplyFocus=false;
-        setTimeout(function(){try{ra.focus();}catch(e){}},0);
+        cmtReplyFocus=false;cmtWrite(ra,rr);
       }
     }
     var acts=document.createElement('div');acts.className='cmt-acts';

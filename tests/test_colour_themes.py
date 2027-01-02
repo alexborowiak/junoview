@@ -264,4 +264,4 @@ def test_the_deck_colour_row_offers_every_token(out):
     """quickRow iterated TOKENS_DEFAULT.c; the deck's own palette is what
     a box should be offered."""
     body = out.split("function quickRow(){")[1].split("\n  }")[0]
-    assert "Object.keys(tokens().c).forEach(function(k){" in body
+    assert "Object.keys(tokens().c).map(function(k){" in body

@@ -1354,7 +1354,8 @@
     sh._colDrawn={model:model,view:deckViewGen,sig:colDrawSig(model)};
   }
   function colRename(model){
-    askText({title:'Rename collection',value:model.name,ok:'Rename'},
+    askText({title:'Rename collection',value:model.name,ok:'Rename',
+      check:renameCheck(model.name)},
       function(v){
         v=String(v==null?'':v).trim();
         if(!v||v===model.name) return;

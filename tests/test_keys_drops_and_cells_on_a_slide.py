@@ -130,10 +130,13 @@ pres={slides:[{},{},{}]};cur=0;say();""")
 
 
 def test_a_line_takes_hold_of_a_shape_it_stops_just_short_of():
-    out = _run(("lineTieAt",), """
-var layer={getBoundingClientRect:function(){return {width:1000,height:500};}};
+    out = _run(("lineTieAt", "annotOffPx", "annotBoxPct", "turnOf",
+                "dragInBox"), """
+var layer={getBoundingClientRect:function(){return {width:1000,height:500};},
+  querySelector:function(){return null;}};
 var R=[{l:10,t:10,r:20,b:20},{l:30,t:10,r:40,b:20},{l:0,t:0,r:100,b:100}];
 function annotRectPct(l,s,i){return R[i];}
+function annotMeasured(){return false;}
 function pinned(a){return !!a.pin;}
 var s={annots:[{k:'rect'},{k:'text'}]};
 function at(x,y,ox,oy){out.push(lineTieAt(layer,s,-1,x,y,ox,oy));}
@@ -145,9 +148,12 @@ s.annots=[{k:'image'}];at(15,15);at(20.5,15);
 // a box on a panel, the line's other end on the panel too
 R=[R[2],R[0]];s.annots=[{k:'rect'},{k:'text'}];
 at(20.5,15,50,50);at(25,15,50,50);at(25,15);
-s.annots[0].pin=1;at(20.5,15);at(25,15);""", ("LINE_NEAR_PX",))
+s.annots[0].pin=1;at(20.5,15);at(25,15);
+// a bar stood on end: on it above where it would lie, then beside it there
+R=[{l:30,t:48,r:70,b:52}];s.annots=[{k:'rect',rot:90}];
+at(50,20);at(35,50);at(49,20);at(48,20);""", ("LINE_NEAR_PX",))
     assert out == [0, 0, -1, 1, -1, -1, -1, -1, -1, -1,
-                   1, -1, 0, 1, -1]
+                   1, -1, 0, 1, -1, 0, -1, 0, -1]
 
 
 DROP = """
@@ -227,6 +233,7 @@ def test_another_picture_takes_the_place_of_the_old_one():
     alt text and the file it came from were the old one's; the shape it is
     cut to is the place's."""
     got = _run(["picCanChange", "picChanging"], """
+var pres={slides:[]},cur=0;                 // on a slide not on the page
 function anchorPos(a){return {x:a.x+1,y:a.y};}
 var old={k:'image',oid:'p1',x:10,y:20,w:30,h:40,src:'x',anch:'r',
   crop:{t:5,shape:'oval'},win:1,stretch:1,alt:'A cat',fkey:'k',

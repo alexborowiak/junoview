@@ -151,6 +151,7 @@ def test_the_typing_line_is_kept_at_one_height(page):
     assert pg.evaluate("localStorage.getItem('jv-lbfocus-tw')") == ""
 
 
+@browser
 def test_it_is_kept_there_to_the_foot_and_over_the_page(page):
     """There is room under the last page for its last lines to come up, and
     the line that starts a new page is put there again."""

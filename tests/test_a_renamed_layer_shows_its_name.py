@@ -29,6 +29,8 @@ def _labels(objs: list[dict]) -> list[str]:
               + lift_fn(src, "labelCut") + "\n"
               + lift_fn(src, "annotLabel")
               + "\nfunction resolveRef(){return {title:'Figure: SST map'};}"
+              + "\nfunction figSubst(t,a){"
+              "return String(t).replace('{fig}',a.capOf?'2':'?');}"
               + "\nconsole.log(JSON.stringify(" + json.dumps(objs)
               + ".map(annotLabel)));")
     with tempfile.TemporaryDirectory() as d:
@@ -59,3 +61,9 @@ def test_powerpoint_s_own_names_do_not_hide_the_words():
         {"k": "text", "text": "Words", "name": "Google Shape 14"}])
     assert got == ["Text: Results", "Text: Methods", "Text: Notes",
                    "Text: Words"]
+
+
+def test_a_caption_is_called_by_its_number():
+    assert _labels([{"k": "text", "capOf": "f1",
+                     "text": "Figure {fig}. Ice by month"}]) == [
+        "Text: Figure 2. Ice by month"]

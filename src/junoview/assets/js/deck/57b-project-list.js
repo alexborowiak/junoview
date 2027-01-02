@@ -125,13 +125,14 @@
     return b;
   }
   function pjRenameDeck(nm,then){
-    askText({title:'Rename “'+nm+'”',value:nm,ok:'Rename'},
+    askText({title:'Rename “'+nm+'”',value:nm,ok:'Rename',
+      check:renameCheck(nm)},
       function(v){
         if(!v||!v.trim()||v.trim()===nm) return;
         var why=renamePresByName(nm,v.trim());
         if(typeof why==='string') toast(why,6000);
         renderPresentationHub();
-        if(then) then();
+        if(then) then(v.trim());
       });
   }
   function pjRenameFolder(f){
@@ -212,12 +213,14 @@
     b.appendChild(ic);
     b.appendChild(pjEl('span','nm',it.name));
     if(it.inFolder) b.appendChild(pjEl('span','rp-in',it.inFolder));
-    var n=r.binder?(r.members||[]).length:r.col?r.items:r.slides;
+    var n=r.binder?(r.members||[]).length+(r.files||0)
+      :r.col?r.items:r.slides;
     if(n!=null) b.appendChild(pjEl('span','rp-n',String(n)));
     var words=deckRowWords(r);
-    b.title='“'+it.name+'”'+(words?': '+words:'')
-      +(it.parts?(it.binder?', a project of '+it.parts+' file'
-        :', with '+it.parts+' linked presentation')+(it.parts===1?'':'s'):'')
+    b.title='“'+it.name+'”'+(it.binder?', a project':'')
+      +(words?': '+words:'')
+      +(it.parts&&!it.binder?', with '+it.parts+' linked presentation'
+        +(it.parts===1?'':'s'):'')
       +(it.cur?', on screen':it.open?', open in a tab':'');
     if(it.cur) b.setAttribute('aria-current','true');
     var acts=pjEl('span','pj-acts'),pinned=isPinnedPresentation(it.name);
@@ -228,7 +231,7 @@
       duplicatePresentation(it.name);pjRender();});
     pjAct(acts,bic('text'),'Rename “'+it.name+'”',function(){
       pjRenameDeck(it.name);});
-    pjAct(acts,bic('minus'),'Delete “'+it.name+'” for good',
+    pjAct(acts,bic('trash'),'Delete “'+it.name+'”',
       function(){pjDeleteDeck(it.name);});
     b.appendChild(acts);
     return b;

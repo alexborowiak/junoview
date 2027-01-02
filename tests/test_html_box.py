@@ -1065,5 +1065,5 @@ console.log(JSON.stringify(out));""", code=True)
 def test_the_history_and_the_board_call_it_an_html_box():
     hist = assets.load("js/deck/46-history.js")
     assert "web:'web page',code:'code box',html:'HTML box'};" in hist
-    board = assets.load("js/deck/50-review-and-overview.js")
-    assert "html:'HTML box'};" in board
+    board = assets.load("js/deck/50a-placement.js")
+    assert "html:'HTML box',video:" in board

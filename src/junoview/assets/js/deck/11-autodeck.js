@@ -137,6 +137,38 @@
         }
         return {a:a,seq:e.seq};
       }
+      /* A table, code or a printed result, which a notebook sets at 13px.
+         Its words are made as large as its room allows, up to the body
+         size, and its frame is no bigger than they are. plan.natural
+         gives the size it takes (% of the page) at the notebook's own
+         type; a plan without one fills the room. Under words (`flush`)
+         it starts at their edge, and alone it is in the middle. */
+      function isOut(e){
+        return !!e&&/^(dataset|code|text)$/.test(e.it.kind);
+      }
+      function outCell(e,room,flush){
+        var ask=plan&&typeof plan.natural==='function'?plan.natural:null;
+        var n=ask?ask(e.it):null,ts;
+        if(!n||!(n.w>0)||!(n.h>0)) return cell(e,room);
+        ts=Math.min(28/(n.font||13),room.w/n.w,room.h/n.h);
+        if(ts<0.8){
+          /* too wide or too long for that: its lines may wrap, at the
+             largest size all of it fits at, never below 60% */
+          for(ts=1;ts>0.6;ts=+(ts-0.1).toFixed(1)){
+            n=ask(e.it,room.w/ts);
+            if(n.h*ts<=room.h+0.5&&n.w*ts<=room.w+0.5) break;
+          }
+          if(ts<=0.6) n=ask(e.it,room.w/ts);
+          if(n.h*ts>room.h+0.5) overflowed(e.it);
+        }
+        ts=Math.floor(ts*100)/100;
+        var w=Math.min(room.w,n.w*ts),h=Math.min(room.h,n.h*ts);
+        var p=cell(e,{x:+(room.x+(flush?0:(room.w-w)/2)).toFixed(2),
+          y:+(room.y+(flush?0:(room.h-h)/2)).toFixed(2),
+          w:+w.toFixed(2),h:+h.toFixed(2)});
+        if(ts!==1) p.a.ts=ts;
+        return p;
+      }
       function addCells(annots,cells){
         cells.sort(function(a,b){return a.seq-b.seq;});
         cells.forEach(function(p,n){
@@ -157,11 +189,13 @@
         }
         var annots=title?[titleBox()]:[];
         var top=title?18:6,h=title?76:88;
-        var tall=!!(fig&&typeof fig.it.aspect==='number'
-          &&fig.it.aspect<0.82);
+        /* lines of code and a table's columns want the slide's width, so
+           they go under their words, as a portrait figure does */
+        var out=isOut(fig);
+        var tall=out||!!(fig&&fig.it.aspect>0&&fig.it.aspect<0.82);
         if(md&&fig){
           var pairH=noteHeight(md,tall?84:42);
-          /* A portrait figure below prose needs a real picture area. A
+          /* What goes below the prose needs a real area of its own. A
              side-by-side pair only needs the prose to fit its column.
              If it does not, put the first item on this slide and revisit
              the second next time; decrementing i preserves source order. */
@@ -171,7 +205,7 @@
             if(md.seq<fig.seq) fig=null;
             else md=null;
             i--;
-            tall=false;
+            tall=false;out=isOut(fig);
           }
         }
         var notes=md?[md]:[],usedH=0;
@@ -189,10 +223,13 @@
         if(md&&fig&&tall){
           var mh=noteHeight(md,84);
           placed.push(cell(md,{x:8,y:top,w:84,h:mh}));
-          placed.push(cell(fig,{x:14,y:top+mh+3,w:72,h:h-mh-3}));
+          placed.push(out?outCell(fig,{x:8,y:top+mh+3,w:84,h:h-mh-3},true)
+            :cell(fig,{x:14,y:top+mh+3,w:72,h:h-mh-3}));
         } else if(md&&fig){
           placed.push(cell(md,{x:5,y:top,w:42,h:noteHeight(md,42)}));
           placed.push(cell(fig,{x:50,y:top,w:45,h:h}));
+        } else if(out){
+          placed.push(outCell(fig,{x:5,y:top,w:90,h:h}));
         } else if(fig){
           var asp=+fig.it.aspect||1.4,fh=asp>1.9?Math.min(h,54):h;
           placed.push(cell(fig,{x:tall?20:10,y:top+(h-fh)/2,
@@ -268,6 +305,28 @@
       if(memoW[key]==null) measure(it,w);
       return memoW[key]||1;
     };
+    /* the size (% of the page) a table, code or a printed result takes
+       at the notebook's own type, and that type's size: with no line
+       wrapped, or in a frame `w` wide */
+    measure.natural=function(it,w){
+      var b=typeof framePart==='function'
+        ?framePart(it.ref,it.part||'output'):null;
+      if(!b) return null;
+      $$('[id]',b).forEach(function(n){n.removeAttribute('id');});
+      var c=document.createElement('div');
+      c.className='an-cell';
+      c.style.cssText='position:relative;height:auto;max-width:none;width:'
+        +(w?(12.8*w).toFixed(2)+'px;':'max-content;');
+      c.appendChild(b);host.appendChild(c);
+      var t=b.querySelector('pre,td,th')||b,over=0;
+      $$('pre,table',b).forEach(function(n){
+        over=Math.max(over,n.scrollWidth-n.clientWidth);});
+      var out={w:(c.offsetWidth+over+2)/12.8,
+        h:(Math.max(c.offsetHeight,b.scrollHeight)+2)/7.2,
+        font:parseFloat(getComputedStyle(t).fontSize)||13};
+      host.removeChild(c);
+      return out;
+    };
     measure.done=function(){
       if(host.parentNode) host.parentNode.removeChild(host);};
     return measure;
@@ -278,11 +337,13 @@
   function autoDeckMake(plan){
     var measure=autoNoteMeasurer(),pr;
     try{
-      if(plan){plan.measure=measure;plan.measureWide=measure.wide;}
+      if(plan){plan.measure=measure;plan.measureWide=measure.wide;
+        plan.natural=measure.natural;}
       pr=autoDeckBuild(plan);
     } finally {
       measure.done();
-      if(plan){delete plan.measure;delete plan.measureWide;}
+      if(plan){delete plan.measure;delete plan.measureWide;
+        delete plan.natural;}
     }
     return pr;
   }

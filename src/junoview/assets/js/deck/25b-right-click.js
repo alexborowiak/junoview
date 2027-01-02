@@ -623,6 +623,13 @@
           if(typeof window.SemDeckApplyDlg==='function')
             window.SemDeckApplyDlg();},
         'You choose which slides','inherit');
+      /* (its variations are in the same places) */
+      var top=parentOf(a.style)||a.style;
+      if(!a.flow&&dgFamilyWearers(top).some(function(r){return r.s!==cur;}))
+        c.row('Compare places on other slides','',function(){
+          openDesignAt(top,'place',{si:cur,ai:i});},
+          'Every '+styleDef(top).label+' box on one page, and a way to line '
+          +'them up with this one','layouts');
       c.row('New style based on '+name,'',function(){cmStyleFrom(a);},
         null,'plus');
     }
@@ -712,7 +719,7 @@
       cmOn(c.row('Reveal series one at a time','',function(){
         if(by){if(a.anim) delete a.anim.by;}
         else {
-          if(!a.anim) a.anim={type:'fade',order:nextAnimOrder(pres.slides[cur])};
+          if(!a.anim) a.anim={type:'fade',order:arriveOrder(pres.slides[cur],[a])};
           a.anim.by='series';
         }
         markDirty();renderSlide();renderFilm();
@@ -787,11 +794,12 @@
         return '\u201c'+labelCut(String(annotLabel(a))
           .replace(/^(Text|Shape|Equation|Image|Video): /,''),18)+'\u201d';}
       c.row('Replace '+nm(gone)+' with '+nm(comes),'',function(){
-        var s=pres.slides[cur];
-        if(!comes.anim) comes.anim={type:'fade',order:nextAnimOrder(s)};
+        var s=pres.slides[cur],was=timelineOf(s);
+        if(!comes.anim) comes.anim={type:'fade',order:arriveOrder(s,[comes])};
         if(gone.anim&&(gone.anim.order||0)>=(comes.anim.order||0)){
           comes.anim.order=nextAnimOrder(s);
           delete comes.anim.parts;
+          leaveAfter(s,was);
         }
         animOutPut(gone,comes.anim.order||0);
         markDirty();renderSlide();renderFilm();
@@ -807,14 +815,16 @@
     if(c.n>1&&(grps[0]==null||grps.some(function(g){return g!==grps[0];})))
       c.row('Group','Ctrl+G',function(){groupSel();},null,'group');
     if(grps.some(function(g){return g!=null;}))
-      c.row('Ungroup','',function(){ungroupSel();},null,'ungroup');
+      c.row('Ungroup','Ctrl+Shift+G',function(){ungroupSel();},null,'ungroup');
     c.sec('order');
-    c.row('Bring to front','',function(){zReorder(true,false);},null,'front');
+    c.row('Bring to front','Ctrl+Shift+]',function(){zReorder(true,false);},
+      null,'front');
     c.row('Bring forward','Ctrl+]',function(){zReorder(true,true);},null,
       'forward');
     c.row('Send backward','Ctrl+[',function(){zReorder(false,true);},null,
       'backward');
-    c.row('Send to back','',function(){zReorder(false,false);},null,'back');
+    c.row('Send to back','Ctrl+Shift+[',function(){zReorder(false,false);},
+      null,'back');
     var ms=c.sel.map(function(i){return lockMode(c.an[i]);}),
       now=ms.every(function(x){return x===ms[0];})?ms[0]:null;
     c.sec('lock');
@@ -896,7 +906,7 @@
         'Everything this object is linked to','tree');
       cmOn(c.row('Link lines','',function(){lnkLinesSet(!lnkLinesOn);},
         'An arrow for each link of what is selected','route'),lnkLinesOn);
-      cmOn(c.row('Every link on the slide','',function(){
+      cmOn(c.row('Every link on the '+pageWord(),'',function(){
         lnkAllSet(!lnkAllOn);},null,'route'),lnkAllOn);
     }
     if(linked&&!inst) c.row('Unlink','',function(){cmpUnlinkSel();},
@@ -1010,7 +1020,7 @@
       guide=!!line||gbPickedHere()>=0;
     cmGuideRows(b.sec,row,at,kind,line);
     b.sec('panels');
-    lit('Layers','','#hm-layers','Everything on this slide','objects');
+    lit('Layers','','#hm-layers','Everything on this '+pageWord(),'objects');
     lit('Speaker notes','','#hm-notes',null,'doc');
     lit('Comments','','#comments-btn',null,'comment');
     row('History','',door('#hm-history'),'Go back to an earlier version',
@@ -1019,7 +1029,7 @@
     b.sec('marks');
     lit('Grid','G','#vw-grid',null,'grid');
     lit('Rulers','R','#vw-rulers',null,'rulers');
-    if(lnkAnyInDeck()) cmOn(row('Every link on the slide','',function(){
+    if(lnkAnyInDeck()) cmOn(row('Every link on the '+pageWord(),'',function(){
       lnkAllSet(!lnkAllOn);},null,'route'),lnkAllOn);
     b.sec('find');
     row('Find and replace','Ctrl+F',function(){

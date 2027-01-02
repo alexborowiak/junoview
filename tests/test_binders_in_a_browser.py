@@ -41,6 +41,7 @@ from decks_browser_helpers import (
     deck,
     focused,
     import_library,
+    kept_versions,
     launch,
     library_file,
     open_from_file_control,
@@ -288,6 +289,27 @@ def test_the_picker_with_a_real_mouse_and_the_keys(page):
     assert not page.evaluate("!!document.getElementById('bnd-pick')")
     assert page.evaluate("document.getElementById('deck').classList"
                          ".contains('editing')")
+
+
+def test_a_presentation_moved_in_keeps_its_versions(page):
+    _choose(page, "Lab meeting 4")
+    page.evaluate("document.getElementById('hm-check').click()")
+    page.wait_for_function("!document.getElementById('ask-dlg').hidden",
+                           timeout=5000)
+    page.keyboard.type("Sent to the group")
+    page.keyboard.press("Enter")
+    time.sleep(0.6)
+    _choose(page, "Term 1")
+    had = kept_versions(page, "Lab meeting 4")
+    assert had, "there is no version to move"
+    _picker(page)
+    click(page, "#bp-list .bp-row", 0, "Lab meeting 4")
+    click(page, "#bp-move")
+    time.sleep(1.0)
+    assert "Lab meeting 4" in project_files(page)
+    # (closing its tab keeps one more)
+    assert kept_versions(page, "Term 1 - Lab meeting 4")[:len(had)] == had
+    assert kept_versions(page, "Lab meeting 4") == []
 
 
 # The folder's other files are its tabs, not thumbnails. The strip shows

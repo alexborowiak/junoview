@@ -32,6 +32,11 @@
     return k==='logbook'?'logbook':k==='starboard'?'starboard'
       :k==='notes'?'notes page':'';
   }
+  /* what one of its pages is called, in a message */
+  function pageWord(p){
+    var k=presKind(arguments.length?p:pres);
+    return k==='logbook'?'page':k==='starboard'?'board':'slide';
+  }
   /* What goes away. Tagged once at boot onto the groups and every control
      in them, so a control a ribbon layout (07) moves into a group of its
      own keeps the tag and still goes. kindHides answers for one element;
@@ -239,7 +244,7 @@
     ['#tx-link',{tip:'Link to a web page, heading or bookmark (Ctrl+K)'}],
     ['#film-resize',{al:'Page column width'}],
     ['#deck-stage',{al:'Page'}],
-    ['#hm-lay-tidy',{al:'Arrange what is on this page'}],
+    ['#hm-lay-tidy',{al:'The gaps between the things on this page'}],
     ['#mi-pic',{tip:'Save pages as pictures'}]],
     /* a notes page has no slides for Search to read */
     notes:[['#rbn-search-in',{tip:'Search for a button (Alt+Q)'}]],
@@ -393,6 +398,8 @@
     if(bh&&bn) say('mi-binder-head','the project \u201c'+bn+'\u201d');
     var pn=document.getElementById('mi-projname');
     if(pn) pn.hidden=!bn;
+    var tp=document.getElementById('mi-toproj');
+    if(tp) tp.hidden=!!bn||!fileCanMoveIn(pres.name);
     /* File control is the binder's page: under the binder's heading */
     var mp=document.getElementById('mi-parts');
     var at=bn?bh:document.getElementById('mi-rename');

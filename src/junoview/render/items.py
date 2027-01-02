@@ -19,12 +19,13 @@ import urllib.parse
 # source of the artwork (see the icon-set comment there)
 from ..branding import icon_svg as _ic
 from ..notebook.deck_pack import escape_surrogates, script_safe
+from ..notebook.languages import notebook_language
 from ..notebook.model import Document, Item, Section
 from ..notebook.outputs import as_dict, as_dicts, as_text, render_outputs
 from ..notebook.repo_trace import card_imports
 from .graph import build_graph_svg
-from .highlight import highlight_python
-from .markdown import _MD_HTMLBLOCK_RE, md_to_html
+from .highlight import highlight_code
+from .markdown import _MD_HTMLBLOCK_RE, first_words, md_to_html
 from .maths import math_attr
 from .sanitize import _url_ok
 
@@ -96,7 +97,8 @@ def render_item(item: Item, sec_id: str = "", sec_title: str = "") -> str:
     # the raw view's placeholders — change one, change both
     imgs = [o for o in item.outputs if o.has_image or o.has_interactive]
     others = [o for o in item.outputs
-              if not (o.has_image or o.has_interactive)]
+              if not (o.has_image or o.has_interactive or o.unseen)]
+    shown = bool(imgs or others)
     fig_html = (_fig_pager(imgs) if len(imgs) > 1
                 else "".join(o.payload for o in imgs))
     cb_parts = []
@@ -132,7 +134,9 @@ def render_item(item: Item, sec_id: str = "", sec_title: str = "") -> str:
             # defaultdict repr reads "dict", not a generic "print" (which
             # the Print checkbox then doesn't hide)
             badge = ot_types[0]
-    out_html = "".join(cb_parts)
+    # a script the outputs need comes before them, and is no part of its own
+    out_html = "".join([*(o.payload for o in item.outputs if o.unseen),
+                        *cb_parts])
 
     # code: one or more labelled steps folded behind a single toggle
     code_block = ""
@@ -153,14 +157,17 @@ def render_item(item: Item, sec_id: str = "", sec_title: str = "") -> str:
                              + "".join(o.payload for o in s.outputs) + "</div>")
             chunks.append(
                 f'<div class="codestep">{label_html}'
-                f'<pre class="code"><code>{highlight_python(s.code)}</code></pre>'
+                f'<pre class="code"><code>{highlight_code(s.code, s.lang)}'
+                f'</code></pre>'
                 f"{extra_out}</div>")
         steps_count = (f'<span class="ct-steps">({len(steps)} steps)</span>'
                        if multi else "")
         # a card with no output face is its code: expanded, no toggle
-        bare = not item.outputs
+        bare = not shown
         is_open = item.code_visible or bare
         open_attr = " data-open='1'" if is_open else ""
+        if item.code_visible:            # (the page's Fold leaves it open)
+            open_attr += " data-show='1'"
         code_block = (
             f'<div class="codewrap{" bare" if bare else ""}"{open_attr}>'
             f'<button class="codetoggle" aria-expanded='
@@ -205,8 +212,9 @@ def render_item(item: Item, sec_id: str = "", sec_title: str = "") -> str:
     htmlsrc = ""
     if item.is_note:
         body = ('<div class="note">'
-                f'{with_attachments(md_to_html(item.caption), item.attachments)}'
-                '</div>')
+                + with_attachments(md_to_html(item.caption),
+                                   item.attachments)
+                + '</div>')
         # a note with no real heading gets no title row
         if item.title.strip().lower() == "note":
             kclass += " note-untitled"
@@ -236,7 +244,7 @@ def render_item(item: Item, sec_id: str = "", sec_title: str = "") -> str:
     # no_out: a code cell that produced nothing (`bare` above: a card with
     # no output face is its code), so the Code-types menu can fold or remove
     # them all at once.
-    no_out = "1" if (code_block and not item.outputs) else "0"
+    no_out = "1" if (code_block and not shown) else "0"
     note_idx = f'data-noteidx="{item.note_index}" ' if item.is_note else ""
     inner = (
         f'<header class="cardhead">'
@@ -386,6 +394,9 @@ def render_navitem(it: Item, sec_title: str = "") -> str:
     the heading's row above it already says it, as the page's card does
     (`note-dup`, render_item), so the outline does not list it twice.
     """
+    words = it.title
+    if it.is_note and words == "Note":   # no heading: what it opens with
+        words = first_words(it.caption) or words
     dot = _kind_class(it.kind)
     if (it.kind not in ("figure", "diagnostic")
             and it.code_kinds != ["code"]):
@@ -397,7 +408,7 @@ def render_navitem(it: Item, sec_title: str = "") -> str:
         f'<a class="navitem {dot}" href="#card-{it.item_id}" '
         f'data-item="{it.item_id}">'
         f'<span class="dot"></span>'
-        f'<span class="navitem-t">{html.escape(it.title)}</span>'
+        f'<span class="navitem-t">{html.escape(words)}</span>'
         f'<span class="navitem-eye" role="button" tabindex="0" '
         f'title="Hide or show this cell" '
         f'aria-label="Hide or show this cell">{_ic("eye")}</span></a>')
@@ -633,8 +644,13 @@ def card_output_keys(doc: Document) -> set[str]:
     return keys
 
 
+def _cell_attr(anchor: str) -> str:
+    return f' data-anchor="{html.escape(anchor)}"' if anchor else ""
+
+
 def render_raw(nb: dict, outputs_by_idx: dict[int, list] | None = None,
-               card_keys: set[str] | None = None) -> str:
+               card_keys: set[str] | None = None,
+               anchors: dict[int, str] | None = None) -> str:
     """Linear rendering of the notebook exactly as authored: every cell in
     order, code with its `#|` directives visible, outputs underneath.
 
@@ -651,17 +667,23 @@ def render_raw(nb: dict, outputs_by_idx: dict[int, list] | None = None,
     not in ``card_keys`` is still embedded in full. Called bare
     (``render_raw(nb)``) it renders everything itself, self-contained.
 
+    ``anchors`` (cell index -> its card's anchor) names the cells, for Raw to
+    open at the one being read.
+
     The code is re-highlighted here on purpose: the cards highlight the
     source with its ``#|`` directive lines stripped, and this view's whole
     point is showing them.
     """
     parts: list[str] = []
+    lang = notebook_language(nb)
     for idx, cell in enumerate(as_dicts(nb.get("cells"))):
         ctype = cell.get("cell_type")
         source = as_text(cell.get("source"))
+        anchor = (anchors or {}).get(idx, "")
         if ctype == "markdown":
             parts.append(render_raw_md(source,
-                                       as_dict(cell.get("attachments"))))
+                                       as_dict(cell.get("attachments")),
+                                       anchor))
         elif ctype == "raw" and source.strip():
             parts.append('<div class="rawcell"><span class="rawtag">raw</span>'
                          f'<pre class="code">{html.escape(source)}</pre></div>')
@@ -687,10 +709,11 @@ def render_raw(nb: dict, outputs_by_idx: dict[int, list] | None = None,
             # Raw first opens, and that clone is what gets typeset here
             attr = math_attr(*(o.payload for o in rendered))
             parts.append(
-                f'<div class="rawcell code"{attr}>'
+                f'<div class="rawcell code"{_cell_attr(anchor)}{attr}>'
                 f'<span class="rawtag">{label}'
                 '</span><pre class="code"><code>'
-                f'{highlight_python(source)}</code></pre>{out_html}</div>')
+                f'{highlight_code(source, lang)}</code></pre>{out_html}'
+                '</div>')
     return "".join(parts) or '<p class="rawempty">Empty notebook.</p>'
 
 
@@ -719,10 +742,11 @@ def with_attachments(markup: str, attached: dict | None) -> str:
     return _ATTACHED_RE.sub(put, markup)
 
 
-def render_raw_md(source: str, attached: dict | None = None) -> str:
+def render_raw_md(source: str, attached: dict | None = None,
+                  anchor: str = "") -> str:
     """One markdown cell of the raw view (render_raw; a note added in
     place)."""
     md = with_attachments(md_to_html(source), attached)
-    return (f'<div class="rawcell md"{math_attr(md)}>'
+    return (f'<div class="rawcell md"{_cell_attr(anchor)}{math_attr(md)}>'
             '<span class="rawtag">markdown</span>'
             f'<div class="rawmd">{md}</div></div>')

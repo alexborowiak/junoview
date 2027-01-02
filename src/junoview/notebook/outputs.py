@@ -8,15 +8,18 @@ plain stdout -- and defusing anything unsafe before it reaches the page.
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import contextvars
 import hashlib
 import html
 import html.parser
+import itertools
 import json
 import re
 from dataclasses import dataclass
 from typing import Any
+from xml.parsers import expat
 
 #: colours, cursor moves and line clearing, and a terminal's own links
 _ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|"
@@ -62,6 +65,128 @@ def _printed(text: str) -> str:
     return "\n".join(lines)
 
 
+# ---- The colours a program prints in ----
+# Classes that core.css mixes with the text's own colour, so that they read
+# on a light page, a dark one and a slide. Black and white are the text's
+# own colour: on one of the two pages each would be no colour at all.
+
+#: what says how the words after it look
+_SGR_RE = re.compile(r"\x1b\[([0-9;:]*)m")
+_PRINT_PART_RE = re.compile(
+    rf"({_SGR_RE.pattern.replace('(', '(?:')}|{_LINE_BACK_RE.pattern[1:-1]})")
+_ANSI_NAMES = ("", "red", "green", "yellow", "blue", "magenta", "cyan", "")
+#: what each code turns on, and what turns it off
+_ANSI_ON = {1: "bold", 3: "italic", 4: "underline", 7: "inverse",
+            9: "strike"}
+_ANSI_OFF = {21: "bold", 22: "bold", 23: "italic", 24: "underline",
+             27: "inverse", 29: "strike"}
+
+
+def _ansi_colour(codes: list[int]) -> str:
+    """The colour a 38 or a 48 goes on to name, as a name or as #rrggbb.
+    Its numbers are taken off the front of ``codes``."""
+    kind = codes.pop(0) if codes else 0
+    if kind == 2:
+        rgb, codes[:3] = codes[:3], []
+        return ("#" + "".join(f"{min(v, 255):02x}" for v in rgb)
+                if len(rgb) == 3 else "")
+    n = min(codes.pop(0), 255) if kind == 5 and codes else 0
+    if n < 16:
+        return "grey" if n == 8 else _ANSI_NAMES[n % 8]
+    if n > 231:
+        return "#" + f"{8 + 10 * (n - 232):02x}" * 3
+    return "#" + "".join(f"{v and 55 + 40 * v:02x}" for v in (
+        (n - 16) // 36, (n - 16) // 6 % 6, (n - 16) % 6))
+
+
+class _Pen:
+    """How the words being printed look: one colour, one behind them, and
+    bold and its like."""
+
+    fg = bg = ""
+
+    def __init__(self) -> None:
+        self.marks: set[str] = set()
+
+    def told(self, said: str) -> None:
+        # (no code is as long as int() refuses)
+        codes = [int(v[:9] or 0) for v in re.split("[;:]", said)]
+        while codes:
+            n = codes.pop(0)
+            if n == 0:
+                self.fg = self.bg = ""
+                self.marks.clear()
+            elif n in _ANSI_ON:
+                self.marks.add(_ANSI_ON[n])
+            elif n in _ANSI_OFF:
+                self.marks.discard(_ANSI_OFF[n])
+            elif n == 38:
+                self.fg = _ansi_colour(codes)
+            elif n == 48:
+                self.bg = _ansi_colour(codes)
+            elif n == 39:
+                self.fg = ""
+            elif n == 49:
+                self.bg = ""
+            elif n // 10 in (3, 9) and n % 10 < 8:
+                self.fg = "grey" if n == 90 else _ANSI_NAMES[n % 10]
+            elif n // 10 in (4, 10) and n % 10 < 8:
+                self.bg = _ANSI_NAMES[n % 10] or "grey"
+
+    def says(self) -> str:
+        """The attributes of a <span> in it, or nothing for plain words."""
+        names, own = [], ""
+        for v, what in ((self.fg, "fg"), (self.bg, "bg")):
+            if v.startswith("#"):
+                names.append(f"ansi-{what}")
+                own += f"--ansi-{what}:{v};"
+            elif v:
+                names.append(f"ansi-{v}" + ("-bg" if what == "bg" else ""))
+        names += [f"ansi-{m}" for m in sorted(self.marks)]
+        return ((f' class="{" ".join(names)}"' if names else "")
+                + (f' style="{own}"' if own else ""))
+
+
+def _coloured(text: str) -> str:
+    """What :func:`_printed` gives, as HTML in the colours it has."""
+    if not _SGR_RE.search(text):
+        return html.escape(_printed(text))
+    pen, how = _Pen(), ""
+    lines = []
+    for line in text.replace("\r\n", "\n").split("\n"):
+        # each thing shown, and how it looks: whole runs of words, or one
+        # character each on a line that goes back over itself
+        shown: list[tuple[str, str]] = []
+        parts = _PRINT_PART_RE.split(line)
+        back = any(_LINE_BACK_RE.fullmatch(p) for p in parts[1::2])
+        at = 0
+        for i, part in enumerate(parts):
+            if i % 2 == 0:
+                words = _strip_ansi(part)
+                run = [(ch, how) for ch in words] if back else [(words, how)]
+                shown[at:at + len(run)] = run
+                at += len(run)
+            elif m := _SGR_RE.fullmatch(part):
+                pen.told(m.group(1))
+                how = pen.says()
+            elif part == "\x08":
+                if at == len(shown):
+                    del shown[at - 1:]
+                at = max(0, at - 1)
+            else:
+                at = 0
+                if "K" in part:
+                    shown = []
+        while back and shown and shown[-1][0].isspace():
+            shown.pop()
+        for look, same in itertools.groupby(shown, key=lambda v: v[1]):
+            words = html.escape("".join(w for w, _ in same))
+            lines.append(f"<span{look}>{words}</span>"
+                         if look and words else words)
+        lines.append("\n")
+    return "".join(lines[:-1])
+
+
 #: LaTeX that MathJax can draw: a formula in its own marks, or one of the
 #: environments that are maths. A tabular is not, and stays as text.
 _TEX_MATH_RE = re.compile(
@@ -100,9 +225,13 @@ _XR_CLASS_RE = re.compile(r"""class\s*=\s*["']?[^"'<>]*\bxr-""", re.I)
 _XR_REPR_RE = re.compile(r"(?:&lt;|<)xarray\.\w+", re.I)
 
 
+_DF_RE = re.compile(
+    r"""class="dataframe"|class='dataframe'|<table class = "data-frame""")
+
+
 def _looks_like_dataframe(htmltext: str) -> bool:
-    # pandas styles its HTML table with class="dataframe"
-    return 'class="dataframe"' in htmltext or "class='dataframe'" in htmltext
+    """By the class pandas and R give their tables, or Julia's."""
+    return bool(_DF_RE.search(htmltext))
 
 
 def _looks_like_xarray(htmltext: str) -> bool:
@@ -124,6 +253,8 @@ class RenderedOutput:
     key: str = ""      # stable per-page id ("c<cell>o<n>") stamped into the
     #                    payload as data-jvout — the raw view's placeholders
     #                    point at the card copy by this key (items.render_raw)
+    unseen: bool = False   # a script the outputs after it need, with nothing
+    #                        to look at: its cell has no output to show
 
 
 _B64_STRIP_RE = re.compile(r"[^A-Za-z0-9+/=]")
@@ -206,9 +337,10 @@ def held_key(data: bytes | str) -> str:
 
 
 def _held(lib: str, htmltext: str, live: str) -> str:
+    still, css = _styled_inside(_inert(htmltext))
     return (f'<div class="rich ot-result plotframe jv-held" data-pt="{lib}">'
             f'<p class="jv-held-says">{html.escape(HELD_SAYS)}</p>'
-            f'<div class="jv-still">{_inert(htmltext)}</div>'
+            f'<div class="jv-still"{css}>{still}</div>'
             f'<template class="jv-live">{live}</template></div>')
 
 
@@ -382,6 +514,144 @@ def _inert(fragment: str) -> str:
     return out if _is_inert(out) else html.escape(fragment)
 
 
+# ---- An output's names and styles are its own ----
+# Every output of every open notebook is in one page, where an id is the
+# first element that has it and a <style> dresses whatever it names. Two
+# figures drawn with Cairo (R, Julia) both call their letters glyph0-1, so
+# the second would be spelt with the first one's. Matplotlib's letters, ticks
+# and points are named parts as well, which a copy of the figure on a slide
+# has to bring with it. And a course's stylesheet would dress the app. So such
+# a picture is an <img>, as in JupyterLab, the rules of an output's <style>
+# are made to hold inside the output, and a stylesheet it calls in from
+# elsewhere, whose rules cannot be, is left out.
+
+#: a picture with a stylesheet, or with a part used by its name
+_SVG_NAMES_RE = re.compile(r"<style\b|url\(\s*[\"']?#|href\s*=\s*[\"']\s*#",
+                           re.I)
+
+
+def _svg_image(svg: str) -> str:
+    """The <img> for a picture whose parts have names, or nothing for one
+    that goes into the page as it is."""
+    if not _SVG_NAMES_RE.search(svg) or not _is_inert(svg):
+        return ""
+    # (without the declaration, which may name the encoding it once had)
+    data = re.sub(r"\A\s*<\?xml\b[^>]*>\s*", "", svg).rstrip().encode(
+        "utf-8", "replace")
+    first: list[str] = []
+    parser = expat.ParserCreate(namespace_separator=" ")
+
+    def opened(name: str, _attrs: dict[str, str]) -> None:
+        first.append(name)
+        parser.StartElementHandler = None
+
+    parser.StartElementHandler = opened
+    try:                           # (an <img> draws nothing but good XML)
+        parser.Parse(data, True)
+    except expat.ExpatError:
+        return ""
+    if first != ["http://www.w3.org/2000/svg svg"]:
+        return ""
+    b64 = base64.b64encode(data).decode("ascii")
+    return ('<img loading="lazy" alt="figure output" '
+            f'src="data:image/svg+xml;base64,{b64}">')
+
+
+_STYLE_RE = re.compile(
+    rf"(<style(?:\s[\s/]*{_NAME}(?:\s*=\s*(?:{_VALUE}))?)*\s*/?>)"
+    r"(.*?)(</style\s*>|\Z)", re.I | re.S)
+_SHEET_RE = re.compile(
+    rf"<link(?:\s[\s/]*{_NAME}(?:\s*=\s*(?:{_VALUE}))?)*\s*/?>", re.I)
+_ID_RE = re.compile(r"""\sid\s*=\s*["']?([^\s"'<>]+)""", re.I)
+
+#: a stylesheet as a browser takes it apart: comments, quoted words (which
+#: a new line ends), addresses, and what opens and closes a block
+_CSS_PART_RE = re.compile(
+    r"""/\*.*?(?:\*/|\Z)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|"""
+    r"""url\(\s*(?!["'\s])(?:\\.|[^)\\])*\)?|\\.|[{};,()\[\]]|"""
+    r"""[^{};,()\[\]\\"'/uU]+|.""", re.I | re.S)
+#: an at-rule with rules in it. Any other's are not (@font-face)
+_CSS_GROUP_RE = re.compile(r"\s*@(?:media|supports|layer|container)\b", re.I)
+#: the page itself, which to an output is the output
+_CSS_PAGE_RE = re.compile(
+    r"\s*(?:(?:html|body|:root)(?![\w.#\[:-])\s*(>\s*)?)+", re.I)
+#: what may be this output's alone: an id, and pandas's own class
+_CSS_OWN_RE = re.compile(r"\s*(?:#([\w-]+)|\.dataframe(?![\w-]))")
+
+
+def _css_inside(css: str, at: str, ids: set[str]) -> str:
+    """A stylesheet whose rules hold inside ``at`` (a selector) and nowhere
+    else. One for an id of the output's own (``ids``) does already."""
+    def held(one: str) -> str:
+        own = _CSS_OWN_RE.match(one)
+        if not one.strip() or (own and (own[1] is None or own[1] in ids)):
+            return one
+        page = _CSS_PAGE_RE.match(one)
+        if not page:
+            return re.sub(r"(?=\S)", lambda _: at + " ", one, count=1)
+        rest = one[page.end():]
+        return f"{at} {'> ' if page[1] else ''}{rest}".rstrip()
+
+    # (in a picture a stylesheet is read as markup first: it is made to say
+    # the same both ways, with no entity and no "<")
+    css = re.sub(r"<!--|-->|<!\[CDATA\[|\]\]>", "", css)
+    for _ in range(5):
+        if (plain := html.unescape(css)) == css:
+            break
+        css = plain
+    else:                          # entities in entities: no stylesheet
+        css = css.replace("&", "")
+    css = re.sub(r"\r\n?|\f", "\n", css).replace("<", "\\3c ")
+    out: list[str] = []
+    said: list[str] = []           # what the next block is for
+    firsts: list[str] = []         # ...and its selectors before the last
+    deep = brackets = 0            # open blocks of a rule, and ( and [
+    for part in _CSS_PART_RE.findall(css):
+        if deep:
+            out.append(part)
+            deep += (part == "{") - (part == "}")
+            continue
+        if part.startswith("/*"):
+            continue
+        if part == "," and not brackets:
+            firsts.append("".join(said))
+            said = []
+            continue
+        if part not in "{};":
+            said.append(part)
+            brackets = max(0, brackets + (part in "([") - (part in ")]"))
+            continue
+        each = [*firsts, "".join(said)]
+        head = ",".join(each)
+        if part == "{" and not head.lstrip().startswith("@"):
+            head = ",".join(map(held, each))
+            deep = 1
+        elif part == "{" and not _CSS_GROUP_RE.match(head):
+            deep = 1
+        if not head.lstrip().lower().startswith("@import"):
+            out.append(head + part)
+        said, firsts, brackets = [], [], 0
+    return "".join(out)
+
+
+def _styled_inside(markup: str) -> tuple[str, str]:
+    """``markup`` with its stylesheets held inside the element it is put in,
+    and the attribute that element needs for it (or none)."""
+    markup = _SHEET_RE.sub("", markup)
+    if not _STYLE_RE.search(markup):
+        return markup, ""
+    mark = hashlib.sha256(
+        markup.encode("utf-8", "surrogatepass")).hexdigest()[:8]
+    at = f'[data-jvcss="{mark}"]'
+    ids = set(_ID_RE.findall(markup))
+    held = _STYLE_RE.sub(
+        lambda m: m[1] + _css_inside(m[2], at, ids) + m[3], markup)
+    # (what is written is asked what _inert asks)
+    if at in held and _is_inert(held):
+        return held, f' data-jvcss="{mark}"'
+    return markup, ""
+
+
 _PLOT_MARKER_RE = re.compile(
     r"bk-root|bokehjs|plotly-graph-div|js-plotly-plot|vega-embed|vega-lite|"
     r"folium-map|leaflet-container|require\(|<script|<iframe", re.I)
@@ -499,6 +769,21 @@ _JS_FIGURE_RE = re.compile(
 _JS_BOX_RE = re.compile(r"data-root-id=|\bbk-|\bBokehJS\b")
 
 
+#: what is in an output's HTML and draws nothing
+_BLANK_RE = re.compile(
+    r"<(script|style|title)\b.*?</\1\s*>|<!--[^<]*?-->|"
+    r"</?(?:!doctype|html|head|body|meta|link)\b[^<>]*>|\s+", re.I | re.S)
+
+
+def _is_blank(htmltext: str) -> bool:
+    """Whether an output's HTML is only that. It is read from its start and
+    no further than the first thing that is not."""
+    at = 0
+    while m := _BLANK_RE.match(htmltext, at):
+        at = m.end()
+    return at == len(htmltext)
+
+
 def _whole_outputs(outputs: list[dict]) -> list[dict]:
     """The outputs as Jupyter draws them, where one is stored in parts. The
     pieces of a stream that follow each other are one: a program that runs
@@ -548,14 +833,14 @@ def render_outputs(outputs: list[dict],
     for out in _whole_outputs(outputs):
         otype = out.get("output_type")
         if otype == "stream":
-            text = _printed(as_text(out.get("text", "")))
-            if text.strip():
+            text = as_text(out.get("text", ""))
+            if _printed(text).strip():
                 # the error stream carries warnings and tracebacks a library
                 # wrote, not what the cell printed
                 ot = "warning" if out.get("name") == "stderr" else "print"
                 rendered.append(RenderedOutput(
                     "text",
-                    f'<pre class="stream ot-{ot}">{html.escape(text)}</pre>',
+                    f'<pre class="stream ot-{ot}">{_coloured(text)}</pre>',
                     ot=ot))
         elif otype in ("execute_result", "display_data"):
             # (a kind with nothing stored under it is not there)
@@ -615,7 +900,8 @@ def render_outputs(outputs: list[dict],
             elif "image/svg+xml" in data:
                 # (a picture: JupyterLab draws one as an <img>, so what a
                 # script in it would do is not seen there either)
-                svg = _inert(as_text(data["image/svg+xml"]))
+                svg = as_text(data["image/svg+xml"])
+                svg = _svg_image(svg) or _inert(svg)
                 rendered.append(RenderedOutput(
                     "image",
                     f'<div class="figframe" data-pt="matplotlib">{svg}</div>',
@@ -630,6 +916,9 @@ def render_outputs(outputs: list[dict],
                 # draws buttons Colab itself answers
                 embed = bool(_LIVE_TAG_RE.search(htmltext)
                              and "colab-df-" not in htmltext)
+                blank = _is_blank(htmltext)
+                if blank and not embed:
+                    continue
                 if _looks_like_xarray(htmltext) and not embed:
                     # jv-xr, not xr-wrap: xarray's repr ships its own
                     # <style> declaring `.xr-wrap{display:block !important}`,
@@ -642,26 +931,30 @@ def render_outputs(outputs: list[dict],
                         f'{_inert(htmltext)}</div>',
                         has_xarray=True, ot="dataset"))
                 elif _looks_like_dataframe(htmltext) and not embed:
+                    safe, css = _styled_inside(_inert(htmltext))
                     rendered.append(RenderedOutput(
                         "html",
-                        f'<div class="rich ot-dataframe">'
-                        f'{_inert(htmltext)}</div>',
+                        f'<div class="rich ot-dataframe"{css}>{safe}</div>',
                         ot="dataframe"))
                 else:
-                    safe, had = (_defuse_scripts(htmltext) if embed
-                                 else (_inert(htmltext), False))
+                    if embed:
+                        safe, had = _defuse_scripts(htmltext)
+                        css = ""
+                    else:
+                        safe, css = _styled_inside(_inert(htmltext))
+                        had = False
                     live = had or _looks_interactive(htmltext)
-                    if out.get("jv_js") == "load":
+                    if out.get("jv_js") == "load" or blank:
                         # a library's own script: no figure, but the ones
                         # after it need it. Alone it has nothing to show
                         lib = _plot_lib(htmltext)
                         drawn = (_held(lib, htmltext, safe) if _HELD.get()
                                  else f'<div class="rich ot-result">{safe}'
                                       "</div>")
-                        if htmltext.lstrip().startswith("<script"):
+                        if blank:
                             drawn = drawn.replace("<div", "<div hidden", 1)
                         rendered.append(RenderedOutput(
-                            "html", drawn, ot="result"))
+                            "html", drawn, ot="result", unseen=blank))
                     elif live:
                         # a live embed is a PLOT (bokeh/vega/folium/… — it
                         # joins the card's plot part and the Plot-types filter)
@@ -671,46 +964,61 @@ def render_outputs(outputs: list[dict],
                             _held(lib, htmltext, safe)
                             if embed and _HELD.get() else
                             f'<div class="rich ot-result plotframe" '
-                            f'data-pt="{lib}">{safe}</div>',
+                            f'data-pt="{lib}"{css}>{safe}</div>',
                             has_interactive=True, ot="result", pt=lib))
                     else:
                         rendered.append(RenderedOutput(
                             "html",
-                            f'<div class="rich ot-result">{safe}</div>',
+                            f'<div class="rich ot-result"{css}>{safe}</div>',
                             ot="result"))
             elif as_text(data.get("text/markdown", "")).strip():
                 # here, not at the top: render/ imports this module
                 from ..render.markdown import md_to_html
+                # (.rawmd: words on the page, drawn as a Markdown cell's are)
                 rendered.append(RenderedOutput(
                     "html",
-                    '<div class="rich ot-result">'
+                    '<div class="rich rawmd ot-result">'
                     f'{md_to_html(as_text(data["text/markdown"]))}</div>',
                     ot="result"))
             elif _TEX_MATH_RE.match(tex):
                 rendered.append(RenderedOutput(
                     "html",
-                    f'<div class="rich ot-result">{html.escape(tex)}</div>',
+                    '<div class="rich rawmd ot-result">'
+                    f'{html.escape(tex)}</div>',
                     ot="result"))
+            elif "application/json" in data:
+                text = json.dumps(data["application/json"], indent=2,
+                                  ensure_ascii=False)
+                ot = _repr_kind(text)
+                rendered.append(RenderedOutput(
+                    "text",
+                    f'<pre class="result ot-{ot}">{html.escape(text)}</pre>',
+                    ot=ot))
+            elif "application/javascript" in data:
+                continue            # it runs in Jupyter, and shows nothing
             elif "text/plain" in data:
-                text = _strip_ansi(as_text(data["text/plain"]))
+                said = as_text(data["text/plain"])
+                text = _strip_ansi(said)
                 if text.strip():
                     # classify the repr so the Output-types filter can offer
                     # numeric / string / list / dict / … not just "print"
                     ot = _repr_kind(text)
                     rendered.append(RenderedOutput(
                         "text",
-                        f'<pre class="result ot-{ot}">{html.escape(text)}</pre>',
+                        f'<pre class="result ot-{ot}">{_coloured(said)}</pre>',
                         ot=ot))
         elif otype == "error":
             # one saved without its traceback still says what went wrong
-            said = out.get("traceback")
-            tb = (_strip_ansi("\n".join(map(as_text, said))
-                              if isinstance(said, list) else as_text(said))
-                  or f"{as_text(out.get('ename'))}: "
-                     f"{as_text(out.get('evalue'))}")
+            told = out.get("traceback")
+            tb = ("\n".join(map(as_text, told)) if isinstance(told, list)
+                  else as_text(told))
+            if not _strip_ansi(tb):
+                tb = (f"{as_text(out.get('ename'))}: "
+                      f"{as_text(out.get('evalue'))}")
+            tb = _coloured(tb)
+            ansi = " ansi" if "<span" in tb else ""
             rendered.append(RenderedOutput(
-                "error",
-                f'<pre class="error ot-error">{html.escape(tb)}</pre>',
+                "error", f'<pre class="error ot-error{ansi}">{tb}</pre>',
                 ot="error"))
     if key:
         # Every payload above opens with a tag this module builds, and

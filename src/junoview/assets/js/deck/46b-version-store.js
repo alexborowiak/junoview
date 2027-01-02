@@ -621,6 +621,37 @@
       }).then(function(){return s.wipe('pictures',K);});
     });
   }
+  /* every record of a presentation, as stored, or null when it has no
+     version... */
+  function vsHold(K){
+    return vsTx('readonly',function(s){
+      return s.get('index',[K]).then(function(v){
+        var had=vsIndexNorm(v);
+        if(!had.ix.length) return null;
+        return vsSeq(['versions','pictures'],function(n){
+          had[n]={};
+          return s.keys(n,K).then(function(ks){
+            return vsSeq(ks,function(k){
+              return s.get(n,[K,k]).then(function(r){had[n][k]=r;});});
+          });
+        }).then(function(){return had;});
+      });
+    });
+  }
+  /* ...and put back under the name K, unless that has versions by now */
+  function vsPutBack(K,had){
+    return vsTx('readwrite',function(s){
+      return s.get('index',[K]).then(function(v){
+        if(vsIndexNorm(v).ix.length) return false;
+        return vsSeq(['versions','pictures'],function(n){
+          return vsSeq(Object.keys(had[n]),function(k){
+            return s.put(n,[K,k],had[n][k]);});
+        }).then(function(){
+          return s.put('index',[K],{ix:had.ix,ptr:had.ptr,pv:had.pv});
+        }).then(function(){return true;});
+      });
+    });
+  }
   /* the versions follow a presentation to its new name, pictures and
      all, in one transaction: what the new name held before goes */
   function vsRenameAll(K1,K2){

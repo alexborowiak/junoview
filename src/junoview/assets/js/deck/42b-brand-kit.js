@@ -351,12 +351,12 @@
     var pics={},pw={};
     (kit.pics||[]).forEach(function(p){pics[p.id]=p;});
     ((old&&old.pics)||[]).forEach(function(p){pw[p.id]=p;});
-    (pres.slides||[]).forEach(function(sl){(sl.annots||[]).forEach(function(a){
+    slidesOwn().forEach(function(sl){(sl.annots||[]).forEach(function(a){
       if(!a||a.k!=='image'||!a.kp||!pics[a.kp]||!pw[a.kp]) return;
       if(a.src===pw[a.kp].src&&a.src!==pics[a.kp].src){
         a.src=pics[a.kp].src;delete a.okey;}});});
     var n=0;
-    (pres.slides||[]).forEach(function(sl){(sl.annots||[]).forEach(function(a){
+    slidesOwn().forEach(function(sl){(sl.annots||[]).forEach(function(a){
       if(!a||a.k!=='text'||!a.style) return;
       if(keep.has(a)) restampStyle(a,keep.get(a)); else applyStyleTo(a,a.style);
       n++;

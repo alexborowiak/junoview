@@ -43,6 +43,7 @@ from decks_browser_helpers import (
     open_link_picker,
     project_files,
     serve,
+    until,
 )
 from junoview.web import build_web
 
@@ -429,7 +430,7 @@ def test_a_folder_saves_as_a_directory_and_opens_from_it(page):
     _on_page(pg)
     pg.evaluate(OPFS)
     pg.evaluate("document.getElementById('mi-fsave').click()")   # File
-    pg.wait_for_function("""async()=>{const r=await navigator.storage
+    until(pg, """async()=>{const r=await navigator.storage
       .getDirectory();try{const d=await r.getDirectoryHandle(
       'Climate.junoview');await d.getFileHandle('group.junoview.html');
       return true;}catch(e){return false;}}""", timeout=10000)
@@ -487,7 +488,7 @@ def test_the_folder_on_disk_follows_edits_and_files_taken_out(page):
     _on_page(pg)
     pg.evaluate(OPFS)
     pg.evaluate("document.getElementById('mi-fsave').click()")   # File
-    pg.wait_for_function("""async()=>{try{const d=await (await navigator
+    until(pg, """async()=>{try{const d=await (await navigator
       .storage.getDirectory()).getDirectoryHandle('Climate.junoview');
       await d.getFileHandle('group.junoview.html');return true;}
       catch(e){return false;}}""", timeout=10000)
@@ -501,7 +502,7 @@ def test_the_folder_on_disk_follows_edits_and_files_taken_out(page):
     pg.evaluate("document.getElementById('hm-newslide').click()")
     time.sleep(0.4)
     pg.keyboard.press("Control+s")
-    pg.wait_for_function("""async()=>{const d=await (await navigator.storage
+    until(pg, """async()=>{const d=await (await navigator.storage
       .getDirectory()).getDirectoryHandle('Climate.junoview');
       const t=await (await (await d.getFileHandle('Intro.junoview.html'))
       .getFile()).text();return t.indexOf('Slide 4 of 4')>0
@@ -513,7 +514,7 @@ def test_the_folder_on_disk_follows_edits_and_files_taken_out(page):
     click(pg, "#deck-folder .fdp-row[data-deck='Climate - Results'] .fdp-more")
     # the menu entry reads "Take out of the project"
     click(pg, ".sh-menu .vw-opt", text="Take out of the project")
-    pg.wait_for_function("""async()=>{const d=await (await navigator.storage
+    until(pg, """async()=>{const d=await (await navigator.storage
       .getDirectory()).getDirectoryHandle('Climate.junoview');
       try{await d.getFileHandle('Results.junoview.html');return false;}
       catch(e){return true;}}""", timeout=10000)
@@ -1041,7 +1042,7 @@ def test_a_binders_files_save_as_one_folder_in_the_default_folder(page):
     _open_from_page(pg)
     assert pg.evaluate("SemApp.deckState().name") == "Climate - Intro"
     pg.evaluate("document.getElementById('tg-folder').click()")
-    pg.wait_for_function("""async()=>{try{const d=await (await (await
+    until(pg, """async()=>{try{const d=await (await (await
       navigator.storage.getDirectory()).getDirectoryHandle('Talks'))
       .getDirectoryHandle('Climate.junoview');
       await d.getFileHandle('group.junoview.html');return true;}
@@ -1055,7 +1056,7 @@ def test_a_binders_files_save_as_one_folder_in_the_default_folder(page):
     # the next save of a file in it goes there too, and nowhere else
     click(pg, "#hm-newslide")
     pg.keyboard.press("Control+s")
-    pg.wait_for_function("""async()=>{const d=await (await (await
+    until(pg, """async()=>{const d=await (await (await
       navigator.storage.getDirectory()).getDirectoryHandle('Talks'))
       .getDirectoryHandle('Climate.junoview');
       const t=await (await (await d.getFileHandle('Intro.junoview.html'))
@@ -1083,7 +1084,7 @@ def test_a_file_that_could_not_be_written_is_not_left_empty(page):
     assert _names(pg, "Talks") == {}
     # ...and the next save makes it, with what it holds
     pg.keyboard.press("Control+s")
-    pg.wait_for_function("""async()=>{try{const d=await (await navigator
+    until(pg, """async()=>{try{const d=await (await navigator
       .storage.getDirectory()).getDirectoryHandle('Talks');
       const f=await (await d.getFileHandle('sea-ice.junoview.html'))
       .getFile();return f.size>0;}catch(e){return false;}}""",

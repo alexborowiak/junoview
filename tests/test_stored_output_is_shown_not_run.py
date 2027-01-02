@@ -29,8 +29,9 @@ EXAMPLE = (Path(__file__).resolve().parent.parent / "examples"
 def _out(markup: str, mime: str = "text/html"):
     got = render_outputs([{"output_type": "display_data",
                            "data": {mime: markup}}])
-    assert len(got) == 1
-    return got[0]
+    assert len(got) < 2
+    # (one with nothing in it to look at is no output)
+    return got[0] if got else outputs.RenderedOutput("html", "")
 
 
 class _Seen(html.parser.HTMLParser):
@@ -234,6 +235,31 @@ def test_a_hostile_length_is_read_in_a_moment():
         outputs._inert(part * 3000 + " onclick=f()")
     outputs._inert("<a" + " " * 30000 + "onclick=f()")
     assert time.perf_counter() - t < 10
+
+
+@pytest.mark.parametrize("bad", [
+    "<script>" * 20000, "<title>" * 20000, "<!-- " * 20000,
+    "<style>&" + "amp;" * 60000 + "lt;img src=x onerror=f()>",
+    "<style>a" + "," * 60000 + "{}", "<style>" + "(" * 60000,
+    "<style>@media x{" * 20000, "<link " * 20000,
+], ids=range(8))
+def test_a_hostile_output_is_read_in_a_moment_too(bad):
+    t = time.perf_counter()
+    _out(bad + "<p>x</p>")
+    assert time.perf_counter() - t < 5
+
+
+def test_a_number_too_long_to_be_a_colour_is_none():
+    pre = '<pre class="stream ot-print">'
+    got = render_outputs([{"output_type": "stream", "name": "stdout",
+                           "text": f"\x1b[{'9' * 5000}mred\x1b[31mred"}])
+    assert got[0].payload == (
+        f'{pre}red<span class="ansi-red">red</span></pre>')
+
+
+def test_a_stylesheet_with_half_a_letter_in_it_is_read():
+    got = _out('<style>p::after{content:"\ud83d"}</style><p>x</p>')
+    assert "data-jvcss" in got.payload and "<p>x</p>" in got.payload
 
 
 # ---------------------------------------------------------------------------

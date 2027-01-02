@@ -262,6 +262,16 @@
     talkBlackSync();
     advHold();          /* no time runs while the screen is black */
   }
+  /* A step asked for with the screen black or white brings the slide back
+     and goes no further, as in an exported page: nobody sees where a show
+     under it has got to. A step the show takes by itself (a recording's)
+     leaves the screen as it is. */
+  function talkUncover(){
+    if(!talkBlackEl||mode!=='view') return false;
+    if(typeof narrSelf!=='undefined'&&narrSelf) return false;
+    talkBlack(false);
+    return true;
+  }
   /* ---- The show in a window, or over the whole screen ----
      A show fills the screen unless it was started In a window: then it has
      this window and nothing more, so a call, a chat or notes stay in view
@@ -811,6 +821,7 @@
       per.forEach(function(x){
         var d=x.deck,made=0;
         x.keep.forEach(function(k){
+          partAllow(k[0]);
           k[1].forEach(function(st){
             var a=inkToDraw(st); if(!a) return;
             k[0].annots=k[0].annots||[];k[0].annots.push(a);made++;
@@ -859,6 +870,26 @@
     if(st.t==='hl') a.op=INK_HL_OP;
     return a;
   }
+  /* ---- The keys stay the talk's ----
+     While presenting, a control worked with the mouse gives the keys back,
+     as a slider on a slide does (48t): with the focus left on it, Space and
+     Enter would press it again, a list would take the arrows and a
+     clicker's Page Down, and the bar it is in would not fold. One reached
+     with Tab keeps them. `root` is the editor, or the presenter window's
+     page; `live` says whether the show is on. */
+  var showHand=false;       /* the last press was the pointer's, not a key's */
+  function showKeysKeep(root,live){
+    root.addEventListener('pointerdown',function(){showHand=true;},true);
+    root.addEventListener('keydown',function(){showHand=false;},true);
+    function back(e){
+      var t=showHand&&live()&&e.target.closest
+        &&e.target.closest('button,a,summary,select,[type=checkbox]');
+      /* (a list is open from its click until something in it is chosen) */
+      if(t&&(t.tagName!=='SELECT'||e.type==='change')) t.blur();
+    }
+    root.addEventListener('click',back,true);
+    root.addEventListener('change',back,true);
+  }
   /* ---- The presenting bar folds away ----
      Stop presenting, Open now and Running late are folded away rather than
      sitting in a bar across the top of the audience's screen. A faint
@@ -873,13 +904,19 @@
   function presBarApply(){
     if(!deckEl) return;
     var peek=deckEl.classList.contains('top-peek');
+    var was=deckEl.classList.contains('top-pinned');
     deckEl.classList.toggle('top-pinned',presBarPinned);
+    /* kept over a docked Open now bar, it has a row of the page (deck.css) */
+    if(was!==presBarPinned&&mode==='view'&&barDocked()) applyZoom();
     var h=$('#deck-top-handle');
     if(h) h.setAttribute('aria-expanded',String(presBarPinned||peek));
   }
   function presBarPeek(on){
     clearTimeout(presBarT);presBarT=null;
     if(deckEl) deckEl.classList.toggle('top-peek',!!on);
+    /* as far down as an Open now strip goes while it is out */
+    var b=on&&$('#deck-top-bar');
+    if(b) deckEl.style.setProperty('--presbar-h',b.offsetHeight+'px');
     presBarApply();
   }
   function presBarPin(on){
@@ -889,6 +926,7 @@
   }
   function presBarBoot(){
     presBarPinned=lsGet(PRESBAR_KEY+SCOPE)==='1';
+    if(deckEl) showKeysKeep(deckEl,function(){return mode==='view';});
     var h=$('#deck-top-handle'),fold=$('#deck-top-fold');
     var bar=$('#deck-top-bar');
     if(h) h.addEventListener('click',function(e){
@@ -900,14 +938,17 @@
     });
     /* the top edge brings it; leaving lets it go a beat later, so a
        pointer on its way to a button does not lose the bar under it --
-       and never while the Open now drawer it anchors is out */
+       and never while the Open now drawer it anchors is out. Docked, that
+       is part of the page: the bar lies over the head of a rail, and stays
+       for a strip, which is under it, as long as the pointer is there. */
     if(deckEl) deckEl.addEventListener('mousemove',function(e){
       if(mode!=='view'||presBarPinned) return;
       var peek=deckEl.classList.contains('top-peek');
       if(!peek){if(e.clientY<=6) presBarPeek(true);return;}
       var r=bar?bar.getBoundingClientRect():null;
-      var dr=$('#deck-pres-drawer');
-      if((r&&e.clientY<=r.bottom+14)||(dr&&!dr.hidden)){
+      var dr=$('#deck-pres-drawer'),dc=dr&&!dr.hidden&&dr.classList;
+      if((r&&e.clientY<=r.bottom+14)||(dc&&!dc.contains('dock-left')
+          &&(!dc.contains('dock-top')||dr.contains(e.target)))){
         clearTimeout(presBarT);presBarT=null;return;}
       if(!presBarT) presBarT=setTimeout(function(){
         presBarT=null;

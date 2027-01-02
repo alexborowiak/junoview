@@ -1312,15 +1312,17 @@
   /* the folder a new thing goes into: the selected folder, or the folder
      of the selected file, or the top */
   function pjtHereDir(){
-    var k=pjtSel||'';
-    if(k.indexOf('p:')===0) return k.slice(2);
+    var k=pjtSel||'',bn=projOn(),b=projRec(bn);
+    /* (a folder deleted, or taken back by Undo, is no place) */
+    if(b&&k.indexOf('p:')===0&&projDirsAll(b).indexOf(k.slice(2))>=0)
+      return k.slice(2);
     /* (File control's Large icons show one folder at a time: that one,
        whether or not the Files panel lists the selected file) */
     var shown=$('#deck-folder .fdp-icons .fdp-ig');
     if(shown) return shown.dataset.path||'';
-    var row=k?pjtRowFor(k):null;
-    if(!row) return '';
-    var bn=projOn(),b=projRec(bn);
+    /* the file's row, in File control's list or the panel */
+    if(!$$('#deck-folder .fdp-files>[data-key]').some(function(r){
+      return r.dataset.key===k;})&&!pjtRowFor(k)) return '';
     if(k.indexOf('f:')===0){
       var f=projFile(bn,k.slice(2));return f?projParent(f.path):'';}
     if(k.indexOf('d:')===0&&b){
@@ -1406,9 +1408,9 @@
     else if(typeof folderPage==='function') folderPage(bn);
     setTimeout(function(){
       var row=null;
-      /* (the row itself: its tick carries the same key) */
-      $$('#deck-folder .fdp-files>[data-key]').forEach(function(r){
-        if(r.dataset.key===key) row=r;});
+      /* (the row or tile itself: its tick carries the same key) */
+      $$('#deck-folder .fdp-files [data-key]:not(.fdp-tick)').forEach(
+        function(r){if(r.dataset.key===key) row=r;});
       if(!row) return;
       $$('#deck-folder .is-sel').forEach(function(x){
         x.classList.toggle('is-sel',false);});
@@ -1431,26 +1433,51 @@
     pjtSel='f:'+id;
     projTabShow(bn,'f:'+id);
   }
+  /* every folder of the project, one known only by what is in it too */
+  function projDirsAll(b){
+    return projTreeModel(b,{}).filter(function(r){return r.k==='dir';})
+      .map(function(r){return r.path;});
+  }
+  /* the folder typed as `path`, as it is spelt in the project when it is
+     there */
+  function projDirAs(b,path){
+    return projDirsAll(b).filter(function(d){
+      return d.toLowerCase()===path.toLowerCase();})[0]||path;
+  }
+  /* why nothing else can be called `path` in the project, or '': a folder or
+     a file there has the name, whatever its capitals (a disk takes them for
+     the same). `self`: the folder or file renamed, which may keep it. */
+  function projPathSays(bn,path,self){
+    var b=projRec(bn),low=path.toLowerCase();
+    function has(p){return p!==self&&p.toLowerCase()===low;}
+    return projDirsAll(b).some(has)
+      ?'There is a folder called “'+projBase(path)+'” already'
+      :(b.files||[]).some(function(f){return has(f.path);})
+        ?'There is a file called “'+projBase(path)+'” already':'';
+  }
+  /* askText's check of a new folder's name, where a / makes a folder in a
+     folder */
+  function projFolderSays(v){
+    return projNameSays(String(v||'').replace(/[\/\\]/g,''))
+      &&'Names cannot have < > : " | ? *';
+  }
   function projNewFolder(bn,parent){
     askText({title:parent?('New folder in “'+parent+'”'):'New folder',
       label:'Name',value:'',ok:'Create',placeholder:'images',
       check:function(v){
-        /* (a / makes a folder in a folder) */
-        var say=projNameSays(String(v||'').replace(/[\/\\]/g,'')),
-          path=projJoin(parent,projPathNorm(v||'')).toLowerCase();
-        return say?'Names cannot have < > : " | ? *'
-          :(projRec(bn).dirs||[]).some(function(d){
-            return d.toLowerCase()===path;})
-            ?'There is a folder called that already':'';}},function(v){
+        return projFolderSays(v)
+          ||projPathSays(bn,projJoin(parent,projPathNorm(v||'')));
+      }},function(v){
       var nm=projPathNorm(v||'');
       if(!nm) return;
-      var b=projRec(bn),path=projJoin(parent,nm);
-      if((b.dirs||[]).indexOf(path)>=0){
-        toast('There is a folder “'+path+'” already');return;}
+      var path=projJoin(parent,nm);
       projStep(bn,'New folder “'+nm+'”',function(){
         projEdit(bn,function(r){r.dirs=projDirsNorm(r.dirs.concat([path]));});
         return true;});
       if(parent) pjtShutSet(bn,parent,false);
+      /* the new folder is the one picked, in File control's list and in
+         the panel: what is made next goes into it */
+      if($('#deck-folder')){projShowRow(bn,'p:'+path);return;}
       pjtSel='p:'+path;
       pjtRender();
       var row=pjtRowFor('p:'+path);
@@ -1644,10 +1671,9 @@
       toast('A folder cannot go inside itself');return false;}
     var pre=from+'/';
     function re(p){return p===from?to:p.indexOf(pre)===0?to+p.slice(from.length):p;}
-    var b=projRec(bn);
-    if((b.dirs||[]).indexOf(to)>=0||(b.files||[]).some(function(f){
-      return f.path.toLowerCase()===to.toLowerCase();})){
-      toast('There is something called “'+to+'” there already');return false;}
+    var say=projPathSays(bn,to,from);
+    if(say){
+      toast(say+(projParent(to)?' in “'+projParent(to)+'”':''));return false;}
     /* Folded or open as it was, and each folder in it; picked, and on
        screen in Large icons, under its new name. Before the edit, which
        draws the list. */
@@ -1708,6 +1734,25 @@
     }
     return false;
   }
+  /* the ending of the file at `path`, its dot and all ('' for none, as in
+     "Fig 1.2") */
+  function projEnding(path){
+    var m=/\.(junoview-(kit|template)|\d*[a-z][a-z0-9]{0,7})$/i
+      .exec(projBase(path));
+    return m?m[0]:'';
+  }
+  /* The name typed for the file at `path`, as it is kept: with the ending
+     the file has when none is typed. Without it a references file is no
+     references, a brand kit no kit, and a picture opens in no program. (A
+     picture named "map.final" has none typed.) */
+  function projNamed(path,v){
+    var nm=projPathNorm(v||''),end=projEnding(path),e=projExt(nm);
+    if(!nm||!end||nm.slice(-end.length).toLowerCase()===end.toLowerCase())
+      return nm;
+    return !/^\.junoview-/i.test(end)&&(PROJ_TYPES[e]
+      ||/[a-z]/.test(e)&&projKindOf({path:path})==='text')?nm
+      :projPathNorm(nm+end);
+  }
   function projRename(bn,key,then,more){
     var b=projRec(bn);
     if(!b) return;
@@ -1721,10 +1766,12 @@
     if(key.indexOf('p:')===0){
       var from=key.slice(2);
       askText({title:'Rename the folder “'+projBase(from)+'”',
-        value:projBase(from),ok:'Rename',check:projNameSays},function(v){
+        value:projBase(from),ok:'Rename',check:function(v){
+          return projNameSays(v)||projPathSays(bn,
+            projJoin(projParent(from),projPathNorm(v||'')),from);}},
+        function(v){
         var nm=projPathNorm(v||'');
         if(!nm||nm===projBase(from)) return;
-        if(nm.indexOf('/')>=0){toast('A name, without a slash');return;}
         projStep(bn,'Rename of the folder “'+projBase(from)+'”',function(){
           return projMoveDir(bn,from,projJoin(projParent(from),nm));});
       });
@@ -1733,13 +1780,13 @@
     var id=key.slice(2),f=projFile(bn,id);
     if(!f) return;
     askText({title:'Rename “'+projBase(f.path)+'”',value:projBase(f.path),
-      ok:'Rename',check:projNameSays},function(v){
-      var nm=projPathNorm(v||'');
+      ending:projEnding(f.path),ok:'Rename',check:function(v){
+        return projNameSays(v)||projPathSays(bn,
+          projJoin(projParent(f.path),projNamed(f.path,v)),f.path);}},
+      function(v){
+      var nm=projNamed(f.path,v);
       if(!nm||nm===projBase(f.path)) return;
-      if(nm.indexOf('/')>=0){toast('A name, without a slash');return;}
       var to=projJoin(projParent(f.path),nm);
-      if(projFreePath(projRec(bn),to,id)!==to){
-        toast('There is a file called “'+nm+'” there already');return;}
       /* nor a file the project does not know, on disk (a name differing
          only in case is the same file there) */
       var same=nm.toLowerCase()===projBase(f.path).toLowerCase();
@@ -1963,8 +2010,8 @@
       'Sources to cite').id='pjt-new-bib';
     pjtMenuRow(m,bic('text'),'Text file',function(){
       askText({title:'New text file',label:'Name',value:'notes.txt',
-        ok:'Create',check:projNameSays},function(v){
-        var nm=projPathNorm(v||'');
+        ending:'.txt',ok:'Create',check:projNameSays},function(v){
+        var nm=projNamed('notes.txt',v);
         if(nm) projNewText(bn,dir,nm);});
     },'Plain text, Markdown or CSV').id='pjt-new-text';
     pjtMenuRow(m,bic('album')||bic('image'),'Photo album',function(){
@@ -2017,6 +2064,7 @@
         projAddExisting(bn,path);});
       pjtMenuRow(m,bic('pen'),'Rename',function(){projRename(bn,key);});
       pjtMoveRows(m,bn,key);
+      menuLine(m);
       pjtMenuRow(m,bic('trash'),'Delete the folder',function(){projDeleteDir(bn,path);},
         'Delete the folder’s pictures and references, and move other files up',
         'warn');
@@ -2070,6 +2118,7 @@
         'Keep a whole copy in the project');
       if(mm.own) pjtSendRows(m,bn,key,ev);
       pjtMoveRows(m,bn,key);
+      menuLine(m);
       if(!mm.own||dhere)
         pjtMenuRow(m,bic('minus'),'Take out of the project',function(){
           fdpTakeOut(bn,mm);},
@@ -2116,6 +2165,7 @@
         'Save a copy outside the project');
       pjtSendRows(m,bn,key,ev);
       pjtMoveRows(m,bn,key);
+      menuLine(m);
       pjtMenuRow(m,bic('trash'),'Delete',function(){projDeleteFile(bn,f.id);},
         'You will be asked first','warn');
     }
@@ -2148,7 +2198,7 @@
       ['d:'+nm]);
     toast('Duplicated: “'+binderShort(bn,{deck:nm})+'” is beside '
       +'the original',5000);
-    projAfterDup();
+    projAfterDup(bn,many?'':'d:'+nm);
     return nm;
   }
   /* a picture, references or text file copied beside itself: "map 2.png" */
@@ -2176,8 +2226,8 @@
         projDirty(bn,nid);
         if(!many) projMade(bn,'Duplicate of '+projKeysSay(bn,['f:'+id]),
           ['f:'+nid]);
-        toast('Duplicated as '+path,5000);
-        projAfterDup();
+        toast('Duplicated: “'+projBase(path)+'” is beside the original',5000);
+        projAfterDup(bn,many?'':'f:'+nid);
         return nid;
       });
     });
@@ -2221,10 +2271,11 @@
   /* what Undo puts back after a move: both projects and the file as they
      were, and the copy made gone. `names`: the files the step names, kept
      up with renames; `before` reads what was done to the copy since into
-     the step; `redo` moves it over again. */
+     the step; `after` is given the names that had to change too (`ren`,
+     folderUndoPuts); `redo` moves it over again. */
   function projSendUndo(label,snaps,names,before,after,redo){
     folderUndoKeep({label:label,snaps:snaps,names:names,before:before,
-      then:function(u){after(u);projAfterDup();},redo:redo});
+      then:function(u,ren){after(u,ren);projAfterDup();},redo:redo});
   }
   /* (`true`, or a promise from the next one, when there is such a file) */
   function projSendDeck(bn,deck,to,move){
@@ -2245,6 +2296,9 @@
     projectKeepNew(copy);
     binderEdit(to,function(r){r.members.push({deck:nm,own:1});});
     if(move){
+      /* its versions go with it, before the original is deleted with
+         what versions it has */
+      histRename(deck,nm);
       projFilesGo(bn,[deck],function(){
         binderRemove(bn,deck,true);
         deletePresByName(deck,sn);
@@ -2256,7 +2310,10 @@
           c=JSON.parse(c);w=JSON.parse(w);
           c.name=u.names[1];if(w.origin) c.origin=w.origin;
           u.snaps[c.name]=JSON.stringify(c);
-        },function(u){deletePresByName(u.names[0],u.names[0]);},
+        },function(u,ren){
+          histRename(u.names[0],ren[u.names[1]]||u.names[1]);
+          deletePresByName(u.names[0],u.names[0]);
+        },
         function(u){
           return projSendDeck(u.names[2],u.names[1],u.names[3],true);});
       toastUndo('Moved “'+sn+'” to the project “'+to+'”'+as,'Undo',
@@ -2306,14 +2363,22 @@
               return projSendFile(u.names[0],id,u.names[1],true);});
         } else projMade(to,'Copy of “'+projBase(f.path)+'” to “'+to+'”',
           ['f:'+nid],{also:bn});
-        toast((move?'Moved ':'Copied ')+projBase(f.path)+' to the project “'
-          +to+'”'+(projBase(path)===projBase(f.path)?''
-            :' as '+projBase(path)),5000);
+        var said='“'+projBase(f.path)+'” to the project “'+to+'”'
+          +(projBase(path)===projBase(f.path)?''
+            :' as “'+projBase(path)+'”');
+        if(move) toastUndo('Moved '+said,'Undo',fdpUndoThis());
+        else toast('Copied '+said,5000);
         projAfterDup();
       });
     });
   }
-  function projAfterDup(){
+  /* The lists drawn again after a copy. `key`: the copy, which is picked as
+     a file just made is, so F2 names it and not the original. */
+  function projAfterDup(bn,key){
+    if(key&&projOn()===bn){
+      if($('#deck-folder')){projShowRow(bn,key);return;}
+      pjtSel=key;
+    }
     if(typeof pjtRender==='function') pjtRender();
     if($('#deck-folder')&&typeof folderPageDraw==='function') folderPageDraw();
   }
@@ -2458,8 +2523,8 @@
       }
       var l=stage.querySelector('.annot-layer'),
         lr=l?l.getBoundingClientRect():null,ok=lr&&lr.width&&lr.height;
-      var ar=(f.w&&f.h)?f.h/f.w:0.75,w=40,
-        h=Math.max(8,Math.min(86,w*(ok?lr.width/lr.height:16/9)*ar));
+      var fit=newPicSize((f.w&&f.h)?f.h/f.w:0.75,ok?lr.width/lr.height:16/9),
+        w=r2(fit.w),h=fit.h;
       var cx=ok?(x-lr.left)/lr.width*100:50,cy=ok?(y-lr.top)/lr.height*100:50;
       function r2(v){return Math.round(v*100)/100;}
       var img={k:'image',w:w,h:r2(h),src:data,pf:id,
@@ -2606,7 +2671,9 @@
      A picture, a references file, a text file and the list of every
      picture are pages, not decks: each opens over the editor (the ribbon
      rests, as it does under File control) and is a tab of its own. */
-  var projPageKey='',projPageBn='',projPageNoKeep=false;
+  /* `projPageNext`: the page an address names, in a project on its way
+     (folderPageNow) */
+  var projPageKey='',projPageBn='',projPageNoKeep=false,projPageNext='';
   /* A page of the project's own on screen: 'files' with File control up,
      'page' with a picture, a references file, a text file or an album up;
      '' with a file open. The file the editor holds under such a page is
@@ -2618,12 +2685,7 @@
     return $('#deck-folder')?'files'
       :(projPageKey&&projPageKey!=='empty')?'page':'';
   }
-  /* what is on screen, for a page of the app's own to come back to */
-  if(APP) APP.deckHere=function(){
-    if(deckEl.hidden||!pres) return null;
-    return {proj:projUp()==='files'?binderOn()||projPageBn:'',name:pres.name};
-  };
-  /* ...and what is drawn from it, as such a page comes or goes */
+  /* what is drawn from it, as such a page comes or goes */
   var projUpWas='';
   function projUpSync(){
     var up=projUp();
@@ -2736,6 +2798,7 @@
     projPageDraw();
     renderPresTabs();
     shtWas='';shtRender();
+    if(typeof routeSync==='function') routeSync();
   }
   function projPageClose(quiet){
     var ov=$('#deck-pfile');
@@ -4131,7 +4194,30 @@
      pane lists them. This page is the file itself: its BibTeX to edit,
      and each entry with Cite, which puts [@key] where you were in the file
      you came from. */
-  var projBibT=0;
+  /* What is typed in the field of a .bib or text file's page is kept when
+     the typing stops, and owed until then (quietOwe): a save, or the page
+     reloaded, a moment after the last word has that word too.
+     `keep` puts the field's words in the file and `then` draws what shows
+     them. */
+  var projTextT=0,projTextWait=null;
+  function projTextFlush(){
+    var keep=projTextWait;
+    projTextWait=null;quietPaid(projTextFlush);
+    if(keep) keep();
+  }
+  /* words waiting are not kept: the file's were read again or replaced */
+  function projTextDrop(){
+    clearTimeout(projTextT);projTextWait=null;quietPaid(projTextFlush);
+  }
+  function projTextTyped(ta,keep,then){
+    ta.addEventListener('input',function(){
+      clearTimeout(projTextT);
+      if(projTextWait!==keep) projTextFlush();   /* another file's */
+      projTextWait=keep;quietOwe(projTextFlush);
+      projTextT=setTimeout(function(){
+        projTextFlush();if(then) then();},450);
+    });
+  }
   function projBibPage(col,bn,f){
     var got=bibParse(f.text||''),keys=Object.keys(got.entries);
     /* its folder only when it is in one: the name is the title above */
@@ -4169,16 +4255,9 @@
     /* A file kept in step with a file on your computer stays so until it
        is changed here, which unties it. Refresh from source drops an edit
        still waiting. */
-    ta.addEventListener('input',function(){
-      clearTimeout(projBibT);
-      projBibT=setTimeout(function(){
-        var now=projFile(bn,f.id);
-        if(!now) return;
-        projTextSet(bn,f.id,ta.value);
-        if(now.from) projSrcUntie(bn,f.id,true);
-        projPageDraw();
-        if(!deckEl.hidden) renderSlide();
-      },450);
+    projTextTyped(ta,function(){projTextKeep(bn,f.id,ta.value);},function(){
+      projPageDraw();
+      if(!deckEl.hidden) renderSlide();
     });
     if(f.from) projSrcTextLine(left,bn,f);
     left.appendChild(ta);
@@ -4219,6 +4298,7 @@
     if(!deck) return;
     projPageClose(true);
     renderPresTabs();
+    if(typeof routeSync==='function') routeSync();
     setTimeout(function(){
       var s=pres.slides[cur];
       var a=(s&&typeof selAnnot==='number')?(s.annots||[])[selAnnot]:null;
@@ -4242,6 +4322,13 @@
     });
     projBibMemo=null;
   }
+  /* words typed on the file's page, which unties it from its source */
+  function projTextKeep(bn,id,text){
+    var f=projFile(bn,id);
+    if(!f||f.text===text) return;
+    projTextSet(bn,id,text);
+    if(f.from) projSrcUntie(bn,id,true);
+  }
   function projTextPage(col,bn,f){
     projPageHead(col,bic('text'),projBase(f.path),f.path+', '
       +projSizeWords((f.text||'').length));
@@ -4257,15 +4344,7 @@
     ta.value=f.text||'';
     ta.setAttribute('aria-label','The words of '+projBase(f.path));
     if(f.from) projSrcTextLine(col,bn,f);
-    ta.addEventListener('input',function(){
-      clearTimeout(projBibT);
-      projBibT=setTimeout(function(){
-        var now=projFile(bn,f.id);
-        if(!now) return;
-        projTextSet(bn,f.id,ta.value);
-        if(now.from) projSrcUntie(bn,f.id,true);
-      },450);
-    });
+    projTextTyped(ta,function(){projTextKeep(bn,f.id,ta.value);});
     col.appendChild(ta);
   }
 
@@ -4416,30 +4495,98 @@
     projAddDir=dir||'';
     binderAddDialog(bn,'open');
   }
-  /* Move into the project: the copy is made as Copy into project makes
-     it, then every other project that linked the original links the copy,
-     and the original is deleted (its tab closed, its draft gone). A file
-     of it on this computer is left where it is, since nothing here deletes
-     a file on disk. */
-  function projMoveIn(bn,src,copy){
-    savedNameList().concat(draftNames()).forEach(function(other){
-      if(other===bn) return;
-      var f=presFacts(other);
-      if(!f||f.kind!=='binder') return;
-      if((f.members||[]).indexOf(src)<0) return;
-      binderEdit(other,function(r){
-        var hit=false;
-        r.members.forEach(function(m){
-          if(m.deck===src&&!m.own){m.deck=copy;hit=true;}});
-        return hit?undefined:false;
+  /* ---- A file of no project into one ----
+     It becomes the project's own, named for it, with its versions; a
+     project that links it links it still (renamePresByName). A file of it
+     on this computer is let go of and stays there. Gives its name in the
+     project, '' when it could not go. `loc`: the folder it goes into. */
+  function projMoveIn(bn,src,loc){
+    if(!projRec(bn)||fileOwnProject(src)) return '';
+    flushTextEdits();
+    if(rawOpenNames().indexOf(src)>=0&&!(pres&&pres.name===src))
+      closeOpenPresentation(src);
+    fileForget(src);
+    var as=binderFreeName(bn+' - '+src);
+    if(renamePresByName(src,as,true)!==true) return '';
+    binderEdit(bn,function(r){
+      var m=r.members.filter(function(x){return x.deck===as;})[0];
+      /* (one it only linked is its own now) */
+      if(!m) r.members.push(m={deck:as});
+      m.own=1;delete m.ro;
+      if(loc) m.loc=loc;
+    });
+    return as;
+  }
+  /* several, as one step of File control's Undo: null when none went */
+  function projMoveAll(bn,srcs,loc){
+    var files=srcs.map(function(s){return fileHandles[s];}),as=[],held=[];
+    srcs.forEach(function(s,i){
+      var n=projMoveIn(bn,s,loc);
+      if(n){as.push(n);held.push(files[i]);}});
+    return as.length?{names:[bn].concat(as),run:projMoveOut,held:held,
+      label:'Move of '+projKeysSay(bn,as.map(function(n){return 'd:'+n;}))
+        +' into “'+bn+'”'}:null;
+  }
+  /* ...undone: files of no project again, each with its file on this
+     computer. Gives the step that moves them in over again. */
+  function projMoveOut(u){
+    var bn=u.names[0],out=[];
+    u.names.slice(1).forEach(function(n,i){
+      var m=(projRec(bn)||{members:[]}).members.filter(function(x){
+        return x.deck===n&&x.own;})[0];
+      if(!m||!folderSnap(n)) return;
+      projFilesGo(bn,[n],function(){
+        binderRemove(bn,n,true);
+        var now=fdpFreed(bn,n);
+        if(u.held[i]) bindFileOf(now,u.held[i]);
+        out.push(now);
       });
     });
-    if(rawOpenNames().indexOf(src)>=0) closeOpenPresentation(src);
-    deletePresByName(src,src);
+    projAfterDup();
+    return out.length?{label:u.label,names:[bn].concat(out),
+      run:function(v){return projMoveAll(v.names[0],v.names.slice(1));}}:null;
+  }
+  /* The projects a file can go into, as a menu; `then` once it is in.
+     From Home (app.js homeRowMenu) the list is Home's own. */
+  function fileToProject(nm,bn,then){
+    var on=!deckEl.hidden&&pres&&pres.name===nm,u=projMoveAll(bn,[nm]);
+    if(!u) return;
+    folderUndoKeep(u);
+    if(on) projOpenOn(bn,u.names[1]);
+    else {renderPresTabs();renderPresentationHub();}
+    var back=fdpUndoThis();
+    toastUndo('“'+nm+'” is in the project “'+bn+'”','Undo',function(){
+      back();
+      var was=(folderRedos[folderRedos.length-1]||{names:[]}).names[1];
+      if(on&&was) choosePresentation(was);
+      if(then) then();});
+    if(then) then();
+  }
+  function fileToProjectMenu(nm,ev){
+    var m=document.createElement('div');
+    m.className='sh-menu sht-menu pj-menu';
+    menuHead(m,'Move to');
+    projOthers('').forEach(function(bn){
+      pjtMenuRow(m,bic('folder'),bn,function(){fileToProject(nm,bn);});});
+    pjtMenuAt(m,ev);
+  }
+  /* (a collection or a custom view is not a project's) */
+  function fileCanMoveIn(nm){
+    var f=presFacts(nm);
+    return !!f&&!/^(binder|collection|view)$/.test(f.kind)
+      &&!fileOwnProject(nm)&&!!projOthers('').length;
   }
 
   /* ---- Boot --------------------------------------------------------------- */
   function projectsBoot(){
+    menuAction('#mi-toproj',function(){
+      var r=$('#dc-file').getBoundingClientRect();
+      /* (once the press that closed File is over, or it closes this too) */
+      setTimeout(function(){fileToProjectMenu(pres.name,
+        {clientX:r.left,clientY:r.bottom+4});},0);});
+    window.SemApp.deckToProject=fileToProject;
+    window.SemApp.deckProjectsFor=function(nm){
+      return fileCanMoveIn(nm)?projOthers(''):[];};
     var host=$('#pjt-list');
     if(host){
       host.addEventListener('click',function(e){

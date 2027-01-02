@@ -215,6 +215,7 @@ def _merge(base, mine, theirs):
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "run.js"
         p.write_text("function deep(o){return JSON.parse(JSON.stringify(o));}"
+                     + lift_fn(src, "liveAlike") + lift_fn(src, "liveSpan")
                      + lift_fn(src, "liveSplice") + lift_fn(src, "liveMerge")
                      + "\nconsole.log(JSON."
                      f"stringify(liveMerge({json.dumps(base)},"

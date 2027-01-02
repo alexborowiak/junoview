@@ -408,21 +408,24 @@
   /* ---- when a mark is there ----
      It arrives on a click of its own, and is not there before what it is on
      is, nor after. */
-  /* {a mark's place, or an object's and which of its focuses, or that it is
-     what turns: [[the place of what it is on, which piece of it]]}, for
-     tlMarks */
+  /* {a mark's place, or an object's and which of its focuses or its moves,
+     or that it is what turns: [[the place of what it is on, which piece of
+     it]]}, for tlMarks. Objects that move as one are on one list. */
   function mkTies(s){
-    var out={};
+    var out={},one={};
     ((s&&s.annots)||[]).forEach(function(a,i){
       var h=mkOf(a)?mkHosts(s,a):[];
       if(h.length) out[i]=h.map(function(j){return [j,a.mk.k|0];});
       if(a&&a.focus) animFocuses(a).forEach(function(q){
         out[i+'/'+q.j]=[[i,q.f.k|0]];});
+      if(a&&a.paths) animPaths(a).forEach(function(q){
+        var g=q.p.g,l=g?one[g]||(one[g]=[]):[];
+        l.push([i,0]);out[i+'/path/'+q.j]=l;});
       if(a&&(a.states||a.k==='flip')) out[i+'/turn']=[[i,0]];});
     return out;
   }
-  /* before an undo step: every mark and focus of the slide on a click it
-     can have */
+  /* before an undo step: every mark, focus and move of the slide on a click
+     it can have */
   function mkSettle(){
     var s=pres&&pres.slides&&pres.slides[cur],on,tl,to;
     if(s) mopLate(s);

@@ -80,7 +80,9 @@ def test_a_picture_is_the_exports_page_and_never_a_second_control():
     assert ("      mode=m;revealCount=rc;cur=c;selAnnot=sa;selSet=ss;"
             "flipForce=ff;") in paint
     assert "    page.setAttribute('inert','');" in paint
-    assert "    $$('[id],[contenteditable]',page).forEach(function(n){" in paint
+    # (a drawing uses its own parts by their names)
+    assert ("    $$('[id]:not(svg,svg *),[contenteditable]',page)"
+            ".forEach(function(n){") in paint
     # redrawn only when what it shows changed
     assert "    if(sig&&sl.sig===sig) return false;" in paint
     exp = assets.load("js/deck/60-saving-and-export.js")

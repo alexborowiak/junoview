@@ -230,8 +230,11 @@
       if(!el) return;
       var lr=layer.getBoundingClientRect();
       if(!lr.width||!lr.height) return;
-      var er=el.getBoundingClientRect();
-      var p=anchorPos(a,er.width/lr.width*100,er.height/lr.height*100);
+      /* its own box: a turned one's outline has another width and height */
+      var b=turnOf(a)?annotBoxPct(layer,s,i):null,
+        er=b?null:el.getBoundingClientRect();
+      var p=b?anchorPos(a,b.r-b.l,b.b-b.t)
+        :anchorPos(a,er.width/lr.width*100,er.height/lr.height*100);
       el.style.left=p.x+'%';el.style.top=p.y+'%';
     });
   }
@@ -615,8 +618,9 @@
     if(!s2||!idxs.length) return null;
     var layer=stage.querySelector('.annot-layer');
     var boxes=[];
+    /* (each one's own box: a clone is turned as it is) */
     idxs.forEach(function(i){
-      var r=annotRectPct(layer,s2,i);
+      var r=annotBoxPct(layer,s2,i);
       if(r) boxes.push({i:i,r:r});
     });
     if(!boxes.length) return null;
@@ -828,7 +832,7 @@
       var st=mastStore();
       var s2=pres.slides[cur];
       var state=document.createElement('div');state.className='rd-state';
-      var cm=mastOf(s2);
+      var cm=mastOf(s2),shut=slideReadOnly(s2);
       /* with none made yet, the panel says what a master is */
       state.textContent=!Object.keys(st).length
         ?'A slide master is a background, logo or footer drawn behind '
@@ -838,6 +842,8 @@
       body.appendChild(state);
       Object.keys(st).forEach(function(id){
         var m=st[id];
+        /* (a linked presentation's are changed in its own file) */
+        if(m.lk&&!slidesOwn().some(function(q){return q.mast===id;})) return;
         var h=document.createElement('div');h.className='mast-name';
         h.textContent=m.name||'Master';
         body.appendChild(h);
@@ -919,41 +925,41 @@
             }
           }
         }
-        body.appendChild(act('Use on this slide','',
+        function useOn(list){
+          var n=list.length,all=n===(pres.slides||[]).length;
+          list.forEach(function(q){q.mast=id;});
+          mastRepaint();render();
+          toast((all&&n>1?'Every slide now uses'
+            :n===1?'1 slide now uses':n+' slides now use')+' \u201c'
+            +(m.name||'Master')+'\u201d');
+        }
+        if(!shut)
+          body.appendChild(act('Use on this slide','',
           function(){
             var s3=pres.slides[cur]; if(!s3) return;
             s3.mast=id;mastRepaint();render();
             toast('\u201c'+(m.name||'Master')+'\u201d on this slide');
           }));
-        if((pres.slides[cur]||{}).sec)
+        if(!shut&&(pres.slides[cur]||{}).sec)
           body.appendChild(act('Use on this section',
           'Use the slide master on every slide of this section',
           function(){
             var s3=pres.slides[cur]; if(!s3) return;
-            var n=0;
-            (pres.slides||[]).forEach(function(q){
-              if((q.sec||'')===(s3.sec||'')){q.mast=id;n++;}});
-            mastRepaint();render();
-            toast((n===1?'1 slide now uses':n+' slides now use')+' \u201c'
-              +(m.name||'Master')+'\u201d');
+            useOn(slidesOwn().filter(function(q){
+              return (q.sec||'')===(s3.sec||'');}));
           }));
         body.appendChild(act('Use on every slide','',
-          function(){
-            (pres.slides||[]).forEach(function(q){q.mast=id;});
-            mastRepaint();render();
-            toast('Every slide now uses \u201c'
-              +(m.name||'Master')+'\u201d');
-          }));
+          function(){useOn(slidesOwn());}));
         body.appendChild(act('Delete this master',
           'Take the slide master off every slide',
           function(){
             delete mastStore()[id];
-            (pres.slides||[]).forEach(function(q){
+            slidesOwn().forEach(function(q){
               if(q.mast===id) delete q.mast;});
             mastRepaint();render();
           }));
       });
-      if(cm){
+      if(cm&&!shut){
         body.appendChild(act('Take the master off this slide','',
           function(){
             var s3=pres.slides[cur];
@@ -1108,12 +1114,26 @@
      one of those is. With no such room it goes over the first, a little
      offset. */
   function cmpBeside(id,def,bb){
-    var W=def.w||20,H=def.h||20,gap=2;
+    var w=def.w||20,h=def.h||20,gap=2,R=null;
+    /* what a clone covers, from its corner, with its members turned as they
+       are */
+    if((def.items||[]).some(function(it){return turnOf(it.props);}))
+      def.items.forEach(function(it){
+        var q=it.rel||{},b=it.k==='arrow'
+          ?{l:Math.min(q.x1,q.x2)*w,r:Math.max(q.x1,q.x2)*w,
+            t:Math.min(q.y1,q.y2)*h,b:Math.max(q.y1,q.y2)*h}
+          :turnedBounds({l:q.x*w,r:(q.x+q.w)*w,t:q.y*h,b:(q.y+q.h)*h},
+            turnOf(it.props));
+        R=R?{l:Math.min(R.l,b.l),t:Math.min(R.t,b.t),r:Math.max(R.r,b.r),
+          b:Math.max(R.b,b.b)}:b;
+      });
+    R=R||{l:0,t:0,r:w,b:h};
+    var W=R.r-R.l,H=R.b-R.t;
     var taken=cmpInstances(id).filter(function(g){return g.si===cur;})
       .map(function(g){return cmpInstBox(cur,id,g.inst);}).filter(Boolean);
     var spots=[[bb.l+W+gap,bb.t],[bb.l-W-gap,bb.t],
       [bb.l,bb.t+H+gap],[bb.l,bb.t-H-gap]].filter(function(p){
-      return p[0]>=0&&p[1]>=0&&p[0]+W<=100&&p[1]+H<=100
+      return p[0]+R.l>=0&&p[1]+R.t>=0&&p[0]+R.r<=100&&p[1]+R.b<=100
         &&!taken.some(function(b){
           return p[0]<b.l+W&&p[0]+W>b.l&&p[1]<b.t+H&&p[1]+H>b.t;});});
     /* the slide's other objects, as drawn */
@@ -1126,7 +1146,7 @@
       busy.push([(r.left-o.left)/o.width*100,(r.top-o.top)/o.height*100,
         (r.right-o.left)/o.width*100,(r.bottom-o.top)/o.height*100]);});
     var free=spots.filter(function(p){return !busy.some(function(b){
-      return p[0]<b[2]&&p[0]+W>b[0]&&p[1]<b[3]&&p[1]+H>b[1];});});
+      return p[0]+R.l<b[2]&&p[0]+R.r>b[0]&&p[1]+R.t<b[3]&&p[1]+R.b>b[1];});});
     var at=free[0]||spots[0];
     if(at) return cmpMid(def,at[0],at[1]);
     var off=(typeof CLONE_OFF==='number')?CLONE_OFF:3;
@@ -1974,7 +1994,7 @@
       h.innerHTML='<strong>'+esc(def.name||'Clones')+'</strong><span>'
         +gs.length+' clone'+(gs.length===1?'':'s')+'</span>';set.appendChild(h);
       gs.forEach(function(g,n){
-        var b=cmpPaneButton(set,'Slide '+slideNo(g.si)+(n===0?', source':''),
+        var b=cmpPaneButton(set,'Slide '+slideNoSay(g.si)+(n===0?', source':''),
           'locate',function(){cmpPaneGo(id,g);},'lp-copy');
         if(cmpPaneSource&&cmpPaneSource.id===id
            &&cmpPaneSource.si===g.si&&cmpPaneSource.inst===g.inst)
@@ -2104,7 +2124,7 @@
        box that is neither copied nor linked has no label. */
     var others=def?cmpInstances(a.cmp).length-1:0;
     if(!others&&!says) return;
-    var r=annotRectPct(layer,s,selAnnot); if(!r) return;
+    var r=annotTurnedPct(layer,s,selAnnot); if(!r) return;
     cmpPillsDraw(layer,a,def,sc,r);
     var txt=!others?'':others===1?'One clone':(others+' clones');
     if(says) txt=txt?(txt+', '+says):says;
@@ -2337,17 +2357,17 @@
       b.className='dbtn vw-opt';
       var first=(sl.annots||[])[g.idxs[0]];
       var t=document.createElement('span');
-      t.textContent='Slide '+slideNo(g.si)+', '
+      t.textContent='Slide '+slideNoSay(g.si)+', '
         +(first?annotLabel(first):slideTitle(sl))
         +(g.idxs.length>1?(' and '+(g.idxs.length-1)+' more'):'');
       b.appendChild(t);
       if(g.si===cur&&(selSet.indexOf(g.idxs[0])>=0
          ||selAnnot===g.idxs[0])) b.classList.add('here');
-      b.title='Go to slide '+slideNo(g.si);
+      b.title='Go to slide '+slideNoSay(g.si);
       b.addEventListener('click',function(e){
         e.stopPropagation();m.remove();
         cmpGoTo(g);
-        toast('The clone on slide '+slideNo(g.si)+' is selected');
+        toast('The clone on slide '+slideNoSay(g.si)+' is selected');
       });
       m.appendChild(b);
     });
@@ -2389,7 +2409,7 @@
     mine.sort(function(p,q){return (p.a.ci||0)-(q.a.ci||0);});
     var bb={l:1e9,t:1e9,r:-1e9,b:-1e9};
     mine.forEach(function(x){
-      var r=layer?annotRectPct(layer,sl,x.i):null;
+      var r=layer?annotBoxPct(layer,sl,x.i):null;
       if(!r&&x.a.w!=null) r={l:x.a.x,t:x.a.y,
         r:x.a.x+x.a.w,b:x.a.y+x.a.h};
       if(!r&&x.a.k==='arrow') r={l:Math.min(x.a.x1,x.a.x2),
@@ -3018,7 +3038,8 @@
     /* chosen, keyed on the slide object. None to begin with: one press of
        Copy must not re-lay the whole talk */
     var msOn=new WeakMap();
-    function has(s){return !!s&&msOn.has(s)&&s!==pres.slides[cur];}
+    function can(s){return !!s&&s!==pres.slides[cur]&&!slideReadOnly(s);}
+    function has(s){return can(s)&&msOn.has(s);}
     function idxs(){
       var out=[];
       (pres.slides||[]).forEach(function(s,i){if(has(s)) out.push(i);});
@@ -3041,15 +3062,15 @@
           var hck=document.createElement('input');hck.type='checkbox';
           var on=0,tot=0,i;
           for(i=r.at;i<r.at+r.n;i++){
-            if(i===cur) continue;
+            if(!can(pres.slides[i])) continue;
             tot++; if(has(pres.slides[i])) on++;
           }
+          if(!tot) return;
           hck.checked=on>0;
           hck.indeterminate=on>0&&on<tot;
-          hck.disabled=!tot;
           hck.addEventListener('change',function(){
             for(var j=r.at;j<r.at+r.n;j++){
-              if(j===cur) continue;
+              if(!can(pres.slides[j])) continue;
               if(hck.checked) msOn.set(pres.slides[j],1);
               else msOn['delete'](pres.slides[j]);
             }
@@ -3062,8 +3083,9 @@
         }
         var grid=document.createElement('div');grid.className='aa-grid';
         for(var k=r.at;k<r.at+r.n;k++)(function(i2){
-          /* the model cannot also be a destination */
-          var sl=pres.slides[i2]; if(!sl||i2===cur) return;
+          /* the model cannot also be a destination, and a linked
+             presentation's slide is read only */
+          var sl=pres.slides[i2]; if(!can(sl)) return;
           var lab=document.createElement('label');
           lab.className='find-ck';
           var ck=document.createElement('input');ck.type='checkbox';
@@ -3088,6 +3110,8 @@
     function open(){
       if((pres.slides||[]).length<2){
         toast('There is only one slide to match');return;}
+      if(!(pres.slides||[]).some(can)){
+        toast('The other slides are linked and read only');return;}
       msOn=new WeakMap();
       build();sync();dlg.hidden=false;
     }
@@ -4444,12 +4468,16 @@
         if(r.id){
           var h=document.createElement('div');h.className='aa-sech';
           var hck=document.createElement('input');hck.type='checkbox';
-          var on=0,i;
-          for(i=r.at;i<r.at+r.n;i++) if(scopeHas(pres.slides[i])) on++;
+          var on=0,tot=0,i;
+          for(i=r.at;i<r.at+r.n;i++){
+            if(slideReadOnly(pres.slides[i])) continue;
+            tot++;if(scopeHas(pres.slides[i])) on++;
+          }
+          if(!tot) return;
           hck.checked=on>0;
           /* a section that is half in and half out says so rather than
              lying in either direction */
-          hck.indeterminate=on>0&&on<r.n;
+          hck.indeterminate=on>0&&on<tot;
           hck.addEventListener('change',function(){
             for(var j=r.at;j<r.at+r.n;j++)
               scopeSet(pres.slides[j],hck.checked);
@@ -4462,7 +4490,7 @@
         }
         grid=document.createElement('div');grid.className='aa-grid';
         for(var k=r.at;k<r.at+r.n;k++)(function(i2){
-          var sl=pres.slides[i2]; if(!sl) return;
+          var sl=pres.slides[i2]; if(!sl||slideReadOnly(sl)) return;
           var lab=document.createElement('label');lab.className='find-ck';
           var ck=document.createElement('input');ck.type='checkbox';
           ck.checked=scopeHas(sl);
@@ -4556,7 +4584,7 @@
       var on={},all=true;
       (idxs||[]).forEach(function(i){on[i]=1;});
       (pres.slides||[]).forEach(function(sl,si){
-        if(on[si]) return;
+        if(on[si]||slideReadOnly(sl)) return;
         (sl.annots||[]).forEach(function(a){
           if(a&&a.k==='text'&&typeKeyOf(a)===srcKey) all=false;});
       });
@@ -4587,7 +4615,8 @@
       (idxs||[]).forEach(function(i){
         var sl=(pres.slides||[])[i]; if(!sl) return;
         (sl.annots||[]).forEach(function(a){
-          if(a&&a.k==='text'&&typeKeyOf(a)===srcKey) hits.push(a);});
+          if(a&&a.k==='text'&&(a===srcA||!lockedAll(a))
+             &&typeKeyOf(a)===srcKey) hits.push(a);});
       });
       if(!hits.length){
         toast('Nothing on those slides is a '+typeLabel(srcKey,false,samp));

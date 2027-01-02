@@ -152,6 +152,7 @@ def test_the_buttons_say_what_they_change_and_match_takes_a_row(open_deck):
 def test_each_kind_gets_the_controls_it_has(open_deck):
     pg = _open(open_deck)
     pg.evaluate(ROW, "Pictures")
+    pg.evaluate(TAB, "Individual")
     pg.wait_for_timeout(400)
     heads = pg.evaluate(HEADS)
     assert "Colour" not in heads and "Fill" not in heads

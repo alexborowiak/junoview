@@ -59,7 +59,7 @@
       else name(mopName(p),annotLabel(a));
     }
     (s.annots||[]).forEach(function(a,i){
-      if(!a) return;
+      if(!a||a.hide) return;
       if(a.anim){
         var pst=pieceSteps(steps,a);
         if(pst.length>1){
@@ -182,6 +182,17 @@
     storySource=s;storyDeck=pres;storyPainted=storyRevision;
     var n=storyCount(s);
     if(storyAt!=null&&storyAt>n){storyAt=n;}
+    /* the same slide drawn again (an edit, an undo) stays where it was
+       scrolled to, and each picture stays until the new one is painted */
+    var whose=(pres.name||'')+'/'+(s.sid||cur),pics={},left=0,
+      was=strip.querySelector('.story-row');
+    if(was&&was._whose===whose){
+      left=was.scrollLeft;
+      $$('.story-stop',was).forEach(function(c){
+        var p=c.querySelector('.story-pic');
+        if(p&&!p.querySelector('iframe')) pics[c.getAttribute('data-stop')]=p;
+      });
+    }
     strip.innerHTML='';
     /* The head is a column at the left. A column costs no height, and
        nothing in it can be covered by a pane (the Animation panel covers
@@ -210,11 +221,13 @@
        lit arrives on that click (storyAdopt). */
     strip.appendChild(storyActs());
     var row=document.createElement('div');row.className='story-row';
+    row._whose=whose;
     var revision=storyRevision;
     function paintCard(card){
       if(!card.isConnected||storySource!==s||storyRevision!==revision) return;
       var box=card.querySelector('.story-pic');
-      if(!box||box.firstChild) return;
+      if(!box||card._painted) return;
+      card._painted=true;
       var st=card.getAttribute('data-stop');
       box.replaceWith(st==='whole'?storyThumb(s,n,true):storyThumb(s,+st));
     }
@@ -230,7 +243,8 @@
       var c=document.createElement('button');
       c.type='button';
       c.setAttribute('data-stop',String(stop));
-      var placeholder=document.createElement('div');placeholder.className='story-pic';
+      var placeholder=pics[stop]||document.createElement('div');
+      placeholder.className='story-pic';
       placeholder.style.width=STORY_THUMB_W+'px';
       placeholder.style.height=Math.round(STORY_THUMB_W*pg.mm[1]/pg.mm[0])+'px';
       c.appendChild(placeholder);
@@ -247,7 +261,7 @@
     }
     /* the whole slide is a card, the first one: the ordinary editor,
        everything on it */
-    var wc=card('whole','Whole slide','every object, to edit as usual',
+    var wc=card('whole','Whole slide','edit every object',
       'Edit the slide with everything on it');
     wc.className='story-stop story-whole'+(storyAt==null?' on':'');
     wc.setAttribute('aria-pressed',(storyAt==null).toString());
@@ -322,6 +336,7 @@
       })(k);
     }
     strip.appendChild(row);
+    row.scrollLeft=left;
     if(!storyObs) $$('.story-stop',row).forEach(paintCard);
     storySelection(strip);
   }
@@ -349,6 +364,16 @@
     if(b) b.setAttribute('aria-pressed',storyOpen()?'true':'false');
     storyActsSync();
   }
+  /* an undo has put another copy of the slide the strip is of in its place:
+     the click that is lit stays lit */
+  function storyFollow(was){
+    var s=pres.slides[cur];
+    if(!was||!s||storySource!==was||storySlide!==cur||s.sid!==was.sid) return;
+    storySource=s;
+    if(storyAt!=null) storyAt=Math.min(storyAt,storyCount(s));
+    storyKnow();
+    storyInvalidate();
+  }
   function storyShow(on){
     var strip=$('#story-strip'); if(!strip) return;
     strip.hidden=!on;
@@ -368,6 +393,15 @@
     var b=$('#anim-story');
     if(b) b.setAttribute('aria-pressed',on?'true':'false');
     if(typeof applyZoom==='function') applyZoom();   /* the stage changed height */
+  }
+  /* the strip as it is, for a show to put it away, and back as it was: on
+     the click that was lit if the show ended on that slide */
+  function storyKept(){
+    return storyOpen()?{at:storyAt,s:pres.slides[cur]}:null;
+  }
+  function storyAgain(k){
+    storyShow(true);
+    if(k.at!=null&&pres.slides[cur]===k.s) setStoryAt(k.at);
   }
   function storySoon(){
     if(!storyOpen()) return;

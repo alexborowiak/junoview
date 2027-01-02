@@ -25,8 +25,8 @@ HARNESS = ("function deep(o){return o===undefined?undefined:"
            "JSON.parse(JSON.stringify(o));}"
            + lift_var(LIVE_JS, "LIVE_OPS_WORDS")
            + "".join(lift_fn(LIVE_JS, n) for n in (
-               "liveSplice", "liveOps", "liveIdx", "liveReorder",
-               "liveSetF", "liveCmt", "liveApply")))
+               "liveAlike", "liveSpan", "liveSplice", "liveOps", "liveIdx",
+               "liveReorder", "liveSetF", "liveCmt", "liveApply")))
 
 
 @pytest.fixture
@@ -124,7 +124,7 @@ def test_the_editor_and_the_server_splice_words_alike():
              ("one two", "one two", "ONE two"),
              ("", "a", "b"),
              ("same", "x", "x")]
-    got = _js(lift_fn(LIVE_JS, "liveSplice")
+    got = _js(lift_fn(LIVE_JS, "liveSpan") + lift_fn(LIVE_JS, "liveSplice")
               + f"\nconsole.log(JSON.stringify({json.dumps(cases)}"
               ".map(function(c){return liveSplice(c[0],c[1],c[2]);})));\n")
     assert got == [live._splice(*c) for c in cases]
@@ -335,18 +335,22 @@ def test_a_change_held_back_never_leaves_mine_unsent_or_lands_elsewhere():
         "function setInterval(f){tick=f;return 1;}",
         "function clearInterval(){} function clearTimeout(){}",
         "function liveDraftSoon(L){liveDraftNow(L);}",
+        "var livePress=false,selSet=[],selAnnot=null,activePane=-1,",
+        "mode='create',revealCount=0,told=[];",
+        "function histOther(op){told.push(op.f);}",
         *(lift_fn(LIVE_JS, f) for f in (
             "liveSplice", "liveIdx", "liveSetF", "liveCmt", "liveReorder",
             "liveApply", "liveHost", "liveIsField", "liveOpKey", "liveTake",
             "livePutOn", "liveScreen", "liveHeldFlush", "liveLeaving",
-            "liveDraftNow")),
+            "liveDraftNow", "liveAlike", "liveSpan", "liveWas", "liveBehind",
+            "livePlace", "livePlaceBack")),
         """
 var pres,LIVE;
 function deck(t,th){return {name:'a',theme:th,
   slides:[{sid:'s',annots:[{oid:'o',text:t}]}]};}
 function text(d){return d.slides[0].annots[0].text;}
 function start(){
-  typing=true;sent=0;drafts={};tick=null;
+  typing=true;sent=0;drafts={};tick=null;told=[];
   pres=deck('BB one','x');
   LIVE={name:'a',me:'m',base:deck('one','x'),held:[],heldT:0};
   liveTake(LIVE,{from:'you',ops:[{o:'a',s:'s',i:'o',f:'text',v:'one AA'},
@@ -354,7 +358,7 @@ function start(){
 }
 var r=[];
 start();r.push(text(pres));typing=false;tick();
-r.push([text(pres),pres.theme,sent]);
+r.push([text(pres),pres.theme,sent,told.join()]);
 start();liveLeaving();
 var other={name:'b',theme:'mine',slides:[]};pres=other;typing=false;tick();
 r.push([text(LIVE.away),LIVE.away.theme,sent,other.theme]);
@@ -362,5 +366,6 @@ liveTake(LIVE,{from:'you',ops:[{o:'d',f:'theme',v:'z'}]});
 r.push([other.theme,drafts.a.theme,text(drafts.a)]);
 console.log(JSON.stringify(r));
 """]))
-    assert out == ["BB one", ["BB one AA", "y", 1],
+    # (and each is written down for undo as it lands)
+    assert out == ["BB one", ["BB one AA", "y", 1, "text,theme"],
                    ["BB one AA", "y", 1, "mine"], ["mine", "z", "BB one AA"]]

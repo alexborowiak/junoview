@@ -875,6 +875,8 @@ body.light .navitem.ckmain-print .dot,body.light .nk.ckmain-print .dot{
 .cardhead .plot-trace-btn{margin-left:auto;flex:none;white-space:nowrap;}
 .cardhead .plot-trace-btn+.cell-eye{margin-left:0;}
 .cardhead .badge,.cardhead .cell-eye{flex:none;}
+/* ...and stay there on a card with no title to hold them off its kind */
+.cardhead .badge{margin-right:auto;}
 /* per-cell eye on the card header: hide this one cell (restore via sidebar) */
 /* ---- The pin and the mark ----
    Two head buttons the same shape as the eye beside them: invisible by
@@ -1270,8 +1272,15 @@ body:not(.light) .fz-btn:hover{color:#fff;border-color:var(--cyan);}
 .note :is(.alert,details)>:last-child,
 .rawmd :is(.alert,details)>:last-child{margin-bottom:0;}
 .note .alert>:first-child,.rawmd .alert>:first-child{margin-top:0;}
+.note .alert>.alert-h,.rawmd .alert>.alert-h{margin-bottom:.2em;}
+.note>.alert:first-child,.rawmd>.alert:first-child{margin-top:0;}
 .note details,.rawmd details{margin:10px 0;}
 .note summary,.rawmd summary{cursor:pointer;}
+/* a footnote: its mark says it to the pointer, and it stands at the foot */
+.md-fn{cursor:help;}
+.md-fns{margin-top:14px;padding-top:7px;font-size:.88em;
+  border-top:1px solid color-mix(in srgb,currentColor 22%,transparent);}
+.note .md-fns p,.rawmd .md-fns p{margin:.25em 0;}
 .note img,.rawmd img{max-width:100%;}
 /* the words' own colour: a browser's blue does not read on a dark page */
 .note a,.rawmd a{color:inherit;text-decoration:underline;
@@ -1321,11 +1330,39 @@ pre.error{background:#fbf0ee;border-color:#f0d2cc;color:#8a3221;}
 /* what a library wrote to the error stream: a warning, quieter than an
    error */
 pre.stream.ot-warning{background:#fbf6ea;border-color:#ecdcb4;color:#6e5212;}
+/* the colours it was printed in (notebook/outputs.py), each mixed with the
+   text's own so that it reads on a light page, a dark one and a slide */
+.ansi-red{--ansi-fg:#e0342b;}
+.ansi-green{--ansi-fg:#1f9d55;}
+.ansi-yellow{--ansi-fg:#c28a00;}
+.ansi-blue{--ansi-fg:#2f7de1;}
+.ansi-magenta{--ansi-fg:#b14fd0;}
+.ansi-cyan{--ansi-fg:#0e9aa7;}
+.ansi-red-bg{--ansi-bg:#e0342b;}
+.ansi-green-bg{--ansi-bg:#1f9d55;}
+.ansi-yellow-bg{--ansi-bg:#e8b400;}
+.ansi-blue-bg{--ansi-bg:#2f7de1;}
+.ansi-magenta-bg{--ansi-bg:#b14fd0;}
+.ansi-cyan-bg{--ansi-bg:#0e9aa7;}
+.ansi-grey-bg,.ansi-inverse{--ansi-bg:currentColor;}
+:is(.ansi-red,.ansi-green,.ansi-yellow,.ansi-blue,.ansi-magenta,
+  .ansi-cyan){color:color-mix(in srgb,var(--ansi-fg) 68%,currentColor);}
+.ansi-fg{color:color-mix(in srgb,var(--ansi-fg) 50%,currentColor);}
+:is(.ansi-red-bg,.ansi-green-bg,.ansi-yellow-bg,.ansi-blue-bg,
+  .ansi-magenta-bg,.ansi-cyan-bg,.ansi-grey-bg,.ansi-inverse,.ansi-bg){
+  background:color-mix(in srgb,var(--ansi-bg) 30%,transparent);}
+.ansi-grey{color:color-mix(in srgb,currentColor 66%,transparent);}
+.ansi-bold{font-weight:700;}
+.ansi-italic{font-style:italic;}
+.ansi-underline{text-decoration:underline;}
+.ansi-strike{text-decoration:line-through;}
+/* (a traceback in colours has its red where the program put it) */
+pre.error.ansi{color:var(--output-ink);}
 /* a huge printout (1000s of lines) scrolls inside a capped box in the
    document + raw views instead of running the whole page on. Short
    outputs are unaffected; slide frames keep their own sizing. */
 .content pre.result,.content pre.stream,.content pre.error,
-.content .rich,.content .jv-xr,
+.content .rich,.content .jv-xr,.content .jv-tbl,
 .rawview pre.result,.rawview pre.stream,.rawview .rich,
 .rawview .jv-xr{max-height:min(440px,62vh);overflow:auto;}
 .card.k-metric .cardbody pre.result{font-size:14px;
@@ -1408,7 +1445,7 @@ pre.stream.ot-warning{background:#fbf6ea;border-color:#ecdcb4;color:#6e5212;}
   align-items:center;padding-top:12px;padding-bottom:12px;}
 .section>.card[data-noout="1"]>*{grid-column:1/-1;}
 .section>.card[data-noout="1"]>.cardhead{grid-column:1;margin-bottom:0;}
-.section>.card[data-noout="1"]>.cardbody:not(:empty){margin-top:12px;}
+.section>.card[data-noout="1"]>.cardbody>:first-child{margin-top:12px;}
 .section>.card[data-noout="1"]>.codewrap:not(.code-off){display:contents;}
 .section>.card[data-noout="1"]>.codewrap>.codetoggle{
   grid-column:3;grid-row:1;white-space:nowrap;}
@@ -1464,6 +1501,26 @@ pre.code .op{color:#9fb1c0;}
 .rich table{border-collapse:collapse;
   font-size:calc(13px * var(--mdscale,1));}
 .rich th,.rich td{border:1px solid var(--output-line);padding:4px 8px;}
+/* a value ends where its heading does, as in Jupyter. At no weight, so that
+   a table's own stylesheet and align="left" have their say */
+:where(.rich :is(th,td):not([align])){text-align:right;}
+/* ...but what was written in Markdown or as a formula is words on the page,
+   drawn as a Markdown cell's are (.rawmd) and on no paper of its own */
+.rich.rawmd{background:none;color:inherit;
+  font-size:calc(15px * var(--mdscale,1));}
+.rich.rawmd>:last-child{margin-bottom:0;}
+/* a table read from a .csv, a workbook, a .md or a .tex file. It scrolls in
+   a box of its own, with its headings in sight */
+.jv-tbl{display:block;width:fit-content;max-width:100%;overflow:auto;
+  border-collapse:separate;border-spacing:0;
+  border:1px solid color-mix(in srgb,currentColor 20%,transparent);
+  border-radius:6px;font-size:calc(13px * var(--mdscale,1));}
+.jv-tbl th,.jv-tbl td{padding:5px 11px;text-align:left;
+  border-bottom:1px solid color-mix(in srgb,currentColor 14%,transparent);}
+.jv-tbl tr:last-child td{border-bottom:0;}
+.jv-tbl a{color:inherit;text-decoration:underline;text-underline-offset:2px;}
+.jv-tbl th{position:sticky;top:0;font-weight:600;background:var(--paper-2);}
+.jv-tbl-more{margin:8px 0 0;font-size:12.5px;color:var(--ink-3);}
 
 /* ---------- focus ---------- */
 a:focus-visible,button:focus-visible,.toggle:focus-visible{

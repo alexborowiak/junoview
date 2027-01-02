@@ -1,7 +1,9 @@
-"""Python syntax highlighting, using the real tokenizer.
+"""Syntax highlighting: Python by the real tokenizer, the other languages a
+notebook uses by theirs in notebook/languages.py.
 
 Falls back to escaped plain text when a cell will not tokenize, so a syntax
-error in someone's notebook never costs them the page.
+error in someone's notebook never costs them the page, and for a language
+that is not known there.
 """
 
 from __future__ import annotations
@@ -13,6 +15,8 @@ import io
 import keyword
 import tokenize
 import warnings
+
+from ..notebook.languages import cell_language, code_tokens
 
 # Explicitly the `builtins` module, never the `__builtins__` global: that name
 # is the module inside `__main__` but its __dict__ inside an imported module, so
@@ -107,6 +111,19 @@ def highlight_python(src: str) -> str:
     if prev < len(src):
         out.append(html.escape(src[prev:]))
     return "".join(out)
+
+
+@functools.lru_cache(maxsize=1024)
+def highlight_code(src: str, lang: str = "") -> str:
+    """A cell's code as HTML, coloured as what it is written in: ``lang``
+    ("" is Python), or what its first line says (``%%bash``)."""
+    lang, start = cell_language(src, lang)
+    if not lang:
+        return highlight_python(src)
+    return html.escape(src[:start]) + "".join(
+        f'<span class="{kind}">{html.escape(text)}</span>'
+        if kind not in ("", "id") else html.escape(text)
+        for kind, text in code_tokens(src[start:], lang))
 
 
 def highlight_trace(result: dict) -> dict:

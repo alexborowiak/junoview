@@ -22,7 +22,7 @@ from helpers_js import ASSETS, js_engine, lift_fn
 from junoview import assets
 from junoview.notebook.parser import parse_notebook
 from junoview.render.items import render_raw
-from junoview.render.maths import MATH_ATTR, has_math, math_attr
+from junoview.render.maths import MATH_ATTR, NAMES_ATTR, has_math, math_attr
 from junoview.render.page import mathjax_head, render_page, render_shell
 
 MJ_URL = "https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"
@@ -72,6 +72,19 @@ def test_markup_mathjax_would_typeset_is_marked(frag):
 def test_markup_mathjax_would_skip_is_not_marked(frag):
     assert not has_math(frag)
     assert math_attr(frag) == ""
+
+
+@pytest.mark.parametrize("frag,names", [
+    (r"<p>$\newcommand{\ket}[1]{|#1\rangle}$</p>", True),
+    (r"<p>Here. \(\def\half{\tfrac12}\)</p>", True),
+    (r"<p>$$\require{physics}$$</p>", True),
+    (r"<p>$\left(x\right)$ and $\defeq$</p>", False),
+    (r"<p>$x$, by <code>\newcommand</code></p>", False),
+])
+def test_maths_that_names_something_for_later_cells_says_so(frag, names):
+    """the page sets those first: a formula set before the cell that names
+    what it uses would show the name in red"""
+    assert math_attr(frag) == MATH_ATTR + (NAMES_ATTR if names else "")
 
 
 # ---- what the renderer stamps ---------------------------------------------
@@ -730,8 +743,7 @@ def test_the_app_page_fetches_mathjax_only_while_an_open_notebook_has_maths(
         page = _app_page(st).decode("utf-8")
         tag = re.search(r'<script async id="jv-mathjax"[^>]*>', page).group(0)
         assert f' src="{MJ_URL}"' in tag
-        sh = shells.local_shell(shells.local_source(f, "a", str(f)),
-                                lenient=True)
+        sh = shells.local_shell(shells.local_source(f, "a", str(f)))
         assert sh.math is True and sh._math is True   # asked, and kept
         f.write_text(nb("No maths now."), encoding="utf-8")
         page = _app_page(st).decode("utf-8")

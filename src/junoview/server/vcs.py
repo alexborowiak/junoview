@@ -526,7 +526,8 @@ def _git_cell_version(f: Path, commit: str, anchor: str,
         return {"commit": commit, "found": False, "status": "absent",
                 "match": "", "html": "", "source": "", "title": ""}
     if item.is_note:
-        markup = '<div class="note">' + md_to_html(item.caption) + '</div>'
+        markup = ('<div class="note">'
+                  + md_to_html(item.caption) + '</div>')
         if len(markup.encode("utf-8")) > CELL_HISTORY_OUTPUT_CAP:
             return {"commit": commit, "found": True, "status": "too-large",
                     "match": match, "html": "", "source": "", "title": item.title,

@@ -228,6 +228,44 @@ def test_numbers_are_drawn_and_read_and_the_menu_changes_how(open_file):
     assert "eqno" not in kept and "(1)" not in kept
 
 
+def test_left_centre_and_right_move_an_equation(open_file):
+    """MathJax centres a display formula whatever the box round it says, so
+    the three buttons changed the box and nothing that could be seen."""
+    pg = open_file(SLIDES)
+    pg.add_style_tag(content='mjx-container[jax="CHTML"][display="true"]'
+                             '{display:block;text-align:center;margin:1em 0}')
+    _pick(pg, 0)
+    _tab(pg, "style")
+    where = ("(()=>{const i=document.querySelector('.annot-layer .an-item"
+             "[data-idx=\"0\"]'),b=i.getBoundingClientRect(),"
+             "m=i.querySelector('mjx-math').getBoundingClientRect(),"
+             "n=i.querySelector('.an-eqno'),"
+             "q=n&&n.getBoundingClientRect();"
+             "return {at:(m.left+m.right-b.left-b.right)/b.width,"
+             "clear:!q||m.right<=q.left||m.left>=q.right}})()")
+    lit = ("['left','center','right'].filter(w=>document.getElementById("
+           "'fmt-al-'+w).getAttribute('aria-pressed')==='true').join()")
+
+    def press(side):
+        pg.evaluate("w=>document.getElementById('fmt-al-'+w).click()", side)
+        pg.wait_for_timeout(300)
+        assert pg.evaluate(lit) == side
+        got = pg.evaluate(where)
+        assert got["clear"], (side, got)
+        return got["at"]
+
+    assert pg.evaluate(lit) == "center"
+    assert press("left") < -0.5
+    assert press("right") > 0.5
+    assert abs(press("center")) < 0.1
+    # clear of its number, which stands at the right
+    pg.click("#fmt-eqnum")
+    pg.wait_for_timeout(500)
+    assert pg.evaluate(where)["clear"]
+    assert press("right") > 0.4
+    assert press("left") < -0.5
+
+
 def test_every_equation_at_once_and_none(open_file):
     pg = open_file(SLIDES)
     _tab(pg, "lbrefs")

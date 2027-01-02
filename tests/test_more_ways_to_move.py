@@ -421,7 +421,7 @@ def test_the_frame_after_the_second_pass(out):
 def test_the_small_ends_of_the_second_pass(out):
     """Small fixes in the editor."""
     # [7] Bring to front / Send to back at the end says so
-    assert "      toast(front?'Already in front of everything on this page'" in out
+    assert "      toast((front?'Already in front of everything on this '" in out
     # a Layers group is organisation, never geometry
     assert "      if(a.grp!=null&&inGroup!==a.grp){" not in out
     assert "    toast(idxs.length+' objects grouped in Layers. Each still " \
@@ -556,7 +556,7 @@ def test_the_style_system_after_the_first_pass(out):
     assert "      var mh=miniHNow;miniHNow=H;" in out
     assert "      try{mini=miniDiagram(prev);}finally{miniHNow=mh;}" in out
     assert ".li-card .mini-tx{outline:1px solid #ffffff2e;outline-offset:1px;" in out
-    assert "['airy','Airy','with wide gaps']" in out
+    assert "['airy','Airy','wide, even gaps']" in out
     assert "airyly" not in out
     # [78] the three cells write
     assert "  function dgColCell(r,key,isFill){" in out
@@ -572,8 +572,9 @@ def test_the_style_system_after_the_first_pass(out):
     assert "    'Colour':'88px','Fill':'74px'};" in out
     # [77] one row per style; the note under it
     assert "  function dgOddNote(id,d,ov,r){" in out
-    assert ".dg-cnt.dg-rownote{margin:-3px 7px 4px;" in out
-    assert ".dg-cnt.dg-rownote .dg-cnt-fix{flex:none;width:auto;" in out
+    assert ("gap:4px 6px;margin:-3px 7px 4px;\n"
+            "  padding:2px 3px 3px;font:11px var(--sans);}") in out
+    assert ".dg-cnt .dg-cnt-fix{flex:none;width:auto;" in out
 
 
 def test_the_animation_model_after_the_third_pass(out):

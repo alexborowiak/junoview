@@ -131,15 +131,32 @@
         var r2=document.createRange();r2.setStart(after,at);r2.collapse(true);
         sel.removeAllRanges();sel.addRange(r2);
       } else sel.collapseToEnd();
-      acTell(hit.text,'a link');
+      acTell(hit.text,null);
       return true;
     }
     var was=txt.slice(-hit.len);
-    rg.setStart(node,fin-hit.len);rg.setEnd(node,off);
-    sel.removeAllRanges();sel.addRange(rg);
-    try{document.execCommand('insertText',false,hit.fix+end);}
-    catch(err){return false;}
+    if(!acPut(el,node,fin-hit.len,fin,hit.fix,end)) return false;
     acTell(was,hit.fix);
+    return true;
+  }
+  /* The letters from `a` to `b` of the text the caret is in become `txt`,
+     the caret after them and after `end`, the character that ended them.
+     Where the editor keeps its own undo they are written in their place, so
+     a run they are all the words of (a marker's, a face's, a link's) stays.
+     Elsewhere the words have no looks, and the browser's undo needs its
+     command. */
+  function acPut(el,node,a,b,txt,end){
+    var sel=window.getSelection(),rg=document.createRange(),n=end?1:0;
+    if(el.__jvOp){
+      node.replaceData(a,b-a,txt);
+      rg.setStart(node,a+txt.length+n);rg.collapse(true);
+      sel.removeAllRanges();sel.addRange(rg);
+      return true;
+    }
+    rg.setStart(node,a);rg.setEnd(node,b+n);
+    sel.removeAllRanges();sel.addRange(rg);
+    try{document.execCommand('insertText',false,txt+(end||''));}
+    catch(err){return false;}
     return true;
   }
   /* a quote opens at the start of a line, after a space, an opening
@@ -214,11 +231,7 @@
     /* the whole pattern must be in the text the caret is in: one typed
        across the edge of a bold run is left exactly as typed */
     if(off<len||node.nodeValue.slice(off-len,off)!==was) return false;
-    var rg=document.createRange();
-    rg.setStart(node,off-len);rg.setEnd(node,off);
-    sel.removeAllRanges();sel.addRange(rg);
-    try{document.execCommand('insertText',false,hit[1]);}
-    catch(err){return false;}
+    if(!acPut(el,node,off-len,off,hit[1])) return false;
     acTell(was,hit[1]);
     return true;
   }
@@ -245,6 +258,7 @@
       return false;
     return acEnter(el,a);
   }
+  /* `now`: what it became, null for an address made a link */
   function acTell(was,now){
     try{
       if(localStorage.getItem(AC_TOLD)) return;
@@ -253,10 +267,15 @@
       if(acTell.done) return;
       acTell.done=true;
     }
-    /* said once, so it names the other things AutoCorrect changes too */
-    toastUndo('AutoCorrect changed \u201c'+was+'\u201d to \u201c'+now
-      +'\u201d. AutoCorrect also curls quotes, makes dashes, arrows and signs, and '
-      +'puts right common slips. Ctrl+Z undoes a change','Turn AutoCorrect off',
+    /* said once, so it names the other things AutoCorrect changes too. A
+       quote is said in words: quotes round a quote mark read as a slip. */
+    var qt=was==='"'||was==='\'';
+    toastUndo('AutoCorrect '+(qt?'made a straight quote curly'
+        :now===null?'made \u201c'+was+'\u201d a link'
+        :'changed \u201c'+was+'\u201d to \u201c'+now+'\u201d')
+      +'. It also '+(qt?'':'curls quotes, ')+'makes dashes, arrows and signs, '
+      +'and puts right common slips. Ctrl+Z undoes a change',
+      'Turn AutoCorrect off',
       function(){
         acSet(false);
         toast('AutoCorrect off');

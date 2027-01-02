@@ -71,7 +71,7 @@
       pres=kp;mode=m;revealCount=rc;cur=c;selAnnot=sa;selSet=ss;flipForce=ff;
       paintSlide=ps;printAll=pa;page.style.zoom=z;
     }
-    $$('[id],[contenteditable]',page).forEach(function(n){
+    $$('[id]:not(svg,svg *),[contenteditable]',page).forEach(function(n){
       n.removeAttribute('id');n.removeAttribute('contenteditable');});
     $$('.sel,.grpsel',page).forEach(function(n){
       n.classList.remove('sel','grpsel','an-grouped');});

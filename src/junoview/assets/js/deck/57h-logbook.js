@@ -1177,6 +1177,7 @@
      layout makes on its own (a page, a picture following its line) is
      part of that step, not one of its own (lbPageCount, lbObjPlace). */
   function lbHistClean(){
+    if(typeof histCatch==='function') histCatch();
     return histSnap!=null&&histState()===histSnap;
   }
   /* pages made or taken away at the end; true when the count changed */

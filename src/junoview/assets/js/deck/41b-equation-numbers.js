@@ -170,8 +170,8 @@
     if(!pres) return;
     var n=0,lb=typeof isLogbook==='function'&&isLogbook(),tx=lb?lbTx():null;
     flushTextEdits();
-    (pres.slides||[]).forEach(function(s){
-      ((s&&s.annots)||[]).forEach(function(a){
+    slidesOwn().forEach(function(s){
+      (s.annots||[]).forEach(function(a){
         if(!refIsEq(a)) return;
         n++;eqNumberBox(a,on);
       });

@@ -94,6 +94,28 @@
     if(tx) tx._shpWas=keep;
     return true;
   }
+  /* opened and nothing typed: exactly the shape it was, where it is now */
+  function shpAsIt(a,was){
+    if(!was||was.oid!==a.oid) return false;
+    var now={x:a.x,y:a.y,w:a.w,h:a.fh,rot:a.rot};
+    Object.keys(a).forEach(function(k){delete a[k];});
+    Object.keys(was).forEach(function(k){a[k]=was[k];});
+    ['x','y','w','h'].forEach(function(k){
+      if(Math.abs((+now[k]||0)-(+a[k]||0))>0.02) a[k]=now[k];});
+    return true;
+  }
+  /* fn with the file as it is once the box is left: a shape with every word
+     taken back out of it is a shape, and the undo step before them */
+  function shpAsLeft(el,idx,fn){
+    var s=pres.slides[cur],a=s&&typeof idx==='number'?(s.annots||[])[idx]:null,
+      held=a&&el._shpWas&&isShapeText(a)&&shpNoWords(a)?Object.assign({},a):null;
+    if(!held||!shpAsIt(a,el._shpWas)) return fn();
+    try{return fn();}
+    finally{
+      Object.keys(a).forEach(function(k){delete a[k];});
+      Object.assign(a,held);
+    }
+  }
   /* called as a box is left (editableText's blur): a shape with nothing in
      it is a shape again. The slide is drawn again once the press that left
      it is over -- a redraw under a press would take the thing pressed
@@ -101,15 +123,7 @@
   function shpLeft(layer,idx,el){
     var s=pres.slides[cur],a=s&&typeof idx==='number'?(s.annots||[])[idx]:null;
     if(!isShapeText(a)||!shpNoWords(a)) return false;
-    var was=el&&el._shpWas;
-    if(was&&was.oid===a.oid){
-      /* opened and left: exactly the shape it was, where it is now */
-      var now={x:a.x,y:a.y,w:a.w,h:a.fh,rot:a.rot};
-      Object.keys(a).forEach(function(k){delete a[k];});
-      Object.keys(was).forEach(function(k){a[k]=was[k];});
-      ['x','y','w','h'].forEach(function(k){
-        if(Math.abs((+now[k]||0)-(+a[k]||0))>0.02) a[k]=now[k];});
-    } else shpBare(a);
+    if(!shpAsIt(a,el&&el._shpWas)) shpBare(a);
     var go=function(){
       if(mode!=='edit'||pres.slides[cur]!==s||!layer.isConnected) return;
       if(liveTextEditable()) return;
@@ -483,7 +497,8 @@
         if(!isFinite(n)) return;
         fmtApply(function(a){
           if(shpIsRect(a)){
-            if(n<=0) return;
+            /* (0 makes them square: a rectangle has the theme's) */
+            if(n<0) return;
             a.shape='roundRect';delete a.adj;
           }
           var q=shpCornerNum(a);

@@ -331,6 +331,7 @@
     Object.keys(last).forEach(function(sid){
       var s=(pres.slides||[]).filter(function(x){return x&&x.sid===sid;})[0];
       if(!s){lost++;return;}
+      partAllow(s);
       last[sid].ink.forEach(function(st){
         var a=inkToDraw(st); if(!a) return;
         s.annots=s.annots||[];s.annots.push(a);made++;

@@ -146,6 +146,8 @@ def test_a_step_back_is_an_edit():
       function roSay(){said++;}
       function toastAway(){} function updateUndoBtns(){}
       function presentRowsSync(){} function histHeadTo(){}
+      function histCatch(){} function histWithOthers(s){return s;}
+      function histNoStep(){return false;}
       function histRestore(s){put.push(s);}
       """, """
       undoStack=['before'];ro=true;undo();redo();
@@ -425,7 +427,10 @@ def test_a_project_kept_in_a_folder_or_downloaded_is_the_whole_project():
 
 
 def test_deleting_a_project_says_what_goes_with_it():
-    r = _run(("askDeleteDeck", "binderAskDelete"), (), PROJ + """
+    r = _run(("askDeleteDeck", "binderAskDelete"), ("DEL_UNDO_SAY",),
+             PROJ + """
+      function deckWhere(n){return n==='P - Plan'
+        ?{kind:'file',text:'Plan.junoview.html'}:{kind:'browser'};}
       var asked=null,binderCtx=null,own=[],deckEl={hidden:true},APP={};
       function presFacts(n){return n==='P'?{kind:'binder',own:own}
         :{kind:'logbook'};}
@@ -449,6 +454,11 @@ def test_deleting_a_project_says_what_goes_with_it():
                                   "either way.")
     assert r["own"][2:] == ["Delete with its file", "Delete only the project"]
     assert r["one"][0] == "Delete “Plan”?"
+    # a file on the computer is not deleted, and the rest comes back
+    assert r["one"][1] == (
+        "Its file Plan.junoview.html stays on your computer. "
+        "Undo, in the message that follows, brings it back.")
+    assert r["files"][1].endswith("brings it back.")
 
 
 def test_nothing_is_written_to_a_file_while_it_is_being_renamed():
@@ -657,7 +667,7 @@ def test_a_window_is_told_which_file_another_one_chose():
       function status(){} function winTell(){} function winBar(){}
       function binderAtAll(){return {};} function winRedrawSoon(){}
       var fileHandles,fileHandle,fileName,fileFor,pres,deckDir,deckDirName,
-        saveTarget,fileWaits='',fileReopen=null,msgs;
+        saveTarget,fileWaits='',fileReopen=null,msgs,projectPres=[];
       function winPost(m){msgs.push(m);}
       /* a window with `on` on screen, kept in the file `h` */
       function win(on,h){
@@ -683,6 +693,12 @@ def test_a_window_is_told_which_file_another_one_chose():
         winRenamedIn('Talk','Zebra');
         if(!k) winFileIn({name:'Zebra',h:now});
         return [pres.name,fileHandle.name,Object.keys(fileHandles)];});
+      /* what it knows of the local app's project file goes by the new name,
+         once, whether or not the new one has come */
+      r.known=[[{name:'Talk'}],[{name:'Zebra',n:2},{name:'Talk'}]].map(
+        function(had){
+          win('Side',null);projectPres=had;winRenamedIn('Talk','Zebra');
+          return projectPres;});
       win('Talk',was);fileForget('Talk');sent=msgs;
       win('Side',null);fileHandles.Talk=was;sent.forEach(winFileIn);
       r.gone=Object.keys(fileHandles);
@@ -694,12 +710,14 @@ def test_a_window_is_told_which_file_another_one_chose():
     # the one on screen keeps its own when the message is about another
     assert r["side"] == ["Talk", "Moved"]
     assert r["renamed"] == [["Zebra", "Moved", ["Zebra"]]] * 2
+    assert r["known"] == [[{"name": "Zebra"}], [{"name": "Zebra", "n": 2}]]
     # let go in one window: a new one of that name has no file yet
     assert r["gone"] == []
     assert r["folder"] == ["Talks", "Talks"]
     deck = assets.deck_js()
-    assert "winPost({t:'file',name:nm,h:null});" in lift_fn(
-        deck, "deletePresByName")
+    gone = lift_fn(deck, "deletePresByName")
+    assert "winPost({t:'file',name:nm,h:null});" in gone
+    assert "winPost({t:'gone',name:nm});" in gone
     assert "winPost({t:'file',dir:d});" in lift_fn(deck, "pickSaveFolder")
     assert "else if(m.t==='file') winFileIn(m);" in lift_fn(
         deck, "winMessage")

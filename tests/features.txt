@@ -1,6 +1,5 @@
 # Controls the frontend offers. See tests/test_features_are_still_there.py.
 # One per line: "id <element id>" or "door <icon>: <words>".
-door align: Move the other
 door align: Tidy page
 door alttext: Accessibility
 door appear: Animate
@@ -110,7 +109,6 @@ door merge: Merge
 door merge: Merge this
 door mic: Narration,
 door mic: Recording,
-door minus: Delete “
 door minus: Hide full slides
 door minus: Out
 door minus: Remove
@@ -254,6 +252,7 @@ door trash: Delete for good
 door trash: Delete the folder
 door trash: Delete the ticked items
 door trash: Delete type
+door trash: Delete “
 door trash: Empty the bin
 door trash: Remove
 door trash: Remove from this logbook
@@ -2792,3 +2791,7 @@ id figmax-prev
 id mi-dup
 id sb-lost
 id sht-film
+door align: Move
+door layouts: Open Placement
+door outline: Outlines
+id atx-place

@@ -873,6 +873,7 @@
     if(typeof storyOpen==='function'&&storyOpen()
        &&(storySource!==s||storyDeck!==pres)){
       storyAt=null;storySlide=cur;storySoon();
+      deckEl.classList.remove('storying');
     }
     var live=buildOnly&&mode==='view'&&stage.querySelector('.annot-layer');
     /* what comes in and goes out is worked out for the stage alone (48a) */
@@ -992,6 +993,8 @@
           }
           if(e.target.closest&&e.target.closest('button,a,input,select'))
             return;
+          /* a press that puts a pop-up away does only that */
+          if(overlayNow) return;
           /* Alt+click blows the thing under the pointer up instead of
              advancing. A plain click must still advance: it is the gesture
              a talk runs on. */
@@ -1039,6 +1042,7 @@
     }
     renderSelPane();   /* keep the Objects pane on the current slide */
     renderNotesPane(); /* ...and the notes, which are per slide */
+    if(typeof rdSync==='function') rdSync(); /* ...and its order (45) */
     /* ...and the Images pane, which lists this slide's pictures */
     if(typeof renderImgPane==='function'){
       var ip=$('#imgpane'); if(ip&&!ip.hidden) renderImgPane();}
@@ -1129,6 +1133,27 @@
   var FONTMAP={},FONTPPT={},FONTLAB={};
   FONTS.forEach(function(f){FONTMAP[f.id]=f.css;FONTPPT[f.id]=f.ppt;
     FONTLAB[f.id]=f.label;});
+  /* A menu of the typefaces, at `now`; `none` is what having none of its
+     own is called there. A typed family is not in the table, and is offered
+     as itself. One list is made and copied, for a table has a menu on every
+     row. */
+  var fontMenu0=null;
+  function fontMenu(now,none){
+    function add(to,v,l){
+      var o=document.createElement('option');
+      o.value=v;o.textContent=l;to.appendChild(o);
+    }
+    if(!fontMenu0){
+      fontMenu0=document.createElement('select');
+      add(fontMenu0,'','');
+      FONTS.forEach(function(f){add(fontMenu0,f.id,f.label);});
+    }
+    var sel=fontMenu0.cloneNode(true);
+    sel.options[0].textContent=none;
+    if(now&&!FONTMAP[now]) add(sel,now,now);
+    sel.value=now||'';
+    return sel;
+  }
   /* the third thing a font id turns into: WORDS. A custom family is
      typed in by hand and is not in the table, so it answers with itself
      — which is exactly what the picker shows for it too. */
@@ -1493,11 +1518,12 @@
        can name a flip book (anim.sync = the book's fid): figure k shows
        with piece k, on the same click, and the book has no stops of its
        own. Its base is the piece build's first stop, so the walk index is
-       the piece index. Drop the `by`, or the book, and the book goes back
-       to its own stops. */
+       the piece index. Drop the `by`, or the book, or skip the animations,
+       and the book goes back to its own stops. */
     var syncText={};
     ((s&&s.annots)||[]).forEach(function(a){
-      if(a&&a.anim&&a.anim.sync&&!a.hide&&textBy(a)&&flipById(s,a.anim.sync)){
+      if(a&&a.anim&&a.anim.sync&&!a.hide&&textBy(a)
+         &&steps.map[a.anim.order||0]!=null&&flipById(s,a.anim.sync)){
         synced[a.anim.sync]=a.anim.order||0;syncText[a.anim.sync]=a;}
     });
     var pre={};
@@ -1615,6 +1641,29 @@
   function stopClicks(s,c,n){
     for(;n>0;n--) do c++; while(autoAfter(s,c)>0);
     return c;
+  }
+  /* Where Back goes from the stop `c`: before the last click, and with it
+     what came by itself after it. -1 is off the start of the slide. */
+  function stopBack(s,c){
+    do c--; while(c>=0&&autoAfter(s,c)>0);
+    return c;
+  }
+  /* With the animations skipped, pages and steps are all that is left to
+     step through. The stop at which each is where it was at the stop `c` of
+     the plan `was`, or further on. */
+  function stopsKept(s,was,c){
+    var now=flipPlan(s),k=0;
+    Object.keys(now.base).forEach(function(i){
+      var a=s.annots[i],turned=was.syncStops[i],b=was.base[i],n=0;
+      function past(l){
+        return l.filter(function(x){return x!=null&&x<c;}).length;}
+      if(turned) n=past(turned)-1;
+      else if(b!=null) n=c-b;
+      else if(was.turns[i]&&(n=past(was.turns[i]))) n+=chsLead(a);
+      n=Math.min(n,stopsFor(s,a));
+      if(n>0) k=Math.max(k,now.base[i]+n);
+    });
+    return k;
   }
   function slideStops(s){
     return flipPlan(s).count;
@@ -2122,6 +2171,36 @@
         if(q.p.at>mx) mx=q.p.at;});});
     return mx+1;
   }
+  /* The order an entrance these objects are given goes on: one more click at
+     the end, or, where one of them leaves already, a click of its own put in
+     before that. */
+  function arriveOrder(s,list){
+    var at=null;
+    list.forEach(function(a){
+      var o=a&&!a.anim?animOut(a):null;
+      if(o!=null&&(at==null||o<at)) at=o;});
+    if(at==null) return nextAnimOrder(s);
+    animOrders(s.annots,function(v){return v>=at?v+1:v;});
+    return at;
+  }
+  /* Some things arrive on other clicks now (`was`: the list of clicks
+     before). One that left before it would come leaves all the same: with
+     what came on that click, where that is later still, or else on one more
+     click at the end. */
+  function leaveAfter(s,was){
+    was.forEach(function(c){
+      var end=null;
+      c.forEach(function(q){
+        var a=(s.annots||[])[q.i],at=null;
+        if(q.k!=='out'||!a||!a.anim||animOut(a)!=null) return;
+        c.forEach(function(w){
+          var p=(w.k==='in'||w.k==='p')&&pieceClaims(s.annots[w.i])[w.j|0];
+          if(p&&p.o>(a.anim.order||0)&&(at==null||p.o<at)) at=p.o;});
+        if(at==null) at=end!=null?end:(end=nextAnimOrder(s));
+        animOutPut(a,at);
+      });
+    });
+  }
   /* every order these objects have a claim on, given to `fn`, which says
      what it is from now on */
   function animOrders(list,fn){
@@ -2375,9 +2454,10 @@
      its own straight after the one or before the other. So does a focus on
      words, or on anything that leaves, and what an object turns into and a
      book's next page, which are never on the click it arrives on or leaves
-     on. What shared a click stays together. `on`: {the mark, 'object/its
-     j-th focus' or 'object/turn': [[the object it is on, which piece of
-     it]]}. */
+     on. A move is over by the click on which the first of what goes with
+     it leaves. What shared a click stays together. `on`: {the mark,
+     'object/its j-th focus', 'object/turn' or 'object/path/its j-th':
+     [[the object it is on, which piece of it]]}. */
   function tlMarks(clicks,on){
     var out=clicks.map(function(c){return c.slice();}),at={},gone={},put=[];
     out.forEach(function(c,k){c.forEach(function(cl){
@@ -2388,16 +2468,18 @@
     out.forEach(function(c,k){
       var move={};
       for(var x=c.length-1;x>=0;x--){
-        var cl=c[x],turn=cl.k==='step'||cl.k==='page',h=cl.k==='in'?on[cl.i]
-          :cl.k==='focus'?on[cl.i+'/'+cl.j]:turn?on[cl.i+'/turn']:null;
+        var cl=c[x],turn=cl.k==='step'||cl.k==='page',path=cl.k==='path',
+          h=cl.k==='in'?on[cl.i]:cl.k==='focus'?on[cl.i+'/'+cl.j]
+          :turn?on[cl.i+'/turn']:path?on[cl.i+'/path/'+cl.j]:null;
         if(!h) continue;
         var from=most(h.map(function(q){
           var v=at[q[0]+'/'+q[1]];
           if(v==null) v=at[q[0]];
           return v==null?-1:v;}));
-        var to=most(h.map(function(q){
+        var to=(path?Math.min:Math.max).apply(null,h.map(function(q){
           return q[0] in gone?gone[q[0]]:Infinity;}));
-        var n=k<from||turn&&k===from?from+1:k>=to&&to>from?to:null;
+        var n=path?(k>to?to:null)
+          :k<from||turn&&k===from?from+1:k>=to&&to>from?to:null;
         if(n!=null) (move[n]||(move[n]=[])).unshift(c.splice(x,1)[0]);
       }
       Object.keys(move).forEach(function(n){
@@ -2417,6 +2499,58 @@
       if(JSON.stringify(clicks)===was) break;
     }
     return clicks;
+  }
+  /* PURE. The list once everything on the slide arrives anew. `now`: the
+     clicks things arrive on from now on; `was`: the list before. What else
+     was on a click, an exit, a focus, a move, is on the click of what
+     arrived there, the first of them to come; where that is too soon for
+     it, or nothing arrived there, it has a click of its own after what came
+     before. */
+  function tlAnew(was,now){
+    var at={},end={},put=[],behind=-1,out=now.map(function(c,k){
+      c.forEach(function(q){
+        if(!(q.i in at)) at[q.i]=k;
+        at[q.i+'/'+(q.j|0)]=end[q.i]=k;});
+      return c.slice();});
+    was.forEach(function(c,k){
+      var own=[],to=Infinity,here={};
+      c.forEach(function(q){
+        if(q.k!=='in'&&q.k!=='p'||!(q.i in at)) return;
+        var n=at[q.i+'/'+(q.j|0)];
+        if(n==null) n=at[q.i];
+        here[q.i]=n;to=Math.min(to,n);behind=Math.max(behind,n);});
+      c.forEach(function(q){
+        if(q.k==='in'||q.k==='p') return;
+        var e=q.i in end?end[q.i]:-1;
+        if(q.k!=='out'&&q.i in here) out[here[q.i]].push(q);
+        else if(to<Infinity&&e<to) out[to].push(q);
+        else {own.push(q);behind=Math.max(behind,e);}
+      });
+      if(own.length) put.push({n:behind+1,k:k,c:own});
+    });
+    put.sort(function(p,q){return q.n-p.n||q.k-p.k;})
+      .forEach(function(p){out.splice(p.n,0,p.c);});
+    return out.filter(function(c){return c.length;});
+  }
+  /* Every object of the slide arrives anew, in reading order: on a click of
+     its own, and a piece at a time where it comes in pieces, or with `one`
+     all of them on one. `dress` is given the entrance there is and says what
+     it is from now on. How many objects that was. */
+  function animDeal(s,one,dress){
+    var ord=orderedIdx(s),now=one?[[]]:[],was;
+    ord.forEach(function(i){tlJoin(s.annots[i]);});
+    was=timelineOf(s);
+    ord.forEach(function(i){
+      var a=s.annots[i],n;
+      a.anim=dress(a.anim||{type:'fade'});
+      a.anim.order=0;
+      delete a.anim.parts;
+      n=pieceClaims(a).length;
+      if(one) now[0].push({i:i,k:'in'});
+      else for(var j=0;j<n;j++) now.push([n>1?{i:i,k:'p',j:j}:{i:i,k:'in'}]);
+    });
+    timelineWrite(s,tlAnew(was,now));
+    return ord.length;
   }
   /* Writes a list of clicks back: click k is order k, for everything. A box
      whose pieces ended up on consecutive clicks with nothing else on the
@@ -4928,7 +5062,7 @@
   function deleteCustomType(id){
     if(BUILTIN_STYLE_IDS.indexOf(id)>=0) return 0;
     var n=0;
-    (pres.slides||[]).forEach(function(sl){
+    slidesOwn().forEach(function(sl){
       (sl.annots||[]).forEach(function(a){
         if(a&&a.k==='text'&&a.style===id){delete a.style;n++;}
       });
@@ -5123,6 +5257,10 @@
      wrong. a.style is kept so "apply to all headings" can find them. */
   function applyStyleTo(a,id){
     var d=styleDef(id); if(!a||!d) return;
+    var was=(a.style&&a.style!==id&&styleDef(a.style))||{};
+    /* a shape with words: its fill, its edge, its shadow and where its words
+       sit are the shape's own, and a style changes one only by naming it */
+    var shp=!!a.shape;
     a.style=id;
     a.size=d.size;
     /* (lifted alone into Node by the style tests, without the page) */
@@ -5132,24 +5270,33 @@
     if(d.font) a.font=d.font; else delete a.font;
     if(d.color) a.color=d.color; else delete a.color;
     if(d.align) a.align=d.align;
+    /* a side the style before this one put the words on goes with it (a
+       Title is centred, a Body is not); one chosen by hand stays */
+    else if(was.align&&a.align===was.align&&!shp) delete a.align;
     if(d.lh) a.lh=d.lh; else delete a.lh;
     if(d.pspace) a.pspace=d.pspace; else delete a.pspace;
     /* the colour behind the words. 'none' is transparent, which is a.bg=0,
        the same shape the format bar's swatch writes */
     if(d.bg==='none'){a.bg=0;delete a.bgc;}
     else if(d.bg){a.bg=1;a.bgc=d.bg;}
-    else {delete a.bg;delete a.bgc;}
+    /* a style that says nothing about a fill means none. A box with nothing
+       said itself keeps the page's tile, as it was drawn with */
+    else if(!shp){
+      if((a.bg!==undefined||a.bgc)&&!a.fp) a.bg=0; else delete a.bg;
+      delete a.bgc;
+    }
     /* ...and the colour of its edge */
     if(d.bdc&&d.bdc!=='none') a.bdc=d.bdc;
     else if(d.bdc==='none') a.bdc='none';
-    else delete a.bdc;
+    else if(!shp) delete a.bdc;
     /* ...and its weight */
-    if(d.bw>0&&a.bdc&&a.bdc!=='none') a.bw=d.bw; else delete a.bw;
+    if(d.bw>0&&a.bdc&&a.bdc!=='none') a.bw=d.bw;
+    else if(!shp) delete a.bw;
     /* ...and underline, strike, spacing after, indent, opacity and shadow,
        the rest of what Apply style hands round */
     STYLE_MORE.forEach(function(k){
       if(d[k]) a[k]=(typeof d[k]==='object')?deep(d[k]):d[k];
-      else delete a[k];});
+      else if(!shp||(k!=='op'&&k!=='shadow')) delete a[k];});
   }
   /* words given a size of their own inside a box lose it, so the box's
      size is the size of all its words */
@@ -5238,7 +5385,7 @@
       });
     }
     var was={},list=[];
-    (pres.slides||[]).forEach(function(sl){
+    slidesOwn().forEach(function(sl){
       (sl.annots||[]).forEach(function(a){
         if(!a||a.k!=='text'||!a.style||(want&&!want[a.style])) return;
         if(!(a.style in was)) was[a.style]=styleStamp(a.style);
@@ -5672,6 +5819,26 @@
     closeList();
     if(code!==null) fence();
     return out.join('');
+  }
+  /* The same notes as plain words, for a surface that takes no HTML (the
+     phone's page, 66b-phone-remote.js): the lines as typed, a list with its
+     bullets or numbers, a formula as it reads, and none of the marks. */
+  function notesWords(txt){
+    var run=0,src=figSubst(
+      String(txt==null?'':txt).replace(/\u0000/g,''),null);
+    return src.split('\n').map(function(ln){
+      var m=/^\s*(`{3,})([^`]*)$/.exec(ln),mark='';
+      if(run){
+        if(!m||m[1].length<run||m[2].trim()) return ln;
+        run=0;return null;
+      }
+      if(m){run=m[1].length;return null;}
+      if(/^\s*(?:---+|\*\*\*+)\s*$/.test(ln)) return '';
+      if((m=/^(?:#{1,4}\s+|\s*>\s?)(.*)$/.exec(ln))) ln=m[1];
+      else if((m=/^(\s*)[-*]\s+(.*)$/.exec(ln))){mark=m[1]+'• ';ln=m[2];}
+      else if((m=/^(\s*\d+[.)]\s+)(.*)$/.exec(ln))){mark=m[1];ln=m[2];}
+      return mark+mathsPlain(plainOf(mdInline(esc(ln))),false).text;
+    }).filter(function(ln){return ln!==null;}).join('\n').trim();
   }
   /* ---- The room to write notes in ----
      The pane is a column beside the stage, which suits checking a note but

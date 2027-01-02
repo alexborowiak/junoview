@@ -68,11 +68,13 @@ def test_a_960px_slide_cannot_take_the_columns():
 
 def test_the_slides_follow_the_window_size():
     body = _open()
-    assert ("    w.addEventListener('resize',function(){\n"
-            "      w.clearTimeout(presRzT);"
+    assert ("      w.clearTimeout(presRzT);"
             "presRzT=w.setTimeout(function(){\n"
             "        cells.querySelectorAll('.jvp-thumb').forEach(gridFit);\n"
-            "        presenterPush();\n      },150);});") in body
+            "        presenterPush();\n      },150);") in body
+    assert "    w.addEventListener('resize',presRz);\n" in body
+    # ...and the boxes', which the words under them make room for
+    assert "presRo.observe(nowBox);" in body
     # presenterPush redraws the pair when its boxes change size
     push = SRC[SRC.index("  function presenterPush(){"):
                SRC.index("  function presenterHtml(){")]

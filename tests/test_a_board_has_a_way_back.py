@@ -9,6 +9,8 @@ is used in test_a_board_has_a_way_back_in_a_browser.py.
 
 from __future__ import annotations
 
+import pytest
+
 from helpers_js import lift_fn
 from junoview import assets
 from test_gestures_do_only_what_shows import _deck, _run
@@ -19,18 +21,21 @@ var stage={querySelector:function(){return null;}};
 function privShown(){return false;}
 function lineDrawn(l,s,a){return a;}
 function anchorPos(a){return {x:a.x,y:a.y};}
+function pageOf(){return {mm:[200,100]};}
 function put(list){pres.slides[0].annots=list;}
 """
 
 
 def test_the_boxes_on_a_board_and_the_room_they_take():
-    got = _run(_deck(), ["sbBoxes", "sbExtent"], _BOARD, """
+    got = _run(_deck(), ["sbBoxes", "sbExtent", "turnedBounds", "turnOf"],
+               _BOARD, """
 var out={empty:[sbBoxes(),sbExtent(0)]};
 put([{k:'rect',x:-50,y:20,w:10,h:5},{k:'text',x:120,y:200,w:30},
   {k:'rect',x:900,y:900,w:9,h:9,hide:1},
   {k:'rect',x:900,y:900,w:9,h:9,priv:1},null,
   {k:'line',x1:10,y1:-80,x2:60,y2:0,mid:[[300,-90],null]}]);
 out.boxes=sbBoxes();out.ext=sbExtent(0);
+put([{k:'rect',x:0,y:0,w:90,h:10,rot:90}]);out.turned=sbBoxes();
 console.log(JSON.stringify(out));
 """)
     assert got["empty"] == [[], {"x": 0, "y": 0, "w": 100, "h": 100}]
@@ -42,6 +47,10 @@ console.log(JSON.stringify(out));
         {"l": 10, "t": -80, "r": 60, "b": 0},
         {"l": 300, "t": -90, "r": 300, "b": -90}]
     assert got["ext"] == {"x": -50, "y": -90, "w": 350, "h": 296}
+    # a turned one takes the room it shows (this page is twice as wide as
+    # it is tall)
+    assert got["turned"] == [
+        pytest.approx({"l": 42.5, "t": -85, "r": 47.5, "b": 95})]
 
 
 def test_the_button_is_there_when_nothing_is_in_view():

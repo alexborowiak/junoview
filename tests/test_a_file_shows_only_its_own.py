@@ -227,7 +227,7 @@ function homeHiddenSet(o){kept=o;}
 var APP={deckProjectFiles:function(){return [{name:'P - a'},{name:'Old'},
   {name:'Back'},{name:'Talk'}];}};
 """
-    out = _run(("homeProjectFiles",), env, """[
+    out = _run(("homeProjectFiles", "homeOffLeft"), env, """[
       homeProjectFiles([{name:'Talk'},{name:'Back'}])
         .map(function(p){return p.name;}),
       homeProjectFiles([{name:'Talk'}],true).map(function(p){return p.name;}),

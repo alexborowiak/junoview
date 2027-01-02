@@ -480,7 +480,9 @@ def test_a_styled_box_takes_the_destination_s_style():
     assert got["own"] == ["color", "i"]
     cp = got["cp"]
     assert cp["size"] == 6 and cp["b"] == 1          # the destination's
-    assert "font" not in cp and "bg" not in cp and "bdc" not in cp
+    # no fill and no edge there, so none here (bg 0, never the page's tile)
+    assert "font" not in cp and cp["bg"] == 0 and "bgc" not in cp
+    assert "bdc" not in cp
     assert cp["i"] == 1 and cp["color"] == "#ff0000"  # the box's own
 
 
@@ -790,7 +792,8 @@ def test_a_colour_theme_keeps_what_a_box_said_for_itself():
     the registry changes and given back after; the rest of the theme
     still lands."""
     got = _run(("applyColourTheme", "restyleAll", "applyStyleTo",
-                "styleOwnFields", "restampStyle", "deep", "keepDeckPage"),
+                "styleOwnFields", "restampStyle", "deep", "keepDeckPage",
+                "slideReadOnly"),
                ("STYLE_MORE", "STYLE_BAKED"), """
       var REG={h1:{size:5,b:1,color:'@heading'},body:{size:3}};
       function styleDef(id){return REG[id]||null;}

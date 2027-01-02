@@ -2,8 +2,9 @@
 
 Headings, bulleted and numbered lists, quotes, rules, bold, italic, struck
 out words, inline code, fenced code blocks, links, pictures, GitHub-style
-pipe tables and paragraphs -- deliberately not a full implementation, since
-the goal is readable notes rather than a document format.
+pipe tables, footnotes, the boxes of GitHub, Quarto, Jupyter Book and MkDocs,
+and paragraphs -- deliberately not a full implementation, since the goal is
+readable notes rather than a document format.
 Math is left as ``$...$`` for MathJax to typeset in the browser.
 """
 
@@ -116,10 +117,10 @@ def _list_html(lines: list[str], inline: Callable[[str], str]) -> str:
     def close() -> None:
         out.append(f"</li></{open_.pop()[1]}>")
 
-    for ln in lines:
+    for k, ln in enumerate(lines):
         m = _MD_ITEM_RE.match(ln)
         if m is None:
-            out.append("<br>" + inline(ln.strip()))
+            out.append(_break_after(lines[k - 1]) + inline(ln.strip()))
             continue
         ind = len(m.group(1).expandtabs(4))
         tag = "ul" if m.group(2) else "ol"
@@ -134,7 +135,7 @@ def _list_html(lines: list[str], inline: Callable[[str], str]) -> str:
             attr = f' start="{start}"' if start != 1 else ""
             out.append(f"<{tag}{attr}><li>")
             open_.append((ind, tag))
-        words, box = m.group(4), ""
+        words, box = m.group(4).rstrip(), ""
         task = _MD_TASK_RE.match(words)
         if task:                               # `- [x] done`
             box = "\u2610 " if task.group(1) == " " else "\u2611 "
@@ -226,7 +227,7 @@ def _deep_list_html(lines: list[str]) -> str:
         if task:
             out.append("\u2610 " if task.group(1) == " " else "\u2611 ")
             own[0] = own[0][task.end():]
-        body = md_to_html("\n".join(own))
+        body = _md_html("\n".join(own))
         if body.startswith("<p>"):       # its first words, by the marker
             body = body[3:].replace("</p>", "", 1)
         out.append(body)
@@ -246,15 +247,20 @@ _MD_DEST = (r"\(\s*(?:&lt;([^\x00]*?)&gt;|"
             r"((?:[^()\s\x00]|\([^()\s\x00]*\))+))"
             r"(?:\s+(?:&quot;|&#x27;)([^\x00]*?)(?:&quot;|&#x27;))?\s*\)")
 _MD_IN_BRACKETS = r"(?:[^\[\]]|\[[^\[\]]*\])"
-_MD_IMG_RE = re.compile(rf"!\[({_MD_IN_BRACKETS}*)\]" + _MD_DEST)
-_MD_LINK_RE = re.compile(rf"\[({_MD_IN_BRACKETS}+)\]" + _MD_DEST)
+#: ...and by its looks, as Quarto and MkDocs write them: `{width=50%}`. Of
+#: these a picture's width is read, and none is shown. The last group.
+_MD_LOOKS = r"(?:\{:?\s*((?:[#.][\w-]|[\w-]+=)[^{}\x00]*)\})?"
+_MD_WIDTH_RE = re.compile(r"\bwidth=(?:&quot;|&#x27;)?(\d+(?:\.\d+)?)"
+                          r"(%|px|in|cm|mm|em)?(?![\w.])")
+_MD_IMG_RE = re.compile(rf"!\[({_MD_IN_BRACKETS}*)\]" + _MD_DEST + _MD_LOOKS)
+_MD_LINK_RE = re.compile(rf"\[({_MD_IN_BRACKETS}+)\]" + _MD_DEST + _MD_LOOKS)
 
 
 #: An address on its own: in <...>, or bare in the words. What ends a
 #: sentence or closes a quote after a bare one is not part of it.
 _MD_AUTO_RE = re.compile(
     r"&lt;((?:https?://|mailto:)[^\s\x00]+?|[\w.+-]+@[\w-]+\.[\w.-]+)&gt;")
-_MD_BARE_RE = re.compile(r"(?<![\w/@.=])https?://[^\s<\x00]+")
+_MD_BARE_RE = re.compile(r"(?<![\w/@.=])https?://[^\s<\x00-\x02]+")
 _MD_BARE_END_RE = re.compile(r"(?:&(?:quot|gt|lt|#x27);.*|[.,;:!?*_~'\]]+)$")
 
 
@@ -288,6 +294,17 @@ _MD_REF_USE_RE = re.compile(
 #: an address with two * in it getting an <em> in its href).
 _MD_KEPT_RE = re.compile(r"\x00(\d+)\x00")
 _MD_TAG_RE = re.compile(r"<[^>]*>")
+
+
+#: Where one line of a paragraph ends and the next begins, while they are
+#: read. The words read on from one into the next, as they do in Jupyter.
+_MD_EOL = "\x02"
+
+
+def _break_after(line: str) -> str:
+    """What stands between a line of words and the next one of its
+    paragraph. Two spaces at its end make that a new line."""
+    return "<br>" if line.endswith("  ") else _MD_EOL
 
 
 #: Maths, which is set aside too: `$a * b * c$` would get an <em> in it, and
@@ -341,6 +358,13 @@ def table_cells(line: str) -> list[str]:
     return cells
 
 
+def table_aligns(line: str) -> list[str]:
+    """How each column is set, as the colons in the `:--:` row under a
+    table's heading say. Public for the same reason."""
+    return [_MD_TABLE_ALIGN.get((c[:1] == ":", c[-1:] == ":"), "")
+            for c in table_cells(line)]
+
+
 def _table_head(lines: list[str],
                 k: int) -> tuple[list[str], list[str]] | None:
     """The header cells and column alignments when a table starts at
@@ -355,8 +379,7 @@ def _table_head(lines: list[str],
     head = table_cells(lines[k])
     if len(head) != len(delim):
         return None
-    return head, [_MD_TABLE_ALIGN.get((c[0] == ":", c[-1] == ":"), "")
-                  for c in delim]
+    return head, table_aligns(lines[k + 1])
 
 
 def _table_html(head: list[str], aligns: list[str], rows: list[list[str]],
@@ -436,10 +459,16 @@ def _whole_formulas(lines: list[str]) -> list[str]:
     return out
 
 
+#: What Quarto writes after a heading for itself: `{#sec-data .unnumbered}`
+_MD_NAME_RE = re.compile(
+    r"(?<![ \t])[ \t]+\{[ \t]*(?:[#.-][^{}]*)?\}[ \t]*$")
+
+
 def _heading_html(level: int, words: str) -> str:
     """A heading inside a cell: one step down, since the cell's own section
     heads the page above it."""
     lv = min(level + 1, 6)
+    words = _MD_NAME_RE.sub("", words)
     return f"<h{lv}>{_inline(html.escape(words))}</h{lv}>"
 
 
@@ -477,7 +506,10 @@ def _inline(s: str) -> str:
             return m.group(0)
         # an alt is words: code in it without its tags
         alt = _MD_TAG_RE.sub("", _MD_KEPT_RE.sub(put_back, m.group(1)))
-        return keep(f'<img src="{url}" alt="{alt}"{titled(m)}'
+        wide = _MD_WIDTH_RE.search(m.group(5) or "")
+        size = (f' style="width:{wide.group(1)}{wide.group(2) or "px"}"'
+                if wide else "")
+        return keep(f'<img src="{url}" alt="{alt}"{titled(m)}{size}'
                     ' loading="lazy">')
 
     def link(m: re.Match) -> str:
@@ -504,14 +536,16 @@ def _inline(s: str) -> str:
         return keep(whole) if html.unescape(whole) != whole else m.group(0)
 
     def tag_of(name: str, attrs: str) -> str:
-        return _sanitize_html(
-            f"<{name}{html.unescape(attrs.replace('<br>', ' '))}>")
+        attrs = attrs.replace("<br>", " ").replace(_MD_EOL, " ")
+        return _sanitize_html(f"<{name}{html.unescape(attrs)}>")
 
     def wordtag(m: re.Match) -> str:
         whole = tag_of(m.group(1), m.group(2))
         end = whole.rindex("</")
         # a line that is only the tag is no line of the words
-        words = m.group(3).removeprefix("<br>").removesuffix("<br>")
+        words = m.group(3)
+        for end_of in ("<br>", _MD_EOL):
+            words = words.removeprefix(end_of).removesuffix(end_of)
         return keep(whole[:end]) + words + keep(whole[end:])
 
     def tex(m: re.Match) -> str:
@@ -547,11 +581,84 @@ def _inline(s: str) -> str:
     return s
 
 
+def md_inline(text: str, notes: set[str] | None = None) -> str:
+    """The HTML of a few words of Markdown, as a table's cell holds them.
+    A mark of one of the footnotes named in ``notes`` is its name, raised.
+
+    Public because notebook/sources.py draws a file's tables itself."""
+    out = _inline(html.escape(re.sub("[\x00-\x02]", "\ufffd", text)))
+    return _MD_MARK_RE.sub(
+        lambda m: (f"<sup>{m.group(0)[2:-1]}</sup>"
+                   if m.group(0)[2:-1] in (notes or ()) else m.group(0)), out)
+
+
+def footnote_names(text: str) -> set[str]:
+    """The names of the footnotes that a text says."""
+    return set(_foot_parts(text)[1]) if "[^" in text else set()
+
+
+#: The mark of a footnote, which is not among the words; `[^a-z]` may be
+_MD_MARK_RE = re.compile(r"\[\^(?!\w-\w)[\w:.-]+\]")
+
+
 def md_words(text: str) -> str:
     """A line of Markdown as the plain words it reads as, for a title or a
     caption, which are text everywhere they are shown. Maths stays."""
+    text = _outside(_MD_CODE_RE, lambda t: _MD_MARK_RE.sub("", t),
+                    _MD_NAME_RE.sub("", text))
     return html.unescape(
         _MD_TAG_RE.sub("", _inline(html.escape(text)))).strip()
+
+
+#: What ends a line of a page, in its HTML
+_MD_LINE_END_RE = re.compile(
+    r"<br\s*/?>|</(?:p|h\d|li|div|t[dhr]|pre|summary)>"
+    r"|<(?:[uo]l|table)\b[^>]*>", re.I)
+#: A formula on a line of its own
+_MD_DISPLAY_RE = re.compile(
+    r"\$\$.*?\$\$|\\\[.*?\\\]|\\begin\{(\w+\*?)\}.*?\\end\{\1\}", re.S)
+
+
+def first_words(text: str, most: int = 90) -> str:
+    """The words some Markdown opens with, as one plain line of up to
+    ``most`` letters, for a list of such pieces. What has no words opens
+    with a picture, by its alt, an equation or a line across the page; ""
+    when it has none of them."""
+    other = rule = ""
+    lines = text.splitlines()
+    end = 0
+    for _ in range(6):                   # a block of it at a time
+        i = next((k for k in range(end, len(lines)) if lines[k].strip()), -1)
+        if i < 0:
+            break
+        end = block_end(lines, i) or next(
+            (k for k in range(i, len(lines)) if not lines[k].strip()),
+            len(lines))
+        markup = re.sub(
+            r'(<p class="alert-h"><strong>.*?)</strong></p>', r"\1: ",
+            md_to_html("\n".join(lines[i:end])[:4000]))
+        markup = re.sub(r"(<pre[^>]*><code[^>]*>[^\n]*)\n", r"\1<br>", markup)
+        if 'class="language-mermaid"' in markup:
+            return other or "Diagram"
+        shown = _MD_DISPLAY_RE.sub("", _MD_MARK_RE.sub("", markup))
+        for line in _MD_LINE_END_RE.split(shown):
+            words = " ".join(
+                html.unescape(_MD_TAG_RE.sub("", line)).split()).rstrip(":")
+            if not any(ch.isalnum() for ch in words):
+                continue
+            if len(words) <= most:
+                return words
+            words = words[:most].rsplit(" ", 1)[0]
+            if words.count("$") % 2:     # not half a formula
+                words = words[:words.rindex("$")].rstrip()
+            return words + "\u2026"
+        alt = re.search(r'<img\b[^>]*\balt="([^"]*)"', markup)
+        other = other or (
+            "Equation" if _MD_DISPLAY_RE.search(markup)
+            else html.unescape(alt.group(1)) or "Picture" if alt
+            else "Picture" if "<img" in markup else "")
+        rule = rule or ("Line" if "<hr" in markup else "")
+    return other or rule
 
 
 def _fence_closes(line: str, fence: str) -> bool:
@@ -568,6 +675,309 @@ def _fence_html(lang: str, code: list[str]) -> str:
             f"{html.escape(chr(10).join(code))}</code></pre>")
 
 
+# ---- Boxes set apart from the words round them ----
+# A note, a tip or a warning, in the four ways they are written: GitHub's
+# `> [!NOTE]`, Quarto's `::: {.callout-note}`, Jupyter Book's ```{note} and
+# :::{note}, and MkDocs's `!!! note`. Each comes out as the box Jupyter's own
+# style guide has for it (class="alert alert-info").
+
+#: The kinds of box, and the look each has of the four there are
+_MD_BOXES = {
+    "note": "info", "info": "info", "important": "info", "seealso": "info",
+    "todo": "info", "abstract": "info", "summary": "info", "question": "info",
+    "example": "info", "quote": "info", "admonition": "info",
+    "dropdown": "info", "topic": "info", "tip": "success", "hint": "success",
+    "success": "success", "check": "success", "warning": "warning",
+    "attention": "warning", "caution": "danger", "danger": "danger",
+    "error": "danger", "failure": "danger", "bug": "danger"}
+
+_MD_ALERT_RE = re.compile(r"^\[!(\w+)\][+-]?[ \t]*(.*)$")
+_MD_ADMON_RE = re.compile(
+    r"^ {0,3}(?:!!!|\?\?\?\+?)[ \t]+(" + "|".join(_MD_BOXES)
+    + r")\b([^\"]*)(?:\"(.*)\")?$", re.I)
+_MD_CALLOUT_RE = re.compile(r"^\{[^{}]*\.callout-(\w+)([^{}]*)\}$")
+_MD_NAMED_RE = re.compile(r"^\{([\w-]+)\}[ \t]*(.*)$|"
+                          r"^(\w+)(?:\[(.*)\]|[ \t]+([^{}=]*))?$")
+#: `:class: tip`, a line over what a box of Jupyter Book's holds
+_MD_OPTION_RE = re.compile(r"^:([\w-]+):[ \t]*(.*)$")
+
+
+def _row_says(line: str) -> str | None:
+    """What a row of colons says: words open a part of the page, and ""
+    closes the last one opened. None for any other line."""
+    row = line.strip()
+    if not row.startswith(":::") or _indent(line) > 3:
+        return None
+    return row.strip(":").strip()
+
+
+def _box_of(says: str) -> tuple[str, str] | None:
+    """The kind and the title of the box that a fence opens with what it
+    ``says``; None for one that opens something else."""
+    m = _MD_CALLOUT_RE.match(says)
+    if m:
+        title = re.search(r"""title\s*=\s*(["'])(.*?)\1""", m.group(2))
+        return m.group(1).lower(), title.group(2) if title else ""
+    m = _MD_NAMED_RE.match(says)
+    if not m or (kind := (m.group(1) or m.group(3)).lower()) not in _MD_BOXES:
+        return None
+    return kind, m.group(2) or m.group(4) or m.group(5) or ""
+
+
+def _options(lines: list[str]) -> tuple[dict[str, str], list[str]]:
+    """The options a directive of Jupyter Book's opens with, and the rest."""
+    own: dict[str, str] = {}
+    k = 0
+    while k < len(lines) and (m := _MD_OPTION_RE.match(lines[k].strip())):
+        own[m.group(1)] = m.group(2)
+        k += 1
+    return own, lines[k:]
+
+
+def _box_html(kind: str, title: str, lines: list[str]) -> str:
+    own, lines = _options(lines)
+    if kind in ("admonition", "dropdown", "topic"):
+        kind = next((w for w in own.get("class", "").split()
+                     if w in _MD_BOXES and w != "dropdown"), kind)
+    while lines and not lines[0].strip():
+        lines = lines[1:]
+    if not title and lines and (head := HEADING_RE.match(lines[0].strip())):
+        title, lines = head.group(2), lines[1:]
+    title = title or ("See also" if kind == "seealso" else kind.capitalize())
+    return (f'<div class="alert alert-{_MD_BOXES.get(kind, "info")}">'
+            f'<p class="alert-h"><strong>{_inline(html.escape(title))}'
+            "</strong></p>"
+            f"{_md_html(chr(10).join(lines))}</div>")
+
+
+def _div_run(lines: list[str], i: int) -> int:
+    """Where the part of a page that a row of colons opens at ``lines[i]``
+    ends; 0 for any other line, and for one that is never closed."""
+    if not _row_says(lines[i]):
+        return 0
+    deep = 0
+    fence = ""
+    for k in range(i, len(lines)):
+        opens = _MD_FENCE_RE.match(lines[k])
+        if fence or opens:
+            fence = ("" if fence and _fence_closes(lines[k], fence)
+                     else fence or (opens.group(1) if opens else ""))
+            continue
+        says = _row_says(lines[k])
+        if says is not None:
+            deep += 1 if says else -1
+            if not deep:
+                return k + 1
+            if deep > 20:                # nobody's page: rows of colons
+                return 0
+    return 0
+
+
+def div_rows(lines: list[str]) -> set[int]:
+    """The rows of colons that open or close a part of a page with nothing
+    to show for it, such as a column: a box has its own. Public for
+    notebook/sources.py, where such a part may be many cards."""
+    rows: set[int] = set()
+    for i, ln in enumerate(lines):
+        says = _row_says(ln)
+        end = _div_run(lines, i) if says and not _box_of(says) else 0
+        if end:
+            rows |= {i, end - 1}
+    return rows
+
+
+def _admon_run(lines: list[str], i: int) -> int:
+    """Where the box that `!!! note` opens at ``lines[i]`` ends, which is
+    where the lines set in under it do; 0 for any other line."""
+    if not _MD_ADMON_RE.match(lines[i].rstrip()):
+        return 0
+    end = k = i + 1
+    while k < len(lines) and (not lines[k].strip()
+                              or _MD_INDENTED_RE.match(lines[k])):
+        k += 1
+        if lines[k - 1].strip():
+            end = k
+    return end if end > i + 1 else 0
+
+
+def _fenced_html(says: str, lines: list[str]) -> str:
+    """What a fence holds, by what its opening line ``says``: a box, a
+    formula or a picture, where that is its name, and else code."""
+    box = _box_of(says) if says.startswith("{") else None
+    if box:
+        return _box_html(*box, lines)
+    m = re.match(r"\{\s*\.?([\w-]+)(?![\w-])[^{}]*\}[ \t]*(.*)$", says)
+    name, rest = ((m.group(1), m.group(2)) if m
+                  else ((says.split() or [""])[0], ""))
+    if name == "math":
+        tex = " ".join(ln.strip() for ln in _options(lines)[1]
+                       if ln.strip())
+        return f"<p>$$ {html.escape(tex)} $$</p>" if tex else ""
+    if name in ("figure", "image") and rest:
+        own, words = _options(lines)
+        caption = "\n".join(words).strip()
+        alt = re.sub(r"[][]", "", own.get("alt", "") or md_words(caption))
+        wide = own.get("width", "")
+        return _md_html(f"![{alt}](<{rest}>)"
+                        + (f"{{width={wide}}}" if wide else "")
+                        + (f"\n\n{caption}" if caption else ""))
+    if name in ("code-cell", "code-block", "code", "sourcecode"):
+        name, lines = (rest.split() or [""])[0], _options(lines)[1]
+    return _fence_html(name, lines)
+
+
+def block_end(lines: list[str], i: int, under: bool = False) -> int:
+    """Where what opens at ``lines[i]`` ends, when blank lines do not end
+    it: a list with the code and the pictures in it, a box, code that is
+    set in, HTML that folds or is not shown. 0 when none opens there.
+    ``under`` is for a line with words straight above it.
+
+    Public because notebook/sources.py reads a file in pieces, and each of
+    these is one piece of it."""
+    ln = lines[i]
+    if _item(ln):
+        return _list_run(lines, i)[0] if _opens_list(ln, under) else 0
+    if _box_of(_row_says(ln) or ""):
+        return _div_run(lines, i)
+    fence = _MD_FENCE_RE.match(ln)
+    if fence:
+        says = ln.strip()[len(fence.group(1)):].strip()
+        if (says.startswith("{") and _box_of(says)
+                or _MD_DRAWN_RE.match(says)):
+            return next((k + 1 for k in range(i + 1, len(lines))
+                         if _fence_closes(lines[k], fence.group(1))),
+                        len(lines))
+        return 0
+    if _MD_FOLD_RE.match(ln):
+        return next((k + 1 for k in range(i, len(lines))
+                     if "</details" in lines[k].lower()), 0)
+    if not under and _MD_INDENTED_RE.match(ln):
+        k = end = i
+        while k < len(lines) and (not lines[k].strip()
+                                  or _MD_INDENTED_RE.match(lines[k])):
+            k += 1
+            if lines[k - 1].strip():
+                end = k
+        return end
+    return _raw_run(lines, i) or _admon_run(lines, i)
+
+
+#: A fence that is drawn and not read: a diagram, a formula, a picture
+_MD_DRAWN_RE = re.compile(r"\{?(?:mermaid|math|figure|image)\b")
+_MD_FOLD_RE = re.compile(r"^ {0,3}<details\b", re.I)
+
+
+# ---- Footnotes ----
+# `[^1]` in the words, and `[^1]: what it says` on a line of its own, which
+# goes on over the lines after it up to a blank one, and over those set in
+# after that. Each piece of Markdown is read on its own, as a cell is, so
+# its notes stand at its foot.
+
+_MD_FOOT_RE = re.compile(r"^ {0,3}\[\^([^\]\s]+)\]:[ \t]*(.*)$")
+_MD_FOOT_USE_RE = re.compile(r"(?<!\\)\[\^([^\]\s]+)\](?!:)")
+#: The mark of a note while the words round it are read: it holds nothing
+#: the rules for them would read
+_MD_FOOT_MARK_RE = re.compile(r"\x01(\d+)\x01")
+
+
+def _foot_parts(text: str) -> tuple[list[tuple[bool, str]],
+                                    dict[str, list[str]]]:
+    """A text's lines, each with whether it is code, and the notes taken
+    out from among them, by name."""
+    kept: list[tuple[bool, str]] = []
+    notes: dict[str, list[str]] = {}
+    fence = ""
+    own: list[str] | None = None         # the note being read
+    gap = False
+    for ln in text.splitlines():
+        m = None if fence else _MD_FOOT_RE.match(ln)
+        if m:
+            own = notes.setdefault(m.group(1), [])
+            own[:] = [m.group(2)]
+            gap = False
+            continue
+        if own is not None and not ln.strip():
+            gap = True
+            own.append("")
+            continue
+        if own is not None and (_MD_INDENTED_RE.match(ln) if gap
+                                else not (_ends_words(ln) or _item(ln)
+                                          or _MD_ITEM_FENCE_RE.match(ln))):
+            own.append(_outdent(ln, min(4, _indent(ln))))
+            continue
+        if own is not None:
+            own = None
+            kept.append((False, ""))
+        opens = _MD_ITEM_FENCE_RE.match(ln)
+        kept.append((bool(fence or opens), ln))
+        if fence:
+            fence = "" if _fence_closes(ln, fence) else fence
+        elif opens:
+            fence = opens.group(1)
+    return kept, notes
+
+
+def _with_foot(text: str) -> tuple[str, list[str]]:
+    """``text`` with a mark for each `[^1]` that has a note, and the HTML of
+    each mark, then of the foot of the page with the notes in it. A note
+    that nothing here names stands there by its own name."""
+    kept, notes = _foot_parts(text)
+    if not notes:
+        return text, []
+    used: list[str] = []
+
+    def use(m: re.Match) -> str:
+        if m.group(1) not in notes:
+            return m.group(0)
+        if m.group(1) not in used:
+            used.append(m.group(1))
+        return f"\x01{used.index(m.group(1))}\x01"
+
+    def words(ln: str) -> str:
+        return _outside(_MD_MATH_RE,
+                        lambda t: _MD_FOOT_USE_RE.sub(use, t), ln)
+
+    text = "\n".join(ln if code else _outside(_MD_CODE_RE, words, ln)
+                     for code, ln in kept)
+    # numbers as they are written, or in the order they are met
+    told = all(name.isdigit() for name in notes)
+    marks, foot = [], []
+    for k, name in enumerate([*used, *(n for n in notes if n not in used)]):
+        label = html.escape(name if told or k >= len(used) else str(k + 1))
+        lines = notes[name]
+        says = html.escape(md_words(" ".join(" ".join(lines).split())))
+        if k < len(used):
+            marks.append(f'<sup class="md-fn" title="{says}">{label}</sup>')
+        body = _md_html("\n".join(lines).strip())
+        foot.append(f"<p><sup>{label}</sup> "
+                    + (body.removeprefix("<p>") if body.startswith("<p>")
+                       else f"</p>{body}"))
+    return text, [*marks, f'<div class="md-fns">{"".join(foot)}</div>']
+
+
+def shared_footnotes(texts: list[str]) -> list[str]:
+    """The pieces of one page, each with the notes it names, wherever in
+    the page those are written. One that none of them names stays."""
+    if not any("[^" in t for t in texts):
+        return texts
+    read = [_foot_parts(t) for t in texts]
+    every: dict[str, list[str]] = {}
+    for _, notes in read:
+        for name, lines in notes.items():
+            every.setdefault(name, lines)
+    named = [[name for code, ln in kept if not code
+              for name in _MD_FOOT_USE_RE.findall(
+                  _MD_MATH_RE.sub("", _MD_CODE_RE.sub("", ln)))
+              if name in every] for kept, _ in read]
+    taken = {name for own in named for name in own}
+    return [text if not (notes or own) else "\n".join([
+        *(ln for _, ln in kept),
+        *(f"\n[^{name}]: " + "\n    ".join(every[name]).rstrip()
+          for name in dict.fromkeys(
+              [*own, *(n for n in notes if n not in taken)]))]).strip()
+        for text, (kept, notes), own in zip(texts, read, named, strict=True)]
+
+
 def _outside(kept: re.Pattern, change: Callable[[str], str],
              text: str) -> str:
     """``text`` with ``change`` made to what is not a match of ``kept``."""
@@ -578,9 +988,13 @@ def _outside(kept: re.Pattern, change: Callable[[str], str],
     return out + change(text[at:])
 
 
-def _resolve_link_refs(text: str) -> str:
+def resolve_link_refs(text: str, keep: bool = False) -> str:
     """`[words][1]` with its `[1]: address` line, as `[words](address)`.
-    Only an id that has such a line is touched, and never code or maths."""
+    Only an id that has such a line is touched, and never code or maths.
+    The lines go, unless told to ``keep`` them.
+
+    Public because notebook/sources.py reads a file in pieces, and the
+    addresses stand at the end of one."""
     if "]:" not in text:
         return text
     lines = text.splitlines()
@@ -599,8 +1013,8 @@ def _resolve_link_refs(text: str) -> str:
         m = None if opens else _MD_REF_DEF_RE.match(ln)
         if m:
             refs.setdefault(m.group(1).lower(), m.group(2))
-        else:
-            kept.append((bool(opens), ln))
+        if not m or keep:
+            kept.append((bool(opens or m), ln))
     if not refs:
         return text
 
@@ -636,10 +1050,27 @@ def _raw_run(lines: list[str], i: int) -> int:
 
 
 def md_to_html(text: str) -> str:
-    # NUL is ours while a line is read; one in the text is not text
-    # (CommonMark's own replacement for it)
-    text = _resolve_link_refs(text.replace("\x00", "\ufffd"))
-    lines = _whole_formulas(text.splitlines())
+    """Markdown as HTML. A line that ends inside a paragraph reads on into
+    the next, unless two spaces or a backslash end it."""
+    # NUL, \x01 and \x02 are ours while a line is read; one in the text is
+    # not text (CommonMark's own replacement for it)
+    text = re.sub("[\x00-\x02]", "\ufffd", text)
+    notes: list[str] = []
+    if "[^" in text:
+        text, notes = _with_foot(resolve_link_refs(text))
+    try:
+        out = _md_html(text)
+    except RecursionError:               # hundreds deep in one another
+        return f"<p>{html.escape(text)}</p>"
+    if notes:
+        out = _MD_FOOT_MARK_RE.sub(lambda m: notes[int(m.group(1))], out)
+        out += notes[-1]
+    return out.replace(_MD_EOL, "\n")
+
+
+def _md_html(text: str) -> str:
+    """:func:`md_to_html`, for a text or a part of one."""
+    lines = _whole_formulas(resolve_link_refs(text).splitlines())
     cell = _HtmlSanitizer()              # one: its HTML may hold Markdown
     parts: list[str] = []
     prose: list[str] = []
@@ -670,7 +1101,27 @@ def md_to_html(text: str) -> str:
                                                    _indent(lines[i]))))
                 i += 1
             i += 1                       # step over the closing fence
-            block(_fence_html(fence.group(2), code))
+            block(_fenced_html(
+                ln.strip()[len(fence.group(1)):].strip(), code))
+            continue
+        end = _div_run(lines, i)
+        if end:
+            flush()
+            box = _box_of(_row_says(ln) or "")
+            inner = lines[i + 1:end - 1]
+            block(_box_html(*box, inner) if box
+                  else _md_html("\n".join(inner)))
+            i = end
+            continue
+        end = _admon_run(lines, i)
+        if end:
+            flush()
+            admon = _MD_ADMON_RE.match(ln.rstrip())
+            if admon:
+                block(_box_html(admon.group(1).lower(), admon.group(3) or "",
+                                [_outdent(x, min(4, _indent(x)))
+                                 for x in lines[i + 1:end]]))
+            i = end
             continue
         end = _raw_run(lines, i)
         if end:
@@ -708,8 +1159,26 @@ def md_to_html(text: str) -> str:
 _MD_DRESS_RE = re.compile(
     r"^\s*<(sub|sup|b|i|u|s|em|strong|mark|small|kbd|del|ins|code|span|a|"
     r"font|abbr|samp|var|cite|big|tt|strike)\b[^<>]*>", re.I)
-#: A line that is a comment and nothing else
-_MD_COMMENT_LINE_RE = re.compile(r"^\s*(?:<!--(?:(?!-->).)*-->\s*)+$")
+#: A line that is a comment and nothing else, or the name that Jupyter Book
+#: gives what is under it: `(methods)=`
+_MD_COMMENT_LINE_RE = re.compile(
+    r"^\s*(?:<!--(?:(?!-->).)*-->\s*)+$|^\([\w:.-]+\)=\s*$")
+
+
+#: ...and a text that is no more than those, or the `+++` between the cells
+#: of a notebook kept as Markdown
+_MD_UNSEEN_RE = re.compile(
+    r"(?:\s*(?:<!--(?:(?!-->).)*-->|<br\s*/?>|&nbsp;"
+    r"|(?:\([\w:.-]+\)=|\+\+\+)[ \t]*(?=\n|$)))*\s*", re.S)
+
+
+def shows_nothing(text: str) -> bool:
+    """Whether some Markdown has nothing for a reader in it: only a comment,
+    a name for what comes next, the address of a link, or a gap."""
+    if "]:" in text:
+        text = "\n".join(ln for ln in text.split("\n")
+                         if not _MD_REF_DEF_RE.match(ln))
+    return bool(_MD_UNSEEN_RE.fullmatch(text))
 
 
 def _is_html(lines: list[str]) -> bool:
@@ -732,7 +1201,8 @@ def _blocks(text: str) -> Iterator[list[str] | str]:
     need no blank line round them."""
     for block in re.split(r"\n\s*\n", text):
         run: list[str] = []
-        lines = [ln.rstrip() for ln in block.splitlines()
+        lines = [ln.rstrip() + ("  " if ln.endswith("  ") else "")
+                 for ln in block.splitlines()
                  if ln.strip() and not _MD_COMMENT_LINE_RE.match(ln)]
         k = 0
         while k < len(lines):
@@ -759,13 +1229,19 @@ def _blocks(text: str) -> Iterator[list[str] | str]:
                     inner.append(more.group(1) if more else lines[k])
                     k += 1
                 # quotes in quotes are taken off here and not one by one
-                # by md_to_html: a row of `>` may be hundreds long
+                # by _md_html: a row of `>` may be hundreds long
                 deep = 1
                 while all(quoted := [_MD_QUOTE_RE.match(x) for x in inner]):
                     inner = [m.group(1) for m in quoted if m]
                     deep += 1
-                done = ("<blockquote>" * deep + md_to_html("\n".join(inner))
-                        + "</blockquote>" * deep)
+                alert = _MD_ALERT_RE.match(inner[0])
+                if alert:                # the box stands for its quote
+                    deep -= 1
+                    done = _box_html(alert.group(1).lower(), alert.group(2),
+                                     inner[1:])
+                else:
+                    done = _md_html("\n".join(inner))
+                done = "<blockquote>" * deep + done + "</blockquote>" * deep
             if done:
                 if run:
                     yield run
@@ -782,9 +1258,15 @@ def _prose_html(text: str, cell: _HtmlSanitizer) -> str:
     knows what an HTML block before it left open."""
 
     def paragraph(lines: list[str]) -> str:
-        # a backslash at the end of a line is a line break, as the end is
-        lines = [_MD_BREAK_RE.sub(r"\1", ln) for ln in lines]
-        return f"<p>{_inline('<br>'.join(lines))}</p>" if lines else ""
+        said = ""
+        for k, ln in enumerate(lines):
+            words = ln.rstrip()
+            # a backslash at the end of a line breaks it, as two spaces do
+            own = _MD_BREAK_RE.sub(r"\1", words)
+            said += own
+            if k < len(lines) - 1:
+                said += "<br>" if own != words else _break_after(ln)
+        return f"<p>{_inline(said)}</p>" if lines else ""
 
     def prose(lines: list[str]) -> str:
         # a list may start under a paragraph line, as in CommonMark, and
@@ -825,7 +1307,8 @@ def _prose_html(text: str, cell: _HtmlSanitizer) -> str:
                            and not _MD_ITEM_RE.match(raw_lines[k])):
                         run.append(raw_lines[k])
                         k += 1
-                    out.append(cell.block("\n".join(run)))
+                    out.append(cell.block(
+                        "\n".join(ln.rstrip() for ln in run)))
             continue
         lines = [html.escape(ln) for ln in raw_lines]
         # a table may follow prose with no blank line between (the line

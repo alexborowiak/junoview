@@ -32,6 +32,7 @@ from decks_browser_helpers import (
     open_from_file_control,
     peek_files,
     serve,
+    until,
 )
 from junoview.web import build_web
 
@@ -130,7 +131,7 @@ def _save_as_folder(pg):
     click(pg, "#fc-save-folder")
     pg.fill("#ask-in", "climate")
     click(pg, "#ask-ok")
-    pg.wait_for_function("""async()=>{try{
+    until(pg, """async()=>{try{
       let d=await navigator.storage.getDirectory();
       d=await d.getDirectoryHandle('climate.junoview');
       await d.getFileHandle('group.junoview.html');return true;}

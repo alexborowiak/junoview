@@ -1477,7 +1477,8 @@ html.deck-on .apptop{padding-right:var(--jv-sbw,0px);}
   .nbshell :is(pre.result,pre.stream,pre.error,.codebody pre){
     white-space:pre-wrap;overflow-wrap:anywhere;}
   /* ...and nothing to scroll down: an output is printed whole */
-  .nbshell .content :is(pre.result,pre.stream,pre.error,.rich,.jv-xr){
+  .nbshell .content :is(pre.result,pre.stream,pre.error,.rich,.jv-xr,
+    .jv-tbl){
     max-height:none;overflow:visible;}
   /* a card is not split over two pages, and a heading or a card's title is
      not left alone at the foot of one */
@@ -2465,8 +2466,11 @@ dialog.install-dlg::backdrop{background:var(--overlay,#061019a8);}
   white-space:nowrap;font:12px var(--sans);color:var(--chrome-ink-2);}
 
 /* ---------- presentation library: shared by Home and the deck drawer -- */
+/* its top is where a full one's is, so that what is typed in Find stays
+   where it is while the list grows and shrinks */
 .presentation-hub{position:fixed;inset:0;z-index:240;display:flex;
-  align-items:center;justify-content:center;padding:22px;
+  align-items:flex-start;justify-content:center;
+  padding:max(4vh,calc(50vh - 400px)) 22px 22px;
   background:var(--overlay,#061019a8);}
 .presentation-hub[hidden]{display:none;}
 .presentation-hub-card{width:min(1180px,96vw);max-height:min(800px,92vh);
@@ -3284,16 +3288,21 @@ body:not(.light) pre.error{
   background:color-mix(in srgb,var(--danger) 12%,var(--paper));
   border-color:color-mix(in srgb,var(--danger) 45%,var(--line));
   color:var(--danger);}
+body:not(.light) pre.error.ansi{color:var(--ink);}
 body:not(.light) .card.k-metric .cardbody pre.result{
   background:#46a89216;border-color:#46a89240;color:#7fd0bd;}
 body:not(.light) .figframe{border-color:var(--line);}
 body:not(.light) .rich{
   background:var(--output-paper);border:1px solid var(--output-line);
   border-radius:8px;padding:8px;color:var(--output-ink);}
+body:not(.light) .rich.rawmd{background:none;border:0;border-radius:0;
+  padding:0;color:inherit;}
 /* xarray draws its repr from --xr-* variables alone, so on a dark page it
    wears the page's colours and is not a white box in it. (A table drawn
-   for white paper, above, keeps its light island.) */
-body:not(.light) .jv-xr{background:var(--paper-2);color:var(--ink);
+   for white paper, above, keeps its light island.) On a slide the page is
+   the slide's. */
+:is(body:not(.light),.slide,.mini-it) .jv-xr{
+  background:var(--paper-2);color:var(--ink);
   border:1px solid var(--line);border-radius:8px;padding:8px;
   --xr-font-color0:var(--ink);--xr-font-color2:var(--ink-2);
   --xr-font-color3:var(--ink-3);--xr-border-color:var(--line);

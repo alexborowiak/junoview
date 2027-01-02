@@ -14,6 +14,7 @@ import re
 import warnings
 
 from .directives import is_directive_line
+from .languages import as_hash_comment, code_names
 from .outputs import RenderedOutput
 
 
@@ -154,9 +155,11 @@ def _infer_kind(item_outputs: list[RenderedOutput]) -> str:
         return "figure"
     if any(o.has_xarray for o in item_outputs):
         return "dataset"
-    # a warning a library wrote does not make the cell one that prints
+    # a warning a library wrote does not make the cell one that prints, nor
+    # does a script with nothing to look at
     text_like = [o for o in item_outputs
-                 if o.kind in ("text", "html", "error") and o.ot != "warning"]
+                 if o.kind in ("text", "html", "error") and o.ot != "warning"
+                 and not o.unseen]
     if text_like:
         # any printed output is "print": a bare expression (len(x)), a
         # print(), a repr
@@ -164,23 +167,63 @@ def _infer_kind(item_outputs: list[RenderedOutput]) -> str:
     return "code"
 
 
+#: A comment's own marks, and the rule some draw on both sides of its words:
+#: `# ---- Load ----`, `# %% Load`
+_COMMENT_RULE_RE = re.compile(
+    r"^#+\s*(?:%%+|[=*~_#\u2014\u2500\u2550-]{2,})?\s*|"
+    r"(?<!\s)\s*[=*~_#\u2014\u2500\u2550-]{2,}\s*$")
+#: ...and one that is for the computer
+_COMMENT_CODE_RE = re.compile(
+    r"#!|#.*-\*-|#\s*(?:noqa|type:|fmt:|ruff:|pylint:)")
+
+
+def _lead_comment(lines: list[str]) -> str:
+    """The words of the comment a cell opens with, or "". A line that is
+    only a rule, over them or under them, is not its words, and a cell
+    magic (%%time) may stand over it."""
+    for i, line in enumerate(lines):
+        if i == 0 and line.startswith("%%"):
+            continue
+        if not line.startswith("#"):
+            break
+        words = _COMMENT_RULE_RE.sub("", line)
+        if (any(ch.isalnum() for ch in words)
+                and not _COMMENT_CODE_RE.match(line)):
+            return words
+    return ""
+
+
+def _only_makes(lines: list[str], funcs: list[tuple[str, bool]]) -> bool:
+    """Whether code that is not Python is the making of ``funcs`` and
+    nothing after: its last line closes the last of them."""
+    return bool(funcs) and (len(lines) == len(funcs)
+                            or lines[-1] in ("}", "end"))
+
+
 def _title_from_code(code: str,
                      tree: ast.Module | None | _Unparsed = _UNPARSED,
-                     ) -> tuple[str, bool]:
+                     lang: str = "") -> tuple[str, bool]:
     """Best-effort title. Returns (title, echo): echo=True when the title
     merely repeats a line of the cell's code — such titles still label the
     item in the nav but are not repeated as a heading on the card.
 
     ``tree`` is the cell's pre-parsed RAW ast (or None if that parse
-    failed); omit it and the code is parsed here."""
-    lines = [ln.strip() for ln in code.splitlines() if ln.strip()]
+    failed); omit it and the code is parsed here. ``lang`` is what the code
+    is written in when that is not Python (languages.py)."""
+    lines = [as_hash_comment(ln.strip(), lang)
+             for ln in code.splitlines() if ln.strip()]
     lines = [ln for ln in lines if not is_directive_line(ln)]
-    if lines and lines[0].startswith("#"):
-        return (lines[0].lstrip("#").strip() or "Code"), False
+    lead = _lead_comment(lines)
+    if lead:
+        return lead, False
     if tree is _UNPARSED:
-        tree = _parse_or_none(code)
+        tree = None if lang else _parse_or_none(code)
     funcs: list[tuple[str, bool]] = []      # (name, is_function)
     other = False
+    if lang:
+        made = code_names(code, lang).made
+        funcs = [(n, True) for n, word in made if word == "function"]
+        other = len(funcs) < len(made) or not _only_makes(lines, funcs)
     if tree is not None:
         for node in tree.body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):

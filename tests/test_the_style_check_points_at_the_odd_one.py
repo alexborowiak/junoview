@@ -18,6 +18,8 @@ a beat.
 
 from __future__ import annotations
 
+from junoview import assets
+
 
 def test_the_band_card_marks_the_boxes_that_differ(out):
     """Built from f.inner, which the card already has."""
@@ -72,22 +74,28 @@ def test_the_slide_mark_is_applied_after_the_second_render(out):
     assert "@media print{.an-item.an-mismatch{outline:none!important;" in out
 
 
-def test_the_style_board_marks_a_wearer_that_drifted(out):
-    """dgGhostsFor drew every wearer identically -- same 1px amber box,
-    same title of just "slide N" -- so the board was a map of where they
-    are and said nothing about whether any had stopped keeping to the
-    style. The verdict is the same stdMatchesStyle the other screen
-    uses, read once per repaint rather than per annot."""
-    assert "    var def=(typeof styleDef==='function')?styleDef(id):null;" in out
-    # a look's box is judged against its own look, or every look would read
-    # as drift from the type it varies
-    assert "        var own=mine&&a.style!==id?styleDef(a.style):def;" in out
-    assert ("        var bad=!!(mine&&own&&typeof stdMatchesStyle==='function'"
-            ) in out
-    assert "          &&!stdMatchesStyle(a,own));" in out
-    assert ("        b.className=(mine?'dg-real':'dg-other')+(bad?' dg-off':'');"
-            ) in out
-    # ...and in words, because comparing box borders across a board is
-    # not an answer
-    assert "        ?(off+' of these no longer match the style')" in out
-    assert ".dg-real.dg-off{border-width:2px;" in out
+def test_the_table_says_what_drifted_and_resets_it(out):
+    """A box that no longer keeps to its style says how, in its own row and
+    in words, with the way back beside it. The verdict is the same
+    stdMatchesStyle the check uses. (A look's box is judged against its own
+    look, or every look would read as drift from the type it varies.)"""
+    assert "  function dgOddRow(r){" in out
+    assert "      &&!slideReadOnly(pres.slides[r.si])&&styleDef(r.a.style);" in out
+    assert "    return !!d&&!stdMatchesStyle(r.a,d);" in out
+    assert "    var d=styleDef(r.a.style),says=stdSays(r.a,d);" in out
+    assert "      if(odd.length) cell(dgOddCell(r),'dgt-oddc');" in out
+    assert "    if(odd.length) heads.splice(3,0,'Differs from style');" in out
+
+
+def test_a_card_says_what_is_different_about_its_boxes():
+    """"Changed by hand" is no help with what was changed: the commonest
+    difference is said first, and of how many boxes it is true."""
+    from helpers_js import lift_fn, run_json
+    got = run_json(lift_fn(assets.deck_js(), "stdTally") + """
+console.log(JSON.stringify([
+  stdTally(['not bold','not bold']),
+  stdTally(['15 pt instead of 24','not bold','not bold']),
+  stdTally(['a','b','c','d','d','e'])]));""")
+    assert got == ["not bold",
+                   "not bold (2 boxes); 15 pt instead of 24",
+                   "d (2 boxes); a; b; and 2 more"]

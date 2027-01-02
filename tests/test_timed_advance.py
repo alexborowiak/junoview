@@ -137,6 +137,7 @@ def test_a_jump_arrives_at_the_slides_start_and_a_step_back_at_its_end():
     src = (
         "var mode='view',cur=5,revealCount=3,advFresh=false,drawn=0;\n"
         "function showEndSet(){} function presenterSync(){}\n"
+        "function talkUncover(){}\n"
         "function autoArm(){} function renderSlide(){drawn++;}\n"
         "function go(n){revealCount=(n<cur&&!advFresh)?4:0;cur=n;}\n"
         + lift_fn(DECK, "goFresh")
@@ -153,6 +154,21 @@ def test_a_jump_arrives_at_the_slides_start_and_a_step_back_at_its_end():
     assert r.returncode == 0, r.stderr[:2000]
     assert json.loads(r.stdout) == [
         [1, 0, False], [1, 0, 1], [1, 0, 1], [0, 4]]
+
+
+def test_back_is_a_click_back():
+    """What came by itself (After previous) goes back with the click it came
+    after. -1 is the slide before."""
+    src = ("function back(n,auto){"
+           "function autoAfter(s,k){return auto.indexOf(k)<0?0:0.5;}"
+           + lift_fn(DECK, "stopBack")
+           + "var to=[];for(var c=n;c>=0;c--) to.push(stopBack({},c));"
+           "return to;}")
+    assert run_fn(src, "back", [[3, []], [4, [1, 2]], [2, [0, 1]],
+                                [2, [0]]]) == [
+        [2, 1, 0, -1], [3, 0, 0, 0, -1], [-1, -1, -1], [1, -1, -1]]
+    assert "stopBack(pres.slides[cur],revealCount)" in lift_fn(
+        DECK, "backStep")
 
 
 def test_the_doors():

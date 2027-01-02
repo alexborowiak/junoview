@@ -602,11 +602,14 @@
   }
   /* Something that was put on the objects at `list`, on the slide's last
      click (the claims that `mine` says), comes before they turn into the
-     step after the one that is lit: it is about what they are now. */
+     step after the one that is lit, and before the first of them leaves: it
+     is about what they are now. */
   function chsBefore(s,list,mine){
     var tl=timelineAll(s).tl,to=-1,me=[],any=false;
     list.forEach(function(i){
       var a=s.annots[i],k,n=-1;
+      if(a&&animOut(a)!=null) tl.forEach(function(c,q){c.forEach(function(x){
+        if(x.i===i&&x.k==='out'&&(to<0||q<to)) {to=q;any=true;}});});
       if(!a||!a.states||!chsClicks(a)) return;
       any=true;k=chsCur(a);
       chsGroups(a).forEach(function(g,q){if(n<0&&g[0]>=k) n=q;});

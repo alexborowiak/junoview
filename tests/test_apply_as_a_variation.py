@@ -48,8 +48,9 @@ def test_the_source_box_is_included(out):
     it."""
     hits = out.split("    function commitAsVariation(idxs,want,samp){")[1]
     hits = hits.split("      if(!hits.length){")[0]
-    assert "if(a&&a.k==='text'&&typeKeyOf(a)===srcKey) hits.push(a);" in hits
-    assert "a===src" not in hits
+    # (locked, it was told to stay as it is -- but for the box itself)
+    assert ("if(a&&a.k==='text'&&(a===srcA||!lockedAll(a))\n"
+            "             &&typeKeyOf(a)===srcKey) hits.push(a);") in hits
 
 
 def test_only_the_properties_the_dialog_chose_travel(out):

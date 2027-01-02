@@ -8,7 +8,7 @@ import threading
 import webbrowser
 from pathlib import Path
 
-from ..notebook.loader import is_url, normalize_nb_url
+from ..notebook.loader import is_url, normalize_nb_url, not_a_source
 from .listen import SmallServer
 from .routes import _make_handler
 from .state import _app_page, _AppState
@@ -37,10 +37,11 @@ def run_app(root: Path, notebooks: list, port: int = 8765,
             state.note_open(normalize_nb_url(nb))
             continue
         f = Path(nb).expanduser().resolve()
-        if f.exists():
-            state.note_open(f)
+        why = not_a_source(f) if f.exists() else f"{nb} not found"
+        if why:
+            print(f"warning: {why}", file=sys.stderr)
         else:
-            print(f"warning: {nb} not found, skipping", file=sys.stderr)
+            state.note_open(f)
     handler = _make_handler(state)
     try:
         httpd = _Server(("127.0.0.1", port), handler)

@@ -9,13 +9,13 @@
     var d=document.getElementById('doc-toast');
     if(d&&!d.hidden){d.hidden=true;clearTimeout(d._tm);}
   }
-  /* a message said while History, Review or another whole-screen panel on
-     the body is open is said over it, not dimmed underneath; it goes back
-     afterwards */
+  /* a message said while History, Review, the library or another panel on
+     the body is open is said over it, not dimmed underneath, where its Undo
+     could not be pressed; it goes back afterwards */
   function toastLift(t){
     if(!t) return;
     /* (Home over the editor hides what is in it) */
-    var over=askOver()||!deckEl||deckEl.hidden;
+    var over=askOver()||openDlgUp()||!deckEl||deckEl.hidden;
     if(!t.jvHome) t.jvHome=t.parentNode;
     var host=over?document.body:t.jvHome;
     if(host&&t.parentNode!==host) host.appendChild(t);
@@ -91,15 +91,21 @@
     var t=$('#deck-toast'); if(!t){toast(msg);return;}
     toastLift(t);
     docToastAway();
-    t.textContent=toastSays(t,msg)+' ';
+    t.textContent=toastSays(t,msg);
+    t.hidden=false;
+    toastAdd(label,fn,ms);
+  }
+  /* a reply added to the message that is up, said by what was called */
+  function toastAdd(label,fn,ms){
+    var t=$('#deck-toast'); if(!t||t.hidden) return;
+    t.appendChild(document.createTextNode(' '));
     var b=document.createElement('button');
     b.type='button';b.className='toast-act';b.textContent=label;
     b.addEventListener('click',function(){t.hidden=true;fn();});
     t.appendChild(b);
-    t.hidden=false;
     clearTimeout(toastTimer);
     toastTimer=setTimeout(function(){t.hidden=true;},
-      toastReadMs(msg+' '+label,ms||9000));
+      toastReadMs(t.textContent,ms||9000));
   }
   /* the same, with more than one reply ([label, fn] pairs) */
   /* why a file did not open, in a reader's words (app.js openFailSays;
@@ -371,22 +377,27 @@
      inside the editor when it is not. */
   function askOver(){
     return document.querySelector('body>.deck-history,body>.deck-review,'
-      +'body>.deck-notesed,body>.deck-overview,body>.deck-scroll,'
+      +'body>.deck-design,body>.deck-notesed,body>.deck-overview,'
+      +'body>.deck-scroll,'
       +'body>.aa-dlg:not([hidden]):not(.ask-dlg)');
+  }
+  /* the body's own dialogs that open over the editor: the Open dialog and
+     the library */
+  function openDlgUp(){
+    return document.querySelector('#opendlg:not([hidden]),'
+      +'#presentation-hub:not([hidden])');
   }
   function askHost(dlg){
     var host=(deckEl&&!deckEl.hidden)?deckEl:document.body;
     /* the Contents view is in #deck, over the slide, and its questions
        stay there with it */
-    /* ...and so do the body's own dialogs that open over the editor (the
-       Open dialog, the library): a failed Open from the editor would be
-       reported underneath the Open dialog, unseen, holding the
-       keyboard. */
-    if(document.querySelector('#opendlg:not([hidden]),'
-      +'#presentation-hub:not([hidden])')) host=document.body;
+    /* ...and so do the body's own dialogs that open over the editor: a
+       failed Open from the editor would be reported underneath the Open
+       dialog, unseen, holding the keyboard. */
+    if(openDlgUp()) host=document.body;
     /* ...and so do the questions of the whole-screen panels and windows on
-       the body (History, Review, the notes editor, Overview, the scrolling
-       page, Saved layouts).
+       the body (History, Review, the Style system, the notes editor,
+       Overview, the scrolling page, Saved layouts).
        Inside #deck, whose z-index of 100 is a stacking context, no z-index
        could lift the question over their 400, so History's Save a
        checkpoint..., Name this version, Branch and Go back would open
@@ -477,7 +488,6 @@
     }
     askSay=o.note||'';askWas=yes?null:askRaw();
     note.classList.remove('ask-row-bad');
-    dlg.classList.toggle('over-design',!!$('#deck-design')||!!askOver());
     dlg.classList.toggle('ask-form',!!rows);
     dlg.hidden=false;
     dockTuckAll();
@@ -491,8 +501,12 @@
     function grab(){
       if(!field) return;
       try{field.focus();}catch(e){}
-      if(!multi&&o.select!==false&&field.select&&field.type!=='color')
+      if(!multi&&o.select!==false&&field.select&&field.type!=='color'){
         field.select();
+        /* (o.ending: a file's, left as it is by a new name typed) */
+        if(o.ending) field.setSelectionRange(0,
+          field.value.length-o.ending.length);
+      }
     }
     grab();
     setTimeout(function(){
@@ -1065,8 +1079,8 @@
       if(typeof conflict==='string')
         toast('“'+savedName+'” was changed in another window too. That '
           +'version is kept as “'+conflict+'”',12000);
-      else docToastOnce('Another window also saved. Its changes were added, '
-        +'and “'+savedName+'” is unchanged');
+      else docToastOnce('Saved, with the changes another window made to your '
+        +'other files');
     } else if(!silent){
       toast('Saved');
     }
@@ -1153,7 +1167,9 @@
   }
   function projClash(data,name,rev,mine){
     var t=savedDeck(data.presentations,name);
-    if(!t||!projNew(data,name,rev)||projSame(t,mine)) return null;
+    if(!t||!projNew(data,name,rev)||projSame(t,mine)
+       /* written again by another window, and nothing in it changed */
+       ||projSame(t,savedDeck(projectPres,name))) return null;
     return t;
   }
   /* The file's list is what this window knows, and writes, from now on.
@@ -1170,9 +1186,9 @@
     (list||[]).forEach(function(t){
       if(!t||mine[t.name]||!projNew(data,t.name,rev)) return;
       var open=!!pres&&pres.name===t.name;
-      var here=open?pres:loadDraft(t.name);
-      if(!here||projSame(here,t)) return;
-      if(projSame(here,savedDeck(had,t.name))){
+      var here=open?pres:loadDraft(t.name),was=savedDeck(had,t.name);
+      if(!here||projSame(here,t)||projSame(t,was)) return;
+      if(projSame(here,was)){
         draftDel(t.name);
         if(open) again=true;
       } else projLater[t.name]=normPres(deep(t));
@@ -5653,12 +5669,15 @@
     var many={},done={},order=0,films=typeof flmMark==='function';
     if(films) flmOut=[];
     ents.forEach(function(e){many[e.i]=(many[e.i]||0)+1;});
-    /* how long each frame stays when the next one comes by itself, and
-       that a press does not move its slide on */
+    /* its slide's number, how long each frame stays when the next one comes
+       by itself, that the next one is part of the same click (After
+       previous), and that a press does not move its slide on */
     var loops=!!(pres.auto&&pres.auto.on);
     function timeIt(page,s,k,n){
+      page.setAttribute('data-jv-n',slideNo(pres.slides.indexOf(s)));
       var w=advWait(s,k,loops);
       if(w) page.setAttribute('data-jv-w',w);
+      if(k<n&&autoAfter(s,k)>0) page.setAttribute('data-jv-a','1');
       if(s.advc&&k>=n) page.setAttribute('data-jv-nc','1');
     }
     /* how its slide arrives, and for how long, and, where a slide comes by
@@ -5832,10 +5851,12 @@
       .sort(function(a,b){
         return (+a.getAttribute('data-jv-f'))-(+b.getAttribute('data-jv-f'));});
     if(!frames.length) return;
-    var slides=[],at=0,ov=null,stage=null,num=null;
+    var slides=[],numbers={},at=0,ov=null,stage=null,num=null;
     frames.forEach(function(f){
       var sl=f.getAttribute('data-jv-s');
-      if(slides.indexOf(sl)<0) slides.push(sl);
+      if(slides.indexOf(sl)>=0) return;
+      slides.push(sl);
+      numbers[sl]=+f.getAttribute('data-jv-n');
     });
     var btn=d.createElement('button');
     btn.type='button';btn.id='jv-present';
@@ -6250,7 +6271,14 @@
       if(n>0&&at===frames.length-1){
         if(LOOP) round(); else if(!auto) covers('end');
       }
-      else show(at+n);
+      else show(n>0?at+1:before());
+    }
+    /* the frame Back goes to: before the last click, and with it what came
+       by itself after it (stopBack, 15) */
+    function before(){
+      var j=at-1;
+      while(j>=0&&frames[j].getAttribute('data-jv-a')) j--;
+      return j>=0?j:at;
     }
     /* By touch (or with a pen). The buttons come up once the finger has
        been off the screen for a moment, and go by themselves: so none
@@ -6460,7 +6488,10 @@
       }
       var want=k==='Enter'?digits:'';
       digits='';
-      if(want){if(slides[+want-1]!=null) show(frameAt(slides[+want-1],0));}
+      if(want){
+        var to=slides.filter(function(sl){return numbers[sl]===+want;})[0];
+        if(to!=null) show(frameAt(to,0));
+      }
       else if(k==='b'||k==='B'||k==='.') covers('black');
       else if(k==='w'||k==='W'||k===',') covers('white');
       else if(next[k]) step(1);
@@ -6471,7 +6502,7 @@
         else{hands=false;W.clearTimeout(handsT);timeRun();}
       }
       else if(k==='Home') show(0);
-      else if(k==='End') show(frames.length-1);
+      else if(k==='End') show(frameAt(slides[slides.length-1],0));
       else if(k==='Escape'){if(cover&&!covered('end')) covers(''); else stop();}
       else if(k==='f'||k==='F') full(!d.fullscreenElement);
       else return;
@@ -7919,6 +7950,14 @@
     if(im&&im.naturalWidth) return [im.naturalWidth,im.naturalHeight];
     return picSizeIn(picHead(src,/^data:image\/jp/i.test(src||'')?400000:64));
   }
+  /* The SVG that is a placed cell's figure, as an address: the picture it
+     is in, or the drawing itself where that is in the page */
+  function cellDrawing(node){
+    var p=node&&node.querySelector('img,.figframe>svg');
+    if(!p||p.localName==='img')
+      return p&&/^data:image\/svg/.test(p.src||'')?p.src:'';
+    return mmdUriOf(new XMLSerializer().serializeToString(p));
+  }
   /* a notebook figure: its picture, else a table, else its words */
   /* A placed cell's prose as paragraphs and runs, from the HTML the slide
      shows, so its bold words, headings and lists go out as themselves.
@@ -7961,16 +8000,21 @@
     if(!a.ref) return;
     var it=a.ref?resolveRef(a.ref):null;
     var node=it?framePart(it.ns,a.part):null;
-    var img=node?node.querySelector('img'):null;
+    /* (the buttons over a figure are none of its words) */
+    if(node) $$('.figzoom',node).forEach(function(z){z.remove();});
+    var img=node?node.querySelector('img'):null,drawn=cellDrawing(node);
     /* the figure in its own shape inside its frame, or cropped in it */
     function put(src,alt){
-      var z=picDims(src,src===(img&&img.src)?img:null),c=a.crop,
-        b=c?box:figBox(s,box,z[0],z[1]);
+      var z=(note.orig&&note.orig.$dims||{})[src]
+          ||picDims(src,src===(img&&img.src)?img:null),c=a.crop,
+        b=c?box:figBox(s,box,z[0],z[1]),png=pptxSrc(note,src);
       items.push({t:'image',x:b.x,y:b.y,w:b.w,h:b.h,rot:a.rot,op:a.op,
-        src:src,name:(it&&it.title)||'Figure',alt:a.alt||alt||'',dec:a.dec,
+        src:png,svg:png===src?'':src,
+        name:(it&&it.title)||'Figure',alt:a.alt||alt||'',dec:a.dec,
         crop:(c&&!c.path)?c:null,cropShape:(c&&!c.path)?c.shape:'',
         win:c?coverWin(s,box,z[0],z[1]):null});
     }
+    if(drawn){put(drawn,img&&img.alt);return;}
     if(img&&img.src&&img.src.indexOf('data:')===0){
       put(img.src,img.alt);
       return;
@@ -8181,11 +8225,20 @@
       jobs.push(spData(src).then(function(d){
         if(/^data:/i.test(d||'')) out[src]=d;}).catch(function(){}));
     }
+    /* a cell's SVG figure, and the PNG that PowerPoint draws it beside */
+    function drawing(a){
+      var it=resolveRef(a.ref),
+        src=it?cellDrawing(framePart(it.ns,a.part)):'';
+      if(!src||out[src]!==undefined) return;
+      out[src]=null;measure(src);
+      jobs.push(mmdPng(src).then(function(png){if(png) out[src]=png;}));
+    }
     (pres.slides||[]).forEach(function(sl){
       (sl.annots||[]).forEach(function(a){
         if(!a) return;
         if(a.k==='image'){
           want(a);measure(picSrc(a,sl));fromLink(picSrc(a,sl));}
+        else if(a.k==='cell'&&a.ref) drawing(a);
         else if(a.k==='flip'&&Array.isArray(a.frames)) a.frames.forEach(want);
         /* a clip's bytes, keyed by its vkey */
         else if(a.k==='video'&&a.vkey&&out[a.vkey]===undefined){
@@ -10043,7 +10096,8 @@
     delete fileHandles[nm];
     /* or a new one of this name made in another window would be written
        over the file this one leaves behind */
-    if(typeof winPost==='function') winPost({t:'file',name:nm,h:null});
+    if(typeof winPost==='function'){
+      winPost({t:'file',name:nm,h:null});winPost({t:'gone',name:nm});}
     delete fileOwed[nm];
     idbDel(HKEYD+nm).catch(function(){});
     histDrop(nm);
@@ -10232,6 +10286,14 @@
     return true;
   }
   window.SemDeckRename=renamePresByName;   /* library rows + tests */
+  /* askText's `check` for a new name for the file `old`: a name another
+     file has is said in the question, which keeps what was typed */
+  function renameCheck(old){
+    return function(v){
+      v=String(v||'').trim();
+      return v&&v!==old&&(savedByName(v)||draftGet(v)||draftUnread(v))
+        ?'There is already a file called “'+v+'”':'';};
+  }
   /* ---- The file follows the name ----
      In the default folder the file is Junoview's own, so it is renamed
      outright: the new name is written and the old file removed. A file
@@ -10402,19 +10464,106 @@
     var kw=!bf?'presentation':bf.kind==='collection'?'collection'
       :bf.kind==='view'?'custom view'
       :(kindWord(bf.kind)||'presentation');
+    var at=deckWhere(nm);
     askYes({title:'Delete \u201c'+deckShownName(nm)+'\u201d?',
-      what:'This cannot be undone.',
+      what:(at.kind==='file'?'Its file '+at.text
+        +' stays on your computer. ':'')+DEL_UNDO_SAY,
       ok:'Delete '+kw,cancel:'Keep '+kw,danger:true},function(y){
-      if(y===true) go();});
+      if(y!==true) return;
+      var back=deckHold([nm]);
+      go();
+      toastAdd('Undo',back,15000);});
+  }
+  /* ---- Undo for a deletion ----
+     What a deleted file needs to come back: itself and its versions (a
+     step of File control's Undo, folderUndoPush, 57v), and what goes with
+     it that is kept in other places: its pin, its place among the recent
+     files, its tab and the slide it was on, its file on disk, its place in
+     the project file or in a notebook, and the presentations linked to it
+     when it is a collection. A project comes back with its files, its
+     pictures and the file it was on. */
+  var DEL_UNDO_SAY='Undo, in the message that follows, brings it back.';
+  /* `names`: what is about to go, the file or the project first. Gives the
+     Undo. `files`: the ids of a project's pictures and other files.
+     `freed`: its own files are about to become files of no project. */
+  function deckHold(names,files,freed){
+    flushTextEdits();
+    function kept(k){
+      var l=null;
+      try{l=JSON.parse(lsGet(k)||'[]');}catch(e){}
+      return Array.isArray(l)?l:[];}
+    var nm=names[0],f=presFacts(nm)||{},proj=f.kind==='binder',
+      up=!deckEl.hidden&&(pres.name===nm||(proj&&binderOn()===nm)),
+      recent=kept(PRESENT_RECENT_KEY),pins=pinnedPresentationNames(),
+      open=rawOpenNames(),at=openSlideMap(),on=proj?binderAt(nm):'';
+    var was=names.map(function(n){
+      return {n:n,meta:Object.assign({},deckMeta(n)),at:at[n],
+        h:fileHandles[n],owed:!!fileOwed[n],draft:!!draftGet(n),
+        kept:!!savedDeck(projectPres,n),
+        nb:nbPres.filter(function(p){
+          return p===savedRawByName(n)||p.name===n;})};});
+    var made=f.kind!=='collection'?[]:cpsDecksOf(nm).map(function(n){
+      var d=(pres&&pres.name===n)?pres:loadDraft(n)||savedByName(n);
+      return {n:n,col:d&&d.col?deep(d.col):null};});
+    folderUndoPush('Delete of \u201c'+deckShownName(nm)+'\u201d',
+      names.concat(made.map(function(l){return l.n;})),files);
+    var u=folderUndos[folderUndos.length-1];
+    u.then=function(x,ren){
+      function to(n){return ren[n]||n;}
+      /* in the place it had, among what has come since */
+      function again(had,now){
+        had.forEach(function(n,i){
+          if(names.indexOf(n)>=0&&now.indexOf(to(n))<0)
+            now.splice(Math.min(i,now.length),0,to(n));});
+        return JSON.stringify(now);}
+      var own=proj?(binderRec(to(nm))||{members:[]}).members
+        .filter(function(m){return m.own;}):[];
+      if(freed) own.forEach(function(m){
+        /* named for the project again, and not on Home by itself */
+        var pre=to(nm)+' - ';
+        if(recent.indexOf(m.deck)<0) dropRecentPresentation(m.deck);
+        if(m.deck.indexOf(pre)!==0)
+          renamePresByName(m.deck,binderFreeName(pre+m.deck),true);});
+      lsSet(PRESENT_RECENT_KEY,again(recent,kept(PRESENT_RECENT_KEY)));
+      lsSet(PRESENT_PIN_KEY,again(pins,pinnedPresentationNames()));
+      ssSet(OPEN_PRES_KEY,again(open,rawOpenNames()));
+      was.forEach(function(w){
+        var n=to(w.n);
+        if(w.h) bindFileOf(n,w.h);
+        deckMetaSet(n,w.meta);
+        if(w.at!=null) noteOpenSlide(n,w.at);
+        if(w.owed) fileOwe(n);
+        if(w.kept) projectKeepNew(loadDraft(n));
+        if(w.nb.length){
+          nbPres=nbPres.concat(w.nb);
+          if(!w.draft&&n===w.n) draftDel(n);
+        }
+      });
+      made.forEach(function(l){
+        function link(d){
+          if(d.col||!l.col) return false;
+          d.col=Object.assign(deep(l.col),{name:to(nm)});return true;}
+        if(pres&&pres.name===l.n){if(link(pres)) markDirty(true);}
+        else closedDeckEdit(l.n,link);});
+      if(f.kind==='collection'){
+        delete cpsGoneCols[to(nm)];cpsColKept(to(nm));
+        cpsToolsSyncFor(to(nm));cpsChipSync();}
+      if(on) binderAtSet(to(nm),on);
+      if(up) choosePresentation(to(nm));
+      renderPresTabs();renderDeckPresentationDrawer();renderPresentationHub();
+      if(APP.homeLists) APP.homeLists();
+      toast('\u201c'+deckShownName(to(nm))+'\u201d is back');
+    };
+    return function(){folderUndo(false,u);};
   }
 
   /* ---- Find and replace ----
      Searches the model, not the rendered page: every text box, list item,
-     slide title and subtitle on every slide, whether or not that slide is
-     the one on screen. A browser find only sees the one slide that is
-     rendered. A placed notebook card is deliberately not searchable: its
-     words belong to the notebook, and rewriting them here would put the
-     slide and its source out of step. */
+     table, slide title and subtitle on every slide, and its speaker notes,
+     whether or not that slide is the one on screen. A browser find only sees
+     the one slide that is rendered. A placed notebook card is deliberately
+     not searchable: its words belong to the notebook, and rewriting them
+     here would put the slide and its source out of step. */
   (function(){
     var pop=$('#find-pop');
     if(!pop) return;
@@ -10527,6 +10676,7 @@
           var shut=lockedAll(a),held=shut?function(){return true;}:null;
           if(a.k==='code'){
             out.push({si:si,idx:i,label:itemLabel(s,i),shut:shut,held:held,
+              of:'.an-code-pre',
               get:function(){return String(a.text||'');},
               set:function(v){a.text=v;}});
             return;
@@ -10540,6 +10690,7 @@
               row.forEach(function(_,c){
                 out.push({si:si,idx:i,label:itemLabel(s,i)+', row '
                   +(r+1)+', column '+(c+1),shut:shut,held:held,
+                  of:'td[data-r="'+r+'"][data-c="'+c+'"]',
                   get:function(){
                     var v=a.rows[r][c];
                     return v==null?'':String(v);
@@ -10567,14 +10718,20 @@
           /* every page of the box, and a replacement keeps the look of the
              words it lands in (paraReplaceRange). The one place it falls
              back to plain text is a match across paragraphs. */
-          textPages(a).forEach(function(_,n){
+          textPages(a).forEach(function(_,n,all){
             out.push({si:si,idx:i,
-              label:itemLabel(s,i)+(n?', page '+(n+1):''),box:true,a:a,
+              label:itemLabel(s,i)+(n?', page '+(n+1):''),a:a,
+              box:true,paged:all.length>1,
               get:function(){return textPage(a,n).t;},shut:shut,
               held:linked?function(){return true;}:held,
               rep:function(st,ln,v){paraReplaceRange(a,n,st,ln,v);}});
           });
         });
+        /* what is said over it: the Speaker notes pane (20) */
+        if(s.notes&&!isLogbook())
+          out.push({si:si,idx:'n',label:'Notes',said:true,
+            get:function(){return String(s.notes||'');},
+            set:function(v){if(v.trim()) s.notes=v; else delete s.notes;}});
       });
       return out;
     }
@@ -10736,13 +10893,48 @@
         if(h.f.step!=null&&chsOk()&&chsCur(h.f.a)!==h.f.step){
           ensureOids(pres.slides[cur]);chsGoTo(h.f.a,h.f.step);}
         var l=stage.querySelector('.annot-layer');
-        if(l) selectAnnot(l,h.f.idx);
+        if(l) selectAnnot(l,h.f.said?null:h.f.idx);
+        if(h.f.said) saidOpen();
         r=paint();
+        if(r&&r===saidAt) r.scrollTop=r._hitY-r.clientHeight/2;
       }
       if(r) clearOf(r);
       render();
       if(keys&&keys.isConnected&&document.activeElement!==keys)
         keys.focus({preventScroll:true});
+    }
+    /* ---- A match in the speaker notes ----
+       The pane is opened at the slide's own and the line of the match is
+       marked. A text area has no ranges and draws its selection only while
+       it has the keys, which stay in Find, so the line is a stripe of its
+       background. The words as far as the match say how far down that is. */
+    var saidAt=$('#np-notes');
+    function saidOff(){if(saidAt) saidAt.classList.remove('np-hit');}
+    if(saidAt) saidAt.addEventListener('input',saidOff);
+    function saidOpen(){
+      var tb=$('#np-tabs .np-tab[data-np="slide"]'),pane=$('#notespane');
+      if(pane&&pane.hidden) paneShow('notespane');
+      if(tb&&tb.getAttribute('aria-selected')!=='true') tb.click();
+      renderNotesPane();
+    }
+    function saidMark(h){
+      var ta=saidAt,t=h.f.get();
+      /* (words being typed there are left alone) */
+      if(!ta||!ta.offsetWidth||document.activeElement===ta) return null;
+      var was=ta.style.cssText,top=ta.scrollTop,cs=getComputedStyle(ta),
+        lh=parseFloat(cs.lineHeight)||19,foot=parseFloat(cs.paddingBottom),y;
+      ta.value=t.slice(0,h.start+h.len);
+      ta.style.cssText=was+';height:0;min-height:0';
+      y=ta.scrollHeight-foot-lh;
+      ta.style.cssText=was;
+      ta.value=t;
+      ta.scrollTop=top;
+      ta.setSelectionRange(h.start,h.start+h.len);
+      ta.style.setProperty('--hit-y',y+'px');
+      ta.style.setProperty('--hit-h',lh+'px');
+      ta.classList.add('np-hit');
+      ta._hitY=y;
+      return ta;
     }
     /* The words found are lit where they stand, the match Find is at and,
        more lightly, every other on the page. Highlights, not a selection:
@@ -10750,7 +10942,7 @@
        for. Returns the range of the match Find is at. */
     var litIn=null;
     function unlight(){
-      litIn=null;
+      litIn=null;saidOff();
       if(window.CSS&&CSS.highlights){
         CSS.highlights.delete('jv-find');CSS.highlights.delete('jv-found');}
     }
@@ -10763,24 +10955,51 @@
       litIn=lb?lbTx():l;
       hits.slice(0,LIT_MOST).forEach(function(h,i){
         var r=h.f.flow?(pl&&pl.key===h.f.key?pl.range(h.start,h.len):null)
-          :h.f.box&&h.f.si===cur&&l?boxRange(h,l):null;
+          :h.f.si===cur&&l&&!h.f.said?boxRange(h,l):null;
         if(!r) return;
         if(i===at) now=r; else all.add(r);
       });
       if(all.size) CSS.highlights.set('jv-found',all);
       if(now) CSS.highlights.set('jv-find',new window.Highlight(now));
-      return now;
+      var h=hits[at];
+      return h&&h.f.said&&h.f.si===cur?saidMark(h):now;
     }
     var LIT_MOST=3000;
     /* A box's words are its paragraphs with no line break between them, and
        what is lit is checked against what was found, so a page of the box
        that is not the one drawn lights nothing. */
     function boxRange(h,l){
-      var tx=l.querySelector('.an-item[data-idx="'+h.f.idx+'"] .an-tx');
+      var tx=l.querySelector('.an-item[data-idx="'+h.f.idx+'"] '
+        +(h.f.of||'.an-tx'));
       if(!tx) return null;
-      var t=h.f.get(),s0=h.start-t.slice(0,h.start).split('\n').length+1;
+      var t=h.f.get(),w=t.substr(h.start,h.len);
+      var s0=h.start-t.slice(0,h.start).split('\n').length+1;
       var r=runRange(tx,{s:s0,e:s0+h.len});
-      return r&&r.toString()===t.substr(h.start,h.len)?r:null;
+      return r&&r.toString()===w?r:h.f.paged?null:drawnRange(tx,t,h.start,w);
+    }
+    /* `w`, found at `st` of the words `t`, where `tx` draws them another way
+       (code with its buttons, Markdown, an equation among them): the same
+       one of the same words, when as many are drawn as are written. */
+    function drawnRange(tx,t,st,w){
+      var tw=document.createTreeWalker(tx,NodeFilter.SHOW_TEXT,null),n,p,
+        ns=[],s='',in0=null,k=t.slice(0,st).split(w).length-1;
+      while((n=tw.nextNode())){
+        if(n.parentNode.closest('mjx-container')) continue;
+        p=n.parentNode.closest('p,li,td,h1,h2,h3,h4,pre')||tx;
+        if(p!==in0&&in0) s+='\n';
+        in0=p;
+        ns.push([n,s.length]);s+=n.nodeValue;
+      }
+      var at=-1,all=s.split(w).length;
+      if(!w||all!==t.split(w).length) return null;
+      do at=s.indexOf(w,at<0?0:at+w.length); while(k--);
+      function put(x){
+        var q=ns.filter(function(y){return y[1]<=x;}).pop();
+        return [q[0],Math.min(x-q[1],q[0].length)];
+      }
+      var a=put(at),b=put(at+w.length-1),r=document.createRange();
+      r.setStart(a[0],a[1]);r.setEnd(b[0],b[1]+1);
+      return r;
     }
     /* words of a logbook brought into view, clear of Find's own panel,
        which stands over the right of the page */
@@ -10846,14 +11065,17 @@
       if(f.rep) f.rep(st,ln,v);
       else{var t=f.get();f.set(t.slice(0,st)+v+t.slice(st+ln));}
     }
-    /* what the found words become: the words typed, or with a pattern
-       the words typed with $1, $2 filled in from what was found */
-    function repOf(found){
-      if(!rxOn()) return ri.value;
-      var re=rx();
+    /* what the `ln` found words at `st` of `t` become: the words typed, or
+       with a pattern the words typed with $1, $2 filled in from what was
+       found. It is matched where it stands, for a pattern that looks at the
+       words beside it. */
+    function repOf(t,st,ln){
+      var re=rxOn()?rx():null;
       if(!re) return ri.value;
-      var one=new RegExp(re.source,re.flags.replace('g',''));
-      return one.test(found)?found.replace(one,ri.value):ri.value;
+      var one=new RegExp(re.source,re.flags.replace('g','y'));
+      one.lastIndex=st;
+      var r=t.replace(one,ri.value);
+      return r.slice(st,r.length-(t.length-st-ln));
     }
     function replaceOne(){
       fresh();
@@ -10868,7 +11090,7 @@
         toast('These words come from a linked note. Edit or unlink the note',6000);
         return;
       }
-      var v=repOf(h.f.get().substr(h.start,h.len)),to=h.start+v.length;
+      var v=repOf(h.f.get(),h.start,h.len),to=h.start+v.length;
       putRun(h.f,h.start,h.len,v);
       markDirty();refresh();scan();
       /* on to the next match after the new words, which may hold the words
@@ -10878,8 +11100,9 @@
         if(x.f.ord<h.f.ord||(x.f.ord===h.f.ord&&x.start<to)) return false;
         at=i;return true;});
       caretAfter(h.f,to);
-      /* (Enter in Replace with goes on replacing: the keys stay there) */
-      if((h.f.flow||h.f.fn)&&hits.length) goHit();
+      /* the next one is shown before it is replaced, wherever it is (Enter in
+         Replace with goes on replacing: the keys stay there) */
+      if(hits.length) goHit();
       else{paint();render();}
       toast('Replaced 1');
     }
@@ -10908,12 +11131,13 @@
           else if(f.shut) shut++;
           else if(f.held&&f.held(m.index)) left++;
           else if(runsOver(f,m)) continue;
-          else runs.push([m.index,m[0].length,m[0]]);
+          else runs.push([m.index,m[0].length]);
         }
         /* last first, so each run's place is still where it was found */
         runs.reverse().forEach(function(r){
-          putRun(f,r[0],r[1],repOf(r[2]));n++;
-          caretAfter(f,r[0]+repOf(r[2]).length);});
+          var v=repOf(t,r[0],r[1]);
+          putRun(f,r[0],r[1],v);n++;
+          caretAfter(f,r[0]+v.length);});
       });}
       /* (all of them are one step of Undo) */
       histHeld++;

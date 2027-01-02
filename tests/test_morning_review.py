@@ -99,7 +99,8 @@ def test_big_screen_text_and_readable_style_system(out):
     # 1800px monitor
     assert "  .edit-tools .dbtn.rbn-sm,.edit-tools .dbtn.etm{font-size:12.5px;}" in out
     # names are uniform navigation; only the preview wears a style
-    assert (".dg-name{line-height:1.15;min-width:0;overflow:hidden;\n"
+    # (tall enough for a g: the box clips what does not fit)
+    assert (".dg-name{line-height:1.35;min-width:0;overflow:hidden;\n"
             "  text-overflow:ellipsis;white-space:nowrap;font-size:13px;") in out
     assert "    spec.style.background=deckPageBg();" in out
     assert ".dg-sub{margin:0 0 10px;font-size:12.5px;" in out

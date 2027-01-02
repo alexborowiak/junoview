@@ -360,7 +360,8 @@ def test_objects_pane_groups_are_folders_with_names_and_colours(out):
     assert "var GRP_COLORS=" in out
     assert "if(s.grpmeta) o.grpmeta=deep(s.grpmeta);" in out
     assert "f.className='sp-folder';" in out
-    assert "if(m2.name) m2.name+=' copy';" in out
+    # a copy is only called one beside a group that has the name
+    assert "if(m2.name) m2.name=nameFree(String(m2.name));" in out
     # pane rows multi-select so Group is reachable from the pane
     assert "selectAnnot(l,i,ev.ctrlKey||ev.metaKey);" in out
 
@@ -1508,7 +1509,7 @@ def test_a_layout_match_moves_by_deltas_and_respects_pins(out):
     x/y, it is two endpoints plus any corners dragged into it, and every
     caller that wrote the box version by hand had to remember that.
     """
-    assert "function shiftAnnot(a,dx,dy){" in out
+    assert "function shiftAnnot(a,dx,dy,s){" in out
     assert "shiftAnnot(x.a,pat.horiz?da:dc,pat.horiz?dc:da);" in out
     # nudgeSel now goes through the same one
     assert ("idxs.forEach(function(i){shiftAnnot(s.annots[i],dx,dy);});"
@@ -1582,7 +1583,7 @@ def test_the_tidy_tolerances_are_named_and_argued(out):
     assert "if(seen[sig]&&seen[sig].sp<=sp) return;" in out
     # a pinned object is not moved by anything else, so it is not
     # offered here either -- that would be a button that lies
-    assert "      if(pinned(a)) return;\n      var r=annotRectPct(layer,s,i);" \
+    assert "      if(pinned(a)) return;\n      var r=annotTurnedPct(layer,s,i);" \
         in out
 
 
@@ -2167,8 +2168,9 @@ def test_an_anchored_item_is_placed_from_what_it_measured(out):
     corrected; the model keeps saying "this far from my corner".
     """
     assert "function anchorFix(layer,s){" in out
-    assert "var p=anchorPos(a,er.width/lr.width*100,er.height/lr.height*100);" \
-        in out
+    assert ":anchorPos(a,er.width/lr.width*100,er.height/lr.height*100);" in out
+    # a turned one by its own box: its outline has another width and height
+    assert "var p=b?anchorPos(a,b.r-b.l,b.b-b.t)" in out
     assert "el.style.left=p.x+'%';el.style.top=p.y+'%';" in out
     # before the arrows (an attached endpoint is derived from where its
     # target sits) and after the fit pass (which changes heights)
@@ -2274,7 +2276,9 @@ def test_the_caption_follows_through_the_one_mover(out):
     mousemove.
     """
     assert "if(a.cap&&!_capMoving){" in out
-    assert "try{shiftAnnot(s2.annots[ci],dx,dy);}finally{_capMoving=0;}" in out
+    # `s`: the slide that was handed in, or the one on screen
+    assert ("try{shiftAnnot(s.annots[ci],dx,dy,s);}finally{_capMoving=0;}"
+            in out)
     assert "if(m.cap&&capOrig[i]){" in out
     assert "capOrig[i]={a:s.annots[ci],o:deep(s.annots[ci])};" in out
 
@@ -2571,7 +2575,9 @@ def test_the_figure_lint_is_honest_about_what_it_can_read(out):
     # attributes, not computed style: these are detached clones and a
     # detached node has no computed font
     assert "var fam=t.getAttribute('font-family')" in out
-    assert "var svg=body.querySelector&&body.querySelector('svg');" in out
+    # the figure's own drawing, not the icons of the buttons over it
+    assert ("var svg=body.querySelector"
+            "&&figSvg(body.querySelector('.figframe'));") in out
     # the deck-wide question, in the pane that already asks it
     assert "function appendFigLint(list){" in out
     assert "menuHead(list,'figures across the '" in out
@@ -2593,10 +2599,15 @@ def test_size_and_zoom_findings_do_carry_fixes(out):
     """Both are facts about the DECK rather than about the notebook, so
     both are fixable from here. Scale keeps each figure's aspect by
     scaling h with w; zoom moves the odd ones onto the majority value.
+    (tests/test_placement.py runs them.)
     """
     assert "var FIG_SCALE_TOL=0.25;" in out
-    assert "if(p.a.h) p.a.h=p.a.h*k;" in out
-    assert "if(+z===1) delete p.a.ts; else p.a.ts=+z;});" in out
+    assert "          fix:function(a,p){figWide(p,med);}});" in out
+    assert "a.w=w;if(a.h) a.h=h;" in out
+    assert ("fix:function(a){if(+most===1) delete a.ts; else a.ts=+most;}});"
+            in out)
+    # one way to change them all: one step of undo, and a locked one stays
+    assert "        stdFix(f.list,f.fix,function(n){" in out
 
 
 def test_a_fully_locked_object_cannot_be_deleted(out):
@@ -2680,7 +2691,7 @@ def test_a_caption_is_something_you_add_not_only_something_you_tie(out):
     """
     assert "function addCaption(i){" in out
     # at the figure's own width and position, measured not guessed
-    assert "var r=l?annotRectPct(l,s2,i):null;" in out
+    assert "var r=l?annotTurnedPct(l,s2,i):null;" in out
     assert "      text:capWord(f)+' {fig}. '};" in out
     # in the Caption style, so Save as Caption style reaches the next
     # caption too
@@ -2776,7 +2787,7 @@ def test_the_figure_lint_reads_the_sizes_it_collects_and_knows_trims(out):
     assert "kind:'figtrim'" in out
     assert "return !!(c&&(c.t||c.r||c.b||c.l));});" in out
     # the trim check can fix itself when the odd ones are the trimmed few
-    assert "o.forEach(function(p){delete p.a.crop;});" in out
+    assert "fix:few?function(a){delete a.crop;}:null});" in out
 
 
 def test_the_consistency_check_says_what_it_is_opened_for(out):

@@ -128,7 +128,8 @@ def test_the_gallery_sits_beside_shapes_and_arms_the_shape_tool():
 def test_it_is_drawn_square_and_a_click_drops_one():
     sel = assets.load("js/deck/25-selecting.js")
     assert "var square=(a.k==='rect'&&!!a.lockar);" in sel
-    assert "var side=Math.max(Math.abs(dxp),Math.abs(dyp));" in sel
+    assert ("          var side=Math.max(a.w*lq.width,a.h*lq.height);"
+            in sel)
     assert "} else if(tiny&&a.k==='rect'){" in sel
     assert "var newIcon=kind==='rect'&&typeof lineIcon==='function'" in sel
     assert "lockar:newIcon?1:undefined" in sel

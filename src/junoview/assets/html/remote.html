@@ -1,8 +1,9 @@
 <!DOCTYPE html>
 <!-- The phone remote's page (server/remote.py serves it as it is, to a
      phone on the presenter's network). Next and Back move the show; the
-     slide number and the speaker notes follow it. It loads nothing from
-     anywhere, and the notes are written as text, never as HTML. -->
+     slide number, its clicks and the speaker notes follow it. It loads
+     nothing from anywhere, and the notes are written as text, never as
+     HTML. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -26,6 +27,8 @@
     font-variant-numeric: tabular-nums; }
   #title { flex: 1; min-width: 0; overflow: hidden; color: #aab6c2;
     text-overflow: ellipsis; white-space: nowrap; }
+  #clicks { color: #aab6c2; white-space: nowrap;
+    font-variant-numeric: tabular-nums; }
   #notes { flex: 1; overflow: auto; padding: 14px 16px; font-size: 19px;
     white-space: pre-wrap; overflow-wrap: anywhere; }
   #notes.quiet { color: #8592a0; }
@@ -47,7 +50,8 @@
 </style>
 </head>
 <body>
-<header><span id="count">&ndash;</span><span id="title"></span></header>
+<header><span id="count">&ndash;</span><span id="title"></span><span
+  id="clicks"></span></header>
 <div id="notes" class="quiet">Waiting for the computer</div>
 <p id="say" role="status"></p>
 <div class="keys">
@@ -66,11 +70,16 @@
     var on = !!s.on, notes = el('notes');
     el('count').textContent = on && s.of ? s.n + ' / ' + s.of : '\u2013';
     el('title').textContent = s.title || '';
+    el('clicks').textContent = on && s.clicks
+      ? 'click ' + s.click + ' of ' + s.clicks : '';
     el('back').disabled = el('next').disabled = !on;
     if (!on) {
       notes.className = 'quiet';
       notes.textContent = 'Not presenting now. Next and Back work once ' +
         'the show starts on the computer.';
+    } else if (s.end) {
+      notes.className = 'quiet';
+      notes.textContent = 'The end of the show. Next leaves it.';
     } else if (String(s.notes || '').trim()) {
       notes.className = '';
       notes.textContent = s.notes;

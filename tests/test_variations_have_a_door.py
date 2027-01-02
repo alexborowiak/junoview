@@ -34,7 +34,7 @@ def test_the_specimen_shows_the_face_too(out):
     """Two variations of one heading differ in exactly what the row draws:
     colour, weight, slant, face and size. The specimen must show the face
     too, so a serif variation does not render identically to its parent."""
-    assert "        if(d.font) t.style.fontFamily=d.font;" in out
+    assert "        if(d.font) t.style.fontFamily=fontCss(d.font);" in out
     assert "        t.style.fontWeight=d.b?'700':'400';" in out
     assert "        if(d.color) t.style.color=tokVal(d.color);" in out
 

@@ -31,7 +31,8 @@ STORE = (
     "vsKnownStr", "vsKnownDrop", "vsPicsIn", "vsPicsOfStr", "vsNames",
     "vsLearn", "vsPack", "vsPackGone", "vsSame", "vsIs", "vsSeq",
     "vsIndexNorm", "vsIndex", "vsRec", "vsText", "vsNamed", "vsSweep",
-    "vsPutOne", "vsAdd", "vsEdit", "vsRemove", "vsDropAll", "vsRenameAll",
+    "vsPutOne", "vsAdd", "vsEdit", "vsRemove", "vsDropAll", "vsHold",
+    "vsPutBack", "vsRenameAll",
     "vsPics", "vsMoveState", "vsEntCopy", "vsVerify", "vsOldDrop",
     "vsOldLists", "vsFreeId", "vsMoveOne", "vsMoveText", "vsMoveNew",
     "vsLocked", "vsTake", "vsTakenRefresh", "vsBreath", "vsMoveFail", "vsMoveSay",
@@ -41,7 +42,7 @@ STORE = (
 HISTORY = (
     "histRun", "histKeepers", "histEvict", "histIndexAt", "histPtrSave", "histSeed",
     "snapTake", "snapWrite", "histKept", "snapRead", "histDrop",
-    "histRename", "hfLean", "hfRaw", "hfNote", "hfSplits", "hfGoneBody",
+    "histPutBack", "histRename", "hfLean", "hfRaw", "hfNote", "hfSplits", "hfGoneBody",
     "hfGone", "hfGoneRe", "hfStandIn", "hfHas", "hfBuild", "hfFor",
     "hfHistory", "hfExtras", "hfLoad", "hfForget", "hfUnpack", "hfAdopt",
     "histWhere", "histWhereLine", "histSetName", "histLiveIs",
@@ -56,7 +57,7 @@ var HB_SHA_K=null;
 var VS_DB='junoview-versions',VS_OLD='dhist:';
 var vsEncoder=null,vsDecoder=null;
 var vsKnownTab=null,vsKnownNames=null,vsKnownT=null;
-var vsMoveSt={},vsTaking={};
+var vsMoveSt={},vsTaking={},histGone={};
 var vsMove={on:false,stop:false,err:'',moved:0,manual:false,bad:{},
   list:null,note:null};
 var vsMoveT=null;

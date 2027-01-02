@@ -50,7 +50,7 @@ def test_an_address_that_has_just_come_is_not_written_over():
                + len("  window.addEventListener('hashchange',"):]
     came = came[:came.index("\n  });") + 4]
     got = run_json("\n".join(lift_fn(src, n) for n in (
-        "hashComing", "setHash", "viewOf", "updateHash")) + """
+        "hashComing", "setHash", "viewOf", "deckHash", "updateHash")) + """
       var location={hash:'#/pres/Talk/s1',pathname:'/',search:''},timers=[],
         history={replaceState:function(a,b,u){location.hash=u.slice(1);},
           pushState:function(a,b,u){location.hash=u.slice(1);n++;}},n=0,

@@ -160,7 +160,11 @@ def test_a_hostile_file_runs_nothing(page):
                    "layout": layout, "items": items, "emb": emb})
         got = pg.evaluate(LOOK)
         assert got["n"] > 1000 and not got["out"] and not got["ran"], got
-    assert pg.url.startswith("file:") and not errors
+    # a kept frame is shut in a sandbox: its own script is refused the page,
+    # and a browser may report that refusal here
+    refused = 'Blocked a frame with origin "null" from accessing a cross-origin'
+    assert pg.url.startswith("file:")
+    assert [e for e in errors if refused not in e] == []
 
 
 def test_a_press_in_a_copy_leaves_the_page_where_it_is(page, tmp_path):

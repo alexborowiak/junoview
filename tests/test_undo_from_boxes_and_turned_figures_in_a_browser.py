@@ -48,7 +48,11 @@ SLIDES = [
         {"k": "text", "x": 5, "y": 40, "w": 45, "size": 3, "oid": "oW",
          "text": "plain and red words",
          "html": "<p>plain and <span style=\"color:#ff0000\">red</span> "
-                 "words</p>"}]}]
+                 "words</p>"}]},
+    {"layout": "blank", "sid": "s4", "annots": [
+        {"k": "text", "x": 5, "y": 5, "w": 60, "size": 6, "ph": 1,
+         "text": "Title", "oid": "oS"},
+        {"k": "rect", "x": 60, "y": 50, "w": 20, "h": 20, "oid": "oQ"}]}]
 
 
 @pytest.fixture
@@ -184,6 +188,102 @@ def test_undo_in_an_open_box_goes_on_to_the_file(pg):
     assert len(_annots(pg)) == 2 and _annots(pg)[0]["text"] == "Words more"
 
 
+def _look(pg):
+    """The box's words as they are kept, with their bold and italic."""
+    pg.evaluate("window.SemDeckFlush()")
+    a = _annots(pg)[0]
+    return a.get("html") or a["text"]
+
+
+def test_a_look_taken_back_in_a_box_stays_taken_back(pg):
+    _click(pg, _item(1))
+    _keys(pg, "Delete")
+    _click(pg, _item(0))
+    pg.click("#rbn-tab-style")
+    plain, bold = "Words", "<p><b>Words</b></p>"
+    both = "<p><b><i>Words</i></b></p>"
+    _click(pg, _item(0), twice=True)
+    _keys(pg, "Control+a")
+    _click(pg, "#fmt-bold")
+    _click(pg, "#fmt-ital")
+    assert _look(pg) == both
+    _keys(pg, "Control+z")
+    assert _look(pg) == bold
+    _keys(pg, "Control+z")
+    assert _look(pg) == plain and _typing_in(pg) == "Words"
+    # what is left is the file's: the rectangle, and no bold on the way to it
+    _keys(pg, "Control+z")
+    assert _look(pg) == plain and len(_annots(pg)) == 3
+    for want in (plain, bold, both):
+        _keys(pg, "Control+y")
+        assert _look(pg) == want and len(_annots(pg)) == 2
+    # nor does a look come back after the box was left without it
+    _keys(pg, "Escape", "Escape")
+    _click(pg, _item(0), twice=True)
+    _keys(pg, "Control+a")
+    _click(pg, "#fmt-under")
+    assert "<u>" in _look(pg)
+    _keys(pg, "Control+z", "Escape", "Escape")
+    assert _look(pg) == both
+    _keys(pg, "Control+z")
+    assert _look(pg) == bold
+
+
+def test_the_undo_button_goes_with_the_words_being_typed(pg):
+    def on():
+        return pg.evaluate("['dc-undo','dc-redo'].map(i=>"
+                           "!document.getElementById(i).disabled)")
+
+    _click(pg, _item(0), twice=True)
+    _keys(pg, "Control+End")
+    assert on() == [False, False]
+    pg.keyboard.type(" one")
+    assert on() == [True, False]
+    pg.wait_for_timeout(1100)             # a pause ends a step
+    pg.keyboard.type(" two")
+    pg.click("#dc-undo")
+    assert _typing_in(pg) == "Words one" and on() == [True, True]
+    pg.click("#dc-undo")
+    assert _typing_in(pg) == "Words" and on() == [False, True]
+    pg.click("#dc-redo")
+    # typing goes on where it was, and ends what was still ahead
+    pg.keyboard.type("!")
+    assert _typing_in(pg) == "Words one!" and on() == [True, False]
+
+
+@pytest.mark.parametrize("slide,at", [(0, 1), (4, 0)], ids=["shape", "slot"])
+def test_a_shape_or_a_slot_is_what_it_was_with_its_words_undone(pg, slide, at):
+    _go(pg, slide)
+    was = _annots(pg)
+    _click(pg, _item(len(was) - 1))
+    _keys(pg, "Delete")
+    less = _annots(pg)
+    _click(pg, _item(at), twice=True)
+    pg.keyboard.type("New words")
+    _keys(pg, "Control+z")
+    assert _typing_in(pg).strip() == ""
+    # no press that does nothing between the words and the step before them
+    _keys(pg, "Control+z")
+    assert _annots(pg) == was
+    _keys(pg, "Control+y")
+    assert _annots(pg) == less
+    _keys(pg, "Control+y")
+    assert _annots(pg)[at]["text"] == "New words"
+
+
+def test_a_slot_is_one_again_as_its_words_go(pg):
+    """With a pause in the typing, and with nothing before it to undo."""
+    _go(pg, 4)
+    was = _annots(pg)
+    _click(pg, _item(0), twice=True)
+    pg.keyboard.type("New words")
+    pg.wait_for_timeout(1000)
+    assert "ph" in was[0] and "ph" not in _annots(pg)[0]
+    _keys(pg, "Control+z")
+    pg.wait_for_timeout(1000)
+    assert _annots(pg) == was
+
+
 def test_a_slip_is_put_right_as_a_cell_is_left(pg):
     _cell(pg, 2, 0, 0)
     pg.keyboard.type("teh")
@@ -200,7 +300,9 @@ def test_a_slip_is_put_right_as_a_cell_is_left(pg):
 def test_escape_puts_back_what_the_eraser_took(pg):
     _go(pg, 1)
     was = _annots(pg)
-    pg.evaluate("document.querySelector('#dc-draw').click()")
+    # from its own tab, where the pen's controls are
+    pg.locator(".rbn-tabs button", has_text="Insert").first.click()
+    pg.locator("#dc-draw").click()
     pg.wait_for_timeout(300)
     pg.select_option("#pen-brush", "eraser")
     a, b = _rect(pg, _item(0)), _rect(pg, _item(1))

@@ -108,9 +108,9 @@ def test_a_practice_project_has_no_folder_and_is_put_away():
     folders = assets.load("js/deck/57v-folders.js")
     new = lift_fn(folders, "folderNew")
     assert "var gp=!withDeck&&typeof gdProjPractice==='function'" in new
-    assert "ok:gp?'Create':'Choose location'," in new
+    assert "ok:gp||here?'Create':'Choose location'," in new
     practice = new[new.index("if(gp){"):
-                   new.index("if(!window.showDirectoryPicker)")]
+                   new.index("/* Never overwrite a project")]
     assert "showDirectoryPicker" not in practice
     assert "gdProjMade(v);" in practice
     # the files made in it are the guide's, and go with it

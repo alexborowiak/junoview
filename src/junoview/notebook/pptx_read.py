@@ -1230,6 +1230,15 @@ class _TextReader:
                 runs += self._maths(ch, chain, scale, own_n, fref_col)
         out = {"lvl": lvl, "align": align, "bullet": bullet, "num": num,
                "runs": runs}
+        # a display formula's side is its own, not its paragraph's, and the
+        # middle unless it says
+        alone = p.find(".//m:oMathPara", NS)
+        if alone is not None and all("om" in r or not r["t"].strip()
+                                     for r in runs):
+            jc = alone.find("m:oMathParaPr/m:jc", NS)
+            side = jc.get(f"{{{_M}}}val", "") if jc is not None else ""
+            out["align"] = side if side in ("left", "right") else "center"
+            out["formula"] = True
         # the paragraph's own size: its runs' size when they all agree, or
         # an empty paragraph's from its end mark, because PowerPoint makes
         # each line as tall as its text, not the box's
@@ -4096,9 +4105,15 @@ def _iterate(ctn: ET.Element) -> tuple[str, float]:
 
 
 def _box_align(paras: list[dict], in_shape: bool) -> str:
-    aligns = [p["align"] for p in paras if p["runs"] and p["align"]]
-    if aligns:
-        return aligns[0]
+    """The side a box's words are on: that of the first paragraph to name
+    one. A display formula speaks for its box only when it is all there is
+    in it."""
+    said = [p for p in paras if p["runs"] and p["align"]]
+    words = [p for p in paras if p["runs"] and not p.get("formula")]
+    if words:
+        said = [p for p in said if not p.get("formula")]
+    if said:
+        return said[0]["align"]
     return "center" if in_shape else ""
 
 

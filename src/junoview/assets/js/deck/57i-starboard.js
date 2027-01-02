@@ -277,14 +277,16 @@
         return;
       }
       var r=null;
-      if(lay&&mode==='edit'&&typeof annotRectPct==='function'){
-        try{r=annotRectPct(lay,s,i);}catch(e){r=null;}
+      if(lay&&mode==='edit'&&typeof annotTurnedPct==='function'){
+        try{r=annotTurnedPct(lay,s,i);}catch(e){r=null;}
       }
-      if(r&&isFinite(r.l)) add(r.l,r.t,r.r,r.b);
-      else if(a.w>0){
+      if(!(r&&isFinite(r.l))){
+        if(!(a.w>0)) return;
         var ap=anchorPos(a,a.w,a.h||0);
-        add(ap.x,ap.y,ap.x+a.w,ap.y+(a.h||a.fh||6));
+        r=turnedBounds({l:ap.x,t:ap.y,r:ap.x+a.w,b:ap.y+(a.h||a.fh||6)},
+          turnOf(a));
       }
+      add(r.l,r.t,r.r,r.b);
     });
     return out;
   }
@@ -435,7 +437,7 @@
     requestAnimationFrame(function(){
       var i=(s.annots||[]).indexOf(a),lay=stage.querySelector('.annot-layer');
       if(i<0||a.hide||!lay||!isStarboard()||mode!=='edit'||sbDrag) return;
-      var r=annotRectPct(lay,s,i); if(!r||!isFinite(r.l)) return;
+      var r=annotTurnedPct(lay,s,i); if(!r||!isFinite(r.l)) return;
       if(sbAnyIn([r],sbSeen())) return;
       var o=sbPanesOver();
       var to=sbViewFor({x:r.l,y:r.t,w:Math.max(1,r.r-r.l),h:Math.max(1,r.b-r.t)}),
@@ -1019,8 +1021,8 @@
     (s.annots||[]).forEach(function(a,i){
       if(!a||a.hide||fresh.indexOf(a)>=0) return;
       var r=null;
-      if(lay&&typeof annotRectPct==='function'){
-        try{r=annotRectPct(lay,s,i);}catch(e){r=null;}
+      if(lay&&typeof annotTurnedPct==='function'){
+        try{r=annotTurnedPct(lay,s,i);}catch(e){r=null;}
       }
       if(!(r&&isFinite(r.l))&&isFinite(a.x)&&isFinite(a.y))
         r={l:a.x,t:a.y,r:a.x+(a.w||8),b:a.y+(a.h||a.fh||6)};

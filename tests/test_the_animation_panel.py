@@ -65,7 +65,9 @@ def test_the_slide_treatments(out):
                 "still"):
         assert f"['{id_}'," in out, id_
     fn = out.split("  function lifeApply(id){")[1].split("\n  }\n")[0]
-    assert "      if(id==='auto'&&n>0) a.anim.after=1;" in fn
+    # by itself: every click after the first, whatever is on it
+    assert ("      if(id==='auto') timelineOf(s).forEach(function(c,k){\n"
+            "        if(k) stopAfterSet(s,k,1);});") in fn
     assert "          moveIt(a,'bob',0.55,0.7);" in fn
     assert "        else moveIt(a,'breathe',0.3,0.6);" in fn
 
