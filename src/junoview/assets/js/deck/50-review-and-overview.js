@@ -254,7 +254,7 @@
           ||(nm&&all.toLowerCase().indexOf(nm.toLowerCase())>=0);
         if(named) return;
         out.push({sev:'warn',si:si,i:i,
-          head:'Slide '+slideNo(si)+': a figure with no caption',
+          head:'Slide '+slideNoSay(si)+': a figure with no caption',
           why:'Nothing on the slide says what the figure is.'});
       });
       /* --- 2. a caption with no figure --- */
@@ -265,11 +265,11 @@
         if(a.capOf){
           if(figOfCap(sl,a)>=0) return;
           out.push({sev:'err',si:si,i:i,
-            head:'Slide '+slideNo(si)+': a caption with no figure',
+            head:'Slide '+slideNoSay(si)+': a caption with no figure',
             why:'The figure of “'+t.slice(0,60)+'” was deleted.'});
         } else if(looks){
           out.push({sev:'warn',si:si,i:i,
-            head:'Slide '+slideNo(si)+': a caption that is not attached to '
+            head:'Slide '+slideNoSay(si)+': a caption that is not attached to '
               +'anything',
             why:'“'+t.slice(0,60)+'” is not attached to a figure.'});
         }
@@ -280,7 +280,7 @@
         return a&&!a.hide&&!a.priv&&!a.capOf;}).length;
       if(wc>DENSE_WORDS||ic>DENSE_ITEMS)
         out.push({sev:'warn',si:si,i:null,
-          head:'Slide '+slideNo(si)+': a lot on one slide',
+          head:'Slide '+slideNoSay(si)+': a lot on one slide',
           why:wc+' words, '+ic+' thing'+(ic===1?'':'s')+'.'});
       /* Collect the surfaces for lint 3: single words and adjacent pairs.
          "sea-level" is one token and "sea level" is two, so looking only
@@ -332,7 +332,7 @@
         if(a.dec||(a.alt&&String(a.alt).trim())) return;
         var what=a.k==='chart'?'chart':'picture';
         out.push({sev:'warn',si:si,i:i,
-          head:'Slide '+slideNo(si)+': a '+what+' with no alt text',
+          head:'Slide '+slideNoSay(si)+': a '+what+' with no alt text',
           why:'It is read aloud as “'+(annotLabel(a)||what)+'”.'});
       });
     });
@@ -396,7 +396,7 @@
       if(seen[key]!=null){
         out.push({sev:'warn',si:si,i:null,
           head:'This slide is a copy of an earlier one',
-          why:'Same as slide '+slideNo(seen[key])+'.'});
+          why:'Same as slide '+slideNoSay(seen[key])+'.'});
       } else seen[key]=si;
     });
     /* --- 8. steps that are not what their code says now ---
@@ -417,12 +417,18 @@
      (a pre-submission check in CI, for example). Neither recomputes: both
      read reviewLints(), so an export always matches what the panel
      showed. */
+  /* what was found, and on which slide: some of the findings say so
+     themselves */
+  function reviewSay(l){
+    return l.si==null||/^Slide \d/.test(l.head)?l.head
+      :'Slide '+slideNoSay(l.si)+': '+l.head.charAt(0).toLowerCase()
+        +l.head.slice(1);
+  }
   function reviewMarkdown(text,lints){
     if(!lints.length) return text;
     var head='## What this review found\n\n';
     var body=lints.map(function(l){
-      var where=(l.si!=null)?('Slide '+slideNo(l.si)+': '):'';
-      return '- **'+(l.sev==='err'?'':'')+where+l.head+'.** '+l.why;
+      return '- **'+reviewSay(l)+'.** '+l.why;
     }).join('\n');
     return head+body+'\n\n---\n\n'+text;
   }
@@ -503,12 +509,12 @@
       var b=document.createElement('button');
       b.className='rv-lint sev-'+l.sev;
       var h=document.createElement('span');
-      h.className='rv-lh';h.textContent=l.head;
+      h.className='rv-lh';h.textContent=reviewSay(l);
       var w=document.createElement('span');
       w.className='rv-lw';w.textContent=l.why;
       b.appendChild(h);b.appendChild(w);
       if(l.si!=null){
-        b.title='Go to slide '+slideNo(l.si);
+        b.title='Go to slide '+slideNoSay(l.si);
         b.addEventListener('click',function(){
           reviewClose();
           cur=l.si;selAnnot=(l.i==null?null:l.i);
@@ -5693,7 +5699,7 @@
     inp.type='number';inp.step=pt?'1':'0.5';inp.className='dgt-n';
     inp.dataset.ck=key+':'+dgRowKey(r);
     inp.title=DG_NUM[key];
-    inp.setAttribute('aria-label',DG_NUM[key]+', slide '+slideNo(r.si));
+    inp.setAttribute('aria-label',DG_NUM[key]+', slide '+slideNoSay(r.si));
     inp.disabled=pt||key==='w'?dgShut(r):plcHeld(r);
     function now(){
       var v=pt?a.size:key==='w'?a.w:dgBox(a)[key];
@@ -5941,9 +5947,9 @@
         /* the way to it, as a chip of the Placement list is */
         var gb=document.createElement('button');
         gb.type='button';gb.className='plc-chip';
-        gb.textContent=slideNo(r.si);
+        gb.textContent=slideNoSay(r.si);
         if(dgShut(r)) gb.insertAdjacentHTML('beforeend',bic('lock'));
-        gb.title='Go to it on slide '+slideNo(r.si)
+        gb.title='Go to it on slide '+slideNoSay(r.si)
           +(slideReadOnly(pres.slides[r.si])?'. It is read only here'
             :dgShut(r)?'. It is locked':'');
         gb.addEventListener('click',function(e){
@@ -6014,7 +6020,7 @@
             dgMatchArm=false;
             if(n){dgEdited(did);
               toast(n+' '+dgWord(n)+' now '+(n===1?'matches':'match')
-                +' slide '+slideNo(r.si)
+                +' slide '+slideNoSay(r.si)
                 +dgShutSay(to.filter(dgShut).length));}
             else dgBodyKeep(ov);
             return;
@@ -6200,7 +6206,7 @@
     cell.setAttribute('aria-pressed',String(on));
     cell.dataset.ck='dg-slide-'+i;
     var nm=slideTitle(sl);
-    cell.title='Slide '+slideNo(i)+(nm?': '+nm:'')
+    cell.title='Slide '+slideNoSay(i)+(nm?': '+nm:'')
       +(on?'. Click to leave it out':'. Click to see only its boxes');
     var mini=miniAt(Math.round(DG_THUMB*pg.ah/pg.aw),sl);
     mini.style.width=DG_THUMB+'px';
@@ -6209,7 +6215,7 @@
     if(dgOutline) (sl.annots||[]).forEach(function(a,ai){
       if(a&&!a.hide) dgSheetBox(cell,mini,{si:i,ai:ai,a:a},ov);});
     var n=document.createElement('span');
-    n.className='dg-celln';n.textContent=slideNo(i);
+    n.className='dg-celln';n.textContent=slideNoSay(i);
     cell.appendChild(n);
     function pick(){
       /* cumulative: each click adds or removes one */
@@ -6272,7 +6278,7 @@
         shiftAnnot(a,(ev.clientX-sx)/mr.width*100,
           (ev.clientY-sy)/mr.height*100,pres.slides[r.si]);
         dgEdited([r]);
-        toast('Moved on slide '+slideNo(r.si));
+        toast('Moved on slide '+slideNoSay(r.si));
       }
       plcDragOff=back;
       px.addEventListener('pointermove',mv);

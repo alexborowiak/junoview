@@ -120,6 +120,13 @@
       if(!slideIsAltOf(d,k)) n++;
     return n;
   }
+  /* the number as a list of things on slides says it: "3", and "3, Version
+     2" for another version of slide 3, which has the same number */
+  function slideNoSay(i){
+    var r=altRunOf(pres,i);
+    return slideNo(i)+(r&&i>r.at
+      ?', '+(pres.slides[i].label||('Version '+(i-r.at+1))):'');
+  }
   /* The slides a person means by these numbers, each with its versions,
      and the numbers of some slides, each once. */
   function slidesNumbered(nos){

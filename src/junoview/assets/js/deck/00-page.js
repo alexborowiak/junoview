@@ -3284,8 +3284,8 @@
       row.className='pf-row pf-'+f.sev+' a11y-row';
       var go=document.createElement('button');
       go.type='button';go.className='a11y-go';
-      go.title='Go to slide '+slideNo(f.si);
-      go.innerHTML='<span class="pf-what">'+esc('Slide '+slideNo(f.si)+': '
+      go.title='Go to slide '+slideNoSay(f.si);
+      go.innerHTML='<span class="pf-what">'+esc('Slide '+slideNoSay(f.si)+': '
         +f.what)+'</span><span class="pf-why">'+esc(f.why)+'</span>';
       go.addEventListener('click',function(){a11yGo(f.si,f.i);});
       row.appendChild(go);

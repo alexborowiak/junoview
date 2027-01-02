@@ -297,7 +297,7 @@ def test_hovering_a_sheet_cell_names_the_slide(out):
     """The whole point of hovering is finding out which slide you are
     looking at: its number and its title, and what a click does."""
     assert "    var nm=slideTitle(sl);" in out
-    assert "    cell.title='Slide '+slideNo(i)+(nm?': '+nm:'')" in out
+    assert "    cell.title='Slide '+slideNoSay(i)+(nm?': '+nm:'')" in out
     assert "'. Click to see only its boxes'" in out
 
 

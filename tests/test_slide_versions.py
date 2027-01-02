@@ -30,7 +30,7 @@ var pres={slides:[]},cur=0;
 # names read `pres`
 _FNS = ("altRun", "altRunOf", "slideIsAlt", "slideIsAltOf", "slideNo",
         "slideNoOf", "slideCount", "slidesNumbered", "slideNosOf",
-        "exportRangeParse", "slideAtNumber", "normAlts")
+        "exportRangeParse", "slideAtNumber", "normAlts", "slideNoSay")
 
 
 def _run(script: str):
@@ -76,6 +76,17 @@ def test_numbers_count_mains_only():
     """)
     assert got["nos"] == [1, 2, 2, 2, 3]
     assert got["count"] == 3
+
+
+def test_a_list_tells_two_versions_of_a_slide_apart():
+    """They have one number, so a list of things on slides says which."""
+    got = _run("""
+      pres.slides=[{},{alt:'g'},{alt:'g'},{alt:'g',label:'Short'},{}];
+      console.log(JSON.stringify({no:[0,1,2,3,4].map(slideNo),
+        say:[0,1,2,3,4].map(slideNoSay)}));
+    """)
+    assert got["no"] == [1, 2, 2, 2, 3]
+    assert got["say"] == ["1", "2", "2, Version 2", "2, Short", "3"]
 
 
 def test_a_stray_tag_becomes_a_slide_of_its_own():

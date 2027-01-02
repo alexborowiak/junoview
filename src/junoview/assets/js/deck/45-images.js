@@ -146,7 +146,7 @@
         return r;
       }
       var names=r.lost.slice(0,4).map(function(l){
-        return l.name+' (slide '+slideNo(l.si)+')';}).join(', ');
+        return l.name+' (slide '+slideNoSay(l.si)+')';}).join(', ');
       if(r.lost.length>4) names+=' and '+(r.lost.length-4)+' more';
       toast((r.ok?(r.ok+' refreshed. '):'')
         +r.lost.length+' could not be read: '+names,9000);
@@ -623,7 +623,7 @@
       var d=document.createElement('details');d.className='img-sec';
       d.open=true;
       var sm=document.createElement('summary');
-      sm.textContent=isStarboard()?'Board':'Slide '+slideNo(si)+': '
+      sm.textContent=isStarboard()?'Board':'Slide '+slideNoSay(si)+': '
         +(String(slideTitle(s)||'').trim()||'untitled').slice(0,60);
       var sn=document.createElement('span');sn.className='img-sec-n';
       sn.textContent=rows.length+' image'+(rows.length===1?'':'s');

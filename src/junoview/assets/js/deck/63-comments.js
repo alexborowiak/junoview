@@ -395,7 +395,7 @@
       var h=document.createElement('button');
       h.type='button';h.className='cmt-slide';
       var U=cmtUnit();
-      h.textContent=U.charAt(0).toUpperCase()+U.slice(1)+' '+slideNo(r.si)+': '
+      h.textContent=U.charAt(0).toUpperCase()+U.slice(1)+' '+slideNoSay(r.si)+': '
         +(U==='page'?'':(filmText(r.s)||''));
       h.title='Go to this '+U;
       h.addEventListener('click',function(){

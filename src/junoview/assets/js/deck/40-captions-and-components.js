@@ -1994,7 +1994,7 @@
       h.innerHTML='<strong>'+esc(def.name||'Clones')+'</strong><span>'
         +gs.length+' clone'+(gs.length===1?'':'s')+'</span>';set.appendChild(h);
       gs.forEach(function(g,n){
-        var b=cmpPaneButton(set,'Slide '+slideNo(g.si)+(n===0?', source':''),
+        var b=cmpPaneButton(set,'Slide '+slideNoSay(g.si)+(n===0?', source':''),
           'locate',function(){cmpPaneGo(id,g);},'lp-copy');
         if(cmpPaneSource&&cmpPaneSource.id===id
            &&cmpPaneSource.si===g.si&&cmpPaneSource.inst===g.inst)
@@ -2357,17 +2357,17 @@
       b.className='dbtn vw-opt';
       var first=(sl.annots||[])[g.idxs[0]];
       var t=document.createElement('span');
-      t.textContent='Slide '+slideNo(g.si)+', '
+      t.textContent='Slide '+slideNoSay(g.si)+', '
         +(first?annotLabel(first):slideTitle(sl))
         +(g.idxs.length>1?(' and '+(g.idxs.length-1)+' more'):'');
       b.appendChild(t);
       if(g.si===cur&&(selSet.indexOf(g.idxs[0])>=0
          ||selAnnot===g.idxs[0])) b.classList.add('here');
-      b.title='Go to slide '+slideNo(g.si);
+      b.title='Go to slide '+slideNoSay(g.si);
       b.addEventListener('click',function(e){
         e.stopPropagation();m.remove();
         cmpGoTo(g);
-        toast('The clone on slide '+slideNo(g.si)+' is selected');
+        toast('The clone on slide '+slideNoSay(g.si)+' is selected');
       });
       m.appendChild(b);
     });

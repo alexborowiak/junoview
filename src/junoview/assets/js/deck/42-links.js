@@ -1037,7 +1037,7 @@
       var one=st.list.length===1;
       var lb=document.createElement('button');
       lb.type='button';lb.className='an-lnkstub';
-      lb.textContent='Slide '+slideNo(st.si)
+      lb.textContent='Slide '+slideNoSay(st.si)
         +(one?'':(', '+st.list.length+' objects'));
       lb.title=st.list.map(function(q){return lnkShort(q.o.a);}).join(', ');
       lb.style.top=(sy/H*100)+'%';
@@ -1588,7 +1588,7 @@
       });
     [L,F].forEach(function(x){
       if(x.si===cur) return;
-      lnkActRow(m,'locate','Go to slide '+slideNo(x.si),'Go to \u201c'+lnkShort(x.a)+'\u201d',function(){
+      lnkActRow(m,'locate','Go to slide '+slideNoSay(x.si),'Go to \u201c'+lnkShort(x.a)+'\u201d',function(){
           overlayDrop(m);
           var g=$('#lnk-graph'); if(g) overlayDrop(g);
           lnkGoTo(x);
@@ -1793,10 +1793,10 @@
         var nm=lnkName(n.x.a);
         b.innerHTML='<span class="lnk-g-sl"></span><span class="lnk-g-nm">'
           +'</span>';
-        b.firstChild.textContent='Slide '+slideNo(n.x.si)
+        b.firstChild.textContent='Slide '+slideNoSay(n.x.si)
           +(n.d===0?', selected':'');
         b.lastChild.textContent=nm;
-        b.title='Go to slide '+slideNo(n.x.si);
+        b.title='Go to slide '+slideNoSay(n.x.si);
         b.addEventListener('click',function(e){
           e.stopPropagation();overlayDrop(m);lnkGoTo(n.x);});
         pane.appendChild(b);

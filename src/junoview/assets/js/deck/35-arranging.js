@@ -3985,7 +3985,7 @@
         var lab=document.createElement('div');lab.className='fig-review-label';
         var pr=splitRef(r.p.ref||''),tb=pr[0]?nbTabOf(pr[0]):'';
         var it=pr[1]?resolveRef(r.p.ref):null;
-        lab.textContent='Slide '+slideNo(r.p.si)+', '
+        lab.textContent='Slide '+slideNoSay(r.p.si)+', '
           +(tb?tb+', ':'')+((it&&it.title)||pr[1]||'chart');
         var now=stale[tb]?'As Junoview last read '+stale[tb]:'Source now';
         item.appendChild(lab);
@@ -5162,7 +5162,7 @@
       hd.appendChild(sh);
       var ol=el('oi-list','',sec);
       others.forEach(function(x){
-        goRow(ol,'Slide '+slideNo(x.o.si)+', '
+        goRow(ol,'Slide '+slideNoSay(x.o.si)+', '
           +figSubst(lnkShort(x.o.a),x.o.a),lnkTypesSay(x.ks)
           +'. Go to this object',function(){lnkGoTo(x.o);});
       });
@@ -5179,7 +5179,8 @@
       var cl=el('oi-list','',cs);
       list.forEach(function(g){
         var sl=pres.slides[g.si],o=(sl.annots||[])[g.idxs[0]];
-        goRow(cl,'Slide '+slideNo(g.si)+', '+(o?figSubst(lnkShort(o),o):''),
+        goRow(cl,'Slide '+slideNoSay(g.si)+', '
+          +(o?figSubst(lnkShort(o),o):''),
           'Go to this clone',function(){cmpGoTo(g);});
       });
     }

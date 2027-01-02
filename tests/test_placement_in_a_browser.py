@@ -160,6 +160,22 @@ def test_a_place_is_dragged_and_typed_and_its_boxes_go_along(
         assert _heads(pg) == got
 
 
+def test_a_hidden_slide_and_another_version_are_told_apart(browser,
+                                                           tmp_path):
+    """A version has its slide's number, so its name goes with it."""
+    deck = _deck(_slide(1), {**_slide(2), "hide": 1},
+                 {**_slide(3), "alt": "g"},
+                 {**_slide(4, y=9), "alt": "g", "label": "Short"}, _slide(5))
+    with app(browser, tmp_path, [deck]) as pg:
+        _place(pg)
+        assert pg.evaluate("""()=>[...document.querySelectorAll('.plc-chip')]
+          .map(b=>[b.textContent,b.title])""") == [
+            ["1", "Go to slide 1"],
+            ["2", "Go to slide 2, hidden in the show"],
+            ["3", "Go to slide 3"], ["4", "Go to slide 4"],
+            ["3, Short", "Go to slide 3, Short"]]
+
+
 def test_two_columns_are_not_put_on_top_of_each_other(browser, tmp_path):
     left = [5, 24, 42]
     right = [53, 24, 42]

@@ -95,7 +95,8 @@
       if(a.md||a.maths) el.readOnly=true; else el.contentEditable='false';
       el.title=atxWhyShut(r);
     }
-    el.setAttribute('aria-label','The words of this box, slide '+slideNo(r.si));
+    el.setAttribute('aria-label','The words of this box, slide '
+      +slideNoSay(r.si));
     el.style.color=tokVal(col||'@ink');
     if(fam) el.style.fontFamily=fontCss(fam);
     if(a.b||(st&&st.b)) el.style.fontWeight='700';
@@ -107,7 +108,7 @@
   }
   function atxWhyShut(r){
     return slideReadOnly(pres.slides[r.si])
-      ?'Slide '+slideNo(r.si)+' is read only here':'Locked on its slide';
+      ?'Slide '+slideNoSay(r.si)+' is read only here':'Locked on its slide';
   }
   /* the style it wears, and the others it could */
   function atxStyleCell(r){
@@ -175,10 +176,10 @@
       }
       var gb=document.createElement('button');
       gb.type='button';gb.className='plc-chip';
-      gb.textContent=slideNo(r.si);
+      gb.textContent=slideNoSay(r.si);
       if(dgShut(r)) gb.insertAdjacentHTML('beforeend',bic('lock'));
       gb.dataset.ck='go:'+dgRowKey(r);
-      gb.title='Go to this box on slide '+slideNo(r.si)
+      gb.title='Go to this box on slide '+slideNoSay(r.si)
         +(dgShut(r)?'. '+atxWhyShut(r):'');
       gb.addEventListener('click',function(e){e.stopPropagation();atxGo(r);});
       td(gb,'atx-si');

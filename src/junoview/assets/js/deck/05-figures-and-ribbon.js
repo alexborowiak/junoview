@@ -216,7 +216,7 @@
     (f.list||[]).slice(0,12).forEach(function(p){
       var c=document.createElement('button');
       c.className='std-chip';
-      c.textContent='Slide '+slideNo(p.si)+': '+annotLabel(p.a);
+      c.textContent='Slide '+slideNoSay(p.si)+': '+annotLabel(p.a);
       c.title='Go to the object';
       c.addEventListener('click',function(){
         go(p.si);
@@ -698,7 +698,7 @@
     var sn=document.createElement('span');
     sn.className='std-chipn';
     if(!(typeof isStarboard==='function'&&isStarboard()))
-      sn.textContent='Slide '+slideNo(p.si);
+      sn.textContent='Slide '+slideNoSay(p.si);
     c.appendChild(sn);
     var sp=document.createElement('span');
     sp.className='std-chiptx';
@@ -911,7 +911,7 @@
             var c=document.createElement('button');
             c.className='std-chip std-ok';
             stdSpecimenInto(c,p);
-            c.title='Go to slide '+slideNo(p.si);
+            c.title='Go to slide '+slideNoSay(p.si);
             c.addEventListener('click',function(){
               go(p.si);
               if(typeof p.ai==='number'){

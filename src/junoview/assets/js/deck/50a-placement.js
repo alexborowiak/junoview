@@ -359,7 +359,7 @@
       if(plcBacks.gen!==filmGen+'|'+h) plcBacks={gen:filmGen+'|'+h};
       el=plcBacks[k]=plcEl('div','plc-back');
       el.appendChild(miniAt(h,s));
-      el.appendChild(plcEl('span','plc-backn','Slide '+slideNo(si)));
+      el.appendChild(plcEl('span','plc-backn','Slide '+slideNoSay(si)));
     }
     if(el===v.back) return;
     if(v.back) v.back.remove();
@@ -401,10 +401,10 @@
     w.appendChild(plcEl('span','plc-lab',ix.length===1?'Slide':'Slides'));
     ix.forEach(function(si,i){
       var held=by[si].every(plcHeld),b=plcEl('button','plc-chip');
-      b.type='button';b.textContent=slideNo(si);
+      b.type='button';b.textContent=slideNoSay(si);
       if(held) b.insertAdjacentHTML('beforeend',bic('lock'));
-      b.title='Go to slide '+slideNo(si)
-        +(slideIsAlt(si)?', another version':'')
+      b.title='Go to slide '+slideNoSay(si)
+        +(pres.slides[si].hide?', hidden in the show':'')
         +(slideReadOnly(pres.slides[si])?'. It is read only here'
           :held?'. Locked there':'');
       b.hidden=ix.length>PLC_CHIPS+1&&i>=PLC_CHIPS;
