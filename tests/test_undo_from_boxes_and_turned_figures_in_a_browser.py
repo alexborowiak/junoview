@@ -200,7 +200,9 @@ def test_a_slip_is_put_right_as_a_cell_is_left(pg):
 def test_escape_puts_back_what_the_eraser_took(pg):
     _go(pg, 1)
     was = _annots(pg)
-    pg.evaluate("document.querySelector('#dc-draw').click()")
+    # from its own tab, where the pen's controls are
+    pg.locator(".rbn-tabs button", has_text="Insert").first.click()
+    pg.locator("#dc-draw").click()
     pg.wait_for_timeout(300)
     pg.select_option("#pen-brush", "eraser")
     a, b = _rect(pg, _item(0)), _rect(pg, _item(1))

@@ -2516,8 +2516,8 @@
       }
       var l=stage.querySelector('.annot-layer'),
         lr=l?l.getBoundingClientRect():null,ok=lr&&lr.width&&lr.height;
-      var ar=(f.w&&f.h)?f.h/f.w:0.75,w=40,
-        h=Math.max(8,Math.min(86,w*(ok?lr.width/lr.height:16/9)*ar));
+      var fit=newPicSize((f.w&&f.h)?f.h/f.w:0.75,ok?lr.width/lr.height:16/9),
+        w=r2(fit.w),h=fit.h;
       var cx=ok?(x-lr.left)/lr.width*100:50,cy=ok?(y-lr.top)/lr.height*100:50;
       function r2(v){return Math.round(v*100)/100;}
       var img={k:'image',w:w,h:r2(h),src:data,pf:id,

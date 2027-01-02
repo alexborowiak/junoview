@@ -5290,6 +5290,20 @@
     var t=Math.min(sx,sy);
     return {x:cx+dx*t,y:cy+dy*t};
   }
+  /* ...and where it leaves a box turned by `deg` about its middle, or the
+     ellipse in that box (`round`). Worked along the box's own axes, in
+     millimetres, because a percent across and a percent down are different
+     lengths. */
+  function turnedEdge(r,deg,round,far,pg){
+    var cx=(r.l+r.r)/2,cy=(r.t+r.b)/2,W=pg.mm[0]||1,H=pg.mm[1]||1;
+    var t=deg*Math.PI/180,c=Math.cos(t),n=Math.sin(t);
+    var dx=(far.x-cx)*W,dy=(far.y-cy)*H,u=dx*c+dy*n,v=dy*c-dx*n;
+    var hw=(r.r-r.l)/2*W,hh=(r.b-r.t)/2*H;
+    if((!dx&&!dy)||!hw||!hh) return {x:cx,y:cy};
+    var k=round?1/Math.sqrt((u/hw)*(u/hw)+(v/hh)*(v/hh))
+      :Math.min(u?hw/Math.abs(u):Infinity,v?hh/Math.abs(v):Infinity);
+    return {x:cx+(far.x-cx)*k,y:cy+(far.y-cy)*k};
+  }
   /* Where a line meets a shape: its outline as drawn (a star's point, an
      ellipse's curve), not its box. Returns the crossing nearest the other
      end along the line from the shape's middle, or null where there is no
@@ -5301,15 +5315,9 @@
     var id=t.shape||'rect';
     if(id==='rect'||id==='square') return null;
     /* an ellipse is drawn by its box's rounded corners: its curve, worked
-       out (one turned keeps its box) */
-    if(id==='ellipse'||id==='circle'||id==='oval'){
-      if(+t.rot) return null;
-      var ex0=(r.l+r.r)/2,ey0=(r.t+r.b)/2,hw=(r.r-r.l)/2,hh=(r.b-r.t)/2,
-        ddx=far.x-ex0,ddy=far.y-ey0;
-      if((!ddx&&!ddy)||!hw||!hh) return null;
-      var tk=1/Math.sqrt((ddx/hw)*(ddx/hw)+(ddy/hh)*(ddy/hh));
-      return {x:ex0+ddx*tk,y:ey0+ddy*tk};
-    }
+       out */
+    if(id==='ellipse'||id==='circle'||id==='oval')
+      return turnedEdge(r,+t.rot||0,true,far,pageOf(s));
     if(!layer||!layer.querySelector) return null;
     var el=layer.querySelector('.an-item[data-idx="'+c.i+'"]');
     var p=el&&el.querySelector('svg path,svg ellipse,svg circle,svg polygon,'
@@ -5390,13 +5398,24 @@
     var far2=r1?{x:(r1.l+r1.r)/2,y:(r1.t+r1.b)/2}:{x:a.x1,y:a.y1};
     /* corners dragged in by hand win over the canned route (arrowPath) */
     var bd=((a.bend==='v'||a.bend==='h')&&!arrowMids(a).length)?a.bend:'';
-    if(r1){var p1=(bd&&elbowPoint(r1,bd,far1))
-      ||(!bd&&outlinePoint(layer,s,a.c1,r1,far1))||edgePoint(r1,far1.x,far1.y);
-      e.x1=p1.x;e.y1=p1.y;}
-    if(r2){var p2=(bd&&elbowPoint(r2,bd,far2))
-      ||(!bd&&outlinePoint(layer,s,a.c2,r2,far2))||edgePoint(r2,far2.x,far2.y);
-      e.x2=p2.x;e.y2=p2.y;}
+    if(r1){var p1=tiedPoint(layer,s,a.c1,r1,bd,far1);e.x1=p1.x;e.y1=p1.y;}
+    if(r2){var p2=tiedPoint(layer,s,a.c2,r2,bd,far2);e.x2=p2.x;e.y2=p2.y;}
     return e;
+  }
+  /* where an end stands on what it is tied to (`r`, tiedRect), turned as
+     that is: on its border, on the way to the other end, and for an elbow
+     straight out of its middle */
+  function tiedPoint(layer,s,c,r,bd,far){
+    var deg=+s.annots[c.i].rot||0;
+    if(deg){
+      /* the box itself, where `r` is (a motion path may have moved it) */
+      var b=annotBoxPct(layer,s,c.i)||r,mx=(r.l+r.r)/2,my=(r.t+r.b)/2,
+        w=(b.r-b.l)/2,h=(b.b-b.t)/2;
+      r={l:mx-w,r:mx+w,t:my-h,b:my+h};
+    }
+    far=(bd&&elbowPoint(deg?turnedBounds(r,deg,pageOf(s)):r,bd,far))||far;
+    return outlinePoint(layer,s,c,r,far)
+      ||(deg?turnedEdge(r,deg,false,far,pageOf(s)):edgePoint(r,far.x,far.y));
   }
   /* An end (1 or 2) that stands on what it is joined to. Its stored place
      is only what it falls back to, so writing that moves nothing. */

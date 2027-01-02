@@ -8887,12 +8887,21 @@
     }
   }
   var lastSelSig='';
+  /* of objects picked in one go, the one the tabs describe: the last, and a
+     line only among lines (an arrow has no width to type for the boxes it
+     joins) */
+  function mainOf(idxs){
+    var an=(pres.slides[cur]||{}).annots||[];
+    var box=idxs.filter(function(i){return !an[i]||an[i].k!=='arrow';});
+    if(!box.length) box=idxs;
+    return box.length?box[box.length-1]:null;
+  }
   /* select a whole BATCH at once. selectAnnot(...,true) toggles, so
      looping it over a set whose members share a group takes them back
      out again -- which is why the marquee sets selSet directly too. */
   function selectMany(layer,idxs){
     selSet=idxs.slice();
-    selAnnot=idxs.length?idxs[idxs.length-1]:null;
+    selAnnot=mainOf(idxs);
     lastSelSig='';
     if(layer) paintSel(layer);
     showFmt();renderSelPane();

@@ -204,7 +204,7 @@
     var host=null;
     (s.annots||[]).forEach(function(a,i){
       var l=linkOf(a); if(!l||l.to!=='script') return;
-      var r=annotRectPct(layer,s,i); if(!r) return;
+      var r=annotTurnedPct(layer,s,i); if(!r) return;
       var sc=scrById(l.id);
       if(!host){host=document.createElement('div');host.className='scr-pins';}
       var b=document.createElement('button');

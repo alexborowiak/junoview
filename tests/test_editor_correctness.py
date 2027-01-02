@@ -874,11 +874,12 @@ def test_an_image_resizes_the_picture_not_the_letterbox(out):
     assert "?((canFree&&ev.shiftKey)?0:baseRatio)" in out
     assert ":(ev.shiftKey?boxRatio:0);" in out
     # the snap ladder and the height derivation both follow the live
-    # decision, not the one made at mousedown. The height only snaps on a
-    # drag that owns the vertical axis; a ratio-locked drag lets the leading
-    # axis snap and the other follow (hBox: a box whose height the handles
-    # move, which includes a text box keeping a height, a.fh).
-    assert ("if(hBox&&(north||south)&&(!ratio||axisY)){") in out
+    # decision, not the one made at mousedown. A ratio-locked drag lets one
+    # axis snap and the other follow: a side handle the one it owns, a
+    # corner the width, or else the height (hBox: a box whose height the
+    # handles move, which includes a text box keeping a height, a.fh).
+    assert ("if(hBox&&(north||south)&&(!ratio||axisY||(diag&&sx===null))){"
+            ) in out
     # the axis that leads depends on the handle: a side handle dragged
     # vertically has the height lead and the width follow
     assert "if(ratio&&lr.height&&lr.width){" in out

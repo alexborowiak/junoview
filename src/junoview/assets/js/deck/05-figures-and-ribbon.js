@@ -3959,9 +3959,10 @@
     if(a.k==='text'&&a.maths)
       return 'Equation: '
         +(labelCut(String(a.text||'').replace(/\$/g,''),26)||'(empty)');
+    /* as it reads on the page: a caption's number, not its {fig} */
     if(a.k==='text')
       return (isShapeText(a)?'Shape':'Text')+': '
-        +(labelCut(a.text,26)||'(empty)');
+        +(labelCut(figSubst(a.text,a),26)||'(empty)');
     /* a name the user gave wins over the guessed kind, since a dozen rows
        saying "Shape - box" cannot be navigated */
     if(a.name) return a.name;

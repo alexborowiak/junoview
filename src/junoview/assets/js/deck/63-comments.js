@@ -218,7 +218,7 @@
     open.forEach(function(c){
       var i=cmtIdx(s,c),key,x,y;
       if(i>=0){
-        var r=annotRectPct(layer,s,i);
+        var r=annotTurnedPct(layer,s,i);
         if(!r) return;
         key='o'+i;x=r.r;y=r.t;
       } else if(c.x!=null&&c.y!=null){

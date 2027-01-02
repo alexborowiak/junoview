@@ -414,8 +414,9 @@ var b3=s3.annots.map(nudgeSpot);s3.annots[0].x+=0.4;
 var p0=painted;nudgeLight(s3,l,b3,0.4,0);out.framePaint=painted-p0;
 console.log(JSON.stringify(out));
 """
-    r = _run(_deck(), ["nudgeLight", "nudgeSpot", "annotSeenPct"],
-             _NUDGE_SETUP, body)
+    r = _run(_deck(), ["nudgeLight", "nudgeSpot", "annotSeenPct",
+                       "annotTurnedPct", "annotBoxPct", "turnedBounds",
+                       "turnOf"], _NUDGE_SETUP, body)
     assert r["ok"] is True
     assert r["left"] == ["10.4%", "10.4%", "50%"]
     assert r["mini"] == 1, "the Format button was left behind"

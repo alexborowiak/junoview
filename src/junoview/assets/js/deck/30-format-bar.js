@@ -5101,6 +5101,15 @@
         if(nl) cp.lid=nl; else delete cp.lid;
       }
     });
+    /* pictures that zoom together are, copied together, a set of their own;
+       one copied without the others zooms by itself */
+    var sets={};
+    copies.forEach(function(cp){
+      if(cp.sync!=null)
+        (sets['z'+cp.sync]=sets['z'+cp.sync]||[]).push(cp);});
+    Object.keys(sets).forEach(function(k,n){
+      sets[k].forEach(function(cp){
+        if(sets[k].length>1) cp.sync=nextSync(s)+n; else delete cp.sync;});});
     copies.forEach(function(cp){
       if(cp.grp!=null) cp.grp=gmap['g'+cp.grp];
       if(cp.capOf){
@@ -5123,12 +5132,23 @@
           var to=l&&lidMap['l'+l.of];
           return to?{of:to,k:l.k}:l;});
     });
+    /* a group keeps its name, or is a copy beside one that has it */
+    var used={};
+    (s.annots||[]).forEach(function(a){
+      var g=a&&a.grp!=null&&(s.grpmeta||{})[a.grp];
+      if(g&&g.name) used['n'+g.name]=1;});
+    function nameFree(nm){
+      var base=nm.replace(/ copy( \d+)?$/,'')+' copy',n=1;
+      while(used['n'+nm]){nm=base+(n>1?' '+n:'');n++;}
+      used['n'+nm]=1;
+      return nm;
+    }
     Object.keys(gmap).forEach(function(gk){
       var old=gk.slice(1),m=sourceMeta&&sourceMeta[old];
       if(!m) return;
       s.grpmeta=s.grpmeta||{};
       var m2=deep(m);
-      if(m2.name) m2.name+=' copy';
+      if(m2.name) m2.name=nameFree(String(m2.name));
       s.grpmeta[gmap[gk]]=m2;
     });
     return copies;

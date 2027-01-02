@@ -279,8 +279,10 @@
     var s=placeSlide(ask); if(!s) return null;
     var here=s===pres.slides[cur],pg=pageOf(s).mm;
     var w=40,h=(kind==='audio')?10:22.5;
-    if(kind!=='audio'&&info.w&&info.h) h=w*(pg[0]/pg[1])*(info.h/info.w);
-    h=Math.max(6,Math.min(86,h));
+    if(kind!=='audio'&&info.w&&info.h){
+      var fit=newPicSize(info.h/info.w,pg[0]/pg[1]);
+      w=fit.w;h=fit.h;
+    }
     var spot=here?dropTake(w,h):null;    /* where it was dropped (30) */
     var a={k:'video',x:Math.max(2,50-w/2),y:Math.max(2,50-h/2),w:w,h:h,
       vkey:key};

@@ -814,14 +814,16 @@
     if(c.n>1&&(grps[0]==null||grps.some(function(g){return g!==grps[0];})))
       c.row('Group','Ctrl+G',function(){groupSel();},null,'group');
     if(grps.some(function(g){return g!=null;}))
-      c.row('Ungroup','',function(){ungroupSel();},null,'ungroup');
+      c.row('Ungroup','Ctrl+Shift+G',function(){ungroupSel();},null,'ungroup');
     c.sec('order');
-    c.row('Bring to front','',function(){zReorder(true,false);},null,'front');
+    c.row('Bring to front','Ctrl+Shift+]',function(){zReorder(true,false);},
+      null,'front');
     c.row('Bring forward','Ctrl+]',function(){zReorder(true,true);},null,
       'forward');
     c.row('Send backward','Ctrl+[',function(){zReorder(false,true);},null,
       'backward');
-    c.row('Send to back','',function(){zReorder(false,false);},null,'back');
+    c.row('Send to back','Ctrl+Shift+[',function(){zReorder(false,false);},
+      null,'back');
     var ms=c.sel.map(function(i){return lockMode(c.an[i]);}),
       now=ms.every(function(x){return x===ms[0];})?ms[0]:null;
     c.sec('lock');

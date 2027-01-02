@@ -53,8 +53,12 @@ def test_the_angle_and_a_lines_length_are_on_the_object_tab():
     assert "setLineAngle(a,v,lineHold(s,a));any=true;" in rot
     assert "if(any){geoWrote=true;markDirty(true);}" in rot
     assert "geoKeys(rot);" in rot
-    assert "if(!a||pinned(a)||!(v>0)||bothHeld(s,a)) return;" in arr
-    assert "if(!setLineLength(a,v,(lineHold(s,a)||{}).n)) return;" in arr
+    # every line selected is made that long, but one that is held
+    size = arr.split("var len=$('#rb-len');")[1].split("['w','h'")[0]
+    assert "any=false; if(!(v>0)) return;" in size
+    assert "if(a.k!=='arrow'||pinned(a)||bothHeld(s,a)) return;" in size
+    assert "if(!setLineLength(a,v,(lineHold(s,a)||{}).n)) return;" in size
+    assert "if(any){geoWrote=true;markDirty(true);}" in size
 
 
 def test_lock_position_is_one_name_with_the_lock_icon():

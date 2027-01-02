@@ -13,7 +13,8 @@ from helpers_js import lift_fn, run_json
 
 PURE = ("spcW", "spcH", "spcBox", "spcPieces", "spcCut", "spcFlex", "spcStiff",
         "spcHead", "spcHolds", "spcGap", "spcFills", "spcLay", "spcOne",
-        "spcJoin", "spcAt", "spcKeeps", "spcDown", "spcSide", "spcPage")
+        "spcJoin", "spcAt", "spcLevel", "spcKeeps", "spcDown", "spcSide",
+        "spcPage")
 
 SETUP = """
 function u(id,l,t,r,b,kind,more){
@@ -58,12 +59,16 @@ def test_a_slide_is_read_as_rows_and_columns():
  /* on top of each other */
  names(spcCut([u('x',20,10,120,80,'pic'),u('y',50,30,150,100,'pic')],10)),
  /* boxes that run into each other a little are still side by side */
- names(spcCut([u('m',20,10,100,60,'pic'),u('n',97,10,180,60,'pic')],10))]""")
+ names(spcCut([u('m',20,10,100,60,'pic'),u('n',97,10,180,60,'pic')],10)),
+ /* a heading whose box runs into its words is over them */
+ names(spcCut([u('h',20,10,100,20,'text'),u('t',20,16.5,100,60,'text')],
+   10))]""")
     assert got[0] == ["down", "h", ["side", "t", "p"]]
     assert got[1] == ["side", ["down", "a", "c"], ["down", "b", "d"]]
     assert got[2] == ["down", ["side", "1", "2"], ["side", "3", "4"]]
     assert got[3] == {"pile": ["x", "y"]}
     assert got[4] == ["side", "m", "n"]
+    assert got[5] == ["down", "h", "t"]
 
 
 def test_the_gaps_change_and_the_sizes_do_not():
@@ -132,6 +137,59 @@ def test_a_caption_goes_under_its_picture_as_wide_as_it_was():
     assert got["c"][1] == got["p"][3] + 4
 
 
+def test_a_caption_wider_than_its_picture_keeps_its_left_edge():
+    got = _run("""(function(){
+      var p=u('p',20,10,120,60,'pic'),c=u('c',20,64,126,74,'text',{cap:1});
+      var two={r:spcBox([p,c]),dir:'down',pair:1,kids:[p,c]};
+      return page([two],8,{fh:1,frame:{l:20,t:10,r:320,b:62}});})()""")
+    assert got["p"][2] < 100
+    assert got["p"][0] == got["c"][0] == 0
+
+
+def test_what_nearly_stands_level_is_made_level():
+    """at the top of a row, in the middle or at the foot of it"""
+    got = _run("""[[6,40],[19,20],[40,6],[14,40]].map(function(v){
+      var q=page([u('p',20,10,120,10+v[0]+v[1]+20,'pic'),
+        u('t',140,10+v[0],240,30+v[0],'set')],6,{fw:false});
+      return [q.t[1],rnd(v[0]+v[1])];})""")
+    assert got == [[0, 46], [19.5, 39], [46, 46], [14, 54]]
+
+
+def test_boxes_going_down_like_stairs_still_do():
+    got = _run("""page([u('a',20,10,80,40,'set'),u('b',120,50,180,80,'set'),
+      u('c',220,90,280,120,'set')],8,{fw:false})""")
+    assert [got[k][1] for k in "abc"] == [0, 40, 80] and got["h"] == 110
+    assert [got[k][0] for k in "abc"] == [0, 68, 136]
+
+
+def test_a_name_up_the_side_of_a_figure_stays_as_near_it():
+    got = _run("""(function(){
+      var n=u('n',20,20,26,60,'set'),p=u('p',30,10,130,70,'pic');
+      var both={r:spcBox([n,p]),dir:'side',kids:[n,p],near:1};
+      return page([both,u('q',180,10,320,60,'text')],20,{fw:false});})()""")
+    assert got["p"][0] - got["n"][0] - got["n"][2] == 4
+    assert got["q"][0] - got["p"][0] - got["p"][2] == 20
+
+
+def test_a_diagram_goes_as_one_and_a_row_of_boxes_does_not():
+    src = assets.deck_js()
+    got = run_json("\n".join(lift_fn(src, f) for f in (
+        "spcBox", "overlapArea", "spcDiagrams")) + """
+function b(id,l,t){return {id:id,r:{l:l,t:t,r:l+18,b:t+14}};}
+function ids(links){return spcDiagrams(links).map(function(s){
+  return s.map(function(q){return q.id;}).sort().join('');}).sort();}
+var a=b('a',8,30),c=b('c',40,30),d=b('d',72,30),e=b('e',72,60),f=b('f',8,62);
+console.log(JSON.stringify([
+  ids([[a,c],[c,d]]),                     /* a row */
+  ids([[a,f]]),                           /* a column */
+  ids([[a,c],[c,d],[d,e]]),               /* round a corner */
+  ids([[a,c],[f,e]]),                     /* two rows, nothing between */
+  ids([[a,e],[c,d]]),                     /* a slanted pair; a row */
+  ids([[a,e],[f,d]]),                     /* two that cross are one */
+  ids([])]));""")
+    assert got == [[], [], ["acde"], [], ["ae"], ["adef"], []]
+
+
 def test_words_that_would_run_off_the_page_have_smaller_gaps():
     got = _run("""page([u('a',20,10,320,20,'text'),u('b',20,60,320,70,'text'),
       u('c',20,110,320,120,'text')],30,{frame:{l:20,t:10,r:320,b:70}})""")
@@ -169,8 +227,8 @@ var STYLE_DEFAULTS={title:1,h1:1,h2:1,body:1,caption:1,mine:1},
 function isShapeText(){return false;}
 function isHeadingStyle(s){return /^(title|h[1-3])$/.test(s||'');}
 function styleRoot(s){return s==='mine'?'caption':s;}
-function T(y,style,size,x,w){return {k:'text',x:x||6,y:y,w:w||88,h:8,
-  style:style,size:size};}
+function T(y,style,size,x,w,n){return {k:'text',x:x||6,y:y,w:w||88,h:8,
+  style:style,size:size,text:Array((n||20)+1).join('w')};}
 function rect(A){return function(i){var a=A[i];
   return {l:a.x,t:a.y,r:a.x+a.w,b:a.y+a.h};};}
 function roles(A){
@@ -198,11 +256,15 @@ def test_a_style_says_what_a_box_is_for():
       /* two headings of two columns: neither is the slide's */
       roles([T(6,'h2',4,6,40),T(6,'h2',4,54,40)]),
       /* one size for everything says nothing */
-      roles([T(6,null,3),T(24,null,3)])]""")
+      roles([T(6,null,3),T(24,null,3)]),
+      /* on a poster: what is larger than most of the words */
+      roles([T(2,null,4),T(10,null,2,6,40,12),T(14,null,1.2,6,40,300),
+        T(24,null,1.2,6,40,300),T(40,null,.8,6,40)])]""")
     assert got[0] == {"top": 0, "head": [0], "cap": [2]}
     assert got[1] == {"top": 0, "head": [0], "cap": [2]}
     assert got[2]["top"] == -1 and got[2]["head"] == [0, 1]
     assert got[3] == {"top": -1, "head": [], "cap": []}
+    assert got[4] == {"top": 0, "head": [0, 1], "cap": [4]}
 
 
 def test_each_figure_has_its_own_caption():
@@ -254,5 +316,5 @@ def test_the_preview_and_the_click_are_one_function():
     src = assets.load("js/deck/35-arranging.js")
     body = lift_fn(src, "ideaPreviewTidy")
     assert "n=arrangeSlide(c,live,arrangeOpts(id));" in body
-    assert "return n?c:null;" in body
+    assert "JSON.stringify(c.annots)!==JSON.stringify(sl.annots)?c:null" in body
     assert json.dumps("Spacing: ")[1:-1] in lift_fn(src, "openLayoutIdeas")

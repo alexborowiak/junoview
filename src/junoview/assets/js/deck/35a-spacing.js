@@ -36,15 +36,16 @@
      down the page, 'l','r' across it), and the smallest of those gaps. Two
      things that run into each other by a little are side by side, not on
      top of each other: a quarter of the smaller one, and never more than
-     `slack`. */
+     `slack`. (A heading whose box runs into its words is still over them.) */
   function spcPieces(list,a,b,slack){
     var s=list.slice().sort(function(p,q){
       return p.r[a]-q.r[a]||p.r[b]-q.r[b];});
     var out=[[s[0]]],last=s[0],gap=Infinity;
+    function words(n){return !!n.u&&n.u.kind==='text';}
     s.slice(1).forEach(function(n){
       var over=last.r[b]-n.r[a];
-      var may=Math.min(slack,0.25*Math.min(n.r[b]-n.r[a],
-        last.r[b]-last.r[a]));
+      var may=Math.min(slack,(a==='t'&&words(n)&&words(last)?0.45:0.25)
+        *Math.min(n.r[b]-n.r[a],last.r[b]-last.r[a]));
       if(over<=may+0.01){gap=Math.min(gap,-over);out.push([n]);}
       else out[out.length-1].push(n);
       if(n.r[b]>last.r[b]) last=n;
@@ -146,8 +147,20 @@
   /* how far along the room beside it a thing stands: 0 at the start, 1 at
      the end. Where the room is too little to tell (`least`), `or`. */
   function spcAt(lo,hi,or,least){return lo+hi>least?lo/(lo+hi):or;}
+  /* the same down a row, where things that stand nearly level (`near`) are
+     made level: at the top, in the middle, or at the foot of it */
+  function spcLevel(lo,hi,near){
+    if(lo+hi<=0.5) return 0;
+    if(Math.abs(lo-hi)<0.12*(lo+hi)) return 0.5;
+    return lo<near&&lo<hi?0:hi<near&&hi<lo?1:lo/(lo+hi);
+  }
   /* the side the things in a column keep to, for one as wide as it all */
   function spcKeeps(n){
+    /* (level at one side and not at the other, they keep to that one) */
+    var most=n.kids.reduce(function(m,q){
+      return [Math.max(m[0],q.r.l-n.r.l),Math.max(m[1],n.r.r-q.r.r)];},[0,0]);
+    if(Math.min(most[0],most[1])<0.5&&Math.max(most[0],most[1])>0.5)
+      return most[0]<most[1]?0:1;
     var at=n.kids.map(function(q){
       return spcAt(q.r.l-n.r.l,n.r.r-q.r.r,0.5,0.1*spcW(n));});
     return at.some(function(v){return v<0.2;})?0
@@ -210,8 +223,10 @@
     return spcJoin(parts);
   }
   function spcSide(n,w,most,h,o){
-    var kids=n.kids,H0=spcH(n)||1,k=w/(spcW(n)||1);
-    var gaps=kids.map(function(q,i){return i?spcGap(kids[i-1],q,o):0;});
+    var kids=n.kids,H0=spcH(n)||1,k=w/(spcW(n)||1),near=0.8*(o.run||0);
+    /* (n.near: these are as far apart as they were) */
+    var gaps=kids.map(function(q,i){
+      return !i?0:n.near?q.r.l-kids[i-1].r.r:spcGap(kids[i-1],q,o);});
     var stiff=0,free=0,lo=Infinity,hi=0,kind='',soft=[],words=[];
     kids.forEach(function(q,i){
       var v=spcW(q);
@@ -255,14 +270,17 @@
         return Math.min(wide[i],got[i].w);})>1)
         words.forEach(function(i){got[i]=lay(i,null);});
     }
-    var H=high(),x=0;
+    /* Where nothing is as tall as the row (boxes going down like stairs)
+       the row keeps its height, and each its place on it. */
+    var tall=kids.reduce(function(t,q){return Math.max(t,spcH(q));},0)||1;
+    var H=high()*(H0-tall<Math.max(near,0.08*H0)?1:H0/tall),x=0;
     return spcJoin(got.map(function(q,i){
       var r=kids[i].r,u=kids[i].u,h0=spcH(kids[i]);
       /* what was as tall as its row still is */
       if(u&&(u.kind==='wide'||u.kind==='free'||u.tall)&&h0>=H0*0.92
         &&H>=q.h*0.9) q=got[i]={w:q.w,h:H,out:[{u:u,x:0,y:0,w:q.w,h:H}]};
       x+=gaps[i];
-      var p={x:x,y:spcAt(r.t-n.r.t,n.r.b-r.b,0,0.5)*(H-q.h),got:q};
+      var p={x:x,y:spcLevel(r.t-n.r.t,n.r.b-r.b,near)*(H-q.h),got:q};
       x+=q.w;
       return p;}));
   }
@@ -291,11 +309,11 @@
     if(Math.abs(w-was)<0.05) return h;
     var el=layer&&layer.querySelector('.an-item[data-idx="'+i+'"]');
     if(!el||!layer.clientHeight) return w<was?h*was/w:h;
-    var sw=el.style.width,sm=el.style.maxWidth;
-    el.style.width=w+'%';el.style.maxWidth='none';
+    var st=el.style,old=[st.width,st.maxWidth,st.transform];
+    st.width=w+'%';st.maxWidth='none';st.transform='none';
     var got=el.getBoundingClientRect().height
       /(layer.getBoundingClientRect().height||1)*100;
-    el.style.width=sw;el.style.maxWidth=sm;
+    st.width=old[0];st.maxWidth=old[1];st.transform=old[2];
     return got||h;
   }
   function spcKind(layer,a,i,r){
@@ -338,15 +356,21 @@
       of[c[2]]=c[1];used[c[1]]=1;});
     return of;
   }
-  /* What a text box is for: {head: indices of headings, top: the slide's own
-     heading or -1, cap(i)}. Its style says; a box with none is read by its
-     size among the others with none (inferRoles). */
+  /* What a text box is for: {head(i), top: the slide's own heading or -1,
+     cap(i)}. Its style says; a box with none is read by its size among the
+     others with none (inferRoles): the largest is a heading, and so is one
+     larger than most of the words are. */
   function textRoles(sl,texts,rect){
-    var A=sl.annots||[],roles=inferRoles(sl),least=0;
+    var A=sl.annots||[],roles=inferRoles(sl),least=0,fill={},most=0;
     texts.forEach(function(i){
-      if(roles[i]>least) least=roles[i];});
+      var k=roles[i]; if(k==null) return;
+      if(k>least) least=k;
+      fill[k]=(fill[k]||0)+String(A[i].text||'').length;
+      if(fill[k]>(fill[most]||0)) most=k;
+    });
     function head(i){
-      return roles[i]!=null?least>0&&roles[i]===0:isHeadingStyle(A[i].style);}
+      return roles[i]!=null?least>0&&(!roles[i]||roles[i]<most)
+        :isHeadingStyle(A[i].style);}
     /* the one at the top, unless another as large stands beside it: those
        are the headings of two columns */
     var hs=texts.filter(head).sort(function(p,q){return rect(p).t-rect(q).t;});
@@ -357,6 +381,30 @@
     return {head:head,top:top,cap:function(i){
       return roles[i]!=null?least>0&&roles[i]===least
         :styleRoot(A[i].style)==='caption';}};
+  }
+  /* The diagrams among things that lines join: `links` are pairs of them,
+     each with its place `r`. Those standing in one row or one column are not
+     given: the gaps between them change as any others do. What is given
+     goes as one. */
+  function spcDiagrams(links){
+    var sets=links.map(function(l){return l.slice();});
+    function meet(p,q){
+      return p.some(function(b){return q.indexOf(b)>=0;})
+        ||(!inLine(p)&&!inLine(q)
+          &&overlapArea(spcBox(p),spcBox(q))>0);}
+    function inLine(set){
+      return [['t','b'],['l','r']].some(function(ax){
+        return set.every(function(p){return set.every(function(q){
+          return Math.min(p.r[ax[1]],q.r[ax[1]])-Math.max(p.r[ax[0]],q.r[ax[0]])
+            >=0.5*Math.min(p.r[ax[1]]-p.r[ax[0]],q.r[ax[1]]-q.r[ax[0]]);});});
+      });}
+    for(var i=0;i<sets.length;i++) for(var j=i+1;j<sets.length;j++){
+      if(!meet(sets[i],sets[j])) continue;
+      sets[j].forEach(function(b){
+        if(sets[i].indexOf(b)<0) sets[i].push(b);});
+      sets.splice(j,1);i=-1;break;
+    }
+    return sets.filter(function(set){return !inLine(set);});
   }
   /* An object that showed at `r` is put at `q` (per cent of its page), and
      its stored box goes the same way: a cropped picture's frame runs past
@@ -489,13 +537,25 @@
         });
       });
       var p=e[1]&&home(e[1].b),q=e[2]&&home(e[2].b);
-      if(p&&q&&p!==q){
+      if(p&&q&&p!==q&&!p.back&&!q.back){
         links.push([p,q]);
         /* (the boxes of a diagram keep their size) */
         [p,q].forEach(function(b){
           if(isShp(A[b.ids[0]])&&b.kind==='wide') b.kind='set';});
       }
       return {i:i,e:e};
+    });
+    /* A diagram is a block with no objects of its own. Its boxes are on it,
+       and so is what stands among them. With one of them locked it all
+       stays. */
+    spcDiagrams(links).forEach(function(set){
+      var d={ids:[],r:spcBox(set),kind:'set'};
+      var stay=set.some(function(b){return b.still;});
+      units=units.filter(function(b){
+        if(set.indexOf(b)<0&&overlapArea(b.r,d.r)<0.25*area(b.r)) return true;
+        if(stay) b.still=true; else b.on=d;
+        return false;});
+      if(!stay) units.push(d);
     });
     /* ---- words: headings and captions ---- */
     var texts=units.filter(function(b){return b.text&&b.ids.length===1;})
@@ -506,11 +566,25 @@
         &&!isShapeText(A[b.ids[0]]);}).map(function(b){return b.ids[0];});
     var role=textRoles(sl,texts,rect);
     var caps=spcCaptions(A,figs,texts,rect,role.cap),leaf={},inPair={};
-    units.forEach(function(b){
-      var i=b.ids[0];
+    units.forEach(function(b,n){
+      var i=b.ids.length?b.ids[0]:'d'+n;
       b.head=!!b.text&&role.head(i);b.top=b.head&&i===role.top;
       b.cap=!!b.text&&role.cap(i);
       leaf[i]={r:inMm(b.r),u:b};
+    });
+    /* words on end beside a figure name its axis: they stay as near it */
+    texts.forEach(function(i){
+      if(!onEnd(A[i])) return;
+      var r=rect(i),by=null,far=6;
+      figs.forEach(function(j){
+        var q=rect(j),d=Math.max(q.l-r.r,r.l-q.r);
+        if(d<far&&d>-2&&Math.min(r.b,q.b)-Math.max(r.t,q.t)>(r.b-r.t)*0.5){
+          far=d;by=j;}});
+      if(by==null) return;
+      var f=leaf[by],both=(f.near?f.kids:[f]).concat([leaf[i]])
+        .sort(function(p,q){return p.r.l-q.r.l;});
+      leaf[by]={r:spcBox(both),dir:'side',kids:both,near:1};
+      inPair[i]=1;
     });
     Object.keys(caps).forEach(function(j){
       var f=leaf[j],c=leaf[caps[j]];
@@ -593,8 +667,18 @@
         var r=seen[i],a=A[i],q={l:onto(r.l,h,to,'l','r'),
           r:onto(r.r,h,to,'l','r'),t:onto(r.t,h,to,'t','b'),
           b:onto(r.b,h,to,'t','b')};
-        /* words keep the height they have, and a picture its shape */
-        if(a.k==='text'&&!isShapeText(a)) q.b=q.t+r.b-r.t;
+        if(a.k==='text'&&!isShapeText(a)&&!turnOf(a)){
+          /* words keep their size: their middle stays on the same part of a
+             picture, and their top as far down a panel. A box with a width
+             of its own is as much wider or narrower as that is. */
+          var w=r.r-r.l,tall=r.b-r.t;
+          if(a.w!=null){w=q.r-q.l;tall=spcTall(layer,i,r,w);}
+          var x=(q.l+q.r-w)/2,y=(q.t+q.b-tall)/2;
+          if(b.on.kind!=='pic'&&b.on.kind!=='free'){
+            x=to.l+spcAt(r.l-h.l,h.r-r.r,0.5,0.5)*(to.r-to.l-w);y=q.t;}
+          q={l:x,t:y,r:x+w,b:y+tall};
+        }
+        /* and a picture keeps its shape */
         else if(a.k!=='arrow'&&(arHeld(a)||turnOf(a))){
           var k=turnOf(a)?1:Math.min((q.r-q.l)/((r.r-r.l)||1),
             (q.b-q.t)/((r.b-r.t)||1)),cx=(q.l+q.r)/2,cy=(q.t+q.b)/2;
@@ -606,16 +690,27 @@
     });
     /* ---- and the lines between them ---- */
     lines.forEach(function(l){
-      var a=A[l.i],by=[];
+      var a=A[l.i],by=[],held=[];
       if(pinned(a)) return;
       ['1','2'].forEach(function(n){
-        var hit=l.e[n]&&!l.e[n].held&&l.e[n].b;
+        var hit=l.e[n]&&l.e[n].b;
         if(!hit||!hit.now) return;
         var x=a['x'+n],y=a['y'+n],h=hit.r,to=hit.now,
           cx=Math.max(h.l,Math.min(h.r,x)),cy=Math.max(h.t,Math.min(h.b,y));
+        if(l.e[n].held){
+          held.push({x:(to.l+to.r-h.l-h.r)/2,y:(to.t+to.b-h.t-h.b)/2});return;}
         by.push({e:n,x:onto(cx,h,to,'l','r')+x-cx,
           y:onto(cy,h,to,'t','b')+y-cy});
       });
+      /* (the corners of its route go with the things it joins) */
+      if(held.length&&!by.length&&arrowMids(a).length){
+        var mx=0,my=0;
+        held.forEach(function(p){mx+=p.x/held.length;my+=p.y/held.length;});
+        if(Math.abs(mx)+Math.abs(my)>=0.05) a.mid=a.mid.map(function(q){
+          return [Math.round((q[0]+mx)*100)/100,Math.round((q[1]+my)*100)/100]
+            .concat(q.slice(2));});
+        return;
+      }
       if(by.every(function(p){return Math.abs(p.x-a['x'+p.e])<0.05
         &&Math.abs(p.y-a['y'+p.e])<0.05;})) return;
       /* a level line stays level, and an upright one upright */

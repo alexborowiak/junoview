@@ -299,11 +299,12 @@ def test_the_resize_drag_uses_them():
 
 _WRITE = _BOX + _UNITS + [
     "sizeSubject", "sizeIdx", "sizeRect", "sizeArLocked", "sizeOne",
-    "sizePaneWrite", "mmPct", "geoCommit", "autoTall", "capOfFig",
-    "capHold", "capsFollow", "capFollowResize", "dropTiedCaptions",
-    "shiftAnnot"]
+    "sizePaneWrite", "geoAt", "geoStart", "mmPct", "geoCommit", "autoTall",
+    "capOfFig", "capHold", "capGap", "capsFollow", "capFollowResize",
+    "dropTiedCaptions", "shiftAnnot"]
 _WRITE_SETUP = _PAGE + """
 var cur=0,selAnnot=0,pres,inGroup=null,geoWrote=false,dirty=[],_capMoving=0;
+var geoFrom={k:'',m:new Map()};
 function deep(o){return JSON.parse(JSON.stringify(o));}
 function markDirty(q){dirty.push(q?'quiet':'commit');}
 function renderAnnots(){} function paintSel(){} function sizePaneSync(){}

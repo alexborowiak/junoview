@@ -360,7 +360,8 @@ def test_objects_pane_groups_are_folders_with_names_and_colours(out):
     assert "var GRP_COLORS=" in out
     assert "if(s.grpmeta) o.grpmeta=deep(s.grpmeta);" in out
     assert "f.className='sp-folder';" in out
-    assert "if(m2.name) m2.name+=' copy';" in out
+    # a copy is only called one beside a group that has the name
+    assert "if(m2.name) m2.name=nameFree(String(m2.name));" in out
     # pane rows multi-select so Group is reachable from the pane
     assert "selectAnnot(l,i,ev.ctrlKey||ev.metaKey);" in out
 
@@ -1582,7 +1583,7 @@ def test_the_tidy_tolerances_are_named_and_argued(out):
     assert "if(seen[sig]&&seen[sig].sp<=sp) return;" in out
     # a pinned object is not moved by anything else, so it is not
     # offered here either -- that would be a button that lies
-    assert "      if(pinned(a)) return;\n      var r=annotRectPct(layer,s,i);" \
+    assert "      if(pinned(a)) return;\n      var r=annotTurnedPct(layer,s,i);" \
         in out
 
 
@@ -2167,8 +2168,9 @@ def test_an_anchored_item_is_placed_from_what_it_measured(out):
     corrected; the model keeps saying "this far from my corner".
     """
     assert "function anchorFix(layer,s){" in out
-    assert "var p=anchorPos(a,er.width/lr.width*100,er.height/lr.height*100);" \
-        in out
+    assert ":anchorPos(a,er.width/lr.width*100,er.height/lr.height*100);" in out
+    # a turned one by its own box: its outline has another width and height
+    assert "var p=b?anchorPos(a,b.r-b.l,b.b-b.t)" in out
     assert "el.style.left=p.x+'%';el.style.top=p.y+'%';" in out
     # before the arrows (an attached endpoint is derived from where its
     # target sits) and after the fit pass (which changes heights)
@@ -2687,7 +2689,7 @@ def test_a_caption_is_something_you_add_not_only_something_you_tie(out):
     """
     assert "function addCaption(i){" in out
     # at the figure's own width and position, measured not guessed
-    assert "var r=l?annotRectPct(l,s2,i):null;" in out
+    assert "var r=l?annotTurnedPct(l,s2,i):null;" in out
     assert "      text:capWord(f)+' {fig}. '};" in out
     # in the Caption style, so Save as Caption style reaches the next
     # caption too

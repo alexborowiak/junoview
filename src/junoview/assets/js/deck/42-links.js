@@ -969,7 +969,7 @@
     svg.__segs=[];
     function px(b){return {l:b.l*W/100,r:b.r*W/100,t:b.t*H/100,b:b.b*H/100};}
     function boxAt(x){
-      var r=annotRectPct(layer,s,x.i);
+      var r=annotTurnedPct(layer,s,x.i);
       return r?px(r):null;
     }
     var both={},stubs={},order=[];

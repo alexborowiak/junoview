@@ -219,7 +219,7 @@ def test_an_arrow_tip_keeps_pointing_at_the_same_spot(out):
     body = out.split("function arrangeSlide(sl,layer,opt){")[1]
     body = body.split("\n  }")[0]
     assert "fx:(e[1]-r.l)/((r.r-r.l)||1)," in body
-    assert "if(endHeld(sl,a,+e[0])) return;" in body
+    assert "if(h<0||endHeld(sl,a,+e[0])) return;" in body
     assert "delete a.c1" not in body
 
 
@@ -235,7 +235,7 @@ def test_every_rect_is_measured_before_anything_moves(out):
 def test_a_text_box_is_never_given_a_height(out):
     """It auto-heights: writing one would fix it at a size its words do
     not need. The same rule MATCH_PROPS keeps."""
-    assert "if(b.h!=null&&!autoTall(a)) a.h=Math.round(b.h*10)/10;" in out
+    assert "if(b.h!=null&&!autoTall(a)) a.h=r1(b.h);" in out
 
 
 def test_the_caption_strip_is_charged_to_the_whole_row(out):
@@ -247,11 +247,12 @@ def test_the_caption_strip_is_charged_to_the_whole_row(out):
 
 
 def test_text_goes_beside_one_figure_and_under_several(out):
-    """A 30% column beside a 2x2 grid is a gutter, not a paragraph."""
+    """A 30% column beside a 2x2 grid is a gutter, not a paragraph. (Nor
+    does a figure as wide as the page go beside one.)"""
     body = out.split("function arrangeSlide(sl,layer,opt){")[1]
     body = body.split("\n  }")[0]
-    assert "if(nb&&nm<=2){" in body
-    assert "if(nb&&nm>2){" in body
+    assert "var under=nb>0&&(nm>2||" in body
+    assert "beside=nb>0&&!under;" in body
 
 
 def test_both_libraries_are_reachable_from_the_match_menu(out):

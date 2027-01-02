@@ -851,6 +851,7 @@ for the complete API example and validation rules.
 | `Shift`+`↓` / `↑` with nothing selected | select several slides |
 | Arrow keys | nudge; hold `Shift` for a larger step |
 | `Shift` / `Ctrl` while resizing | keep the shape (stretch a picture) / resize from the middle |
+| `Shift` / `Ctrl` while drawing a shape | equal sides (a square, a circle) / out from its middle |
 | `Alt`-drag | clone while dragging |
 | `R` / `G` / `H` / `B` | rulers / grid / guides / guide box |
 | `/` in Present mode | search slides and notes |

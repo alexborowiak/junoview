@@ -43,7 +43,7 @@ def _run(tmp_path, names, body, before=""):
 FREE = """
 var cur=0,pres={slides:[{annots:[]}]},ROOM=null;
 var stage={querySelector:function(){return {};}};
-function annotRectPct(l,s,i){var a=s.annots[i];
+function annotTurnedPct(l,s,i){var a=s.annots[i];
   return {l:a.x,t:a.y,r:a.x+a.w,b:a.y+a.h};}
 function roomSpot(w,h){return ROOM||{x:0,y:0,w:w/2,h:h};}
 """

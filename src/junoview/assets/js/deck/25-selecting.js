@@ -1625,17 +1625,25 @@
     var ap=anchorPos(a,a.w,a.h);
     return {l:ap.x,r:ap.x+a.w,t:ap.y,b:ap.y+a.h};
   }
-  /* The part of an object that shows. A trim held as insets (a.crop t, r,
-     b, l: being trimmed, or set from the crop menu's numbers) hides the
-     rest of the frame, which may run far past the page, so whether the
-     object is off the page is judged by the part kept. A shape crop
-     ignores insets, and a drawn outline is judged by its frame. */
+  /* The part of an object that shows, as its turn has it. A trim held as
+     insets (a.crop t, r, b, l: being trimmed, or set from the crop menu's
+     numbers) hides the rest of the frame, which may run far past the page,
+     so whether the object is off the page is judged by the part kept. A
+     shape crop ignores insets, and a drawn outline is judged by its
+     frame. */
   function annotSeenPct(layer,s,i){
-    var r=annotRectPct(layer,s,i),a=(s.annots||[])[i],c=a&&a.crop;
-    if(!r||!c||c.path||c.shape) return r;
-    var w=r.r-r.l,h=r.b-r.t;
-    return {l:r.l+w*(+c.l||0)/100,r:r.r-w*(+c.r||0)/100,
-            t:r.t+h*(+c.t||0)/100,b:r.b-h*(+c.b||0)/100};
+    var a=(s.annots||[])[i],c=a&&a.crop,deg=turnOf(a);
+    if(!c||c.path||c.shape) return annotTurnedPct(layer,s,i);
+    var r=annotBoxPct(layer,s,i); if(!r) return r;
+    var w=r.r-r.l,h=r.b-r.t,
+      q={l:r.l+w*(+c.l||0)/100,r:r.r-w*(+c.r||0)/100,
+         t:r.t+h*(+c.t||0)/100,b:r.b-h*(+c.b||0)/100};
+    if(!deg) return q;
+    /* turned about the middle of the frame, which is not the part's own */
+    var mm=pageOf().mm,x=(q.l+q.r-r.l-r.r)/2,y=(q.t+q.b-r.t-r.b)/2,
+      to=dragInBox(x,y,-deg,mm[0]||1,mm[1]||1);
+    q=turnedBounds(q,deg);
+    return {l:q.l+to.x-x,r:q.r+to.x-x,t:q.t+to.y-y,b:q.b+to.y-y};
   }
   /* ---- A turned object has two boxes ----
      annotRectPct returns what is drawn. For a text box (its height is its
@@ -1659,7 +1667,7 @@
     if(!a||!r||!turnOf(a)||!layer) return r;
     var el=layer.querySelector('.an-item[data-idx="'+i+'"]');
     var lw=layer.clientWidth,lh=layer.clientHeight;
-    if(!el||!lw||!lh||!el.offsetWidth) return r;
+    if(!annotMeasured(a,el)||!lw||!lh||!el.offsetWidth) return r;
     /* a text box's width is its own number; a layout size is whole
        pixels */
     var w=(a.k==='text'&&a.w!=null)?+a.w:el.offsetWidth/lw*100;
@@ -1693,6 +1701,16 @@
     var px=dx*W/100,py=dy*H/100;
     return {x:(px*c+py*sn)/W*100,y:(-px*sn+py*c)/H*100};
   }
+  /* how far a point of the page (percent) is outside object `i`'s own box,
+     turned as it is, in screen pixels: 0 inside it, null where it has no
+     box. `lr` is the layer's rectangle. */
+  function annotOffPx(layer,s,i,x,y,lr){
+    var b=annotBoxPct(layer,s,i); if(!b) return null;
+    var cx=(b.l+b.r)/2,cy=(b.t+b.b)/2,
+      q=dragInBox(x-cx,y-cy,turnOf(s.annots[i]),lr.width,lr.height);
+    return Math.hypot(Math.max(Math.abs(q.x)-(b.r-b.l)/2,0)*lr.width/100,
+      Math.max(Math.abs(q.y)-(b.b-b.t)/2,0)*lr.height/100);
+  }
   /* where a turned box's top left goes when its size changes from `o` to
      `n` (both {x,y,w,h}, worked out in the box's own axes as if it were
      straight): its middle moves by the change, turned the way the box
@@ -1710,7 +1728,7 @@
     (s.annots||[]).forEach(function(a,i){
       /* (nothing lines up with a mark drawn by hand on something) */
       if(skip.indexOf(i)>=0||a.hide||mkOf(a)) return;
-      var r=annotRectPct(layer,s,i);
+      var r=annotTurnedPct(layer,s,i);
       if(!r) return;
       xs.push(r.l,(r.l+r.r)/2,r.r);
       ys.push(r.t,(r.t+r.b)/2,r.b);
@@ -1740,7 +1758,7 @@
     var boxes=[];
     (s.annots||[]).forEach(function(a,i){
       if(skip.indexOf(i)>=0||!a||a.hide||a.k==='arrow'||mkOf(a)) return;
-      var r=annotRectPct(layer,s,i); if(!r) return;
+      var r=annotTurnedPct(layer,s,i); if(!r) return;
       /* only items on the same band count: a figure three columns over
          is not "next to" anything */
       var overlap=horiz?(r.b>bb.t&&r.t<bb.b):(r.r>bb.l&&r.l<bb.r);
@@ -2076,7 +2094,7 @@
     movers.forEach(function(i){
       var m=(s.annots||[])[i];
       if(!m||m.hide) return;
-      var r=annotRectPct(layer,s,i); if(!r) return;
+      var r=annotTurnedPct(layer,s,i); if(!r) return;
       origBB=origBB?{l:Math.min(origBB.l,r.l),r:Math.max(origBB.r,r.r),
         t:Math.min(origBB.t,r.t),b:Math.max(origBB.b,r.b)}:r;
     });
@@ -2322,7 +2340,8 @@
     corner=corner||'se';
     var east=corner.indexOf('e')>=0,west=corner.indexOf('w')>=0;
     var south=corner.indexOf('s')>=0,north=corner.indexOf('n')>=0;
-    var start=pctPoint(layer,ev0);
+    /* (not kept on the page: a handle may be off it, as the object may) */
+    var start=pctPointFree(layer,ev0);
     var el=layer.querySelector('.an-item[data-idx="'+idx+'"]');
     var lr=layer.getBoundingClientRect();
     var er=el?el.getBoundingClientRect():null;
@@ -2406,7 +2425,7 @@
         if(baseRatio) baseRatio=boxRatio;
       }
       movedAny=true;
-      var p=pctPoint(layer,ev);
+      var p=pctPointFree(layer,ev);
       var dx=p.x-start.x,dy=p.y-start.y;
       if(tdeg){
         var q=dragInBox(dx,dy,tdeg,lr.width,lr.height);dx=q.x;dy=q.y;}
@@ -2420,6 +2439,13 @@
          the page as it widens */
       if(!hBox) ratio=0;
       wentFree=!ratio;
+      /* a corner of a held shape goes along its diagonal */
+      var diag=!!ratio&&!axisX&&!axisY;
+      if(diag){
+        var k=diagScale(1+(east?dx:-dx)/ow,1+(south?dy:-dy)/oh,
+          ow*lr.width,oh*lr.height);
+        dx=(east?k-1:1-k)*ow;dy=(south?k-1:1-k)*oh;
+      }
       /* the dragged corner moves; the opposite corner stays anchored */
       var nx=ox,ny=oy,nw=ow,nh=oh;
       if(east) nw=Math.max(mnX,ow+dx);
@@ -2445,13 +2471,18 @@
           }
         }
         /* an aspect-locked drag snaps the axis that leads and lets the
-           other follow: width for a corner or a side handle, height when
-           the gesture is vertical-only */
-        if(hBox&&(north||south)&&(!ratio||axisY)){
+           other follow: width for a side handle, height when the gesture
+           is vertical-only, and for a corner the width, or else the height
+           where that meets something */
+        if(hBox&&(north||south)&&(!ratio||axisY||(diag&&sx===null))){
           var by=bestSnap(targets.ys,[south?ny+nh:ny],thr.y);
           if(by){
             if(south){if(nh+by.d>=mnH){nh+=by.d;sy=by.at;}}
             else if(nh-by.d>=mnH){ny+=by.d;nh-=by.d;sy=by.at;}
+          }
+          if(diag&&sy!==null){
+            nw=nh*(lr.height*ratio/lr.width);
+            if(west) nx=ox+ow-nw;
           }
         }
       }
@@ -2538,6 +2569,15 @@
       if(!movedAny) return;
       dragPut(a,was);dragUndone(layer,s);},1);
   }
+  /* A corner dragged with the shape held: how many times as big. `kx` and
+     `ky` say where the pointer is, as times the width and the height, and
+     the corner goes to the place on its diagonal nearest the pointer, so a
+     drag down, up or sideways resizes as one along the diagonal does. `w`
+     and `h` are the two lengths, in one unit. */
+  function diagScale(kx,ky,w,h){
+    var d=w*w+h*h;
+    return d>0?(kx*w*w+ky*h*h)/d:1;
+  }
   /* where a picture drawn in its own shape sits in its box (`el`), in
      page percent of the layer rect `lr`; null before it has loaded */
   /* Whether an object's shape is held: the aspect lock, on or off as the
@@ -2571,6 +2611,15 @@
        figure, and where "under" is depends on how tall the caption is,
        which is its words' business. */
     var f0=anchorPos(figO,w0,figO.h),f1=anchorPos(fig,w1,fig.h);
+    /* a figure on its side is as wide as its box is tall: a turned one goes
+       by the outline it shows. Both are at the turn it has now, as a turn
+       by itself changes no caption's width. */
+    var deg=turnOf(fig);
+    if(deg&&figO.h>0&&fig.h>0){
+      var o0=turnedBounds({l:f0.x,r:f0.x+w0,t:f0.y,b:f0.y+figO.h},deg),
+        o1=turnedBounds({l:f1.x,r:f1.x+w1,t:f1.y,b:f1.y+fig.h},deg);
+      w0=o0.r-o0.l;w1=o1.r-o1.l;f0={x:o0.l};f1={x:o1.l};
+    }
     var c0=anchorPos(capO,capO.w,capO.h);
     var cw=capO.w?capO.w*(w1/w0):capO.w;
     if(capO.w) capA.w=cw;
@@ -2691,9 +2740,20 @@
     return {i:i,a:s.annots[ci],o:deep(s.annots[ci]),fig:deep(f),
       figR:annotTurnedPct(layer,s,i),capR:annotTurnedPct(layer,s,ci)};
   }
+  /* a held caption keeps the gap it had under (or over) its figure, whose
+     outline is `r` now. True when that moved it. */
+  function capGap(h,r){
+    if(!r||!h.capR||!h.figR||pinned(h.a)) return false;
+    var dy=h.capR.t>=h.figR.b-1?r.b-h.figR.b
+      :h.capR.b<=h.figR.t+1?r.t-h.figR.t:0;
+    if(Math.abs(dy)<=0.01) return false;
+    var q=anchorPos(h.a,h.a.w,h.a.h);
+    anchorSet(h.a,q.x,q.y+dy,h.a.w,h.a.h);
+    return true;
+  }
   /* ...and after, the slide drawn again: each held caption takes its
-     figure's new width, and keeps the gap it had under (or over) the
-     figure, which a new height or a turn moves */
+     figure's new width, and keeps its gap, which a new height or a turn
+     moves */
   function capsFollow(layer,s,holds){
     holds=holds.filter(Boolean);
     if(!holds.length) return;
@@ -2702,15 +2762,7 @@
       capFollowResize(h.a,h.o,h.fig,s.annots[h.i]);});
     renderAnnots(layer,s);
     holds.forEach(function(h){
-      if(!h.capR||!h.figR||pinned(h.a)) return;
-      var r=annotTurnedPct(layer,s,h.i);
-      var dy=!r?0:h.capR.t>=h.figR.b-1?r.b-h.figR.b
-        :h.capR.b<=h.figR.t+1?r.t-h.figR.t:0;
-      if(Math.abs(dy)<=0.01) return;
-      var q=anchorPos(h.a,h.a.w,h.a.h);
-      anchorSet(h.a,q.x,q.y+dy,h.a.w,h.a.h);
-      moved=true;
-    });
+      if(capGap(h,annotTurnedPct(layer,s,h.i))) moved=true;});
     if(moved) renderAnnots(layer,s);
   }
   /* what a gesture on the frame moves: the unpinned, with each one's
@@ -2734,45 +2786,64 @@
     st.idxs.forEach(function(i){dragPut(s.annots[i],st.o[i]);});
     dragUndone(layer,s);
   }
+  /* one of several things scaled together: `m` as `o` was, with the point
+     `from` of the page now at `to` and all else kx and ky times as far
+     from it. `b`: its own box, for one that lies on its side. */
+  function scaleOne(m,o,from,to,kx,ky,b){
+    function px(v){return to.x+(v-from.x)*kx;}
+    function py(v){return to.y+(v-from.y)*ky;}
+    var even=Math.abs(kx-ky)<1e-9;
+    if(m.k==='arrow'){
+      m.x1=px(o.x1);m.x2=px(o.x2);
+      m.y1=py(o.y1);m.y2=py(o.y2);
+      if(Array.isArray(o.mid)) m.mid=o.mid.map(function(q){
+        return [px(q[0]),py(q[1])].concat(q.slice(2));});
+      if(even&&o.sw) m.sw=Math.max(0.5,Math.round(o.sw*kx*10)/10);
+      return;
+    }
+    var tl=anchorPos(o,o.w,o.h),bx=b?ky:kx,by=b?kx:ky;
+    if(o.w!=null) m.w=o.w*bx;
+    if(o.h!=null) m.h=o.h*by;
+    if(o.fh) m.fh=o.fh*by;
+    /* the words follow a scale, never a stretch */
+    var sz=o.k==='code'?cbSize(o):o.size;
+    if(even&&typeof sz==='number') m.size=Math.round(sz*kx*100)/100;
+    if(b){
+      /* put by its middle, which its turn leaves where it is */
+      var bw=(b.r-b.l)*(o.w!=null||even?bx:1),
+        bh=(b.b-b.t)*(o.h!=null||o.fh||even?by:1);
+      anchorSet(m,px((b.l+b.r)/2)-bw/2,py((b.t+b.b)/2)-bh/2,bw,bh);
+    }
+    else anchorSet(m,px(tl.x),py(tl.y),m.w,m.h);
+  }
   function startSelScale(layer,s,corner,ev0){
     ev0.preventDefault();ev0.stopPropagation();
     var st=selFrameStart(layer,s); if(!st) return;
     var U=st.U,mx=/[ew]/.test(corner),my=/[ns]/.test(corner);
     var fx=/w/.test(corner)?U.r:U.l,hx=/w/.test(corner)?U.l:U.r;
     var fy=/n/.test(corner)?U.b:U.t,hy=/n/.test(corner)?U.t:U.b;
-    var moved=false;
+    var moved=false,pg=pageOf(s),p0=pctPointFree(layer,ev0);
     /* a figure's tied caption that is not selected itself follows the
        figure, as when the figure is resized alone */
     var caps=st.idxs.map(function(i){return capHold(layer,s,i,st.idxs);});
-    function sc(v,f,k){return f+(v-f)*k;}
+    /* one that lies on its side (nearer a quarter turn than straight) has
+       its width up the page: what stretches the page across stretches its
+       height. Its own box, as it starts. */
+    var side={};
+    st.idxs.forEach(function(i){
+      if(Math.round(turnOf(st.o[i])/90)%2) side[i]=annotBoxPct(layer,s,i);});
     function mm(ev){
+      /* from where the handle was pressed, which is seldom its middle */
       var p=pctPointFree(layer,ev);
-      var kx=mx&&Math.abs(hx-fx)>0.01?(p.x-fx)/(hx-fx):1;
-      var ky=my&&Math.abs(hy-fy)>0.01?(p.y-fy)/(hy-fy):1;
-      if(mx&&my&&!ev.shiftKey) kx=ky=Math.max(kx,ky);
+      var kx=mx&&Math.abs(hx-fx)>0.01?1+(p.x-p0.x)/(hx-fx):1;
+      var ky=my&&Math.abs(hy-fy)>0.01?1+(p.y-p0.y)/(hy-fy):1;
+      if(mx&&my&&!ev.shiftKey) kx=ky=diagScale(kx,ky,
+        (U.r-U.l)*pg.mm[0],(U.b-U.t)*pg.mm[1]);
       kx=Math.max(0.05,kx);ky=Math.max(0.05,ky);
-      var even=Math.abs(kx-ky)<1e-9;
       moved=true;
       st.idxs.forEach(function(i){
-        var m=s.annots[i],o=st.o[i];
-        if(!m||!o) return;
-        if(m.k==='arrow'){
-          m.x1=sc(o.x1,fx,kx);m.x2=sc(o.x2,fx,kx);
-          m.y1=sc(o.y1,fy,ky);m.y2=sc(o.y2,fy,ky);
-          if(Array.isArray(o.mid)) m.mid=o.mid.map(function(q){
-            return [sc(q[0],fx,kx),sc(q[1],fy,ky)].concat(q.slice(2));});
-          if(even&&o.sw) m.sw=Math.max(0.5,Math.round(o.sw*kx*10)/10);
-          return;
-        }
-        var tl=anchorPos(o,o.w,o.h);
-        if(o.w!=null) m.w=o.w*kx;
-        if(o.h!=null) m.h=o.h*ky;
-        if(o.fh) m.fh=o.fh*ky;
-        /* the words follow a scale, never a stretch */
-        var sz=o.k==='code'?cbSize(o):o.size;
-        if(even&&typeof sz==='number') m.size=Math.round(sz*kx*100)/100;
-        anchorSet(m,sc(tl.x,fx,kx),sc(tl.y,fy,ky),m.w,m.h);
-      });
+        if(s.annots[i]&&st.o[i]) scaleOne(s.annots[i],st.o[i],{x:fx,y:fy},
+          {x:fx,y:fy},kx,ky,side[i]);});
       renderAnnots(layer,s);paintSel(layer);
     }
     function mu(){
@@ -2867,7 +2938,7 @@
     var wide=st==='title'||st==='subtitle';
     var bs=(s.annots||[]).map(function(a,i){
       return (a.k==='arrow'||(a.k==='cell'&&!a.ref)||a.hide)?null
-        :annotRectPct(layer,s,i);
+        :annotTurnedPct(layer,s,i);
     }).filter(function(r){return r&&!(r.r-r.l>70&&r.b-r.t>70);});
     var l=wide?10:(txt?x:x-9),r=wide?90:(txt?x+20:x+9);
     for(var n=0;n<12;n++){
@@ -2889,7 +2960,7 @@
     if(!layer||!s||(pres&&pres.kind)) return mid;
     var bs=(s.annots||[]).map(function(a,i){
       return (a.k==='arrow'||(a.k==='cell'&&!a.ref)||a.hide)?null
-        :annotRectPct(layer,s,i);
+        :annotTurnedPct(layer,s,i);
     }).filter(function(r){return r&&!(r.r-r.l>70&&r.b-r.t>70);});
     var best=null,far=1e9,cx=50,cy=50,w0=w,h0=h;
     function look(x,y){
@@ -2920,7 +2991,7 @@
     if(!layer||!s||(pres&&pres.kind)) return at;
     var bs=(s.annots||[]).map(function(a,i){
       return (a.k==='arrow'||(a.k==='cell'&&!a.ref)||a.hide||a.ph)?null
-        :annotRectPct(layer,s,i);}).filter(Boolean);
+        :annotTurnedPct(layer,s,i);}).filter(Boolean);
     function taken(p){
       return bs.some(function(b){
         return b.l<p.x+w&&b.r>p.x&&b.t<p.y+h&&b.b>p.y;});
@@ -3014,7 +3085,8 @@
        click is still judged a click below, and gets that width back */
     var codeW=a.k==='code'?a.w:0;
     if(a.k==='code'){a.w=0;a.h=0;}
-    /* an icon is drawn square, as PowerPoint inserts one */
+    /* an icon is drawn square, as PowerPoint inserts one, and a shape is
+       with Shift */
     var square=(a.k==='rect'&&!!a.lockar);
     s.annots=s.annots||[];
     /* a line started on another's end starts joined to it */
@@ -3058,17 +3130,20 @@
         if(Math.abs(p.x-last[0])+Math.abs(p.y-last[1])>=0.35){
           raw.push([p.x,p.y]);prs.push(penPressNow());}
         foldTrail();
-      } else if(square){
-        /* square on the screen, so the side is the longer drag in
-           pixels, turned back into each axis's own percentage */
-        var lq=layer.getBoundingClientRect();
-        var dxp=(p.x-p0.x)/100*lq.width,dyp=(p.y-p0.y)/100*lq.height;
-        var side=Math.max(Math.abs(dxp),Math.abs(dyp));
-        a.w=lq.width?side/lq.width*100:0;a.h=lq.height?side/lq.height*100:0;
-        a.x=dxp<0?p0.x-a.w:p0.x;a.y=dyp<0?p0.y-a.h:p0.y;
       } else if(boxed){
-        a.x=Math.min(p0.x,p.x);a.y=Math.min(p0.y,p.y);
-        a.w=Math.abs(p.x-p0.x);a.h=Math.abs(p.y-p0.y);
+        var wide=p.x-p0.x,tall=p.y-p0.y;
+        a.w=Math.abs(wide);a.h=Math.abs(tall);
+        if(square||(ev.shiftKey&&a.k==='rect')){
+          /* square on the screen, so the side is the longer drag in
+             pixels, turned back into each axis's own percentage */
+          var lq=layer.getBoundingClientRect();
+          var side=Math.max(a.w*lq.width,a.h*lq.height);
+          a.w=lq.width?side/lq.width:0;a.h=lq.height?side/lq.height:0;
+        }
+        a.x=wide<0?p0.x-a.w:p0.x;a.y=tall<0?p0.y-a.h:p0.y;
+        /* Ctrl draws it out from its middle, as it resizes one */
+        if((ev.ctrlKey||ev.metaKey)&&a.k==='rect'){
+          a.w*=2;a.h*=2;a.x=p0.x-a.w/2;a.y=p0.y-a.h/2;}
       } else {
         /* a line is drawn the way its end is dragged */
         endQ=lineEndAt(layer,s,idx,a,'2',ev);
@@ -3108,8 +3183,7 @@
         /* a line drawn from inside a shape to another place inside it is
            a mark on that shape, not a link from it (lineTieAt) */
         if(a.c1&&a.c1.end==null){
-          var r1=annotRectPct(layer,s,a.c1.i);
-          if(!r1||(a.x2>=r1.l&&a.x2<=r1.r&&a.y2>=r1.t&&a.y2<=r1.b)
+          if(!annotOffPx(layer,s,a.c1.i,a.x2,a.y2,layer.getBoundingClientRect())
              ||(a.c2&&a.c2.end==null&&a.c2.i===a.c1.i)) delete a.c1;
         }
       }
@@ -3262,8 +3336,10 @@
     }
     return ep==='1'?{x:a.x2,y:a.y2}:{x:a.x1,y:a.y1};
   }
-  function lineEndAt(layer,s,idx,a,ep,ev){
-    var p=pctPoint(layer,ev);
+  /* `p`: where the pointer is, when it may be off the page; a line being
+     drawn stays on it */
+  function lineEndAt(layer,s,idx,a,ep,ev,p){
+    p=p||pctPoint(layer,ev);
     if(ev.ctrlKey||ev.metaKey||ev.shiftKey){
       var f=lineFar(a,ep);
       return lineSnap45(f.x,f.y,p.x,p.y);
@@ -3291,16 +3367,13 @@
   function lineTieAt(layer,s,skip,x,y,ox,oy){
     var an=s.annots||[],lr=layer.getBoundingClientRect(),near=-1,
       far=LINE_NEAR_PX;
-    function inR(r,px,py){
-      return px>=r.l&&px<=r.r&&py>=r.t&&py<=r.b;}
     for(var i=an.length-1;i>=0;i--){
       var t=an[i];
       if(i===skip||!t||t.hide||(t.k!=='rect'&&t.k!=='text')) continue;
-      var r=annotRectPct(layer,s,i); if(!r) continue;
-      var not=pinned(t)||(ox!=null&&inR(r,ox,oy));
-      if(inR(r,x,y)) return not?near:i;
-      var d=Math.hypot(Math.max(r.l-x,x-r.r,0)*lr.width/100,
-        Math.max(r.t-y,y-r.b,0)*lr.height/100);
+      var d=annotOffPx(layer,s,i,x,y,lr);
+      if(d==null) continue;
+      var not=pinned(t)||(ox!=null&&!annotOffPx(layer,s,i,ox,oy,lr));
+      if(!d) return not?near:i;
       if(!not&&d<far){far=d;near=i;}
     }
     return near;
@@ -3333,7 +3406,7 @@
          where it is drawn */
       delete a['c'+ep];
       lineSettle(s,a);
-      q=lineEndAt(layer,s,idx,a,ep,ev);
+      q=lineEndAt(layer,s,idx,a,ep,ev,pctPointFree(layer,ev));
       a['x'+ep]=q.x;a['y'+ep]=q.y;
       if(q.tie!=null) a['c'+ep]={i:q.tie};
       renderAnnots(layer,s);selectAnnot(layer,idx);
@@ -3360,7 +3433,7 @@
     var thr=snapThr(layer);
     var targets=snapTargets(layer,s,[idx]);
     function mm(ev){
-      var p=pctPoint(layer,ev);
+      var p=pctPointFree(layer,ev);
       var x=p.x,y=p.y,sx=null,sy=null;
       if(!ev.altKey){
         var bx=bestSnap(targets.xs,[x],thr.x);
@@ -3803,7 +3876,7 @@
       band.style.width=(r-l)+'%';band.style.height=(b-t)+'%';
       var hit=base.slice();
       if(!boxes) boxes=(s.annots||[]).map(function(a,i){
-        return a&&!a.hide?annotRectPct(layer,s,i):null;});
+        return a&&!a.hide?annotTurnedPct(layer,s,i):null;});
       (s.annots||[]).forEach(function(a,i){
         /* hidden items are never on the table; fully locked ones are on
            it only when Alt asked for them */
@@ -3815,7 +3888,7 @@
           if(hit.indexOf(j)<0) hit.push(j);});
       });
       selSet=hit;
-      selAnnot=hit.length?hit[hit.length-1]:null;
+      selAnnot=mainOf(hit);
       paintSel(layer);
     }
     function mm(ev){
@@ -4369,7 +4442,7 @@
             var aA=annotByIdx(s,idxE);
             if(aA){
               var mids=arrowMids(aA).slice();
-              var pA=pctPoint(layer,ev);
+              var pA=pctPointFree(layer,ev);
               mids.splice(at,0,[pA.x,pA.y]);
               /* one gesture, so one step: stored when it is let go */
               var wasA=deep(aA);
@@ -4638,7 +4711,8 @@
         var li=(typeof lineIcon==='function')?lineIcon(pendingShape):null;
         if(li) nm=String(li[1]).toLowerCase()+' icon';
         if(pendingShape==='rect') nm='rectangle';
-        return 'Drag on '+pw+' to draw '+(/^[aeiou]/.test(nm)?'an ':'a ')+nm;
+        return 'Drag on '+pw+' to draw '+(/^[aeiou]/.test(nm)?'an ':'a ')+nm
+          +(li?'':'. Hold Shift for equal sides');
       })()
       :t==='draw'?'Draw freehand on '+pw+' until Esc'
       :t==='line'?'Drag on '+pw+' to draw a line. Hold Ctrl for steps of '
@@ -4982,11 +5056,13 @@
           var dx=px-cx,dy=py-cy;
           qx=cx+dx*Math.cos(t)-dy*Math.sin(t);qy=cy+dx*Math.sin(t)+dy*Math.cos(t);
         }
-        if(qx<bx-R||qx>bx+bw+R||qy<by-R||qy>by+bh+R) continue;
+        /* its ink, not only the line it runs along: a highlighter is wide */
+        var reach=R+strokePx(a,layer)*brushLook(brushOf(a)).k/2;
+        if(qx<bx-reach||qx>bx+bw+reach||qy<by-reach||qy>by+bh+reach) continue;
         var sts=drawStrokes(a),hitJ=-1;
         for(var j=0;j<sts.length&&hitJ<0;j++)
           if(penNear(sts[j].pts.map(function(q){
-            return [bx+q[0]*bw,by+q[1]*bh];}),qx,qy,R)) hitJ=j;
+            return [bx+q[0]*bw,by+q[1]*bh];}),qx,qy,reach)) hitJ=j;
         if(hitJ<0) continue;
         if(sts.length===1) s.annots.splice(i,1);
         else if(hitJ===0){
@@ -5182,7 +5258,7 @@
     var f=s2.annots[i];
     if(!f.cap) f.cap=figId();   /* a chart or table's first caption */
     var l=stage.querySelector('.annot-layer');
-    var r=l?annotRectPct(l,s2,i):null;
+    var r=l?annotTurnedPct(l,s2,i):null;
     var x=r?r.l:(f.x||10);
     var y=(r?r.b:((f.y||10)+(f.h||20)))+1;
     var w=r?(r.r-r.l):(f.w||40);

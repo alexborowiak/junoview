@@ -483,7 +483,8 @@
         if(!isFinite(n)) return;
         fmtApply(function(a){
           if(shpIsRect(a)){
-            if(n<=0) return;
+            /* (0 makes them square: a rectangle has the theme's) */
+            if(n<0) return;
             a.shape='roundRect';delete a.adj;
           }
           var q=shpCornerNum(a);

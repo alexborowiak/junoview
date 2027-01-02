@@ -827,6 +827,13 @@
   /* height over width of a loaded picture, 0 when it has no size */
   function picShape(im){
     return im&&im.naturalWidth?im.naturalHeight/im.naturalWidth:0;}
+  /* how large a new picture or clip is put on a page `asp` times as wide as
+     high, in per cent of it: in its own shape (`ar`, height over width),
+     and no taller than most of the page */
+  function newPicSize(ar,asp){
+    var w=40,h=w*asp*ar;
+    return h>86?{w:w*86/h,h:86}:{w:w,h:h};
+  }
   function placeFromAddress(addr){
     var isUrl=/^https?:\/\//i.test(addr);
     if(isUrl){
@@ -918,6 +925,9 @@
       return x&&x.oid===ask.oid;})[0];
     if(!picCanChange(a)) return null;
     var at=anchorPos(a,a.w,a.h),cut=a.crop&&a.crop.shape;
+    /* its caption goes along with it */
+    var l=s===pres.slides[cur]&&stage.querySelector('.annot-layer');
+    if(l) ask.hold=capHold(l,s,s.annots.indexOf(a));
     a.x=at.x;a.y=at.y;
     ['anch','crop','win','stretch','alt','dec','fkey','fname','okey','pf',
       'kp','psrc','ppath'].forEach(function(k){delete a[k];});
@@ -952,6 +962,7 @@
       if(link&&link.pf&&typeof refPfLabelTake==='function') refPfLabelTake(into);
       placeSource(into,link);
       if(full&&full!==src) keepOriginal(into,full);
+      if(ask&&ask.hold&&here) capsFollow(l,s,[ask.hold]);
       markDirty();
       if(!here){renderFilm();return into;}
       setTool('select');
@@ -960,8 +971,10 @@
       return into;
     }
     var w=40,h=32;
-    if(ar) h=w*(lr&&lr.height?lr.width/lr.height:pg[0]/pg[1])*ar;
-    h=Math.max(8,Math.min(86,h));
+    if(ar){
+      var fit=newPicSize(ar,lr&&lr.height?lr.width/lr.height:pg[0]/pg[1]);
+      w=fit.w;h=fit.h;
+    }
     s.annots=s.annots||[];
     var at=!here?{x:50-w/2,y:Math.max(2,50-h/2),w:w,h:h}
       :dropTake(w,h)||roomSpot(w,h);
@@ -2447,7 +2460,8 @@
       ar:(lr&&lr.width&&lr.height)?lr.width/lr.height:0,
       /* where undo and redo stood: a whole trim, however many drags, is one
          step, and one with nothing trimmed is none */
-      depth:undoStack.length,snap:histSnap,redo:redoStack.slice()};
+      depth:undoStack.length,snap:histSnap,redo:redoStack.slice(),
+      cap:l?capHold(l,s,i):null};
     cropUnbake(a);
     cropOn.trim=JSON.stringify(a.crop||null);
   }
@@ -2463,7 +2477,15 @@
       cropHistFold(c,true);
       return;
     }
-    if(cropBake(a,c.nat,c.ar,c.fit)) markDirty();
+    if(cropBake(a,c.nat,c.ar,c.fit)){
+      /* its caption goes along, as when it is resized: by the numbers, as
+         another slide may be on the stage by now */
+      if(c.cap){
+        capFollowResize(c.cap.a,c.cap.o,c.cap.fig,a);
+        capGap(c.cap,annotTurnedPct(null,c.s,c.s.annots.indexOf(a)));
+      }
+      markDirty();
+    }
     cropHistFold(c,false);
   }
   /* The drags of one trim were steps of their own, and an undo after it
@@ -2489,6 +2511,8 @@
        ||undoStack.length<cropOn.depth){
       cropOn=null;cropMode=false;cropLook();return;}
     cropOn.s=s;cropOn.a=a;
+    var ci=cropOn.cap?capOfFig(s,a):-1;
+    if(ci<0) cropOn.cap=null; else cropOn.cap.a=s.annots[ci];
     cropUnbake(a);
   }
   function cropRound(v){return Math.round(v*1e4)/1e4;}
@@ -3447,6 +3471,11 @@
       var a=(s&&s.annots||[])[i];
       return a&&(a.k==='image'||a.k==='cell');});
   }
+  /* the next number free on slide `s` */
+  function nextSync(s){
+    return (s.annots||[]).reduce(function(n,a){
+      return a&&a.sync>=n?a.sync+1:n;},0);
+  }
   function linkZoomSel(){
     var s=pres.slides[cur],idxs=syncIdxs();
     if(idxs.length<2){toast('Select two or more pictures first');return;}
@@ -3457,9 +3486,7 @@
       idxs.forEach(function(i){delete s.annots[i].sync;});
       toast('These no longer zoom together');
     } else {
-      var next=0;
-      (s.annots||[]).forEach(function(a){
-        if(a&&a.sync!=null&&a.sync>=next) next=a.sync+1;});
+      var next=nextSync(s);
       idxs.forEach(function(i){s.annots[i].sync=next;});
       toast(idxs.length+' pictures zoom together');
     }

@@ -230,8 +230,11 @@
       if(!el) return;
       var lr=layer.getBoundingClientRect();
       if(!lr.width||!lr.height) return;
-      var er=el.getBoundingClientRect();
-      var p=anchorPos(a,er.width/lr.width*100,er.height/lr.height*100);
+      /* its own box: a turned one's outline has another width and height */
+      var b=turnOf(a)?annotBoxPct(layer,s,i):null,
+        er=b?null:el.getBoundingClientRect();
+      var p=b?anchorPos(a,b.r-b.l,b.b-b.t)
+        :anchorPos(a,er.width/lr.width*100,er.height/lr.height*100);
       el.style.left=p.x+'%';el.style.top=p.y+'%';
     });
   }
@@ -615,8 +618,9 @@
     if(!s2||!idxs.length) return null;
     var layer=stage.querySelector('.annot-layer');
     var boxes=[];
+    /* (each one's own box: a clone is turned as it is) */
     idxs.forEach(function(i){
-      var r=annotRectPct(layer,s2,i);
+      var r=annotBoxPct(layer,s2,i);
       if(r) boxes.push({i:i,r:r});
     });
     if(!boxes.length) return null;
@@ -1110,12 +1114,26 @@
      one of those is. With no such room it goes over the first, a little
      offset. */
   function cmpBeside(id,def,bb){
-    var W=def.w||20,H=def.h||20,gap=2;
+    var w=def.w||20,h=def.h||20,gap=2,R=null;
+    /* what a clone covers, from its corner, with its members turned as they
+       are */
+    if((def.items||[]).some(function(it){return turnOf(it.props);}))
+      def.items.forEach(function(it){
+        var q=it.rel||{},b=it.k==='arrow'
+          ?{l:Math.min(q.x1,q.x2)*w,r:Math.max(q.x1,q.x2)*w,
+            t:Math.min(q.y1,q.y2)*h,b:Math.max(q.y1,q.y2)*h}
+          :turnedBounds({l:q.x*w,r:(q.x+q.w)*w,t:q.y*h,b:(q.y+q.h)*h},
+            turnOf(it.props));
+        R=R?{l:Math.min(R.l,b.l),t:Math.min(R.t,b.t),r:Math.max(R.r,b.r),
+          b:Math.max(R.b,b.b)}:b;
+      });
+    R=R||{l:0,t:0,r:w,b:h};
+    var W=R.r-R.l,H=R.b-R.t;
     var taken=cmpInstances(id).filter(function(g){return g.si===cur;})
       .map(function(g){return cmpInstBox(cur,id,g.inst);}).filter(Boolean);
     var spots=[[bb.l+W+gap,bb.t],[bb.l-W-gap,bb.t],
       [bb.l,bb.t+H+gap],[bb.l,bb.t-H-gap]].filter(function(p){
-      return p[0]>=0&&p[1]>=0&&p[0]+W<=100&&p[1]+H<=100
+      return p[0]+R.l>=0&&p[1]+R.t>=0&&p[0]+R.r<=100&&p[1]+R.b<=100
         &&!taken.some(function(b){
           return p[0]<b.l+W&&p[0]+W>b.l&&p[1]<b.t+H&&p[1]+H>b.t;});});
     /* the slide's other objects, as drawn */
@@ -1128,7 +1146,7 @@
       busy.push([(r.left-o.left)/o.width*100,(r.top-o.top)/o.height*100,
         (r.right-o.left)/o.width*100,(r.bottom-o.top)/o.height*100]);});
     var free=spots.filter(function(p){return !busy.some(function(b){
-      return p[0]<b[2]&&p[0]+W>b[0]&&p[1]<b[3]&&p[1]+H>b[1];});});
+      return p[0]+R.l<b[2]&&p[0]+R.r>b[0]&&p[1]+R.t<b[3]&&p[1]+R.b>b[1];});});
     var at=free[0]||spots[0];
     if(at) return cmpMid(def,at[0],at[1]);
     var off=(typeof CLONE_OFF==='number')?CLONE_OFF:3;
@@ -2106,7 +2124,7 @@
        box that is neither copied nor linked has no label. */
     var others=def?cmpInstances(a.cmp).length-1:0;
     if(!others&&!says) return;
-    var r=annotRectPct(layer,s,selAnnot); if(!r) return;
+    var r=annotTurnedPct(layer,s,selAnnot); if(!r) return;
     cmpPillsDraw(layer,a,def,sc,r);
     var txt=!others?'':others===1?'One clone':(others+' clones');
     if(says) txt=txt?(txt+', '+says):says;
@@ -2391,7 +2409,7 @@
     mine.sort(function(p,q){return (p.a.ci||0)-(q.a.ci||0);});
     var bb={l:1e9,t:1e9,r:-1e9,b:-1e9};
     mine.forEach(function(x){
-      var r=layer?annotRectPct(layer,sl,x.i):null;
+      var r=layer?annotBoxPct(layer,sl,x.i):null;
       if(!r&&x.a.w!=null) r={l:x.a.x,t:x.a.y,
         r:x.a.x+x.a.w,b:x.a.y+x.a.h};
       if(!r&&x.a.k==='arrow') r={l:Math.min(x.a.x1,x.a.x2),
