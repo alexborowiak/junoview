@@ -979,12 +979,18 @@
     /* the Projects guide's practice project: kept in this browser, with no
        folder, and put away as the guide ends (67 gdProjPractice) */
     var gp=!withDeck&&typeof gdProjPractice==='function'&&gdProjPractice();
+    /* Firefox and Safari write no folder: the project is kept where a new
+       presentation is */
+    var here=!gp&&!window.showDirectoryPicker;
     askText({title:'New project',
       value:named||binderFreeName(withDeck?withDeck+' project':'Project'),
-      ok:gp?'Create':'Choose location',
+      ok:gp||here?'Create':'Choose location',
       what:gp?'A practice project, put away when the guide ends.'
-        :(why?why+' ':'')+'Choose where to create the project folder. '
-        +'Its files are saved inside it.',
+        :(why?why+' ':'')+(!here?'Choose where to create the project folder. '
+          +'Its files are saved inside it.'
+          :'This browser cannot write to a folder, so the project is kept in '
+          +(APP.mode==='app'?'the notebooks’ folder':'the browser')
+          +'. File, Download the project as one file makes a copy of it.'),
       check:function(v){
         v=String(v||'').trim();
         return v&&(presentationByName(v)||draftUnread(v))
@@ -1004,13 +1010,11 @@
         if(then) then(v);
         return;
       }
-      if(!window.showDirectoryPicker){
-        toast('This browser cannot create a project folder',8000);return;
-      }
       /* Never overwrite a project already on disk, even if this browser
          has not opened it yet. */
       var folderName=folderSafe(v)+'.junoview',made='',created=false;
-      window.showDirectoryPicker({mode:'readwrite',id:'junoview-folders'})
+      (here?Promise.resolve(null)
+        :window.showDirectoryPicker({mode:'readwrite',id:'junoview-folders'})
         .then(function(parent){
           return parent.getDirectoryHandle(folderName).then(function(){
             throw new Error('A folder called “'+folderName+'” already exists');
@@ -1018,7 +1022,7 @@
             if(e&&e.name!=='NotFoundError') throw e;
             return parent.getDirectoryHandle(folderName,{create:true});
           });
-        }).then(function(h){
+        })).then(function(h){
           var source=withDeck?folderDeck(withDeck):null,copy=null;
           if(withDeck&&!source) throw new Error('Could not copy the current file');
           if(source){
@@ -1032,10 +1036,12 @@
           if(!draftSet(v,JSON.stringify(rec),true))
             throw new Error('Could not keep the project in this browser');
           created=true;
-          return folderWriteAll(v,h).then(function(){
+          return Promise.resolve(h&&folderWriteAll(v,h)).then(function(){
             projectKeepNew(rec);if(copy) projectKeepNew(copy);
-            folderDirs[v]=h;folderDiskSet(v,h.name);
-            idbPut(folderDirKey(v),h).catch(function(){});
+            if(h){
+              folderDirs[v]=h;folderDiskSet(v,h.name);
+              idbPut(folderDirKey(v),h).catch(function(){});
+            }
             created=false;made='';
             /* the file the project was made round is its copy there now:
                the original is kept, but its tab gives way to the copy's */
@@ -1048,7 +1054,8 @@
           if(made){draftDel(made);fileForget(made);}
           /* no folder chosen: the name is asked again, as it was typed */
           if(e&&e.name==='AbortError'){folderNew(withDeck,then,v,why);return;}
-          toast('Could not create the project folder: '+((e&&e.message)||e),8000);
+          toast('Could not create the project'+(here?'':' folder')+': '
+            +((e&&e.message)||e),8000);
         });
     });
   }
@@ -1876,7 +1883,8 @@
   }
   function folderSaveDisk(nm,pick,choice){
     if(!window.showDirectoryPicker){
-      toast('This browser cannot write a folder. Use Download as one file',8000);
+      toast('This browser cannot write to a folder. In File, use Download '
+        +'the project as one file',8000);
       return;
     }
     flushTextEdits();
@@ -2914,10 +2922,20 @@
   }
   /* ---- The keys of the picked row ----
      F2 renames it, Delete deletes it (or the ticked files; asked first),
-     Enter opens it, Up and Down pick the next (Large icons: every arrow
-     key, Home and End), and Ctrl+Y or Ctrl+Shift+Z is Redo: wherever on the
-     page the focus is, since a press on a row draws the list again and
-     leaves the focus on none. True when the key was one of these. */
+     Enter opens it, Up, Down, Home and End pick another (Large icons: every
+     arrow key), Left and Right shut and open a folder of the list, and
+     Ctrl+Y or Ctrl+Shift+Z is Redo: wherever on the page the focus is,
+     since a press on a row draws the list again and leaves the focus on
+     none. True when the key was one of these. */
+  /* the row `r` of the list picked and in view; `focus`: the keyboard goes
+     with it */
+  function fdpRowGo(r,focus){
+    var ae=document.activeElement,to=r.tabIndex>=0?r:r.querySelector('.ct-go');
+    if(focus&&to) to.focus({preventScroll:true});
+    else if(ae&&ae.closest&&ae.closest('#deck-folder [data-key]')) ae.blur();
+    fdpPicked(r.dataset.key);
+    r.scrollIntoView({block:'nearest'});
+  }
   function fdpRowKey(e){
     var t=e.target,k=e.key,nm=fdpName();
     if(!nm||fdpPick||fdpDrag||e.altKey) return false;
@@ -2938,8 +2956,7 @@
     if(k==='Delete'&&fdpTicked().length){fdpTickDelete(nm);return true;}
     /* (a row's tick wears its key too) */
     var rows=$$('#deck-folder .fdp-files [data-key]:not(.fdp-tick)'
-      ).filter(function(r){
-        return r.offsetParent&&r.dataset.key!=='g:images';}),
+      ).filter(function(r){return r.offsetParent;}),
       at=-1,own=t&&t.closest&&t.closest('#deck-folder [data-key]');
     /* a row the Tab key stands on has the keys, not the one picked */
     var key=(own&&own.dataset.key)||pjtSel;
@@ -2955,21 +2972,37 @@
       }
       return true;
     }
-    if(at<0&&(!/^Arrow(Down|Up)$/.test(k)
-       ||t&&t.closest&&t.closest('button,a,[role="tab"]'))) return false;
-    if(k==='ArrowDown'||k==='ArrowUp'){
+    var btn=!!(t&&t.closest&&t.closest('button,a,[role="tab"]')),
+      step=/^(Arrow(Down|Up)|Home|End)$/.test(k);
+    if(at<0&&(!step||btn)) return false;
+    if(step){
       /* (none picked yet: the first, or from the bottom the last) */
-      var r=rows[at<0?(k==='ArrowDown'?0:rows.length-1)
+      var r=rows[k==='Home'?0:k==='End'?rows.length-1
+        :at<0?(k==='ArrowDown'?0:rows.length-1)
         :at+(k==='ArrowDown'?1:-1)];
       if(!r) return at>=0;
-      var go=r.tabIndex>=0?r:r.querySelector('.ct-go');
-      if((own||at<0)&&go) go.focus({preventScroll:true});
-      else if(own) t.blur();
-      fdpPicked(r.dataset.key);
-      r.scrollIntoView({block:'nearest'});
+      fdpRowGo(r,own||at<0);
       return true;
     }
-    var id=key.slice(2);
+    var id=key.slice(2),dir=key.indexOf('p:')===0;
+    /* The list is a tree: Right opens a folder's row and Left shuts it,
+       Left on any other row goes to the folder it is in, and Enter on a
+       folder does what a click on it does. */
+    if(!icons&&(/^Arrow(Left|Right)$/.test(k)?own||!btn
+       :k==='Enter'&&dir&&!btn)){
+      var open=rows[at].getAttribute('aria-expanded')==='true';
+      if(dir&&(k==='Enter'||open===(k==='ArrowLeft'))){
+        pjtShutSet(nm,id,open);pjtSel=key;
+        folderPageDraw();
+        $$('#deck-folder .fdp-files>[data-key]').forEach(function(x){
+          if(x.dataset.key===key) fdpRowGo(x,own);});
+      } else if(k==='ArrowLeft'){
+        var up=at-1,d=+rows[at].dataset.depth||0;
+        while(up>=0&&(+rows[up].dataset.depth||0)>=d) up--;
+        if(up>=0) fdpRowGo(rows[up],own);
+      }
+      return true;
+    }
     if(k==='F2'){projRename(nm,key);return true;}
     if(k==='Delete'){
       if(key.indexOf('d:')===0) projDeleteDeck(nm,id);
@@ -2981,11 +3014,7 @@
     }
     /* Enter on a button is the button's */
     if(k==='Enter'&&!(t&&t.closest&&t.closest('button,a,[data-key]'))){
-      /* (a folder's tile opens the folder; its row in the list has no
-         page to open) */
-      if(key.indexOf('p:')!==0) projTabShow(nm,key);
-      else if(icons) fdpIconGo(nm,id);
-      else return false;
+      if(dir) fdpIconGo(nm,id); else projTabShow(nm,key);
       return true;
     }
     return false;
@@ -3065,17 +3094,19 @@
   var fdpFor='',fdpTabWas='';
   /* how far down each project's list was left, for when it comes back */
   var fdpLeft={};
-  /* File control up over a file comes back over it after a reload: the
-     project is noted for the visit while the page is up, and read once, by
-     the file the address opens first (55 deckOpen). */
+  /* File control up over a file, or over a page of the project's, comes
+     back over it after a reload: the project is noted for the visit while
+     File control is up, and read once, by what the address opens first (55
+     deckOpen; folderPageNow for a page). */
   var FDP_UP_KEY='sempres-files:'+SCOPE;
   var fdpWas=/^#\/pres\//.test(location.hash)?ssGet(FDP_UP_KEY)||'':'';
   function fdpBackSoon(name){
     if(!fdpWas) return;
     setTimeout(function(){
-      if(!fdpWas||deckEl.hidden||mode!=='edit'||pres.name!==name) return;
+      if(!fdpWas||deckEl.hidden||deckEl.classList.contains('pj-veil'))
+        return;
       var nm=fdpWas;fdpWas='';
-      if(binderOn()===nm) folderPage();
+      if(mode==='edit'&&pres.name===name&&binderOn()===nm) folderPage();
     },0);
   }
   function fdpName(){return binderOn()||fdpFor;}
@@ -3362,7 +3393,8 @@
     h.title=fdpCountWords(b)+'\n'+kept+'\nDouble-click to rename';
     ic.title=kept;
     function renameProject(){
-      askText({title:'Rename the project',value:b.name,ok:'Rename'},
+      askText({title:'Rename the project',value:b.name,ok:'Rename',
+        check:renameCheck(b.name)},
         function(v){
           v=(v==null)?'':String(v).trim();
           if(!v||v===b.name) return;
@@ -3874,7 +3906,7 @@
     menuHead(m,'Move '+fdpTicked().length+' to');
     pjtMenuRow(m,bic('folder'),'The top of the project',function(){
       fdpTickMove(nm,'');});
-    (b.dirs||[]).slice().sort(nameCmp).forEach(function(d){
+    projDirsAll(b).sort(nameCmp).forEach(function(d){
       pjtMenuRow(m,bic('folder'),d,function(){fdpTickMove(nm,d);});});
     /* ...or a folder made for them, which is all there is to offer in a
        project with no folders yet */
@@ -3891,11 +3923,13 @@
   }
   function fdpTickGroup(nm){
     askText({title:'Put the ticked files in a new folder',label:'Name',
-      value:'',ok:'Create',placeholder:'chapter 1'},function(v){
+      value:'',ok:'Create',placeholder:'chapter 1',check:projFolderSays},
+      function(v){
       var p=projPathNorm(v||'');
       if(!p) return;
       var b=projRec(nm);
       if(!b) return;
+      p=projDirAs(b,p);
       /* the folder and what goes in it are one step */
       projStep(nm,'New folder “'+p+'”',function(){
         folderUndoHold++;
@@ -5000,7 +5034,7 @@
           folderPageDraw();
           if(typeof renderPresTabs==='function') renderPresTabs();
         }
-        if(then&&how!=='replaced') then();
+        if(then&&how!=='replaced') then(to);
       });
   }
   /* A rename taken back, or done over again: the file with the step's
@@ -5812,8 +5846,11 @@
       var jo=folderJoinable(bn).length<2;
       if(jn.hidden!==jo){jn.hidden=jo;rbnRegroupFor(jn);}
     }
-    /* where the project is saved, on the button that changes it */
+    /* where the project is saved, on the button that changes it (none in a
+       browser that writes no folder: File downloads it as one file) */
     var sf=document.getElementById('fc-save-folder');
+    if(sf&&page&&!window.showDirectoryPicker&&!sf.hidden){
+      sf.hidden=true;rbnRegroupFor(sf);}
     if(sf&&on){
       var at=folderDiskName(bn);
       sf.title=at?'Saved in '+at+'. Click to choose another folder'
@@ -5912,12 +5949,7 @@
     if(!window.SemApp) return;
     window.SemApp.deckFolders=folderList;
     window.SemApp.deckProjectFiles=homeFiles;
-    /* Home's file rows: renamed under the name the row shows */
-    window.SemApp.deckRename=function(nm,then){
-      var bn=folderOf(nm)[0],m=bn&&((binderRec(bn)||{}).members||[])
-        .filter(function(x){return x.deck===nm;})[0];
-      if(m) fdpRename(bn,m,then); else pjRenameDeck(nm,then);
-    };
+    window.SemApp.deckRename=deckRenameAsk;
     window.SemApp.deckDuplicate=function(nm,then){
       if(fileDuplicate(nm)&&then) then();};
     window.SemApp.deckFolderOf=folderOf;
@@ -5928,13 +5960,14 @@
     };
     /* Home's folder rows: rename and delete, each asked first */
     window.SemApp.deckFolderRename=function(nm,then){
-      askText({title:'Rename the project “'+nm+'”',value:nm,ok:'Rename'},
+      askText({title:'Rename the project “'+nm+'”',value:nm,ok:'Rename',
+        check:renameCheck(nm)},
         function(v){
           v=(v==null)?'':String(v).trim();
           if(!v||v===nm) return;
           var why=renamePresByName(nm,v);
           if(typeof why==='string') toast(why,6000);
-          if(then) then();
+          if(then) then(v);
         });
     };
     window.SemApp.deckFolderDelete=function(nm,then){
@@ -5945,6 +5978,13 @@
          control */
       folderNew(null,function(v){projEmptyHand(v);});
     };
+  }
+  /* A file of Home's list or the library renamed: a project's under the
+     name it has there */
+  function deckRenameAsk(nm,then){
+    var bn=folderOf(nm)[0],m=bn&&((binderRec(bn)||{}).members||[])
+      .filter(function(x){return x.deck===nm;})[0];
+    if(m) fdpRename(bn,m,then); else pjRenameDeck(nm,then);
   }
   /* A file copied where it is kept: one of a project's own beside it in the
      project, any other among the files of this browser. Answers with the
@@ -5990,14 +6030,20 @@
         if(tabs) projTabsSet(nm,tabs);
         folderPageNow(nm,keep);
       }
-      finally{deckEl.classList.remove('pj-veil');}
+      finally{projPageNext='';deckEl.classList.remove('pj-veil');}
     },0);
   }
   function folderPageNow(nm,keep){
+    var page=projPageNext,up=fdpWas===nm;
+    fdpWas='';
     if(binderOn()!==nm||deckEl.hidden||$('#bnd-pick')) return;
-    /* A project opens on File control, with no file open. */
+    /* A project opens on File control, with no file open, or on the page
+       its address names. */
     if(typeof projOpenBare==='function'&&projRec(nm)){
-      if(keep==='back') projEmptyOpen(nm);
+      if(page&&keep!==true){
+        projTabShow(nm,page);
+        if(up) folderPage();
+      } else if(keep==='back') projEmptyOpen(nm);
       else if(!keep) projOpenBare(nm);
       else if($('#deck-folder')&&fdpFor===nm) folderPageDraw();
       return;

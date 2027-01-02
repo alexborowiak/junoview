@@ -180,21 +180,27 @@ console.log(JSON.stringify(out));
 @needs_js
 def test_a_new_file_goes_in_the_folder_on_screen():
     """New, Add files and Ctrl+V put a file in the selected folder; in Large
-    icons that is the folder on screen, whichever of its files is picked."""
+    icons that is the folder on screen, whichever of its files is picked. A
+    folder that is gone (deleted, or taken back by Undo) is no place."""
     out = _run(("pjtHereDir",), """
 var pjtSel='',SHOWN=null;
 function $(q){return q==='#deck-folder .fdp-icons .fdp-ig'?SHOWN:null;}
+function $$(){return [];}
+function projOn(){return 'P';}
+function projRec(){return {dirs:['a','a/b'],members:[],files:[]};}
+function projDirsAll(b){return b.dirs;}
 function pjtRowFor(){return null;}
 function at(sel,shown){
   pjtSel=sel;SHOWN=shown==null?null:{dataset:{path:shown}};
   return pjtHereDir();
 }
 console.log(JSON.stringify([at('p:a/b',null),at('p:a/b','a'),
-  at('d:P - talk','a'),at('','a'),at('f:f1',''),at('d:P - talk',null)]));
+  at('d:P - talk','a'),at('','a'),at('f:f1',''),at('d:P - talk',null),
+  at('p:gone',null),at('p:gone','a')]));
 """)
     # a folder picked is that folder, in either view; then the folder on
     # screen; and in the list, with no row to go by, the project's own
-    assert out == ["a/b", "a/b", "a", "a", "", ""]
+    assert out == ["a/b", "a/b", "a", "a", "", "", "", "a"]
 
 
 @needs_js

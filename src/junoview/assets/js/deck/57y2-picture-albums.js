@@ -165,6 +165,15 @@
       clearTimeout(p.t);p.go();
     });
   }
+  /* askText's `check` for a name that two of `list` cannot have; `a` is what
+     each is, in words ("a photo album") */
+  function nameOnceSays(list,a){
+    return function(v){
+      v=String(v||'').replace(/\s+/g,' ').trim();
+      return list.some(function(x){
+        return x.name.toLowerCase()===v.toLowerCase();})
+        ?'There is '+a+' called “'+v+'” already':'';};
+  }
   function pnTabNew(bn,r,then){
     pnFlush();
     var key=pnKeyOf(r),tabs=pnShown(bn,key);
@@ -173,11 +182,10 @@
     var names=tabs.map(function(t){return t.name.toLowerCase();});
     var guess=names.indexOf('caption')<0?'Caption':'Notes '+(tabs.length+1);
     askText({title:'New tab of notes for '+picQuoted(bn,r),label:'Name',
-      value:guess,ok:'Add the tab'},function(v){
+      value:guess,ok:'Add the tab',check:nameOnceSays(tabs,'a tab')},
+      function(v){
       var nm=String(v||'').replace(/\s+/g,' ').trim().slice(0,60);
       if(!nm) return;
-      if(names.indexOf(nm.toLowerCase())>=0){
-        toast(picName(bn,r)+' has a tab called “'+nm+'” already');return;}
       var id=pnNewId(tabs);
       tabs.push({id:id,name:nm,text:''});
       pnWrite(bn,key,tabs);
@@ -191,12 +199,10 @@
     var t=tabs.filter(function(x){return x.id===id;})[0];
     if(!t) return;
     askText({title:'Rename the tab “'+t.name+'”',label:'Name',value:t.name,
-      ok:'Rename'},function(v){
+      ok:'Rename',check:nameOnceSays(tabs.filter(function(x){
+        return x.id!==id;}),'a tab')},function(v){
       var nm=String(v||'').replace(/\s+/g,' ').trim().slice(0,60);
       if(!nm||nm===t.name) return;
-      if(tabs.some(function(x){return x.id!==id
-        &&x.name.toLowerCase()===nm.toLowerCase();})){
-        toast(picName(bn,r)+' has a tab called “'+nm+'” already');return;}
       t.name=nm;
       pnWrite(bn,key,tabs);
       if(then) then();
@@ -481,15 +487,13 @@
     if(projPageKey==='g:images'||projPageKey.indexOf('a:')===0) projPageDraw();
   }
   function albNew(bn,dir,then){
-    var taken=albList(bn).map(function(a){return a.name.toLowerCase();});
     askText({title:dir?('New photo album in “'+dir+'”'):'New photo album',
       label:'Name',value:'',
       what:'A picture in an album also stays where it is in the project.',
-      ok:'Create'},function(v){
+      ok:'Create',check:nameOnceSays(albList(bn),'a photo album')},
+      function(v){
       var nm=String(v||'').replace(/\s+/g,' ').trim().slice(0,80);
       if(!nm) return;
-      if(taken.indexOf(nm.toLowerCase())>=0){
-        toast('There is a photo album called “'+nm+'” already');return;}
       var id='a'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
       folderUndoPush('New photo album “'+nm+'”',[bn]);
       projEdit(bn,function(r){
@@ -553,12 +557,10 @@
     var a=albGet(bn,id);
     if(!a) return;
     askText({title:'Rename the photo album “'+a.name+'”',label:'Name',
-      value:a.name,ok:'Rename'},function(v){
+      value:a.name,ok:'Rename',check:nameOnceSays(albList(bn).filter(
+        function(x){return x.id!==id;}),'a photo album')},function(v){
       var nm=String(v||'').replace(/\s+/g,' ').trim().slice(0,80);
       if(!nm||nm===a.name) return;
-      if(albList(bn).some(function(x){return x.id!==id
-        &&x.name.toLowerCase()===nm.toLowerCase();})){
-        toast('There is a photo album called “'+nm+'” already');return;}
       folderUndoPush('Rename of the photo album “'+a.name+'”',[bn]);
       albEdit(bn,id,function(al){al.name=nm;});
       renderPresTabs();
@@ -628,6 +630,7 @@
       'Add pictures from this computer');
     pjtMenuRow(m,bic('pen'),'Rename',function(){albRename(bn,a.id);});
     pjtMoveRows(m,bn,key);
+    menuLine(m);
     pjtMenuRow(m,bic('trash'),'Delete the album',function(){albDelete(bn,a.id);},
       'The pictures stay in the project','warn');
   }
@@ -780,9 +783,10 @@
     });
     pjtMenuRow(m,bic('plus'),'New folder',function(){
       askText({title:'Save '+picQuoted(bn,r)+' to a new folder',label:'Name',
-        value:'',ok:'Create'},function(v){
+        value:'',ok:'Create',check:projFolderSays},function(v){
         var p=projPathNorm(v||'');
         if(!p) return;
+        p=projDirAs(projRec(bn),p);
         if((projRec(bn).dirs||[]).indexOf(p)<0)
           projEdit(bn,function(x){x.dirs=projDirsNorm(x.dirs.concat([p]));});
         picToFolder(bn,r,p);

@@ -2454,7 +2454,6 @@
     /* a file with no slides to draw (a .pptx) says what it is */
     if(!d&&!opts.about){note('Nothing to show for \u201c'+name+'\u201d.');return 0;}
     var sm=opts.sub==null?presentationSummary(name):null;
-    if(sm&&sm.binder) sm.files=((binderRec(name)||{}).files||[]).length;
     host.appendChild(pvHead(opts.title||deckShownName(name),
       sm?deckRowWords(sm):opts.sub||'',
       {pin:opts.pin,verb:opts.verb,
@@ -2619,7 +2618,8 @@
   function hubMatch(p,q){
     p.rank=0;
     if(!q) return true;
-    p.rank=hubRank(p.name,q);
+    /* (a project's file by its name there, or with the project's) */
+    p.rank=Math.min(hubRank(p.name,q),p.proj?hubRank(p.short,q):3);
     if(p.rank<3) return true;
     p.hits=pvMatches(p.name,q);
     return p.hits.length>0;
@@ -2652,6 +2652,26 @@
     if(r===hubOver) return;
     hubOver=r;
     if(r) r.__show();
+  }
+  /* The keyboard's place in the rows: which row, and which of its buttons.
+     They are made again on every change, so it is looked for in the new ones:
+     the same file's or, when that has gone, the row now in its place. (A
+     question asked from a row has the keyboard until it is answered.) */
+  var hubAt=null;
+  function hubFocusNote(t){
+    var r=t.closest('.presentation-hub-row');
+    hubAt=r?{nm:r.dataset.name,i:hubRows().indexOf(r),
+      b:$$('[role="button"]',r).indexOf(t)}:null;
+  }
+  function hubRowOf(nm){
+    return hubRows().filter(function(r){return r.dataset.name===nm;})[0];}
+  function hubFocusBack(){
+    var a=document.activeElement;
+    if(!hubAt||(a&&a!==document.body&&!a.closest('#ask-dlg'))) return;
+    var rows=hubRows(),r=hubRowOf(hubAt.nm),
+      to=(r&&$$('[role="button"]',r)[hubAt.b])||r
+        ||rows[Math.min(hubAt.i,rows.length-1)]||$('#presentation-hub-find');
+    if(to) to.focus({preventScroll:true});
   }
   /* Up and Down go from row to row, Home and End to the first and the last,
      and Up from the first back to Find */
@@ -2980,17 +3000,20 @@
   }
   function presentationLibraryRow(p,click){
     var b=document.createElement('button');
+    /* a project's file goes by its name there, and says which project */
+    var said=p.short||p.name;
     b.type='button';b.className='presentation-hub-row';
-    b.title='Open “'+p.name+'” (Ctrl+click to stay here)';
+    b.dataset.name=p.name;
+    b.title='Open “'+said+'” (Ctrl+click to stay here)';
     var ic=document.createElement('span');ic.innerHTML=presentationIcon(p);
     var name=document.createElement('span');name.className='presentation-hub-row-name';
-    name.textContent=p.name;
+    name.textContent=said;
     var kind=document.createElement('span');kind.className='presentation-hub-row-kind';
     /* only when it says something, so rows do not all read PRESENTATION
        and squeeze the line that tells two rows apart */
     var kw=presentationKind(p);
-    kind.textContent=(kw==='presentation'?'':kw)
-      +(p.folder?((kw==='presentation'?'':', ')+p.folder):'');
+    kind.textContent=[kw==='presentation'?'':kw,p.folder,
+      p.proj?'in “'+p.proj+'”':''].filter(Boolean).join(', ');
     /* where it lives and when it was touched, under its name, so two decks
        with the same name can be told apart */
     var sub=document.createElement('span');
@@ -3025,21 +3048,19 @@
        and Delete as well as Open. They are spans with role="button", not
        buttons, because the row itself is a button and a button inside a
        button is invalid. */
-    hubRowAct(b,'copy','Duplicate \u201c'+p.name+'\u201d',function(){
+    hubRowAct(b,'copy','Duplicate \u201c'+said+'\u201d',function(){
       var made=duplicatePresentation(p.name);
       if(made) renderPresentationHub();
     });
-    hubRowAct(b,'text','Rename \u201c'+p.name+'\u201d',function(){
-      askText({title:'Rename this presentation',value:p.name,ok:'Rename'},
-      function(v){
-      if(!v||!v.trim()) return;
-      if(typeof renamePresByName==='function') renamePresByName(p.name,v.trim());
+    hubRowAct(b,'text','Rename \u201c'+said+'\u201d',function(){
+      deckRenameAsk(p.name,function(to){
       renderPresentationHub();
+      if(hubRowOf(to)) hubRowOf(to).focus();
       if(typeof renderDeckPresentationDrawer==='function')
         renderDeckPresentationDrawer();
       });
     });
-    hubRowAct(b,'minus','Delete \u201c'+p.name+'\u201d for good',function(){
+    hubRowAct(b,'minus','Delete \u201c'+said+'\u201d for good',function(){
       if(fdpDeleteOwned(p.name,renderPresentationHub)) return;
       askDeleteDeck(p.name,function(){
         if(typeof deletePresByName==='function') deletePresByName(p.name);
@@ -3054,7 +3075,7 @@
       if(e&&(e.ctrlKey||e.metaKey||e.shiftKey)){
         noteSessionOpen(p.name);
         renderPresTabs();
-        toast('\u201c'+p.name+'\u201d added to open tabs',5000);
+        toast('\u201c'+said+'\u201d added to open tabs',5000);
         return;
       }
       click(e);
@@ -3193,10 +3214,16 @@
     root.classList.toggle('finding',!!q);
     /* the copies kept in a binder are its, not loose here, but a search
        still finds them */
-    var kept=(!q&&typeof binderOwnNames==='function')?binderOwnNames():{};
-    var recent=savedRecentPresentationNames().filter(function(p){
+    var own=typeof binderOwnNames==='function'?binderOwnNames():{};
+    var kept=q?{}:own;
+    function named(p){
+      var bn=own[p.name];
+      if(bn){p.proj=bn;p.short=binderShort(bn,{deck:p.name,own:1});}
+      return p;
+    }
+    var recent=savedRecentPresentationNames().map(named).filter(function(p){
       return hubMatch(p,q)&&!kept[p.name];});
-    var all=libraryRows().filter(function(p){
+    var all=libraryRows().map(named).filter(function(p){
       return hubMatch(p,q)&&!kept[p.name];});
     if(!recent.length) emptyPresentationList(recentHost,
       q?'No match':'None yet');
@@ -3274,6 +3301,7 @@
        into: the second list would be the first again */
     root.classList.toggle('few',!q&&!order.length
       &&all.length<=recent.length);
+    hubFocusBack();
     var names=recent.concat(all).map(function(p){return p.name;});
     if(!root.hidden){  /* a list re-drawn behind a closed dialog paints none */
       if(/^file:/.test(hubPvName)){
@@ -3330,7 +3358,7 @@
     if(root){root.hidden=true;root.classList.remove('is-folder');}
     presentationHubDeckInert(false);
     pvForget();   /* parsed copies are for one visit */
-    hubPvStop();hubPvName='';hubOver=null;
+    hubPvStop();hubPvName='';hubOver=null;hubAt=null;
     hubDirRows=null;hubDirH=null;hubDirOnly=false;
     var back=hubOpener;hubOpener=null;
     if(!had) return;
@@ -3596,7 +3624,8 @@
           [bic('copy'),'Duplicate “'+nm+'”',function(){
             duplicatePresentation(nm);}],
           mine?[bic('text'),'Rename “'+nm+'”',function(){
-            askText({title:'Rename this presentation',value:nm,ok:'Rename'},
+            askText({title:'Rename this presentation',value:nm,ok:'Rename',
+              check:renameCheck(nm)},
             function(v){
             if(v&&v.trim()&&typeof renamePresentation==='function')
               renamePresentation(v.trim());
@@ -3845,6 +3874,7 @@
       hub.addEventListener('mousemove',function(e){
         if(e.movementX||e.movementY) hubPoint(e.target);});
       hub.addEventListener('focusin',function(e){hubPoint(e.target);});
+      hub.addEventListener('focusin',function(e){hubFocusNote(e.target);});
       hub.addEventListener('keydown',hubArrow);
     }
     var newer=$('#presentation-hub-new');
@@ -3975,9 +4005,6 @@
       if(o) o.addEventListener('click',function(){
         if(menu) overlayHide(menu);openPresentationHub();});
     });
-    /* a browser that cannot open a folder cannot open a project's */
-    var mop=$('#mi-openproj');
-    if(mop&&!window.showDirectoryPicker) mop.hidden=true;
     /* Open's Logbook, Starboard and Notes: the Open pop-up (app.js) at
        that kind's list. It shuts on a click outside it, this one too. */
     var dm=$('#dc-menu');

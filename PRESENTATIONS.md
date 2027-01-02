@@ -780,7 +780,9 @@ A new file goes to a folder on your computer, which you pick once. This
 browser is the other choice, and the only one in Firefox and Safari, which
 cannot write to a folder. While anything is kept only in the browser, Home has
 **Save everything to a folder** (**Download everything** in Firefox and Safari,
-one `.zip` that Junoview opens again).
+one `.zip` that Junoview opens again). A project made in those two is kept in
+the browser as well, and **File > Download the project as one file** makes a
+copy of it that **Open > Project** opens.
 
 Opening a file of something you already have asks when the two differ. **Merge**
 brings what changed in the file into your copy, slide by slide, and asks where

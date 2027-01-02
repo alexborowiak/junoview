@@ -657,7 +657,7 @@ def test_a_window_is_told_which_file_another_one_chose():
       function status(){} function winTell(){} function winBar(){}
       function binderAtAll(){return {};} function winRedrawSoon(){}
       var fileHandles,fileHandle,fileName,fileFor,pres,deckDir,deckDirName,
-        saveTarget,fileWaits='',fileReopen=null,msgs;
+        saveTarget,fileWaits='',fileReopen=null,msgs,projectPres=[];
       function winPost(m){msgs.push(m);}
       /* a window with `on` on screen, kept in the file `h` */
       function win(on,h){
@@ -683,6 +683,12 @@ def test_a_window_is_told_which_file_another_one_chose():
         winRenamedIn('Talk','Zebra');
         if(!k) winFileIn({name:'Zebra',h:now});
         return [pres.name,fileHandle.name,Object.keys(fileHandles)];});
+      /* what it knows of the local app's project file goes by the new name,
+         once, whether or not the new one has come */
+      r.known=[[{name:'Talk'}],[{name:'Zebra',n:2},{name:'Talk'}]].map(
+        function(had){
+          win('Side',null);projectPres=had;winRenamedIn('Talk','Zebra');
+          return projectPres;});
       win('Talk',was);fileForget('Talk');sent=msgs;
       win('Side',null);fileHandles.Talk=was;sent.forEach(winFileIn);
       r.gone=Object.keys(fileHandles);
@@ -694,12 +700,14 @@ def test_a_window_is_told_which_file_another_one_chose():
     # the one on screen keeps its own when the message is about another
     assert r["side"] == ["Talk", "Moved"]
     assert r["renamed"] == [["Zebra", "Moved", ["Zebra"]]] * 2
+    assert r["known"] == [[{"name": "Zebra"}], [{"name": "Zebra", "n": 2}]]
     # let go in one window: a new one of that name has no file yet
     assert r["gone"] == []
     assert r["folder"] == ["Talks", "Talks"]
     deck = assets.deck_js()
-    assert "winPost({t:'file',name:nm,h:null});" in lift_fn(
-        deck, "deletePresByName")
+    gone = lift_fn(deck, "deletePresByName")
+    assert "winPost({t:'file',name:nm,h:null});" in gone
+    assert "winPost({t:'gone',name:nm});" in gone
     assert "winPost({t:'file',dir:d});" in lift_fn(deck, "pickSaveFolder")
     assert "else if(m.t==='file') winFileIn(m);" in lift_fn(
         deck, "winMessage")

@@ -3838,23 +3838,37 @@
   /* Where the address points (app.js updateHash). A project with File
      control up and no file open is the project's own place, from the moment
      it is opened (folderPageSoon has the page a task later): the file the
-     editor loaded under the page is no place to go Back to. A visited
-     project has an address of its own, `hash` (57z3). */
+     editor loaded under the page is no place to go Back to. `page`: the
+     key of the page of the project's own on screen (a picture, a
+     references or text file, a photo album), File control up over it or
+     not, or of the one it is opening on (projPageNext). A visited project
+     has an address of its own, `hash` (57z3). */
   window.SemApp.deckWhere=function(){
     if(deckEl.hidden) return null;
     if(visitOn()&&visitWhere()) return visitWhere();
+    if(projPageKey&&projPageKey!=='empty'&&projRec(projPageBn))
+      return {name:projPageBn,files:true,page:projPageKey};
     if(deckEl.classList.contains('pj-veil')&&projRec(binderOn()))
-      return {name:binderOn(),files:true};
+      return {name:binderOn(),files:true,page:projPageNext};
     if(typeof projPageKey!=='undefined'&&projPageKey==='empty'&&projPageBn)
-      return {name:projPageBn,files:true};
+      return {name:projPageBn,files:true,page:projPageNext};
     return {name:pres.name,slide:cur};
   };
   /* ...and that place reached again, by Back or Forward or the address:
-     the project's File control with no file open, its tabs as they are */
-  window.SemApp.deckFilesOpen=function(nm){
-    if(!nm||typeof projRec!=='function'||!projRec(nm)) return false;
-    if(binderOn()===nm&&!deckEl.hidden){projEmptyOpen(nm);return true;}
-    return window.SemApp.deckOpen(nm,0);
+     the project's File control with no file open, or its `page`, its tabs
+     as they are */
+  window.SemApp.deckFilesOpen=function(nm,page){
+    var b=nm&&typeof projRec==='function'&&projRec(nm);
+    if(!b) return false;
+    if(!page||!projTabKeyOk(b,page)) page='';
+    if(binderOn()===nm&&!deckEl.hidden){
+      if(page) projTabShow(nm,page); else projEmptyOpen(nm);
+      return true;
+    }
+    projPageNext=page;
+    if(window.SemApp.deckOpen(nm,0)) return true;
+    projPageNext='';
+    return false;
   };
   /* each slide's page, for the browser suites */
   window.SemApp.deckPages=function(){

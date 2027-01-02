@@ -9,13 +9,13 @@
     var d=document.getElementById('doc-toast');
     if(d&&!d.hidden){d.hidden=true;clearTimeout(d._tm);}
   }
-  /* a message said while History, Review or another whole-screen panel on
-     the body is open is said over it, not dimmed underneath; it goes back
-     afterwards */
+  /* a message said while History, Review, the library or another panel on
+     the body is open is said over it, not dimmed underneath, where its Undo
+     could not be pressed; it goes back afterwards */
   function toastLift(t){
     if(!t) return;
     /* (Home over the editor hides what is in it) */
-    var over=askOver()||!deckEl||deckEl.hidden;
+    var over=askOver()||openDlgUp()||!deckEl||deckEl.hidden;
     if(!t.jvHome) t.jvHome=t.parentNode;
     var host=over?document.body:t.jvHome;
     if(host&&t.parentNode!==host) host.appendChild(t);
@@ -375,16 +375,20 @@
       +'body>.deck-scroll,'
       +'body>.aa-dlg:not([hidden]):not(.ask-dlg)');
   }
+  /* the body's own dialogs that open over the editor: the Open dialog and
+     the library */
+  function openDlgUp(){
+    return document.querySelector('#opendlg:not([hidden]),'
+      +'#presentation-hub:not([hidden])');
+  }
   function askHost(dlg){
     var host=(deckEl&&!deckEl.hidden)?deckEl:document.body;
     /* the Contents view is in #deck, over the slide, and its questions
        stay there with it */
-    /* ...and so do the body's own dialogs that open over the editor (the
-       Open dialog, the library): a failed Open from the editor would be
-       reported underneath the Open dialog, unseen, holding the
-       keyboard. */
-    if(document.querySelector('#opendlg:not([hidden]),'
-      +'#presentation-hub:not([hidden])')) host=document.body;
+    /* ...and so do the body's own dialogs that open over the editor: a
+       failed Open from the editor would be reported underneath the Open
+       dialog, unseen, holding the keyboard. */
+    if(openDlgUp()) host=document.body;
     /* ...and so do the questions of the whole-screen panels and windows on
        the body (History, Review, the Style system, the notes editor,
        Overview, the scrolling page, Saved layouts).
@@ -491,8 +495,12 @@
     function grab(){
       if(!field) return;
       try{field.focus();}catch(e){}
-      if(!multi&&o.select!==false&&field.select&&field.type!=='color')
+      if(!multi&&o.select!==false&&field.select&&field.type!=='color'){
         field.select();
+        /* (o.ending: a file's, left as it is by a new name typed) */
+        if(o.ending) field.setSelectionRange(0,
+          field.value.length-o.ending.length);
+      }
     }
     grab();
     setTimeout(function(){
@@ -1065,8 +1073,8 @@
       if(typeof conflict==='string')
         toast('“'+savedName+'” was changed in another window too. That '
           +'version is kept as “'+conflict+'”',12000);
-      else docToastOnce('Another window also saved. Its changes were added, '
-        +'and “'+savedName+'” is unchanged');
+      else docToastOnce('Saved, with the changes another window made to your '
+        +'other files');
     } else if(!silent){
       toast('Saved');
     }
@@ -1153,7 +1161,9 @@
   }
   function projClash(data,name,rev,mine){
     var t=savedDeck(data.presentations,name);
-    if(!t||!projNew(data,name,rev)||projSame(t,mine)) return null;
+    if(!t||!projNew(data,name,rev)||projSame(t,mine)
+       /* written again by another window, and nothing in it changed */
+       ||projSame(t,savedDeck(projectPres,name))) return null;
     return t;
   }
   /* The file's list is what this window knows, and writes, from now on.
@@ -1170,9 +1180,9 @@
     (list||[]).forEach(function(t){
       if(!t||mine[t.name]||!projNew(data,t.name,rev)) return;
       var open=!!pres&&pres.name===t.name;
-      var here=open?pres:loadDraft(t.name);
-      if(!here||projSame(here,t)) return;
-      if(projSame(here,savedDeck(had,t.name))){
+      var here=open?pres:loadDraft(t.name),was=savedDeck(had,t.name);
+      if(!here||projSame(here,t)||projSame(t,was)) return;
+      if(projSame(here,was)){
         draftDel(t.name);
         if(open) again=true;
       } else projLater[t.name]=normPres(deep(t));
@@ -10043,7 +10053,8 @@
     delete fileHandles[nm];
     /* or a new one of this name made in another window would be written
        over the file this one leaves behind */
-    if(typeof winPost==='function') winPost({t:'file',name:nm,h:null});
+    if(typeof winPost==='function'){
+      winPost({t:'file',name:nm,h:null});winPost({t:'gone',name:nm});}
     delete fileOwed[nm];
     idbDel(HKEYD+nm).catch(function(){});
     histDrop(nm);
@@ -10232,6 +10243,14 @@
     return true;
   }
   window.SemDeckRename=renamePresByName;   /* library rows + tests */
+  /* askText's `check` for a new name for the file `old`: a name another
+     file has is said in the question, which keeps what was typed */
+  function renameCheck(old){
+    return function(v){
+      v=String(v||'').trim();
+      return v&&v!==old&&(savedByName(v)||draftGet(v)||draftUnread(v))
+        ?'There is already a file called “'+v+'”':'';};
+  }
   /* ---- The file follows the name ----
      In the default folder the file is Junoview's own, so it is renamed
      outright: the new name is written and the old file removed. A file

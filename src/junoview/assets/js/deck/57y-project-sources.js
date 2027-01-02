@@ -484,7 +484,7 @@
           });
         });
         projBibMemo=null;
-        clearTimeout(projBibT);
+        projTextDrop();
         projPageNoKeep=true;
         after();
         toast('Replaced “'+nm+'” with '+file.name,5000);
@@ -566,7 +566,7 @@
     }
     if(f.from.k==='nb') return projNbRefresh(bn,id,quiet);
     /* the source's words win over an edit to this page still waiting */
-    if(projPageKey==='f:'+id) clearTimeout(projBibT);
+    if(projPageKey==='f:'+id) projTextDrop();
     var src=f.from.name||nm;
     return projSrcHandle(id).then(function(h){
       if(!h){
@@ -651,7 +651,7 @@
         });
         projDirty(bn,id);
         projBibMemo=null;
-        clearTimeout(projBibT);
+        projTextDrop();
         projPageNoKeep=true;
         projSrcSet(id,'same');
         if(projPageKey==='f:'+id) projPageDraw();

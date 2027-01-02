@@ -474,9 +474,7 @@ HOOKS: dict[str, list[tuple[str, str]]] = {k: v if isinstance(v, list)
                                 "drew"),
     "projTabMenu": ("absent", "a project's tab group only the editor "
                               "drew"),
-    # what References was opened over, and a shared control's tip in the
-    # file's own words
-    "deckHere": ("absent", "no file is on screen before the editor is"),
+    # a shared control's tip in the file's own words
     "deckTip": ("absent", "a starboard's words, on the editor's controls"),
     "deckRecentNames": ("absent", "Home's rows, as deckPreview"),
     "deckRowWords": ("absent", "Home's rows, as deckPreview"),
@@ -529,6 +527,7 @@ HOOKS: dict[str, list[tuple[str, str]]] = {k: v if isinstance(v, list)
     "deckGo": ("absent", "a deck route waits for the editor (applyHash)"),
     "deckOpen": ("absent", "a deck route waits for the editor (applyHash)"),
     "draftsPending": ("absent", "no deck route is applied before it"),
+    "draftAwaited": ("absent", "no deck route is applied before it"),
     "deckOverlayCloseAll": ("absent", "no editor menu can be open"),
     "deckOverShut": ("absent", "nothing of the editor's is open; the app's "
                      "own windows shut (APP.winsShut)"),

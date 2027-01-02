@@ -1730,6 +1730,10 @@
   /* the router asks this before it gives up on a #/pres route: a
      browser-kept deck is invisible to deckOpen until the store answers */
   APP.draftsPending=function(){return !draftsLoaded;};
+  /* ...and this before it opens one that has a file as well. (The one the
+     boot opened on is read again by the boot: initFirstPresentation) */
+  APP.draftAwaited=function(nm){
+    return !draftsLoaded&&draftUnread(nm)&&!(pres&&pres.name===nm);};
   /* ---- IndexedDB, one entry point for every store ----
      The draft store above uses it. Function declarations hoist, `var`
      initialisers do not, and this runs from initFirstPresentation in the
@@ -2056,8 +2060,10 @@
     /* the presentations a talk is made of, which the Files pane lists
        under it (typeof: a test lifts this alone) */
     f.parts=(typeof partLinksOf==='function')?partLinksOf(p):[];
-    /* a binder's members, and which are its own copies */
+    /* a binder's members, which are its own copies, and how many pictures
+       and other files it has beside them */
     f.members=[];f.own=[];
+    f.files=(p.kind==='binder'&&Array.isArray(p.files))?p.files.length:0;
     /* the documents grouped with it */
     f.group=Array.isArray(p.group)?p.group.slice():[];
     /* how many notes a notes page shows (not archived, not binned) */
@@ -2117,11 +2123,13 @@
     var raw=draftGet(name),d=null,hit=false;
     if(raw){try{d=JSON.parse(raw);}catch(e){d=null;}}
     var saved=savedRawByName(name);
+    /* (the draft last: it is the one read back, so what `fn` finds as it
+       goes, such as a name that is free, is the draft's) */
+    if(saved&&fn(saved)) hit=true;
     if(d&&fn(d)){
       draftSet(name,JSON.stringify(d),true);hit=true;
       if(typeof fileStale==='function') fileStale(name);
     }
-    if(saved&&fn(saved)) hit=true;
     if(!d&&saved&&hit&&!(APP.mode==='app'&&projectPres.indexOf(saved)>=0)){
       /* under the name it is listed by (a notebook's deck whose name
          clashes is "name (notebook)", allSaved) */
@@ -2227,6 +2235,7 @@
       where:w.text,whereKind:w.kind,
       parts:p.parts||[],
       binder:p.kind==='binder',members:p.members||[],own:p.own||[],
+      files:p.files||0,
       /* when it was last touched (what a list is ordered by), and of that
          when it was changed and when it was only opened (what its row
          says) */
@@ -2253,9 +2262,7 @@
   function deckRowWords(p){
     if(!p) return '';
     var bits=[];
-    /* a binder has no slides of its own, so it must not read "0 slides".
-       `files`: its pictures and other files, where the caller counted
-       them */
+    /* a binder has no slides of its own, so it must not read "0 slides" */
     if(p.binder){
       var nb=(p.members||[]).length+(p.files||0);
       if(p.members) bits.push(nb+' file'+(nb===1?'':'s'));

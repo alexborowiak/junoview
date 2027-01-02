@@ -131,7 +131,7 @@ def test_a_presentation_opened_lets_a_waiting_notebooks_address_go():
     not bring back, and with no tab to put in front it goes on waiting. A
     presentation opened meanwhile was closed a moment after the next
     notebook arrived, the address applied at last."""
-    got = _run(("routeParse", "updateHash"), """
+    got = _run(("routeParse", "deckHash", "updateHash"), """
 var routeReady=true,routeGoing=false,routeOwed=false,
   pendingRoute='#/doc/sea_ice-2',said=[],deck=null,atServers=false,
   atRefs=false,atHome=false,atGroup='',

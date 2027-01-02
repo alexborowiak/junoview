@@ -104,14 +104,15 @@
   function binderOwnOn(bn){
     return binderOn()===bn&&binderHas(bn,pres.name);
   }
-  /* every copy kept in a binder, listed under its binder (the Files pane)
-     and found by search, not loose among the presentations */
+  /* every copy kept in a binder, and whose it is: listed under its binder
+     (the Files pane) and found by search, not loose among the
+     presentations */
   function binderOwnNames(){
     var out={};
     savedNameList().concat(draftNames()).forEach(function(n){
       var f=presFacts(n);
       if(f&&f.kind==='binder')
-        (f.own||[]).concat(f.gone||[]).forEach(function(d){out[d]=1;});
+        (f.own||[]).concat(f.gone||[]).forEach(function(d){out[d]=n;});
     });
     return out;
   }

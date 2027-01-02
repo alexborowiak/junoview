@@ -1238,6 +1238,9 @@
     /* an open presentation owns the window even with no notebook behind
        it — a self-contained deck is a document in its own right */
     var deckOn=!!(APP.deckState&&APP.deckState());
+    /* (up over the Servers or the References page, it is where you are, and
+       the page's tab is there to go back by) */
+    if(deckOn){svLeave();rfLeave();}
     /* an open collection needs no notebook either */
     var act=APP.active&&APP.shells[APP.active];
     var colOn=!!(act&&act.collection)&&!atHome;
@@ -1935,15 +1938,14 @@
   }
   /* File's Open rows that are app.js's own, not held for the editor.
      Project presses Home's Open a project in this press, so its folder
-     picker is one that was asked for (a browser that cannot open a folder
-     is offered neither); Logbook, Starboard and Notes open the Open
-     pop-up at that kind's list. */
+     picker is one that was asked for; Logbook, Starboard and Notes open
+     the Open pop-up at that kind's list. */
   function fileOpenRowsBoot(){
     var menu=$('#app-file-menu');
     if(!menu) return;
     var op=$('#file-openproj'),opReal=$('#welcome-openfolder');
     if(op){
-      if(!opReal||!window.showDirectoryPicker) op.hidden=true;
+      if(!opReal) op.hidden=true;
       else op.addEventListener('click',function(){opReal.click();});
     }
     $$('.dc-mi[data-op]',menu).forEach(function(r){
@@ -3602,7 +3604,6 @@
       var b=row.querySelector(q);
       return b?function(){b.click();}:null;}
     var file=row.dataset.file,proj=row.dataset.project,rows=[],
-      ren=file?APP.deckRename:proj?APP.deckFolderRename:null,
       fold=row.querySelector('.recent-fold'),pin=press('.recent-pin'),
       off=row.querySelector('.recent-x:not(.recent-bin)'),
       bin=press('.recent-bin');
@@ -3610,9 +3611,8 @@
       if(proj&&APP.deckFolderOpen){APP.deckFolderOpen(proj,'');goHome(false);}
       else row.click();}]);
     if(fold) rows.push(['folder','Open the project',press('.recent-fold')]);
-    if(ren) rows.push(['text','Rename',function(){
-      ren(file||proj,function(){
-        if(proj) renderWelcomeFolders(); else renderWelcomePres();});}]);
+    if(file||proj) rows.push(['text','Rename',function(){
+      homeRowRename(row);}]);
     if(file&&row.dataset.dup&&APP.deckDuplicate)
       rows.push(['copy','Duplicate',function(){
         APP.deckDuplicate(file,renderWelcomePres);}]);
@@ -4101,8 +4101,7 @@
   }
   function gpShow(id){
     if(!tgFind(id)) return;
-    var cl=document.body.classList;
-    if(cl.contains('slide-editing')&&APP.deckClose) APP.deckClose();
+    deckAside();
     atHome=false;
     svLeave();
     rfLeave();
@@ -4409,8 +4408,7 @@
     /* {guide:1}: Live share with no server to share on opens the steps
        for getting one */
     if(o&&o.guide){svGuide=true;svAdding=false;}
-    var cl=document.body.classList;
-    if(cl.contains('slide-editing')&&APP.deckClose) APP.deckClose();
+    deckAside();
     gpLeave();
     rfLeave();
     atHome=false;
@@ -5099,27 +5097,24 @@
     atRefs=false;
     rfTabSync();
   }
-  /* the file or project the page was opened over: Close goes back to it */
-  var rfFrom=null;
+  /* the address of what was in the editor when the page was opened: Close
+     goes back to it, to the same slide or page and in the same project */
+  var rfFrom='';
   function rfOff(){
     if(!atRefs) return;
-    var a=APP.active,f=rfFrom;rfFrom=null;
-    if(f&&f.proj?APP.deckFolderOpen:f&&APP.deckChoose){
-      rfLeave();
-      if(f.proj) APP.deckFolderOpen(f.proj,''); else APP.deckChoose(f.name);
-      goHome(false);
-      return;
-    }
-    if(a&&APP.shells[a]){rfLeave();activate(a);}
-    else {rfLeave();goHome(true);}
+    var a=APP.active,f=rfFrom;rfFrom='';
+    rfLeave();
+    /* (the page's own entry in the history becomes the file's) */
+    if(f){lastView=null;routeTo(f);}
+    if(APP.deckState&&APP.deckState()) goHome(false);
+    else if(a&&APP.shells[a]) activate(a);
+    else goHome(true);
   }
   /* o.view: 'all' | 'global' | 'proj' | 'file'; o.proj, o.file: which */
   function rfShow(o){
     if(!rfPlace()) return;
-    var cl=document.body.classList;
-    if(!atRefs) rfFrom=(cl.contains('slide-editing')&&APP.deckHere)
-      ?APP.deckHere():null;
-    if(cl.contains('slide-editing')&&APP.deckClose) APP.deckClose();
+    var from=deckAside();
+    if(from||!atRefs) rfFrom=from;
     gpLeave();svLeave();
     atHome=false;
     atRefs=true;rfKeep(true);
@@ -5404,7 +5399,9 @@
   }
   function opOutside(e){
     var p=$('#open-pop'),t=e.target;
-    if(p&&!p.contains(t)&&!(opFrom&&opFrom.contains(t))) opShut(false);
+    /* (nor the message that says why something did not open) */
+    if(p&&!p.contains(t)&&!(opFrom&&opFrom.contains(t))
+       &&!(t.closest&&t.closest('#ask-dlg'))) opShut(false);
   }
   function opKey(e){
     var p=$('#open-pop'),ae=document.activeElement;
@@ -5538,8 +5535,12 @@
     try{list=APP.deckRecentNames()||[];}catch(e){}
     function deckRow(host,p){
       var words=APP.deckRowWords?APP.deckRowWords(p):'';
-      /* under its project's heading, without the project's name again */
-      var nm=pj&&p.name.indexOf(pj+' - ')===0?p.name.slice(pj.length+3):p.name;
+      /* a project's file goes by its name there. Under its project's
+         heading that is all; another says which project it is in. */
+      var of=p.binder?'':p.proj||((APP.deckFolderOf
+        &&APP.deckFolderOf(p.name))||[])[0]||'';
+      var nm=homeShortName(p.name,of);
+      if(of&&of!==pj) words='in “'+of+'”'+(words?', '+words:'');
       opRow(host,p.binder?'folder':p.col?'collect':p.view?'eye'
         :p.kind==='logbook'?'logbook':p.kind==='starboard'?'starboard'
         :p.kind==='notes'?'notes'
@@ -5726,10 +5727,11 @@
       if(!v) return;
       var go=nbf.querySelector('.dbtn');
       if(go){go.disabled=true;go.textContent='Opening';}
-      Promise.resolve(openTyped(v)).then(function(){},function(){})
-        .then(function(){
+      Promise.resolve(openTyped(v)).then(null,function(){return '';})
+        .then(function(was){
           if(go){go.disabled=false;go.textContent='Open';}
-          opShut(false);
+          /* what did not open stays in its box, to be put right */
+          if(was!=='') opShut(false);
         });
     });
     var rf=$('#op-repo-form');
@@ -5791,29 +5793,35 @@
       .filter(Boolean).map(function(p){
         try{return decodeURIComponent(p);}catch(e){return p;}});
   }
+  /* the address of what is in the editor, '' with the editor not up */
+  function deckHash(){
+    /* a project's File control with no file open: the project's own
+       address, so Back never lands on the file loaded under the page */
+    var w=APP.deckWhere&&APP.deckWhere();
+    /* a project somebody shared keeps the address it was opened by */
+    if(w&&w.hash) return w.hash;
+    if(w&&w.files) return '#/pres/'+encodeURIComponent(w.name)+'/files'
+      +(w.page?'/'+encodeURIComponent(w.page):'');
+    var d=APP.deckState&&APP.deckState();
+    return d&&d.name
+      ?(d.learn?'#/learn/'+d.learn:'#/pres/'+encodeURIComponent(d.name))
+        +(d.slide!=null?('/s'+(d.slide+1)):''):'';
+  }
   function updateHash(){
     if(!routeReady) return;
     /* on the way to an address: written once, there (routeTo) */
     if(routeGoing){routeOwed=true;return;}
     /* the address is a presentation's that is still on its way */
     if((APP.learnOpening&&APP.learnOpening())||hashComing()) return;
-    /* a project's File control with no file open: the project's own
-       address, so Back never lands on the file loaded under the page */
-    var w=APP.deckWhere&&APP.deckWhere();
-    /* a project somebody shared keeps the address it was opened by */
-    if(w&&w.hash){setHash(w.hash);return;}
-    if(w&&w.files){
-      setHash('#/pres/'+encodeURIComponent(w.name)+'/files');return;}
-    var d=APP.deckState&&APP.deckState();
-    if(d&&d.name){
+    var at=deckHash();
+    if(at){
       /* A presentation is on screen while the address the page opened with
          still waits for its notebook (one a refresh could not bring back).
          Opening the presentation is the newer place to be: without this the
          address is applied when the next notebook arrives, and closes the
          editor a moment after that notebook was opened from it. */
       if(pendingRoute&&routeParse(pendingRoute)[0]==='doc') pendingRoute=null;
-      setHash((d.learn?'#/learn/'+d.learn:'#/pres/'+encodeURIComponent(d.name))
-        +(d.slide!=null?('/s'+(d.slide+1)):''));
+      setHash(at);
       return;
     }
     /* Home over open notebooks is a view of its own, so Back from a
@@ -5854,6 +5862,18 @@
   function learnNamed(name){
     var l=(APP.mode==='web'&&APP.web&&APP.web.learn)||{};
     return Object.keys(l).filter(function(id){return l[id]===name;})[0]||'';
+  }
+  /* The editor put away for a page of the app's own, which writes its own
+     address: nothing between the two is an entry in the history, so Back
+     goes from the page to the file. The file's address, or '' with the
+     editor not up. */
+  function deckAside(){
+    if(!document.body.classList.contains('slide-editing')||!APP.deckClose)
+      return '';
+    var from=deckHash(),was=routeGoing;
+    routeGoing=true;
+    try{APP.deckClose();}finally{routeGoing=was;}
+    return from;
   }
   /* idempotent: applying the hash for the view already showing is a no-op,
      so a programmatic setHash -> hashchange never loops or double-renders */
@@ -5913,19 +5933,18 @@
       if(atHome&&APP.order.length) goHome(false);
       if(atGroup) gpOff();
       if(atServers) svOff();
+      rfFrom='';
       if(atRefs) rfOff();
       return;
     }
-    /* the Servers page */
+    /* the Servers page (it and the next put the editor away: deckAside) */
     if(parts[0]==='servers'){
-      if(open&&APP.deckClose) APP.deckClose();
-      if(!atServers) svShow();
+      if(open||!atServers) svShow();
       return;
     }
     /* the References page */
     if(parts[0]==='references'){
-      if(open&&APP.deckClose) APP.deckClose();
-      if(!atRefs) rfShow();
+      if(open||!atRefs) rfShow();
       return;
     }
     /* a group's page; a group that has gone is the view showing */
@@ -5942,10 +5961,18 @@
       goHome(true);
       return;
     }
+    /* The copy of it in the browser's store may be newer than its file's,
+       and is not here yet: opened now it would show the older one, and the
+       next edit would go to that. The store's answer tries again. */
+    if(parts[0]==='pres'&&parts[1]&&APP.draftAwaited
+       &&APP.draftAwaited(parts[1])){
+      pendingRoute=hash;routeWaits=true;return;
+    }
     if(parts[0]==='pres'&&parts[1]&&parts[2]==='files'&&APP.deckFilesOpen){
       var wh=APP.deckWhere&&APP.deckWhere();
-      if(wh&&wh.files&&wh.name===parts[1]) return;
-      if(APP.deckFilesOpen(parts[1])) return;
+      if(wh&&wh.files&&wh.name===parts[1]
+         &&(wh.page||'')===(parts[3]||'')) return;
+      if(APP.deckFilesOpen(parts[1],parts[3])) return;
     }
     if(parts[0]==='pres'&&parts[1]){
       var slide=routeSlide(parts[2]);
@@ -23439,8 +23466,10 @@
      name like `paper.tex` is opened rather than listed as a directory.
      What it opens is returned, to wait on. */
   function openTyped(v){
-    /* Windows' Copy as path puts quotes round it */
+    /* Windows' Copy as path puts quotes round it; a browser or an editor
+       gives a file's path as a file:// link */
     v=String(v||'').trim().replace(/^"(.*)"$/,'$1').trim();
+    if(APP.mode!=='web') v=fileLinkPath(v);
     if(!v) return null;
     /* a link of Share a link, pasted instead of followed */
     if(/^https?:\/\/[^#]*#\/open\/./i.test(v)){
@@ -23462,6 +23491,13 @@
     if(!dlg||dlg.hidden){dlgDir=v;showDlg();}
     else listDir(v);
     return null;
+  }
+  function fileLinkPath(v){
+    if(!/^file:\/\//i.test(v)) return v;
+    /* (//server/share, on another computer, keeps its two slashes) */
+    v=v.slice(7).replace(/^localhost(?=\/)/i,'').replace(/^(?!\/)/,'//')
+      .replace(/^\/([a-z]:)/i,'$1');
+    try{return decodeURIComponent(v);}catch(e){return v;}
   }
   var listAsk=0;   /* only the folder asked for last is listed */
   function listDir(dir){
@@ -23650,7 +23686,7 @@
   function renderRecent(){
     var host=$('#welcome-recent'),pinHost=$('#welcome-nb-pins');
     if(!host||!pinHost) return;
-    var pins=nbPinned();
+    var pins=nbPinned(),at=homeFocusAt();
     var rec=((APP.project&&APP.project.recent)||[])
       .filter(function(r){return pins.indexOf(r)<0;}).slice(0,6);
     /* the repositories opened lately head Recent, three at most, and never
@@ -23660,6 +23696,7 @@
       .slice(0,3).concat(rec);
     fillRecent(pinHost,pins,pins);
     fillRecent(host,rec,pins);
+    homeFocusBack(at);
     syncJump();
     homeAllAgain();
   }
@@ -23921,6 +23958,7 @@
        keeps twelve) */
     var pins=list.filter(function(p){return p.pinned;});
     var rest=list.filter(function(p){return !p.pinned;});
+    var at=homeFocusAt();
     [[pinHost,pins],[host,rest]].forEach(function(x){
       x[0].innerHTML='';x[0].hidden=!x[1].length;
       x[1].forEach(function(p){x[0].appendChild(homeDeckRow(p));});
@@ -23934,19 +23972,17 @@
         e.stopPropagation();homeShowOff=!homeShowOff;renderWelcomePres();});
       host.appendChild(mo);host.hidden=false;
     }
+    homeFocusBack(at);
     if(sideNow==='folder') renderWelcomeFolders();
     syncJump();
     homeAllAgain();
   }
   /* the files `have` (the recent ones) does not list already, a project's
      and your others, less those taken off the list by their row's x
-     (homeHiddenAdd); with `off`, those alone */
+     (homeHide); with `off`, those alone */
   function homeProjectFiles(have,off){
-    var seen={},out=[],hid=homeHidden();
+    var seen={},out=[],hid=homeOffLeft(have);
     (have||[]).forEach(function(p){if(p) seen[p.name]=1;});
-    /* opened again: on the list again */
-    if(hid.some(function(n){return seen[n];}))
-      homeHiddenSet(hid=hid.filter(function(n){return !seen[n];}));
     var pf=[];
     try{pf=(APP.deckProjectFiles&&APP.deckProjectFiles())||[];}catch(e){}
     pf.forEach(function(p){
@@ -23954,10 +23990,18 @@
         seen[p.name]=1;out.push(p);}});
     return out;
   }
-  /* Home lists every file, so a row's x keeps its file off the list in
-     this browser as well as off Recent. Opened again it is back, and the
-     line under the list shows them. */
+  /* Home lists every file, so a row's x keeps its file or project off the
+     list in this browser as well as off Recent. Opened again it is back, and
+     the line under the list shows them. */
   var HOME_OFF_FILES_KEY='junoview:home-off-files';
+  /* the names still off it: less any Recent (`have`) has again */
+  function homeOffLeft(have){
+    var hid=homeHidden(),seen={};
+    (have||[]).forEach(function(p){if(p) seen[p.name]=1;});
+    if(hid.some(function(n){return seen[n];}))
+      homeHiddenSet(hid=hid.filter(function(n){return !seen[n];}));
+    return hid;
+  }
   /* A row opens on the first press of a double-click. The second would land
      on what that opened (an object picked up, the caret moved), so the rest
      of the double-click goes nowhere. */
@@ -23993,9 +24037,19 @@
       JSON.stringify(o.slice(-200)));}
     catch(e){}
   }
-  function homeHiddenAdd(name){
-    var o=homeHidden();
+  /* a file or project off the list: answers with the way back */
+  function homeHide(name){
+    var o=homeHidden(),
+      back=APP.deckRecentDrop?APP.deckRecentDrop(name):null;
     if(o.indexOf(name)<0) homeHiddenSet(o.concat([name]));
+    return function(){homeShow(name);if(back) back();};
+  }
+  function homeShow(name){
+    function not(n){return n!==name;}
+    homeHiddenSet(homeHidden().filter(not));
+    var a=homeHiddenKept();
+    if(a.length) try{localStorage.setItem(HOME_HIDDEN_KEY,
+      JSON.stringify(a.filter(not)));}catch(e){}
   }
   var homeShowOff=false;
   /* a file's name as its project shows it: a copy kept in a project is
@@ -24136,17 +24190,10 @@
       x.addEventListener('click',function(e){
         e.stopPropagation();e.preventDefault();
         pvCardHide();
-        if(p.off) homeHiddenSet(homeHidden().filter(function(n){
-          return n!==p.name;}));
+        if(p.off) homeShow(p.name);
         else {
-          var back=APP.deckRecentDrop(p.name);
-          homeHiddenAdd(p.name);
-          homeOffSaid(nm.textContent,function(){
-            homeHiddenSet(homeHidden().filter(function(n){
-              return n!==p.name;}));
-            if(back) back();
-            renderWelcomePres();
-          });
+          var back=homeHide(p.name);
+          homeOffSaid(nm.textContent,function(){back();renderWelcomePres();});
         }
         renderWelcomePres();
       });
@@ -24217,7 +24264,7 @@
       hiddenN++;return false;});
     /* Pinned, and the rest by when each was last opened (as the
        presentations' two columns) */
-    var pinned=list.filter(function(f){return f.pinned;});
+    var pinned=list.filter(function(f){return f.pinned;}),at=homeFocusAt();
     var rest=list.filter(function(f){return !f.pinned;}).sort(function(a,b){
       return ((b.at||0)-(a.at||0))||rpByName(a.name,b.name);});
     if(pinHost){pinHost.innerHTML='';pinHost.hidden=!pinned.length;}
@@ -24242,6 +24289,7 @@
         homeShowHidden=!homeShowHidden;renderWelcomeFolders();});
       host.appendChild(more);
     }
+    homeFocusBack(at);
     syncJump();
     homeAllAgain();
   }
@@ -24280,9 +24328,11 @@
     x.setAttribute('aria-label',x.title);
     x.addEventListener('click',function(e){
       e.stopPropagation();e.preventDefault();pvCardHide();
-      homeHideFolder(f.name,!isHid);
-      if(!isHid) homeOffSaid(f.name,function(){
-        homeHideFolder(f.name,false);renderWelcomeFolders();});
+      if(isHid) homeShow(f.name);
+      else {
+        var back=homeHide(f.name);
+        homeOffSaid(f.name,function(){back();renderWelcomeFolders();});
+      }
       renderWelcomeFolders();
     });
     b.appendChild(x);
@@ -24308,22 +24358,14 @@
       if(APP.deckFolderOpen) APP.deckFolderOpen(f.name,'');
       goHome(false);
     }
-    function rename(){
-      clearTimeout(wait);pvCardHide();
-      if(APP.deckFolderRename) APP.deckFolderRename(f.name,
-        renderWelcomeFolders);
-    }
     b.addEventListener('click',function(e){
       pvCardHide();clearTimeout(wait);
       if(!nm.contains(e.target)){homeOpened(e);open();}
       else if(e.detail<2) wait=setTimeout(open,350);
     });
     nm.addEventListener('dblclick',function(e){
-      e.stopPropagation();e.preventDefault();rename();});
-    b.addEventListener('keydown',function(e){
-      if(e.key!=='F2'||e.target!==b) return;
-      e.preventDefault();rename();
-    });
+      e.stopPropagation();e.preventDefault();
+      clearTimeout(wait);homeRowRename(b);});
     b.addEventListener('mouseenter',function(){pvCardShow(b,f.name);});
     b.addEventListener('mouseleave',pvCardHideSoon);
     b.addEventListener('focus',function(){pvCardShow(b,f.name);});
@@ -24333,16 +24375,56 @@
   /* ---- Home's rows by key ----
      Up, Down, Home and End go from row to row of the list on screen, F2
      renames the one they are on and Delete asks to delete it: what its menu
-     has (homeRowMenu). */
+     has (homeRowMenu).
+     A list is made again on every change, so what the keyboard is on is
+     looked for in the new one (homeFocusAt before it, homeFocusBack after):
+     the same button of the same row or, when that file has gone, the row now
+     in its place. Nothing is looked for while the pointer is in use. */
+  var homeByKey=false,homeWas=null;
+  function homeRowsIn(side){
+    return $$('.recent-i',side).filter(function(x){
+      return x.getClientRects().length;});
+  }
+  function homeRowName(r){
+    return r.dataset.project||r.dataset.file||r.title;}
+  function homeFocusAt(){
+    var a=document.activeElement;
+    /* (a question asked from a row has the focus until it is answered) */
+    if(a&&a.closest('#ask-dlg')) a=homeWas;
+    var r=homeByKey&&a&&a.closest('.recent-i'),
+      side=r&&r.closest('.wj-side');
+    return side?{side:side,nm:homeRowName(r),i:homeRowsIn(side).indexOf(r),
+      b:$$('button',r).indexOf(a)}:null;
+  }
+  function homeFocusBack(at){
+    if(!at||at.side.contains(document.activeElement)) return;
+    var all=homeRowsIn(at.side),
+      to=all.filter(function(r){return homeRowName(r)===at.nm;})[0];
+    to=(to&&$$('button',to)[at.b])||to||all[Math.min(at.i,all.length-1)];
+    if(to) to.focus({preventScroll:true});
+  }
+  /* a new name for the row's file or project: the keyboard goes with it */
+  function homeRowRename(b){
+    var proj=b.dataset.project,side=b.closest('.wj-side'),
+      ren=proj?APP.deckFolderRename:APP.deckRename;
+    pvCardHide();
+    if(ren) ren(proj||b.dataset.file,function(to){
+      if(proj) renderWelcomeFolders(); else renderWelcomePres();
+      if(homeByKey) homeRowsIn(side).forEach(function(r){
+        if(homeRowName(r)===to) r.focus();});
+    });
+  }
   (function(){
     var wel=$('#welcome'); if(!wel) return;
+    wel.addEventListener('keydown',function(){homeByKey=true;},true);
+    wel.addEventListener('pointerdown',function(){homeByKey=false;},true);
+    wel.addEventListener('focusin',function(e){homeWas=e.target;});
     wel.addEventListener('keydown',function(e){
       var b=e.target;
       if(e.defaultPrevented||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey
          ||!b.classList||!b.classList.contains('recent-i')) return;
       if(/^(ArrowUp|ArrowDown|Home|End)$/.test(e.key)){
-        var all=$$('.recent-i',b.closest('.wj-side')||wel).filter(
-            function(x){return x.getClientRects().length;}),
+        var all=homeRowsIn(b.closest('.wj-side')||wel),
           i=all.indexOf(b),n=all.length-1,
           to=e.key==='Home'?0:e.key==='End'?n:e.key==='ArrowUp'?i-1:i+1;
         e.preventDefault();
@@ -24350,9 +24432,8 @@
       } else if(e.key==='Delete'){
         var bin=$('.recent-bin',b);
         if(bin){e.preventDefault();bin.click();}
-      } else if(e.key==='F2'&&b.dataset.file&&APP.deckRename){
-        e.preventDefault();
-        APP.deckRename(b.dataset.file,renderWelcomePres);
+      } else if(e.key==='F2'&&(b.dataset.file||b.dataset.project)){
+        e.preventDefault();homeRowRename(b);
       }
     });
   })();
@@ -24474,15 +24555,18 @@
        pinned one stays. */
     var fqAll=String(($('#wj-all-find')||{}).value||'').trim();
     if(!fqAll) files=files.filter(function(p){return p.pinned||!p.proj;});
+    /* ...as it does those taken off the list, each with its way back */
+    else if(!kept) homeProjectFiles(decks,true).forEach(function(p){
+      p.off=1;files.push(p);});
     decks.concat(files).forEach(function(p){
       if(!p.binder) items.push({pin:!!p.pinned,at:p.at||0,key:'d:'+p.name,
-        nm:p.short||p.name,kind:p.kind||'presentation',
+        nm:p.name,p:p,kind:p.kind||'presentation',
         row:function(){return homeDeckRow(p);}});
     });
     var hid=homeHiddenFolders();
     folds.forEach(function(f){
-      if(hid.indexOf(f.name)<0) items.push({pin:!!f.pinned,at:f.at||0,
-        key:'f:'+f.name,nm:f.name,kind:'project',
+      if(fqAll||hid.indexOf(f.name)<0) items.push({pin:!!f.pinned,
+        at:f.at||0,key:'f:'+f.name,nm:f.name,kind:'project',
         row:function(){return homeFolderRow(f,hid);}});
     });
     var pins=nbPinned(),at=nbAtAll(),seen={};
@@ -24504,7 +24588,13 @@
     if(fq) items=items.filter(function(it){
       var n=String(it.nm||'').toLowerCase();
       return fq.split(/\s+/).every(function(w){return n.indexOf(w)>=0;});});
-    function byName(a,b){return rpByName(a.nm||'',b.nm||'');}
+    /* (a project's file by the name its row has, without the project's) */
+    if(so) items.forEach(function(it){
+      var p=it.p,f=p&&(p.proj||(APP.deckFolderOf?APP.deckFolderOf(p.name)
+        :p.folds0||[])[0]);
+      it.sn=f?homeShortName(p.name,f):it.nm;
+    });
+    function byName(a,b){return rpByName(a.sn||'',b.sn||'');}
     if(so==='name') items.sort(byName);
     else if(so==='kind') items.sort(function(a,b){
       return String(a.kind||'').localeCompare(String(b.kind||''))||byName(a,b);});
@@ -24512,6 +24602,7 @@
     var nof=$('#wj-all-nofind');
     if(nof) nof.hidden=!(fq&&allN&&!items.length);
     var N=12;
+    var on=homeFocusAt();
     host.innerHTML='';
     host.hidden=!items.length;
     (homeAllMore||fq?items:items.slice(0,N)).forEach(function(it){
@@ -24519,12 +24610,13 @@
       if(it.key) el.dataset.homeKey=it.key;
       host.appendChild(el);
     });
+    homeFocusBack(on);
     var none=$('#wj-none-all');
     /* (kept rows shown: the editor's are on their way, not "Loading") */
     if(none) none.hidden=!!items.length||(!!kept&&!items.length)||!!allN;
     if(more){
       more.hidden=items.length<=N||!!fq;
-      more.textContent=homeAllMore?'Show the newest '+N
+      more.textContent=homeAllMore?'Show '+(so?'the first ':'the newest ')+N
         :'Show all '+items.length+' files';
     }
   }
@@ -24611,16 +24703,20 @@
     return shut;
   }
   var HOME_HIDDEN_KEY='junoview:home-hidden-folders',homeShowHidden=false;
-  function homeHiddenFolders(){
+  /* The projects off the list: those among the files off it, and a list of
+     projects alone, which a browser may hold and which stay off until the
+     row's own button. */
+  function homeHiddenKept(){
     var a=[];
     try{a=JSON.parse(localStorage.getItem(HOME_HIDDEN_KEY)||'[]');}
     catch(e){a=[];}
     return Array.isArray(a)?a:[];
   }
-  function homeHideFolder(name,hide){
-    var a=homeHiddenFolders().filter(function(n){return n!==name;});
-    if(hide) a.push(name);
-    try{localStorage.setItem(HOME_HIDDEN_KEY,JSON.stringify(a));}catch(e){}
+  function homeHiddenFolders(){
+    var rec=[];
+    if(homeHidden().length)
+      try{rec=(APP.deckRecentNames&&APP.deckRecentNames())||[];}catch(e){}
+    return homeHiddenKept().concat(homeOffLeft(rec));
   }
 
   /* ---- Home's click-through players ----
@@ -25766,7 +25862,9 @@
     });
     /* a new folder (the editor's question), and a folder on this computer:
        its picker is opened in the press itself, as Open/Import's is, and
-       the folder is handed to the editor once it is here */
+       the folder is handed to the editor once it is here. A browser that
+       cannot open a folder opens a project's one file instead, down
+       Open/Import's own path. */
     var wNewFold=$('#welcome-newfolder');
     if(wNewFold) wNewFold.addEventListener('click',function(){
       if(!APP.deckFolderNew) return;
@@ -25774,9 +25872,12 @@
     });
     var wOpenFold=$('#welcome-openfolder');
     if(wOpenFold){
-      if(!window.showDirectoryPicker) wOpenFold.hidden=true;
       wOpenFold.addEventListener('click',function(){
-        if(!window.showDirectoryPicker) return;
+        if(!window.showDirectoryPicker){
+          var one=$('#openimportfile');
+          if(one) one.click();
+          return;
+        }
         window.showDirectoryPicker({mode:'readwrite',id:'junoview-folders'})
           .then(function(h){
             jvDeck.load();

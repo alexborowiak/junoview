@@ -2465,8 +2465,11 @@ dialog.install-dlg::backdrop{background:var(--overlay,#061019a8);}
   white-space:nowrap;font:12px var(--sans);color:var(--chrome-ink-2);}
 
 /* ---------- presentation library: shared by Home and the deck drawer -- */
+/* its top is where a full one's is, so that what is typed in Find stays
+   where it is while the list grows and shrinks */
 .presentation-hub{position:fixed;inset:0;z-index:240;display:flex;
-  align-items:center;justify-content:center;padding:22px;
+  align-items:flex-start;justify-content:center;
+  padding:max(4vh,calc(50vh - 400px)) 22px 22px;
   background:var(--overlay,#061019a8);}
 .presentation-hub[hidden]{display:none;}
 .presentation-hub-card{width:min(1180px,96vw);max-height:min(800px,92vh);
