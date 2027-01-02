@@ -54,9 +54,12 @@
     function val(n,a){
       return dxiA(dxiKid(pr,n)||by(cid,n)||by(psid,n),a||'val')||'';
     }
-    var u=val('u'),va=val('vertAlign'),col=val('color'),shd=val('shd','fill');
-    return {b:on('b'),i:on('i'),u:!!u&&u!=='none',
-      s:on('strike')||on('dstrike'),caps:on('caps'),hide:on('vanish'),
+    var u=dxiUl(val('u')),uc=val('u','color'),va=val('vertAlign'),
+      col=val('color'),shd=val('shd','fill');
+    return {b:on('b'),i:on('i'),u:u,
+      uc:u&&/^[0-9a-f]{6}$/i.test(uc)?uc.toLowerCase():'',
+      s:on('strike')||on('dstrike'),hide:on('vanish'),
+      caps:on('caps')?'all':on('smallCaps')?'small':'',
       va:va==='superscript'?'sup':va==='subscript'?'sub':'',
       color:/^[0-9a-f]{6}$/i.test(col)?col.toLowerCase():'',
       size:(+val('sz')||0)/2,

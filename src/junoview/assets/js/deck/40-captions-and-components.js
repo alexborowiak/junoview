@@ -364,10 +364,12 @@
      'How each clone arrives, leaves and moves']];
   var CMP_FIELDS={
     text:['size','font','b','i','u','strike','align','lh','pspace','paft',
-      'ind','list','arc','color','txcol','txop','thead','grid','cols','ts',
-      'chs','tol','tsh','tgl'],                            /* text effects */
+      'ind','list','arc','warp','color','txcol','txop','thead','grid','cols',
+      'tstyle','band','first','lines','line',
+      'ts','chs','tol','tsh','tgl','tgr','tul','tcs'],     /* text effects */
     fill:['bg','bgc','bgcol','bgop','fill','fillc','grad','fp','op','blend','sw','dash','head',
-      'tail','nohead','hsz','shadow','pfx','bdc','bw','bds'],   /* border */
+      'tail','nohead','hsz','shadow','pfx','bdc','bw','bds',    /* border */
+      'rad','glow','soft','refl'],
     size:['curve','bend'],
     turn:['rot','flipH','flipV'],
     crop:['crop','win'],
@@ -378,13 +380,14 @@
   var CMP_FINE_FIELDS={
     font:['font','b','i','u','strike'],
     textSize:['size'],textColor:['color','txcol'],textOpacity:['txop'],
-    textFx:['chs','tol','tsh','tgl'],                      /* text effects */
+    textFx:['chs','tol','tsh','tgl','tgr','tul','tcs'],    /* text effects */
     textAlign:['align'],
-    textSpace:['lh','pspace','paft','ind','list','arc'],
+    textSpace:['lh','pspace','paft','ind','list','arc','warp'],
     boxFill:['bg','bgc','bgcol','fill','fillc','grad','fp'],
     bgOpacity:['bgop'],border:['sw','dash','head','tail','nohead','hsz','bdc','bw',
-      'bds'],
-    opacity:['op','blend'],shadow:['shadow'],picture:['pfx']};
+      'bds','rad'],
+    opacity:['op','blend'],shadow:['shadow','glow','soft','refl'],
+    picture:['pfx']};
   /* never content: which set and member, ties and ids that name things on
      one slide, the per-object switches, and the geometry the Size and
      Position switches place. Nor a label: references point at one thing,
@@ -1323,9 +1326,10 @@
     ['bgOpacity','Background opacity',
      'How see-through the background is'],
     ['border', 'Border or line',
-     'The border colour and weight, or a line\u2019s style and ends'],
+     'The border colour, weight and corners, or a line\u2019s style and ends'],
     ['opacity','Object opacity',   'How see-through the whole object is'],
-    ['shadow', 'Shadow',           'The shadow under the object'],
+    ['shadow', 'Shadow',
+     'The shadow under the object, its glow, soft edges and reflection'],
     ['picture','Picture corrections',
      'Brightness, contrast, saturation and greyscale'],
     ['turn',   'Rotation',
@@ -1378,7 +1382,8 @@
     var text={text:1,cell:1,table:1,code:1};
     var fill={text:1,cell:1,table:1,code:1,rect:1};
     var background={text:1,cell:1,table:1,code:1};
-    var edge={text:1,cell:1,table:1,code:1,rect:1,arrow:1,draw:1};
+    var edge={text:1,cell:1,table:1,code:1,rect:1,arrow:1,draw:1,
+      image:1,video:1,flip:1,chart:1,html:1,web:1,camera:1};
     var pic={image:1,cell:1};
     function supports(a){
       if(k==='text'||k==='font'||k==='textSize'||k==='textColor'

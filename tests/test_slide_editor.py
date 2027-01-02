@@ -1836,7 +1836,8 @@ def test_maths_typesets_the_moment_you_click_away(out):
     # and a box holding a figure or citation token opens as tokens
     assert "if(!el.querySelector('mjx-container')&&!hasTok) return;" in out
     assert "var h=getHtml&&getHtml();" in out
-    assert "if(h){el.innerHTML=sanitizeRich(h).html;tfxRuns(el);}" in out
+    assert ("if(h){el.innerHTML=sanitizeRich(h).html;tfxRuns(el);"
+            "hlsRuns(el);}") in out
     assert "if(raw) el.textContent=raw;" in out
     # and the seventh argument that carries a box's own markup in (the
     # eighth is its paragraphs, drawn again markers and all)
@@ -2492,7 +2493,7 @@ def test_the_export_gets_the_original_and_the_canvas_does_not(out):
     assert "}).catch(function(){return a.src||null;});" in out
     # ...and the PDF really does go through it now
     assert ("afterTypeset(root,function(){\n"
-            "      hohPaint(root);\n"
+            "      paperReady(root);\n"
             "      try{window.print();}catch(e){}") in out
     # a flip book's frames are pictures too -- the fourth door, and the
     # only one this was not asked about

@@ -4988,6 +4988,7 @@
          bleed so they never touch the artwork */
       if(bleed){
         page.classList.add('has-crop');
+        page.style.setProperty('--bleed',bpx+'px');
         ['tl','tr','bl','br'].forEach(function(c){
           var cm=document.createElement('span');
           cm.className='cropmark cm-'+c;
@@ -5296,6 +5297,16 @@
     });
     return root;
   }
+  /* Pages as paper has them, once their words are set: what a handout leaves
+     out is taken out, what a PDF draws badly is drawn another way, and last
+     each reflection copies what its object has become. */
+  function paperReady(root){
+    hohPaint(root);
+    twpOnPaper(root);
+    tfxOnPaper(root);
+    hlsPaper(root);
+    olkOnPaper(root);
+  }
   function printDeck(kind,withComments,steps,more){
     if(!(pres.slides||[]).length){toast('No slides to export yet');return;}
     /* copies off for a live presentation: File's row is hidden, and
@@ -5321,7 +5332,7 @@
        give the one output printed on paper the display copies.
        afterTypeset also waits for MathJax. */
     afterTypeset(root,function(){
-      hohPaint(root);
+      paperReady(root);
       try{window.print();}catch(e){}
       setTimeout(cleanup,800);
     });
@@ -5334,7 +5345,7 @@
   /* a handout's sheets, built and kept for a test to read */
   window.SemDeckHandout=function(kind,more){
     var root=printRootFor(kind,false,more);
-    hohPaint(root);return root;};
+    paperReady(root);return root;};
   /* the pages an export will actually write, flip books already exploded;
      a hook because that can only be checked from outside */
   window.SemDeckRefreshImages=refreshImagesReport;   /* test hook */
@@ -7083,12 +7094,14 @@
     /* words in a face of their own */
     var dfn=n.getAttribute&&n.getAttribute('data-font');
     if(tag==='span'&&dfn) s2.font=fontPpt(dfn);
-    /* a highlighter mark (only a marked run is one) */
-    if(n.getAttribute&&n.getAttribute('data-hl')==='1'&&n.style
-       &&n.style.backgroundColor){
-      var hr=rgbOf(n.style.backgroundColor);
-      if(hr) s2.hl='#'+[hr[0],hr[1],hr[2]].map(function(v){
-        return ('0'+Math.round(v).toString(16)).slice(-2);}).join('');
+    /* a highlighter mark (only a marked run is one), as PowerPoint can show
+       it, and its style beside that for the file opened here again */
+    if(n.getAttribute&&n.getAttribute('data-hl')==='1'){
+      var hp=hlsPlainOf(n);
+      s2.hl=hp.hl||'';s2.ul=hp.ul?{k:hp.ul,c:hp.lc}:null;
+      if(hp.st) s2.s=1;
+      if(hp.ink) s2.color=hp.ink;
+      s2.hs=n.getAttribute('data-hs')||'';
     }
     /* linked words: a web address, or a slide by its index turned into an
        output slide number with the objects' links */
@@ -7104,13 +7117,18 @@
     return s2;
   }
   function pptxRun(t,st){
-    return {t:t,b:!!st.b,i:!!st.i,u:!!st.u,strike:!!st.s,
+    var r={t:t,b:!!st.b,i:!!st.i,u:!!st.u,strike:!!st.s,
       color:st.color||'',sup:!!st.sup,sub:!!st.sub,hl:st.hl||'',
       em:st.em||1,link:st.link||null,font:st.font||'',
       fx:st.tfx?pptxFx(st.tfx):null,hh:st.hh?1:0};
+    if(st.ul) r.ul=st.ul;
+    if(st.hs) r.hs=st.hs;
+    return r;
   }
   /* text effects as the writer draws them: sizes as fractions of the
      page's height, colours as they are now, 0 for "not here" */
+  var PPTX_UL={single:'sng',double:'dbl',thick:'heavy',dotted:'dotted',
+    dashed:'dash',wavy:'wavy'};
   function pptxFx(f){
     var o={};
     if(f.chs!==undefined) o.chs=f.chs;
@@ -7124,6 +7142,11 @@
     }
     if(f.tgl!==undefined) o.gl=(f.tgl&&f.tgl.a>0)
       ?{rad:f.tgl.b/SW_REF_H,alpha:f.tgl.a,color:tokVal(f.tgl.c)}:0;
+    if(f.tgr!==undefined) o.gr=f.tgr?{type:'linear',ang:f.tgr.a,
+      stops:f.tgr.s.map(function(q){return {o:q[0]/100,c:tokVal(q[1])};})}:0;
+    if(f.tul!==undefined) o.ul=f.tul?{k:PPTX_UL[f.tul.k],
+      c:f.tul.c?tokVal(f.tul.c):''}:0;
+    if(f.tcs!==undefined) o.cap=f.tcs;
     return o;
   }
   /* A box's paragraphs as the slide draws them (THE paragraph,
@@ -7152,17 +7175,60 @@
     })(t.content,{});
     return runs;
   }
-  function pptxParas(ps,pspace){
+  function pptxParas(ps,a){
     var mk=parasMarks(ps),prevList=false;
     return ps.map(function(p,i){
       var m=mk[i],listed=!!p.list;
-      var gap=Math.max(i?(+pspace||0):0,(listed||(i&&prevList))?0.18:0);
+      var gap=Math.max(i?(+a.pspace||0):0,(listed||(i&&prevList))?0.18:0);
       prevList=listed;
-      return {runs:pptxRunsOf(p.h),bullet:listed&&!m.ord,num:listed&&m.ord,
+      var o={runs:pptxRunsOf(p.h),bullet:listed&&!m.ord,num:listed&&m.ord,
         lvl:p.lvl||0,head:0,lkind:m.k,lstart:m.ord?m.first:0,
         lcol:p.lc?tokVal(p.lc):'',lsz:p.ls||0,
         marEm:m.pos,hangEm:paraHang(p.lvl||0,p.list),spcEm:gap};
+      if(PPTX_AL[p.al]) o.align=PPTX_AL[p.al];
+      if(paraLh(p.lh)) o.lnSp=paraLh(p.lh);
+      if(listed) pptxPoint(o,p,m,a);
+      return o;
     });
+  }
+  /* a paragraph's own alignment (data-al) as the writer names it */
+  var PPTX_AL={c:'center',r:'right',j:'justify'};
+  /* What a point says of its own look. Its marker ends at li on the slide and
+     its words start lg further on; PowerPoint's marker starts at its indent,
+     so the marker's width is in the hang. Its marker is the nearest there is:
+     one character, and the numbering with what is round the number (`lnum`).
+     `look` is all of it, which the file keeps beside what PowerPoint shows
+     (pptx.js paraExt). */
+  function pptxPoint(o,p,m,a){
+    var k=m.k,z=p.wz||1,wc=p.wc?tokVal(p.wc):'',look={};
+    PARA_LOOK.forEach(function(q){
+      var v=p[q[0]];
+      if(v!=null&&v!=='') look[q[0]]=q[0]==='wc'?wc:v;});
+    if(Object.keys(look).length){look.k=p.list;o.look=look;}
+    if(p.lm&&!m.ord) o.lchar=Array.from(p.lm)[0];
+    if(p.lf&&m.ord) o.lnum=pptxNumAs(p.lf,k);
+    if(p.lt!=null) o.spcEm=p.lt;
+    if(z!==1||wc) o.runs.forEach(function(r){
+      r.em=(r.em||1)*z;
+      if(wc&&!r.color) r.color=wc;
+    });
+    if((p.li==null&&p.lg==null)||a.align==='center'||a.align==='right') return;
+    var lg=p.lg!=null?p.lg:PARA_GAP;
+    o.own=1;
+    o.marEm=paraMarkEnd(p,a)+lg;
+    o.hangEm=lg+textEm(m.t||paraMarkText(k,m.n),a.font)*z*(p.ls||1);
+  }
+  /* what is round a number, of the four ways PowerPoint has */
+  function pptxNumAs(lf,k){
+    var q=lf.split('#');
+    return /^\s*\)/.test(q[1])?(/\(\s*$/.test(q[0])?'ParenBoth':'ParenR')
+      :/^\s*\./.test(q[1])||!/^(number|paren)$/.test(k)?'Period':'Plain';
+  }
+  /* is a point's marker one PowerPoint has */
+  function pptxMarkSame(p,k){
+    if(!listIsOrdered(p.list)) return !p.lm||Array.from(p.lm).length===1;
+    return !p.lf||p.lf==={Plain:'#',Period:'#.',ParenR:'#)',
+      ParenBoth:'(#)'}[pptxNumAs(p.lf,k)];
   }
   /* The build step each paragraph of a bullet-by-bullet box arrives on,
      null for one with no words, which takes no click. The show counts the
@@ -7192,7 +7258,7 @@
     (paras||[]).forEach(function(p){
       var l=Math.min(PARA_LVL_MAX,p.lvl||0),li=p.bullet||p.num,
         m=(li?a.mar:a.tmar)||{};
-      if(!p.marEm||!(+m[l]>=0)) return;
+      if(p.own||!p.marEm||!(+m[l]>=0)) return;
       p.marPct=+m[l];
       if(li&&a.mind&&isFinite(+a.mind[l])) p.indPct=+a.mind[l];
     });
@@ -7253,6 +7319,14 @@
     });
     return paras.length?paras:null;
   }
+  /* the room between a text box's edge and its words. On the slide its
+     border takes some, a hairline's where it shows none (.an-text), and
+     PowerPoint draws a border over the edge. */
+  function pptxIns(a){
+    var w=a.bdc&&a.bdc!=='none'?(a.bw>0?a.bw:1)
+      :a.bg===0||Array.isArray(a.ins)?0:1;
+    return boxIns(a).map(function(v){return v+w/SW_REF_H*100;});
+  }
   /* `ink` and `face` are what the slide gives words with none of their
      own: the deck's Body text or Heading text and its face, for this
      slide's page (slideLook) */
@@ -7272,6 +7346,7 @@
          canvas, at its weight (a.bw px on a 720 page) */
       bdc:(a.bdc&&a.bdc!=='none')?tokVal(a.bdc):'',
       bwPt:(a.bdc&&a.bdc!=='none'&&a.bw>0)?a.bw*pagePt()/720:0,
+      bds:LINE_PPT[olkDash(a.bds)],grad:tokenGradient(olkGrad(a),''),
       /* which marker, its colour and size, and where numbering starts. The
          box's own apply only to a box with no paragraphs (a title); a text
          box's paragraphs carry their own (pptxParas). */
@@ -7281,23 +7356,21 @@
          paragraphs, in em of the words, as the slide draws them */
       indEm:+a.ind||0,
       /* its insets, whether its words wrap, and its tab stops */
-      ins:a.k==='text'&&!isShapeText(a)?boxIns(a):null,
+      ins:a.k==='text'&&!isShapeText(a)?pptxIns(a):null,
       nowrap:a.nowrap,tabPct:+a.tab||0,
       /* line spacing (a multiple) and the space after each paragraph (em),
          as PowerPoint's lnSpc and spcAft */
       lh:+a.lh||0,aftEm:+a.paft||0,
-      arc:a.arc,font:fontPpt(a.font||face),
+      font:fontPpt(a.font||face),
       fx:tfxHas(a)?pptxFx(tfxOf(a)):null,
       /* a box that keeps its height, with its words placed in it */
       va:(a.fh&&(a.va==='m'||a.va==='b'))?a.va:'',
       /* AutoFit: 'shrink' (normAutofit), 'fixed' (noAutofit) or '' for a
          box that grows with its words (spAutoFit) */
       fit:!a.fh?'':(a.fit==='shrink'?'shrink':'fixed'),
-      /* its columns and the gap between them (em of its words); a curved
-         box has none, as on the canvas */
-      ncol:(a.ncol>1&&!a.arc)?Math.min(3,a.ncol):0,
-      colGapEm:(a.ncol>1&&!a.arc)
-        ?((a.cgap!=null)?+a.cgap:COL_GAP_DEF):0};
+      /* its columns and the gap between them (em of its words) */
+      ncol:a.ncol>1?Math.min(3,a.ncol):0,
+      colGapEm:a.ncol>1?((a.cgap!=null)?+a.cgap:COL_GAP_DEF):0};
   }
   /* one slide's annots -> spec items, plus a tally of what could not go */
   /* `layer` is the rendered annotation layer for this slide, or null. It
@@ -7396,26 +7469,30 @@
         ti.bgop=a.bgop;
         /* a box whose fill was never chosen is drawn on a soft ground
            with a hairline round it (.an-text) */
-        if(a.bg!==0&&!ti.bgc&&!ti.fp&&!isShapeText(a)){
+        if(a.bg!==0&&!ti.bgc&&!ti.fp&&!ti.grad&&!isShapeText(a)){
           ti.bgc=look.box;
           if(a.bgop==null) ti.bgop=0.85;
           if(!a.bdc) ti.bdc=look.edge;
         }
-        /* ...and a shrunk box takes the scale the slide drew it at, as
-           PowerPoint's own fontScale: PowerPoint only works the shrink
-           out again once the words are edited, so without it the words
-           would open at full size, running out of the box. Only the
-           slide on screen has a live layer; another is drawn off screen
-           once, the way the presenter view draws its previews. */
-        if(a.fit==='shrink'&&a.fh){
+        /* What only the drawn box knows. Only the slide on screen has a
+           live layer; another is drawn off screen once, the way the
+           presenter view draws its previews. */
+        var drawn=function(){
           if(!fitHost){
             var fsi=(pres.slides||[]).indexOf(s);
             fitHost=layer||(fsi>=0&&typeof buildSlideNode==='function'
               ?buildSlideNode(fsi):null)||false;
           }
-          var fel=!fitHost?null:st?stpDraw(stpOf(a),s,st.k,
+          return !fitHost?null:st?stpDraw(stpOf(a),s,st.k,
               fitHost.querySelector('.annot-layer')||fitHost)
             :fitHost.querySelector('div.an-item[data-idx="'+at+'"]');
+        };
+        /* a shrunk box takes the scale the slide drew it at, as
+           PowerPoint's own fontScale: PowerPoint only works the shrink
+           out again once the words are edited, so without it the words
+           would open at full size, running out of the box */
+        if(a.fit==='shrink'&&a.fh&&!twpOn(a)){
+          var fel=drawn();
           var fk=fel?parseFloat(fel.style.getPropertyValue('--an-fit')):NaN;
           if(fk>0&&fk<1) ti.fontScale=fk;
         }
@@ -7463,7 +7540,7 @@
              flattened (ti.text): a display formula over several lines
              is one match, which no line of it is on its own */
           var paras=a.md?pptxParasFromHtml(html,false)
-            :pptxParas(parasFrom(a,ti.text,html),a.pspace);
+            :pptxParas(parasFrom(a,ti.text,html),a);
           if(paras&&!paras.length) paras=null;
           /* a link goes out on its words; only one the runs lost (a box
              left as plain lines) is said */
@@ -7484,6 +7561,7 @@
             ti.bullets=false;
           }
         }
+        if(twpOn(a)&&!note.dry) twpPptx(ti,a,s,drawn());
         items.push(ti);
         }
       } else if(a.k==='image'){
@@ -7609,6 +7687,10 @@
           rows:tableViewRows(a).map(function(r){return r.map(function(v){
             return (typeof v==='string'&&tokHas(v))?figSubst(v,null):v;});}),
           cols:tableCols(a),thead:!!a.thead,grid:a.grid!==0,
+          /* which lines each cell has, where its words sit and the room
+             round them */
+          sides:tableSidesRows(a,toff),va:a.va||'',
+          ins:Array.isArray(a.ins)&&a.ins.length===4?a.ins:null,
           /* the spans of the group row, so PowerPoint merges it too */
           spans:tgs?tgs.map(function(g){return g.n;}):null,
           merge:tableMerges(a).map(function(m){
@@ -7754,7 +7836,7 @@
         }
         if(xtied) items[pq].tied=1;
         pptxPicItem(a,items[pq],note);
-        pptxShadowItem(a,items[pq]);
+        pptxLooksItem(a,items[pq]);
         if(fpt==='image'||fpt==='rect'||fpt==='video'){
           if(a.flipH) items[pq].flipH=1;
           if(a.flipV) items[pq].flipV=1;
@@ -7892,7 +7974,8 @@
     if(it.t!=='image'||!a.pfx) return;
     it.pfx=pfxTidy(deep(a.pfx));
     pfxPptx(a,it,note);
-    if(a.pfx.s!=null&&a.pfx.s!==0&&a.pfx.s!==100) note.sat=(note.sat|0)+1;
+    /* (drawn into the picture, it is there) */
+    if(it.pfx.s!=null&&it.pfx.s!==0&&it.pfx.s!==100) note.sat=(note.sat|0)+1;
   }
   /* The part of a figure's frame the figure is in, as a slide draws the
      figure (figFit): all of it, in its own shape. Filling the whole frame
@@ -8051,14 +8134,30 @@
      pptx.js writes rotWithShape="0", as PowerPoint's own presets do, and
      the reader undoes both. A clip's shadow leaves too. */
   function pptxShadowItem(a,it){
-    var fpt=it.t,shp=SHADOWABLE[a.k]&&shadowOf(a);
-    if(!shp||!(fpt==='image'||fpt==='rect'||fpt==='text'||fpt==='video')) return;
+    var shp=SHADOWABLE[a.k]&&shadowOf(a);
+    if(!shp) return;
     var x=shp.x,y=shp.y;
     if(shadowMirrors(a)){if(a.flipH) x=-x; if(a.flipV) y=-y;}
     var r=(+a.rot||0)*Math.PI/180;
     if(r){var x2=x*Math.cos(r)-y*Math.sin(r); y=x*Math.sin(r)+y*Math.cos(r); x=x2;}
     it.shadow={dx:x/SW_REF_H,dy:y/SW_REF_H,blur:shp.b/SW_REF_H,alpha:shp.a,
       color:shp.c?(tokVal(shp.c)||'#000000'):'#000000'};
+  }
+  /* ...and the rest of what it wears (45f), in the same fractions: its
+     corners, a border, a glow, soft edges and a reflection, which turns
+     with it. What is drawn into the picture that stands in for it (a
+     blended object) has them there. */
+  function pptxLooksItem(a,it){
+    if(it.drawn) return;
+    pptxShadowItem(a,it);
+    var g=olkGlow(a),r=olkRefl(a),e=olkEdge(a),c=olkRad(a),s=olkSoft(a);
+    if(c!=null) it.rad=c/SW_REF_H;
+    if(e) it.line={color:tokVal(e.c),swPct:e.w/SW_REF_H*100,
+      dash:LINE_PPT[e.st]};
+    if(g) it.glow={rad:g.b/SW_REF_H,alpha:g.a,color:tokVal(g.c)};
+    if(s) it.soft=s/SW_REF_H;
+    if(r) it.refl={size:r.s,alpha:r.a,dist:r.d/SW_REF_H,blur:r.b/SW_REF_H,
+      turn:!!+a.rot};
   }
   /* A rendered table, back into rows of strings. Deliberately the
      visible text and nothing else: colspans, nested markup and the
@@ -8343,13 +8442,21 @@
       +(note.cropped===1?'':'s')+' (trim kept)');
     /* PowerPoint mixes nothing with what is under it, and a file has no
        words for a blur or a sharpened picture */
-    var mixed=0,drawn=0;
+    var mixed=0,drawn=0,round=0,marks=0,bent=0,inked=0;
     (pres.slides||[]).forEach(function(s,i){
       if(!s||slideIsAlt(i)) return;
       (s.annots||[]).forEach(function(a){
         if(!a||a.hide||a.priv) return;
         if(blendOf(a)) mixed++;
         else if(/^(image|cell|flip)$/.test(a.k)&&pfxBaked(a.pfx)) drawn++;
+        else if(a.k==='table'&&olkRad(a)) round++;
+        if(!twpSame(a)) bent++;
+        if(a.k==='text'&&!a.md&&a.html) textPages(a).forEach(function(pg,n){
+          var ps=parasFrom(a,pg.t,pg.h),mk=parasMarks(ps);
+          if(ps.some(function(p,j){
+            return p.list&&!pptxMarkSame(p,mk[j].k);})) marks++;
+          var hs=[];hlsListIn(a,n,hs);
+          if(hs.some(function(q){return !hlsSame(q.f);})) inked++;});
       });
     });
     if(mixed>(note.blend|0)) lost.push((mixed-(note.blend|0))+' blended object'
@@ -8359,6 +8466,14 @@
       +(note.blend===1?'':'s')+' (not blended: no picture could be made)');
     if(drawn) lost.push(drawn+' picture'+(drawn===1?'':'s')
       +' with a blur, a sharpen or a see-through colour (drawn into the picture)');
+    if(marks) lost.push(marks+' list'+(marks===1?'':'s')
+      +' with markers of words (with the nearest marker PowerPoint has)');
+    if(inked) lost.push(inked+' box'+(inked===1?'':'es')
+      +' with a drawn highlight (with a plain one)');
+    if(bent) lost.push(bent+' box'+(bent===1?'':'es')
+      +' of words in a shape (in the nearest shape PowerPoint has)');
+    if(round) lost.push(round+' table'+(round===1?'':'s')
+      +' with round corners (with square ones)');
     if(note.bands) lost.push(note.bands+' confidence band'
       +(note.bands===1?'':'s')+' (line only)');
     if(note.steps) lost.push(note.steps+' chart step'
@@ -8640,9 +8755,14 @@
            travel. */
         var mm3=mastOf(ent.s);
         if(mm3&&(mm3.cmp||mm3.cmp2)){
-          var msyn3=mastSynth(mm3);
+          var msyn3=mastSynth(mm3),mlay=null;
+          /* (drawn for a box that only says so where it is drawn) */
+          if(msyn3&&msyn3.annots.some(function(a){
+            return twpOn(a)||(a.fit==='shrink'&&a.fh);}))
+            mlay=((lay&&lay.parentNode)||buildSlideNode(ent.i))
+              .querySelector('.slide-mast');
           /* (its groups are not the slide's) */
-          if(msyn3) its=pptxItems(msyn3,note,look,null).map(function(it){
+          if(msyn3) its=pptxItems(msyn3,note,look,mlay).map(function(it){
             delete it.grp;return it;}).concat(its);
         }
         its.forEach(function(it){

@@ -137,7 +137,7 @@ def test_word_has_them_both_ways():
         assert bit in dx, bit
     out = assets.load("js/deck/57j-logbook-out.js")
     # a numbered list in a cell starts a list of its own, in its own numerals
-    assert "return listIsOrdered(kind)?cx.newNum(kind,L,1):markId(kind);" in out
+    assert "return lists.of({list:kind,lvl:L},{n:1,first:1});" in out
 
 
 def test_the_format_says_so():

@@ -190,7 +190,8 @@
       else if(cells&&cells.a===a) tblCells(a,cells.p).forEach(function(q){
         tableCellSet(a,'inks',q[0],q[1],c);});
       else if(a.k==='cell') a.txcol=c;
-      else a.color=c;};}
+      /* (a plain colour takes a gradient's place) */
+      else {a.color=c;delete a.tgr;}};}
   /* an icon is a shape drawn as lines: it has no fill and no border */
   function isIconShape(a){
     return isShp(a)&&typeof lineIcon==='function'&&!!lineIcon(a.shape);
@@ -455,7 +456,9 @@
     unit.textContent=o.unit||'';
     row.appendChild(range);row.appendChild(num);row.appendChild(unit);
     host.appendChild(row);
-    function clamp(v){return Math.max(o.min,Math.min(o.max,v));}
+    /* (`most`: what can be typed past the slider's own end) */
+    function clamp(v,typed){
+      return Math.max(o.min,Math.min(typed&&o.most||o.max,v));}
     /* the field's number: shown units, `digits` decimals, no trailing 0 */
     function shown(v){return String(+(+show(v)).toFixed(dig));}
     function mine(){return !!fxPending&&fxPending.row===row;}
@@ -549,7 +552,7 @@
     });
     num.addEventListener('input',function(){
       if(num.value===''||!isFinite(read(+num.value))) return;
-      preview(clamp(read(+num.value)));
+      preview(clamp(read(+num.value),true));
     });
     num.addEventListener('change',function(){
       if(mine()) fxSettle(); else paint(o.get());
@@ -983,6 +986,7 @@
       $$('.bx-block,.hl-block',menu).forEach(function(o){o.remove();});
       renderSwRecents(menu);
       cpMountInline(menu,mode==='paint'?'fill':mode);
+      if(mode==='highlight') hlStylesDoor(menu);
       if(mode==='text'&&a&&a.k==='text')
         opacityBlock(menu,a,'Text opacity','txop',
           'How see-through the words are',['text']);
@@ -2006,7 +2010,13 @@
       /* in a logbook's running text, the paragraphs the caret is in, as a
          word processor aligns */
       if(typeof lbAlign==='function'&&lbAlign(al)) return;
-      fmtApply(function(a){if(wordsTake(a,'align')) a.align=al;});
+      fmtApply(function(a){
+        if(!wordsTake(a,'align')) return;
+        a.align=al;
+        /* (all of it: a paragraph that lined up its own way goes with it) */
+        if(a.k==='text'&&/ data-al=/.test(JSON.stringify(textPages(a))))
+          parasEvery(a,function(p){p.al='';});
+      });
       return;
     }
     /* where the words sit. Middle or bottom needs a height to sit in, so
@@ -2072,19 +2082,20 @@
     }
     /* Text in columns: one, two or three. The words flow down the first
        and on into the next, and a box that grows with its words comes out
-       as tall as its longest column. A curve has one baseline and no
+       as tall as its longest column. Words in a shape (20c) have no
        columns to flow into, so the two cannot both be on: columns
-       straighten a curved box, and the toast says so. */
+       straighten the words, and the toast says so. */
     if(v.indexOf('n:')===0){
       var nn=+v.slice(2),straightened=false;
       fmtApply(function(a){
         if(a.k!=='text') return;
         if(nn>1){
           a.ncol=nn;
-          if(a.arc){delete a.arc;straightened=true;}
+          if(twpOf(a)){twpPut(a,null);straightened=true;}
         } else {delete a.ncol;delete a.cgap;}
       });
-      if(straightened) toast('Curve turned off: a box cannot have both columns and a curve',4000);
+      if(straightened) toast('Text shape turned off: words in columns '
+        +'are straight',4000);
       return;
     }
     if(v.indexOf('g:')===0){
@@ -2095,19 +2106,11 @@
       });
       return;
     }
-    var n=+v.slice(2),unColumned=false;
-    fmtApply(function(a){
-      if(a.k!=='text') return;
-      if(!n){delete a.arc;return;}
-      /* a list has several baselines and no single curve to follow, so
-         curving one turns the list off rather than quietly doing nothing.
-         The content is converted back to lines, not deleted. */
-      if(boxHasList(a)) parasEdit(a,function(p){paraListSet(p,'');});
-      /* columns cannot be on either: a curve is one line of words */
-      if(a.ncol>1){delete a.ncol;delete a.cgap;unColumned=true;}
-      a.arc=n;
-    });
-    if(unColumned) toast('Columns turned off: a box cannot have both columns and a curve',4000);
+    var n=+v.slice(2);
+    twpApply(function(w){
+      if(!n) return null;
+      w.k='arch';w.v=n;return w;
+    },true);
   }
   /* ---- Picture corrections ----
      PowerPoint's Corrections and Color: brightness, contrast, colour
@@ -2132,9 +2135,11 @@
     if(p.s!=null) p.s=Math.max(0,Math.min(400,Math.round(+p.s)));
     if(p.s==null||p.s===100||!isFinite(p.s)) delete p.s;
     if(!p.g) delete p.g; else p.g=1;
-    /* blur, sharpen, the two colours of a recolour, and the colour that is
-       see-through with how near to it goes too */
-    [['bl',60],['sh',100],['tt',100]].forEach(function(q){
+    if(p.hu!=null) p.hu=Math.max(-180,Math.min(180,Math.round(+p.hu||0)));
+    if(!p.hu) delete p.hu;
+    /* blur, sharpen, two tones, the two colours of a recolour, and the
+       colour that is see-through with how near to it goes too */
+    [['bl',60],['sh',100],['tt',100],['th',99]].forEach(function(q){
       if(p[q[0]]==null) return;
       p[q[0]]=Math.max(0,Math.min(q[1],Math.round(+p[q[0]]||0)));
       if(!p[q[0]]) delete p[q[0]];});
@@ -2142,6 +2147,10 @@
       return typeof c==='string'&&c;}))) delete p.du;
     if(!(typeof p.tc==='string'&&/^#[0-9a-f]{6}$/i.test(p.tc))) delete p.tc;
     if(!p.tc) delete p.tt;
+    /* a colour laid over it, and how strongly */
+    if(p.ts!=null) p.ts=Math.max(0,Math.min(100,Math.round(+p.ts||0)));
+    if(typeof p.ti!=='string'||!p.ti||p.ts===0) delete p.ti;
+    if(!p.ti||p.ts===PFX_TS) delete p.ts;
     return p;
   }
   /* `quiet`: a slider's preview -- a redraw with no history
@@ -2151,16 +2160,16 @@
       if(a.k!=='image'&&a.k!=='flip'&&a.k!=='cell') return;
       var p=a.pfx?deep(a.pfx):{};
       fn(p);
-      /* a preview keeps a default where it stands (0, or
-         100 for colour saturation, drawn as nothing) and only the commit
+      /* a preview keeps a default where it stands (0, 100 for colour
+         saturation, half for a tint's strength) and only the commit
          leaves it out. A key left out and put back mid-gesture came back
          last, and the undo stack, which compares the JSON, counted a
          gesture that ended where it began as a step. */
       if(quiet){
         var t=pfxTidy(deep(p));
         Object.keys(p).forEach(function(k){
-          if(/^(du|tc)$/.test(k)){if(!(k in t)) delete p[k];return;}
-          p[k]=(k in t)?t[k]:(k==='s'?100:0);});
+          if(/^(du|tc|ti)$/.test(k)){if(!(k in t)) delete p[k];return;}
+          p[k]=(k in t)?t[k]:(k==='s'?100:k==='ts'?PFX_TS:0);});
         a.pfx=p;return;
       }
       pfxTidy(p);
@@ -2309,9 +2318,9 @@
         'Move every line in',
         function(){keepTyping(function(){paraApply('i:+');});})
         .disabled=steps>=4;
+      var sh=twpOf(a);
       CURVES.forEach(function(p){
-        optChip(cv,p[1],(a.arc||0)===p[0],
-          p[0]<0?'Round the bottom':'',
+        optChip(cv,p[1],sh?sh.k==='arch'&&sh.v===p[0]:!p[0],'',
           function(){paraApply('c:'+p[0]);});
       });
       if(vt) [['t','Top','The box grows, words at the top'],
@@ -2333,7 +2342,7 @@
       var nc=(a.ncol>1)?a.ncol:1;
       if(cl) [[1,'One'],[2,'Two'],[3,'Three']].forEach(function(p){
           optChip(cl,p[1],nc===p[0],
-            a.arc&&p[0]>1?'Takes the curve off':'',
+            sh&&p[0]>1?'Makes the words straight':'',
             function(){paraApply('n:'+p[0]);});
         });
       if(cg){
@@ -2413,7 +2422,7 @@
           b.addEventListener('click',function(e){
             e.stopPropagation();pvEnd(false);
             if(h.target==='text') applyTextColor(ref);
-            else if(h.target==='highlight') applyHighlightColor(tokVal(ref));
+            else if(h.target==='highlight') applyHighlightColor(ref);
             else applyFillColor(ref);
           });
           b.addEventListener('mouseenter',function(){
@@ -2745,6 +2754,7 @@
     ALIGNS.forEach(function(p){
       pressSay('fmt-al-'+p[0],p[0]===(/^(center|right|justify)$/.test(al)
         ?al:'left'));});
+    fmpCaret();
   }
   var caretSaysPend=false;
   function caretSaysSoon(){
@@ -3300,8 +3310,9 @@
      its place, width or words) onto every box of the type on the slides
      asked for, as Match does, in one undo step. */
   var STYLE_LOOK=['size','font','b','i','u','strike','align','lh','pspace',
-    'paft','ind','arc','color','bg','bgc','bdc','bw','op','shadow',
-    'chs','tol','tsh','tgl','style'];
+    'paft','ind','arc','warp','color','bg','bgc','bdc','bw','op','shadow',
+    'bds','rad','glow','soft','refl',
+    'chs','tol','tsh','tgl','tgr','tul','tcs','style'];
   function styleKin(a){
     if(!a||a.k!=='text') return null;
     var id=(a.style&&STYLE_DEFAULTS[a.style])?a.style:(a.capOf?'caption':'');
@@ -3534,13 +3545,15 @@
             w.menu.appendChild(o);
           });
         /* PowerPoint's Bullets and Numbering..., at the foot of the
-           gallery: the marker's colour and size, and for a numbered list
-           where it starts */
+           gallery: everything else a list can be told, in the Format
+           panel */
         var more=document.createElement('button');
         more.type='button';more.className='dc-mi ls-more';
         more.textContent=g.ord?'Numbering options'
           :'Bullet options';
-        more.title=g.ord?'Number colour, size and start':'Colour and size of the bullets';
+        more.title=g.ord?'Style, colour, size, spacing and where it starts'
+          :'Any symbol, its colour, size and spacing';
+        more.addEventListener('mousedown',function(e){e.preventDefault();});
         more.addEventListener('click',function(e){
           e.stopPropagation();overlayHide(w.menu);
           listOptions(!!g.ord);
@@ -3621,64 +3634,18 @@
       nt.focus();caretPut(nt,at);fn(nt);
     };
   }
-  /* One form for both galleries. It acts on every selected text box; one
-     that is not a list yet becomes one of the gallery's kind, since "the
-     bullets' colour" of a box with no bullets means "these bullets", as in
-     PowerPoint. It acts on paragraphs, like the buttons: the ones the
-     caret is in while you type (read before the form opens, since the
-     form takes the focus and the editor closes behind it), or all of them
-     with the box selected. The colour, the size and the start ride on
-     each paragraph, so typing a plain line after the list, or taking one
-     item out of it, does not take them off the rest. */
-  var LIST_SIZES=[[0.75,'75% of the words'],[1,'The words\u2019 size'],
-    [1.25,'125%'],[1.5,'150%']];
+  /* Every setting of a list is in the Format panel. The options of a list
+     that is not there yet make it first, with the gallery's kind: "the
+     bullets' colour" of a box with no bullets means these bullets. */
   function listOptions(ord){
-    var s2=pres.slides[cur],a0=annotByIdx(s2,selAnnot);
-    if(!a0||a0.k!=='text'||a0.md){toast('Select a text box first');return;}
-    var n0=textAt(s2,a0); if(!(n0>0)) n0=0;
-    var el=activeTextEditable(),only=null;
-    if(el){
-      var all=paraEls(el);
-      only=paraTouched(el).map(function(e){return all.indexOf(e);});
-    }
-    var ps=parasOf(a0,n0),mk=parasMarks(ps);
-    var at=-1;
-    ps.forEach(function(p,i){
-      if(at<0&&p.list&&listIsOrdered(p.list)===ord&&(!only||only.indexOf(i)>=0))
-        at=i;});
-    var p0=at>=0?ps[at]:paraNew(),num=at>=0?mk[at].n:1;
-    var rows=[
-      {k:'col',label:'Colour',type:'color',
-       value:p0.lc?tokVal(p0.lc):'',clear:true,
-       clearTitle:'The words\u2019 own colour'},
-      {k:'sz',label:'Size',type:'select',value:String(p0.ls||1),
-       options:LIST_SIZES.map(function(p){return [String(p[0]),p[1]];})}];
-    if(ord) rows.push({k:'start',label:'Start at',type:'number',
-      value:num||1,min:1,max:999,step:1});
-    askText({title:ord?'Numbering':'Bullets',
-      what:ord?('How the numbers look, and where they start'
-        +(only?', for the paragraph'+(only.length===1?'':'s')
-        +' you were in.':'.'))
-        :(only?'For the paragraph'+(only.length===1?'':'s')
-        +' you were in.':''),
-      rows:rows,ok:'Apply'},function(v){
-      if(!v) return;
-      var fam=ord?(lastNumber||'number'):(lastBullet||'bullet');
-      var sz=parseFloat(v.sz);
-      var st=Math.max(1,Math.min(999,Math.round(+v.start||1)));
-      fmtApply(function(a){
-        if(only&&a!==a0) return;
-        parasEdit(a,function(p,i,pg){
-          if(only&&(pg!==n0||only.indexOf(i)<0)) return;
-          if(!p.list||listIsOrdered(p.list)!==ord) paraListSet(p,fam);
-          p.lc=v.col||'';
-          p.ls=(sz&&sz!==1)?sz:0;
-          /* a start of 1 where the numbers already start at 1 says
-             nothing; anywhere else it is a restart */
-          if(ord) p.start=(st===1&&num===1)?0:st;
-        });
-      });
-    });
+    var a=annotByIdx(pres.slides[cur],selAnnot),el=activeTextEditable();
+    if(!a||a.k!=='text'||a.md){toast('Select a text box first');return;}
+    var n=textAt(pres.slides[cur],a),cell=el&&lbTpKinds(el),
+      ks=cell||(el?paraTouched(el,true).map(paraAttrs)
+        :parasOf(a,n>0?n:0)).map(function(p){return p.list;});
+    if(!ks.some(function(k){return k&&listIsOrdered(k)===ord;}))
+      listApply(ord?lastNumber:lastBullet);
+    fmtPaneOpen(cell?'lbpoints':'list');
   }
   /* which kind is on, marked in whichever gallery owns it */
   function listGallerySync(lst){
@@ -4382,6 +4349,28 @@
   }
   function holdRepeatBoot(){
     holdRepeat($('#fmt-bigger'));holdRepeat($('#fmt-smaller'));
+  }
+  /* under the highlight colours: every style and measure a highlight has,
+     in the Format panel (not for a note's words, which the panel is not
+     about) */
+  function hlStylesDoor(menu){
+    if(txOwnA(activeTextEditable())||!dockCan('fmtpane')) return;
+    var w=document.createElement('div'),b=document.createElement('button');
+    w.className='hl-block';b.type='button';b.className='dbtn hl-styles';
+    b.innerHTML=bic('format')+' Highlight styles';
+    b.title='Pen, underline, outline and more, and how thick it is';
+    b.addEventListener('mousedown',function(e){
+      if(activeTextEditable()) e.preventDefault();});
+    b.addEventListener('click',function(e){
+      e.stopPropagation();
+      cpRunBack();
+      overlayHide(menu);
+      fmtPaneOpen('highlight');
+    });
+    w.appendChild(b);
+    /* over Any other highlight, as Fill style is over Any other fill: under
+       the picker it is below the fold of a menu on a laptop */
+    menu.insertBefore(w,cpEl&&cpEl.parentNode===menu?cpEl:null);
   }
   /* The logbook keeps highlight next to the text colour door. */
   function ribbonHighlightBoot(){
@@ -5452,9 +5441,9 @@
   /* ---- Paint style for words ----
      With words highlighted (or, in a logbook, a caret in a word: 20
      lbCaretWord), Paint style takes their look -- bold, italic, underline,
-     strike, colour, size, font -- and gives it to the next words
-     highlighted with the mouse, as Word's does. Esc puts it down. An
-     object's look is formatPainter's, below. */
+     strike, colour, size, font, highlight, effects -- and gives it to the
+     next words highlighted with the mouse, as Word's does. Esc puts it
+     down. An object's look is formatPainter's, below. */
   var wordPaint=null;
   function wordPaintQ(c){
     function q(){try{return document.queryCommandState(c);}catch(e){return false;}}
@@ -5467,12 +5456,19 @@
     var r=window.getSelection().getRangeAt(0),n=r.startContainer;
     if(n.nodeType===3&&r.startOffset>=n.length&&n.nextSibling) n=n.nextSibling;
     if(n.nodeType===3) n=n.parentNode;
-    var fe=n.closest?n.closest('[data-font]'):null,
-      ce=n.closest?n.closest('[style*="color"]'):null,a=txBoxOf(el);
+    var fe=n.closest?n.closest('[data-font]'):null,ce=n,a=txBoxOf(el),
+      from=runOffsets(el,r).s,lb=el.classList.contains('lb-tx'),
+      at=hohUnits(el).filter(function(u){return u.e>from;})[0],
+      hi=n.closest&&n.closest('.hl-ink');
+    while(ce&&ce!==el&&!(ce.style&&ce.style.color)) ce=ce.parentNode;
     wordPaint={b:wordPaintQ('bold'),i:wordPaintQ('italic'),
       u:wordPaintQ('underline'),s:wordPaintQ('strikeThrough'),
-      color:ce&&el.contains(ce)?ce.style.color:'',
-      ink:getComputedStyle(n).color,
+      hl:at?hlsAbove(at.n,el):null,
+      fx:at&&tfxCan(a)?tfxAbove(at.n,el,lb?{}:tfxOf(a)):null,
+      color:ce&&ce!==el?ce.style.color:'',
+      /* (a highlight may say what colour its words are, which goes with
+         the highlight and not with them) */
+      ink:getComputedStyle(hi&&el.contains(hi)?hi.parentNode:n).color,
       pt:typeof selRunPt==='function'?selRunPt():0,
       font:fe&&el.contains(fe)?fe.getAttribute('data-font')
         :((a&&a.font)||'sans')};
@@ -5503,6 +5499,14 @@
     },0);
   }
   function wordPaintPut(w){
+    var el=activeTextEditable();
+    function put(){edOneStep(el,function(){wordPaintOn(el,w);});}
+    if(el.classList.contains('lb-tx')) histOne(put); else put();
+    if(typeof showFmt==='function') showFmt();
+  }
+  function wordPaintOn(el,w){
+    /* (the highlight does not outlast every step below) */
+    var o=runOffsets(el,window.getSelection().getRangeAt(0)),a=txBoxOf(el);
     richSelectionEdit(function(){
       try{document.execCommand('styleWithCSS',false,false);}catch(e){}
       [['bold','b'],['italic','i'],['underline','u'],['strikeThrough','s']]
@@ -5524,7 +5528,11 @@
     });
     if(w.pt>0) sizeSelection(w.pt);
     if(w.font) fontSelection(w.font);
-    if(typeof showFmt==='function') showFmt();
+    hlsLive(el,o,function(){return w.hl;});
+    if(w.fx&&tfxCan(a)&&!txIsNote(el)) tfxAs(el,o,w.fx);
+    if(txOwnA(el)){txCommitTo(el);return;}   /* a note's words */
+    if(el.__jvFlush) el.__jvFlush();
+    markDirty();
   }
   function formatPainter(){
     if(wordPaint){wordPaintOff();return;}

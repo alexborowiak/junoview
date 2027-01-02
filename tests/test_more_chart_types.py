@@ -439,8 +439,8 @@ def test_a_thumbnail_draws_the_chart():
     """A slide of one chart was an empty page in the strip, the sorter and
     a project's pictures, and was called "empty slide"."""
     out = assets.deck_js()
-    assert ("miniBox(d,a,'is-chart').appendChild(chartSvg(chsStart(a),s));"
-            in out)
+    assert ("        var bc=miniBox(d,a,'is-chart');\n"
+            "        bc.appendChild(chartSvg(chsStart(a),s));") in out
     assert "if(ch) return String(ch.title||'').trim()||chartKindName(ch);" \
         in out
 

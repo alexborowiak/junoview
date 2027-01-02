@@ -3,9 +3,10 @@
    parse on its own. */
   /* ---- The looks of a Word drawing ----
      A shape's fill (a colour, a gradient, a pattern or a picture), the
-     outline of one drawn by hand, the way a connector goes, a shadow, and
-     a picture's shape and corrections: what notebook/pptx_read.py reads
-     from a .pptx, kept in the same fields. 57u asks for them. */
+     outline of one drawn by hand, the way a connector goes, a shadow and
+     the other effects, a border, how words are bent, and a picture's shape
+     and corrections: what notebook/pptx_read.py reads from a .pptx, kept
+     in the same fields. 57u asks for them. */
   function dxuNum(el,k,def){
     var v=el&&el.getAttribute(k);
     return v==null||v===''||!isFinite(+v)?def||0:+v;
@@ -196,15 +197,150 @@
       b:dxuNum(sh,'blurRad')/per,a:dxuSolid(sh),c:dxuColour(sh,cx.theme)});
     if(s) a.shadow=s;
   }
-  /* a picture cut to a shape, how see-through it is, its corrections and
-     its shadow */
+  /* What else an object wears (45f): its glow, soft edges and reflection,
+     in the same units, and of `more` {line: dxuEdge's, rad} what its kind
+     can have */
+  function dxuLooks(a,sp,cx,more){
+    var fx=sp&&dxuKid(sp,DXU_A,'effectLst'),per=DX_EMU_MM*cx.ph/720,
+      it=Object.assign({t:a.k},more);
+    function kid(n){return fx&&dxuKid(fx,DXU_A,n);}
+    var g=kid('glow'),r=kid('reflection'),s=kid('softEdge');
+    if(g) it.glow={b:dxuNum(g,'rad')/per,a:dxuSolid(g),
+      c:dxuColour(g,cx.theme)};
+    if(r) it.refl={s:dxuNum(r,'endPos',1e5)/1e5,a:dxuNum(r,'stA',1e5)/1e5,
+      d:dxuNum(r,'dist')/per,b:dxuNum(r,'blurRad')/per};
+    if(s) it.soft=dxuR(dxuNum(s,'rad')/per,10);
+    if(it.rad==null) delete it.rad;
+    pptLooks(a,it);
+  }
+  /* a border, as a .pptx's is read; null where no colour is said for one */
+  function dxuEdge(sp,cx){
+    var ln=sp&&dxuKid(sp,DXU_A,'ln'),fill=ln&&dxuKid(ln,DXU_A,'solidFill'),
+      dash=fill&&dxuKid(ln,DXU_A,'prstDash');
+    return fill?{color:dxuColour(fill,cx.theme),alpha:dxuSolid(fill),
+      swPct:dxuNum(ln,'w',9525)/DX_EMU_MM/cx.ph*100,
+      dash:dash?dash.getAttribute('val'):''}:null;
+  }
+  /* how round a rounded rectangle's corners are, of one W by H mm: Word
+     keeps a share of its shorter side */
+  function dxuRad(geom,W,H,cx){
+    var k=dxuAdj(geom).adj;
+    k=Math.max(0,Math.min(50000,k==null?16667:k))/1e5;
+    return dxuR(k*Math.min(W,H)/cx.ph*720,10);
+  }
+  /* ---- Words bent to a shape ----
+     {prst, adj, ar}, and of one a logbook was saved with `look`, what its
+     box had here (twpFromPptx), while the shape and its size are still as
+     they were written. */
+  var DXU_JV='https://junoview.com/ns/2026';
+  function dxuWarp(wsp,cx){
+    var bp=dxuKid(wsp,DXU_WPS,'bodyPr'),
+      el=bp&&dxuKid(bp,DXU_A,'prstTxWarp'),ext=dxuNs(wsp,DXU_A,'ext')[0],
+      prst=el&&el.getAttribute('prst')||'',W,top=wsp,as;
+    if(!prst||prst==='textNoShape') return null;
+    W={prst:prst,adj:dxuAdj(el),ar:dxuR(cx.pw/cx.ph,1e4)};
+    while(top&&!/^(anchor|inline)$/.test(top.localName)) top=top.parentNode;
+    as=[prst,Object.keys(W.adj).map(function(k){return W.adj[k];}).join()]
+      .concat(ext?[ext.getAttribute('cx'),ext.getAttribute('cy')]:[])
+      .join('|');
+    (top?dxuNs(top,DXU_JV,'warp'):[]).forEach(function(n){
+      var d=n.getAttribute('d')||'',q=null;
+      if(n.getAttribute('as')!==as||d.length>4000) return;
+      try{q=JSON.parse(d);}catch(e){}
+      if(q&&typeof q==='object') W.look=q;
+    });
+    return W;
+  }
+  /* ---- What all of a box's words share ----
+     Word says how words look run by run. What every word of a text box has
+     is the box's own here: their size, colour, typeface and effects, bold,
+     italic, underlined or struck through, the side they are on, how far
+     apart their lines are and the room after each paragraph. `ps` are its
+     paragraphs, which are left with what is theirs alone. */
+  function dxuWhole(a,ps,cx){
+    var words=[],roots=ps.map(function(p){
+      var t=document.createElement('template'),w,q;
+      t.innerHTML=p.h;
+      w=document.createTreeWalker(t.content,4);
+      while((q=w.nextNode())) if(q.data.trim()) words.push({q:q,p:p});
+      return t;
+    }),said=ps.filter(function(p){return paraPlain(p.h).trim();}),v;
+    if(!words.length||ps.some(function(p){return p.st||p.tbl||p.obj;})) return;
+    /* what `get` finds on the nearest element round each word that has it,
+       where it is one thing for all of them */
+    function all(get){
+      var vs=words.map(function(w){
+        for(var e=w.q.parentElement,x;e;e=e.parentElement)
+          if((x=get(e,w.p))) return x;
+        return get(null,w.p)||'';});
+      return vs.every(function(x){return x===vs[0];})?vs[0]:'';
+    }
+    function each(sel,fn){
+      roots.forEach(function(t){
+        [].slice.call(t.content.querySelectorAll(sel)).forEach(fn);});}
+    function off(attr){
+      each('['+attr+']',function(x){x.removeAttribute(attr);dxiBare(x);});}
+    if((v=all(function(e){return e&&e.getAttribute('data-font');}))){
+      a.font=v;off('data-font');}
+    if((v=all(function(e){return e&&e.getAttribute('data-tfx');}))){
+      Object.assign(a,tfxParse(v));off('data-tfx');}
+    [['b','b'],['i','i'],['u','u'],['s','strike']].forEach(function(k){
+      if(!all(function(e){return e&&e.tagName.toLowerCase()===k[0];})) return;
+      a[k[1]]=1;
+      each(k[0],dxiOut);
+    });
+    v=all(function(e,p){
+      return e?dxHex(e.style.color):dxHex(p.wc||'');});
+    if(v){
+      a.color='#'+v.toLowerCase();
+      each('[style*="color"]',function(x){x.style.color='';dxiBare(x);});
+      ps.forEach(function(p){delete p.wc;});
+    }
+    /* (a point's words say their size on their paragraph) */
+    v=+all(function(e,p){
+      var z=e?parseFloat(e.style.fontSize):1;
+      return z>0?String(dxuR(z*(p.wz||1),100)):'';});
+    if(v>0&&Math.abs(v-1)>0.02&&a.size){
+      a.size=dxuR(a.size*v,1e3);
+      each('[style*="font-size"]',function(x){
+        x.style.fontSize='';dxiBare(x);});
+      ps.forEach(function(p){
+        delete p.wz;
+        ['li','lg'].forEach(function(k){if(p[k]!=null) p[k]=dxuR(p[k]/v,100);});
+      });
+      ['paft','pspace','ind'].forEach(function(k){
+        if(a[k]) a[k]=dxuR(a[k]/v,1e3);});
+    }
+    v=said[0].al;
+    if(v&&said.every(function(p){return p.al===v;})){
+      a.align={c:'center',r:'right',j:'justify'}[v];
+      ps.forEach(function(p){delete p.al;});
+    }
+    /* (a paragraph's line spacing is in lines of 1.2, its room in points) */
+    v=ps[0].lh;
+    if(v&&ps.every(function(p){return p.lh===v;})){
+      if(Math.abs(v*1.2-(a.lh||1.35))>0.01) a.lh=dxuR(v*1.2,1e3);
+      ps.forEach(function(p){delete p.lh;});
+    }
+    v=ps[0].sa;
+    if(v!=null&&a.size&&ps.every(function(p){return p.sa===v;})){
+      a.paft=dxuR(v/(a.size/100*cx.ph/25.4*72),1e3);
+      if(!a.paft) delete a.paft;
+      ps.forEach(function(p){delete p.sa;});
+    }
+    ps.forEach(function(p,i){p.h=roots[i].innerHTML;});
+  }
+  /* a picture cut to a shape, how see-through it is, its corrections, its
+     border, its corners (of one that says how round) and its effects */
   var DXU_CUT={ellipse:'ellipse',roundRect:'round',triangle:'triangle',
     diamond:'diamond',pentagon:'pentagon',hexagon:'hexagon',star5:'star',
     rightArrow:'arrow'};
   function dxuPicLook(a,sp,blip,cx){
     function kid(el,n){return el&&dxuKid(el,DXU_A,n);}
-    var geom=kid(sp,'prstGeom'),
-      shape=geom&&DXU_CUT[geom.getAttribute('prst')],p={},
+    var geom=kid(sp,'prstGeom'),ln=kid(sp,'ln'),
+      round=!!geom&&geom.getAttribute('prst')==='roundRect'
+        &&dxuAdj(geom).adj!=null,
+      shape=geom&&!round&&DXU_CUT[geom.getAttribute('prst')],p={},
       thin=dxuNum(kid(blip,'alphaModFix'),'amt',1e5)/1e5,
       two=kid(blip,'duotone'),from=kid(blip,'clrChange'),lum=kid(blip,'lum');
     if(shape) a.crop={shape:shape};
@@ -219,7 +355,8 @@
     p.g=kid(blip,'grayscl')?1:0;
     pfxTidy(p);
     if(Object.keys(p).length) a.pfx=p;
-    if(geom&&kid(sp,'ln')&&!kid(kid(sp,'ln'),'noFill')
-       &&dxuKids(kid(sp,'ln')).length) cx.lose('border of a picture');
+    if(kid(ln,'gradFill')||kid(ln,'pattFill')) cx.lose('border of a picture');
     dxuShadow(a,sp,cx);
+    dxuLooks(a,sp,cx,{line:dxuEdge(sp,cx),
+      rad:round?dxuRad(geom,a.w/100*cx.pw,a.h/100*cx.ph,cx):null});
   }

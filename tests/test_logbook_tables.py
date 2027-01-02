@@ -136,8 +136,9 @@ def test_the_attributes_go_everywhere_the_table_does():
         assert bit in src, bit
     ann = assets.load("js/deck/15-annotations.js")
     assert "if(tdAt) for(k in tdAt) n.setAttribute(k,tdAt[k]);" in ann
-    # a cell is one whatever is in it (a bold word made it two)
-    assert "if(cx.soft&&tg==='SPAN'&&c.getAttribute('data-td')==='1'){" in src
+    # a cell is one whatever is in it (a bold word made it two), and so is a
+    # highlight
+    assert ("if(cx.soft&&tg==='SPAN'&&(c.getAttribute('data-td')==='1'" in src)
 
 
 def test_the_header_again_has_room_and_is_no_page_break():

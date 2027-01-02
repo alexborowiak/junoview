@@ -5,8 +5,9 @@ between the columns" (Narrow, Normal, Wide, in em of the box's own words,
 the unit a.ind and a.pspace use). The words' own element is the
 multi-column box, so plain words, lists and Markdown all flow the same way,
 and a box that grows with its words comes out as tall as its longest
-column. A curve has one baseline, so choosing columns straightens a curved
-box and choosing a curve takes the columns away, and each says so. The
+column. Words in a shape have no columns to flow into, so choosing columns
+straightens them and choosing a shape takes the columns away, and each says
+so. The
 count is a.ncol, never a.cols, which is a table's list of column widths.
 The .pptx carries PowerPoint's own numCol and spcCol, and an imported box
 keeps its columns (more than three arrive as three, and the import says so).
@@ -19,7 +20,7 @@ import zipfile
 
 import pytest
 
-from helpers_js import build_pptx, js_engine
+from helpers_js import build_pptx, js_engine, lift_fn
 from junoview import assets
 
 
@@ -40,17 +41,18 @@ def test_the_menu_has_the_rows():
 
 def test_columns_and_a_curve_cannot_both_be_on(out):
     fn = out.split("  function paraApply(v){")[1].split("\n  }\n")[0]
-    assert "if(a.arc){delete a.arc;straightened=true;}" in fn
-    assert "if(a.ncol>1){delete a.ncol;delete a.cgap;unColumned=true;}" in fn
-    assert "toast('Curve turned off: a box cannot have both" in fn
-    assert "toast('Columns turned off: a box cannot have both" in fn
+    assert "if(twpOf(a)){twpPut(a,null);straightened=true;}" in fn
+    assert "toast('Text shape turned off: words in columns '" in fn
+    shape = lift_fn(out, "twpApply")
+    assert "if(a.ncol>1){delete a.ncol;delete a.cgap;cols=true;}" in shape
+    assert "toast('Columns turned off: words in a shape are in" in shape
     # One takes the gap away with the columns; Normal is not stored
     assert "} else {delete a.ncol;delete a.cgap;}" in fn
     assert "if(gg===COL_GAP_DEF) delete a.cgap; else a.cgap=gg;" in fn
 
 
 def test_the_words_element_is_the_column_box(out):
-    assert "if(a.ncol>1&&!a.arc){" in out
+    assert "if(a.ncol>1&&!shaped){" in out
     assert "tx2.style.columnCount=String(Math.min(3,a.ncol));" in out
     assert ("tx2.style.columnGap=((a.cgap!=null)?+a.cgap:COL_GAP_DEF)"
             "+'em';") in out
@@ -66,17 +68,14 @@ def test_the_pptx_carries_columns_both_ways():
                     "text": "one two three four five six", "sizePct": 4,
                     "ncol": 2, "colGapEm": 1.5},
                    {"t": "text", "x": 10, "y": 60, "w": 60, "h": 10,
-                    "text": "plain", "sizePct": 4},
-                   {"t": "text", "x": 10, "y": 80, "w": 60, "h": 10,
-                    "text": "arched", "sizePct": 4, "arc": 30,
-                    "ncol": 3, "colGapEm": 3}]}]}
+                    "text": "plain", "sizePct": 4}]}]}
     data, _ = build_pptx(spec)
     xml = zipfile.ZipFile(io.BytesIO(data)).read(
         "ppt/slides/slide1.xml").decode("utf-8")
     # 4% of a 7.5in (540pt) page is 21.6pt; 1.5em of that is 32.4pt
     assert ('<a:bodyPr wrap="square" numCol="2" spcCol="411480" '
             'anchor="t">') in xml
-    assert xml.count("numCol=") == 1          # not the plain, not the arc
+    assert xml.count("numCol=") == 1          # not the plain
     got = read_pptx(data, "cols.pptx")
     items = got["spec"]["slides"][0]["items"]
     assert items[0]["ncol"] == 2

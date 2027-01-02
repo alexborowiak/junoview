@@ -391,6 +391,63 @@ def test_the_blanks_are_the_words_width_and_the_words_are_gone(open_deck):
             _pdf(pg2))
 
 
+def test_a_word_hidden_on_a_curve_is_gone_from_the_curve(open_deck):
+    """Words in a shape are drawn again over the flat ones, and that drawing
+    still said what was to be written in."""
+    words = 'Kelp <span data-hh="1">secret</span> here'
+    pg = open_deck([{"layout": "blank", "sid": "s0", "bg": "#ffffff", "annots": [
+        _t("Kelp secret here", 6, html=f"<p>{words}</p>", size=5, arc=40),
+        _t("Kelp secret here", 40, html=f"<p>{words}</p>", size=5,
+           warp={"k": "circle", "v": 60}),
+        _t("All secret", 80, size=5, arc=30, hoh="words"),
+        {"k": "image", "x": 70, "y": 10, "w": 20, "h": 36, "src": SQUARE}]}])
+    say = """()=>{const r=document.querySelector('#print-root');
+      return [r.innerHTML.includes('secret'),
+        [...r.querySelectorAll('.an-arcsvg')].map(s=>[
+          [...s.querySelectorAll('text')].map(t=>t.textContent).join(''),
+          s.querySelectorAll('path').length,
+          s.querySelector('path').getBoundingClientRect().width>20])];}"""
+    pg.evaluate("SemDeckHandout('ho1',{hoh:'blank'})")
+    said, drawn = pg.evaluate(say)
+    assert not said
+    # the line to write on goes the way the words went
+    assert drawn == [["Kelphere", 1, True], ["Kelphere", 1, True],
+                     ["", 1, True]]
+    pg.evaluate("document.querySelector('#print-root').remove()")
+    pg.evaluate("SemDeckHandout('ho1',{hoh:'answers'})")
+    said, drawn = pg.evaluate(say)
+    # (letters of one look are drawn together)
+    assert said and drawn == [["Kelpheresecret", 1, True],
+                              ["Kelpheresecret", 1, True],
+                              ["Allsecret", 1, True]]
+
+
+def test_a_reflection_of_a_hidden_word_does_not_say_it(open_deck):
+    """A reflection is a copy of its object, made with it: what a handout
+    leaves out could still be read there, upside down."""
+    refl = {"s": 0.7, "a": 0.7}
+    some = '<p>Kelp <span data-hh="1">secret</span> here</p>'
+    pg = open_deck([{"layout": "blank", "sid": "s0", "bg": "#ffffff", "annots": [
+        _t("Kelp secret here", 4, html=some, size=5, refl=refl),
+        _t("Kelp secret here", 26, html=some, size=5, refl=refl, arc=40),
+        _t("All secret", 50, size=5, refl=refl, hoh="words"),
+        _t("A secret box", 74, size=5, refl=refl, hoh="box"),
+        {"k": "image", "x": 70, "y": 10, "w": 20, "h": 36, "src": SQUARE,
+         "refl": refl, "hoh": "box"}]}])
+    say = """()=>[...document.querySelectorAll('#print-root .an-refl')].map(e=>
+      e.textContent.replace(/[\\s\\u2060]/g,''))"""
+    pg.evaluate("SemDeckHandout('ho1',{hoh:'blank'})")
+    assert pg.evaluate("document.querySelector('#print-root').innerHTML"
+                       ".includes('secret')") is False
+    # (the bent one says its words twice: straight, and as they are drawn)
+    assert pg.evaluate(say) == ["Kelphere", "KelphereKelphere", ""]
+    pg.evaluate("document.querySelector('#print-root').remove()")
+    pg.evaluate("SemDeckHandout('ho1',{hoh:'answers'})")
+    assert pg.evaluate(say) == [
+        "Kelpsecrethere", "KelpsecrethereKelpheresecret", "Allsecret",
+        "Asecretbox", ""]
+
+
 def test_the_print_question(open_deck):
     deck = [{"layout": "blank", "sid": "s0", "annots": [
         _t("Some words here", 10, hoh="words"),

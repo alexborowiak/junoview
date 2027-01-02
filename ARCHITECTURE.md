@@ -284,6 +284,29 @@ Story, Start), and `timelineWrite` closes the ones that are runs still.
 - **Presenting runs nobody's code.** A move, a step or a drawing made by code is
   kept as what the code answered, and that is what plays (see Invariants).
 
+## The Format panel, and what a look is
+
+Every setting of what is selected is in one panel (deck/30b to 30r). It keeps no
+value of its own. A row reads the deck each time it is shown, and changes it
+through the functions the ribbon uses.
+
+- **A part of the panel is a line of `FMP_SECS`** (30b): its name, whether it has
+  anything to set on what is selected, what its rows depend on, and the function
+  that makes them out of `fmpKit`'s pieces. A new setting is a row in the part it
+  belongs to. A new part is a file of its own and a line in that list.
+- **A look is kept in one place and read through one function that checks it.** A
+  point's is on its paragraph (`PARA_LOOK`, 20), words' effects are on the box or
+  on a span (`data-tfx`, 20b), the shape of a box's words is its `warp` (20c), a
+  highlight's style is on its span (`data-hs`, 20d), and corners, outlines,
+  glows, soft edges and reflections are on the object (45f). The page, a
+  thumbnail, a show, a handout and a PDF are drawn from the same CSS and SVG.
+- **A look leaves with the file.** A slide saved as an SVG is 60c. PowerPoint's
+  form of a look is written by 60, 60i and pptx.js, and read back by
+  notebook/pptx_read.py and 62. Word's is written by 57j, 57j4 and 57j7, and read
+  back by 57s, 57u and 57u2. What one of them has no form for goes along as a
+  note beside the nearest thing it has, for when the file is opened here again.
+  DECK-FORMAT.md says what is stored, and notebook/deck_schema.py checks it.
+
 ## Notebook-first, on purpose
 
 Junoview opens more than notebooks: the producer table in

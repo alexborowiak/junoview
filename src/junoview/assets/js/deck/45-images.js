@@ -3572,18 +3572,42 @@
       host.appendChild(h);
     });
   }
+  /* a picture cut to a shape, 'rect' for none */
+  function cropShapeSet(a,shape){
+    a.crop=a.crop||{};
+    delete a.crop.path;   /* the shape picked takes a drawn one's place */
+    if(shape==='rect'){
+      delete a.crop.shape;
+      if(!(a.crop.t||a.crop.r||a.crop.b||a.crop.l)) delete a.crop;
+    } else a.crop.shape=shape;
+  }
+  /* two opposite edges trimmed, the same from each, so that the frame is
+     `r` times as wide as it is tall */
+  function cropToRatio(r){
+    cropOutlineOff();
+    var page=pageOf();
+    fmtApply(function(a){
+      if(a.k!=='image'&&a.k!=='cell') return;
+      var R=((a.w||30)/100*page.mm[0])/((a.h||24)/100*page.mm[1]);
+      var c={};
+      if(a.crop&&a.crop.shape) c.shape=a.crop.shape;
+      if(R>r){c.l=c.r=Math.round((1-r/R)/2*1000)/10;}
+      else {c.t=c.b=Math.round((1-R/r)/2*1000)/10;}
+      ['t','r','b','l'].forEach(function(k){
+        if(c[k]!=null) c[k]=Math.min((100-CROP_KEEP)/2,c[k]);});
+      a.crop=c;
+    });
+  }
+  /* a picture with nothing of it cut off: a finished trim is its window, so
+     that goes back to the whole picture too */
+  function cropNone(a){
+    if(a.k==='image') cropUnbake(a);
+    if(a.crop) delete a.crop;
+  }
   /* ...on the CARET, not on the button: the button is the trim now */
   wireFloatDropdown('fmt-cropwrap','fmt-crop-caret','fmt-crop-menu',
     CROP_SHAPES,'shape',function(shape){
-      fmtApply(function(a){
-        a.crop=a.crop||{};
-        delete a.crop.path;   /* the shape picked takes a drawn one's place */
-        if(shape==='rect'){
-          delete a.crop.shape;
-          if(!(a.crop.t||a.crop.r||a.crop.b||a.crop.l)) delete a.crop;
-        } else a.crop.shape=shape;
-      });
-    },cropIcon);
+      fmtApply(function(a){cropShapeSet(a,shape);});},cropIcon);
   /* ---- Rectangular trim ----
      Four steppers in the crop menu, live on the selection, over the
      t/r/b/l inset percentages in the model. ---- */
@@ -3656,12 +3680,7 @@
     /* Reset removes everything: trim, shape and drawn outline. The
        picture itself is never altered, so nothing is lost. */
     var rs=act('reset','Remove the crop','Show the whole picture again',function(){
-      fmtApply(function(a){
-        /* a finished trim lives in the window, so Reset also puts the
-           window back to the whole picture */
-        if(a.k==='image') cropUnbake(a);
-        if(a.crop) delete a.crop;
-      });
+      fmtApply(cropNone);
       sync();
     });
     rs.classList.add('ci-reset');
@@ -3684,18 +3703,7 @@
         b.title='Trim the edges so the frame is '+pr[0];
         b.addEventListener('click',function(e){
           e.stopPropagation();
-          cropOutlineOff();
-          var page=pageOf();
-          fmtApply(function(a){
-            var R=((a.w||30)/100*page.mm[0])/((a.h||24)/100*page.mm[1]);
-            var c={};
-            if(a.crop&&a.crop.shape) c.shape=a.crop.shape;
-            if(R>pr[1]){c.l=c.r=Math.round((1-pr[1]/R)/2*1000)/10;}
-            else {c.t=c.b=Math.round((1-R/pr[1])/2*1000)/10;}
-            ['t','r','b','l'].forEach(function(k){
-              if(c[k]!=null) c[k]=Math.min((100-CROP_KEEP)/2,c[k]);});
-            a.crop=c;
-          });
+          cropToRatio(pr[1]);
           sync();
         });
         ar.appendChild(b);

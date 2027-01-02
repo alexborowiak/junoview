@@ -617,8 +617,9 @@ body.th-contrast .rbn-tabs .rbn-tab.rbn-ctx[aria-selected="true"]{color:#fff;}
    select in place of where it lives */
 .rbn-search-row.is-need .rbn-search-t{color:var(--chrome-ink-2);}
 /* the show's keys, over the slide */
-/* the comments sheet of a PDF, and the pane's name and edit */
-.print-comments{background:#fff!important;color:#111!important;
+/* the comments sheet of a PDF, and the pane's name and edit (both classes:
+   the pages' own colour is said by one, after this file) */
+.print-page.print-comments{background:#fff!important;color:#111!important;
   padding:32px 40px;box-sizing:border-box;font:12pt/1.45 var(--sans);
   height:auto!important;min-height:0!important;}
 .print-comments h2{font-size:18pt;margin:0 0 12px;}
@@ -636,6 +637,9 @@ body.th-contrast .rbn-tabs .rbn-tab.rbn-ctx[aria-selected="true"]{color:#fff;}
 .mini-font{font:12px var(--sans);width:140px;height:24px;
   border-radius:5px;border:1px solid var(--chrome-line);
   background:var(--chrome-1);color:var(--chrome-ink);}
+/* (it takes the room its row has to spare: the bar is as wide as its
+   widest row, and Pin stands at the end of this one) */
+.mini-tb .mini-font{flex:1;width:0;min-width:110px;}
 .jv-keysbox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);
   z-index:400;max-width:min(560px,92vw);max-height:86vh;overflow-y:auto;
   background:var(--chrome-1);color:var(--chrome-ink);
@@ -2053,6 +2057,7 @@ body.creating-docs:not(.slide-editing) .card:hover{
    its line spacing, scaled with the thumbnail's type (miniText). The edge
    is a hairline drawn inside the box: a border would be a whole pixel at
    this size and stand the box taller than the slide's. */
+.mini-wd{display:block;}
 .mini-tx.is-box,.mini-tx.is-bare{line-height:1.35;
   border-radius:calc(var(--tk-rad,8px) * var(--mini-k,.15));}
 .mini-tx.is-box{--an-box-bg:var(--tk-surface,#0e1926);--an-bg-op:85%;
@@ -4030,7 +4035,8 @@ input.fmt-opval:focus{outline:none;border-color:var(--accent);
 .an-tbl{width:100%;height:100%;border-collapse:collapse;
   table-layout:fixed;font-family:inherit;font-size:inherit;color:inherit;}
 .an-tbl td,.an-tbl th{border:var(--tbl-sw,1px) solid var(--tbl-line,
-  currentColor);padding:var(--tbl-pad,.28em .45em);vertical-align:top;
+  currentColor);padding:var(--tbl-pad,.28em .45em);
+  vertical-align:var(--tbl-va,top);
   overflow-wrap:anywhere;white-space:pre-line;text-align:left;
   font-weight:inherit;}
 .an-tbl th{font-weight:700;
@@ -4731,6 +4737,206 @@ button.an-code-more:focus-visible{opacity:1;outline:none;
 .tablepane .tp-col{width:26px;height:22px;padding:0;flex:none;
   border:1px solid #ffffff26;border-radius:4px;background:none;
   cursor:pointer;}
+/* ---- A highlight with a style (20d-highlights.js) ----
+   Its own drawing is in place of the colour behind the words, and each
+   line of it is a piece with both ends. */
+.hl-fx{background-color:transparent!important;
+  -webkit-box-decoration-break:clone;box-decoration-break:clone;}
+.hl-ink{color:var(--hl-ink);}
+/* ...and on a page to be printed, one drawing behind the box's words */
+.has-hlsvg{isolation:isolate;}
+:is(td,th).has-hlsvg{position:relative;}
+.an-hlsvg{position:absolute;left:0;top:0;width:1px;height:1px;
+  overflow:visible;z-index:-1;pointer-events:none;}
+/* (an empty line goes on in the highlight above it, with nothing to draw) */
+[data-emp] .hl-fx{border-image:none!important;background-image:none!important;}
+.sw-menu>.hl-block{padding:7px 0 0;}
+.hl-styles{display:flex;align-items:center;gap:6px;width:100%;
+  justify-content:center;font-size:12px;}
+/* ---- The Format panel (30b-format-panel.js) ----
+   A section for each part of what is selected, its rows one under the
+   other: a name, a slider and its number, a colour, tiles of looks. */
+.fmp-who{flex:none;padding:7px 12px 6px;font:12px/1.3 var(--sans);
+  color:var(--chrome-ink-2);overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;border-bottom:1px solid var(--chrome-line);}
+.fmp-who:empty{display:none;}
+.fmtpane .selpane-list{padding:0 0 18px;scroll-padding-top:36px;}
+.fmp-sec{border-bottom:1px solid var(--chrome-line);}
+/* (it stays in view while its section goes by under it) */
+.fmp-h{position:sticky;top:0;z-index:2;display:flex;align-items:center;
+  gap:8px;width:100%;box-sizing:border-box;padding:9px 12px;border:0;
+  background:var(--chrome-1);color:var(--chrome-ink);
+  font:600 12.5px/1.2 var(--sans);text-align:left;cursor:pointer;}
+.fmp-h>span{flex:1;min-width:0;}
+.fmp-h .bic{color:var(--chrome-ink-2);transition:transform .12s ease;}
+.fmp-sec.shut .fmp-h .bic{transform:rotate(-90deg);}
+.fmp-h:hover{background:linear-gradient(var(--surface-hover),
+  var(--surface-hover)) var(--chrome-1);}
+.fmp-h:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+.fmp-b{display:flex;flex-direction:column;gap:5px;padding:1px 12px 13px;}
+.fmp-lab{margin-top:8px;}
+.fmp-lab:first-child{margin-top:0;}
+.fmp-row{display:flex;flex-wrap:wrap;align-items:center;gap:5px;min-width:0;}
+.fmtpane .fx-lab{flex:0 0 76px;}
+.fmtpane .shd-col{min-width:0;}
+.fmtpane .shd-colname{overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;max-width:88px;}
+.fmtpane .fmp-btn{font-size:11.5px;padding:4px 8px;}
+.fmp-seg{gap:3px;}
+.fmp-seg .fmp-btn{flex:1 0 auto;text-align:center;}
+.fmp-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:4px;}
+.fmp-tile{display:flex;flex-direction:column;align-items:center;gap:4px;
+  min-width:0;padding:6px 4px 4px;border:1px solid var(--chrome-line);
+  border-radius:6px;background:none;color:var(--chrome-ink-2);
+  font:10.5px/1.2 var(--sans);text-align:center;cursor:pointer;}
+.fmp-pic{display:block;width:100%;height:38px;overflow:hidden;}
+/* (each line as high as the largest marker drawn in one) */
+.fmp-pic.ls-prev{display:flex;justify-content:center;gap:0;height:44px;}
+.fmp-pic .ls-row{height:14.5px;}
+.fmp-pic .ls-mark{line-height:14.5px;min-width:9px;white-space:nowrap;}
+.fmp-name{margin:0 -3px;overflow-wrap:anywhere;}
+:is(.fmp-tile,.fmp-mark):hover{
+  background:color-mix(in srgb,var(--chrome-ink) 9%,transparent);
+  color:var(--chrome-ink);}
+:is(.fmp-tile,.fmp-mark):focus-visible{outline:2px solid var(--accent);
+  outline-offset:-1px;}
+:is(.fmp-tile,.fmp-mark)[aria-pressed="true"]{
+  background:color-mix(in srgb,var(--accent) 20%,transparent);
+  border-color:color-mix(in srgb,var(--accent) 60%,transparent);
+  color:var(--chrome-ink);}
+.fmp-marks{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));
+  gap:3px;}
+.fmp-mark{height:26px;padding:0;border:1px solid var(--chrome-line);
+  border-radius:5px;background:none;color:var(--chrome-ink);
+  font:14px/1 var(--sans);cursor:pointer;}
+.fmp-text{display:flex;align-items:center;gap:6px;min-height:28px;}
+.fmp-text .np-goal{flex:1;width:0;min-width:0;font-family:var(--sans);}
+.fmp-check{display:flex;align-items:center;gap:7px;margin-top:8px;
+  font:12px/1.35 var(--sans);color:var(--chrome-ink);cursor:pointer;}
+.fmp-check input{flex:none;margin:0;accent-color:var(--cyan);}
+/* (the selection, faint enough to see the look being chosen under it) */
+.fmp-judge .an-tx ::selection{background:rgba(96,156,255,.24);}
+.fmp-judge .an-tx::selection{background:rgba(96,156,255,.24);}
+.fmp-judge ::highlight(jv-kept){background:rgba(96,156,255,.24);}
+.fmp-note{font:11.5px/1.35 var(--sans);color:var(--chrome-ink-2);
+  margin-top:4px;}
+/* (a word with the look on it, on paper whatever the editor's colours) */
+.fmp-pic.fmh-pic{display:flex;align-items:center;justify-content:center;
+  height:30px;border-radius:4px;background:#fff;color:#22272e;
+  font:600 11.5px/1.2 var(--sans);}
+.fmh-sws{display:flex;gap:6px;padding:1px 0 3px;}
+.fmh-sws .hl-sw{width:24px;cursor:pointer;}
+.fmp-more{display:flex;align-items:center;gap:6px;margin-top:7px;padding:5px 0;
+  border:0;background:none;color:var(--chrome-ink-2);
+  font:12px/1.2 var(--sans);text-align:left;cursor:pointer;}
+.fmp-more:hover{color:var(--chrome-ink);}
+.fmp-more:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
+.fmp-more .bic{transition:transform .12s ease;}
+.fmp-more[aria-expanded="false"] .bic{transform:rotate(-90deg);}
+.fmp-in{display:flex;flex-direction:column;gap:5px;}
+.fmp-say{margin-left:auto;color:var(--chrome-ink);}
+.fmp-list{flex:1;min-width:0;height:27px;padding:0 5px;box-sizing:border-box;
+  border:1px solid var(--chrome-line);border-radius:5px;
+  background:var(--chrome-3);color:var(--chrome-ink);font:12px var(--sans);}
+/* (letters with a look on them, on the page's own ground) */
+.fmp-pic.fmw-pic{display:flex;align-items:center;justify-content:center;
+  height:32px;border-radius:4px;background:var(--fmp-page);
+  color:var(--fmp-ink);font:700 17px/1.2 var(--sans);}
+.fmp-pic.fms-pic{height:36px;font-size:13px;}
+.fms-box{position:relative;display:block;width:100%;box-sizing:border-box;
+  text-align:center;white-space:nowrap;}
+.fms-box.fms-ring{font-size:6.5px;}
+.fms-box.an-arced>span{visibility:hidden;}
+.fms-box>svg{position:static;display:block;width:100%;height:auto;
+  max-height:34px;overflow:visible;}
+/* (a picture with the look on it, and a shape it can be cut to) */
+.fmp-pic.fmi-pic{height:44px;border-radius:4px;background-position:center;
+  background-size:cover;background-repeat:no-repeat;
+  background-color:var(--fmp-page);}
+.fmp-pic.fmi-cut{display:flex;align-items:center;justify-content:center;
+  height:26px;}
+.fmi-clear{flex:none;}
+.fmi-doors{margin-top:6px;}
+/* a line, a shape or an effect, drawn on a tile */
+.fmp-tiles.fmo-three{grid-template-columns:repeat(3,minmax(0,1fr));}
+.fmp-pic.fmo-pic{display:flex;align-items:center;justify-content:center;
+  height:22px;}
+.fmo-pic>svg{max-width:100%;max-height:100%;width:auto;height:auto;}
+.fmo-shapes .fmp-pic.fmo-pic{height:28px;}
+.fmo-shapes .sh-ico{width:34px;height:27px;}
+.fmp-pic.fmb-pic{height:22px;border-radius:4px;box-sizing:border-box;
+  display:flex;align-items:center;justify-content:center;}
+.fmb-none{border:1px dashed var(--chrome-ink-2);}
+.fmb-flat{background:var(--accent);}
+.fmb-grad{background:linear-gradient(90deg,var(--accent),var(--fmp-ink));}
+.fmb-pat{background:repeating-linear-gradient(135deg,var(--accent) 0 3px,
+  transparent 3px 7px);}
+/* (a dark page a little lighter than it is: a shadow on it would not show) */
+.fmp-pic.fme-pic{position:relative;height:44px;border-radius:4px;
+  background:color-mix(in srgb,var(--fmp-page) 74%,#fff);}
+.fme-card{position:absolute;left:50%;top:50%;width:26px;height:18px;
+  margin:-9px 0 0 -13px;border-radius:3px;background:var(--fmp-accent);}
+.fme-soft{box-shadow:0 2px 5px #00000080;}
+.fme-hard{box-shadow:3px 3px 0 #0000008c;}
+.fme-lift{box-shadow:0 6px 9px #0000006b;}
+.fme-glow{box-shadow:0 0 7px 1px var(--fmp-accent);}
+.fme-neon{background:none;border:2px solid var(--fmp-ink);
+  box-sizing:border-box;box-shadow:0 0 9px 2px var(--fmp-accent),
+    inset 0 0 5px var(--fmp-accent);}
+.fme-fade{filter:blur(3px);}
+.fme-mirror{top:36%;}
+.fme-under{top:calc(36% + 20px);opacity:.45;
+  -webkit-mask-image:linear-gradient(#000,transparent 75%);
+  mask-image:linear-gradient(#000,transparent 75%);}
+.fme-in{padding:0 0 4px 21px;}
+.fme-in .fx-lab{flex-basis:62px;}
+/* a table's looks and its lines */
+.fmp-pic.fmn-pic{display:flex;align-items:center;justify-content:center;
+  box-sizing:border-box;height:50px;padding:0 6px;border-radius:4px;
+  background:var(--fmp-page);}
+.fmn-pic .tbl-prev{width:100%;max-width:84px;}
+.fmn-pic :is(.tbl-prev,.tbl-prev-c){
+  border-color:color-mix(in srgb,var(--fmp-ink) 34%,transparent);}
+.fmn-pic .lb-tblcard-p{box-sizing:border-box;width:100%;max-width:84px;
+  padding:3px 4px;background:transparent;color:var(--fmp-ink);}
+.fmn-lines .fmp-pic.fmo-pic{height:30px;}
+.fmn-cols .np-lab:first-child{margin-top:0;}
+.fmtpane .md-check input{accent-color:var(--cyan);}
+/* code in a set of colours */
+.fmp-pic.fmk-pic{display:flex;flex-direction:column;justify-content:center;
+  gap:4px;height:36px;box-sizing:border-box;padding:0 9px;
+  border:1px solid;border-radius:4px;}
+.fmk-pic>span{display:flex;gap:3px;}
+.fmk-pic i{height:3px;border-radius:1px;}
+/* a size or a place: two numbers to a line */
+.fmz-two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;}
+.fmz-num{display:flex;align-items:center;gap:5px;min-width:0;}
+.fmtpane .fmz-num .fx-lab{flex:1 1 auto;min-width:0;}
+.fmz-do{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;}
+.fmz-do.fmz-two{grid-template-columns:repeat(2,minmax(0,1fr));}
+.fmz-do .fmp-btn{min-width:0;justify-content:center;text-align:center;}
+.fmp-pic.fmw-line{height:26px;font-weight:500;font-size:13px;
+  text-underline-offset:3px;}
+/* A gradient's strip: what it is from end to end, its see-through parts
+   over a check, and a handle for each colour */
+.fmg-bar{position:relative;height:22px;margin:5px 8px 9px;border-radius:5px;
+  cursor:copy;touch-action:none;background:var(--fmg),
+  repeating-conic-gradient(#8a929b 0 25%,#c9cfd5 0 50%) 0 0/10px 10px;}
+.fmg-stop{position:absolute;top:-3px;width:14px;height:28px;padding:0;
+  margin-left:-7px;border:2px solid #fff;border-radius:4px;
+  background:linear-gradient(var(--c),var(--c)),
+  repeating-conic-gradient(#8a929b 0 25%,#c9cfd5 0 50%) 0 0/8px 8px;
+  box-shadow:0 0 0 1px rgba(0,0,0,.55);cursor:ew-resize;touch-action:none;}
+.fmg-stop[aria-pressed="true"]{z-index:1;
+  box-shadow:0 0 0 1px rgba(0,0,0,.55),0 0 0 3px var(--accent);}
+.fmg-stop:focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
+.fmg-ready{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));
+  gap:5px;margin-top:4px;}
+.fmg-go{height:20px;padding:0;border:1px solid var(--chrome-line);
+  border-radius:4px;cursor:pointer;}
+.fmg-go:hover{border-color:var(--chrome-ink-2);}
+.fmg-go:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
 /* The References pane (23e-ref-pane.js): Find, Used here / Not used / All,
    Kept in, each source on one line as its citation, title or key, and
    Maximise over the page. */
@@ -5600,6 +5806,10 @@ body.light .sw-menu>.color-pop.cp-inline{border-top-color:var(--chrome-line);}
     left:0;top:0;width:auto;z-index:auto;}
   .print-page{page-break-after:always;break-after:page;}
   .print-page:last-child{page-break-after:auto;break-after:auto;}
+  /* one piece: what hangs over a page's foot would otherwise be broken in
+     two there, its words moved off the page and its corners redrawn (a
+     sheet of comments is as long as they are, and does break) */
+  .print-page:not(.print-comments){contain:size;}
 }
 
 /* handouts and notes pages: A4 sheets of the same pages */
@@ -5650,6 +5860,7 @@ body.light .sw-menu>.color-pop.cp-inline{border-top-color:var(--chrome-line);}
 .hoh-w.hoh-gone{height:0;overflow:hidden;vertical-align:baseline;}
 .hoh-w.hoh-wd.hoh-gone{height:1.3em;border-bottom:max(1.5px,.06em) solid;}
 .hoh-line [data-hl],.hoh-line .lb-cmt{background-color:transparent!important;}
+.hoh-line .hl-fx{background-image:none!important;border-image:none!important;}
 .an-item.hoh-bx{background:none!important;box-shadow:none!important;
   filter:none!important;opacity:1!important;clip-path:none!important;
   mix-blend-mode:normal!important;
@@ -5851,22 +6062,30 @@ body.light .sw-menu>.color-pop.cp-inline{border-top-color:var(--chrome-line);}
 .ruler-h .rspan{top:0;bottom:0;}
 .ruler-v .rspan{left:0;right:0;}
 
-/* ---------- text on a curved baseline ---------- */
-/* the flat span still holds the text, the selection and the caret; it is
-   just not what you look at while the curve is showing */
+/* ---------- words in a shape ---------- */
+/* The flat words still hold the text, the selection and the caret. They
+   are not what you look at while the shape (20c-text-shapes.js) shows. */
 .an-text.an-arced>.an-tx{visibility:hidden;}
-.an-text.an-arced{background:none;border-color:transparent;}
+.mini-tx.an-arced>.mini-wd{visibility:hidden;}
+/* a plain arch or valley has no box round it; any other shape leaves the
+   box as it is */
+.an-text.an-arced:not(.an-warped){background:none;border-color:transparent;}
+.mini-tx.an-arced:not(.an-warped){background:none;box-shadow:none;}
 .an-arcsvg{position:absolute;left:0;top:0;width:100%;height:100%;
   overflow:visible;pointer-events:none;}
-/* typing un-curves it, because a caret cannot live on a <textPath> */
-.an-text.an-arced:focus-within>.an-tx{visibility:visible;}
-.an-text.an-arced:focus-within .an-arcsvg{display:none;}
+/* typing lays the words flat: a caret has no place in a drawing (what is
+   hidden takes no focus, so they show as soon as they are opened) */
+.an-text.an-arced:is(.an-editing,:focus-within)>.an-tx{visibility:visible;}
+.an-text.an-arced:is(.an-editing,:focus-within) .an-arcsvg{display:none;}
 
 /* ---------- crop / trim marks (export only) ---------- */
 /* hairlines in the bleed, clear of the artwork: a printer trims where
    they point. Always black — they are instructions to a machine, not
-   part of the design, and they must survive a white page. */
-.print-page.has-crop{position:relative;overflow:visible;}
+   part of the design, and they must survive a white page. What hangs off
+   the page is drawn as far as the bleed's edge (--bleed) and no further:
+   the next sheet begins there. */
+.print-page.has-crop{position:relative;overflow:visible;overflow:clip;
+  overflow-clip-margin:var(--bleed,0px);}
 .cropmark{position:absolute;pointer-events:none;}
 .cropmark::before,.cropmark::after{content:"";position:absolute;
   background:#000;}
@@ -7956,6 +8175,47 @@ body.light .mp-menu .find-ck:hover{background:var(--surface-hover);}
 .an-item.an-flh.an-flip img,.an-item.an-flv.an-flip img,
 .an-item.an-flh video,.an-item.an-flv video{
   transform:scale(var(--an-sx),var(--an-sy));}
+/* ---- An object's own looks ----
+   (45f-object-looks.js) A layer inside the item for what an outline, soft
+   edges, a glow or a reflection is put on, which an object has only while
+   it wears one. The item's handles are beside it, and none of it reaches
+   them. */
+.an-ink{position:absolute;inset:0;border-radius:inherit;}
+.an-flip .an-ink,.an-inkcut{display:flex;flex-direction:column;}
+.an-inkcut{position:absolute;inset:0;overflow:hidden;border-radius:inherit;}
+.an-item.an-inked,.mini-it.an-inked,.mini-pane.an-inked{overflow:visible;}
+.an-video.an-inked{background:none;}
+.an-video>.an-ink{background:#000;overflow:hidden;}
+.an-has-kn>.an-ink{position:relative;inset:auto;flex:1 1 0;min-height:0;}
+.an-outl{position:absolute;left:0;top:0;width:100%;height:100%;
+  display:block;overflow:visible;pointer-events:none;}
+.an-fxdef{position:absolute;width:0;height:0;pointer-events:none;}
+/* a picture's layer turns over with it, its outline and its reflection
+   too; a figure's, a book's and a clip's pictures turn over themselves */
+.an-item.an-image.an-flh .an-ink,.an-item.an-image.an-flv .an-ink,
+.an-item.an-flh .an-refl .an-shape-svg,
+.an-item.an-flv .an-refl .an-shape-svg{
+  transform:scale(var(--an-sx),var(--an-sy));}
+/* A box whose fill and border are the item's own, with soft edges: a layer
+   under its words has both, and the item neither. Its defaults are those of
+   the box it stands in for (.an-rect, .an-text, .mini-tx.is-box). */
+.an-under{box-sizing:border-box;pointer-events:none;
+  border:3px solid var(--tk-line,#ff6b57);border-radius:var(--tk-rad,4px);}
+.an-text>.an-under{background:color-mix(in srgb,
+    var(--an-box-bg) var(--an-bg-op),transparent);
+  border:1px solid var(--tk-line,#ffffff2e);border-radius:var(--tk-rad,8px);}
+.an-text.an-shbox>.an-under{border-radius:var(--tk-rad,4px);}
+.mini-tx>.an-under{border:0;border-radius:inherit;
+  background:color-mix(in srgb,var(--an-box-bg) var(--an-bg-op),transparent);}
+.an-stripped{background:none!important;border-color:transparent!important;
+  box-shadow:none!important;}
+.an-stripped>.an-tx,.an-stripped>.mini-wd{position:relative;}
+/* a reflection: a copy, turned over, that fades away from the object */
+.an-refl{position:absolute;pointer-events:none;}
+.an-reflin{position:absolute;transform:scaleY(-1);}
+.an-item:has(>.an-refl)>.an-flipbar{z-index:1;}
+/* (the words being typed are not in the copy yet) */
+.deck.editing .an-item:focus-within>.an-refl{visibility:hidden;}
 /* an accessibility finding, and its fix beside it */
 .a11y-row{display:flex;flex-direction:column;align-items:stretch;gap:6px;}
 .a11y-go{all:unset;cursor:pointer;display:flex;flex-direction:column;
@@ -9377,6 +9637,10 @@ body.light .np-notes,body.light .np-goal{background:var(--paper-2);
    a .pptx's is, has that gap and no list margins */
 .an-text.an-pgap .an-p[data-list]{margin-top:0;margin-bottom:0;}
 .an-text.an-pgap .an-p+.an-p{margin-top:var(--an-pspace,0px);}
+/* a point with a space above of its own (data-lt): that is the gap, and the
+   box's first line has none */
+.an-p[data-list]:has(+ .an-p[data-lt]){margin-bottom:0;}
+.an-p[data-lt]:first-child{margin-top:0!important;}
 /* A paragraph's own style and alignment (a logbook's headings sit inside
    the running text, one style a paragraph, as in a word processor). Sizes
    are em of the box's type, so they mean the same on every page size and
@@ -13014,6 +13278,33 @@ body.light .sw,body.light .sw.sw-tok,body.light .sw-rc{border-color:#0000002e;}
 .deck.erc-roomy.rbn-dense .edit-tools .rbn-grp.rbn-grow>.rbn-row>.sh-drop>.dbtn:not(.tx-caret){
   font-size:12px;}
 
+/* ---- Gradient words ----
+   The gradient is the background, cut to the letters, and the letters are
+   see-through (20b tfxInk). Their `color` is still their own, so a word
+   with a marker behind it or a colour of its own goes back to it, and so
+   does the caret. The background stops at the element's edge, so the
+   element reaches a little past its words, which a slanted letter and a
+   tight line do too; its margins take the room back. */
+.an-tx.tfx-grad{
+  padding:var(--tg-v,0px) .12em var(--tg-v,0px) calc(var(--an-ind,0px) + .12em);
+  margin:calc(-1*var(--tg-v,0px)) -.12em;}
+.tfx-grad [data-hl]:not(.hl-line),.tfx-grad font[color],
+.tfx-grad [style*="color:"]:not([data-tfx]):not(.hl-line),
+[data-tfx] [data-hl]:not(.hl-line){-webkit-text-fill-color:currentcolor;}
+/* A marker that is a letter is cut out with the words. The browser's own
+   dot, ring and square are drawn, and would be see-through. */
+@counter-style jv-dot{system:cyclic;symbols:"\2022";suffix:"\2005\2006";}
+@counter-style jv-ring{system:cyclic;symbols:"\25E6";suffix:"\2005\2006";}
+@counter-style jv-block{system:cyclic;symbols:"\25AA";suffix:"\2005\2006";}
+.tfx-grad .an-p[style*="list-style-type:disc"]{
+  list-style-type:jv-dot!important;}
+.tfx-grad .an-p[style*="list-style-type:circle"]{
+  list-style-type:jv-ring!important;}
+.tfx-grad .an-p[style*="list-style-type:square"]{
+  list-style-type:jv-block!important;}
+.an-tx.tfx-grad::selection,.an-tx.tfx-grad ::selection,
+.an-tx [data-tfx*="tgr"]::selection{color:#fff;background:#2f6fd0;}
+
 /* ---- Colour preview ----
    Shows the colour under the pointer on the words a click would change,
    without the selection's blue. --pv is set on the box (pvLiveOn).
@@ -13032,7 +13323,8 @@ body.light .sw,body.light .sw.sw-tok,body.light .sw-rc{border-color:#0000002e;}
 ::highlight(jv-found){background-color:rgba(64,170,220,.32);}
 ::highlight(jv-pv-c){color:var(--pv);}
 ::highlight(jv-pv-b){background-color:var(--pv);}
-.an-tx.pv-box{color:var(--pv)!important;}
+.an-tx.pv-box{color:var(--pv)!important;
+  -webkit-text-fill-color:currentcolor!important;}
 .an-item.pv-fill{background:var(--pv)!important;}
 /* the eye dropper: what covers the page stands aside, and the words' blue */
 body.cp-dropping .sh-menu,body.cp-dropping .color-pop,
@@ -13721,6 +14013,10 @@ body.light .kit-card.on{background:#0000000d;}
 .an-p[data-tbl]>span[data-td]>span[data-tp][data-al=c]{text-align:center;}
 .an-p[data-tbl]>span[data-td]>span[data-tp][data-al=r]{text-align:right;}
 .an-p[data-tbl]>span[data-td]>span[data-tp][data-al=j]{text-align:justify;}
+/* (a marker beside its words where they are centred or at the right) */
+.an-p[data-tbl]>span:is([data-ca=c],[data-ca=r])>span[data-tp]:not([data-al]),
+.an-p[data-tbl]>span>span[data-tp]:is([data-al=c],[data-al=r]){
+  list-style-position:inside;}
 .lb-tx .an-p[data-tbl][data-rc^=i]>span[data-td],
 .lb-tx .an-p[data-tbl]>span[data-td][data-cc^=i]{-webkit-text-fill-color:#1a7f37;
   text-decoration:underline #1a7f37;box-shadow:inset 0 0 0 999px rgba(26,127,55,.12);}

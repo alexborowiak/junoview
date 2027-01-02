@@ -785,12 +785,14 @@
       if(msyn){
         var ml=document.createElement('div');
         ml.className='slide-mast';
+        /* (on the page first: words in a shape are measured as they are
+           drawn) */
+        slideEl.insertBefore(ml,slideEl.firstChild);
         /* what is selected is on the slide, not in here */
         var sa0=selAnnot,ss0=selSet;selAnnot=null;selSet=[];
         var m0=mode;mode='view';
         try{renderAnnots(ml,msyn);}
         finally{mode=m0;selAnnot=sa0;selSet=ss0;}
-        slideEl.insertBefore(ml,slideEl.firstChild);
       }
     }
     var w=pres.wmark;
@@ -3187,6 +3189,8 @@
         var hlBg=(n.getAttribute('data-hl')==='1'&&n.style)
           ?(n.style.backgroundColor||''):'';
         if(/transparent|rgba\(0, 0, 0, 0\)/.test(hlBg)) hlBg='';
+        /* ...and its style, checked (20d) */
+        var hlSt=hlBg?hlsAttr(n.getAttribute('data-hs')):'';
         /* a size of their own, for highlighted words (the mini toolbar's
            size). Only a span's, and only in em, so it is relative to the box
            and scales with the page as a.size does, within what sizeClamp
@@ -3265,6 +3269,7 @@
         if(runTfx) n.setAttribute('data-tfx',runTfx);
         if(runHh) n.setAttribute('data-hh','1');
         if(hlBg){n.style.backgroundColor=hlBg;n.setAttribute('data-hl','1');}
+        if(hlSt) n.setAttribute('data-hs',hlSt);
         if(aSid) n.setAttribute('data-sid',aSid);
         else if(aTo) n.setAttribute('data-to',aTo);
         else if(aNq) n.setAttribute('data-nq',aNq);
@@ -3468,7 +3473,8 @@
      alike in styleFromBox, applyStyleTo and variantDeltaFrom: on, or taken
      off. */
   var STYLE_MORE=['u','strike','paft','ind','op','shadow',
-    'chs','tol','tsh','tgl'];
+    'bds','rad','glow','soft','refl',
+    'chs','tol','tsh','tgl','tgr','tul','tcs'];
   var STYLE_FIELDS=['b','i','font','color','align','lh','pspace',
     'head','bg','bdc','bw'].concat(STYLE_MORE);
   /* Named for the job, not for the slot. Five of these are the deck (the

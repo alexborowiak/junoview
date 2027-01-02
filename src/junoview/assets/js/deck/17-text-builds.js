@@ -373,7 +373,7 @@
      the start, do not flow. */
   var CASC_GAP={word:0.12,letter:0.04};
   function cascOf(a){
-    if(!a||a.k!=='text'||!a.anim||a.arc) return '';
+    if(!a||a.k!=='text'||!a.anim||twpOn(a)) return '';
     var c=a.anim.casc;
     if(c!=='word'&&c!=='letter') return '';
     var f=typeof fxDef==='function'?fxDef(a.anim.type):null;

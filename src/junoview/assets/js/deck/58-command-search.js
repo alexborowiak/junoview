@@ -31,6 +31,10 @@
       +'position see links visible',
     'hm-copylook':'format painter copy formatting',
     'hm-paste-look':'format painter paste formatting',
+    'vw-format':'format panel pane properties inspector side panel all '
+      +'options settings bullet bullets dot points list numbering symbol '
+      +'indent spacing highlight text shape warp curve gradient picture '
+      +'fill and stroke attributes customise customize',
     'objects-btn':'selection pane layers list objects',
     'hm-layers':'selection pane layers list objects',
     'comments-btn':'comments comment review note feedback new comment',

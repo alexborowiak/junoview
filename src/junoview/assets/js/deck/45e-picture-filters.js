@@ -1,5 +1,5 @@
 /* 45e-picture-filters.js holds picture filters: a picture blurred,
-   sharpened, recoloured, or with one of its colours see-through.
+   sharpened, recoloured, tinted, or with one of its colours see-through.
    Part of the deck editor's single IIFE (see 00-page.js); it does not
    parse on its own. */
   /* ---- Picture filters ----
@@ -8,15 +8,21 @@
      so the picture is drawn again with them and that drawing is shown.
      They are stored as settings, alongside the CSS-filter corrections,
      over a picture that is never changed (`a.pfx`: bl blur, in pixels of
-     a page 720 tall; sh sharpen, 0 to 100; du [dark, light], the two
+     a page 720 tall; sh sharpen, 0 to 100; th two tones, black and white
+     either side of this lightness, in percent; du [dark, light], the two
      colours a recoloured picture is drawn in; tc the colour that is
      see-through and tt how near a colour has to be to go with it, in
+     percent; ti a colour laid over the picture and ts how strongly, in
      percent). The drawing is made when it is needed, kept in memory and
      never saved.
-     A .pptx says a recolour (a:duotone) and an exact transparent colour
-     (a:clrChange) in PowerPoint's own terms, so they stay editable there;
-     the rest goes as the picture drawn. */
-  var PFX_KEYS=['bl','sh','du','tc'];
+     A tint lies over everything else, the corrections the slide draws with
+     CSS too, so with one those are drawn here as well (pfxAll).
+     A .pptx says a recolour (a:duotone), two tones (a:biLevel) and an exact
+     transparent colour (a:clrChange) in PowerPoint's own terms, so they
+     stay editable there; the rest goes as the picture drawn. */
+  var PFX_KEYS=['bl','sh','th','du','tc','ti'];
+  /* how strong a tint is that does not say, in percent */
+  var PFX_TS=50;
   function pfxHeavy(p){return !!(p&&PFX_KEYS.some(function(k){return p[k];}));}
   /* the colours as they are now: a deck colour follows the theme */
   function pfxDuo(p){
@@ -25,11 +31,22 @@
     var o=d.map(function(c){return parseColor(tokVal(c));});
     return o[0]&&o[1]?o:null;
   }
+  /* the colour laid over a picture as it is now, with its strength, or
+     null */
+  function pfxTint(p){
+    var c=p&&typeof p.ti==='string'&&p.ti?parseColor(tokVal(p.ti)):null,
+      k=p&&p.ts!=null?+p.ts:PFX_TS;
+    return c&&k>0?{r:c.r,g:c.g,b:c.b,k:Math.min(100,k)/100}:null;
+  }
+  /* whether the corrections CSS draws (pfxCss) are drawn with the filters */
+  function pfxAll(p){return !!pfxTint(p);}
   var pfxKept=new Map(),pfxJobs=new Map();
   function pfxKey(src,p,r){
-    var d=pfxDuo(p);
+    var d=pfxDuo(p),t=pfxTint(p);
     return [src.length,src.slice(0,64),src.slice(-96),r,p.sh||0,
-      d?d.map(toStr).join('/'):'',p.tc||'',p.tc?p.tt||0:''].join('|');
+      d?d.map(toStr).join('/'):'',p.tc||'',p.tc?p.tt||0:'',p.th||0,
+      t?[t.r,t.g,t.b,t.k,p.b||0,p.c||0,p.s,p.hu||0,p.g||0].join('/'):'']
+      .join('|');
   }
   /* how far the blur reaches in the picture's own pixels */
   function pfxReach(p,wide,shown){
@@ -62,7 +79,8 @@
     return Promise.all(Array.from(pfxJobs.values())).then(function(){
       return pfxJobs.size?pfxSettled():null;});
   }
-  function pfxDraw(src,p,shown,full){
+  /* `all`: with the corrections CSS draws, for a file that cannot say them */
+  function pfxDraw(src,p,shown,full,all){
     return spLoad(src).then(function(im){
       var w=im.naturalWidth||1200,h=im.naturalHeight||800;
       var most=full?4096:1800,k=Math.min(1,most/Math.max(w,h));
@@ -75,8 +93,10 @@
       if(p.tc) clear=pfxClear(x,w,h,p.tc,p.tt||0);
       if(p.bl) pfxBlur(x,cv,w,h,pfxReach(p,w,shown));
       if(p.sh) pfxSharpen(x,cv,w,h,p.sh/100*2.2,Math.max(0.6,w/Math.max(1,shown)*0.9));
-      var d=pfxDuo(p);
+      if(p.th) pfxTwoTone(x,w,h,p.th);
+      var d=pfxDuo(p),t=pfxTint(p);
       if(d) pfxDuotone(x,w,h,d);
+      if(t||all) pfxTone(x,w,h,p,t);
       if(!clear) clear=pfxSeeThrough(x,w,h);
       return cv.toDataURL(clear||w*h<400000?'image/png':'image/jpeg',0.93);
     });
@@ -135,6 +155,51 @@
     }
     x.putImageData(A,0,0);
   }
+  /* black or white, by how light a colour is */
+  function pfxTwoTone(x,w,h,th){
+    var D=x.getImageData(0,0,w,h),p=D.data,at=th/100*255;
+    for(var i=0;i<p.length;i+=4)
+      p[i]=p[i+1]=p[i+2]=
+        p[i]*0.2126+p[i+1]*0.7152+p[i+2]*0.0722>=at?255:0;
+    x.putImageData(D,0,0);
+  }
+  /* The corrections pfxCss says, worked out as CSS works them out
+     (brightness, contrast, saturation, hue, greyscale, each kept in range
+     before the next), and a tint `t` over them. */
+  function pfxSteps(p){
+    var out=[],C=Math.cos((p.hu||0)*Math.PI/180),S=Math.sin((p.hu||0)*Math.PI/180);
+    function scale(f,o){out.push([f,0,0,o,0,f,0,o,0,0,f,o]);}
+    function lum(s){
+      return [0.213+0.787*s,0.715-0.715*s,0.072-0.072*s,0,
+        0.213-0.213*s,0.715+0.285*s,0.072-0.072*s,0,
+        0.213-0.213*s,0.715-0.715*s,0.072+0.928*s,0];}
+    if(p.b) scale(1+p.b/100,0);
+    if(p.c) scale(1+p.c/100,-127.5*p.c/100);
+    if(p.s!=null&&p.s!==100) out.push(lum(p.s/100));
+    if(p.hu) out.push([0.213+C*0.787-S*0.213,0.715-C*0.715-S*0.715,
+      0.072-C*0.072+S*0.928,0,0.213-C*0.213+S*0.143,0.715+C*0.285+S*0.140,
+      0.072-C*0.072-S*0.283,0,0.213-C*0.213-S*0.787,0.715-C*0.715+S*0.715,
+      0.072+C*0.928+S*0.072,0]);
+    if(p.g) out.push([0.2126,0.7152,0.0722,0,0.2126,0.7152,0.0722,0,
+      0.2126,0.7152,0.0722,0]);
+    return out;
+  }
+  function pfxTone(x,w,h,p,t){
+    var D=x.getImageData(0,0,w,h),d=D.data,ms=pfxSteps(p),i,j,m,r,g,b,q;
+    function cl(v){return v<0?0:v>255?255:v;}
+    for(i=0;i<d.length;i+=4){
+      r=d[i];g=d[i+1];b=d[i+2];
+      for(j=0;j<ms.length;j++){
+        m=ms[j];q=[r,g,b];
+        r=cl(m[0]*q[0]+m[1]*q[1]+m[2]*q[2]+m[3]);
+        g=cl(m[4]*q[0]+m[5]*q[1]+m[6]*q[2]+m[7]);
+        b=cl(m[8]*q[0]+m[9]*q[1]+m[10]*q[2]+m[11]);
+      }
+      if(t){r+=(t.r-r)*t.k;g+=(t.g-g)*t.k;b+=(t.b-b)*t.k;}
+      d[i]=r;d[i+1]=g;d[i+2]=b;
+    }
+    x.putImageData(D,0,0);
+  }
   /* every colour a place between the two, by how light it is */
   function pfxDuotone(x,w,h,d){
     var D=x.getImageData(0,0,w,h),p=D.data,c=d[0],e=d[1],i;
@@ -150,7 +215,8 @@
   }
   /* ---- on the page ---------------------------------------------------------- */
   /* one <img> of an object, as its filters draw it. Its own picture is kept on
-     it, and a blur is drawn as CSS draws one until the drawing is there. */
+     it, and until the drawing is there it has what CSS can draw of it: a blur,
+     and the corrections a tint takes with it. */
   function pfxImg(im,p,shown,after){
     var own=im.__pfx0||im.getAttribute('src')||'';
     if(!pfxHeavy(p)){
@@ -168,7 +234,8 @@
         im.style.filter=im.style.filter.replace(/\s*blur\([^)]*\)/,'');
       return '';
     }
-    return p.bl?'blur('+(p.bl*(im.clientWidth||shown)/Math.max(1,shown)).toFixed(1)+'px)':'';
+    return [pfxAll(p)?pfxCssOf(p):'',p.bl?'blur('+(p.bl*(im.clientWidth||shown)
+      /Math.max(1,shown)).toFixed(1)+'px)':''].filter(Boolean).join(' ');
   }
   /* a thumbnail's: the same drawing, when it is there */
   function pfxMini(im,a,s){
@@ -206,8 +273,8 @@
           var key='jvpfx:'+pfxId(a)+':'+src;
           if(out[key]!==undefined) return;
           out[key]=null;
-          jobs.push(pfxDraw(src,deep(a.pfx),pfxWide(a,s),true).then(function(d){
-            if(d) out[key]=d;}).catch(function(){}));
+          jobs.push(pfxDraw(src,deep(a.pfx),pfxWide(a,s),true,!!a.pfx.hu)
+            .then(function(d){if(d) out[key]=d;}).catch(function(){}));
         });
       });
     });
@@ -215,12 +282,15 @@
       function(){return out;});
   }
   function pfxId(a){
-    var p=a.pfx||{},d=pfxDuo(p);
+    var p=a.pfx||{},d=pfxDuo(p),t=pfxTint(p);
     return [p.bl||0,p.sh||0,d?d.map(toStr).join('/'):'',p.tc||'',p.tt||0,
-      p.bl?Math.round(a.w||0):0].join('|');
+      p.bl?Math.round(a.w||0):0,p.th||0,p.hu||t
+        ?[t&&[t.r,t.g,t.b,t.k].join(),p.b,p.c,p.s,p.hu,p.g].join('/'):'']
+      .join('|');
   }
   /* what PowerPoint has no words for, so its picture goes drawn */
-  function pfxBaked(p){return !!(p&&(p.bl||p.sh||(p.tc&&p.tt)));}
+  function pfxBaked(p){
+    return !!(p&&(p.bl||p.sh||(p.tc&&p.tt)||p.hu||pfxTint(p)));}
   /* an image item on its way into a .pptx: PowerPoint's own duotone and
      transparent colour, or the picture drawn (and then its filters are in it) */
   function pfxPptx(a,it,note){
@@ -230,10 +300,11 @@
       var d=note.orig&&note.orig['jvpfx:'+pfxId(a)+':'+src];
       if(d){
         it.src=d;it.svg='';
-        PFX_KEYS.concat('tt').forEach(function(k){delete p[k];});
+        PFX_KEYS.concat('tt','ts',p.hu||pfxTint(p)
+          ?['b','c','s','hu','g']:[]).forEach(function(k){delete p[k];});
         return;
       }
-      delete p.bl;delete p.sh;delete p.tt;
+      ['bl','sh','tt','hu','ti','ts'].forEach(function(k){delete p[k];});
     }
     var duo=pfxDuo(p);
     if(duo) p.duo=duo.map(function(c){return toHex(c);});
@@ -382,7 +453,12 @@
     if(!a) return;
     stage.classList.add('pfx-picking');
     toast('Click a colour in the picture',6000);
+    var off=false;
     pfxPicking=function(e){
+      /* a press off the page is for what it lands on, and ends this */
+      if(e.type==='pointerdown'&&!stage.contains(e.target)){
+        off=true;pfxPickEnd();}
+      if(off) return;
       if(e.type==='keydown'){
         if(e.key!=='Escape') return;
         e.preventDefault();e.stopPropagation();pfxPickEnd();return;

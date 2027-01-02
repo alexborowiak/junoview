@@ -516,8 +516,10 @@
     f.style.transform='scale('+k.toFixed(5)+')';
     if(run.js) hbWatch(f,a,nonce,function(){
       if(!f.isConnected) return;
-      var box=f.closest('.an-html');
-      f.replaceWith(hbFrame(layer,s,a,editing));
+      var box=f.closest('.an-html'),nu=hbFrame(layer,s,a,editing);
+      ['borderRadius','filter'].forEach(function(n){  /* its looks (45f) */
+        nu.style[n]=f.style[n];});
+      f.replaceWith(nu);
       if(box) box.classList.remove('an-html-live','an-awake');
     });
     /* A box whose scripts run decides its ink in its own frame (the
@@ -1326,6 +1328,7 @@
     };
     im.src=url;
     bx.appendChild(im);
+    olkMini(bx,a,s);
     if(!known) hbPageOf(a,s).then(function(pg){
       var u=(pg&&pg.own)?hbPicUrl(a,s,pg):'';
       if(u) im.src=u;

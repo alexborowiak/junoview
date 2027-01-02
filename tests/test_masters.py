@@ -84,5 +84,5 @@ def test_the_export_bakes_the_inherited_look():
     master are the recorded cut: the look travels, the linkage does
     not."""
     out = _out()
-    assert "if(msyn3) its=pptxItems(msyn3,note,look,null).map(" in out
+    assert "if(msyn3) its=pptxItems(msyn3,note,look,mlay).map(" in out
     assert "||(mm3&&tokVal(mm3.bg))||bg),items:its," in out

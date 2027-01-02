@@ -45,7 +45,7 @@ def test_powerpoint_gets_presets_where_it_has_them_and_a_freeform_where_not():
             "      || (item.icon && !item.fill && !item.grad))\n"
             "      ? '<a:noFill/>' : shapeFillXml(item);") in js
     # the drawn stroke uses the same freeform builder
-    assert "      + freeformGeom(pts, item.smooth) + '<a:noFill/>'" in js
+    assert ": freeformGeom(pts, item.smooth)) + '<a:noFill/>'" in js
 
 
 def test_the_format_names_them():

@@ -1196,6 +1196,7 @@
     d.style.background=cbBoxBg(a,T);d.style.color=T.fg;
     d.style.borderColor=cbBoxEdge(a,T);
     if(a.bw>0) d.style.borderWidth=Math.max(0.5,a.bw*pageScale(layer))+'px';
+    if(a.bdc) d.style.borderStyle=olkBorder(a.bds);
     d.style.setProperty('--cb-sel',cbDark(T)?'#ffffff38':'#1f6feb2e');
     d.style.setProperty('--cb-ink',T.fg);
     d.style.setProperty('--cb-edge',T.edge);
@@ -1522,23 +1523,25 @@
       });
     });
   }
+  /* the language of the code selected, or of the next one */
+  function cbLangSet(v){
+    cbKeep(CB_LANG_KEY,v);
+    /* the old language's answer does not belong under the new code */
+    if(cbSelCode()) fmtApply(cbCodeOnly(function(x){
+      if(cbLangOr(x.lang).id!==v&&x.out) delete x.out;
+      x.lang=v;}));
+    else{
+      if(CB_RUNS[v]) cbKeep(CB_RUN_LANG_KEY,v);
+      toast('The next code box you add is '+cbLangName(v));
+    }
+  }
   function codeBoot(){
     var ls=$('#cb-lang');
     if(ls){
       CB_LANGS.forEach(function(L){
         var o=document.createElement('option');o.value=L.id;o.textContent=L.name;
         ls.appendChild(o);});
-      ls.addEventListener('change',function(){
-        var v=ls.value;cbKeep(CB_LANG_KEY,v);
-        /* the old language's answer does not belong under the new code */
-        if(cbSelCode()) fmtApply(cbCodeOnly(function(x){
-          if(cbLangOr(x.lang).id!==v&&x.out) delete x.out;
-          x.lang=v;}));
-        else{
-          if(CB_RUNS[v]) cbKeep(CB_RUN_LANG_KEY,v);
-          toast('The next code box you add is '+cbLangName(v));
-        }
-      });
+      ls.addEventListener('change',function(){cbLangSet(ls.value);});
     }
     /* the theme, selection or none */
     var dt=$('#cb-deftheme');
@@ -2067,7 +2070,9 @@
       h:box.h||(lines.length*sz*1.45+sz*1.3),rot:a.rot,op:a.op,
       name:a.name||(cbLangName(a.lang)+' code'),text:src,sizePct:sz,
       color:T.fg,align:'left',bgc:cbBoxBg(a,T),
-      bdc:edge==='transparent'?'':edge,font:fontPpt('mono'),
+      bdc:edge==='transparent'?'':edge,bwPt:a.bw>0?a.bw*pagePt()/720:0,
+      bds:a.bdc?LINE_PPT[olkDash(a.bds)]:'',
+      font:fontPpt('mono'),
       bullets:false,fit:'',
       paras:lines.map(function(h,n){
         var runs=pptxRunsOf(h);
@@ -2084,9 +2089,9 @@
      of their own, so the output kept is its words. */
   function cbJvOf(a){
     var d={k:'code',text:String(a.text||'')};
-    ['lang','cth','bgc','bdc','name'].forEach(function(k){
+    ['lang','cth','bgc','bdc','bds','name'].forEach(function(k){
       if(typeof a[k]==='string'&&a[k]) d[k]=a[k];});
-    ['size','bw','h'].forEach(function(k){if(+a[k]>0) d[k]=+a[k];});
+    ['size','bw','h','rad'].forEach(function(k){if(+a[k]>0) d[k]=+a[k];});
     ['run','foldOut'].forEach(function(k){if(a[k]) d[k]=1;});
     if(cbShut(a)) d.fold=1;
     if(Array.isArray(a.folds)&&a.folds.length) d.folds=a.folds.slice();
@@ -2145,4 +2150,5 @@
       t.appendChild(im);
     });
     d.appendChild(t);
+    olkMini(t,a,paintSlide);
   }

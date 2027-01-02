@@ -504,11 +504,19 @@
   }
   function showMediaPane(on){
     var p=$('#mediapane'); if(!p) return;
-    if(on){paneShow('mediapane');mediaPaneSync();}
+    if(on){mediaHome();paneShow('mediapane');mediaPaneSync();}
     else paneHide('mediapane');
+    fmtPaneSync();
+  }
+  /* The controls stand in this pane, or in the Format panel (30q) while the
+     pane is shut. There is one set of them: home is here. */
+  function mediaHome(){
+    var p=$('#mediapane'),b=$('#mediapane-body');
+    if(b&&b.parentNode!==p) p.appendChild(b);
   }
   function mediaPaneSync(){
-    var p=$('#mediapane'); if(!p||p.hidden) return;
+    var b=$('#mediapane-body'),p=b&&b.closest('.selpane');
+    if(!p||p.hidden) return;
     var a=mediaPaneItem(),body=$('#mediapane-body'),nm=$('#md-name');
     if(!a){
       if(body) body.classList.add('empty');

@@ -99,6 +99,34 @@ def effects_js() -> str:
                          lift_fn(pick, "animStays")]) + "\n")
 
 
+def looks_js() -> str:
+    """An object's corners, outline, glow, soft edges and reflection, whole.
+    It only declares, so a harness that lifts a function which asks what an
+    object wears can have it in front."""
+    from junoview import assets
+    src = assets.deck_js()
+    dash = src.index("var LINE_DASH={},LINE_PPT={};")
+    return (lift_var(src, "LINE_STYLES") + "\n"
+            + src[dash:src.index("});", dash) + 3] + "\n"
+            + lift_var(src, "SHAPE_OPEN") + "\n"
+            + assets.load("js/deck/45f-object-looks.js"))
+
+
+def warps_js() -> str:
+    """Words in a shape (20c) and the shapes PowerPoint has for them (60i),
+    whole, with the pen both measure words with. They only declare, so a
+    harness that lifts a function which asks after a box's shape can have
+    them in front. A box has a list if it says so itself."""
+    from junoview import assets
+    src = assets.deck_js()
+    return ("\n".join([lift_var(src, "textPen")] + [lift_fn(src, f) for f in (
+                "textCan", "textEm", "tfxNum")])
+            + "\nfunction boxHasList(a){return !!a.list"
+            + "||/data-l(ist|vl)=/.test(a.html||'');}\n"
+            + assets.load("js/deck/20c-text-shapes.js")
+            + assets.load("js/deck/60i-office-text-shapes.js"))
+
+
 def refs_js() -> str:
     """The names of a notebook's cells (its versions, the live links) and
     the refs a presentation shows, for a harness that lifts a function which

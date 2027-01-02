@@ -856,11 +856,23 @@
             return cs.display==='table-cell'&&cs.borderCollapse==='collapse'
               ?w/2:0;
           });
+        /* (a highlight with a style, 20d, is a picture, not a colour) */
+        var fx=n.classList.contains('hl-fx')&&n.getAttribute('data-hs');
+        if(fx) bg=hue(cs.color);
         if(!col&&!bg) return;
         /* (its first line next to its first word) */
         [].slice.call(n.getClientRects()).reverse().forEach(function(c){
           var r=box(c,by),e=pin(doc.createElement('span'));
           if(!(r.w>0)) return;
+          if(fx){
+            e.style.display='block';e.style.fontSize=cs.fontSize;
+            e.style.width=r.w+'px';e.style.height=r.h+'px';
+            ['borderImage','backgroundImage','backgroundSize',
+              'backgroundRepeat'].forEach(function(k){
+              e.style[k]=n.style[k];});
+            put('l:'+fx,'b',r,e,bg,op);
+            return;
+          }
           e.style.boxSizing='border-box';e.style.display='block';
           e.style.width=r.w+'px';e.style.height=r.h+'px';
           e.style.borderRadius=cs.borderRadius;

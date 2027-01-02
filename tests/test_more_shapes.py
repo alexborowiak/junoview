@@ -224,8 +224,13 @@ def test_a_look_goes_between_a_shape_and_one_with_words():
         color:'#333333',bdc:'#444444',bw:1,fill:1,fillc:'#555555',bg:0};
       var box={k:'text',w:9,x:1,y:1,text:'b',bg:1,bgc:'#666666'};
       console.log(JSON.stringify([shpAs(s,t),shpAs(t,s),shpAs(box,t),
-        shpAs(t,box),shpAs(box,box)===box,shpAs(s,s)===s]));""")
-    on, back, frm, to, same, same2 = out
+        shpAs(t,box),shpAs(box,box)===box,shpAs(s,s)===s].concat(
+        [[g,1],[g,0]].map(function(q){
+          return [shpAs(Object.assign({},t,{fill:q[1],grad:q[0],bds:'dash'}),box),
+            shpAs(Object.assign({},box,{bg:q[1],grad:q[0],bdc:'#777777',
+              bds:'dot'}),t)];}))));""".replace(
+        "var box=", "var g={ang:30,stops:[{o:0,c:'#1'},{o:1,c:'#2'}]};var box="))
+    on, back, frm, to, same, same2, (to_g, frm_g), (to_n, frm_n) = out
     assert (on["bdc"], on["bw"], on["bds"], on["fillc"]) == (
         "#111111", 7, "dot", "#222222")
     assert (on["text"], on["color"], on["shape"]) == (
@@ -236,6 +241,13 @@ def test_a_look_goes_between_a_shape_and_one_with_words():
     assert frm["fillc"] == "#666666" and frm["bdc"] == "none"
     assert to["bg"] == 1 and to["bgc"] == "#555555" and "fill" not in to
     assert same and same2
+    # a gradient ground and a dashed edge are either's, if it has a ground
+    assert to_g["bg"] == 1 and to_g["grad"]["ang"] == 30
+    assert frm_g["fill"] == 1 and frm_g["grad"]["ang"] == 30
+    assert (to_g["bds"], frm_g["bds"], frm_g["bdc"]) == (
+        "dash", "dot", "#777777")
+    assert to_n["bg"] == 0 and "grad" not in to_n
+    assert "fill" not in frm_n and "grad" not in frm_n
 
 
 # ------------------------------------------------------------ the .pptx

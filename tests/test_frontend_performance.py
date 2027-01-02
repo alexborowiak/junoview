@@ -399,7 +399,9 @@ def test_build_updates_preserve_nodes_motion_and_z_order(tmp_path):
     renderer = src[src.index("  function renderAnnots("):
                    src.index("  function selectAnnot(")]
     code = DOM + _pieces() + lift_fn(src, "annotRenderKey") + "\n" \
-        + "function fpOf(){return null;}function blendPaint(){}\n" + renderer + r"""
+        + "function fpOf(){return null;}function blendPaint(){}\n" \
+        + "function olkDress(){}function olkReflect(){}" \
+        + "function pageScale(){return 1;}\n" + renderer + r"""
 const layer=new Element('div');
 const s={layout:'blank',annots:Array.from({length:200},()=>({k:'rect'}))};
 s.annots[5]={k:'rect',anim:{order:0,type:'fade'},motion:'bob',out:1};

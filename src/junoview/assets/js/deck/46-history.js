@@ -172,7 +172,10 @@
     ['align','alignment'],['op','opacity'],['rot','rotation'],
     ['ref','figure'],['b','bold'],['i','italic'],
     ['chs','character spacing'],['tol','text outline'],
-    ['tsh','text shadow'],['tgl','text glow'],
+    ['tsh','text shadow'],['tgl','text glow'],['tgr','gradient words'],
+    ['tul','underline'],['tcs','capitals'],['arc','text shape'],
+    ['warp','text shape'],['rad','corners'],['glow','glow'],
+    ['soft','soft edges'],['refl','reflection'],
     ['hoh','what handouts show']];
   var CH_NAMED={'#e5484d':'red','#ff6b57':'coral','#f0a848':'amber',
     '#39a9c0':'cyan','#46a892':'green','#6b9bff':'blue',

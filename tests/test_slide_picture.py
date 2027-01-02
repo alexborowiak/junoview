@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import subprocess
 import tempfile
 from pathlib import Path
@@ -103,6 +104,43 @@ def test_a_path_is_made_bigger_and_its_arcs_are_curves():
     k = 4 / 3 * math.tan(math.pi / 8) * 10
     assert n == pytest.approx([10, k, k, 10, 0, 10], abs=0.002)
     assert out[5] == out[6] == ""                # not a path: left alone
+
+
+def test_each_kind_of_line_under_words():
+    """An SVG knows one line under words. The others are drawn, as thick and
+    in the places the browser has them."""
+    out = _run("\n".join(lift_fn(DECK, n) for n in
+                         ("vgN", "vgDash", "vgRule")) + """
+      function vgFill(k,c){return ' '+k+'="'+c+'"';}
+      var out=['solid','double','wavy','dotted','dashed'].map(function(st){
+        return vgRule(st,10,110,50.2,2,'red');}).concat(
+        vgDash('solid',2,100),vgDash('dashed',2,100),vgDash('dashed',2,100,true),
+        vgDash('dotted',6,100));""")
+    one, two, wave, dots, dashes = out[:5]
+    assert one == {"x": '<rect x="10" y="50" width="100" height="2" '
+                        'fill="red"/>', "y": 50, "h": 2}
+    assert two["x"].count("<rect") == 2 and two["h"] == 5
+    assert [float(v) for v in re.findall(r' y="([\d.]+)"', two["x"])] \
+        == [50, 53]
+    # whole waves, past the end of the words (where they are cut)
+    x = [float(v) for v in re.findall(r"([\d.]+) 53\.5", wave["x"])]
+    assert x[0] == 10 and x[-1] >= 110 and 'stroke-width="2"' in wave["x"]
+    assert len({round(b - a, 3) for a, b in
+                zip(x, x[1:], strict=False)}) == 1
+    for d in (dots, dashes):
+        assert re.search(r'x1="10" y1="51" x2="110" y2="51"', d["x"]), d
+    # a whole number of dashes, with one at each end
+    none, border, words, round_ = out[5:]
+    assert none == ""
+    for d in (border, words):
+        on, off = map(float, re.search(
+            r'dasharray="([\d.]+) ([\d.]+)"', d).groups())
+        n = (100 + off) / (on + off)
+        assert n == pytest.approx(round(n), abs=0.01), d
+    # (the gaps under words are shorter than a border's)
+    assert float(words.split()[-1].strip('"')) < \
+        float(border.split()[-1].strip('"'))
+    assert "stroke-linecap" in round_
 
 
 def test_the_rules_a_page_uses_are_cut_out_whole():

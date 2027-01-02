@@ -330,7 +330,7 @@ def test_a_coloured_shadow_is_drawn_in_its_colour():
 
 def test_a_shadow_is_drawn_through_the_model():
     js = assets.load("js/deck/20-notes-and-tables.js")
-    assert "var p=shadowOf(a); if(!p) return;" in js
+    assert "var p=shadowOf(a);" in lift_fn(js, "shadowPaint")
     assert "var c=p.c?shadowRgba(p.c,p.a):'rgba(0,0,0,'+p.a+')';" in js
     # normPres never reads the shadow model (it runs at eval time)
     decks = assets.load("js/deck/10-decks.js")

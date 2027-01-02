@@ -93,6 +93,29 @@ HTML and compatible PowerPoint exports.
 
 ## Lay out and style slides
 
+### Every setting in one panel
+
+**View → Format** opens a panel with every setting of whatever you have
+selected. **Format** is also among the tabs at the side, in an object's
+right-click menu and on the small bar that comes up over words.
+
+| Selected | What is in the panel |
+| --- | --- |
+| words | ready looks, size, typeface, one colour or a gradient, spacing, capitals, underline, outline, shadow, glow, and a shape for the line they follow |
+| a list | ready looks, any marker or way of numbering, its colour, size and place, the space round each point, and the words of a level |
+| highlighted words | the highlight's style, colour, strength, thickness, height, reach, corners and lean |
+| a picture | ready looks, brightness, contrast and colour, two colours in place of its own, a colour laid over it, its crop |
+| a shape or a line | its form, fill, outline, and the ends and bends of a line |
+| a table, a chart, code, a clip, a web page | what it has of its own |
+| nearly anything | corners, shadow, glow, soft edges, reflection, size, place, angle, and which is in front |
+
+A change goes to the words you have highlighted, to the whole box when none
+are, or to each thing when several are selected. Everything is on the page as
+you drag, and one **Undo** takes a whole drag back. **Use on every list** and
+**Use on every highlight** repeat a look through the presentation.
+
+### Line things up
+
 Dragging snaps to the page, other objects, the grid, guides and equal gaps.
 Select several objects to align their edges or centres and to distribute them
 with equal spacing. **Tidy page** reports almost-aligned edges, almost-equal

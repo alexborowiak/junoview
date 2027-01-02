@@ -91,19 +91,19 @@ def test_the_boolean_fill_bug_is_fixed(out):
 
 
 def test_text_can_follow_a_curve(out):
-    """HTML cannot bow a baseline, so curved text is drawn as SVG on a
-    path -- but only when the box is not being typed into, because a
-    caret cannot live on a <textPath>. The flat span stays in the DOM as
-    what carries the text, the selection and the caret.
+    """HTML cannot bow a baseline, so curved text is drawn as SVG -- but
+    only when the box is not being typed into, because a caret cannot live
+    in a drawing. The flat span stays in the DOM as what carries the text,
+    the selection and the caret.
     """
-    assert "function applyTextArc" in out
-    assert "textPath" in out
+    assert "function twpDraw(box,tx,a,k){" in out
+    assert "if(shaped&&!d2.contains(document.activeElement))" in out
     assert ".an-text.an-arced>.an-tx{visibility:hidden;}" in out
-    assert ".an-text.an-arced:focus-within .an-arcsvg{display:none;}" in out
-    # the arch is bounded by the box's own height: scaled off the width it
-    # peaked hundreds of px above a one-line box and drew off the page
-    assert "var avail=Math.max(0,h-fs-2*pad);" in out
-    assert "d2.style.minHeight=" in out
+    assert (".an-text.an-arced:is(.an-editing,:focus-within) .an-arcsvg"
+            "{display:none;}") in out
+    # the box grows to hold what is drawn (tests/test_text_shapes.py has
+    # the shapes themselves)
+    assert "box.style.minHeight=" in out
     # a bullet list has several baselines and no single curve to follow, so
     # choosing a curve for one turns the list off rather than being a menu
     # entry that quietly does nothing. It converts the list back to lines
@@ -127,19 +127,17 @@ def test_text_can_follow_a_curve(out):
 
 def test_curved_text_warps_in_powerpoint_too(out):
     """It arrives as a real PowerPoint warp -- still editable text, not a
-    picture. An empty avLst renders all but flat, so the sweep is stated.
+    picture -- with the preset's numbers stated
+    (tests/test_text_shapes.py has the shapes themselves).
     """
     assert "a:prstTxWarp" in out
     assert "textArchUp" in out and "textArchDown" in out
-    assert 'a:gd name="adj" fmla="val ' in out
-    # a warped run is sized by its path, so autofit has to go (and for a box
+    assert """'" fmla="val ' + w.adj[n]""" in out
+    # a warped run is sized by its frame, so autofit has to go (and for a box
     # whose words sit in its middle or foot, and a Fixed box, while Shrink
-    # is normAutofit; but a curve always wins)
-    assert "var autofit = arc ? '<a:noAutofit/>'" in out
-    # the one asymmetry is stated in the menu that can actually be opened:
-    # the curve is a row of chips in the Paragraph window, where the sag
-    # chips carry the note as their tooltip
-    assert "p[0]<0?'Round the bottom':''" in out
+    # is normAutofit; but a shape always wins)
+    assert "var autofit = warp ? '<a:noAutofit/>'" in out
+    # the curve is a row of chips in the Paragraph window
     assert "[-12,'Gentle sag'],[-30,'Sag']" in out
 
 

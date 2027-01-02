@@ -564,6 +564,57 @@ def test_a_table_of_ours_keeps_its_cells_words_and_rules():
     assert c["line"] == "#00aa00" and c.get("grid") == 1
 
 
+def test_a_table_of_ours_keeps_its_typeface_weight_lines_and_sides():
+    """Its typeface where it is not the deck's, a cell bold or not against
+    its place, how each column lines up, and the style with no fills."""
+    _engine()
+    from helpers_js import build_pptx
+
+    def table(**kw):
+        t = {"t": "table", "x": 5, "y": 5, "w": 40, "h": 20, "sizePct": 2.4,
+             "rows": [["Name", "Days"], ["Perth", "12"], ["Hobart", "30"]],
+             "thead": True, "color": "#222222", "grid": True,
+             "line": "#222222", "swPct": 0.2, "aligns": ["", "right"],
+             "looks": [[{"bg": "#39a9c0", "b": True}] * 2, [{}, {}], [{}, {}]]}
+        t.update(kw)
+        return t
+    bare = [[{"b": True}] * 2, [{}, {}], [{}, {}]]
+    ends = [[[1.6, 0, 2.5, 0]] * 2, [[2.5, 0, 0, 0]] * 2, [[0, 0, 1.6, 0]] * 2]
+    spec = {"title": "t", "widthMm": 254, "heightMm": 142.875, "slides": [
+        {"bg": "#ffffff", "items": [
+            table(),
+            table(font="Georgia", align="center", aligns=["center"] * 2),
+            table(aligns=["right", "center"], looks=[
+                [{"bg": "#39a9c0", "b": False}] * 2, [{}, {"b": True}],
+                [{}, {}]]),
+            table(looks=bare, sides=ends),
+            table(looks=bare, grid=False),
+            table(looks=bare)]}]}
+    data, _ = build_pptx(spec)
+    a, b, c, d, e, f = [it for it in read_pptx(data, "t.pptx")["spec"][
+        "slides"][0]["items"] if it["t"] == "table"]
+    for k in ("font", "bolds", "align", "tstyle", "lines"):
+        assert k not in a, k
+    assert a["aligns"] == ["left", "right"]
+    assert (b["font"], b["align"]) == ("Georgia", "center")
+    assert "aligns" not in b and "bolds" not in b
+    assert c["bolds"] == [[0, 0], [0, 1], [0, 0]]
+    assert c["aligns"] == ["right", "center"]
+    # the heavy line under the header is the style's, and is not taken for
+    # the table's own weight
+    assert (d["tstyle"], d["lines"]) == ("lines", "ends")
+    assert d["swPct"] == pytest.approx(a["swPct"], rel=0.02)
+    assert e["tstyle"] == "lines" and e["grid"] == 0
+    assert "tstyle" not in f
+    # a column says how it lines up only where it would not by itself: words
+    # to the left and numbers to the right
+    deck = _to_pres(read_pptx(data, "t.pptx")["spec"])["pr"]
+    a, b, c, *_ = deck["slides"][0]["annots"]
+    assert "ctype" not in a and "align" not in a and "font" not in a
+    assert (b["align"], b["font"]) == ("center", "Georgia")
+    assert c["ctype"] == [{"align": "right"}, {"align": "center"}]
+
+
 def test_round_trip_chart(round_trip):
     """A real PowerPoint chart comes back as numbers, not a picture."""
     c = _one(round_trip, 0, "chart")
@@ -614,20 +665,24 @@ var PPT_DASH={solid:'solid',dash:'dash',sysDot:'dot',dashDot:'dashdot',
   lgDash:'lgdash'};
 var SW_REF_H=720;
 function chartPalette(){return CHART_PALETTE;}
+function tokVal(v){return v;}
 """
 _FNS = ("pptFontId", "pptPagePreset", "pptEsc", "pptRunHtml",
         "pptMaths", "pptTextAnnot", "pptSw", "pptCropped", "pptAnnot",
+        "pptEdge", "pptLooks",
         "specToPres",
         "pptCodeOf",
         # a box is its paragraphs, each with its level and marker
         "listKind", "listIsOrdered", "paraNew", "paraRing", "paraBaseKind",
-        "paraOpen", "parasHtml",
+        "paraOpen", "parasHtml", "paraLm", "paraLf", "paraEm",
         "paraLh", "paraPt", "paraTc", "paraPfw",
         # line spacing, insets, sized runs, master, theme
         "pptLh", "pptIns", "pptRunEm", "sids0", "pptMastersInto",
         "pptThemeInto", "paraDrawH", "pptStackArrows", "animAfterSec",
         # text effects
         "pptRunFx", "tfxOf", "tfxClean", "tfxNum", "tfxParse", "tfxAttr",
+        # a highlight's style
+        "hlsOf", "hlsAttr", "hlsThin", "hlsBack", "parseColor", "tokRef",
         # a page of its own size
         "pageOwnId", "pageOwn",
         # a chart's limits, legend, bins and parts
@@ -639,20 +694,25 @@ _FNS = ("pptFontId", "pptPagePreset", "pptEsc", "pptRunHtml",
         # a shape with an outline of its own, a group's name
         "pptRings", "shbRingsNorm", "grpMeta",
         # bullets with clicks of their own
-        "pptParts", "pptPartsTidy")
-_VARS = ("LIST_KINDS", "PARA_LVL_MAX", "PARA_RINGS", "PARA_LC", "PPT_LH",
-         "PARA_PF",
+        "pptParts", "pptPartsTidy",
+        # how a table's columns line up
+        "tableAlignCols", "tableColMeta", "tableSetCol", "tableRows",
+        "tableBodyFrom", "tableNum", "tableDp", "tblDigits")
+_VARS = ("LIST_KINDS", "PARA_LVL_MAX", "PARA_RINGS", "PARA_LC",
+         "PARA_LOOK", "PPT_LH",
+         "PARA_PF", "PARA_AL",
          "PAGE_OWN", "PAGE_OWN_MIN", "PAGE_OWN_MAX", "CHART_GALLERY",
-         "CHART_PALETTE", "CHART_WF", "TFX_KEYS", "TFX_COL")
+         "CHART_PALETTE", "CHART_WF", "TFX_KEYS", "TFX_COL",
+         "HLS_KINDS", "HLS_LIM", "TBL_LINES", "TBL_NUM_RE", "TBL_SEPS")
 
 
 def _to_pres(spec: dict, name: str = "deck.pptx") -> dict:
     from helpers_js import lift_fn, lift_var
     cmd, env = _engine()
     src = assets.deck_js()
-    from helpers_js import effects_js, shapes_js
-    pre = (_STUBS + shapes_js() + effects_js() + "\n"
-           + "\n".join(lift_var(src, v) for v in _VARS) + "\n"
+    from helpers_js import effects_js, looks_js, shapes_js, warps_js
+    pre = (_STUBS + shapes_js() + effects_js() + looks_js() + warps_js()
+           + "\n" + "\n".join(lift_var(src, v) for v in _VARS) + "\n"
            + "\n".join(lift_fn(src, f) for f in _FNS) + "\n")
     script = pre + ("const spec=" + json.dumps(spec) + ";\nvar lost=[];\n"
                     "var pr=specToPres(spec," + json.dumps(name)

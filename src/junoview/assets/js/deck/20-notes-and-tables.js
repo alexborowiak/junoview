@@ -932,6 +932,63 @@
     var n=r.length;
     return r[(((r.indexOf(drawn)-(l||0))%n)+n)%n];
   }
+  /* What a point says of its own look beside its marker's kind, colour and
+     size, a data-* attribute each (Format panel > Dot points):
+       lm  its marker, a symbol or a few letters, in place of the kind's
+       lf  the words round a number, "Step #:" (# is the number)
+       li  how far in its marker ends, and lg how far past that its words
+           start, in em of the box's type
+       lt  the space above it, in em of the box's type
+       wz  the size of its words, a multiple of the box's; wc their colour
+     They are kept only beside data-list, so what does not know them still
+     draws the kind. */
+  var PARA_LOOK=[['lm',paraLm],['lf',paraLf],
+    ['li',function(v){return paraEm(v,0,24);}],
+    ['lg',function(v){return paraEm(v,0,12);}],
+    ['lt',function(v){return paraEm(v,0,12);}],
+    ['wz',function(v){v=paraEm(v,0.3,3);return v===1?null:v;}],
+    ['wc',function(v){return PARA_LC.test(v||'')?v:'';}]];
+  /* the space between a marker and its words when neither li nor lg says */
+  var PARA_GAP=0.25;
+  /* (no quote, backslash, space or angle bracket: it is written into an
+     attribute and into a CSS string) */
+  function paraLm(v){
+    return Array.from(String(v==null?'':v)
+      .replace(/</g,'\u2039').replace(/>/g,'\u203a')
+      .replace(/[\u0000-\u0020\u007f-\u00a0\u2028\u2029"\\&]/g,''))
+      .slice(0,12).join('');
+  }
+  function paraLf(v){
+    v=String(v==null?'':v).replace(/</g,'\u2039').replace(/>/g,'\u203a')
+      .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029"\\&]/g,'');
+    return v.length<=24&&/^[^#]*#[^#]*$/.test(v)?v:'';
+  }
+  function paraEm(v,lo,hi){
+    if(v==null||v==='') return null;
+    v=+v;
+    return isFinite(v)&&v>=lo&&v<=hi?Math.round(v*100)/100:null;
+  }
+  function paraLooks(p){
+    return !!p&&(!!p.lc||!!p.ls||PARA_LOOK.some(function(q){
+      return p[q[0]]!=null&&p[q[0]]!=='';}));
+  }
+  /* another point's look, its kind with it */
+  function paraLookCopy(p,q){
+    p.list=q.list;p.lc=q.lc||'';p.ls=q.ls||0;
+    PARA_LOOK.forEach(function(k){
+      if(q[k[0]]!=null&&q[k[0]]!=='') p[k[0]]=q[k[0]]; else delete p[k[0]];});
+  }
+  /* A point new at a level (moved there, or just given a marker) looks as
+     the points already there do: `near` finds the nearest one of its level
+     and family. With none there it keeps its look, as far in again as the
+     level is. `l0` is the level it came from, null for a new point. */
+  function paraLookTake(p,l0,near){
+    var q=near(p.lvl||0,listIsOrdered(p.list));
+    if(q){if(paraLooks(q)||paraLooks(p)) paraLookCopy(p,q);return;}
+    if(l0==null||p.li==null) return;
+    p.li=paraEm(Math.max(0,Math.min(24,p.li
+      +((p.lvl||0)-l0)*(listIsOrdered(p.list)?1.25:1.5))),0,24);
+  }
   /* a marker colour is a deck token or a colour, never anything that
      could carry markup into an attribute */
   var PARA_LC=/^(@[a-z][a-z0-9-]{0,24}|#[0-9a-f]{3,8}|rgba?\([0-9., %]{1,40}\)|[a-z]{3,24})$/i;
@@ -1100,6 +1157,9 @@
       ls:at.ls||0,h:h||''};
     /* the four are there only when said, so a paragraph that says none
        of them is the shape it always was */
+    if(at.list) PARA_LOOK.forEach(function(q){
+      var v=at[q[0]];
+      if(v!=null&&v!==''&&(v=q[1](v))!=null&&v!=='') p[q[0]]=v;});
     if(at.st) p.st=at.st;
     if(at.ln&&PARA_LN.test(at.ln)) p.ln=at.ln;
     if(at.al) p.al=at.al;
@@ -1151,6 +1211,9 @@
       if(PARA_LC.test(lc)) at.lc=lc;
       var ls=parseFloat(e.getAttribute('data-ls'));
       if(ls>=0.5&&ls<=3&&ls!==1) at.ls=Math.round(ls*100)/100;
+      PARA_LOOK.forEach(function(q){
+        var v=e.getAttribute('data-'+q[0]);
+        if(v!=null&&(v=q[1](v))!=null&&v!=='') at[q[0]]=v;});
     }
     var st=e.getAttribute('data-st')||'';
     if(PARA_ST.test(st)) at.st=st;
@@ -1214,6 +1277,9 @@
     put('data-ln',p.list&&p.ln&&PARA_LN.test(p.ln)?p.ln:'');
     put('data-lc',p.list&&p.lc?p.lc:'');
     put('data-ls',p.list&&p.ls?p.ls:'');
+    PARA_LOOK.forEach(function(q){
+      var v=p.list?q[1](p[q[0]]):'';
+      put('data-'+q[0],v==null?'':String(v));});
     put('data-st',p.st&&PARA_ST.test(p.st)?p.st:'');
     put('data-cb',p.cb&&paraCbOk(p.cb,p.st)?p.cb:'');
     put('data-al',p.al&&PARA_AL.test(p.al)&&p.al!=='l'?p.al:'');
@@ -1255,7 +1321,8 @@
       p.tbl||'',p.cw||'',p.th?1:0,p.obj||'',p.ver||'',p.lbl||'',
       p.nt||'',(p.kn?1:0)+(p.kl?2:0)+(p.nw?4:0)+(p.nl?8:0),p.dc||'',
       p.ts||'',p.tb||'',p.ph||'',p.eqn?1:0,p.rh||'',p.rc||'',p.pf||'',
-      p.pfw||'',p.cb||''].join('|');
+      p.pfw||'',p.cb||''].join('|')+(p.list?PARA_LOOK.map(function(q){
+        return '|'+(p[q[0]]==null?'':p[q[0]]);}).join(''):'');
   }
   /* The reader. `box` is the box-wide list of an older deck ({list, lc,
      ls, start}); its items arrive wrapped in a root list so they are read
@@ -1344,8 +1411,11 @@
         /* A cell is always one cell, whatever is in it. It is closed and
            reopened around each of its runs; otherwise a cell with a bold
            word or a line break was read back as several cells, an empty
-           one as none, and the row's words shifted along a column. */
-        if(cx.soft&&tg==='SPAN'&&c.getAttribute('data-td')==='1'){
+           one as none, and the row's words shifted along a column.
+           A highlight is one too, or it would end at each bold word in it. */
+        if(cx.soft&&tg==='SPAN'&&(c.getAttribute('data-td')==='1'
+           ||(c.getAttribute('data-hl')==='1'&&c.textContent
+             &&!c.querySelector('p,ul,ol,li,div,[data-td],[data-tp]')))){
           var tdo=c.cloneNode(false).outerHTML;
           put(tdo.slice(0,tdo.length-7),cx);
           walk(c,{w:cx.w,soft:true,d:cx.d,lk:cx.lk,at:cx.at,root:cx.root,
@@ -1489,6 +1559,10 @@
         s+=' data-ln="'+p.ln+'"';
       if(p.lc&&PARA_LC.test(p.lc)) s+=' data-lc="'+p.lc+'"';
       if(+p.ls>=0.5&&+p.ls<=3&&+p.ls!==1) s+=' data-ls="'+(+p.ls)+'"';
+      PARA_LOOK.forEach(function(q){
+        var v=p[q[0]];
+        if(v!=null&&v!==''&&(v=q[1](v))!=null&&v!=='')
+          s+=' data-'+q[0]+'="'+v+'"';});
     }
     if(p.st&&PARA_ST.test(p.st)) s+=' data-st="'+p.st+'"';
     if(p.cb&&paraCbOk(p.cb,p.st)) s+=' data-cb="'+p.cb+'"';
@@ -1619,8 +1693,8 @@
     });
     ps.forEach(function(p,i){if(p.lbl&&keep[p.lbl].i!==i) delete p.lbl;});
     textPageSet(a,n||0,parasText(ps),parasPlain(ps,a)?'':parasHtml(ps));
-    /* a list has several baselines and no single curve to follow */
-    if(ps.some(function(p){return p.list;})) delete a.arc;
+    /* a list's markers have no place in a shape */
+    if(ps.some(function(p){return p.list;})){delete a.arc;delete a.warp;}
   }
   /* change a box's paragraphs as a whole, every page: fn(p, i, page) */
   function parasEdit(a,fn){
@@ -1633,12 +1707,28 @@
     parasMigrate(a,-1);
     var anyList=false;
     pages.forEach(function(ps,n){
-      ps.forEach(function(p,i){fn(p,i,n);});
+      var moved=[];
+      ps.forEach(function(p,i){
+        var l0=p.list?p.lvl||0:null;
+        fn(p,i,n);
+        if(p.list&&(p.lvl||0)!==l0) moved.push([i,l0]);
+      });
+      moved.forEach(function(m){
+        var i=m[0];
+        paraLookTake(ps[i],m[1],function(l,ord){
+          for(var d=1;d<ps.length;d++) for(var k=0;k<2;k++){
+            var j=k?i+d:i-d,q=ps[j];
+            if(q&&q.list&&(q.lvl||0)===l&&listIsOrdered(q.list)===ord
+               &&!moved.some(function(x){return x[0]===j;})) return q;
+          }
+          return null;
+        });
+      });
       if(ps.some(function(p){return p.list;})) anyList=true;
       ps=parasTrim(ps);
       textPageSet(a,n,parasText(ps),parasPlain(ps,a)?'':parasHtml(ps));
     });
-    if(anyList) delete a.arc;
+    if(anyList){delete a.arc;delete a.warp;}
     return true;
   }
   /* What each paragraph draws. A numbered run counts on at its level while
@@ -1748,8 +1838,9 @@
         for(var d=L+1;d<=PARA_LVL_MAX;d++) delete byLn[d+'|'+id];
       }
       runs[L]=run;gone[L]=null;n=run.n;
-      return {k:paraDrawKind(p.list,L),n:n,first:run.first,ord:ord,
-        pos:paraPos(L,p.list)};
+      var k=paraDrawKind(p.list,L);
+      return {k:k,n:n,first:run.first,ord:ord,pos:paraPos(L,p.list),
+        t:paraOwnMark(p,k,n)};
     }));
   }
   /* the marker each kind draws -- the browser's own shapes and counters,
@@ -1771,12 +1862,25 @@
      rewrite the style of every paragraph below it, so only a paragraph
      that begins a run, picks one up again, or follows a sub-list carries
      its number. */
-  function paraCss(p,m,cnt){
-    var css='';
+  /* A marker is hung in the margin where the words begin at the left. Where
+     they are centred, or at the right, it is in the line, or it would be
+     left behind there. `box`: the box's words are; a point's own alignment
+     beats it. */
+  function paraInLine(p,box){return p.al?p.al==='c'||p.al==='r':!!box;}
+  /* (in the line there is no margin for a distance of a point's own) */
+  function paraCss(p,m,cnt,box){
+    var css='',z=(p.list&&p.wz)||1,own=!!p.list&&(p.li!=null||p.lg!=null),
+      inn=paraInLine(p,box);
+    /* (distances are in the box's em; the paragraph's own is its words') */
+    function em(v){return Math.round(v/z*1000)/1000+'em';}
     /* a box can say where each level's words start (--an-m0..8, from a
        .pptx's marL); the deck's own em ladder is the fallback */
     var pl=Math.min(PARA_LVL_MAX,Math.max(0,p.lvl|0));
-    if(m.pos) css+=p.list?'margin-left:var(--an-m'+pl+','+m.pos+'em);'
+    if(own&&!inn)
+      css+='margin-left:'+(p.li!=null?em(p.li):'calc(var(--an-m'+pl+','
+        +em(m.pos)+') - '+em(PARA_GAP)+')')+';padding-left:'
+        +em(p.lg!=null?p.lg:PARA_GAP)+';';
+    else if(m.pos) css+=p.list?'margin-left:var(--an-m'+pl+','+em(m.pos)+');'
       :'margin-left:var(--an-t'+pl+','+m.pos+'em);';
     /* a code block's first and last lines round its corners */
     if(m.pre&1) css+='margin-top:.6em;padding-top:.5em;'
@@ -1786,6 +1890,7 @@
     /* its own spacing (paraLh: a single line is 1.2 of the type) */
     if(paraLh(p.lh)) css+='line-height:'+(Math.round(paraLh(p.lh)*120)/100)+';';
     if(paraPt(p.sb)!=null) css+='margin-top:'+paraPt(p.sb)+'pt;';
+    else if(p.list&&p.lt!=null) css+='margin-top:'+em(p.lt)+';';
     if(paraPt(p.sa)!=null) css+='padding-bottom:'+paraPt(p.sa)+'pt;';
     /* the room a letter in the margin takes back */
     if(p.dc&&typeof lbDcCss==='function')
@@ -1800,17 +1905,29 @@
     if(rh) css+=rh.charAt(0)==='x'?'height:'+rh.slice(1)+'pt;grid-template-rows:minmax(0,1fr);'
       :'min-height:'+rh.slice(1)+'pt;';
     if(p.list){
-      css+='list-style-type:'+PARA_LST[m.k]+';';
+      /* (a marker with a distance of its own ends where its text does: the
+         browser's own shapes and numbers bring a space with them) */
+      var mt=m.t||(own?paraMarkText(m.k,m.n):'');
+      css+='list-style-type:'+(mt?'"'+mt+(own&&!inn?'':'\u00a0')+'"'
+        :PARA_LST[m.k])+';';
       /* A number may sit inside the line, where a .pptx puts it: at its
          first-line offset (--an-i<level>) with the words after it. An
          outside "1." is wider than PowerPoint's hang and was drawn off the
          slide's edge. Unset, it is outside. */
-      if(m.ord) css+='list-style-position:var(--an-lsp,outside);'
-        +'text-indent:var(--an-i'+pl+',0px);';
+      if(own&&!inn) css+='list-style-position:outside;text-indent:0;';
+      else {
+        /* (the box says what its points are, where one does not) */
+        if(inn!==!!box||(inn&&m.ord))
+          css+='list-style-position:'+(inn?'inside':'outside')+';';
+        else if(m.ord) css+='list-style-position:var(--an-lsp,outside);';
+        if(m.ord) css+='text-indent:var(--an-i'+pl+',0px);';
+      }
       cnt.v++;
       if(m.ord&&m.n!==cnt.v){css+='counter-set:list-item '+m.n+';';cnt.v=m.n;}
       if(p.lc) css+='--an-lc:'+tokVal(p.lc)+';';
       if(p.ls) css+='--an-ls:'+p.ls+';';
+      if(z!==1) css+='font-size:'+z+'em;';
+      if(p.wc) css+='color:'+tokVal(p.wc)+';';
     }
     return css;
   }
@@ -1824,7 +1941,7 @@
       }
     var mk=parasMarks(ps),cnt={v:0};
     els.forEach(function(e,i){
-      var m=mk[i],css=paraCss(ps[i],m,cnt);
+      var m=mk[i],css=paraCss(ps[i],m,cnt,host.__lsIn);
       /* (the space above a logbook's table is its first row's) */
       var tb=e.getAttribute('data-tbl'),up=tb&&els[i-1],
         cl=tb&&!(up&&up.nextElementSibling===e&&up.getAttribute('data-tbl')===tb)
@@ -1867,12 +1984,12 @@
         host.appendChild(e);
       });
       paraDecorate(host);
-      tfxRuns(host);
+      tfxRuns(host);hlsRuns(host);
       return;
     }
     var mk=parasMarks(ps),cnt={v:0},out='';
     ps.forEach(function(p,i){
-      var m=mk[i],css=paraCss(p,m,cnt),o=paraOpen(p);
+      var m=mk[i],css=paraCss(p,m,cnt,host.__lsIn),o=paraOpen(p);
       out+=o.slice(0,-1)+' class="an-p"'
         +(css?' style="'+css.replace(/&/g,'&amp;').replace(/"/g,'&quot;')+'"':'')
         +(m.k?' data-k="'+m.k+'"':'')+'>'+paraDrawH(p.h)+'</p>';
@@ -1880,6 +1997,12 @@
     host.insertAdjacentHTML('beforeend',out);
     host.__jvN=host.childNodes.length;
     if(out.indexOf('data-tfx')>=0) tfxRuns(host);
+    if(out.indexOf('data-hs')>=0) hlsRuns(host);
+  }
+  /* a marker of the point's own: its symbol, or its number in its words */
+  function paraOwnMark(p,k,n){
+    if(!listIsOrdered(p.list)) return p.lm||'';
+    return p.lf?p.lf.replace('#',paraMarkText(k,n).slice(0,-1)):'';
   }
   /* The marker as a character: what a paragraph's ::marker shows, for a
      surface that draws only words (the strip) */
@@ -1900,12 +2023,32 @@
     if(/-upper$/.test(k)) v=v.toUpperCase();
     return v+(k==='paren'?')':'.');
   }
+  /* how far in a point's marker ends, in em of its box's type: as far as it
+     says, or just short of where the words of its level start */
+  function paraMarkEnd(p,a){
+    var l=p.lvl||0,m=a&&a.mar;
+    return p.li!=null?p.li:(m&&+m[l]>=0?+m[l]/(+a.size||2.6)
+      :paraPos(l,p.list))-PARA_GAP;
+  }
+  /* a canvas to measure words with, where there is a page to make one in */
+  var textPen=null;
+  function textCan(){
+    if(!textPen&&typeof document!=='undefined')
+      textPen=document.createElement('canvas').getContext('2d');
+    return textPen;
+  }
+  /* how wide a few characters are, in em of their size */
+  function textEm(t,font){
+    if(!textCan()) return 0.55*Array.from(t).length;
+    textPen.font='100px '+(fontCss(font)||'sans-serif');
+    return textPen.measureText(t).width/100;
+  }
   /* A box as lines of words, each wearing its marker and set in by its
      level. This is what the strip's thumbnail draws: one text node, since
      building a <p> per paragraph made every list box of every thumbnail
      sanitise, parse and lay out again as the strip scrolled. */
   /* The same lines as nodes, for a box some of whose words have effects of
-     their own: those words go in spans that carry them */
+     their own or a highlight: those words go in spans that carry them */
   function parasLinesFx(t,ps){
     var mk=parasMarks(ps);
     t.textContent='';
@@ -1914,30 +2057,32 @@
       var m=mk[i],at=m.pos-paraHang(p.lvl||0,p.list);
       var pad=new Array(Math.max(0,Math.round(at))+1).join('\u2003');
       put(t,(i?'\n':'')+pad
-        +(p.list?paraMarkText(m.k,m.n)+'\u00a0':''));
+        +(p.list?(m.t||paraMarkText(m.k,m.n))+'\u00a0':''));
       var tp=document.createElement('template');tp.innerHTML=p.h||'';
       (function walk(n,host){
         [].forEach.call(n.childNodes,function(c){
           if(c.nodeType===3){put(host,c.nodeValue);return;}
           if(c.nodeType!==1) return;
           if(c.tagName==='BR'){put(host,'\n'+pad+(p.list?'\u2003':''));return;}
-          if(c.hasAttribute('data-tfx')){
-            var sp=document.createElement('span');
-            sp.setAttribute('data-tfx',c.getAttribute('data-tfx'));
+          if(c.hasAttribute('data-tfx')||c.hasAttribute('data-hl')){
+            var sp=document.createElement('span'),hl=hlsGet(c);
+            if(c.hasAttribute('data-tfx'))
+              sp.setAttribute('data-tfx',c.getAttribute('data-tfx'));
+            if(hl) hlsPut(sp,hl);
             host.appendChild(sp);walk(c,sp);return;
           }
           walk(c,host);
         });
       })(tp.content,t);
     });
-    tfxRuns(t);
+    tfxRuns(t);hlsRuns(t);
   }
   function parasLines(ps){
     var mk=parasMarks(ps);
     return ps.map(function(p,i){
       var m=mk[i],at=m.pos-paraHang(p.lvl||0,p.list);
       var pad=new Array(Math.max(0,Math.round(at))+1).join('\u2003');
-      var lead=p.list?paraMarkText(m.k,m.n)+'\u00a0':'';
+      var lead=p.list?(m.t||paraMarkText(m.k,m.n))+'\u00a0':'';
       return pad+lead+paraPlain(p.h).replace(/\n/g,'\n'+pad
         +(p.list?'\u2003':''));
     }).join('\n');
@@ -2077,7 +2222,7 @@
   }
   /* is `el` already exactly these paragraphs, as parasDraw would make
      them? (its own attributes and words; what paraDecorate draws aside) */
-  var PARA_OWN=/^(class|style|data-k|data-lvl|data-list|data-start|data-ln|data-lc|data-ls|data-st|data-al|data-pb|data-cont|data-kn|data-kl|data-nw|data-nl|data-ph|data-dc|data-emp|data-pbe|data-tbl|data-cw|data-th|data-ts|data-tb|data-rh|data-rc|data-rsp|data-eqn|spellcheck)$/;
+  var PARA_OWN=/^(class|style|data-k|data-lvl|data-list|data-start|data-ln|data-lc|data-ls|data-lm|data-lf|data-li|data-lg|data-lt|data-wz|data-wc|data-st|data-al|data-pb|data-cont|data-kn|data-kl|data-nw|data-nl|data-ph|data-dc|data-emp|data-pbe|data-tbl|data-cw|data-th|data-ts|data-tb|data-rh|data-rc|data-rsp|data-eqn|spellcheck)$/;
   function paraSame(el,ps){
     var i=0;
     for(var c=el.firstChild;c;c=c.nextSibling,i++){
@@ -2800,6 +2945,8 @@
       /* pasted words that carry effects of their own keep them */
       if(ps.some(function(q){return String(q.h).indexOf('data-tfx')>=0;}))
         tfxRuns(el);
+      if(ps.some(function(q){return String(q.h).indexOf('data-hs')>=0;}))
+        hlsRuns(el);
       if(ps.after) ps.after(el);
       edSelPut({sc:last,so:at1,ec:last,eo:at1});
     },s.isCollapsed?null:function(){paraDelSel(el);});
@@ -3198,6 +3345,18 @@
     var j=el&&el.__jvJ,b=j&&j.st[j.st.length-1];
     if(b) b.also=put;
   }
+  /* What is in a node, all the way down, and the same put back in it. A
+     command may move words into an element before it puts that on the page:
+     the observer sees them leave where they were and never sees them
+     arrive, so a redo has to bring the element back with its words. */
+  function edHeld(n){
+    return [].map.call(n.childNodes,function(c){return [c,edHeld(c)];});}
+  function edHold(n,held){
+    held.forEach(function(h,i){
+      if(n.childNodes[i]!==h[0]) n.insertBefore(h[0],n.childNodes[i]||null);
+      edHold(h[0],h[1]);
+    });
+  }
   function edPut(r,fwd){
     if(r.type==='attributes'){
       if(!fwd) r.now=r.t.getAttribute(r.name);
@@ -3208,6 +3367,8 @@
       r.t.nodeValue=fwd?r.now:r.old;
     } else {
       var out=fwd?r.rem:r.add,inn=fwd?r.add:r.rem;
+      if(!fwd) r.held=r.add.map(edHeld);
+      else if(r.held) r.add.forEach(function(n,i){edHold(n,r.held[i]);});
       out.forEach(function(n){if(n.parentNode===r.t) r.t.removeChild(n);});
       var ref=(r.next&&r.next.parentNode===r.t)?r.next
         :(r.prev&&r.prev.parentNode===r.t)?r.prev.nextSibling:null;
@@ -3219,11 +3380,15 @@
      read as it is undone, for the redo) and the caret goes where the
      step found it, or left it. */
   function edHistory(el,back){
-    /* (a logbook's words: what was typed until now is a step of the file's
-       undo before this one is taken, and where this one lands is another:
-       histTyped) */
-    var lb=el.classList.contains('lb-tx')&&el.__jvFlush;
-    if(lb) el.__jvFlush();
+    /* The words are the file's: what was typed until now is a step of the
+       file's undo before this one is taken, and where this one lands is
+       another (histTyped). A command on highlighted words is a step of
+       both, so each undone here is undone there, or it would come back
+       later from the file's. */
+    var own=!!txOwnA(el),lb=el.classList.contains('lb-tx')&&el.__jvFlush,
+      sl=!lb&&!own&&el.__jvFlush;
+    if(lb||sl) el.__jvFlush();
+    if(sl) histPush();
     var j=edSeal(el);
     if(!j) return;
     var from=back?j.st:j.re,to=back?j.re:j.st;
@@ -3233,7 +3398,7 @@
     if(!top){
       /* before the first words there is the file */
       if(el.classList.contains('lb-tx')) lbHistOn(back);
-      else if(!txOwnA(el)) edHistOn(el,back);
+      else if(!own) edHistOn(el,back);
       return;
     }
     /* the records name the lines as typed: every equation is its code
@@ -3266,11 +3431,16 @@
     j.mute--;
     to.push(top);
     j.dirty=true;j.sel=edSel(el);
-    if(lb) el.__jvFlush(back?-1:1);
+    var at=histSnap;
+    if(lb||sl) el.__jvFlush(back?-1:1);
     else if(el.__jvSoon) el.__jvSoon();
+    if(sl) histTyped(back?-1:1);
+    /* (nothing of the file's moved and the words read the same) */
+    if((lb||sl)&&!idle&&!top.also&&histSnap===at)
+      idle=sanitizeRich(was).html===sanitizeRich(el.innerHTML).html;
     /* (what was brought back may stand for something that changed while it
        was out of the words: a note's embed, 59b jnTxWire) */
-    if(txOwnA(el)) try{el.dispatchEvent(new CustomEvent('jvhistory'));}catch(e){}
+    if(own) try{el.dispatchEvent(new CustomEvent('jvhistory'));}catch(e){}
     eqSoon();
     /* a step that comes to nothing (a Delete with nothing after it) is no
        step: the press goes on to the one before */
@@ -3278,15 +3448,11 @@
   }
   /* A slide's box with nothing of its own left to take back (or bring back):
      the press is the file's, and the typing goes on in the box after it, as
-     in PowerPoint. Words typed here and taken back stay ahead of it, for
-     Ctrl+Y. */
+     in PowerPoint. What was taken back here is ahead of it in the file's
+     own steps (edHistory), for Ctrl+Y. */
   function edHistOn(el,back){
     var j=el.__jvJ,top=undoStack[undoStack.length-1];
     if(!j||!(back?undoStack:redoStack).length||(!back&&j.st.length)) return;
-    if(back){
-      j.re=j.re.filter(function(r){return r.recs.length||r.put;});
-      for(var n=j.re.length;n>0&&j.re.length;n--) edHistory(el,false);
-    }
     var was=cur,id=boxIdOf(el),at=caretAt(el);
     el.blur();
     if(back&&undoStack[undoStack.length-1]!==top) undo();
@@ -3327,8 +3493,11 @@
     var pf=typeof lbPfOn==='function'&&lbPfOn(el);
     var did=edOp(el,function(){
       ps.forEach(function(e,i){
-        var p=paraAttrs(e),was=paraKey(p),old=pf?JSON.stringify(p):'';
+        var p=paraAttrs(e),was=paraKey(p),old=pf?JSON.stringify(p):'',
+          l0=p.list?p.lvl||0:null;
         fn(p,i,e);
+        if(p.list&&(p.lvl||0)!==l0) paraLookTake(p,l0,function(l,ord){
+          return paraNear(e,ps,l,ord);});
         if(paraKey(p)!==was){
           paraAttrsSet(e,p);
           if(pf) lbPfMark(e,old);
@@ -3347,6 +3516,26 @@
     caretSaysSoon();
     return did;
   }
+  /* the point nearest `e` of a level and family, among the box's (in a
+     logbook, the list's) own; `ps` are the ones being changed */
+  function paraNear(e,ps,l,ord){
+    var up=e,dn=e,lb=!!(e.closest&&e.closest('.lb-tx'));
+    function next(x,way){
+      x=x&&x[way];
+      return x&&x.tagName==='P'&&(!lb||x.hasAttribute('data-list'))?x:null;
+    }
+    while(up||dn){
+      up=next(up,'previousElementSibling');
+      dn=next(dn,'nextElementSibling');
+      for(var k=0;k<2;k++){
+        var x=k?dn:up;
+        if(!x||ps.indexOf(x)>=0||!x.hasAttribute('data-list')) continue;
+        var q=paraAttrs(x);
+        if((q.lvl||0)===l&&listIsOrdered(q.list)===ord) return q;
+      }
+    }
+    return null;
+  }
   /* the paragraphs a command found in the search box is about: noted as
      the search opened, while the box was still being typed in
      (58-command-search.js) -- {a, n (its page), set (indices), t} */
@@ -3363,9 +3552,15 @@
      plain dot and 1. take the levels' turns; a kind picked from a gallery
      is what every level draws */
   function paraListSet(p,kind){
-    if(!kind){p.list='';p.start=0;p.lc='';p.ls=0;return;}
+    if(!kind){
+      p.list='';p.start=0;p.lc='';p.ls=0;
+      PARA_LOOK.forEach(function(q){delete p[q[0]];});
+      return;
+    }
     p.list=(kind==='bullet'||kind==='number')?kind:paraBaseKind(kind,p.lvl||0);
-    if(!listIsOrdered(p.list)) p.start=0;
+    /* (a kind picked takes the place of a symbol) */
+    delete p.lm;
+    if(!listIsOrdered(p.list)){p.start=0;delete p.lf;}
   }
   /* the List / Numbered toggle over a set of paragraphs: OFF when every
      one already has a marker of that family, otherwise on for those
@@ -3490,6 +3685,12 @@
      what a control changes is kept by the editor's own hook (__jvFlush),
      never written into the box selected on the slide. */
   function txOwnA(el){return (el&&el.__jvA)||null;}
+  /* ...and whether they are a note's (59b). A note is in no presentation,
+     whose theme could change its colours, it has no Format panel, and its
+     card shows its words as they are written. So they take a plain marker
+     in a colour of its own, and no text effects. */
+  function txIsNote(el){
+    return !!(txOwnA(el)&&el.closest&&el.closest('.jn-ed'));}
   /* the box an editor's words are, for the controls: its stand-in, or the
      box selected on the slide */
   function txBoxOf(el){
@@ -3834,6 +4035,20 @@
   function paraCommit(a,n,el){
     parasStore(a,n,parasParse(sanitizeRich(el.innerHTML).html,null));
   }
+  /* Every paragraph of a box, which may be the one being typed in: its own
+     words are changed then as well, since they are stored again when it is
+     drawn anew. fn(p, i, page) is asked for both, so it says what a
+     paragraph is to be and not how it differs. */
+  function parasEvery(a,fn){
+    var el=activeTextEditable(),n;
+    if(el&&!txOwnA(el)&&txBoxOf(el)===a){
+      n=textAt(pres.slides[cur],a); if(!(n>0)) n=0;
+      paraEls(el).forEach(function(e,i){
+        var p=paraAttrs(e);fn(p,i,n);paraAttrsSet(e,p);});
+      paraCommit(a,n,el);
+    }
+    parasEdit(a,fn);
+  }
   /* colour just the highlighted run inside the text box being edited;
      returns false when there is no live selection to recolour */
   /* ---- Editing the highlighted run ----
@@ -3888,8 +4103,20 @@
   function runStyleSelection(cmd){
     if(lbTblEach(function(){runStyleSelection(cmd);},cmd)) return true;
     return richSelectionEdit(function(){
-      try{document.execCommand('styleWithCSS',false,false);}catch(e){}
-      try{document.execCommand(cmd,false,null);}catch(e){}
+      function go(){
+        try{document.execCommand('styleWithCSS',false,false);}catch(e){}
+        try{document.execCommand(cmd,false,null);}catch(e){}
+      }
+      /* (a line the whole box has is its words' first, or the browser could
+         not take it off these: boxLineDown) */
+      var key={underline:'u',strikeThrough:'strike'}[cmd],
+        el=key&&activeTextEditable(),s=pres.slides[cur],
+        a=el&&!txOwnA(el)&&!el.classList.contains('lb-tx')
+          ?annotByIdx(s,selAnnot):null,down=null;
+      if(!a||!boxLineOf(a,key)){go();return;}
+      edOneStep(el,function(){
+        down=boxLineDown(a,key,el,Math.max(0,textAt(s,a)));go();});
+      if(down) edAlso(el,down);
     });
   }
   /* B, I, U or S with only a caret in the words, as in Word: the word the
@@ -3924,10 +4151,10 @@
     return true;
   }
   /* The highlighter: a marker colour behind the highlighted words, or
-     none, which takes it off. The browser's hiliteColor writes the
-     background; every run it touched is marked data-hl so the sanitizer
-     can tell a highlight from a pasted background. It commits the same way
-     as colorSelection. */
+     none, which takes it off. Words that have a highlight keep its style,
+     and others take the style last chosen (20d, which writes them: one
+     span marked data-hl, so the sanitizer can tell a highlight from a
+     pasted background). It commits the same way as colorSelection. */
   var HL_MARKS=[['#fff176','Yellow'],['#aef0b4','Green'],['#9ee7f5','Blue'],
     ['#ffb3d1','Pink'],['#ffd08a','Orange']];
   function highlightSelection(col){
@@ -3937,19 +4164,8 @@
     var el=activeTextEditable();
     if(!el||!selectionInside(el)) return false;
     histSettle();
-    edOneStep(el,function(){
-    /* a deck colour (@lift) is resolved here, as colorSelection does */
-    cssMark(function(){document.execCommand('hiliteColor',false,
-      col?(tokVal(col)||col):'transparent');});
-    /* (a run that was all one bold or italic takes the background on
-       that tag itself, not on a span) */
-    $$('span,b,strong,i,em,u,s,strike,sub,sup,font,a',el).forEach(function(sp){
-      var bg=sp.style.backgroundColor; if(!bg) return;
-      if(/transparent|rgba\(0, 0, 0, 0\)/.test(bg)){
-        sp.style.backgroundColor='';sp.removeAttribute('data-hl');}
-      else sp.setAttribute('data-hl','1');
-    });
-    });
+    hlsLive(el,runOffsets(el,window.getSelection().getRangeAt(0)),
+      function(f){return col?hlsAgain(f,col):null;});
     if(txOwnA(el)){txCommitTo(el);return true;}   /* a note's words */
     var s=pres.slides[cur],a=annotByIdx(s,selAnnot);
     if(a){
@@ -3961,15 +4177,10 @@
   }
   /* a stored paragraph's words with one marker behind them all, or with
      every marker off */
-  function hlWords(h,bg){
+  function hlWords(h,col,g){
     var t=document.createElement('template');t.innerHTML=h||'';
-    $$('[data-hl]',t.content).forEach(function(n){
-      n.removeAttribute('data-hl');n.style.backgroundColor='';});
-    if(bg&&t.content.textContent){
-      var m=document.createElement('span');
-      m.setAttribute('data-hl','1');m.style.backgroundColor=bg;
-      m.appendChild(t.content);t.content.appendChild(m);
-    }
+    hlsWrap(t.content,0,t.content.textContent.length,
+      function(f){return col?hlsAgain(f,col):null;},g);
     return sanitizeRich(t.innerHTML).html;
   }
   /* a box selected with nothing highlighted: every word in it, the same
@@ -3979,9 +4190,10 @@
     function can(a){return !!a&&a.k==='text'&&!a.md&&!a.maths;}
     var an=pres.slides[cur].annots||[];
     if(selSet.filter(function(i){return can(an[i]);}).length>1){
-      var bg=col?(tokVal(col)||col):'';
       fmtApply(function(a){
-        if(can(a)) parasEdit(a,function(p){p.h=hlWords(p.h,bg);});});
+        if(!can(a)) return;
+        var g=hlsGround(a,pres.slides[cur]);
+        parasEdit(a,function(p){p.h=hlWords(p.h,col,g);});});
       return true;
     }
     var l=stage.querySelector('.annot-layer');
@@ -4047,8 +4259,8 @@
     histSettle();   /* as richSelectionEdit */
     /* a deck colour is a name (@accent) only this page can read, so it is
        resolved here; the browser would ignore it */
-    cssMark(function(){
-      document.execCommand('foreColor',false,tokVal(col)||col);});
+    tfxPlain(el,function(){cssMark(function(){
+      document.execCommand('foreColor',false,tokVal(col)||col);});});
     if(txOwnA(el)){txCommitTo(el);return true;}   /* a note's words */
     var s=pres.slides[cur],a=annotByIdx(s,selAnnot);
     if(a){
@@ -4947,7 +5159,7 @@
         return;
       }
       var h=getHtml&&getHtml();
-      if(h){el.innerHTML=sanitizeRich(h).html;tfxRuns(el);}
+      if(h){el.innerHTML=sanitizeRich(h).html;tfxRuns(el);hlsRuns(el);}
       else {
         var raw=getVal();
         if(raw) el.textContent=raw;
@@ -5023,7 +5235,12 @@
       /* the box's own undo (THE editor's own UNDO), from the words it
          opened with; a double-click inside a box being typed in keeps
          the one it has */
-      if(paraOn&&!el.__jvJ) edStart(el);
+      if(paraOn&&!el.__jvJ){
+        /* (the names a drawing gave are no change of the words: what this
+           box's undo lands on is compared with the file's steps) */
+        if(!el.classList.contains('lb-tx')&&!txOwnA(el)) histAdoptIds();
+        edStart(el);
+      }
       /* its equations drawn but on the caret's line (Equations drawn
          while typing) */
       if(paraOn) eqStart(el);
@@ -5178,7 +5395,7 @@
       return {v:v,r:r,ps:ps};
     }
     function commitNow(quiet,walk){
-      if(!el.isContentEditable) return;
+      if(!el.isContentEditable||el.__jvGone) return;
       /* nothing changed since the last commit, so there is nothing to read.
          A ribbon command settles the typing first, and without this check
          that read the whole box even with nothing typed. */
@@ -5223,6 +5440,7 @@
       clearTimeout(typeT);
       typeT=setTimeout(function(){commitNow(true);},900);
       if(typeof mkSoon==='function') mkSoon();   /* the marks on its words */
+      tfxFit(el);                          /* its gradient, across them all */
       /* AutoCorrect, as the last character of a rule lands (in a box of
          paragraphs, as a step of its undo, below) */
       if(el.isContentEditable&&!paraOn){
@@ -5306,7 +5524,7 @@
         var tokNow=String(a2.html||a2.text||'');
         if(tokHas(tokNow)){
           el.innerHTML=figSubst(el.innerHTML,a2,null,true);
-          tfxRuns(el);
+          tfxRuns(el);hlsRuns(el);
         }
       }
       /* ...and a title's */
@@ -5333,13 +5551,17 @@
          moment you click into a box and click out of it again. After
          the markdown fixup, which rewrites innerHTML, and before the
          fit pass, which measures what is finally there. */
-      if(a2&&a2.k==='text'&&textBy(a2)&&!a2.arc)
+      if(a2&&a2.k==='text'&&textBy(a2)&&!twpOn(a2))
         splitParts(el,textBy(a2));
+      /* words in a shape take it again */
+      if(a2&&twpOf(a2)&&!txOwnA(el)) twpDraw(el.parentNode,el,a2,
+        pageScale(layer));
       /* and re-fit, for the same reason: the words that just arrived are
          the ones the fit height is about */
       /* (a note's words are the note's: its own hook kept them) */
       if(txOwnA(el)) return;
       fitTexts(layer,s2,true);
+      olkReflect(layer,s2);       /* (of the words as they are now) */
       if(typeof mkFollow==='function') mkFollow(layer,s2);
       if(lifted||shpGone||openStored===null||storedNow()!==openStored)
         markDirty();
@@ -5406,7 +5628,9 @@
         var s6=window.getSelection(),
             p6=s6.rangeCount?paraAt(el,s6.focusNode,s6.focusOffset):null;
         if(!p6) return;
-        var at=paraAttrs(p6);paraListSet(at,kind);paraAttrsSet(p6,at);
+        var at=paraAttrs(p6);paraListSet(at,kind);
+        paraLookTake(at,null,function(l,ord){return paraNear(p6,[p6],l,ord);});
+        paraAttrsSet(p6,at);
       },function(){
         var r5=document.createRange();
         r5.setStart(tn,off4-m4[0].length);r5.setEnd(tn,off4);
@@ -6142,6 +6366,8 @@
     var dsh=dashPx(a,layer);
     if(dsh) ln.setAttribute('stroke-dasharray',dsh);
     if(a.op!=null&&a.op<1) ln.style.opacity=a.op;
+    var lfx=olkFilter(null,a,shadowOf(a),pageScale(layer));
+    if(lfx) ln.style.filter=lfx;
     if(mEnd) ln.setAttribute('marker-end',mEnd);
     if(mStart) ln.setAttribute('marker-start',mStart);
     arrowInkHost(layer,a,i,svgTop).appendChild(ln);
@@ -6312,7 +6538,7 @@
         if(n.hasAttribute(k)) o.setAttribute(k,n.getAttribute(k));
         else o.removeAttribute(k);
       });
-      o.style.opacity=n.style.opacity;
+      o.style.opacity=n.style.opacity;o.style.filter=n.style.filter;
       o.classList.toggle('sel',n.classList.contains('sel'));
       n.remove();was[arrowBit(o)]=null;
     });
@@ -6378,6 +6604,8 @@
     if(Array.isArray(a.cols)&&a.cols.length!==n) delete a.cols;
     return a;
   }
+  /* where a cell's words sit in it (a.va, a text box's own letters) */
+  var TBL_VA={m:'middle',b:'bottom'};
   /* A table's rules. Its own line colour; else, for a table with no colour
      of its own, the deck's Lines and edges once that has been chosen; else
      '', which is the colour of its words (currentColor), which is the
@@ -6411,7 +6639,9 @@
     host.style.fontSize='calc('+fontPx(layer,a.size||2.2)
       +' * var(--talk-text,1))';
     if(a.lh) host.style.lineHeight=a.lh;
+    if(a.font) host.style.fontFamily=fontCss(a.font);
     if(a.color) host.style.color=tokVal(a.color);
+    if(a.va) host.style.setProperty('--tbl-va',TBL_VA[a.va]||'top');
     /* a.bg===0 means no fill, as the format bar's swatch reads it. The
        renderer must honour it as well as a.bgc, or the colour would stay
        on the page while the swatch says none. */
@@ -6455,12 +6685,19 @@
        table wears, and which cells are picked */
     var cover=tableCover(a),look=tableLook(a);
     var pick=(editing&&selAnnot===i)?tblPick(a):null;
+    /* only some of its lines: each cell says which are its own */
+    var sides=/^(all|none)$/.test(tableLines(a))?null:tableSidesOf(a);
+    function edged(td,r,c,m){
+      if(sides) td.style.borderWidth=
+        tableSidesCss(sides(r,c,m),'var(--tbl-sw,1px)');
+    }
     if(groups){
-      var gtr=document.createElement('tr');
+      var gtr=document.createElement('tr'),gc=0;
       gtr.className='an-tbl-head an-tbl-grouprow';
       groups.forEach(function(g){
         var gth=document.createElement('th');
         gth.colSpan=g.n;gth.textContent=g.text;
+        edged(gth,0,gc,{rs:1,cs:g.n});gc+=g.n;
         if(!g.text) gth.className='an-tbl-gapgroup';
         if(look.hd){gth.style.background=look.hd;gth.style.color=look.hdInk;}
         gtr.appendChild(gth);
@@ -6482,6 +6719,7 @@
         var isHead=(a.thead&&ri===0);
         var td=document.createElement(isHead?'th':'td');
         if(cov){td.rowSpan=cov.rs;td.colSpan=cov.cs;}
+        edged(td,ri+(groups?1:0),ci,cov);
         var m=metas[ci]||{};
         td.textContent=isHead?(val==null?'':String(val))
           :tableFmtCell(val,m);
@@ -6548,6 +6786,7 @@
       calc.forEach(function(v,ci){
         var ctd=document.createElement('td');
         ctd.textContent=v;
+        edged(ctd,drawn-1,ci);
         if(a.align) ctd.style.textAlign=a.align;
         else if((metas[ci]||{}).align) ctd.style.textAlign=metas[ci].align;
         ctr.appendChild(ctd);
@@ -6698,6 +6937,7 @@
     td.focus({preventScroll:true});
     tblPaint();
     caretAll(td);
+    fmtPaneSync();   /* (it is the picked cell now: the panel's Cell) */
     /* a press in it is the words', as in a text box: it puts the caret there
        or highlights, and does not take hold of the table */
     td.addEventListener('mousedown',function(e){
@@ -6963,6 +7203,7 @@
       (s.annots||[]).forEach(function(a,i){
         if(!a||a.k!=='text'||!a.fh) return;
         if(a.hide) return;                   /* hidden is hidden */
+        if(twpOn(a)) return;                 /* (a shape fits itself) */
         var el=layer.querySelector('div.an-item[data-idx="'+i+'"]');
         if(!el||(kept&&kept.has(el))) return;
         if(isShapeText(a)){shpFit(layer,a,el);return;}
@@ -7044,17 +7285,22 @@
      own ink (drop-shadow on the SVG or the picture), so a star's shadow is a
      star. A text box with no fill shadows its words, as PowerPoint does. A
      cropped picture casts from the item, since a crop would clip a shadow
-     drawn inside it. */
+     drawn inside it. A chart, a line and a drawing cast one from their ink
+     too. Which part of an object that is, olkCast says (45f). */
   var SHADOWS={soft:{x:0,y:3,b:10,a:0.45},hard:{x:4,y:4,b:0,a:0.55},
     lift:{x:0,y:9,b:20,a:0.42}};
-  var SHADOWABLE={rect:1,image:1,cell:1,table:1,text:1,flip:1,video:1};
-  /* a picture's corrections as a CSS filter, '' for none */
+  var SHADOWABLE={rect:1,image:1,cell:1,table:1,text:1,flip:1,video:1,
+    chart:1,code:1,draw:1,arrow:1,web:1,html:1,camera:1};
+  /* a picture's corrections as a CSS filter, '' for none, and under a tint,
+     which is laid over them (45e pfxAll) */
   function pfxCss(a){
-    var p=a&&a.pfx; if(!p) return '';
+    return a&&a.pfx&&!pfxAll(a.pfx)?pfxCssOf(a.pfx):'';}
+  function pfxCssOf(p){
     var f=[];
     if(p.b) f.push('brightness('+(1+p.b/100).toFixed(2)+')');
     if(p.c) f.push('contrast('+(1+p.c/100).toFixed(2)+')');
     if(p.s!=null&&p.s!==100) f.push('saturate('+(p.s/100).toFixed(2)+')');
+    if(p.hu) f.push('hue-rotate('+p.hu+'deg)');
     if(p.g) f.push('grayscale(1)');
     return f.join(' ');
   }
@@ -7068,7 +7314,8 @@
       [].forEach.call(el.querySelectorAll('img'),function(im){
         /* the filters a picture is drawn again for */
         var bl=(heavy||im.__pfx0)?pfxImg(im,a.pfx,wide,function(){
-          if(layer.isConnected){picPaint(layer,s);shadowPaint(layer,s);}}):'';
+          if(layer.isConnected){picPaint(layer,s);shadowPaint(layer,s);
+            olkReflect(layer,s);}}):'';
         im.style.filter=(f?f+' ':'')+bl;});
     });
   }
@@ -7082,27 +7329,13 @@
     if(!layer||!s) return;
     var k=null;
     (s.annots||[]).forEach(function(a,i){
-      if(!a||!SHADOWABLE[a.k]) return;
-      var p=shadowOf(a); if(!p) return;
+      /* (a line's is put on as it is drawn, drawArrow) */
+      if(!a||!SHADOWABLE[a.k]||a.k==='arrow') return;
+      var p=shadowOf(a); if(!p&&!olkGlow(a)&&!olkSoft(a)) return;
       var el=layer.querySelector('div.an-item[data-idx="'+i+'"]');
       if(!el) return;
       if(k===null) k=pageScale(layer);
-      var kid=function(sel){
-        return [].filter.call(el.children,function(c){
-          return c.matches&&c.matches(sel);})[0]||null;};
-      if(isShp(a)){
-        var sv=kid('.an-shape-svg');
-        if(sv) sv.style.filter=shadowCss(p,k,false);
-        else el.style.boxShadow=shadowCss(p,k,true);
-      } else if(a.k==='image'){
-        var pic=a.crop?null:(kid('.an-imgwin')||kid('.an-imgel'));
-        /* a picture's own corrections ride with its shadow */
-        var pf=(pic&&pic.classList.contains('an-imgel'))?pic.style.filter:'';
-        (pic||el).style.filter=(pf?pf+' ':'')+shadowCss(p,k,false);
-      } else if(a.k==='text'&&!(a.bg!==0&&a.bgc)){
-        [].forEach.call(el.querySelectorAll('.an-tx'),function(t){
-          t.style.filter=shadowCss(p,k,false);});
-      } else el.style.boxShadow=shadowCss(p,k,true);
+      olkCast(el,a,p,k);
     });
   }
   /* ---- A shadow's own numbers ----
@@ -7415,6 +7648,9 @@
     }
     function placeAnnot(el){
       var idx=el.getAttribute('data-idx'),old=prior&&prior[idx];
+      /* its corners, its outline and a layer for its effects (45f) */
+      if(idx!=='t'&&idx!=='s')
+        olkDress(el,(s.annots||[])[+idx],s,pageScale(layer));
       if(!prior){
         layer.appendChild(el);
       } else if(old&&old.el.parentNode===layer){
@@ -7473,8 +7709,6 @@
         if(p.b!==undefined)
           d.style.setProperty('--ttl-w',p.b?'700':'400');
         if(p.i) d.style.fontStyle='italic';
-        var tdeco=(p.u?'underline ':'')+(p.strike?'line-through':'');
-        if(tdeco.trim()) d.style.textDecoration=tdeco.trim();
         if(p.align) d.style.textAlign=p.align;
         if(p.font) d.style.fontFamily=fontCss(p.font);
         applyCommon(d,p,'translate(-50%,-50%)');
@@ -7483,6 +7717,7 @@
           d.appendChild(mkRotate());}
         var tx=document.createElement('span');tx.className='an-tx';
         if(tfxHas(p)) tfxPaint(tx,p,pageScale(layer));
+        tfxDeco(d,tx,p);
         var val=which==='t'?s.title:s.sub;
         /* a reference in a title reads as what it points at (the editor
            opens it as its token: restoreSource) */
@@ -7763,8 +7998,6 @@
         if(a.color) d2.style.color=tokVal(a.color);
         if(a.b) d2.style.fontWeight='700';
         if(a.i) d2.style.fontStyle='italic';
-        var deco=(a.u?'underline ':'')+(a.strike?'line-through':'');
-        if(deco.trim()) d2.style.textDecoration=deco.trim();
         if(a.align) d2.style.textAlign=a.align;
       /* Markers travel with the words. `list-style-position` defaults to
          `outside`, which pins every bullet to the fixed 1.15em gutter, so a
@@ -7825,6 +8058,9 @@
         if(!isShapeText(a)&&fpOf(a)){
           fpPut(d2,fpOf(a),pageScale(layer),a.bgop);
           d2.style.borderColor='transparent';
+        } else if(olkGrad(a)){   /* ...or a gradient */
+          d2.style.background=cssFill(a,defaultLine(a,s));
+          d2.style.borderColor='transparent';
         }
         /* an explicit edge colour wins over both the default and the
            transparent edge a background sets */
@@ -7834,7 +8070,7 @@
            (.an-text.nobg has none), such as a caption's from Box style. Its
            weight is a.bw pixels on a page 720 tall, as a code box's. */
         if(a.bdc&&a.bdc!=='none'){
-          d2.style.borderStyle='solid';
+          d2.style.borderStyle=olkBorder(a.bds);
           d2.style.borderWidth=(a.bw>0
             ?Math.max(0.5,a.bw*pageScale(layer)):1)+'px';
         }
@@ -7936,10 +8172,12 @@
            checked ahead of a.html on purpose: a stale rich copy left from
            an earlier state of the box must not outrank the source. */
         tx2.className='an-tx'+(a.md?' an-md':'');
+        if(a.align==='center'||a.align==='right') tx2.__lsIn=true;
         if(a.txop!=null) tx2.style.opacity=a.txop;
         /* spacing, outline, shadow and glow, before its words are drawn
            (parasDraw paints the words' own over the box's) */
         tfxPaint(tx2,a,pageScale(layer));
+        tfxDeco(d2,tx2,a);
         if(a.md) tx2.innerHTML=notesHtml(showTx);
         /* a placeholder outside the editor is nothing at all, not even the
            empty bullet an older box-wide list would draw */
@@ -7950,9 +8188,9 @@
         /* Text in columns. The words' own element is the multi-column box,
            so its paragraphs (each with its own marker gutter) and a Markdown
            box all flow the same way, and balancing makes a growing box as
-           tall as its longest column. A curved box has one baseline and
-           takes none. */
-        if(a.ncol>1&&!a.arc){
+           tall as its longest column. Words in a shape take none. */
+        var shaped=twpOn(a);
+        if(a.ncol>1&&!shaped){
           tx2.style.columnCount=String(Math.min(3,a.ncol));
           tx2.style.columnGap=((a.cgap!=null)?+a.cgap:COL_GAP_DEF)+'em';
           tx2.classList.add('an-cols');
@@ -8046,10 +8284,10 @@
            Not while the caret is in this box: the wrappers come off at focus
            and go back on at blur, so a re-render mid-typing must not put
            them back under the caret.
-           Not on an arced box either: it is redrawn as SVG on a bowed
-           baseline and its .an-tx is hidden, so there is nothing on screen
-           for a piece to be. It builds as one box. */
-        if(typeof textBy==='function'&&textBy(a)&&!a.arc
+           Not on words in a shape either: they are drawn as SVG and their
+           .an-tx is hidden, so there is nothing on screen for a piece to
+           be. They build as one box. */
+        if(typeof textBy==='function'&&textBy(a)&&!shaped
            &&!(editing&&document.activeElement
                &&d2.contains(document.activeElement)))
           splitParts(tx2,textBy(a));
@@ -8105,21 +8343,13 @@
           d2.appendChild(pbar);
         }
         placeAnnot(d2);
-        /* Curved text. Drawn as SVG on a bowed baseline, which HTML has no
-           way to do — but only when the box is not being typed into:
-           contenteditable does not work on an SVG <textPath>, so the flat
-           version is what you edit and the curve is what you see the rest
-           of the time. Measured in px after the box is in the DOM so the
-           glyphs are never stretched by a viewBox. */
-        if(a.arc&&!boxHasList(a)&&d2!==document.activeElement
-           &&!d2.contains(document.activeElement)){
-          /* the box has to be tall enough to hold the arch before it is
-             measured — a one-line box has no room to curve in */
-          var afs=parseFloat(window.getComputedStyle(tx2).fontSize)||16;
-          d2.style.minHeight=
-            (afs*(1.25+Math.abs(+a.arc||0)/26))+'px';
-          applyTextArc(d2,tx2,a,i);
-        }
+        /* Words in a shape (20c): SVG over the flat words, which are what
+           is edited, so only when the box is not being typed into. Drawn
+           once the box is in the page, because it is made from where the
+           flat letters are. */
+        if(shaped&&!d2.contains(document.activeElement))
+          twpDraw(d2,tx2,a,pageScale(layer));
+        else if(a.tgr) tfxFit(tx2);
       } else if(a.k==='table'){
         drawTable(layer,s,a,i,editing,placeAnnot);
       } else if(a.k==='chart'){
@@ -8777,6 +9007,7 @@
     picPaint(layer,s);    /* picture corrections */
     shadowPaint(layer,s);
     blendPaint(layer,s);
+    olkReflect(layer,s);  /* what an object looks like by now, under it */
     /* ...and after the fit pass, which can change a box's height */
     if(_anchorFixWanted) anchorFix(layer,s);
     /* ---- Strays ----

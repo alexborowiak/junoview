@@ -341,6 +341,11 @@
         var nl=pasteLook();
         if(nl) toast('Look pasted onto '+nl+' object'+(nl===1?'':'s'));},null,'brush');
     c.row('Delete','Del',function(){deleteSel();},null,'trash');
+    /* (nothing for a picture's caption row or a cell: they have rows of
+       their own) */
+    if(!c.cells&&dockCan('fmtpane'))
+      c.row('Format','',function(){fmtPaneOpen();},
+        'Open the panel with everything you can change about it','format');
   }
   /* Paste, into the section `first`, and the other ways to paste, into
      `rest`: there when something of Junoview's was copied. With nothing of

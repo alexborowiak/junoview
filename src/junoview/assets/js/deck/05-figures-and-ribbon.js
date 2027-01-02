@@ -3954,13 +3954,13 @@
      paneShow(id) hides every other pane, paneHide(id) closes one, and
      both re-derive each registered trigger's aria-pressed from the DOM,
      so a new pane needs no sibling selectors. */
-  var PANE_IDS=['selpane','animpane','notespane','linkpane','preflight',
+  var PANE_IDS=['fmtpane','selpane','animpane','notespane','linkpane','preflight',
     'imgpane','mediapane','chartpane','tablepane','citepane',
     'stdpane','tidypane','flippane','provpane','objhist',
     'cwpane','cdmpane','stppane','flmpane',
     'proofpane','valpane',
     'reviewpane','a11ypane','compane','scrpane','jnpane'];
-  var PANE_BTN={selpane:'#objects-btn',animpane:'#vw-anim',
+  var PANE_BTN={fmtpane:'#vw-format',selpane:'#objects-btn',animpane:'#vw-anim',
     imgpane:'#hm-images',citepane:'#lb-refs-tab',
     notespane:'#notes-btn,#pr-notes',linkpane:'#vw-linked-pane',reviewpane:'#vw-check',stdpane:'#dsg-std',
     compane:'#comments-btn,#lb-cmpane',

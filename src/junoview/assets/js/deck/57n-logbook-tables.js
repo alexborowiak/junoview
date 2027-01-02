@@ -128,7 +128,8 @@
     lbTblDress(tx);
     lbTpDress(tx);
     if(tx.__jvFlush) tx.__jvFlush();
-    markDirty();
+    /* (a move of a drag is no step of the file's undo) */
+    markDirty(histHeld>0);
     lbSettleSoon(0);
     lbTblSync();
   }

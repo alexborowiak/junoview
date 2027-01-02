@@ -200,6 +200,11 @@ _ICON_PATHS = {
                 '<path d="M1.8 9.8h12.4"/><path d="M4.4 11.7h5.4"/>',
     "panels": '<rect x="1.8" y="2.4" width="12.4" height="11.2" rx="1.2"/>'
               '<path d="M5.4 2.4v11.2M10.6 2.4v11.2"/>',
+    # a sheet with two sliders on it: every setting of what is selected
+    "format": '<rect x="2.4" y="2.6" width="11.2" height="10.8" rx="1.6"/>'
+              '<path d="M4.8 6.1h6.4M4.8 9.9h6.4"/>'
+              '<circle cx="9.3" cy="6.1" r="1.25" fill="currentColor"/>'
+              '<circle cx="6.6" cy="9.9" r="1.25" fill="currentColor"/>',
     # a panel put away to its tab: turned to point at its side (deck.css)
     "chevs": '<path d="M7.6 3.8 3.4 8l4.2 4.2"/>'
              '<path d="M12.6 3.8 8.4 8l4.2 4.2"/>',

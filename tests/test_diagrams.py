@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from helpers_js import build_pptx, js_engine, lift_fn
+from helpers_js import build_pptx, js_engine, lift_fn, looks_js
 from junoview import assets
 
 _PURE = ("diagClamp", "diagR", "diagParse", "diagLayout", "diagNodeAnnot",
@@ -253,7 +253,10 @@ def test_fill_none_keeps_a_chosen_edge_in_the_pptx_too():
            "function tfxHas(){return false;}\n"
            "function fpOf(){return null;}\n"
            "function isShapeText(){return false;}\n"
-           "function boxIns(){return null;}\n"
+           "function boxIns(){return [];}\n"
+           "function tokenGradient(g){return g;}\n"
+           + looks_js() + "\n"
+           + lift_fn(js, "pptxIns") + "\n"
            + lift_fn(js, "pptxTextItem") + "\n"
            "var a={k:'text',x:1,y:1,w:9,text:'x',bdc:'@accent'};\n"
            "var on=pptxTextItem(a,false,'#fff');\n"

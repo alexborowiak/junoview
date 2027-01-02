@@ -80,11 +80,13 @@
     return (Math.abs(em-1)>0.01&&em>=0.05&&em<=20)?String(em):'';
   }
   /* a run's effects where they are not the box's, as they are stored ('' when
-     they agree) */
+     they agree). Words with a colour or a highlight of their own have none of
+     the box's gradient as it is. */
   function pptRunFx(r,box){
     var mine=tfxOf(r.fx),all=tfxOf(box.fx),own={};
     TFX_KEYS.forEach(function(k){
       var m=mine[k]||0,b=all[k]||0;
+      if(k==='tgr'&&!m&&(r.color||r.hl||r.hs)) return;
       if(JSON.stringify(m)!==JSON.stringify(b)) own[k]=m;
     });
     return tfxAttr(own);
@@ -97,7 +99,8 @@
     if(!h) return '';
     if(r.b&&!box.b) h='<b>'+h+'</b>';
     if(r.i&&!box.i) h='<i>'+h+'</i>';
-    if(r.u&&!box.u) h='<u>'+h+'</u>';
+    /* (an underline of a kind of its own is one of its effects) */
+    if(r.u&&!box.u&&!(r.fx&&r.fx.tul)) h='<u>'+h+'</u>';
     if(r.strike&&!box.strike) h='<s>'+h+'</s>';
     /* a run's own size rides as sized words, in em of the box's */
     var rem=pptRunEm(r,box);
@@ -108,9 +111,17 @@
     if(rfx) h='<span data-tfx="'+pptEsc(rfx).replace(/"/g,'&quot;')+'">'
       +h+'</span>';
     if(r.hh) h='<span data-hh="1">'+h+'</span>';
-    if(r.hl&&/^#[0-9a-f]{6}$/i.test(r.hl))
+    /* (the style of a highlight written here, over what PowerPoint showed
+       of it) */
+    var hs=hlsOf(r.hs||'');
+    if(hs&&hs.c)
+      h='<span data-hl="1" data-hs="'+pptEsc(hlsAttr(hs)).replace(/"/g,'&quot;')
+        +'" style="background-color:'+hlsBack(hs)+'">'+h+'</span>';
+    else if(r.hl&&/^#[0-9a-f]{6}$/i.test(r.hl))
       h='<span data-hl="1" style="background-color:'+r.hl+'">'+h+'</span>';
-    if(r.color&&r.color!==(box.color||''))
+    /* (but not the colour that came with the highlight) */
+    if(r.color&&r.color!==(box.color||'')
+       &&!(hs&&hs.i&&tokVal(hs.i).toLowerCase()===r.color.toLowerCase()))
       h='<span style="color:'+r.color+'">'+h+'</span>';
     var wh=r.href?mdHref(String(r.href)):'';
     if(wh&&wh.charAt(0)!=='#') h='<a href="'+pptEsc(wh)+'">'+h+'</a>';
@@ -175,6 +186,15 @@
     if(a.bg&&it.bgop<1) a.bgop=it.bgop;
     var ins=pptIns(it.ins);
     if(ins) a.ins=ins;
+    /* a text box's own gradient and border (a shape's are shpFromPptx's).
+       The border takes its room from the words' on the slide. */
+    if(!it.shape&&it.grad){a.bg=1;a.grad=it.grad;delete a.bgc;}
+    if(!it.shape&&it.line){
+      pptEdge(a,it.line);
+      if(ins) a.ins=pptIns(ins.map(function(v){return v-a.bw/SW_REF_H*100;}));
+    }
+    /* a box that shows its edges is as tall as it is, whatever is in it */
+    if(it.keep&&it.h>0&&!a.fh) a.fh=Math.round(it.h*100)/100;
     if(it.nowrap) a.nowrap=1;
     /* each level's margin (PowerPoint's marL), in percent of the page
        height: where that level's words start */
@@ -213,16 +233,26 @@
       return p.runs.some(function(r){return String(r.t||'').trim();});});
     var anyList=full.some(function(p){return p.bullet;});
     var anyLvl=paras.some(function(p){return (p.lvl|0)>0;});
+    /* the line spacing most of the box has, and a paragraph's own */
+    function pitch(o){return +o.lnPct>0?+o.lnPct:100;}
+    function ownLh(p){
+      return !p.lnPt&&!it.lnEm&&Math.abs(pitch(p)-pitch(it))>1;}
+    function ownAl(p){
+      return p.align&&p.align!==(it.align||'left')
+        ?{center:'c',right:'r',justify:'j'}[p.align]||'':'';}
     var rich=paras.some(function(p){
-      return p.runs.some(function(r){
+      return ownLh(p)||ownAl(p)||p.runs.some(function(r){
         return (!!r.b!==!!it.b)||(!!r.i!==!!it.i)||(!!r.u!==!!it.u)
-          ||(!!r.strike!==!!it.strike)||!!r.sup||!!r.sub||!!r.hl||!!r.hh
+          ||(!!r.strike!==!!it.strike)||!!r.sup||!!r.sub||!!r.hl||!!r.hs||!!r.hh
           ||!!r.href||r.jump!=null||!!pptRunEm(r,it)||!!pptRunFx(r,it)
           ||((r.color||'')!==(it.color||''));
       });
     });
-    function line(p){
-      return p.runs.map(function(r){return pptRunHtml(r,it,sids);}).join('');
+    /* (`at`: a point's words can have a size and a colour of their own) */
+    function line(p,at){
+      var box=at.wz||at.wc?Object.assign({},it,{color:at.wc||it.color,
+        sizePct:(+it.sizePct||0)*(at.wz||1)}):it;
+      return p.runs.map(function(r){return pptRunHtml(r,box,sids);}).join('');
     }
     function plain(p){
       return p.runs.map(function(r){return String(r.t||'');}).join('');
@@ -252,7 +282,11 @@
            however small the words in it): the box's spacing scaled, as a
            paragraph's own line spacing (paraLh, in single lines) */
         var pr0=(+p.sizePct>0&&+it.sizePct>0)?(+p.sizePct)/(+it.sizePct):1;
-        if(Math.abs(pr0-1)>0.01&&a.lh>0) at.lh=a.lh/1.2*pr0;
+        /* (a point whose own look says the size is that tall already) */
+        if(p.bullet&&p.look&&p.look.wz) pr0/=p.look.wz;
+        if((Math.abs(pr0-1)>0.01||ownLh(p))&&a.lh>0)
+          at.lh=(ownLh(p)?pitch(p)/100:a.lh/1.2)*pr0;
+        if(ownAl(p)) at.al=ownAl(p);
         /* an empty paragraph is a blank line, and PowerPoint draws no
            bullet on it */
         if(p.bullet&&plain(p).trim()){
@@ -262,10 +296,16 @@
           if(p.lcol&&PARA_LC.test(p.lcol)) at.lc=p.lcol;
           if(p.lsz&&p.lsz!==1&&p.lsz>=0.5&&p.lsz<=3) at.ls=p.lsz;
           if(p.num&&p.lstart>1) at.start=Math.min(999,p.lstart|0);
+          if(p.look){
+            if(listKind(p.look.k)&&listIsOrdered(p.look.k)===!!p.num)
+              at.list=p.look.k;
+            PARA_LOOK.forEach(function(q){
+              var v=q[1](p.look[q[0]]);
+              if(v!=null&&v!=='') at[q[0]]=v;});
+          }
         }
         /* a lone line break is an empty paragraph's mark, not words */
-        var lh=line(p);
-        if(!plain(p).trim()) lh='';
+        var lh=plain(p).trim()?line(p,at):'';
         ps.push(paraNew(at,lh));txt.push(plain(p));
       });
       /* empty plain paragraphs at the end are not words (parasTrim) */
@@ -273,8 +313,6 @@
             &&!txt[txt.length-1].trim()){ps.pop();txt.pop();}
       a.text=txt.join('\n');
       a.html=parasHtml(ps);
-      /* a list has several baselines and no single curve to follow */
-      if(ps.some(function(p){return p.list;})) delete a.arc;
     }
     return a;
   }
@@ -306,6 +344,27 @@
     if(!(o.n===1&&runs===1&&o.sole)) o.sole='';
     if(o.sole&&+it.sizePct>0) it.sizePct=Math.round(+it.sizePct/1.0745*1000)/1000;
     return o;
+  }
+  /* an outline, as every kind but a plain shape keeps one: its colour,
+     faint where PowerPoint's is, its weight and its dash */
+  function pptEdge(a,l){
+    a.bdc=l.color||'#000000';
+    if(l.alpha<1&&/^#[0-9a-f]{6}$/i.test(a.bdc))
+      a.bdc+=('0'+Math.round(l.alpha*255).toString(16)).slice(-2);
+    a.bw=pptSw(l.swPct);
+    var st=PPT_DASH[l.dash];
+    if(st&&st!=='solid') a.bds=st;
+  }
+  /* the rest of what an object wears (45f), where its kind can: its border
+     and corners, a glow, soft edges and a reflection */
+  function pptLooks(a,it){
+    var g=olkGlowNorm(it.glow),r=olkReflNorm(it.refl);
+    if(it.t!=='text'&&it.line&&it.line.color&&olkCan('edge',a))
+      pptEdge(a,it.line);
+    if(it.rad>=0&&olkCan('rad',a)) a.rad=it.rad;
+    if(it.soft>0&&olkCan('soft',a)) a.soft=it.soft;
+    if(g&&olkCan('glow',a)) a.glow=g;
+    if(r&&olkCan('refl',a)) a.refl=r;
   }
   /* line weight arrives as a percentage of the page height, the same
      currency the writer uses; a.sw is pixels on a 720px page */
@@ -466,6 +525,13 @@
       if(it.line) a.line=it.line;
       if(it.line||it.swPct) a.sw=pptSw(it.swPct);
       if(it.grid===0) a.grid=0;
+      else if(TBL_LINES.indexOf(it.lines)>=0) a.lines=it.lines;
+      if(it.va==='m'||it.va==='b') a.va=it.va;
+      if(it.tstyle==='lines') a.tstyle='lines';
+      if(it.font) a.font=pptFontId(it.font);
+      /* how its words line up, where a column would not do so by itself */
+      if(it.align) a.align=it.align;
+      else if(Array.isArray(it.aligns)) tableAlignCols(a,it.aligns);
       var tins=pptIns(it.ins);
       if(tins) a.ins=tins;
       a.lh=pptLh(it.font||'calibri');
@@ -493,11 +559,13 @@
     }
     if(!a) return null;
     if(it.rot&&a.k!=='arrow') a.rot=it.rot;
+    twpFromPptx(a,it);
     /* a picture's corrections */
     if(it.pfx&&a.k==='image') a.pfx=pfxTidy(it.pfx);
     /* its shadow, for what can cast one: a preset's name as it is, or the
        shadow's own numbers, normalised */
     if(it.shadow&&SHADOWABLE[a.k]){var sv=shadowNorm(it.shadow);if(sv) a.shadow=sv;}
+    pptLooks(a,it);
     /* mirrored, for what can be (a text box never is) */
     if(a.k==='image'||a.k==='rect'||a.k==='video'){
       if(it.flipH) a.flipH=1;
@@ -552,9 +620,9 @@
     if(!d||typeof d!=='object'||d.k!=='code'||typeof d.text!=='string')
       return null;
     var a={k:'code',x:it.x,y:it.y,w:it.w,text:d.text};
-    ['lang','cth','bgc','bdc'].forEach(function(k){
+    ['lang','cth','bgc','bdc','bds'].forEach(function(k){
       if(typeof d[k]==='string'&&d[k]&&d[k].length<80) a[k]=d[k];});
-    ['size','bw','h'].forEach(function(k){
+    ['size','bw','h','rad'].forEach(function(k){
       if(isFinite(+d[k])&&+d[k]>0) a[k]=+d[k];});
     ['run','fold','foldOut'].forEach(function(k){if(d[k]) a[k]=1;});
     /* (the lines collapsed under others) */

@@ -14,6 +14,7 @@
      published the same way the pane's syncs are, rather than duplicating
      the write. */
   var animSetType=function(){};
+  var animSetBy=function(){};   /* a list, point by point: 'para' or '' */
   var animSetHl=function(){};   /* the highlight's two choices */
   var animSetPanels=function(){};   /* a figure's grid of panels */
   var HL_FX=[['','Bigger & coloured'],['grow','Bigger'],['colour','Coloured']];
@@ -620,6 +621,7 @@
     function commit(s){markDirty();rerender();render();
       if(typeof animRibbonSync==='function') animRibbonSync();}
     animSetType=function(t){setType(t);animCfgSync();};
+    animSetBy=function(by){setBy(by);animCfgSync();};
     /* ---- Start, sequence, and what each text step does ----
        PowerPoint's Start box, on the model this deck already has: On
        click is a stop of its own; With previous is the pane's "Appear

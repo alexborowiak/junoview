@@ -41,9 +41,11 @@ _FNS = ("listKind", "listIsOrdered", "paraRing", "paraDrawKind",
         # a paragraph's track-changes marks
         "paraTc", "paraPfw",
         # a code block's edges; restart and continue
-        "parasCodeEdges", "listRunOf", "listRenumber")
+        "parasCodeEdges", "listRunOf", "listRenumber",
+        # a point's own look
+        "paraLm", "paraLf", "paraEm", "paraOwnMark", "paraInLine")
 _VARS = ("LIST_KINDS", "PARA_RINGS", "PARA_LVL_MAX", "PARA_CH", "PARA_LST",
-         "PARA_LN", "PARA_PF")
+         "PARA_LN", "PARA_PF", "PARA_LC", "PARA_LOOK", "PARA_GAP")
 
 
 def _run(expr: str):

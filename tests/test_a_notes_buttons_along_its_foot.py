@@ -309,7 +309,14 @@ def test_a_notes_words_take_the_format_bar_and_every_colour(
                        ".contains('on')?'*':''))")
     assert tabs == ["Text", "Highlight*"]
     click(pg, '#fmt-txcol-menu .sw[title="Amber"]')
-    assert 'data-hl="1">line</span>' in pg.evaluate(BODY)
+    amber = re.compile(r'<span data-hl="1" style="background-color: '
+                       r'rgb\(240, 168, 72\);">line</span>')
+    assert amber.search(pg.evaluate(BODY)), pg.evaluate(BODY)
+    # a theme colour is that colour from then on: a note is in no
+    # presentation, whose theme could change it
+    _pick(pg, "of")
+    click(pg, "#fmt-highlight")
+    click(pg, "#fmt-txcol-menu .sw-tok")
     _pick(pg, "And")
     click(pg, "#fmt-case-btn")
     assert pg.evaluate(ON_TOP, "#fmt-case-menu")
@@ -319,6 +326,13 @@ def test_a_notes_words_take_the_format_bar_and_every_colour(
     pg.keyboard.press("Escape")
     time.sleep(.8)
     kept = _notes(pg)["k2"].get("html", "")
-    assert "font-size: 2em" in kept and 'data-hl="1"' in kept, kept
+    assert "font-size: 2em" in kept and amber.search(kept), kept
+    # both are plain markers, as the note's card draws them
+    assert kept.count('data-hl="1"') == 2, kept
+    assert "data-hs" not in kept and "@" not in kept, kept
+    assert pg.evaluate(
+        "[...document.querySelectorAll('#deck-notes .jn-card[data-id=k2] "
+        "[data-hl]')].map(e=>e.textContent+getComputedStyle(e)"
+        ".backgroundColor)")[0] == "linergb(240, 168, 72)"
     assert not errors, errors
     ctx.close()

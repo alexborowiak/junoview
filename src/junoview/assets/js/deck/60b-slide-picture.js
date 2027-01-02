@@ -535,6 +535,7 @@
       +'transition:none!important;}'
       +(o.only?'.print-page,.print-page *{visibility:hidden!important;}'
         +'[data-jv-only],[data-jv-only] *{visibility:visible!important;}'
+        +'[data-jv-hid][data-jv-hid]{visibility:hidden!important;}'
         +'[data-jv-self] *{visibility:hidden!important;}'
         +'[data-jv-up]{opacity:1!important;filter:none!important;'
         +'clip-path:none!important;mask:none!important;'

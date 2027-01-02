@@ -245,16 +245,23 @@
      (the browser's own highlight is every cell from the first to the last,
      line by line), and one step of Ctrl+Z. True when it was done here. */
   var lbTblEaching=false;
-  function lbTblEach(fn,cmd){
-    if(lbTblEaching||!isLogbook()) return false;
-    var K=lbTblPick();
-    if(!K||K.one||K.r0===K.r1||(K.c0===0&&K.c1===K.G.n-1)) return false;
-    var tx=K.tx,j=edSeal(tx),from=j?j.st.length:0,s=window.getSelection(),runs=[],r;
-    for(r=K.r0;r<=K.r1;r++){
+  /* ...its runs, [[the first cell, the last]], or null where the highlight
+     is no such rectangle */
+  function lbTblPicked(K){
+    if(!K||K.one||K.r0===K.r1||(K.c0===0&&K.c1===K.G.n-1)) return null;
+    var runs=[];
+    for(var r=K.r0;r<=K.r1;r++){
       var row=K.G.cells[r].filter(function(el,c){
         return c>=K.c0&&c<=K.c1&&!el.hasAttribute('data-cv');});
       if(row.length) runs.push([row[0],row[row.length-1]]);
     }
+    return runs;
+  }
+  function lbTblEach(fn,cmd){
+    if(lbTblEaching||!isLogbook()) return false;
+    var K=lbTblPick(),runs=lbTblPicked(K);
+    if(!runs) return false;
+    var tx=K.tx,j=edSeal(tx),from=j?j.st.length:0,s=window.getSelection();
     function pick(a,b){
       var rg=document.createRange();
       rg.setStart(a,0);rg.setEnd(b,b.childNodes.length);
@@ -266,10 +273,13 @@
     var all=on&&on.every(Boolean);
     lbTblEaching=true;
     try{
-      runs.forEach(function(p,i){
-        /* (some on, some off: on, as a word processor's B is) */
-        if(on&&on[i]&&!all) return;
-        pick(p[0],p[1]);fn();
+      histOne(function(){
+        runs.forEach(function(p,i){
+          /* (some on, some off: on, as a word processor's B is) */
+          if(on&&on[i]&&!all) return;
+          pick(p[0],p[1]);fn();
+        });
+        if(tx.__jvFlush) tx.__jvFlush();
       });
     }finally{lbTblEaching=false;}
     if(j){

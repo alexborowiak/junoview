@@ -12,7 +12,7 @@ import zipfile
 
 import pytest
 
-from helpers_js import build_pptx, js_engine
+from helpers_js import build_pptx, js_engine, lift_fn
 from junoview import assets
 
 
@@ -21,7 +21,7 @@ def test_the_marker_alone_takes_the_colour_and_size():
     as its own --an-lc / --an-ls and counter, so taking one paragraph out of
     the list, or typing a plain line after it, leaves the others' settings."""
     js = assets.load("js/deck/20-notes-and-tables.js")
-    deco = js.split("  function paraCss(p,m,cnt){")[1].split("\n  }\n")[0]
+    deco = lift_fn(js, "paraCss")
     assert "if(p.lc) css+='--an-lc:'+tokVal(p.lc)+';';" in deco
     assert "if(p.ls) css+='--an-ls:'+p.ls+';';" in deco
     # a number is said only where counting on would not reach it; if every
@@ -35,15 +35,18 @@ def test_the_marker_alone_takes_the_colour_and_size():
 
 
 def test_both_galleries_end_in_the_options():
+    """Their foot opens the Format panel, where everything a list can be
+    told is in one place."""
     js = assets.load("js/deck/30-format-bar.js")
     assert "more.textContent=g.ord?'Numbering options'" in js
-    assert "function listOptions(ord){" in js
-    body = js.split("function listOptions(ord){")[1].split("\n  }\n")[0]
-    # a paragraph that is not a list yet becomes one of the gallery's family
-    assert "if(!p.list||listIsOrdered(p.list)!==ord) paraListSet(p,fam);" \
-        in body
+    body = lift_fn(js, "listOptions")
+    # a box that is not a list yet becomes one of the gallery's family
+    assert "listApply(ord?lastNumber:lastBullet);" in body
+    # (a logbook table's cell has points of its own, in a part of their own)
+    assert "fmtPaneOpen(cell?'lbpoints':'list');" in body
     # start-at only for numbering
-    assert "if(ord) rows.push({k:'start',label:'Start at'" in body
+    sec = assets.load("js/deck/30c-format-lists.js")
+    assert "if(ord) fmlStartRows(K);" in lift_fn(sec, "fmlBuild")
 
 
 @pytest.mark.skipif(js_engine() is None, reason="no JS engine")

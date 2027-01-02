@@ -15,7 +15,7 @@ import zipfile
 
 import pytest
 
-from helpers_js import build_pptx, js_engine
+from helpers_js import build_pptx, js_engine, lift_fn
 from junoview import assets
 
 
@@ -52,8 +52,10 @@ def test_settings_over_the_untouched_picture():
     assert "function pfxCss(a){" in rend
     assert "f.push('saturate('+(p.s/100).toFixed(2)+')');" in rend
     # a shadow on the same picture keeps the corrections
-    assert "(pic||el).style.filter=(pf?pf+' ':'')+shadowCss(p,k,false);" \
-        in rend
+    looks = lift_fn(assets.load("js/deck/45f-object-looks.js"), "olkCast")
+    assert ("if(node&&node.classList.contains('an-imgel')) "
+            "pre=node.style.filter;") in looks
+    assert "n.style.filter=(pre?pre+' ':'')+f;};" in looks
 
 
 def test_the_export_says_a_saturation_stays_here():
@@ -63,7 +65,7 @@ def test_the_export_says_a_saturation_stays_here():
     js = assets.load("js/deck/60-saving-and-export.js")
     # in a function of its own (pptxPicItem), so a notebook figure's
     # picture is counted too
-    assert ("if(a.pfx.s!=null&&a.pfx.s!==0&&a.pfx.s!==100) note.sat=(note.sat|0)+1;"
+    assert ("if(it.pfx.s!=null&&it.pfx.s!==0&&it.pfx.s!==100) note.sat=(note.sat|0)+1;"
             in js)
     body = js.split("  function pptxSave(spec,note,fitted,pg){")[1] \
         .split("\n  }\n")[0]

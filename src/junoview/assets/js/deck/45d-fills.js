@@ -251,7 +251,8 @@
           /* a selected one's handles keep their own colours, where the thing
              itself can be mixed without them */
           var on=el.classList.contains('sel')&&!a.rot&&a.op==null
-            ?el.querySelector(':scope>.an-imgel,:scope>.an-imgwin,:scope>.an-shape-svg')
+            ?el.querySelector(':scope>.an-imgel,:scope>.an-imgwin,'
+              +':scope>.an-shape-svg,:scope>.an-ink')
             :null;
           (on||el).style.mixBlendMode=b;
           /* no group of its own then, or it would mix with nothing */
@@ -396,7 +397,7 @@
     if(!b){note.blend=(note.blend|0)+1;return;}
     var first=items[at];
     items.splice(at,items.length-at,{t:'image',x:b.x,y:b.y,w:b.w,h:b.h,src:b.src,
-      name:first.name||a.name||'Blended',alt:a.alt||first.alt||first.text||''});
+      drawn:1,name:first.name||a.name||'Blended',alt:a.alt||first.alt||first.text||''});
   }
   /* ---- The doors ------------------------------------------------------------ */
   /* one picture for a fill, from this computer: its bytes made small enough

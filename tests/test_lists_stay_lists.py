@@ -80,11 +80,12 @@ def test_a_blank_line_is_one_blank_line_after_a_redraw():
             "  }") in js
     assert "el.innerText||'').replace(/\\r/g,'')" not in js
     # every run edit commits through the one paragraph writer: the
-    # highlighted words' size, typeface and word style, and the words of
-    # the box being typed in before Text effects keeps them. Size,
+    # highlighted words' size, typeface and word style, the words of the
+    # box being typed in before Text effects keeps them, and its
+    # paragraphs when the Format panel changes all of them. Size,
     # typeface and word style go through txCommitTo, which writes a box's
     # words with it and keeps a note's by the note's own hook
-    assert js.count("paraCommit(a,n,el);") == 5
+    assert js.count("paraCommit(a,n,el);") == 6
     assert js.count("txCommitTo(el,a);") == 3
 
 
@@ -101,8 +102,8 @@ def test_a_marker_on_one_line_lists_only_that_line():
     h = js.split("    function autoList(e){")[1].split("\n    }\n")[0]
     assert "e.inputType!=='insertText'" in h
     assert "var p4=paraAt(el,tn,off4);" in h
-    assert "var at=paraAttrs(p6);paraListSet(at,kind);paraAttrsSet(p6,at);" \
-        in h
+    assert "var at=paraAttrs(p6);paraListSet(at,kind);" in h
+    assert "paraAttrsSet(p6,at);" in h
     # no surgery on the text node and no browser list command. A note
     # being written is another editor: every line of it is a <div> of its
     # own, so there the command lists the caret's line alone
