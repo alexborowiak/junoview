@@ -9,7 +9,8 @@
   path or a zoom for it comes while it is there;
 * Quick animate says the click the next thing comes on, Enter finishes it,
   and what it moved past its exit leaves all the same; while it is on, Undo
-  and the effects in the ribbon are for what is pressed in it;
+  and the effects in the ribbon are for what is pressed in it, also when
+  something else has been deleted meanwhile;
 * the Story strip stays where it was scrolled to and its pictures stay while
   they are drawn again, through an undo too, and it is back after a show.
 
@@ -94,6 +95,7 @@ def test_the_order_panel_reads_and_its_arrows_move_the_clicks(
             assert n["width"] > 90 and n["x"] + n["width"] <= b["x"]
         assert _rows(pg) == ["Blue", "Orange", "Green"]
         assert _pane(pg) == [["1", "Blue"], ["2", "Orange"], ["3", "Green"]]
+        assert "moves its click too" in pg.inner_text("#rd-order")
 
         down = pg.locator("#rd-order .rd-row").first.locator("button").last
         down.click()
@@ -118,6 +120,8 @@ def test_the_order_panel_reads_and_its_arrows_move_the_clicks(
         pg.locator("#film-list .film-row").nth(1).click()
         pg.wait_for_timeout(400)
         assert _rows(pg) == ["Violet", "Yellow"]
+        # nothing here comes on a click
+        assert "click" not in pg.inner_text("#rd-order")
         pg.keyboard.press("F5")
         pg.wait_for_timeout(700)
         assert not pg.locator("#rd-order").count()
@@ -130,7 +134,7 @@ def test_the_order_of_a_board_is_not_called_a_slides(browser, tmp_path):
         _page_menu(pg, "This board", "Order on the board", at=(60, 60))
         words = pg.inner_text("#rd-order")
         assert "Order on the board" in words and "slide" not in words
-        assert "animated" not in words and _rows(pg) == ["Blue", "Orange"]
+        assert "click" not in words and _rows(pg) == ["Blue", "Orange"]
 
 
 def _stops(pg):

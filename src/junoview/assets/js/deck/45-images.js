@@ -3860,10 +3860,6 @@
       rdClose();});
     head.appendChild(x);
     var note=document.createElement('div');note.className='rd-note';
-    /* Plain words: say what the order is for, then how to set it, leading
-       with the way that needs no arrows. */
-    note.textContent='Things are numbered'+(board?'':', animated')
-      +' and read out in this order.';
     p.appendChild(note);
     var state=document.createElement('div');state.className='rd-state';
     var list=document.createElement('div');list.className='rd-list';
@@ -3905,6 +3901,10 @@
     }
     function render2(){
       var s2=pres.slides[cur];
+      /* what the order is for, and what a move here does to the clicks */
+      note.textContent='Things are numbered and read out in this order.'
+        +(board||!timelineOf(s2).length?''
+          :' Moving one here moves its click too.');
       state.textContent=!(s2&&(s2.annots||[]).length)
         ?'Nothing here yet'
         :(Array.isArray(s2.rord)&&s2.rord.length)
@@ -4180,7 +4180,7 @@
     var nlab=doc.getElementById('jvp-nextlab');
     if(nlab) nlab.textContent=over?'next leaves the show':nextClick
       ?('next click, '+(revealCount+1)+' of '+stops)
-      :file?'next file':'next slide';
+      :file?'next file':next<0?'next':'next slide';
     if(!samePair) [['jvp-now',cur,rvNow],
       ['jvp-next',nextClick?cur:next,nextClick?revealCount+1:(inShow?0:null)]]
       .forEach(function(pr){

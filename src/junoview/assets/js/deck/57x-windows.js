@@ -509,8 +509,8 @@
   function winName(d){
     var bn=(binderCtx&&binderCtx.name)||projMine(),b=projRec(bn),
       m=b&&b.members.filter(function(x){return x.deck===d;})[0];
-    if(m) return binderShort(bn,m);
-    return d;
+    /* (one deleted elsewhere is out of the project's list already) */
+    return m||(bn&&d.indexOf(bn+' - ')===0)?binderShort(bn,{deck:d}):d;
   }
   function winBar(){
     var bar=$('#win-bar');

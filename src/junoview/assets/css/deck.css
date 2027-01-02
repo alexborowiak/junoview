@@ -88,8 +88,6 @@ body.deck-open{overflow:hidden;}
   white-space:nowrap;}
 .deck-pres-row-kind{flex:none;color:var(--chrome-ink-2);
   font:500 11px var(--sans);}
-.deck-pres-empty{padding:8px;border:1px dashed var(--chrome-line);
-  border-radius:6px;color:var(--chrome-ink-2);font:11px var(--sans);}
 .deck-pres-doors{display:flex;gap:6px;}
 .deck-pres-doors .dbtn{white-space:nowrap;}
 .deck-pres-row[disabled]{cursor:default;}
@@ -165,6 +163,9 @@ body.deck-open{overflow:hidden;}
   width:21px;height:21px;padding:0;border:1px solid transparent;
   border-radius:5px;background:none;color:var(--chrome-ink-2);
   cursor:pointer;}
+/* a rail's rows are short: the verbs keep to their right half, so that a
+   press on the middle of a row goes to its file */
+.deck-pres-drawer.dock-left .deck-pres-act{width:18px;}
 .deck-pres-act:hover{border-color:var(--chrome-line);
   background:color-mix(in srgb,var(--accent) 22%,transparent);
   color:var(--chrome-ink);}

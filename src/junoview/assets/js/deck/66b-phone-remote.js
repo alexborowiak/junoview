@@ -247,10 +247,11 @@
   function prmShow(){
     var on=mode==='view',sl=(pres.slides&&pres.slides[cur])||{};
     var shown=typeof shownSlides==='function'?shownSlides():[];
-    var at=shown.indexOf(cur);
-    return {on:on,n:at>=0?at+1:0,of:shown.length,
-      title:String(pres.name||''),
-      notes:on?String(sl.notes||'').slice(0,20000):''};
+    var at=shown.indexOf(cur),end=on&&showEndIs();
+    return {on:on,n:at>=0?at+1:0,of:shown.length,end:end,
+      click:on?revealCount:0,clicks:on&&!end?slideStops(sl):0,
+      title:deckShownName(pres.name),
+      notes:on&&!end?notesWords(sl.notes).slice(0,20000):''};
   }
   function prmPhoneSays(){
     return PRM.phone>=0&&PRM.phone<5?'A phone is connected'

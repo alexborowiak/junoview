@@ -90,16 +90,16 @@ def test_presses_reach_the_editor_once_and_in_order(run):
 
 
 def test_the_phone_sees_where_the_show_is_as_plain_values(run):
-    run.state.update({"on": True, "n": 3, "of": 12, "title": "ENSO",
-                      "notes": "Say <b>why</b> first", "extra": "dropped"})
+    now = {"on": True, "n": 3, "of": 12, "click": 1, "clicks": 4,
+           "end": False, "title": "ENSO", "notes": "Say <b>why</b> first"}
+    run.state.update({**now, "extra": "dropped"})
     code, body, _ = _get(run.url + "/state")
-    got = json.loads(body)
-    assert got == {"on": True, "n": 3, "of": 12, "title": "ENSO",
-                   "notes": "Say <b>why</b> first"}
-    run.state.update({"on": "yes", "n": -4, "of": "12",
+    assert json.loads(body) == now
+    run.state.update({"on": "yes", "n": -4, "of": "12", "clicks": [3],
                       "notes": "n" * (remote.NOTES_MAX + 50)})
     got = json.loads(_get(run.url + "/state")[1])
-    assert got["on"] is True and got["n"] == 0 and got["of"] == 0
+    assert got["on"] is True and got["end"] is False
+    assert [got[k] for k in ("n", "of", "click", "clicks")] == [0] * 4
     assert len(got["notes"]) == remote.NOTES_MAX
     # asking is how the phone is known to be there
     assert 0 <= run.state.phone_ago() < 5

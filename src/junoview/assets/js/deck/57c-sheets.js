@@ -1130,8 +1130,12 @@
   function partTalkTabs(){
     if(!pres) return [];
     var bn=(typeof binderOn==='function')?binderOn():'';
+    /* (a notes page has nothing to show, and a project in this one is
+       shown as itself) */
     if(bn) return binderTabs(binderRec(bn),pres.name,binderMemberHere)
-      .filter(function(t){return !t.missing;});
+      .filter(function(t){
+        return !t.missing
+          &&!/^(notes|binder)$/.test((presFacts(t.deck)||{}).kind||'');});
     return partIds().length?shtTabs(shtRuns(),cur,partOwnBase()):[];
   }
   function partTalkSync(){
@@ -1180,6 +1184,7 @@
     /* a binder's: where this show left it, else its start */
     partShowAt['m:'+pres.name]=cur;
     var mem=partShowAt[t.key];
+    folderPlayAt(t.deck);
     if(mode==='view') binderShow(t.deck,typeof mem==='number'?mem:0);
     else binderShow(t.deck);
   }

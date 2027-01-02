@@ -85,8 +85,8 @@ def test_the_order_you_point_is_the_order_of_the_slide(out):
     assert 'id="anim-order"' not in out
     assert ("menuHead(p,board?'order on the board':'order on this slide');"
             ) in out
-    assert ("note.textContent='Things are numbered'+(board?'':', animated')\n"
-            "      +' and read out in this order.';") in out
+    assert ("note.textContent='Things are numbered and read out in this "
+            "order.'\n") in out
     assert "?'Set by you. Anything added later comes last'" in out
 
 
@@ -150,8 +150,8 @@ def _click_in_order(body):
             + "".join(lift_var(DECK, v) for v in (
                 "FX_IN", "FX", "SEQ_FX", "SEQ_BY"))
             + "".join(lift_fn(DECK, f) for f in (
-                "fxDef", "fxChange", "animGoes", "seqHit", "seqUndoOne",
-                "seqKeyDown"))
+                "fxDef", "fxChange", "animGoes", "ensureOids", "seqOf",
+                "seqHit", "seqUndoOne", "seqKeyDown"))
             + "var seqType='fade',seqBy='',seqDigit=0,"
             "seqArm={slide:0,base:3,n:0,hits:[]};" + body)
 
@@ -159,14 +159,29 @@ def _click_in_order(body):
 @pytest.mark.skipif(js_engine() is None, reason="no JS engine")
 def test_undo_the_last_one_gives_back_the_animation_there_was():
     src = "function go(had){" + _click_in_order(
-        "var pres={slides:[{annots:[{anim:had},{}]}]},"
+        "var pres={slides:[{annots:[{oid:'a',anim:had},{oid:'b'}]}]},"
         "as=pres.slides[0].annots;seqHit(0);seqHit(1);var on=deep(as);"
         "seqUndoOne();seqUndoOne();return [on,as,seqArm.n];}")
     had = {"type": "zoom", "order": 0, "dur": 2, "parts": [0, 2]}
     on, after, n = run_fn(src, "go", [[had]])[0]
-    assert on == [{"anim": {"type": "fade", "order": 3, "dur": 2}},
-                  {"anim": {"type": "fade", "order": 4}}]
-    assert after == [{"anim": had}, {}] and n == 0
+    assert on == [
+        {"oid": "a", "anim": {"type": "fade", "order": 3, "dur": 2}},
+        {"oid": "b", "anim": {"type": "fade", "order": 4}}]
+    assert after == [{"oid": "a", "anim": had}, {"oid": "b"}] and n == 0
+
+
+@pytest.mark.skipif(js_engine() is None, reason="no JS engine")
+def test_undo_the_last_one_is_of_the_object_pressed():
+    """Something deleted from Layers meanwhile moves the others up the
+    list; the press taken back is still that object's."""
+    src = "function go(gone){" + _click_in_order(
+        "var as=['a','b','c','d'].map(function(o){return {oid:o};}),"
+        "pres={slides:[{annots:as}]};seqHit(1);seqHit(2);seqHit(3);"
+        "as.splice(gone,1);seqUndoOne();"
+        "return as.filter(function(a){return a.anim;}).map(function(a){"
+        "return a.oid;});}")
+    assert run_fn(src, "go", [[0], [1], [3]]) == [
+        ["b", "c"], ["c"], ["b", "c"]]
 
 
 @pytest.mark.skipif(js_engine() is None, reason="no JS engine")

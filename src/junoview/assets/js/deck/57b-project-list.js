@@ -231,7 +231,7 @@
       duplicatePresentation(it.name);pjRender();});
     pjAct(acts,bic('text'),'Rename “'+it.name+'”',function(){
       pjRenameDeck(it.name);});
-    pjAct(acts,bic('minus'),'Delete “'+it.name+'”',
+    pjAct(acts,bic('trash'),'Delete “'+it.name+'”',
       function(){pjDeleteDeck(it.name);});
     b.appendChild(acts);
     return b;

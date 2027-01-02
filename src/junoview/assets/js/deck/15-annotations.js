@@ -5820,6 +5820,26 @@
     if(code!==null) fence();
     return out.join('');
   }
+  /* The same notes as plain words, for a surface that takes no HTML (the
+     phone's page, 66b-phone-remote.js): the lines as typed, a list with its
+     bullets or numbers, a formula as it reads, and none of the marks. */
+  function notesWords(txt){
+    var run=0,src=figSubst(
+      String(txt==null?'':txt).replace(/\u0000/g,''),null);
+    return src.split('\n').map(function(ln){
+      var m=/^\s*(`{3,})([^`]*)$/.exec(ln),mark='';
+      if(run){
+        if(!m||m[1].length<run||m[2].trim()) return ln;
+        run=0;return null;
+      }
+      if(m){run=m[1].length;return null;}
+      if(/^\s*(?:---+|\*\*\*+)\s*$/.test(ln)) return '';
+      if((m=/^(?:#{1,4}\s+|\s*>\s?)(.*)$/.exec(ln))) ln=m[1];
+      else if((m=/^(\s*)[-*]\s+(.*)$/.exec(ln))){mark=m[1]+'• ';ln=m[2];}
+      else if((m=/^(\s*\d+[.)]\s+)(.*)$/.exec(ln))){mark=m[1];ln=m[2];}
+      return mark+mathsPlain(plainOf(mdInline(esc(ln))),false).text;
+    }).filter(function(ln){return ln!==null;}).join('\n').trim();
+  }
   /* ---- The room to write notes in ----
      The pane is a column beside the stage, which suits checking a note but
      not writing one. So this is an overlay, the same shape as the

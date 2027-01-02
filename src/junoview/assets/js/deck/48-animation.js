@@ -319,6 +319,7 @@
     selectAnnot(stage.querySelector('.annot-layer'),null);
     /* the numbering starts after whatever the slide already has, so
        arming does not silently re-order builds you made earlier */
+    ensureOids(s);
     seqArm={slide:cur,n:0,base:nextAnimOrder(s),hits:[],
       before:JSON.stringify(s.annots||[])};
     deckEl.classList.add('seqing');
@@ -355,14 +356,12 @@
          orderedIdx says. */
       if(s){
         ensureOids(s);
-        /* (pressed twice, it is where it was pressed last) */
+        /* (pressed twice, it is where it was pressed last; deleted since,
+           it is nowhere) */
         hitList=hitList.filter(function(h,k){
-          return !hitList.slice(k+1).some(function(g){return g.i===h.i;});});
-        var ro=[];
-        hitList.forEach(function(h){
-          var x=(s.annots||[])[h.i];
-          if(x&&x.oid!=null) ro.push(x.oid);
-        });
+          return seqOf(s,h)&&!hitList.slice(k+1).some(function(g){
+            return g.oid===h.oid;});});
+        var ro=hitList.map(function(h){return h.oid;});
         if(ro.length) s.rord=ro;
         leaveAfter(s,timelineOf({annots:JSON.parse(was)}));
         mopLate(s);
@@ -376,7 +375,7 @@
          pointed at, and how many clicks it takes. Saying only one reads as
          a miscount (three objects in two clicks reported as "2 things"). */
       var at={},come=hitList.filter(function(h){
-        var x=s&&s.annots[h.i];
+        var x=seqOf(s,h);
         if(x&&x.anim) at[x.anim.order]=1;
         return x&&x.anim;}).length,n=Object.keys(at).length;
       hits=come||hitList.length;
@@ -387,11 +386,18 @@
       toast('Nothing changed');
     }
   }
+  /* The object a press was on, by its name: one deleted from Layers while
+     the mode is on moves those after it up. */
+  function seqOf(s,h){
+    return ((s&&s.annots)||[]).filter(function(a){
+      return a&&a.oid===h.oid;})[0]||null;
+  }
   /* one click: the next stop, or -- with shift -- the one just used */
   function seqHit(i,together){
     if(!seqArm) return;
     var s=pres.slides[seqArm.slide],a=(s&&s.annots||[])[i];
     if(!a) return;
+    ensureOids(s);
     var ord;
     if(together&&seqArm.hits.length){
       ord=seqArm.hits[seqArm.hits.length-1].o;
@@ -422,14 +428,14 @@
           if(delay) x.anim.after=delay; else delete x.anim.after;
         }});
     }
-    seqArm.hits.push({i:i,o:ord,had:had});
+    seqArm.hits.push({oid:a.oid,o:ord,had:had});
     repaintAnimation();
     seqSync();
   }
   function seqUndoOne(){
     if(!seqArm||!seqArm.hits.length) return;
     var h=seqArm.hits.pop();
-    var s=pres.slides[seqArm.slide],a=(s&&s.annots||[])[h.i];
+    var s=pres.slides[seqArm.slide],a=seqOf(s,h);
     /* as it was before that click */
     if(a) ['anim','paths'].forEach(function(k){
       if(h.had[k]) a[k]=h.had[k]; else delete a[k];});

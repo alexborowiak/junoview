@@ -3588,17 +3588,21 @@
   }
   /* A file pressed in the drawer is shown, and the show goes on in it:
      where this show left it, else its start, as with the Talk panel's
-     File. A project's file, and what has no slides of its own to show,
-     opens as it does from Home. */
-  function drawerShow(nm){
+     File. What has no slides of its own to show opens as it does from
+     Home, which ends the show. */
+  function drawerEnds(nm){
     var f=presFacts(nm);
-    if(!f||(f.kind&&f.kind!=='logbook'&&f.kind!=='starboard')
-       ||f.group.length||binderOn()||binderHomeOf(nm)){
-      choosePresentation(nm);return;}
+    return !f||(!!f.kind&&f.kind!=='logbook'&&f.kind!=='starboard')
+      ||f.group.length>0||!!binderHomeOf(nm);
+  }
+  function drawerShow(nm){
+    if(drawerEnds(nm)){choosePresentation(nm);return;}
     partShowAt['m:'+pres.name]=cur;
     var at=partShowAt['m:'+nm];
     goFile(function(){
       noteOpenSlide(pres.name,cur);
+      /* out of the project that was being shown */
+      binderCtx=null;folderPlay=null;folderPlayFrom=null;
       lsSet(PFX+'last',nm);
       loadPresentation(nm);activePane=-1;
       cur=typeof at==='number'?at:0;
@@ -3644,17 +3648,35 @@
       h.className='deck-pres-sec';h.textContent=txt;
       host.appendChild(h);
     }
+    /* ---- the files of the project being shown ---- */
+    var bn=binderOn(),own=bn&&c.pres?partTalkTabs():[];
+    if(own.length){
+      head('the project “'+bn+'”');
+      own.forEach(function(t){
+        var q=presentationSummary(t.deck)||{name:t.deck};
+        row(t.on?'current':'',presentationIcon(q),t.name,presentationKind(q),
+          t.on?'You are in this file':'Switch to “'+t.name+'”',
+          t.on?null:function(){
+            if(!barDocked()) closeDeckPresentationDrawer();
+            partTalkGo(t.key);
+            renderDeckPresentationDrawer();
+          });
+      });
+    }
     /* ---- the presentations open in this tab ---- */
-    if(c.pres){
+    var names=!c.pres?[]:openPresentationNames().filter(function(n){
+      return !bn||(n!==bn&&!binderHas(bn,n));});
+    if(c.pres&&!bn&&pres&&pres.name&&names.indexOf(pres.name)<0)
+      names.unshift(pres.name);
+    if(names.length){
       head('presentations');
-      var names=openPresentationNames().slice();
-      if(pres&&pres.name&&names.indexOf(pres.name)<0) names.unshift(pres.name);
       names.forEach(function(nm){
         var mine=(nm===pres.name);
         var q=presentationSummary(nm)||{name:nm};
         var r=row(mine?'current':'',presentationIcon(q),nm,
           presentationKind(q),
-          mine?'You are in this file':'Switch to “'+nm+'”',
+          mine?'You are in this file':drawerEnds(nm)
+            ?'End the show and go to “'+nm+'”':'Switch to “'+nm+'”',
           mine?null:function(){
             if(!barDocked()) closeDeckPresentationDrawer();
             drawerShow(nm);
@@ -3692,7 +3714,7 @@
             closeOpenPresentation(nm);
             renderPresTabs();renderDeckPresentationDrawer();
           }],
-          [bic('minus'),'Delete “'+nm+'”',function(){
+          [bic('trash'),'Delete “'+nm+'”',function(){
             if(fdpDeleteOwned(nm,renderDeckPresentationDrawer)) return;
             askDeleteDeck(nm,function(){
               if(typeof deletePresByName==='function') deletePresByName(nm);
@@ -3700,16 +3722,11 @@
             });
           }]]);
       });
-      if(!names.length){
-        var e0=document.createElement('div');e0.className='deck-pres-empty';
-        e0.textContent='No presentation is open.';
-        host.appendChild(e0);
-      }
     }
     /* ---- the notebooks ---- */
-    if(c.nb){
+    var nbs=c.nb?openNotebookRows():[];
+    if(nbs.length){
       head('notebooks');
-      var nbs=openNotebookRows();
       nbs.forEach(function(n){
         var r=row('',bic('doc'),n.label,n.kind,
           'End the show and go to this notebook',
@@ -3725,28 +3742,17 @@
           renderDeckPresentationDrawer();
         }]]);
       });
-      if(!nbs.length){
-        var e=document.createElement('div');e.className='deck-pres-empty';
-        e.textContent='No notebook is open.';
-        host.appendChild(e);
-      }
     }
     /* ---- this deck's saved versions ---- */
     if(c.vers&&typeof histIndex==='function'){
-      head('versions');
-      var vh=document.createElement('div');
-      vh.className='deck-pres-empty';vh.textContent='Looking';
-      host.appendChild(vh);
-      var want=pres&&pres.name;
+      /* (which drawing of the list this is: it may be drawn again, or the
+         deck changed, under the promise) */
+      var mark=host._vers={};
       histIndex().then(function(ix){
-        /* the deck may have changed under the promise */
-        if(!pres||pres.name!==want||!vh.parentNode) return;
+        if(host._vers!==mark) return;
         var rows=(ix||[]).slice(-6).reverse();
-        if(!rows.length){
-          vh.textContent='No versions yet';
-          return;
-        }
-        vh.remove();
+        if(!rows.length) return;
+        head('versions');
         rows.forEach(function(v){
           /* The index's fields are `nm` (a checkpoint's name), `why`
              (opened / saved / checkpoint) and `at` (ms). The History rail's
@@ -3766,9 +3772,7 @@
             r.title=lab+', '+histClock(v.at)+(v.why?(', '+v.why):'');
           r.classList.add('deck-pres-ver');
         });
-      }).catch(function(){
-        if(vh.parentNode) vh.textContent='Versions could not be read.';
-      });
+      }).catch(function(){});
     }
   }
   /* the dock menu: where it sits, and what it lists */

@@ -77,7 +77,7 @@ def test_next_in_a_projects_show_is_its_next_file(browser, tmp_path):
         pg.wait_for_timeout(700)
         w = _presenter(pg)
         assert w.evaluate(NEXT) == ["Next file", "Week 2"]
-        assert _on(w) == ["Next slide", "End of the show"]
+        assert _on(w) == ["Next", "End of the show"]
 
 
 def test_the_slides_fit_under_a_bar_of_two_rows(browser, tmp_path):

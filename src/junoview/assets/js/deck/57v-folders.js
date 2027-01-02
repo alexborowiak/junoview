@@ -212,6 +212,16 @@
     }
     return null;
   }
+  /* a file gone to by hand, from the Talk panel or Open now: the show goes
+     on from there, and not from the file it was in */
+  function folderPlayAt(deck){
+    if(!folderPlay||folderRunNow()&&deck===pres.name) return;
+    var rs=folderPlay.runs,n=rs.length;
+    for(var k=1;k<=n;k++){
+      var j=(folderPlay.i+k)%n;
+      if(rs[j].deck===deck){folderPlay.i=j;return;}
+    }
+  }
   function folderPlayOn(dir){
     if(!folderPlay||mode!=='view') return false;
     var to=folderRunNext(folderPlay.i,dir);
@@ -3666,8 +3676,12 @@
      A click on File, Kind, Contents or Size sorts the list by it, a
      second click the other way, a third back to the project's own order.
      Folders come first and keep their files in them; each folder's files
-     are sorted among themselves. */
-  var fdpSort={by:'',dir:1};
+     are sorted among themselves. Kept as the list's other choices are
+     (fdpPref). */
+  function fdpSortNow(){
+    var m=/^(name|kind|n|sz)([+-])$/.exec(fdpPref('sort'));
+    return m?{by:m[1],dir:m[2]==='-'?-1:1}:{by:'',dir:1};
+  }
   function fdpSortKey(row,by){
     if(by==='name') return String(row.dataset.nm||'').toLowerCase();
     var c=row.querySelector('.ct-c-'+by),t=c?String(c.textContent||'').trim():'';
@@ -3684,8 +3698,9 @@
     return t.toLowerCase();
   }
   function fdpSortRows(files){
-    if(!fdpSort.by) return;
-    var by=fdpSort.by,root={kids:[]},stack=[{d:-1,u:root}],last=null,lead=[];
+    var at=fdpSortNow(),by=at.by;
+    if(!by) return;
+    var root={kids:[]},stack=[{d:-1,u:root}],last=null,lead=[];
     [].slice.call(files.children).forEach(function(n){
       if(n.dataset&&n.dataset.key&&n.dataset.depth!=null){
         var d=+n.dataset.depth,u={el:n,tail:[],kids:[],
@@ -3703,7 +3718,7 @@
         :nameCmp(ka,kb);
       if(!r&&by!=='name') r=nameCmp(fdpSortKey(a.el,'name'),
         fdpSortKey(b.el,'name'));
-      return r*fdpSort.dir;
+      return r*at.dir;
     }
     function put(u){
       files.appendChild(u.el);
@@ -3715,17 +3730,15 @@
   }
   function fdpSortBtn(label,by){
     var b=document.createElement('button');b.type='button';b.className='fdp-sort';
-    var on=fdpSort.by===by,w=label.toLowerCase();
+    var at=fdpSortNow(),on=at.by===by,w=label.toLowerCase();
     b.textContent=label;
     if(on) b.appendChild(fdpEl('span','fdp-sort-dir',
-      fdpSort.dir>0?'\u25B2':'\u25BC'));
+      at.dir>0?'\u25B2':'\u25BC'));
     b.title=!on?'Sort by '+w
-      :fdpSort.dir>0?'Sort the other way':'Back to the project’s own order';
+      :at.dir>0?'Sort the other way':'Back to the project’s own order';
     b.setAttribute('aria-pressed',String(on));
     b.addEventListener('click',function(){
-      if(fdpSort.by!==by) fdpSort={by:by,dir:1};
-      else if(fdpSort.dir>0) fdpSort.dir=-1;
-      else fdpSort={by:'',dir:1};
+      fdpPrefSet('sort',!on?by+'+':at.dir>0?by+'-':'');
       folderPageDraw();
       var nb=$('#deck-folder .fdp-cols .fdp-sort[data-by="'+by+'"]');
       if(nb) nb.focus({preventScroll:true});

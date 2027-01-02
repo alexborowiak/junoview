@@ -109,7 +109,6 @@ door merge: Merge
 door merge: Merge this
 door mic: Narration,
 door mic: Recording,
-door minus: Delete “
 door minus: Hide full slides
 door minus: Out
 door minus: Remove
@@ -253,6 +252,7 @@ door trash: Delete for good
 door trash: Delete the folder
 door trash: Delete the ticked items
 door trash: Delete type
+door trash: Delete “
 door trash: Empty the bin
 door trash: Remove
 door trash: Remove from this logbook
