@@ -1384,6 +1384,10 @@ def _notebook_json(text: str) -> Any:
         if text.startswith("version https://git-lfs.github.com/"):
             raise ValueError("the notebook is kept in Git LFS. "
                              "Run git lfs pull to get it.") from None
+        if re.match(r"\s*<(!doctype html|html)\b", text, re.I):
+            raise ValueError("this is a web page saved under a notebook's "
+                             "name. On GitHub, Download raw file gives the "
+                             "notebook.") from None
         raise
 
 
@@ -1392,7 +1396,9 @@ def _from_notebook(text: str, title: str | None = None,
     # a notebook carries its outputs inside itself, but its Markdown may
     # name a picture that lies beside it
     nb = _notebook_json(text)
-    if not isinstance(nb, dict):
+    # (one whose cells are gone is still a notebook, and opens empty)
+    if not isinstance(nb, dict) or not (
+            nb.keys() & {"cells", "worksheets", "nbformat", "metadata"}):
         raise ValueError("this is not a notebook")
     return parse_notebook(with_pictures(nb, base), title=title)
 

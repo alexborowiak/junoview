@@ -371,7 +371,7 @@ def test_a_notebook_git_has_left_unfinished_says_what_to_do():
             b"version https://git-lfs.github.com/spec/v1\n"
             b"oid sha256:4d7a\nsize 12345\n"))
     # the app has words of its own for a file that is only cut short
-    for text in (whole[:90], "", "<html></html>"):
+    for text in (whole[:90], "", "<p>"):
         with pytest.raises(json.JSONDecodeError):
             doc_from_bytes("n.ipynb", text.encode())
 

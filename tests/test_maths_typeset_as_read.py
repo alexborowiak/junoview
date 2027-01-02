@@ -743,8 +743,7 @@ def test_the_app_page_fetches_mathjax_only_while_an_open_notebook_has_maths(
         page = _app_page(st).decode("utf-8")
         tag = re.search(r'<script async id="jv-mathjax"[^>]*>', page).group(0)
         assert f' src="{MJ_URL}"' in tag
-        sh = shells.local_shell(shells.local_source(f, "a", str(f)),
-                                lenient=True)
+        sh = shells.local_shell(shells.local_source(f, "a", str(f)))
         assert sh.math is True and sh._math is True   # asked, and kept
         f.write_text(nb("No maths now."), encoding="utf-8")
         page = _app_page(st).decode("utf-8")

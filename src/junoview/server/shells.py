@@ -43,6 +43,7 @@ from pathlib import Path
 
 from .. import assets
 from ..notebook.loader import (
+    DeckFileError,
     deck_sidecars,
     fetch_url_bytes,
     load_doc,
@@ -201,22 +202,26 @@ def local_source(f: Path, stem: str, path: str,
     return LocalSource(f, stem, path, data, key)
 
 
-def local_shell(src: LocalSource, *, lenient: bool) -> Shell:
+def local_shell(src: LocalSource) -> Shell:
     """The rendered shell for ``src``, from the cache when it is current.
 
-    ``lenient`` is the page build's rule: a corrupt deck file beside a
-    healthy notebook opens it without its presentations rather than
-    dropping the tab. An explicit open or note (``lenient=False``) still
-    reports that error, as it always has.
+    A corrupt deck file beside a healthy notebook opens it without its
+    presentations; ``fallback`` holds the error, for an open to say so
+    (``deck_note``).
     """
     if src.key is None:
-        shell = _render_local(src, "")
-    else:
-        shell = _SHELLS.get(src.key, ("file", str(src.f), src.stem),
-                            lambda: _render_local(src, src.ver))
-    if shell.fallback is not None and not lenient:
-        raise shell.fallback
-    return shell
+        return _render_local(src, "")
+    return _SHELLS.get(src.key, ("file", str(src.f), src.stem),
+                       lambda: _render_local(src, src.ver))
+
+
+def deck_note(shell: Shell) -> str:
+    """What the page says of a notebook that opened without the
+    presentations saved beside it, or ""."""
+    e = shell.fallback
+    return (f"{e.path.name}, saved beside it, could not be read, so it "
+            "opened without the presentations in there"
+            if isinstance(e, DeckFileError) else "")
 
 
 def warm_local(src: LocalSource) -> None:
@@ -232,7 +237,7 @@ def warm_local(src: LocalSource) -> None:
 
     def run() -> None:
         try:
-            local_shell(src, lenient=True)
+            local_shell(src)
         except Exception:       # noqa: BLE001 -- the next ask renders it
             pass
     threading.Thread(target=run, daemon=True).start()

@@ -633,10 +633,10 @@ def _app_page(state: _AppState, *, warm: bool = False) -> bytes:
         f = Path(p)
         stem = stem_for(f, taken)
         try:
-            # lenient: a corrupt deck file beside a healthy notebook opens it
+            # (a corrupt deck file beside a healthy notebook opens it
             # deckless; only a notebook that is really gone or bad is pruned
-            # below
-            shell = local_shell(local_source(f, stem, str(f)), lenient=True)
+            # below)
+            shell = local_shell(local_source(f, stem, str(f)))
         except (OSError, ValueError) as e:
             pruned.append(p)
             why = ("is not there any more" if isinstance(e, FileNotFoundError)

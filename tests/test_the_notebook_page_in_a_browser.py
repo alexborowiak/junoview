@@ -86,6 +86,7 @@ def test_code_asked_for_is_open_while_the_rest_is_folded(page):
 def test_a_file_is_not_told_to_be_run(page):
     for name, text, says in (("a.md", "Words alone.", None),
                              ("a.md", "", "This file is empty."),
+                             ("a.md", "# Only a heading", None),
                              ("a.tex", "Words alone.", None)):
         pg = page(doc_from_text(name, text))
         said = pg.evaluate("[...document.querySelectorAll('.content *')]"
@@ -93,3 +94,4 @@ def test_a_file_is_not_told_to_be_run(page):
                            ".map(e=>e.textContent).join(' ')")
         assert "has not been run" not in said, name
         assert (says or "") in said, name
+        assert says or "is empty" not in said, name

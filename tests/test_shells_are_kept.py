@@ -27,7 +27,12 @@ from junoview import assets
 from junoview.render import page as page_mod
 from junoview.server import shells
 from junoview.server.routes import _make_handler
-from junoview.server.shells import _Memo, local_shell, local_source
+from junoview.server.shells import (
+    _Memo,
+    deck_note,
+    local_shell,
+    local_source,
+)
 from junoview.server.state import _app_page, _AppState
 
 
@@ -65,8 +70,8 @@ def renders(monkeypatch):
     return n
 
 
-def _shell(f: Path, stem: str = "nb", lenient: bool = True):
-    return local_shell(local_source(f, stem, str(f)), lenient=lenient)
+def _shell(f: Path, stem: str = "nb"):
+    return local_shell(local_source(f, stem, str(f)))
 
 
 def test_an_unchanged_notebook_is_rendered_once(tmp_path, renders):
@@ -174,15 +179,16 @@ def test_a_source_that_embeds_files_beside_it_is_never_kept(tmp_path,
     assert "data-ver" not in a.html
 
 
-def test_a_corrupt_deck_file_opens_deckless_for_a_page_but_errors_on_open(
-        tmp_path):
+def test_a_notebook_beside_a_corrupt_deck_file_opens_and_says_so(tmp_path):
     f = tmp_path / "nb.ipynb"
     _write(f, _nb())
+    assert deck_note(_shell(f)) == ""
     (tmp_path / "nb.deck.json").write_text("{not json", encoding="utf-8")
-    page_shell = _shell(f, lenient=True)
-    assert "Hello" in page_shell.html
-    with pytest.raises(ValueError):
-        _shell(f, lenient=False)
+    shell = _shell(f)
+    assert "Hello" in shell.html
+    assert deck_note(shell) == (
+        "nb.deck.json, saved beside it, could not be read, so it opened "
+        "without the presentations in there")
 
 
 def test_concurrent_misses_on_one_key_build_once():
@@ -334,10 +340,13 @@ def test_an_unchanged_reload_still_reports_a_corrupt_deck_file(tmp_path):
     h = _handler(st)
     f = str(tmp_path / "alpha.ipynb")
     (tmp_path / "alpha.deck.json").write_text("{broken", encoding="utf-8")
-    # the page shows it deckless; an explicit reload says what is wrong
+    # the page shows it deckless; an explicit reload says what is wrong,
+    # each time it is asked
     assert b'data-nb="alpha"' in _app_page(st)
-    with pytest.raises(ValueError):
-        h._open_nb({"path": f, "stem": "alpha", "have": ver})
+    got = h._open_nb({"path": f, "stem": "alpha", "have": ver})
+    assert got["note"].startswith("alpha.deck.json, saved beside it, could")
+    again = h._open_nb({"path": f, "stem": "alpha", "have": got["ver"]})
+    assert again["unchanged"] and again["note"] == got["note"]
 
 
 def test_an_open_of_a_broken_source_reports_its_own_error(tmp_path):
@@ -352,15 +361,14 @@ def test_an_open_of_a_broken_source_reports_its_own_error(tmp_path):
     table = tmp_path / "t.csv"
     table.write_text("a,b\n1,2\n", encoding="utf-8")
     (tmp_path / "t.junoview").write_text("{broken", encoding="utf-8")
-    shell = local_shell(local_source(table, "t", str(table)), lenient=True)
+    shell = local_shell(local_source(table, "t", str(table)))
     assert shell.fallback is not None and 'data-nb="t"' in shell.html
 
 
 def test_a_failed_open_never_joins_the_session(tmp_path):
     st = _AppState(tmp_path)
     f = tmp_path / "broken.ipynb"
-    _write(f, _nb())
-    (tmp_path / "broken.deck.json").write_text("{nope", encoding="utf-8")
+    f.write_text("{nope", encoding="utf-8")
     with pytest.raises(ValueError):
         _handler(st)._open_nb({"path": str(f)})
     assert st.open == [] and st.recent == []

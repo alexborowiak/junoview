@@ -137,7 +137,7 @@ def test_the_app_hides_them_without_touching_the_shells_it_keeps(tmp_path):
     assert page.count('<div hidden class="shell nbshell" data-nb=') == 2
     for name in ("two", "three"):
         f = tmp_path / f"{name}.ipynb"
-        kept = local_shell(local_source(f, name, str(f)), lenient=True)
+        kept = local_shell(local_source(f, name, str(f)))
         assert kept.html.startswith('<div class="shell nbshell"')
         assert kept.html in page.replace("<div hidden ", "<div ")
 

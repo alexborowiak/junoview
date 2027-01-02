@@ -74,7 +74,13 @@ from .notebook_edit import (
     insert_note_cell,
     note_in_place,
 )
-from .shells import local_shell, local_source, url_shell, warm_local
+from .shells import (
+    deck_note,
+    local_shell,
+    local_source,
+    url_shell,
+    warm_local,
+)
 from .state import (
     StaleWrite,
     _app_page,
@@ -718,27 +724,26 @@ def _make_handler(state: _AppState):
             _store_version(f)   # every open/reload keeps a snapshot
             stem = into or stem_for(f, state.stems_taken(skip=f))
             # rendered (or found) before the session hears of it: an open
-            # that fails -- a corrupt deck file, a broken notebook -- must
-            # not land in the open or recent list, as it never did
-            shell = local_shell(local_source(f, stem, str(f)), lenient=False)
+            # that fails must not land in the open or recent list
+            shell = local_shell(local_source(f, stem, str(f)))
             if not into:
                 state.note_open(f)
+            note = deck_note(shell)
+            said = {"note": note} if note else {}
             # The conditional reload. `have` is the version the page's tab
             # was rendered from (its data-ver). When the file, its deck files
             # and everything else the shell depends on still give that
             # version, the tab already holds what a re-render would produce:
             # say so, and the page skips a remount and a MathJax pass that
             # would rebuild identical DOM. The side effects of an open (the
-            # snapshot above, the recent list) still happen. local_shell runs
-            # above either way: a cache hit costs nothing, and it raises
-            # whatever an open of this version raises, so a corrupt deck file
-            # is still reported.
+            # snapshot above, the recent list) still happen, and a corrupt
+            # deck file is said again.
             have = str(body.get("have") or "")
             if have and have == shell.ver:
                 return {"stem": stem, "path": str(f), "ver": shell.ver,
-                        "unchanged": True}
+                        "unchanged": True, **said}
             return {"stem": stem, "path": str(f), "ver": shell.ver,
-                    "shell": shell.html}
+                    "shell": shell.html, **said}
 
         def _resolve_path(self, raw: str) -> Path:
             """Relative paths resolve against the app root — shared by the
@@ -833,7 +838,7 @@ def _make_handler(state: _AppState):
             if note:
                 warm_local(new)
                 return {**out, "ver": new.ver, "note": note}
-            shell = local_shell(new, lenient=False)
+            shell = local_shell(new)
             return {**out, "ver": shell.ver, "shell": shell.html}
 
         def _git_state(self, body: dict) -> dict:

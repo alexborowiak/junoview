@@ -16995,14 +16995,17 @@
   /* A notebook with no cells, or one never run (code, and no output
      anywhere), says so at the top of its page rather than opening blank
      or as folded code with no word. So does any other file with nothing in
-     it: the code in one is there to be read */
+     it: the code in one is there to be read. Headings alone are something
+     (sec-overview is the one a page without any is given) */
   function nbEmptyNote(shell,data){
     var ct=$('.content',shell);
     if(!ct||$('.nb-emptynote',ct)||!$('.nb-data',shell)
        ||shell.classList.contains('coltab')) return;
     var items=(data&&data.items)||[],say='',file=!!shell.dataset.srckind;
-    if(!items.length) say=file?'This file is empty.':'This notebook has no cells.';
-    else if(!file&&items.some(function(it){return it.hasCode;})
+    if(!items.length){
+      if(!$('.section:not([data-sec="sec-overview"])',ct))
+        say=file?'This file is empty.':'This notebook has no cells.';
+    } else if(!file&&items.some(function(it){return it.hasCode;})
        &&!$('.card .cb-fig,.card .cb-out',shell))
       say='This notebook has not been run, so it has no outputs. Run it in '
         +'Jupyter and save it to see what it makes.';
@@ -19482,6 +19485,7 @@
       } else stem=mountShellHTML(j.shell,came,false,behind);
       openCame(path);openCame(came);
       if(!keep) hideDlg();
+      if(j.note) docToast(j.note,null,null,9000);
       return stem||'';
     }).catch(function(e){
       delete OPENBUSY[path];setDlgBusy(false);openCame(path);

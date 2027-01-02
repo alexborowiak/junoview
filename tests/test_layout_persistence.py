@@ -215,7 +215,8 @@ def test_a_deck_nobody_can_read_does_not_stop_the_notebook(
     monkeypatch.setattr(Path, "read_text", locked)
     assert [p["name"] for p in load_doc(nb).presentations] \
         == ["Lab meeting"]
-    with pytest.raises(PermissionError):
+    with pytest.raises(ValueError, match="^Locked.junoview could not be "
+                                         "read: Permission denied$"):
         load_doc(nb, deck_path=tmp_path / "Locked.junoview")
 
 

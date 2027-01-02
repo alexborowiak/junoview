@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+import urllib.error
 from pathlib import Path
 
 from ._write import write_text
@@ -17,6 +18,7 @@ from .notebook.loader import (
     doc_from_url,
     is_url,
     load_doc,
+    not_a_source,
     stem_for,
 )
 from .notebook.presentations import (
@@ -27,6 +29,32 @@ from .notebook.presentations import (
 from .render.page import render_page
 from .server.app import run_app
 from .web import build_web
+
+
+def _error(what: str) -> int:
+    print(f"error: {what}", file=sys.stderr)
+    return 1
+
+
+def _why(e: Exception) -> str:
+    """Why a file did not open, or was not written, in the system's words
+    and without its error number."""
+    if isinstance(e, urllib.error.URLError) and isinstance(e.reason, OSError):
+        e = e.reason
+    return e.strerror if isinstance(e, OSError) and e.strerror else str(e)
+
+
+def _deck_file(path: Path) -> list[dict]:
+    """The presentations in the file ``--deck`` names; ValueError, naming
+    it, when there are none to be had."""
+    try:
+        pres = as_presentations(
+            deck_json(path.read_text(encoding="utf-8-sig"), UNPACKED_CAP))
+    except (OSError, ValueError) as e:
+        raise ValueError(f"{path} could not be read: {_why(e)}") from e
+    if not pres:
+        raise ValueError(f"{path} holds no presentation")
+    return pres
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -52,9 +80,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--app", action="store_true",
                    help="launch the local GUI app (implied when no "
                    "notebooks are given); listed notebooks preload as tabs")
-    p.add_argument("--root", help="app mode: folder for the file browser "
-                   "and semantic_project.json (default: the first "
-                   "notebook's folder, else the current folder)")
+    p.add_argument("--root", help="app mode: the folder the app works in, "
+                   "where it keeps junoview_project.json (default: a folder "
+                   "given in place of a notebook, the first notebook's "
+                   "folder, else the current folder)")
     p.add_argument("--port", type=int, default=None,
                    help="app mode: port to serve on (default 8765; falls "
                    "back to a free port when busy); live server: 8800")
@@ -123,33 +152,37 @@ def main(argv: list[str] | None = None) -> int:
         if len(items) != 1 or not local:
             p.error("--embed-deck needs exactly one local notebook")
         if not local[0].exists():
-            print(f"error: {local[0]} not found", file=sys.stderr)
-            return 1
+            return _error(f"{local[0]} not found")
         # a bad deck file raises ValueError from the loader (the server
         # needs it catchable), so the CLI prints the same one-line error
         # itself
         try:
+            _deck_file(Path(args.embed_deck))
             embed_deck(local[0], Path(args.embed_deck))
+        except OSError as e:
+            return _error(f"{local[0]} could not be written: {_why(e)}")
         except ValueError as e:
-            print(f"error: {e}", file=sys.stderr)
-            return 1
+            return _error(str(e))
         print(f"embedded {args.embed_deck} into {local[0]} "
               "(metadata.semantic.presentations)")
         return 0
 
     if args.app or not items:
-        root = Path(args.root) if args.root else \
-            (local[0].parent if local else Path.cwd())
+        folders = [f for f in local if f.is_dir()]
+        root = Path(args.root) if args.root else folders[0] if folders \
+            else local[0].parent if local else Path.cwd()
         if not root.is_dir():
             p.error(f"--root {root} is not a folder")
-        preload = [n if is_url(n) else Path(n) for n in items]
+        preload = [n if is_url(n) else Path(n) for n in items
+                   if Path(n) not in folders]
         return run_app(root, preload, port=args.port or 8765,
                        open_browser=not args.no_browser)
 
-    missing = [f for f in local if not f.exists()]
-    for m in missing:
-        print(f"error: {m} not found", file=sys.stderr)
-    if missing:
+    bad = [f"{f} not found" if not f.exists() else not_a_source(f)
+           for f in local]
+    for b in filter(None, bad):
+        _error(b)
+    if any(bad):
         return 1
 
     deck = Path(args.deck) if args.deck else None
@@ -159,47 +192,51 @@ def main(argv: list[str] | None = None) -> int:
               file=sys.stderr)
     docs = []
     taken: set[str] = set()
-    # every --deck read goes through deck_json, so the polyglot
-    # name.junoview.html save works on all three branches, not just the
-    # sidecar path inside load_doc. The loader raises ValueError, so the
-    # CLI prints a one-line "error: ..." itself and exits 1.
+    # the deck file and each notebook are read one at a time, so the one-line
+    # error names the one that would not open. The loader raises ValueError.
     try:
-        for n in items:
+        pres = _deck_file(deck) if deck is not None else []
+    except ValueError as e:
+        return _error(str(e))
+    for n in items:
+        try:
             if is_url(n):
                 doc = doc_from_url(n)
                 if single and args.title:
                     doc.title = args.title
-                if single and deck is not None:
-                    pres = as_presentations(deck_json(
-                        deck.read_text(encoding="utf-8"), UNPACKED_CAP))
-                    if pres:
-                        doc.presentations = pres
-                doc.source_name = stem_for(
-                    Path(doc.source_name + ".ipynb"), taken)
+                if single and pres:
+                    doc.presentations = pres
+                name = Path(doc.source_name + ".ipynb")
             else:
-                doc = load_doc(Path(n),
-                               title=args.title if single else None,
+                name = Path(n)
+                doc = load_doc(name, title=args.title if single else None,
                                deck_path=deck if single else None)
-                doc.source_name = stem_for(Path(n), taken)
-            taken.add(doc.source_name)
-            docs.append(doc)
-        cfg = {}
-        if not single and deck is not None:
-            cfg["presentations"] = as_presentations(deck_json(
-                deck.read_text(encoding="utf-8"), UNPACKED_CAP))
-    except ValueError as e:
-        print(f"error: {e}", file=sys.stderr)
-        return 1
+        except (OSError, ValueError) as e:
+            return _error(f"{n} could not be read: {_why(e)}")
+        doc.source_name = stem_for(name, taken)
+        taken.add(doc.source_name)
+        docs.append(doc)
+    cfg = {"presentations": pres} if pres and not single else {}
     html_out = render_page(docs, app_cfg=cfg)
-    if args.output:
-        out_path = Path(args.output)
-    elif single and not is_url(items[0]):
+    if single and not is_url(items[0]):
         out_path = Path(items[0]).with_suffix(".html")
     elif single:
         out_path = Path(docs[0].source_name + ".html")
     else:
         out_path = (local[0].parent if local else Path.cwd()) \
             / "semantic_view.html"
-    write_text(out_path, html_out)
+    if args.output:
+        # a folder is where the page goes, under the name it would have had
+        given = Path(args.output)
+        out_path = given / out_path.name if given.is_dir() else given
+    # never over what it was made from: page.html has page.html for a name
+    if any(out_path.exists() and out_path.samefile(f)
+           for f in [*local, *([deck] if deck else [])]):
+        return _error(f"{out_path} is one of the files being read. "
+                      "Name the page with -o")
+    try:
+        write_text(out_path, html_out)
+    except OSError as e:
+        return _error(f"{out_path} could not be written: {_why(e)}")
     print(f"wrote {out_path}  ({len(html_out)//1024} KB)")
     return 0

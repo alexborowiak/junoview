@@ -28,6 +28,15 @@ from .presentations import as_presentations, deck_json
 from .sources import SOURCE_SUFFIXES, doc_from_bytes, with_pictures
 
 
+class DeckFileError(ValueError):
+    """``path``, a deck file, could not be read."""
+
+    def __init__(self, path: Path, why: Exception) -> None:
+        said = why.strerror if isinstance(why, OSError) else None
+        super().__init__(f"{path.name} could not be read: {said or why}")
+        self.path = path
+
+
 def load_doc(path: Path, title: str | None = None,
              deck_path: Path | None = None,
              data: bytes | None = None) -> Document:
@@ -69,12 +78,11 @@ def load_doc(path: Path, title: str | None = None,
             # be read. -sig: a byte-order mark is not part of the file
             pres += as_presentations(deck_json(
                 sc.read_text(encoding="utf-8-sig"), UNPACKED_CAP))
-        except (OSError, ValueError):
-            # a broken deck file beside the notebook must not stop it
-            # opening, unless that file was asked for by name; a file that
-            # cannot be read at all is skipped the same way
+        except (OSError, ValueError) as e:
+            # a broken deck file that is not the notebook's own is skipped.
+            # Its own, or one asked for by name, is an error that names it
             if not lenient:
-                raise
+                raise DeckFileError(sc, e) from e
     if pres:
         doc.presentations = pres
     return doc
@@ -128,6 +136,19 @@ def deck_sidecars(path: Path) -> tuple[list[Path], bool]:
 def render_notebook_file(path: Path, title: str | None = None,
                          deck_path: Path | None = None) -> str:
     return render_html(load_doc(path, title=title, deck_path=deck_path))
+
+
+def not_a_source(path: Path) -> str:
+    """What ``path`` is when it is nothing to read a document from, in a
+    sentence, or "" when it may be one."""
+    if path.is_dir():
+        return (f"{path} is a folder. To open it in the app: "
+                f"junoview --app {path}")
+    if path.name.lower().endswith((".junoview.html", ".junoview",
+                                   ".deck.json")):
+        return (f"{path} is a saved presentation, not a notebook. Open it "
+                "in a browser, or with File > Open in the app")
+    return ""
 
 
 _GH_BLOB_RE = re.compile(
