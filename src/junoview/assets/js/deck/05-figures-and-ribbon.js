@@ -44,7 +44,7 @@
       body=keptB||(el?el.querySelector('.cardbody'):embBody(a.ref));
     }catch(e){body=null;}
     if(!body) return null;
-    var svg=body.querySelector&&body.querySelector('svg');
+    var svg=body.querySelector&&figSvg(body.querySelector('.figframe'));
     if(!svg) return null;
     var fams={},sizes={},n=0;
     var texts=svg.querySelectorAll('text,tspan');
@@ -142,10 +142,11 @@
     if(read>=2&&szk.length>1){
       szk.sort(function(x,y){
         return sizeSets[y].length-sizeSets[x].length;});
-      var odds=[];
+      var odds=[],main=szk[0].split('|');
       szk.slice(1).forEach(function(k){
-        odds=odds.concat(sizeSets[k]);});
-      out.push({kind:'figsize',sev:'info',
+        if(!k.split('|').some(function(z){return main.indexOf(z)>=0;}))
+          odds=odds.concat(sizeSets[k]);});
+      if(odds.length) out.push({kind:'figsize',sev:'info',
         head:odds.length+' figure'+(odds.length===1?' uses':'s use')
           +' different type sizes from the rest',
         why:'Most are set at '+szk[0].replace(/\|/g,', ')+'. Set one font '

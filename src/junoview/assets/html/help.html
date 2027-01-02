@@ -170,7 +170,8 @@ done; the original document is untouched.</p>
 <h3>Raw notebook</h3>
 <p><b>View</b> &rsaquo; <b>Raw</b> shows the notebook exactly as authored:
 cells in order, directives visible, so you can always see where a title or
-caption came from. Press it again to go back.</p>
+caption came from. It opens at the cell you are reading. Press it again to
+go back.</p>
 
 <h3>Keyboard shortcuts</h3>
 <div class="help-keys">
@@ -298,6 +299,8 @@ in the graph and a reliable slide anchor</td></tr>
 the graph edges</td></tr>
 <tr><td><code>#| display:</code></td><td>force a card type: figure,
 dataset, metric, text, code, hidden</td></tr>
+<tr><td><code>#| code: show</code></td><td>this cell&rsquo;s code is open
+while the <b>Code</b> filter says Fold</td></tr>
 <tr><td><code>#| group:</code> / <code>#| stack:</code></td><td>fold
 several cells under one figure (see the README for details)</td></tr>
 </table>
@@ -458,8 +461,9 @@ styles</b> clears them so they follow the view again.</li>
 sections, figure sizes and text size are saved <i>with</i> the view,
 so it is also the place to keep an elaborate filter setup you
 want back later.</li>
-<li>Click the view&rsquo;s tab to reopen it; <b>Done</b> returns the
-document to its normal styling.</li>
+<li>Click the view&rsquo;s tab to reopen it; <b>Done</b>, or the
+notebook&rsquo;s own tab, gives the notebook its own filters, sizes and
+styling back.</li>
 </ul>
 
 <h3>Presentations</h3>

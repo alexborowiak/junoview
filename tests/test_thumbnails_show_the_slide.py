@@ -31,9 +31,8 @@ def test_the_body_takes_the_canvas_zoom_rule(out):
     # a figure stays a picture; a commit-locked frame keeps its own path
     assert "if(paneImgSrc(a.ref)) return false;" in fn
     assert "if(!a.ref||(a.lockver&&a.lockver.commit)) return false;" in fn
-    # no duplicate ids from a cloned body
-    assert "$$('[id]',b).forEach(function(n){n.removeAttribute('id');});" \
-        in fn
+    # no duplicate ids from a cloned body, but for a drawing's own parts
+    assert "stripIds(b);" in fn
 
 
 def test_nothing_in_a_miniature_scrolls(out):

@@ -76,7 +76,8 @@ def test_the_pin_the_x_the_repr_and_the_bar():
         assert "color:var(--ink-3);" in rule and "opacity" not in rule
     # a table keeps its light island; the repr is the page's
     assert "body:not(.light) .rich{\n  background:var(--output-paper);" in app
-    xr = app.split("body:not(.light) .jv-xr{")[1].split("}")[0]
+    xr = app.split(
+        ":is(body:not(.light),.slide,.mini-it) .jv-xr{")[1].split("}")[0]
     assert "background:var(--paper-2);color:var(--ink);" in xr
     for var in ("--xr-font-color0:var(--ink);",
                 "--xr-background-color:var(--paper-2);",

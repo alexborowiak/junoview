@@ -4354,8 +4354,6 @@
       renderPresTabs();status();viewNbShut();return;}
     if(pres.nb&&A.shells&&A.shells[pres.nb]&&A.activate)
       A.activate(pres.nb);
-    if(pres.view&&A.applySnapshot)
-      A.applySnapshot(pres.nb||A.active,pres.view);
     A.enterStyling(pres,function(){markDirty();});
     renderPresTabs();
     status();
@@ -4895,8 +4893,7 @@
     applyCellColor(box,a);
     b.style.zoom=((a.ts||1)*miniHNow/SW_REF_H).toFixed(4);
     b.setAttribute('aria-hidden','true');   /* decorative */
-    b.removeAttribute('id');
-    $$('[id]',b).forEach(function(n){n.removeAttribute('id');});
+    stripIds(b);
     /* cut as the canvas cuts it */
     applyCrop(b,a);
     if(a.crop) box.classList.add('an-cropped');

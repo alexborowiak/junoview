@@ -476,6 +476,13 @@
   }
   /* ...its one element */
   function keptNode(html){return keptBody(html).firstElementChild;}
+  /* the drawing in a figure's frame: in the page, or in a picture of its own */
+  function figSvg(frame){
+    var im=frame&&frame.querySelector('img'),
+      x=im?mmdSvgOf(im.getAttribute('src')):'';
+    return x?keptBody(x).querySelector('svg')
+      :frame&&frame.querySelector('svg');
+  }
   /* what a copy looks like as it is shown, when that may differ from how
      it is written: the notebook's card has its scripts, and a copy saved
      since has not (sameCardHtml) */
@@ -489,7 +496,23 @@
   function embBody(ref){
     var e=embFor(ref); if(!e||!e.html) return null;
     if(!e._node) e._node=keptNode(e.html);
-    return e._node;
+    return embWhole(ref,e)||e._node;
+  }
+  /* A copy may have been kept without the names its drawing's parts are used
+     by (stripIds). Where the notebook's card is the same figure it is shown
+     in place of such a copy, and the next save keeps it. */
+  function embWhole(ref,e){
+    var n=e._node,c,b;
+    if(e._bare===undefined) e._bare=!!n&&!!n.querySelector('svg')
+      &&!n.querySelector('svg [id]')&&/\bhref="#|url\([^)]*#/.test(e.html);
+    if(!e._bare||!(c=cardEl(ref))) return null;
+    if(e._from===c) return e._whole;
+    b=cloneBody(ref,1);
+    if(!b||$$('.plotly-embed[data-plotly]',b).some(function(d){
+      return !d.firstElementChild;})) return null;
+    e._from=c;
+    e._whole=sameCardHtml(e.html,b.outerHTML)?b:null;
+    return e._whole;
   }
   /* What the refresh is about to destroy, kept for one step. This store
      has one slot per ref and no history, and nothing else in the deck can
@@ -4466,7 +4489,11 @@
   }
   function stripIds(node){
     if(node.removeAttribute) node.removeAttribute('id');
-    $$('[id]',node).forEach(function(n){n.removeAttribute('id');});
+    /* (not in a drawing, which uses its own parts by their names: without
+       them its letters, its points and what cuts a line off at the axes
+       are gone once the notebook is shut) */
+    $$('[id]',node).forEach(function(n){
+      if(!n.closest('svg')) n.removeAttribute('id');});
     /* a figure the notebook draws smaller (View > Images) goes onto a
        slide, into a kept copy, at its full saved size */
     if(APP.jvqOriginals) APP.jvqOriginals(node);
@@ -5019,6 +5046,8 @@
       /* nor the number of the notebook's cell, which one more cell above
          changes, nor the buttons over the figure */
         .replace(/(<[a-z][^<>]*)\sdata-jvout="[^"]*"/g,'$1')
+        /* nor the name an output's own stylesheet knows it by */
+        .replace(/\sdata-jvcss="\w+"|\[data-jvcss="\w+"\] /g,'')
         .replace(/<div class="figzoom"[^]*?<\/div>/g,'');
     };
     function same(){
@@ -5032,10 +5061,26 @@
     /* nor what a kept copy is shown without: a save writes the copy as it
        is shown, and the notebook's card has its scripts */
     if(typeof DOMParser!=='function') return false;
-    var a2=keptText(a),b2=keptText(b);
-    if(a2===a&&b2===b) return false;
-    a=a2;b=b2;
+    a=keptText(a);b=keptText(b);
+    if(same()) return true;
+    if(a.indexOf('<svg')<0&&b.indexOf('<svg')<0) return false;
+    a=drawnOut(a);b=drawnOut(b);
     return same();
+  }
+  /* ...nor how a drawing is held: in the page or in a picture of its own,
+     with the names of its parts or without them. A Plotly figure is its
+     numbers: each page that draws it names the parts anew. */
+  function drawnOut(h){
+    var n=keptNode(h); if(!n) return h;
+    $$('.plotly-embed[data-plotly]',n).forEach(function(d){
+      d.textContent='';
+      ['class','style'].forEach(function(k){d.removeAttribute(k);});});
+    $$('.figframe',n).forEach(function(f){
+      var sv=figSvg(f);
+      if(sv){f.textContent='';f.appendChild(sv);}
+    });
+    $$('svg[id],svg [id]',n).forEach(function(s){s.removeAttribute('id');});
+    return n.outerHTML;
   }
   function mjxNeutral(h){
     return h.replace(/<mjx-container\b[^>]*>/g,function(t){

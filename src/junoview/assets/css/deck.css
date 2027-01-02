@@ -5537,6 +5537,26 @@ body.light .sw-menu>.color-pop.cp-inline{border-top-color:var(--chrome-line);}
    The light page's rule below wins. */
 .mini-it.is-cell pre.result,.mini-it.is-cell pre.stream{
   background:#0b141d;border-color:#1a2a38;color:#c4d0da;}
+/* An error, a warning, a stored table and an xarray summary likewise, the
+   same on the canvas, in the show and in a thumbnail */
+:is(.slide,.mini-diagram):not(.page-light) pre.error{
+  background:#2d2730;border-color:#ff796a73;color:#ff8d80;}
+:is(.slide,.mini-diagram).page-light pre.error{
+  background:#fbf0ee;border-color:#f0d2cc;color:#8a3221;}
+:is(.slide,.mini-diagram):not(.page-light) pre.error.ansi{color:#e7edf3;}
+:is(.slide,.mini-diagram).page-light pre.error.ansi{color:#16202b;}
+:is(.slide,.mini-diagram):not(.page-light) pre.stream.ot-warning{
+  background:#23292a;border-color:#c99a3a66;color:#dcbc78;}
+:is(.slide,.mini-diagram).page-light pre.stream.ot-warning{
+  background:#fbf6ea;border-color:#ecdcb4;color:#6e5212;}
+:is(.slide,.mini-diagram) .rich:not(.rawmd){
+  border:1px solid var(--output-line);border-radius:8px;padding:8px;}
+.mini-it.is-cell{--paper-2:#0b141d;--line:#ffffff1f;
+  --ink:#e7edf3;--ink-2:#c4d0da;--ink-3:#91a3b2;}
+.page-light .mini-it.is-cell{--paper-2:#eef2f6;--line:#d8e0e8;
+  --ink:#16202b;--ink-2:#465767;--ink-3:#596b7d;}
+:is(.slide,.mini-diagram) .note .alert{
+  --success:#46a892;--warning:#e0a33a;--danger:#ff796a;}
 /* The light page's defaults are the fallback of the same tokens the dark
    page reads, so Body text, Box background and Lines and edges govern a
    white page too. Plain literals here would outrank the token rules. */

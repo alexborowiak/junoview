@@ -163,7 +163,8 @@ def test_the_first_layout_is_the_one_the_boot_arrives_at():
 def test_boot_registers_hidden_notebooks_and_wires_them_when_shown():
     app = assets.app_js()
     boot = app[app.index("  BOOTING=true;\n  $$('.nbshell')"):]
-    assert "if(sh.hidden) registerLazyShell(sh); else initShell(sh);" in boot
+    assert "if(sh.hidden) registerLazyShell(sh); else layoutBack(initShell(sh));" \
+        in boot
     assert "if(APP.order.length){applyFilters();activate(APP.order[0]);}" \
         in boot
     act = lift_fn(app, "activate")
@@ -190,6 +191,7 @@ def test_a_registered_shell_is_filed_under_its_stem_and_woken_once():
         "function CustomEvent(t,o){this.type=t;this.detail=o.detail;}\n"
         "function initShell(el){inits.push(el.dataset.nb);"
         "delete APP.shells[el.dataset.nb].lazy;}\n"
+        "function layoutBack(s){inits.push('its layout');}\n"
         + lift_fn(app, "shellIdent") + "\n"
         + lift_fn(app, "registerLazyShell") + "\n"
         + lift_fn(app, "wakeShell") + "\n"
@@ -205,7 +207,8 @@ def test_a_registered_shell_is_filed_under_its_stem_and_woken_once():
     got = _run_js(code)
     assert got["before"] == {"lazy": True, "title": "B", "path": "/x/b.ipynb",
                              "items": [1], "order": ["b"]}
-    assert got["inits"] == ["b"]          # once, however often it is shown
+    # once, however often it is shown
+    assert got["inits"] == ["b", "its layout"]
     assert got["events"] == ["b"]         # the registration's, not a wake's
     assert got["lazy"] is False
 

@@ -154,14 +154,39 @@ def _infer_kind(item_outputs: list[RenderedOutput]) -> str:
         return "figure"
     if any(o.has_xarray for o in item_outputs):
         return "dataset"
-    # a warning a library wrote does not make the cell one that prints
+    # a warning a library wrote does not make the cell one that prints, nor
+    # does a script with nothing to look at
     text_like = [o for o in item_outputs
-                 if o.kind in ("text", "html", "error") and o.ot != "warning"]
+                 if o.kind in ("text", "html", "error") and o.ot != "warning"
+                 and not o.unseen]
     if text_like:
         # any printed output is "print": a bare expression (len(x)), a
         # print(), a repr
         return "text"
     return "code"
+
+
+#: A comment's own marks, and the rule some draw on both sides of its words:
+#: `# ---- Load ----`, `# %% Load`
+_COMMENT_RULE_RE = re.compile(
+    r"^#+\s*(?:%%+|[=*~_#\u2014\u2500\u2550-]{2,})?\s*|"
+    r"(?<!\s)\s*[=*~_#\u2014\u2500\u2550-]{2,}\s*$")
+#: ...and one that is for the computer
+_COMMENT_CODE_RE = re.compile(
+    r"#!|#.*-\*-|#\s*(?:noqa|type:|fmt:|ruff:|pylint:)")
+
+
+def _lead_comment(lines: list[str]) -> str:
+    """The words of the comment a cell opens with, or "". A line that is
+    only a rule, over them or under them, is not its words."""
+    for line in lines:
+        if not line.startswith("#"):
+            break
+        words = _COMMENT_RULE_RE.sub("", line)
+        if (any(ch.isalnum() for ch in words)
+                and not _COMMENT_CODE_RE.match(line)):
+            return words
+    return ""
 
 
 def _title_from_code(code: str,
@@ -175,8 +200,9 @@ def _title_from_code(code: str,
     failed); omit it and the code is parsed here."""
     lines = [ln.strip() for ln in code.splitlines() if ln.strip()]
     lines = [ln for ln in lines if not is_directive_line(ln)]
-    if lines and lines[0].startswith("#"):
-        return (lines[0].lstrip("#").strip() or "Code"), False
+    lead = _lead_comment(lines)
+    if lead:
+        return lead, False
     if tree is _UNPARSED:
         tree = _parse_or_none(code)
     funcs: list[tuple[str, bool]] = []      # (name, is_function)

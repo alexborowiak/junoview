@@ -56,7 +56,7 @@ def test_the_three_functions_sit_where_the_slice_reads_them():
     assert _items(js).count("x:box.x,y:box.y,w:box.w,h:box.h") == 7
     assert "items.push({t:'image',x:pBox.x,y:pBox.y,w:pBox.w,h:pBox.h," in js
     cell = js[b:c]
-    assert "b=c?box:figBox(s,box,z[0],z[1]);" in cell
+    assert "b=c?box:figBox(s,box,z[0],z[1]),png=pptxSrc(note,src);" in cell
     assert "items.push({t:'image',x:b.x,y:b.y,w:b.w,h:b.h,rot:a.rot," in cell
     assert "items.push({t:'table',x:box.x,y:box.y,w:box.w,h:box.h," in cell
     assert "color:tokVal(a.txcol)||ink" in cell

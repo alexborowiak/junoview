@@ -36,6 +36,8 @@ class Item:
     depends: list[str] = field(default_factory=list)
     subsection: str = ""
     is_note: bool = False          # pure-markdown interpretation card
+    wrapped: bool = False          # a note from a file, whose lines end
+                                   # where they were wrapped
     note_index: int = -1           # original notebook cell for note history
     # pictures pasted into the Markdown cell, by name: {mime: base64}
     attachments: dict = field(default_factory=dict)

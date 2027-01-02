@@ -23,6 +23,7 @@ from junoview.notebook.sources import (
     parse_table,
     source_label,
 )
+from junoview.render.markdown import md_to_html
 
 MD = """\
 # A climate note
@@ -768,7 +769,7 @@ def test_an_unclosed_fence_is_not_front_matter():
     header, and eating the rest of it would be the worst possible
     reading."""
     doc = doc_from_text("notes.md", "---\nnot closed\n\n# Real\n")
-    assert doc.title == "Untitled document"
+    assert doc.title == "Real"           # its heading, as in a notebook
     # nothing was eaten: the prose still lands (in the implicit opening
     # section, as any prose before the first heading does) and the
     # heading still opens its own
@@ -1538,3 +1539,160 @@ def test_the_browser_reads_a_workbook_as_bytes():
             "held||'')") in js
     worker = assets.load("js/web-worker.js")
     assert "parseB64:'web_parse_b64'" in worker
+
+
+# ---------------------------------------------------------------------------
+# what people write in a .md, a .qmd and a .tex file
+# ---------------------------------------------------------------------------
+
+README = """\
+Blocking index
+==============
+
+Finds the days on which the flow
+is *blocked*.
+
+## Install
+
+1. Get it:
+
+   ```bash
+   pip install blocking
+   ```
+
+2. Run it.
+
+::: {.callout-note}
+Needs Python 3.
+
+And a network.
+:::
+
+<details><summary>From source</summary>
+
+```bash
+pip install .
+```
+
+</details>
+
+<!-- to do:
+
+a badge -->
+
+Then type:
+
+    blocking --help
+
+    blocking run
+
+See [the manual][1].[^why]
+
+| Model     | Score    |
+|:----------|---------:|
+| **UKESM** | [0.8][1] |
+
+: Scores by model
+
+[1]: https://example.org/manual
+[^why]: It is short.
+"""
+
+
+def test_a_readme_is_cut_into_whole_cards():
+    """a list with its code, a box, what folds away and code set in by four
+    spaces are each one card; a comment and the addresses at the foot are
+    none"""
+    doc = parse_markdown(README)
+    assert doc.title == "Blocking index"
+    assert [(s.level, s.title) for s in doc.sections] == [
+        (1, "Blocking index"), (2, "Install")]
+    top, install = (s.items for s in doc.sections)
+    assert [it.kind for it in top] == ["note"]
+    starts = ["1. Get it:", "::: {.callout-note}", "<details>", "Then type:",
+              "    blocking --help", "See [the manual]"]
+    notes = [it for it in install if it.is_note]
+    assert len(notes) == len(starts)
+    for it, start in zip(notes, starts, strict=True):
+        assert it.caption.startswith(start), it.caption
+    table = [it for it in install if not it.is_note]
+    assert [it.title for it in table] == ["Scores by model"]
+    assert ('<td style="text-align:left"><strong>UKESM</strong></td>'
+            '<td style="text-align:right"><a href="https://example.org/manual">'
+            '0.8</a></td>') in table[0].outputs[0].payload
+
+
+def test_a_readme_reads_as_it_is_meant_to():
+    body = "".join(md_to_html(it.caption, it.wrapped)
+                   for it in _items(parse_markdown(README)) if it.is_note)
+    for shown in (
+            "<p>Finds the days on which the flow\nis <em>blocked</em>.</p>",
+            "<li>Run it.</li></ol>",
+            '<div class="alert alert-info"><p class="alert-h"><strong>Note'
+            "</strong></p><p>Needs Python 3.</p><p>And a network.</p></div>",
+            '<a href="https://example.org/manual">the manual</a>',
+            '<sup class="md-fn" title="It is short.">1</sup>'):
+        assert shown in body, shown
+    for gone in ("a badge", ":::", "[1]", "[^why]", "===="):
+        assert gone not in body, gone
+
+
+def test_a_slide_still_finds_a_files_later_cards():
+    """A slide knows a file's card by its place among the cards, so a list
+    that is one card takes as many places as it has parts."""
+    def last(md):
+        return _items(parse_markdown(md + "\n\nThe last words."))[-1].item_id
+    assert last("- one\n\n- two\n\n  ```sh\n  ls\n  ```\n\n- three") \
+        == "note-4"
+    assert last("::: {.callout-note}\nA.\n\nB.\n:::") == "note-3"
+    assert last("<!-- a\n\nb -->") == "note-3"
+    assert last("Title\n=====") == "note-2"
+    assert last("[1]: https://example.org") == "note-2"
+
+
+@pytest.mark.parametrize("info, options, says", [
+    ("{python}", "#| label: fig-a\n#| fig-cap: Blocked days\n", "Blocked days"),
+    ("{r}", "#| echo: false\n#| fig-cap:\n#|   - A\n#|   - B\n", "A\nB"),
+    ("{code-cell} python", ":tags: [hide-input]\n", ""),
+])
+def test_a_chunks_options_are_not_its_code(info, options, says):
+    doc = parse_markdown(f"```{info}\n{options}draw()\n```\n")
+    (it,) = _items(doc)
+    assert (it.kind, it.caption, it.steps[0].code) == ("code", says, "draw()")
+
+
+PAPER = r"""\begin{document}
+\section{Method}
+\label{sec:method}
+We do three things, as Section~\ref{sec:method} and
+Equation~\ref{eq:i} say, over 10\,km:\\and more.
+\begin{enumerate}
+\item Read it,
+  which is long.
+\item Compute:
+  \begin{itemize}
+    \item each day
+    \item each month
+  \end{itemize}
+\item Plot it.
+\end{enumerate}
+\begin{equation}\label{eq:i} I = 1 \end{equation}
+\begin{thebibliography}{9}
+\bibitem{tibaldi1990} Tibaldi and Molteni, 1990.
+\end{thebibliography}
+\end{document}"""
+
+
+def test_a_papers_lists_lines_and_references():
+    doc = parse_latex(PAPER)
+    words, equation, sources = doc.sections[0].items
+    html = md_to_html(words.caption, words.wrapped)
+    assert html == (
+        '<p>We do three things, as Section\u00a0<a href="#method">Method</a> '
+        f'and\n<a href="#{equation.anchor}">the equation</a> say, over '
+        "10\u2009km:<br>and more.</p>"
+        "<ol><li>Read it,\nwhich is long.</li><li>Compute:"
+        "<ul><li>each day</li><li>each month</li></ul></li>"
+        "<li>Plot it.</li></ol>")
+    assert md_to_html(sources.caption, True) == (
+        "<ul><li>[tibaldi1990] Tibaldi and Molteni, 1990.</li></ul>")

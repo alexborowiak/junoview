@@ -2575,7 +2575,9 @@ def test_the_figure_lint_is_honest_about_what_it_can_read(out):
     # attributes, not computed style: these are detached clones and a
     # detached node has no computed font
     assert "var fam=t.getAttribute('font-family')" in out
-    assert "var svg=body.querySelector&&body.querySelector('svg');" in out
+    # the figure's own drawing, not the icons of the buttons over it
+    assert ("var svg=body.querySelector"
+            "&&figSvg(body.querySelector('.figframe'));") in out
     # the deck-wide question, in the pane that already asks it
     assert "function appendFigLint(list){" in out
     assert "menuHead(list,'figures across the '" in out

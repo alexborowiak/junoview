@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import base64
 import copy
 import json
+import re
 import warnings
+from html import unescape
 
 import pytest
 
 from junoview.notebook.outputs import render_outputs
 from junoview.notebook.parser import parse_notebook
 from junoview.notebook.sources import doc_from_bytes, doc_from_text
+from junoview.render.items import render_nav
 from junoview.render.markdown import md_to_html, md_words
 from junoview.render.page import render_html, render_shell
 
@@ -398,3 +402,293 @@ def test_an_empty_title_leaves_the_name_to_the_heading():
         nb = {**NEW, "metadata": {"title": said}}
         assert parse_notebook(nb).title == "Head"
     assert parse_notebook(NEW).title == "Named"
+
+
+# ---- An output as it was drawn and printed ----
+
+def _nb_of(cells, minor=5):
+    return {"cells": cells, "metadata": {}, "nbformat": 4,
+            "nbformat_minor": minor}
+
+
+def _shown(data):
+    return render_outputs([{"output_type": "display_data", "data": data}])
+
+
+@pytest.mark.parametrize("text, html", [
+    ("\x1b[31mred\x1b[0m plain",
+     '<span class="ansi-red">red</span> plain'),
+    # bold goes on into a colour, and each ends on its own
+    ("\x1b[1mb\x1b[32mgood\x1b[22m g\x1b[39m.",
+     '<span class="ansi-bold">b</span>'
+     '<span class="ansi-green ansi-bold">good</span>'
+     '<span class="ansi-green"> g</span>.'),
+    # black and white are the page's own ink
+    ("\x1b[30ma\x1b[37mb\x1b[90mc",
+     'ab<span class="ansi-grey">c</span>'),
+    ("\x1b[38;5;196ma\x1b[38;2;1;2;3;44mb",
+     '<span class="ansi-fg" style="--ansi-fg:#ff0000;">a</span>'
+     '<span class="ansi-fg ansi-blue-bg" style="--ansi-fg:#010203;">b'
+     '</span>'),
+    # a bar that goes back to the start of its line keeps its last colour
+    ("\x1b[31m 50%\r\x1b[32m100%\x1b[0m\n",
+     '<span class="ansi-green">100%</span>\n'),
+    ("a\x08\x1b[31m<b>", '<span class="ansi-red">&lt;b&gt;</span>'),
+])
+def test_printed_words_keep_their_colours(text, html):
+    out = _one({"output_type": "stream", "name": "stdout", "text": text})
+    assert out == f'<pre class="stream ot-print">{html}</pre>'
+
+
+def test_a_coloured_traceback_is_not_one_red():
+    def error(line):
+        return _one({"output_type": "error", "ename": "E", "evalue": "",
+                     "traceback": [line]})
+    assert '<pre class="error ot-error ansi">' in error("\x1b[32m1\x1b[0m")
+    assert '<pre class="error ot-error">' in error("plain")
+
+
+def _cairo(word, extra=""):
+    return ('<?xml version="1.0" encoding="ISO-8859-1"?>\n'
+            '<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9">'
+            f'<defs><path id="glyph0-1" d="{word}"/></defs>{extra}'
+            '<use href="#glyph0-1"/><text>\u2212</text></svg>')
+
+
+def test_a_drawing_with_named_parts_is_a_picture_of_its_own():
+    """Two figures both call a letter glyph0-1, and a page has one of each
+    id: in the page, the second would be spelt with the first one's."""
+    a, b = (_shown({"image/svg+xml": _cairo(w)})[0].payload for w in "MZ")
+    for out, word in ((a, "M"), (b, "Z")):
+        src = re.search(r'<img [^>]*src="data:image/svg\+xml;base64,'
+                        r'([^"]*)">', out)
+        drawn = base64.b64decode(src[1]).decode("utf-8")
+        assert f'd="{word}"' in drawn and "\u2212" in drawn
+        assert drawn.startswith("<svg")      # no encoding it is not in
+        assert "<svg" not in out
+    # one without names goes in as it is, and so does one that is not whole
+    plain = '<svg xmlns="http://www.w3.org/2000/svg"><path d="M"/></svg>'
+    assert plain in _shown({"image/svg+xml": plain})[0].payload
+    cut = _cairo("M").replace("</defs>", "")
+    assert "<img" not in _shown({"image/svg+xml": cut})[0].payload
+    # a script in one runs nowhere, whatever the picture is made of
+    bad = _shown({"image/svg+xml": _cairo("M", "<script>x()</script>")})
+    assert "x()" not in bad[0].payload and "<img" not in bad[0].payload
+
+
+def test_an_outputs_stylesheet_is_for_that_output():
+    """A page holds every output of every notebook that is open, and the
+    app's own buttons."""
+    css = ("@import url(x.css);body{color:red}td,th:is(.a,.b){x:y}"
+           "@media print{h1{z:1}}#T_1 td{q:1}#other{w:1}"
+           "@font-face{font-family:F}")
+    out = _shown({"text/html": f"<style>{css}</style><p id='T_1'>a</p>"
+                  "<link rel='stylesheet' href='//a.b/c.css'>"})[0].payload
+    mark = re.search(r'<div class="rich ot-result" data-jvcss="(\w+)">',
+                     out)[1]
+    at = f'[data-jvcss="{mark}"]'
+    assert (f"{at}{{color:red}}{at} td,{at} th:is(.a,.b){{x:y}}"
+            f"@media print{{{at} h1{{z:1}}}}#T_1 td{{q:1}}{at} #other{{w:1}}"
+            "@font-face{font-family:F}") in out
+    assert "<link" not in out and "@import" not in out
+    # pandas's own rules are for its table already
+    own = ("<style scoped>.dataframe tbody tr th{x:y}</style>"
+           '<table class="dataframe"><tr><td>1</td></tr></table>')
+    assert "data-jvcss" not in _shown({"text/html": own})[0].payload
+
+
+@pytest.mark.parametrize("html", [
+    "<style>.container{width:100%}</style>",
+    "<!-- set up -->\n", "<meta charset='utf-8'><title>t</title>"])
+def test_an_output_with_nothing_to_look_at_is_none(html):
+    assert _shown({"text/html": html, "text/plain": "<IPython.HTML>"}) == []
+
+
+def test_a_cell_that_loads_a_script_is_code_not_a_plot():
+    """plotly's init_notebook_mode and %%javascript leave a script behind,
+    and nothing to look at"""
+    nb = _nb_of([{"cell_type": "code", "source": "init()", "metadata": {},
+                  "outputs": [{"output_type": "display_data", "data": {
+                      "text/html": "<script>window.a=1</script>"}}]},
+                 {"cell_type": "code", "source": "%%javascript\na()",
+                  "metadata": {}, "outputs": [
+                      {"output_type": "display_data", "data": {
+                          "application/javascript": "a()",
+                          "text/plain": "<IPython.Javascript>"}}]}])
+    doc = parse_notebook(nb)
+    assert [it.kind for it in doc.sections[0].items] == ["code", "code"]
+    page = render_shell(doc, "nb")
+    assert page.count('data-noout="1"') == 2
+    assert "<div hidden" in page          # ...which still runs when it may
+    assert "IPython.Javascript" not in page
+
+
+def test_json_is_shown_as_json():
+    out = _shown({"application/json": {"a": [1], "b": "<"},
+                  "text/plain": "<IPython.core.display.JSON object>"})[0]
+    assert out.ot == "dict" and "IPython" not in out.payload
+    assert '{\n  "a": [\n    1\n  ],\n  "b": "<"\n}' in unescape(out.payload)
+
+
+def test_two_cells_with_one_id_are_two_cells():
+    """A cell copied as text, or two branches merged, leaves an id twice. A
+    slide asks for its figure by that name."""
+    def cell(n):
+        return {"cell_type": "code", "id": "same", "source": f"t{n}",
+                "metadata": {}, "outputs": [
+                    {"output_type": "execute_result", "metadata": {},
+                     "execution_count": 1, "data": {"text/plain": str(n)}}]}
+    doc = parse_notebook(_nb_of([
+        cell(1), cell(2), {"cell_type": "markdown", "id": "same",
+                           "source": "words", "metadata": {}}]))
+    anchors = [it.anchor for s in doc.sections for it in s.items]
+    assert anchors[0] == "cell:same" and len(set(anchors)) == 3
+
+
+def _box(kind, title, body):
+    return (f'<div class="alert alert-{kind}"><p class="alert-h"><strong>'
+            f'{title}</strong></p>{body}</div>')
+
+
+@pytest.mark.parametrize("text, html", [
+    ("A claim.[^a]\n\n[^a]: Seen *twice*.",
+     '<p>A claim.<sup class="md-fn" title="Seen twice.">1</sup></p>'
+     '<div class="md-fns"><p><sup>1</sup> Seen <em>twice</em>.</p></div>'),
+    ("> [!WARNING]\n> Old data.",
+     _box("warning", "Warning", "<p>Old data.</p>")),
+    ("> [!note] Read this\n> First.",
+     _box("info", "Read this", "<p>First.</p>")),
+    ('::: {.callout-tip title="Try it"}\nRun it.\n:::',
+     _box("success", "Try it", "<p>Run it.</p>")),
+    (":::{note} Read this\nFirst.\n:::",
+     _box("info", "Read this", "<p>First.</p>")),
+    ("```{warning}\nMind *this*.\n```",
+     _box("warning", "Warning", "<p>Mind <em>this</em>.</p>")),
+    ('!!! note "Mind"\n    The step.\n\nAfter.',
+     _box("info", "Mind", "<p>The step.</p>") + "<p>After.</p>"),
+    ("!!! tip\n\n    - a\n    - b",
+     _box("success", "Tip", "<ul><li>a</li><li>b</li></ul>")),
+    (":::: {.columns}\n::: {.column}\nLeft\n:::\n::: {.column}\nRight\n:::\n"
+     "::::", "<p>Left</p><p>Right</p>"),
+    ("```math\nE = mc^2\n```", "<p>$$ E = mc^2 $$</p>"),
+    ("```{math}\n:label: e\nE = mc^2\n```", "<p>$$ E = mc^2 $$</p>"),
+    ("![A map](m.png){width=50%}", '<p><img src="m.png" alt="A map" '
+     'style="width:50%" loading="lazy"></p>'),
+    ("## Method {#sec-method .unnumbered}", "<h3>Method</h3>"),
+    ("(methods)=\n## Method", "<h3>Method</h3>"),
+])
+def test_boxes_footnotes_and_what_goes_with_them(text, html):
+    """as GitHub, Quarto, Jupyter Book and MkDocs write them"""
+    assert md_to_html(text) == html
+
+
+def test_what_looks_like_a_box_or_a_note_and_is_not():
+    for text, html in [
+            ("[^a] alone", "<p>[^a] alone</p>"),
+            # a note that nothing points at is still there to read
+            ("`[^a]`\n\n[^a]: x", "<p><code>[^a]</code></p>"
+             '<div class="md-fns"><p><sup>a</sup> x</p></div>'),
+            ("> see [!NOTE]", "<blockquote><p>see [!NOTE]</p></blockquote>"),
+            ("a ::: b", "<p>a ::: b</p>"),
+            ("!!!", "<p>!!!</p>")]:
+        assert md_to_html(text) == html, text
+    # a note's own way in is the sanitizer's, as any cell's is
+    out = md_to_html("::: {.callout-note title='<img src=x onerror=f()>'}\n"
+                     "<script>f()</script>\n:::\n\na[^1]\n\n"
+                     "[^1]: <svg onload=f()>\" onmouseover=f() x=\"")
+    assert "<script" not in out and "<svg" not in out
+    assert not re.search(r"\son\w+=", re.sub(r'"[^"]*"|>[^<]*<', "", out)), out
+
+
+def test_boxes_in_boxes_may_be_hundreds_deep():
+    for text in ("> [!NOTE]\n" + "> " * 500 + "x", "::: note\n" * 500,
+                 "- " * 600 + "x"):
+        assert "x" in md_to_html(text) or ":::" in md_to_html(text)
+
+
+def _rows(*cells):
+    """What the outline calls each cell."""
+    return [unescape(t) for t in re.findall(
+        r'<span class="navitem-t">(.*?)</span>',
+        render_nav(parse_notebook(_nb_of(list(cells)))))]
+
+
+def _cell(text):
+    return {"cell_type": "markdown", "metadata": {}, "source": text}
+
+
+def _code(text, *outputs):
+    return {"cell_type": "code", "metadata": {}, "execution_count": 1,
+            "source": text, "outputs": list(outputs)}
+
+
+def test_the_outline_calls_a_note_by_its_first_words():
+    assert _rows(
+        _cell("We read the *ERA5* data[^1] of `z500`.\n\nThen more.\n\n"
+              "[^1]: Here."),
+        _cell("> [!NOTE]\n> Mind the units."),
+        _cell("$$x = 1$$"), _cell("![A map of it](m.png)"), _cell("---"),
+        _cell("- one\n- two"), _cell("| Model | Score |\n|---|---|\n| a | 1 |"),
+        _cell("word " * 40)) == [
+        "We read the ERA5 data of z500.", "Note: Mind the units.",
+        "Equation", "A map of it", "Line", "one", "Model",
+        ("word " * 18).strip() + "\u2026"]
+
+
+def test_a_cell_with_nothing_to_read_makes_no_card():
+    """a comment, a link's address, a gap: and the cells after them keep
+    the names that slides know them by"""
+    doc = parse_notebook(_nb_of([
+        _cell("<!-- ask Ada -->"), _cell("[era5]: https://example.org"),
+        _cell("<br>"), _cell("(fig-a)="), _cell("Words.")]))
+    assert [(s.title, [(it.item_id, it.caption) for it in s.items])
+            for s in doc.sections] == [("Overview", [("note-4", "Words.")])]
+
+
+def test_a_label_stands_over_its_heading():
+    """Jupyter Book names a heading on the line above it"""
+    doc = parse_notebook(_nb_of([
+        _cell("# Title"), _cell("(sec-method)=\n## Method\n\nWords."),
+        _cell("(sec-more)="), _cell("## More")]))
+    assert [(s.title, s.names) for s in doc.sections[1:]] == [
+        ("Method", ["sec-method"]), ("More", ["sec-more"])]
+    assert [it.caption for it in doc.sections[1].items] == ["Words."]
+
+
+@pytest.mark.parametrize("source, title, caption, shown", [
+    ('#| label: fig-a\n#| fig-cap: "Blocked days"\n#| echo: false\ndraw()',
+     "draw()", "Blocked days", "draw()"),
+    ("#| fig-cap:\n#|   - One map\n#|   - Another\n#| fig-width: 7\ndraw()",
+     "draw()", "One map\nAnother", "draw()"),
+    ("#| tbl-cap: Scores\n#| caption: Mine\ndraw()", "draw()", "Mine",
+     "draw()"),
+    ('#| title: "A plot"\ndraw()', "A plot", "", "draw()"),
+    ("#| title: 'It''s' and \"so\"\ndraw()", "'It''s' and \"so\"", "",
+     "draw()"),
+    ("# ==========\n# Load the data\n# ==========\nload()",
+     "Load the data", "", None),
+    ("# %%\nload()", "load()", "", None),
+    ("# ---- Load ----\nload()", "Load", "", None),
+    ("#!/usr/bin/env python\n# -*- coding: utf-8 -*-\n# Load\nload()",
+     "Load", "", None),
+])
+def test_what_stands_over_the_code(source, title, caption, shown):
+    """Quarto's options go, and its caption is the card's; a ruled line is
+    not a title"""
+    item = parse_notebook(_nb_of([_code(source)])).sections[0].items[0]
+    assert (item.title, item.caption) == (title, caption)
+    assert item.steps[0].code == (source if shown is None else shown)
+
+
+def test_raws_cells_are_named_by_the_cards_they_make():
+    """Raw opens at the cell being read: two cells may make one card, and
+    some make none"""
+    doc = parse_notebook(_nb_of([
+        _cell("# Title\n\nWords."), _cell("<!-- ask Ada -->"),
+        _code("#| id: fig\n#| group: g\na()"), _code("#| group: g\nb()"),
+        {**_code("c()"), "id": "c\"1"}, _code("#| display: hidden\nd()")]))
+    cells = re.findall(r'<div class="rawcell \w+"(?: data-anchor="([^"]*)")?',
+                       doc.raw_html)
+    words, both, last = (it.anchor for s in doc.sections for it in s.items)
+    assert [unescape(c) for c in cells] == [words, "", both, both, last, ""]
+    assert (both, last) == ("fig", 'cell:c"1')

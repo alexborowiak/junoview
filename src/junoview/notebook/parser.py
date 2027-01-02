@@ -14,13 +14,14 @@ from typing import Any
 # aliased: parse_notebook grew a `render_raw` keyword of the same name
 from ..render.items import card_output_keys
 from ..render.items import render_raw as _render_raw
-from ..render.markdown import md_words
+from ..render.markdown import md_words, shows_nothing
 from .chains import _build_chains
 from .classify import (
     _UNPARSED,
     _classify_code,
     _csv,
     _infer_kind,
+    _lead_comment,
     _parse_cell,
     _plot_title_from_code,
     _slug,
@@ -121,8 +122,9 @@ def _whole_text(v: Any) -> Any:
 
 
 def _finalize_item(item: Item, used_slugs: set[str],
-                   cell_by_id: dict[str, dict]) -> None:
-    """Resolve a card from its grouped member cells plus any stacked cells."""
+                   cell_by_id: dict[str, dict], anchors: set[str]) -> None:
+    """Resolve a card from its grouped member cells plus any stacked cells.
+    ``anchors`` holds the ones already given to a card."""
     members = sorted(item.members, key=lambda m: (m["order"], m["idx"]))
     multi = len(members) > 1
 
@@ -137,7 +139,9 @@ def _finalize_item(item: Item, used_slugs: set[str],
     if primary is None:
         primary = next((m for m in reversed(members) if has_img(m)), None)
     if primary is None:
-        primary = next((m for m in reversed(members) if m["outputs"]), None)
+        primary = next(
+            (m for m in reversed(members)
+             if any(not o.unseen for o in m["outputs"])), None)
     if primary is None:
         primary = members[-1]
 
@@ -194,7 +198,7 @@ def _finalize_item(item: Item, used_slugs: set[str],
         (m["d"]["title"] for m in members if m["d"].get("title")), "")
     lead = [ln.strip() for ln in primary["code"].splitlines()
             if ln.strip() and not is_directive_line(ln)]
-    lead_comment = bool(lead) and lead[0].startswith("#")
+    commented = bool(_lead_comment(lead))
     # a figure that titles itself in code — fig.suptitle("…"),
     # ax.set_title("…"), title= — names its card when the author gave
     # neither a `#| title:` nor a leading `#` comment heading: the plot's
@@ -207,7 +211,7 @@ def _finalize_item(item: Item, used_slugs: set[str],
         plot_title = _plot_title_from_code(primary["code"], ptree)
     if explicit:
         item.title = explicit
-    elif plot_title and not lead_comment:
+    elif plot_title and not commented:
         item.title = plot_title
     else:
         item.title, item.title_echo = _title_from_code(primary["code"], ptree)
@@ -220,7 +224,7 @@ def _finalize_item(item: Item, used_slugs: set[str],
     # `#` comment heading, or a title written into the plot call itself.
     # A title derived from function names or code lines is bookkeeping,
     # not labelling — the labelled/unlabelled filters key on this.
-    item.labelled = bool(explicit or item.caption or lead_comment
+    item.labelled = bool(explicit or item.caption or commented
                          or plot_title)
     item.node_id = next(
         (m["d"]["id"].strip() for m in members if m["d"].get("id", "").strip()), "")
@@ -237,17 +241,16 @@ def _finalize_item(item: Item, used_slugs: set[str],
         m["d"].get("code", "").lower() in ("show", "shown", "visible", "true")
         for m in members)
     item.item_id = _slug(item.node_id or item.title or "item", used_slugs)
+    # What a slide, a pin and a link know the card by: its `#| id:`, else its
+    # cell's id. A name already taken is the first card's. With no stable
+    # identity the anchor is the position, not the title-derived slug:
+    # editing a figure changes its code-derived title but not its place in
+    # the notebook, so a deck frame keeps pointing at it across a refresh.
     cid = primary.get("cell_id", "")
-    if item.node_id:
-        item.anchor = item.node_id
-    elif cid:
-        item.anchor = f"cell:{cid}"
-    else:
-        # No stable identity (no `#| id:`, no nbformat cell id): anchor by
-        # position, not the title-derived slug. Editing a figure changes
-        # its code-derived title but not its place in the notebook, so a
-        # deck frame keeps pointing at it across a refresh.
-        item.anchor = f"cell:p{primary.get('idx', 0)}"
+    item.anchor = next(
+        (a for a in (item.node_id, f"cell:{cid}" if cid else "")
+         if a and a not in anchors), f"cell:p{primary.get('idx', 0)}")
+    anchors.add(item.anchor)
 
 
 def parse_notebook(nb: dict, title: str | None = None,
@@ -294,13 +297,19 @@ def parse_notebook(nb: dict, title: str | None = None,
             doc.sections.append(cur_section)
         return cur_section
 
+    nb_ids: set[str] = set()
     for idx, cell in enumerate(as_dicts(nb.get("cells"))):
         ctype = cell.get("cell_type")
         source = as_text(cell.get("source"))
+        # an id met twice (a cell copied as text, two branches merged) is the
+        # first cell's, and the other goes by its place as if it had none
+        nb_id = str(cell.get("id") or "")
+        nb_id = "" if nb_id in nb_ids else nb_id
+        nb_ids.add(nb_id)
 
         if ctype == "markdown":
             handled_heading = False
-            md_anchor = f"cell:{cell.get('id')}" if cell.get("id") else ""
+            md_anchor = f"cell:{nb_id}" if nb_id else ""
             stripped = cell_words(source)
             lead = _lead_heading(source)
             if not lead:
@@ -362,8 +371,10 @@ def parse_notebook(nb: dict, title: str | None = None,
                         attachments=as_dict(cell.get("attachments"))))
             else:
                 if stripped:
-                    sec = ensure_section()
                     nid = _slug("note", used_slugs)
+                    if shows_nothing(stripped):   # a comment, kept for later
+                        continue
+                    sec = ensure_section()
                     sec.items.append(Item(
                         kind="note", title="Note", caption=stripped,
                         is_note=True, subsection=cur_subsection,
@@ -409,8 +420,7 @@ def parse_notebook(nb: dict, title: str | None = None,
         except ValueError:
             order_val = float(idx)
         member = {"d": directives, "code": code, "outputs": outputs,
-                  "order": order_val, "idx": idx,
-                  "cell_id": str(cell.get("id") or "")}
+                  "order": order_val, "idx": idx, "cell_id": nb_id}
         # parse the cell's code once, here; classify (title / plot title /
         # code kinds), chains and the variables index all reuse these two
         # trees instead of each running ast.parse again
@@ -437,10 +447,11 @@ def parse_notebook(nb: dict, title: str | None = None,
         consumed_ids.update(_csv(m["d"].get("stack", "")))
 
     # resolve every code-derived card from its member cell(s) + stacked cells
+    anchors: set[str] = set()
     for sec in doc.sections:
         for item in sec.items:
             if not item.is_note and item.members:
-                _finalize_item(item, used_slugs, cell_by_id)
+                _finalize_item(item, used_slugs, cell_by_id, anchors)
 
     # drop consumed standalone cards, hidden cards, and empty sections
     for sec in doc.sections:
@@ -485,8 +496,12 @@ def parse_notebook(nb: dict, title: str | None = None,
         # render_outputs pass over multi-MB figures), and any output whose
         # payload a card already embeds becomes a lightweight placeholder
         # that app.js fills by cloning the card's node on first open
+        cards = [it for s in doc.sections for it in s.items]
         doc.raw_html = _render_raw(
             nb,
             outputs_by_idx={m["idx"]: m["outputs"] for m in all_members},
-            card_keys=card_output_keys(doc))
+            card_keys=card_output_keys(doc),
+            anchors={idx: it.anchor for it in cards for idx in
+                     ([it.note_index] if it.is_note
+                      else [m["idx"] for m in it.members])})
     return doc

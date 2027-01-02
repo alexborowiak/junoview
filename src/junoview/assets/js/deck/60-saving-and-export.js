@@ -7944,6 +7944,14 @@
     if(im&&im.naturalWidth) return [im.naturalWidth,im.naturalHeight];
     return picSizeIn(picHead(src,/^data:image\/jp/i.test(src||'')?400000:64));
   }
+  /* The SVG that is a placed cell's figure, as an address: the picture it
+     is in, or the drawing itself where that is in the page */
+  function cellDrawing(node){
+    var p=node&&node.querySelector('img,.figframe>svg');
+    if(!p||p.localName==='img')
+      return p&&/^data:image\/svg/.test(p.src||'')?p.src:'';
+    return mmdUriOf(new XMLSerializer().serializeToString(p));
+  }
   /* a notebook figure: its picture, else a table, else its words */
   /* A placed cell's prose as paragraphs and runs, from the HTML the slide
      shows, so its bold words, headings and lists go out as themselves.
@@ -7986,16 +7994,21 @@
     if(!a.ref) return;
     var it=a.ref?resolveRef(a.ref):null;
     var node=it?framePart(it.ns,a.part):null;
-    var img=node?node.querySelector('img'):null;
+    /* (the buttons over a figure are none of its words) */
+    if(node) $$('.figzoom',node).forEach(function(z){z.remove();});
+    var img=node?node.querySelector('img'):null,drawn=cellDrawing(node);
     /* the figure in its own shape inside its frame, or cropped in it */
     function put(src,alt){
-      var z=picDims(src,src===(img&&img.src)?img:null),c=a.crop,
-        b=c?box:figBox(s,box,z[0],z[1]);
+      var z=(note.orig&&note.orig.$dims||{})[src]
+          ||picDims(src,src===(img&&img.src)?img:null),c=a.crop,
+        b=c?box:figBox(s,box,z[0],z[1]),png=pptxSrc(note,src);
       items.push({t:'image',x:b.x,y:b.y,w:b.w,h:b.h,rot:a.rot,op:a.op,
-        src:src,name:(it&&it.title)||'Figure',alt:a.alt||alt||'',dec:a.dec,
+        src:png,svg:png===src?'':src,
+        name:(it&&it.title)||'Figure',alt:a.alt||alt||'',dec:a.dec,
         crop:(c&&!c.path)?c:null,cropShape:(c&&!c.path)?c.shape:'',
         win:c?coverWin(s,box,z[0],z[1]):null});
     }
+    if(drawn){put(drawn,img&&img.alt);return;}
     if(img&&img.src&&img.src.indexOf('data:')===0){
       put(img.src,img.alt);
       return;
@@ -8206,11 +8219,20 @@
       jobs.push(spData(src).then(function(d){
         if(/^data:/i.test(d||'')) out[src]=d;}).catch(function(){}));
     }
+    /* a cell's SVG figure, and the PNG that PowerPoint draws it beside */
+    function drawing(a){
+      var it=resolveRef(a.ref),
+        src=it?cellDrawing(framePart(it.ns,a.part)):'';
+      if(!src||out[src]!==undefined) return;
+      out[src]=null;measure(src);
+      jobs.push(mmdPng(src).then(function(png){if(png) out[src]=png;}));
+    }
     (pres.slides||[]).forEach(function(sl){
       (sl.annots||[]).forEach(function(a){
         if(!a) return;
         if(a.k==='image'){
           want(a);measure(picSrc(a,sl));fromLink(picSrc(a,sl));}
+        else if(a.k==='cell'&&a.ref) drawing(a);
         else if(a.k==='flip'&&Array.isArray(a.frames)) a.frames.forEach(want);
         /* a clip's bytes, keyed by its vkey */
         else if(a.k==='video'&&a.vkey&&out[a.vkey]===undefined){

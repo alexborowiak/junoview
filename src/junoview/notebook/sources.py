@@ -43,12 +43,29 @@ from pathlib import Path
 from typing import IO, Any
 from xml.etree import ElementTree as ET
 
-# the one crossing into render/ here: what a pipe table's cells are is
-# asked of the notes' own Markdown, so a table in a .md file and the same
-# table in a notebook have the same cells
-from ..render.markdown import md_to_html, md_words, table_cells
-from .classify import _slug
-from .directives import HEADING_RE
+# the one crossing into render/ here: what a text's Markdown is (where a
+# list or a box ends, a table's cells, a link's address) is asked of the
+# notes' own, so a .md file and the same words in a notebook read alike
+from ..render.markdown import (
+    block_end,
+    div_rows,
+    footnote_names,
+    md_inline,
+    md_to_html,
+    md_words,
+    resolve_link_refs,
+    shared_footnotes,
+    shows_nothing,
+    table_aligns,
+    table_cells,
+)
+from .classify import _slug, _title_from_code
+from .directives import (
+    _UNDERLINED_RE,
+    HEADING_RE,
+    cell_words,
+    split_directives,
+)
 from .model import CodeStep, Document, Item, Section
 from .outputs import RenderedOutput, as_dict, as_dicts, as_text
 from .parser import parse_notebook, upgrade_notebook
@@ -97,13 +114,13 @@ def _add(doc: Document, st: dict, item: Item) -> Item:
 
 
 def _note(doc: Document, st: dict, text: str,
-          title: str = "Note") -> Item | None:
-    text = text.strip()
+          title: str = "Note", nid: str = "") -> Item | None:
+    text = cell_words(text)
     if not text:
         return None
-    nid = _slug("note", st["used"])
+    nid = nid or _slug("note", st["used"])
     return _add(doc, st, Item(kind="note", title=title, caption=text,
-                       is_note=True, item_id=nid, anchor=nid))
+                       is_note=True, wrapped=True, item_id=nid, anchor=nid))
 
 
 def _html_out(payload: str, ot: str = "print") -> RenderedOutput:
@@ -316,7 +333,15 @@ _MD_FENCE = re.compile(r"^\s*(`{3,}(?=[^`]*$)|~{3,})(.*)$")
 #: the name goes into a card's class.
 _MD_LANG = re.compile(r"\.?([A-Za-z0-9_+-]+)(?![\w+#=-])")
 _MD_IMG_ONLY = re.compile(r"^\s*!\[([^\]]*)\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)"
-                          r"\s*$")
+                          r"(\{[^{}]*\})?\s*$")
+#: A line of its own after a table, which is its caption: `: Scores`
+_MD_TABLE_NAME = re.compile(r"^(?:Table)?:\s+(\S.*)$")
+#: A chunk of a notebook that Jupyter Book keeps as Markdown says what it is
+#: and then its language; its options stand over its code
+_MD_CELL = re.compile(r"\s*\{(?:code-cell|code-block|code|sourcecode)\}"
+                      r"\s*([\w+#-]*)")
+_MD_CELL_OPTIONS = re.compile(r"(?:[ \t]*:[\w-]+:.*\n)+\n*")
+_MD_LIST = re.compile(r"\s*(?:[-*+]|\d+[.)])\s")
 #: `key: value` inside a leading --- fence. Quarto and static-site
 #: generators start a file this way. Read as a flat key/value list on
 #: purpose: this is not a YAML parser and should not grow into one.
@@ -386,58 +411,142 @@ def parse_markdown(text: str, title: str | None = None,
     A fenced block is a code card, its language its code kind. A
     paragraph that is nothing but an image is a figure card, and the
     paragraph after it becomes its caption -- which is how people
-    actually write figures in markdown.
+    actually write figures in markdown. A list is one card with the code
+    and the pictures that stand in it, and so is a box set apart.
     """
     lines = str(text).replace("\r\n", "\n").replace("\r", "\n").split("\n")
     lines, front_title = _md_front_matter(lines)
     doc, st = _doc(title or front_title or "Untitled document")
+    # the addresses and the footnotes that stand at the end of a file are
+    # for the cards that name them
+    words_only = resolve_link_refs("\n".join(lines), keep=True)
+    st["feet"] = footnote_names(words_only)
+    _md_cards(doc, st, words_only.split("\n"), base)
+    if not (title or front_title):       # the first heading, as a notebook's
+        doc.title = next((sec.title for sec in doc.sections
+                          if sec.level == 1 and sec.title), doc.title)
+    notes = [it for sec in doc.sections for it in sec.items if it.is_note]
+    for it, words in zip(notes, shared_footnotes([it.caption for it in notes]),
+                         strict=True):
+        it.caption = words
+    for sec in doc.sections:
+        sec.items = [it for it in sec.items
+                     if not (it.is_note and shows_nothing(it.caption))]
+    if not doc.sections:
+        _ensure(doc, st)
+    return doc
+
+
+def _md_code_title(code: str) -> tuple[str, bool]:
+    """What the card of some code is called, and whether that is only its
+    first line. `#include` is no comment: one has a space after its #."""
+    first = code.strip().split("\n")[0].strip()
+    if re.match(r"#+[^\s#!%]", first):
+        return ((first[:60] + "...") if len(first) > 60 else first), True
+    return _title_from_code(code, None)
+
+
+def _md_cards(doc: Document, st: dict, lines: list[str],
+              base: Path | str | None, whole: bool = True) -> None:
+    """The cards of some Markdown. ``whole`` keeps a list and a box whole;
+    without it each paragraph and each code block of one is a card."""
     para: list[str] = []
     last_fig: Item | None = None
+    gone = div_rows(lines) if whole else set()
     i = 0
 
-    def flush() -> None:
+    def flush(block: bool = False) -> None:
         nonlocal para, last_fig
-        body = "\n".join(para).strip()
-        para = []
-        if not body:
+        own, para = para, []
+        if not own:
+            return
+        body = "\n".join(own).strip("\n")
+        nid = ""
+        if block:
+            # its parts take the ids they have as cards of their own, so
+            # the cards after it keep theirs: a slide knows a card by its id
+            part, sec = Document(title=""), Section("", "")
+            _md_cards(part, {**st, "sec": sec}, own, None, whole=False)
+            parts = [it for s in (sec, *part.sections) for it in s.items]
+            nid = next((it.item_id for it in parts if it.is_note),
+                       parts[0].item_id if parts else "")
+        if whole and shows_nothing(body):
+            if not block:
+                _slug("note", st["used"])
             return
         # a paragraph straight after a lone image is that image's caption
-        if last_fig is not None and not last_fig.caption:
+        if last_fig is not None and not last_fig.caption and not block:
             last_fig.caption = md_words(body)
             last_fig = None
             return
         last_fig = None
-        _note(doc, st, body)
+        _note(doc, st, body, nid=nid)
 
     while i < len(lines):
         line = lines[i]
+        if i in gone:                    # where a column begins or ends
+            if not para:
+                last_fig = None          # its words are no caption
+            para.append("")
+            i += 1
+            continue
+        end = block_end(lines, i, bool(para)) if whole else 0
+        if end:
+            if not _MD_LIST.match(line):     # a list goes with its words
+                flush()
+            para += lines[i:end]
+            i = end
+            flush(block=True)
+            continue
+
         m = _MD_FENCE.match(line)
         if m:
             flush()
             fence, lang = m.group(1), _md_fence_lang(m.group(2))
+            # (a fence that is set in sets in its code)
+            set_in = re.compile(rf" {{0,{line.index(fence)}}}")
             body: list[str] = []
             i += 1
             while i < len(lines) and not _md_fence_closes(lines[i], fence):
-                body.append(lines[i])
+                body.append(set_in.sub("", lines[i], count=1))
                 i += 1
             i += 1                       # step over the closing fence
             src = "\n".join(body).rstrip()
             if src:
                 cid = _slug(lang or "code", st["used"])
+                cell = _MD_CELL.match(m.group(2))
+                if cell:
+                    lang = cell.group(1).lower()
+                    src = _MD_CELL_OPTIONS.sub("", src, count=1) or src
+                own, code = split_directives(src)
+                name, echo = own.get("title", ""), False
+                if not name:
+                    name, echo = _md_code_title(code or src)
                 _add(doc, st, Item(
-                    kind="code", title=(lang or "code"),
-                    code_visible=True, code_kind=lang or "code",
-                    code_kinds=[lang or "code"],
-                    steps=[CodeStep(label=lang or "code", code=src,
+                    kind="code", title=name, title_echo=echo,
+                    caption=own.get("caption", ""),
+                    labelled=bool(not echo or own.get("caption")),
+                    code_visible=own.get("code", "").lower() != "hidden",
+                    code_kind=lang or "code", code_kinds=[lang or "code"],
+                    steps=[CodeStep(label=lang or "code", code=code or src,
                                     is_primary=True)],
                     item_id=cid, anchor=cid))
             last_fig = None
             continue
 
         m = HEADING_RE.match(line)
-        if m:
+        under = None
+        if not m and not para and i + 1 < len(lines):
+            under = _UNDERLINED_RE.match(f"{line}\n{lines[i + 1]}\n")
+        if m or under:
             flush()
-            depth, name = len(m.group(1)), md_words(m.group(2))
+            if under:                    # a title with a line under it
+                i += 1
+                _slug("note", st["used"])
+                depth, name = (1 if under.group(2)[0] == "=" else 2,
+                               md_words(under.group(1)))
+            elif m:
+                depth, name = len(m.group(1)), md_words(m.group(2))
             if depth <= 2:
                 _section(doc, st, name, level=max(1, depth))
             else:
@@ -448,8 +557,10 @@ def parse_markdown(text: str, title: str | None = None,
             continue
 
         m = _MD_IMG_ONLY.match(line)
-        if m:
+        if m and (whole or not m.group(3)):
             flush()
+            if m.group(3):               # `{width=60%}` after it
+                _slug("note", st["used"])
             last_fig = _img_item(doc, st, m.group(2), m.group(1),
                                  base=base)
             i += 1
@@ -462,11 +573,21 @@ def parse_markdown(text: str, title: str | None = None,
                 and _MD_TABLE_RULE.match(lines[i + 1])
                 and "|" in lines[i + 1]):
             flush()
+            aligns = table_aligns(lines[i + 1])
             rows, i = _md_table_rows(lines, i)
             tid = _slug("table", st["used"])
+            name = "Table"
+            k = next((k for k in range(i, min(i + 3, len(lines)))
+                      if lines[k].strip()), i)
+            said = _MD_TABLE_NAME.match(lines[k]) if k < len(lines) else None
+            if said and whole and not "".join(lines[k + 1:k + 2]).strip():
+                name, i = md_words(said.group(1)), k + 1
+                _slug("note", st["used"])
             _add(doc, st, Item(
-                kind="dataset", title="Table",
-                outputs=[_html_out(_table_html(rows), ot="table")],
+                kind="dataset", title=name,
+                outputs=[_html_out(_table_html(
+                    rows, words=lambda c: md_inline(c, st.get("feet")),
+                    aligns=aligns), ot="table")],
                 caption=_shape(len(rows) - 1,
                                max((len(r) for r in rows), default=0)),
                 labelled=True, item_id=tid, anchor=tid))
@@ -480,9 +601,6 @@ def parse_markdown(text: str, title: str | None = None,
         i += 1
 
     flush()
-    if not doc.sections:
-        _ensure(doc, st)
-    return doc
 
 
 # ---------------------------------------------------------------------------
@@ -534,6 +652,10 @@ _TEX_COMMENT = re.compile(r"(?<!\\)%.*$", re.M)
 #: plain bracketed text.
 _REF_OPEN, _REF_CLOSE = "\ue000", "\ue001"
 _REF_RE = re.compile(_REF_OPEN + r"([^\ue001]*)" + _REF_CLOSE)
+#: ...and one that the kind of thing it names stands before: `Equation 2`
+_REF_EQUATION_RE = re.compile(
+    r"\b(?:[Ee]quations?|[Ee]qn?s?\.)[\s\u00a0]+(?=" + _REF_RE.pattern + ")")
+_EQUATION = "the equation"
 
 
 def _resolve_refs(doc: Document, labels: dict[str, tuple[str, str]]) -> None:
@@ -548,11 +670,17 @@ def _resolve_refs(doc: Document, labels: dict[str, tuple[str, str]]) -> None:
         if not found:
             return "[" + key + "]"
         anchor, name = found
-        return "[" + (name or key) + "](#" + anchor + ")"
+        return ("[" + (name or key) + "](#" + anchor + ")" if anchor
+                else name)
+
+    def once(m: re.Match) -> str:        # not "Equation the equation"
+        return ("" if labels.get(m.group(1), ("", ""))[1] == _EQUATION
+                else m.group(0))
 
     for sec in doc.sections:
         for item in sec.items:
             if item.caption:
+                item.caption = _REF_EQUATION_RE.sub(once, item.caption)
                 # a figure's caption is plain words: the name with no link
                 item.caption = _REF_RE.sub(
                     one if item.is_note else
@@ -600,6 +728,10 @@ def _tex_prose(s: str) -> str:
             + _TEX_ACCENT[m.group(1) or m.group(3)]), s)
     s = _TEX_SIGN_RE.sub(lambda m: _TEX_SIGNS[m.group(1)], s)
     s = re.sub(r"(?<!\\)~", "\u00a0", s)
+    # a thin space and the others, and where a word may be cut in two
+    s = re.sub(r"(?<!\\)\\,", "\u2009", s)
+    s = re.sub(r"(?<!\\)\\[;:> ]", " ", s)
+    s = re.sub(r"(?<!\\)\\[-@/]", "", s)
     s = s.replace("``", "\u201c").replace("\'\'", "\u201d")
     s = s.replace("---", "\u2014")
     s = re.sub(r"(?<!-)--(?!-)", "\u2013", s)
@@ -607,6 +739,36 @@ def _tex_prose(s: str) -> str:
     s = re.sub(r"(?<![A-Za-z\]}\\])\{([^{}\\]*)\}|\{([^{}\\]{1,2})\}",
                lambda m: m.group(1) or m.group(2) or "", s)
     return re.sub(r"\\([%&{}])", r"\1", s)
+
+
+#: The lists, with what opens an item of each in Markdown, and the column
+#: an inner one is set in by: as a mark, since runs of spaces close up
+_TEX_LIST_RE = re.compile(
+    r"\s*\\(begin|end)\{(itemize|enumerate|description|thebibliography)\}"
+    r"(?:\[[^\]]*\]|(?<=bibliography\})\{[^}]*\})?\s*"
+    r"|\s*\\(?:item\b[ \t]*(?:\[([^\]]*)\])?|bibitem(?:\[[^\]]*\])?"
+    r"\{([^}]*)\})\s*")
+_TEX_SET_IN = "\ue002"
+
+
+def _tex_lists(s: str) -> str:
+    """Lists in lists, each item on a line of its own."""
+    open_: list[str] = []
+
+    def one(m: re.Match) -> str:
+        if m.group(1) == "begin":
+            open_.append(m.group(2))
+            return "" if len(open_) > 1 else "\n\n"
+        if m.group(1):
+            if open_:
+                open_.pop()
+            return "" if open_ else "\n\n"
+        name = m.group(3) or (f"[{m.group(4)}]" if m.group(4) else "")
+        return ("\n" + _TEX_SET_IN * (len(open_) - 1)
+                + ("1. " if open_[-1:] == ["enumerate"] else "- ")
+                + (f"**{name}** " if m.group(3) else f"{name} " if name else ""))
+
+    return _TEX_LIST_RE.sub(one, s)
 
 
 def _tex_plain(s: str) -> str:
@@ -648,19 +810,15 @@ def _tex_plain(s: str) -> str:
         was, s = s, _TEX_FONT_RE.sub(
             lambda m: (f"{(q := _TEX_FONT.get(m.group(1), ''))}"
                        f"{m.group(2)}{q}" if m.group(2).strip() else ""), s)
-    s = re.sub(r"\s*\\item\b[ \t]*(?:\[([^\]]*)\][ \t]*)?",
-               lambda m: "\n- " + (f"**{m.group(1)}** " if m.group(1) else ""),
-               s)
-    s = re.sub(r"\s*\\(?:begin|end)\{(?:itemize|enumerate|description)\}"
-               r"(?:\[[^\]]*\])?\s*", "\n\n", s)
     s = re.sub(r"\\(?:begin|end)\{(?:document|abstract|center|quote)\}",
-               "", s)
+               "", _tex_lists(s))
     parts = _TEX_MATHS.split(s)
+    # what \\ ends is a line in Markdown too, by two spaces at its end
     s = "".join(p if i % 2 else
-                re.sub(r"[ \t]+", " ", re.sub(
-                    r"\\\\(?:\[[^\]]*\])?", "\n", _tex_prose(p)))
+                re.sub(r"[ \t]*\\\\(?:\[[^\]]*\])?[ \t]*\n?", "  \n",
+                       re.sub(r"[ \t]+", " ", _tex_prose(p)))
                 for i, p in enumerate(parts))
-    return s.strip()
+    return s.replace(_TEX_SET_IN, "   ").strip()
 
 
 def _tex_words(s: str) -> str:
@@ -742,8 +900,15 @@ def parse_latex(text: str, title: str | None = None,
     labels: dict[str, tuple[str, str]] = {}
 
     def flush() -> None:
-        body = _tex_plain("\n".join(prose))
+        source = _TEX_COMMENT.sub("", "\n".join(prose))
         prose.clear()
+        # a label straight under a heading is the heading's
+        own = re.match(r"\s*\\label\s*\{([^}]*)\}", source)
+        if own and st["sec"] is not None:
+            name = st["sub"] or st["sec"].title
+            labels.setdefault(own.group(1), (
+                "" if st["sub"] else _slug(name, set()), name))
+        body = _tex_plain(source)
         if body:
             _note(doc, st, body)
 
@@ -817,7 +982,7 @@ def parse_latex(text: str, title: str | None = None,
             note = _note(doc, st, "$$" + maths + "$$",
                          title=cap or "Equation")
             if label and note:
-                labels[label] = (note.anchor, "the equation")
+                labels[label] = (note.anchor, _EQUATION)
         else:
             cid = _slug("listing", st["used"])
             _add(doc, st, Item(
@@ -858,26 +1023,31 @@ def _shape(rows: int, cols: int) -> str:
             f"{cols} column{'' if cols == 1 else 's'}.")
 
 
-def _table_html(rows: list[list[str]], n_cols: int = 0) -> str:
+def _table_html(rows: list[list[str]], n_cols: int = 0,
+                words: Callable[[str], str] = html.escape,
+                aligns: list[str] | None = None) -> str:
     """Rows of strings into one table. The first row is the heading.
 
     Shared by parse_table and by markdown's pipe tables, so a table from a
     .csv and a table from a .md are the same element with the same class.
+    ``words`` makes the HTML of a cell, which in Markdown has markup of its
+    own, and ``aligns`` says how each column is set.
     """
     n_cols = n_cols or max((len(r) for r in rows), default=0)
+    sides = [f' style="text-align:{a}"' if a else "" for a in aligns or []]
+    sides += [""] * (n_cols - len(sides))
 
-    def cell(v: str, tag: str) -> str:
-        return f"<{tag}>{html.escape(str(v))}</{tag}>"
+    def row(r: list[str], tag: str) -> str:
+        return "<tr>" + "".join(
+            f"<{tag}{side}>{words(str(v))}</{tag}>"
+            for v, side in zip(r, sides, strict=False)) + "</tr>"
 
     out = ['<table class="jv-tbl">']
     if rows:
-        out.append("<thead><tr>"
-                   + "".join(cell(c, "th") for c in rows[0])
-                   + "</tr></thead>")
+        out.append("<thead>" + row(rows[0], "th") + "</thead>")
     out.append("<tbody>")
     for r in rows[1:]:
-        r = list(r) + [""] * (n_cols - len(r))
-        out.append("<tr>" + "".join(cell(c, "td") for c in r) + "</tr>")
+        out.append(row(list(r) + [""] * (n_cols - len(r)), "td"))
     out.append("</tbody></table>")
     return "".join(out)
 

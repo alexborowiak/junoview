@@ -191,7 +191,8 @@ var window={requestIdleCallback:function(f){idle.push(f);return idle.length;},
   cancelIdleCallback:function(id){if(idle[id-1]) idle[id-1]=null;}};
 var APP={active:'a',shells:{a:{},b:{}},syncStylingView:function(){synced++;}};
 function saveLayout(stem){saved.push(stem);}
-var saveT=null,saveIdle=0,saveFor={};
+function sizesSave(){}
+var saveT=null,saveIdle=0,saveFor={},styOwn=null;
 """ + _app("saveLayoutsNow", "scheduleSaveLayout") + r"""
 var out={};
 scheduleSaveLayout();tick(100);APP.active='b';

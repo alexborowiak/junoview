@@ -30,9 +30,11 @@ dropped);
 `render_notebook_file`; `notebook/outputs.py` emits the HTML fragments for
 stored rich outputs (a figure, an xarray repr) rather than describing them
 abstractly -- with what would run taken out of those that are shown and not
-meant to run (below); `notebook/sources.py` takes `table_cells` from
-`render/markdown.py`, so a standalone `.md` file's tables and a note's split
-into the same cells, and `notebook/outputs.py` takes `md_to_html` for an
+meant to run (below); `notebook/sources.py` and `notebook/parser.py` ask
+`render/markdown.py` what a text's Markdown is (where a block of it ends, a
+table's cells, a heading's plain words, the address a link names, whether it
+shows anything), so a standalone `.md` file and a notebook's note are read
+alike, and `notebook/outputs.py` takes `md_to_html` for an
 output that is Markdown; `server/vcs.py` uses the parser's card identities and the public
 `render/sanitize.py` allowlist for safe, selected Git-history previews;
 `render/` reaches back for `_as_text` and `_HEADING_RE`; and

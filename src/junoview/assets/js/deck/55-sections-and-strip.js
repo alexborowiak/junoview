@@ -4009,7 +4009,8 @@
   var prNewView=document.getElementById('pr-newview');
   if(prNewView) prNewView.addEventListener('click',newCustomView);
   var sbDone=document.getElementById('sb-done');
-  if(sbDone) sbDone.addEventListener('click',closeCustomView);
+  if(sbDone) sbDone.addEventListener('click',function(){
+    window.SemApp.viewAside();});
   /* guarded like its neighbours: a lookup that throws at script evaluation
      takes the rest of the IIFE with it, and tests/test_js_contract.py
      refuses an unguarded one */
