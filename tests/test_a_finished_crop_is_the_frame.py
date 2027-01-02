@@ -22,7 +22,11 @@ def test_the_trim_ends_in_a_window(out):
     assert "  function cropBake(a,nat,ar,fit){" in out
     assert "  function cropUnbake(a){" in out
     fin = out.split("  function cropFinish(){")[1].split("\n  }\n")[0]
-    assert "if(cropBake(a,c.nat,c.ar,c.fit)) markDirty();" in fin
+    bake = fin.split("if(cropBake(a,c.nat,c.ar,c.fit)){")[1].split(
+        "\n    }\n")[0]
+    assert "markDirty();" in bake
+    # its caption goes along with the frame
+    assert "capFollowResize(c.cap.a,c.cap.o,c.cap.fig,a);" in bake
     # nothing trimmed: exactly what was there, no rounding, no undo entry
     assert "if(JSON.stringify(a.crop||null)===c.trim){" in fin
 

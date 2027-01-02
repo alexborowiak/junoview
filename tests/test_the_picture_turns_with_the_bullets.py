@@ -13,8 +13,11 @@ from __future__ import annotations
 
 def test_a_synced_book_has_no_stops_of_its_own(out):
     assert "    var steps=slideBuildSteps(s),anch={},tail=[],synced={};" in out
-    assert ("      if(a&&a.anim&&a.anim.sync&&!a.hide&&textBy(a)"
-            "&&flipById(s,a.anim.sync))") in out
+    # (while the bullets have clicks: words made to appear all at once, or
+    # with the slide, turn nothing)
+    assert ("      if(a&&a.anim&&a.anim.sync&&!a.hide&&textBy(a)\n"
+            "         &&steps.map[a.anim.order||0]!=null"
+            "&&flipById(s,a.anim.sync)){") in out
     assert ("        synced[a.anim.sync]=a.anim.order||0;"
             "syncText[a.anim.sync]=a;}") in out
     assert "      if(p.a.k==='flip'&&p.a.fid&&synced[p.a.fid]!=null) return;" in out

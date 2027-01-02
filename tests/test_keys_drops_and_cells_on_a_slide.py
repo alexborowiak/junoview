@@ -233,6 +233,7 @@ def test_another_picture_takes_the_place_of_the_old_one():
     alt text and the file it came from were the old one's; the shape it is
     cut to is the place's."""
     got = _run(["picCanChange", "picChanging"], """
+var pres={slides:[]},cur=0;                 // on a slide not on the page
 function anchorPos(a){return {x:a.x+1,y:a.y};}
 var old={k:'image',oid:'p1',x:10,y:20,w:30,h:40,src:'x',anch:'r',
   crop:{t:5,shape:'oval'},win:1,stretch:1,alt:'A cat',fkey:'k',

@@ -133,6 +133,14 @@
     var c=gdCodeBox();
     return !!(c&&typeof cbOuts!=='undefined'&&cbRunOf(c.a));
   }
+  /* what went wrong with the code's last run: 'load' when Python itself
+     could not start (its first start needs the internet), 'code' for a
+     mistake in the code, '' when it answered or has not run */
+  function gdCodeWrong(){
+    var c=gdCodeBox(),o=c&&c.a.out;
+    if(!o||typeof o!=='object'||o.ok||gdCodeRunning()) return '';
+    return /could not (load|start)|took too long/.test(o.t||'')?'load':'code';
+  }
   /* where on the empty slide to click: its middle, as a rect */
   function gdSlideSpot(){
     var sl=$('#deck-stage .slide'),r=sl&&sl.getBoundingClientRect();
@@ -440,7 +448,11 @@
       {say:'Click Close',at:'#dg-close',side:'left',
        done:function(){return !$('#deck-design');}}]},
     {id:'code',kind:'pres',name:'Runnable code',
-     end:'The answer shows under the code',
+     end:function(){
+       return gdCodeWrong()==='load'
+         ?'Python needs the internet the first time. Click Run again once '
+           +'you are online'
+         :'The answer shows under the code';},
      practice:function(){return [gdTitle('Code that runs on the slide')];},
      steps:[
       {say:'Click Insert',at:'#rbn-tab-images',
@@ -467,8 +479,12 @@
          if(t!==m.t){m.t=t;m.at=Date.now();return false;}
          return t.trim().length>2&&Date.now()-m.at>900;}},
       /* over once the answer is there, not as Run is pressed: Python can
-         take a while to start the first time */
+         take a while to start the first time. It is over too when Python
+         cannot start here, as no press of Run brings an answer then */
       {say:function(){return gdCodeRunning()?'Wait for the answer':'Click Run';},
+       sub:function(){
+         return gdCodeWrong()==='code'?'It shows an error: correct the code '
+           +'first':'';},
        side:'left',
        /* Run is Stop while it runs, so the ring moves to the box */
        at:function(){
@@ -477,7 +493,8 @@
        done:function(m){
          var c=gdCodeBox(),on=gdCodeRunning();
          if(on!==!!m.on){m.on=on;gdRun.key='';}
-         return !!(c&&!on&&c.a.out&&c.a.out.ok);}}]},
+         return !!(c&&!on&&c.a.out
+           &&(c.a.out.ok||gdCodeWrong()==='load'));}}]},
     {id:'link',kind:'pres',name:'Link two pictures',
      end:'These two pictures stay the same size',
      practice:function(){
@@ -1432,7 +1449,8 @@
     var sign=document.createElement('div');sign.className='gd-sign gd-end';
     var note=document.createElement('div');note.className='gd-note';
     var t=document.createElement('span');t.className='gd-t';
-    t.textContent=run.guide.end;note.appendChild(t);
+    run.said=typeof run.guide.end==='function'?run.guide.end():run.guide.end;
+    t.textContent=run.said;note.appendChild(t);
     var foot=document.createElement('span');foot.className='gd-foot';
     if(run.guide.tour){
       foot.appendChild(gdButton('gd-next','gd-more',
@@ -1618,7 +1636,7 @@
     window.SemApp.guideState=function(){
       if(!gdRun) return null;
       var s=gdRun.guide.steps[gdRun.i];
-      return {id:gdRun.guide.id,step:gdRun.i,say:gdRun.ended?gdRun.guide.end
+      return {id:gdRun.guide.id,step:gdRun.i,say:gdRun.ended?gdRun.said
         :gdSays(s),ended:gdRun.ended,drawn:!!gdRun.sign,name:gdRun.name,
         practice:!!gdRun.practice};
     };

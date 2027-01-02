@@ -37,4 +37,4 @@ def test_the_folder_listing_keeps_up_on_a_modifier_click(out):
 def test_a_modifier_click_on_a_library_row_adds_to_the_open_list(out):
     assert "      if(e&&(e.ctrlKey||e.metaKey||e.shiftKey)){" in out
     assert "        noteSessionOpen(p.name);\n        renderPresTabs();" in out
-    assert "b.title='Open “'+p.name+'” (Ctrl+click to stay here)';" in out
+    assert "b.title='Open “'+said+'” (Ctrl+click to stay here)';" in out

@@ -84,4 +84,5 @@ def test_the_newest_copy_wins_and_words_keep_their_look(out):
     assert "if(clipBuf.length&&!(clipMarked&&mk)){" in out
     assert "if(sl) wordsCopied();" in out
     assert "box.appendChild(runClone(r,el));" in out
-    assert "textPageSet(na,0,parasText(ps0)," in out
+    assert ("      textPageSet(na,0,parasText(qs),"
+            "parasPlain(qs,na)?'':parasHtml(qs));}") in out

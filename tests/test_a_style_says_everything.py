@@ -33,11 +33,16 @@ def test_a_style_can_set_the_two_new_colours(out):
     different from not having said anything, which is why neither is
     just absent-or-set."""
     assert ("    if(d.bg==='none'){a.bg=0;delete a.bgc;}\n"
-            "    else if(d.bg){a.bg=1;a.bgc=d.bg;}\n"
-            "    else {delete a.bg;delete a.bgc;}") in out
+            "    else if(d.bg){a.bg=1;a.bgc=d.bg;}\n") in out
+    # one that says nothing of a fill leaves a shape its own; a box of words
+    # has none then, or the page's tile when it was given none itself
+    assert ("    else if(!shp){\n"
+            "      if((a.bg!==undefined||a.bgc)&&!a.fp) a.bg=0; "
+            "else delete a.bg;\n"
+            "      delete a.bgc;\n    }") in out
     assert ("    if(d.bdc&&d.bdc!=='none') a.bdc=d.bdc;\n"
             "    else if(d.bdc==='none') a.bdc='none';\n"
-            "    else delete a.bdc;") in out
+            "    else if(!shp) delete a.bdc;") in out
     # ...and a text box draws the edge it is given
     assert ("        if(a.bdc) d2.style.borderColor=\n"
             "          (a.bdc==='none')?'transparent':tokVal(a.bdc);") in out

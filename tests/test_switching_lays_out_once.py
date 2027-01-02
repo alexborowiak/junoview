@@ -60,6 +60,7 @@ _HOLD = """
 var deckEl={hidden:false},mode='edit',zoomHold=0,zoomOwed=false;
 var ribbonFitHold=false,ribbonFitOwed=false,modeSwitching=false;
 var ribbonFitLater=false;   /* no first fit put after a frame here */
+var pvOn=false;             /* ...and no choice is being pointed at */
 var zooms=0,fits=0;
 var stage={querySelector:function(s){if(s==='.slide') zooms++;return null;}};
 function $(s){if(s==='#edit-tools') fits++;return null;}
