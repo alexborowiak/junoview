@@ -232,7 +232,9 @@
     lsz:'textSpace',lstart:'textSpace',mar:'textSpace',tmar:'textSpace',
     mind:'textSpace',tab:'textSpace',eqn:'eqn',flow:'flow',
     va:'align',fit:'fit',tstyle:'table',
-    band:'table',first:'table',grid:'table',ts:'table',thead:'table',crop:'crop',
+    band:'table',first:'table',grid:'table',ts:'table',thead:'table',
+    lines:'table',line:'table',crop:'crop',
+    rad:'corners',glow:'glow',soft:'softEdge',refl:'mirror',
     win:'crop',style:'style',bds:'border',cth:'colours',
     brush:'pen',filters:'picture'};
   var MG_OWN={k:1,oid:1,lid:1};

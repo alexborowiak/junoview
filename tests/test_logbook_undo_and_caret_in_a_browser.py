@@ -233,7 +233,7 @@ def test_a_colour_with_only_a_caret_is_its_words_not_the_logbooks(page):
     got = pg.evaluate("""() => {const t = document
       .querySelector('.lb-live .lb-tx');
       return [[...t.querySelectorAll('span')].filter(s => s.style.color)
-        .map(s => s.textContent), [...t.querySelectorAll('[data-hl]')]
+        .map(s => s.textContent).join(''), [...t.querySelectorAll('[data-hl]')]
         .map(s => s.textContent),
         SemApp.deckPres().slides[0].annots[0].color || '']}""")
-    assert got == [["one two lit"], ["lit"], ""]
+    assert got == ["one two lit", ["lit"], ""]

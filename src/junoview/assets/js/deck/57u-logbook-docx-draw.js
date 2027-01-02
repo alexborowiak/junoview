@@ -417,6 +417,7 @@
         hmul:{sm:2,md:3,lg:5}[big]};
       if(z>1){l.mid=P.slice(1,z);if(sharp) l.sharp=1;}
       if(dash) l.style=dash;
+      dxuLooks(l,sp,cx);
       return l;
     }
     /* a line or connector: the editor's own elbow goes out sideways first,
@@ -457,9 +458,7 @@
       if(!soft) d.sharp=1;
       if(dash) d.style=dash;
       if(rot) d.rot=dxuR((rot+360)%360,100);
-      placed(d);
-      cx.nObj++;
-      return d;
+      return done(d);
     }
     var a={oid:oid,w:Math.round(wmm/cx.pw*100*1000)/1000,
       h:Math.round(hmm/cx.ph*100*1000)/1000},was=cx.at;
@@ -467,7 +466,7 @@
        and the cells of a table too (a text box here holds lines), and the
        pictures among them */
     var tb=dxuKid(wsp,DXU_WPS,'txbx'),tc=tb&&dxuNs(tb,DX_W,'txbxContent')[0],
-      ps=[],inside=[];
+      ps=[],inside=[],bent=tc?dxuWarp(wsp,cx):null;
     if(tc){
       if(dxuNs(tc,DX_W,'tbl').length) cx.lose('table in a text box, kept as lines');
       var al0=cx.al;
@@ -481,6 +480,9 @@
         ps=ps.concat(qs);
       });
       cx.rooms(ps);
+      /* (the breaks our own lines were ended with) */
+      if(bent&&bent.look&&bent.look.cuts) twpFold(ps.map(function(p){
+        return p.h;}),bent.look.cuts,1).forEach(function(h,i){ps[i].h=h;});
       cx.at=was;cx.al=al0;
       /* one in line with the page's words, with pictures on it */
       if(inside.length&&!anchor&&!was)
@@ -491,6 +493,14 @@
       o.x=((cx.lbm&&cx.lbm.l)||25.4)/cx.pw*100;
       o.y=((cx.lbm&&cx.lbm.t)||25.4)/cx.ph*100;
       o.wrap='inline';
+      return o;
+    }
+    /* its effects, and it is made */
+    function done(o,more){
+      if(o!==a) placed(o);
+      dxuShadow(o,sp,cx);
+      dxuLooks(o,sp,cx,more);
+      cx.nObj++;
       return o;
     }
     placed(a);
@@ -521,16 +531,18 @@
         Object.assign(a,b);
         a.k='text';
         a.text=words;
-        if(!parasPlain(ps)) a.html=parasHtml(ps);
+        if(wordDef) a.color=wordDef;
         var said=ps.filter(function(q){return paraPlain(q.h).trim();});
         if(said.length===1&&said[0].cpt) a.__cpt=said[0];
+        else dxuWhole(a,ps,cx);
+        if(!parasPlain(ps)) a.html=parasHtml(ps);
         /* words in a shape are the shape's own; a rectangle Word calls a
-           text box is one here */
-        var cn=dxuKid(wsp,DXU_WPS,'cNvSpPr');
-        var sid=(prst!=='rect'||cust||paint.grad
-            ||!(cn&&/^(1|true)$/.test(cn.getAttribute('txBox')||'')))
-          &&!!words.trim()&&shpFromPrst(prst);
-        if(wordDef) a.color=wordDef;
+           text box is one here, its corners round or not */
+        var cn=dxuKid(wsp,DXU_WPS,'cNvSpPr'),
+          boxy=!cust&&/^(rect|roundRect)$/.test(prst)
+            &&!!cn&&/^(1|true)$/.test(cn.getAttribute('txBox')||''),
+          sid=!boxy&&!!words.trim()&&shpFromPrst(prst),
+          rad=boxy&&prst==='roundRect'?dxuRad(geom,wmm,hmm,cx):null;
         if(noLine) a.bdc='none';
         else {
           a.bdc=lineCol||lineDef;a.bw=dxuSw(ln,cx,lineW);
@@ -540,22 +552,22 @@
           a.shape=sid;a.fh=tall;
           a.bg=0;
           mirrored();
-          if(ps.length&&ps.every(function(q){return q.al==='c'||!q.h;})){
-            a.align='center';
-            ps.forEach(function(q){delete q.al;});
-            if(parasPlain(ps)) delete a.html; else a.html=parasHtml(ps);
-          } else a.align='left';
+          if(!a.align) a.align='left';
           filled();
           var ad=shpAdjNorm(sid,dxuAdj(geom));
           if(ad) a.adj=ad;
           if(rings=rings||shbRingsNorm(strokes.map(function(s){return s.pts;}))){
             a.shape='free';a.rings=rings;}
-        } else if(paint.fp){a.bgc=fill;a.fp=paint.fp;}
+        } else if(paint.grad) a.grad=paint.grad;
+        else if(paint.fp){a.bgc=fill;a.fp=paint.fp;}
         else if(fill) a.bgc=fill;
         else a.bg=0;
-        dxuShadow(a,sp,cx);
-        cx.nObj++;
-        return a;
+        if(bent){
+          twpFromPptx(a,{warp:bent,x:a.x,y:a.y,w:a.w,h:dxuR(tall,1e3),
+            rot:a.rot,ins:a.ins,nowrap:a.nowrap,align:a.align});
+          delete a.h;
+        }
+        return done(a,{rad:rad});
       }
     }
     a.k='rect';
@@ -569,9 +581,7 @@
     if(dash&&!noLine) a.style=dash;
     filled();
     if(rings){a.shape='free';a.rings=rings;}
-    dxuShadow(a,sp,cx);
-    cx.nObj++;
-    return a;
+    return done(a);
   }
   /* ---- a chart, from the numbers Word keeps with it --------------------- */
   function dxuCache(el){

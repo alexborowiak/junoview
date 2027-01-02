@@ -732,11 +732,11 @@
      stays whatever it is. What a key holds is deck_schema.py's to say, and a
      test holds these lists to it. */
   var ANN_WORDS=('text html title label name alt style shape color fillc txcol '
-      +'font align lang src url ref vkey poster motion blend ct').split(' '),
+      +'font align lang src url ref vkey poster motion blend ct tcs').split(' '),
     ANN_NUMS=('x y w h fh x1 y1 x2 y2 size rot op '
-      +'after chs txop bgop lh pspace paft posterT').split(' '),
-    ANN_OBJS=('gen note win mo crop fp fps pfx adj grad tol tsh tgl walk film '
-      +'mmd tie link anim outfx mk').split(' '),
+      +'after chs txop bgop lh pspace paft posterT rad soft').split(' '),
+    ANN_OBJS=('gen note win mo crop fp fps pfx adj grad tol tsh tgl tgr tul '
+      +'warp glow refl walk film mmd tie link anim outfx mk').split(' '),
     ANN_LISTS=('rows cats pts states lnk paths rings sliders pgAt '
       +'series frames more groups').split(' '),
     /* a table's own: a chart's `cols` is a table of colours */
@@ -3685,6 +3685,14 @@
     if(typeof flushTextEdits==='function') flushTextEdits();
     histPush();
   }
+  /* A command made of several, each of which writes its own step, as one:
+     the steps between are taken out. */
+  function histOne(fn){
+    histSettle();
+    var had=histSnap,out=fn(),i=undoStack.lastIndexOf(had);
+    if(i>=0&&i<undoStack.length-1){undoStack.length=i+1;updateUndoBtns();}
+    return out;
+  }
   function histReset(){
     /* the one funnel every newly installed `pres` passes through, which
        makes it the only safe place to graft this deck's own text types
@@ -4157,7 +4165,10 @@
     if(sNow&&sNow.annots&&keepOids.length)
       sNow.annots.forEach(function(a,i){
         if(a&&a.oid&&keepOids.indexOf(a.oid)>=0) back.push(i);});
-    if(back.length){selSet=back;selAnnot=back[back.length-1];}
+    if(back.length){selSet=back;selAnnot=back[back.length-1];
+      /* the table's cells too (tblPick leaves out what it no longer has) */
+      if(typeof tblSel!=='undefined'&&tblSel&&back.length===1){
+        tblSel.s=sNow;tblSel.i=selAnnot;}}
     else if(keepTitle&&sNow&&sNow.layout==='title'){
       selAnnot=keepTitle;selSet=[keepTitle];}
     else if(sNow&&sNow.annots&&was[cur]&&was.length===pres.slides.length
@@ -4296,6 +4307,7 @@
     if(histOnFiles()){if(folderUndoNext(folderUndos)>=0) fdpUndo();return;}
     /* read only here: a step back is an edit too */
     if(typeof roHere==='function'&&roHere()){roSay();return;}
+    if(typeof fmpBack==='function'&&fmpBack(true)) return;
     if(typeof nudgeSettle==='function') nudgeSettle();
     if(typeof jnSettle==='function') jnSettle();
     /* a deck's first step can be its creation from a collection */
@@ -4319,6 +4331,7 @@
   function redo(){
     if(histOnFiles()){if(folderUndoNext(folderRedos)>=0) fdpRedo();return;}
     if(typeof roHere==='function'&&roHere()){roSay();return;}
+    if(typeof fmpBack==='function'&&fmpBack(false)) return;
     if(typeof nudgeSettle==='function') nudgeSettle();
     if(typeof jnSettle==='function') jnSettle();
     if(!redoStack.length) return;
@@ -5808,58 +5821,6 @@
       }
     }
     return svg;
-  }
-  /* ---- text on a curved baseline -------------------------------------
-     `a.arc` bows the baseline: positive arches up, negative sags down,
-     and the magnitude is how far in percent of the box's width. The flat
-     span stays in the DOM (hidden) because it is what carries selection,
-     editing and the stored text — the SVG is a rendering of it. */
-  function applyTextArc(box,span,a,idx){
-    var r=box.getBoundingClientRect();
-    var w=r.width,h=r.height;
-    if(!w||!h) return;
-    var txt=String(a.text||'');
-    if(!txt.trim()) return;
-    var cs=window.getComputedStyle(span);
-    var fs=parseFloat(cs.fontSize)||16;
-    var arc=Math.max(-95,Math.min(95,+a.arc||0));
-    /* The bow is bounded by the box's own height, not its width: scaled
-       off the width, an arch on a wide title peaked hundreds of px above
-       a one-line box and drew itself off the page. The box is given room
-       to hold the arch (see the min-height set before measuring), so a
-       deeper curve makes the box taller rather than escaping it. */
-    var pad=fs*0.3;
-    var avail=Math.max(0,h-fs-2*pad);
-    var bow=avail*Math.min(1,Math.abs(arc)/55)*(arc>=0?1:-1);
-    var baseY=(arc>=0)?(h-pad):(pad+fs*0.85);
-    var svg=document.createElementNS(SVGNS,'svg');
-    svg.setAttribute('class','an-arcsvg');
-    svg.setAttribute('viewBox','0 0 '+w+' '+h);
-    svg.setAttribute('width',w);svg.setAttribute('height',h);
-    var defs=document.createElementNS(SVGNS,'defs');
-    var pid='an-arcp-'+idx;
-    var p=document.createElementNS(SVGNS,'path');
-    p.setAttribute('id',pid);
-    p.setAttribute('fill','none');
-    p.setAttribute('d','M '+pad+' '+baseY+' Q '+(w/2)+' '+(baseY-2*bow)
-      +' '+(w-pad)+' '+baseY);
-    defs.appendChild(p);svg.appendChild(defs);
-    var t=document.createElementNS(SVGNS,'text');
-    t.setAttribute('font-size',fs);
-    t.setAttribute('font-family',cs.fontFamily);
-    t.setAttribute('font-weight',cs.fontWeight);
-    t.setAttribute('font-style',cs.fontStyle);
-    t.setAttribute('fill',cs.color);
-    var tp=document.createElementNS(SVGNS,'textPath');
-    tp.setAttribute('href','#'+pid);
-    tp.setAttributeNS('http://www.w3.org/1999/xlink','xlink:href','#'+pid);
-    tp.setAttribute('startOffset','50%');
-    tp.setAttribute('text-anchor','middle');
-    tp.textContent=txt.replace(/\n+/g,' ');
-    tfxArc(t,a,pageScale(box.closest('.annot-layer')));
-    t.appendChild(tp);svg.appendChild(t);
-    box.classList.add('an-arced');
-    box.appendChild(svg);
   }
   function plotGraph(group,onNode){
     if(!group) return null;

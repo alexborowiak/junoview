@@ -436,11 +436,14 @@
   function hohDocxObj(o,xml){
     var k=hohOf(o);
     if(!k) return xml;
-    var ext='<a:extLst xmlns:a="'+DXU_A+'"><a:ext uri="'+HOH_URI
+    var ext='<a:ext uri="'+HOH_URI
       +'"><jv:handout xmlns:jv="https://junoview.com/ns/2026" hide="'+k
       +'"/></a:ext></a:extLst>';
-    return String(xml).replace(/<wp:docPr ([^>]*?)\/>/,function(all,at){
-      return '<wp:docPr '+at+'>'+ext+'</wp:docPr>';});
+    /* (beside another mark of ours, if it has one: objExt) */
+    return String(xml).replace(/<\/a:extLst><\/wp:docPr>/,ext+'</wp:docPr>')
+      .replace(/<wp:docPr ([^>]*?)\/>/,function(all,at){
+        return '<wp:docPr '+at+'><a:extLst xmlns:a="'+DXU_A+'">'+ext
+          +'</wp:docPr>';});
   }
   var HOH_URI='{7B1C2E54-9D2A-4E0B-8C57-4A6F0C1142A1}';
   function hohDocxGet(el,o){
@@ -536,6 +539,10 @@
       if(tie[i][0]) sp.parentNode.insertBefore(wj(),sp);
       if(tie[i][1]) sp.parentNode.insertBefore(wj(),sp.nextSibling);
     });
+    /* words in a shape are a drawing of these (20c) */
+    hosts.forEach(function(h){
+      var b=h.closest('.an-arced');
+      if(b&&b._twp) b._twp();});
   }
   /* an object's place, empty */
   function hohBoxOf(el){

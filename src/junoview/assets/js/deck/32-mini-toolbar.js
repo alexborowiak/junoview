@@ -169,7 +169,7 @@
       var rb=$('#fmt-font');   /* no words kept: the whole box, as Font */
       if(rb){rb.value=v;rb.dispatchEvent(new Event('change',{bubbles:true}));}
     });
-    r1.appendChild(fsel);r1.appendChild(sz);
+    r1.appendChild(fsel);r1.appendChild(sz);r1.appendChild(pin);
     MINI_BTNS.slice(0,8).forEach(function(p){btn(p,r2);});
     [['Outdent',true,'Ctrl+Alt+['],['Indent',false,'Ctrl+Alt+]']]
       .forEach(function(x){
@@ -183,7 +183,17 @@
           e.stopPropagation();listIndent(x[1]);});
         r3.appendChild(b);
       });
-    btn(MINI_BTNS[8],r3);r3.appendChild(pin);
+    btn(MINI_BTNS[8],r3);
+    /* the rest of what there is to set, in the Format panel (30b). It has
+       no row of its own: a bar one row taller stops fitting over the words
+       near the top of a slide */
+    var all=document.createElement('button');
+    all.type='button';all.className='dbtn mini-all';
+    all.innerHTML=bic('format')+' Format';
+    all.title='Everything you can change about these words';
+    all.addEventListener('click',function(e){
+      e.stopPropagation();miniHide();fmtPaneOpen();});
+    r3.appendChild(all);
     /* The colours, one row each and stacked: Text colour, Highlight and
        Box colour. Each is its name, the colours used most recently (filled
        by miniSwatches) and More for every other, so the three runs line up
@@ -242,6 +252,10 @@
      floatMenu put it. */
   function miniBeside(menu,words){
     var b=miniEl.getBoundingClientRect();
+    /* floatMenu held it to the room under its button: beside the bar there
+       is all there is from the bar's top down */
+    var held=menu.style.maxHeight,room=Math.floor(window.innerHeight-b.top-8);
+    if(parseFloat(held)<room) menu.style.maxHeight=room+'px';
     var mw=menu.offsetWidth,mh=menu.offsetHeight;
     var top=Math.max(8,Math.min(b.top,window.innerHeight-mh-8));
     function covers(left){
@@ -256,7 +270,7 @@
       if(left<8||left+mw>window.innerWidth-8) return;
       if(best===null||covers(left)<covers(best)) best=left;
     });
-    if(best===null) return;
+    if(best===null){menu.style.maxHeight=held;return;}
     menu.style.left=Math.round(best)+'px';
     menu.style.top=Math.round(top)+'px';
   }
@@ -409,7 +423,7 @@
         b.addEventListener('click',function(e){
           e.stopPropagation();pvEnd(false);
           if(t==='text') applyTextColor(ref);
-          else if(t==='highlight') applyHighlightColor(tokVal(ref));
+          else if(t==='highlight') applyHighlightColor(ref);
           else applyFillColor(ref);
           miniSync();});
         b.addEventListener('mouseenter',function(){
@@ -434,6 +448,9 @@
     if(po) po.hidden=miniOwn||!!presKind(pres);
     var bx=miniEl.querySelector('.mini-boxrow');
     if(bx) bx.hidden=miniOwn||isLogbook();
+    /* (a note has no panel, and one that is open needs no door) */
+    var al=miniEl.querySelector('.mini-all');
+    if(al) al.hidden=miniOwn||!$('#fmtpane')||miniPanelUp();
     $$('.mini-btn',miniEl).forEach(function(b){
       var real=$(b.dataset.for);
       b.disabled=!real||real.disabled;
@@ -494,7 +511,8 @@
      let go); the bar opens
      from it and stays open while the words stay highlighted or the caret
      stays in the box. Pin on
-     the bar has it open at once instead, kept in this browser. */
+     the bar has it open at once instead, kept in this browser. With the
+     Format panel open there is no bubble: the panel has all of it. */
   var MINI_PIN_KEY='jv-mini-pin',miniOpen=false,miniBub=null;
   /* A mouse button held down on a logbook's page: the bubble waits for its
      release, as Word's does. Shown under a drag it lies where the pointer
@@ -511,6 +529,8 @@
     var pb=miniEl&&miniEl.querySelector('.mini-pin');
     if(pb) pb.setAttribute('aria-pressed',String(!!on));
   }
+  function miniPanelUp(){
+    var p=$('#fmtpane');return !!p&&!!p.getClientRects().length;}
   function miniBubble(){
     if(miniBub) return miniBub;
     var b=document.createElement('button');
@@ -607,6 +627,7 @@
        the selection was made towards (the end, for Select all). */
     var mv=miniView(),view=mv.box;
     miniOwn=mv.own;
+    if(bub&&!miniOwn&&miniPanelUp()){miniHide();return;}
     /* nothing of it in view (a board moved, a slide zoomed in): no bar
        at the window's edge for it */
     if(rr.right<=view.left||rr.left>=view.right||rr.bottom<=view.top

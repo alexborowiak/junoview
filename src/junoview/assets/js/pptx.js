@@ -339,19 +339,49 @@ window.JunoPptx = (function () {
       + '"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm>';
   }
 
-  /* A shadow is PowerPoint's own outer shadow. The deck's presets arrive
-     as fractions of the page's height (dx, dy, blur) and an alpha, so
-     they are the same share of a 16:9 slide and an A0 poster. It goes
-     last in spPr, after the outline, where the schema wants the effect
-     list. dx/dy are the direction the page draws the shadow in, in the
-     slide's frame (already turned with the object), so rotWithShape stays
-     "0", as PowerPoint's own presets write it. The shadow has a colour,
-     whose own alpha multiplies the shadow's (absent is black). */
-  function shadowXml(item, page) {
-    var s = item.shadow;
-    if (!s || !(s.alpha > 0)) return '';
-    return '<a:effectLst>' + outerShdw(s, page) + '</a:effectLst>';
+  /* the border of what is not a shape: item.line {color, swPct, dash} */
+  function edgeXml(item, page) {
+    var l = item.line;
+    return l ? '<a:ln w="' + lineWidthEmu(l, page, 0.41667) + '">'
+      + solidFill(l.color, item.op, 'FF6B57') + dashXml(l.dash)
+      + joinXml(item) + '</a:ln>' : '';
   }
+  /* A box, its corners `rad` of the page's height round. PowerPoint keeps
+     that as a share of the box's shorter side, up to half of it. */
+  function boxGeom(geo, rad, page) {
+    var side = Math.min(geo.w / 100 * page.wEmu, geo.h / 100 * page.hEmu);
+    return rad > 0 && side > 0 ? presetGeom('roundRect', { adj:
+      Math.min(50000, rad * page.hPt * 12700 / side * 100000) })
+      : presetGeom('rect');
+  }
+  /* An object's effects: a glow, a shadow, a reflection and soft edges, in
+     the schema's order, last in spPr after the outline. Their lengths
+     arrive as fractions of the page's height, so they are the same share
+     of a 16:9 slide and an A0 poster. */
+  function effectsXml(item, page) {
+    var pt = page.hPt * 12700, s = item.shadow, r = item.refl;
+    var out = (item.glow ? glowXml(item.glow, page) : '')
+      + (s && s.alpha > 0 ? outerShdw(s, page) : '')
+      + (r ? '<a:reflection blurRad="' + Math.round(r.blur * pt) + '" stA="'
+        + Math.round(r.alpha * 100000) + '" endPos="'
+        + Math.round(r.size * 100000) + '" dist="' + Math.round(r.dist * pt)
+        + '" dir="5400000" sy="-100000" algn="bl" rotWithShape="'
+        + (r.turn ? 1 : 0) + '"/>' : '')
+      + (item.soft > 0 ? '<a:softEdge rad="' + Math.round(item.soft * pt)
+        + '"/>' : '');
+    return out ? '<a:effectLst>' + out + '</a:effectLst>' : '';
+  }
+  function glowXml(g, page) {
+    return '<a:glow rad="' + Math.round(g.rad * page.hPt * 12700)
+      + '"><a:srgbClr val="' + hex(g.color, 'FFFFFF') + '"><a:alpha val="'
+      + Math.round(g.alpha * alphaOf(g.color) * 100000)
+      + '"/></a:srgbClr></a:glow>';
+  }
+  /* A shadow is PowerPoint's own outer shadow. dx/dy are the direction the
+     page draws it in, in the slide's frame (already turned with the
+     object), so rotWithShape stays "0", as PowerPoint's own presets write
+     it. Its colour's own alpha multiplies the shadow's (absent is
+     black). */
   function outerShdw(s, page) {
     var pt = page.hPt * 12700;
     var dist = Math.round(Math.sqrt(s.dx * s.dx + s.dy * s.dy) * pt);
@@ -382,34 +412,39 @@ window.JunoPptx = (function () {
     var out = ' lang="en-US" sz="' + Math.round(pt * 100) + '"';
     if (item.b) out += ' b="1"';
     if (item.i) out += ' i="1"';
-    if (item.u) out += ' u="sng"';
+    /* a highlight that is a line under the words, else an underline of a
+       kind and a colour of its own, else the plain one */
+    var fx = item.fx || {}, ul = item.ul
+      || (fx.ul != null ? fx.ul : item.u ? { k: 'sng' } : null);
+    if (ul) out += ' u="' + ul.k + '"';
     if (item.strike) out += ' strike="sngStrike"';
     /* PowerPoint's own offsets for superscript and subscript */
     if (item.baseline) out += ' baseline="' + item.baseline + '"';
-    /* the words' effects: their spacing in hundredths of a point, an
-       outline before the fill and a glow and a shadow after, where the
-       schema puts each */
-    var fx = item.fx || {};
+    /* the words' effects: capitals, their spacing in hundredths of a
+       point, an outline before the fill (a gradient, or their colour) and
+       a glow and a shadow after, where the schema puts each */
+    if (fx.cap) out += ' cap="' + fx.cap + '"';
     if (fx.chs) out += ' spc="' + Math.round(fx.chs * pt * 100) + '"';
     var body = fx.ln ? '<a:ln w="' + Math.max(1, Math.round(fx.ln.w
       * page.hPt * 12700)) + '">' + solidFill(fx.ln.color, null, '000000')
       + '</a:ln>' : '';
-    body += solidFill(item.color, opTimes(item.op, item.txop), 'FFFFFF');
+    var ink = opTimes(item.op, item.txop);
+    body += fx.gr ? gradFill(fx.gr, ink) : solidFill(item.color, ink, 'FFFFFF');
     if (fx.gl || fx.sh) body += '<a:effectLst>'
-      + (fx.gl ? '<a:glow rad="' + Math.round(fx.gl.rad * page.hPt * 12700)
-        + '"><a:srgbClr val="' + hex(fx.gl.color, 'FFFFFF')
-        + '"><a:alpha val="' + Math.round(fx.gl.alpha
-          * alphaOf(fx.gl.color) * 100000) + '"/></a:srgbClr></a:glow>' : '')
+      + (fx.gl ? glowXml(fx.gl, page) : '')
       + (fx.sh ? outerShdw(fx.sh, page) : '') + '</a:effectLst>';
     /* a highlighter mark, after the fill and before the typeface, where
        the schema puts it */
     if (item.hl) body += '<a:highlight><a:srgbClr val="'
       + hex(item.hl, 'FFFF00') + '"/></a:highlight>';
+    /* the line under the words, where its colour is not theirs */
+    if (ul && ul.c) body += '<a:uFill>' + solidFill(ul.c, null, '000000')
+      + '</a:uFill>';
     if (item.font) body += '<a:latin typeface="' + esc(item.font) + '"/>';
     /* a link on these words, after the typeface as the schema orders it;
        its relationship was made with the slide's (below) */
     if (item._hlink) body += item._hlink;
-    if (item._hh) body += handoutExt('words');
+    if (item._hh || item.hs || item._soft != null) body += wordsExt(item);
     return '<a:' + tag + out + '>' + body + '</a:' + tag + '>';
   }
   /* What a handout leaves blank, on an object or on words: an extension
@@ -420,6 +455,36 @@ window.JunoPptx = (function () {
     return '<a:extLst><a:ext uri="' + JV_EXT + '"><jv:handout'
       + ' xmlns:jv="https://junoview.com/ns/2026" hide="' + how + '"/>'
       + '</a:ext></a:extLst>';
+  }
+  /* ...and on words: blank in a handout, and the style of their highlight
+     (20d-highlights.js), which PowerPoint shows the nearest thing to. `as`
+     is the colour it was given here: changed there since, it is a highlight
+     of PowerPoint's and no longer this one. */
+  function wordsExt(item) {
+    var ns = ' xmlns:jv="https://junoview.com/ns/2026"';
+    return '<a:extLst><a:ext uri="' + JV_EXT + '">'
+      + (item._hh ? '<jv:handout' + ns + ' hide="words"/>' : '')
+      + (item._soft != null ? '<jv:soft' + ns + ' n="' + item._soft + '"/>'
+        : '')
+      + (item.hs ? '<jv:mark' + ns + ' as="' + (item.ul || item.hl
+        ? hex(item.ul ? item.ul.c : item.hl, 'FFFF00') : '') + '" d="'
+        + esc(item.hs) + '"/>' : '') + '</a:ext></a:extLst>';
+  }
+  /* Words bent into a shape, which PowerPoint has as a preset of its own
+     (deck/60i-office-text-shapes.js). Their settings in the deck are kept
+     with the object (objExt), with the preset and the frame they were
+     written as: changed in PowerPoint since, the shape is PowerPoint's. */
+  function warpXml(item, geo, page) {
+    var w = item.warp, k = w ? Object.keys(w.adj) : [];
+    if (!w) return '';
+    item._warp = [w.prst, k.map(function (n) { return w.adj[n]; }).join()]
+      .concat([['w', page.wEmu], ['h', page.hEmu]].map(function (d) {
+        return Math.max(1, Math.round((geo[d[0]] || 10) / 100 * d[1]));
+      })).join('|');
+    return '<a:prstTxWarp prst="' + w.prst + '"><a:avLst>' + k.map(
+      function (n) {
+        return '<a:gd name="' + n + '" fmla="val ' + w.adj[n] + '"/>';
+      }).join('') + '</a:avLst></a:prstTxWarp>';
   }
   /* A code box of ours, kept beside the text box PowerPoint shows (its
      source, language, colours, output and walkthrough, `item.jvd`), and a
@@ -433,6 +498,8 @@ window.JunoPptx = (function () {
     if (item.jvd) kids += '<jv:code' + ns + ' d="'
       + esc(JSON.stringify(item.jvd)) + '"/>';
     else if (item.jvStep) kids += '<jv:code' + ns + ' step="1"/>';
+    if (item._warp) kids += '<jv:warp' + ns + ' as="' + item._warp + '" d="'
+      + esc(JSON.stringify(item.warp.look)) + '"/>';
     return kids ? '<a:extLst><a:ext uri="' + JV_EXT + '">' + kids
       + '</a:ext></a:extLst>' : '';
   }
@@ -512,13 +579,16 @@ window.JunoPptx = (function () {
     else if (run.sub) r.baseline = -25000;
     if (run.color) r.color = run.color;
     if (run.font) r.font = run.font;   /* a face of its own */
-    if (run.fx) {                      /* over the box's */
-      r.fx = {};
-      [item.fx || {}, run.fx].forEach(function (f) {
-        for (var q in f) r.fx[q] = f[q];
-      });
-    }
+    r.fx = {};                         /* the box's, and its own over them */
+    [item.fx, run.fx].forEach(function (f) {
+      for (var q in f) r.fx[q] = f[q];
+    });
     r.hl = run.hl || '';
+    r.ul = run.ul || null;
+    r.hs = run.hs || '';
+    /* a gradient is not on highlighted words, nor the box's on words with a
+       colour of their own (20b tfxInk) */
+    if (r.hl || r.hs || (run.color && !(run.fx && run.fx.gr))) r.fx.gr = 0;
     r._hlink = run._hlink || '';
     r._hh = run.hh ? 1 : 0;
     /* words with a size of their own (em of the box's) */
@@ -535,6 +605,11 @@ window.JunoPptx = (function () {
   var BU_NUM = { number: 'arabicPeriod', paren: 'arabicParenR',
     alpha: 'alphaLcPeriod', 'alpha-upper': 'alphaUcPeriod',
     roman: 'romanLcPeriod', 'roman-upper': 'romanUcPeriod' };
+  /* ...and what is round the number, where a list says */
+  function buNum(item) {
+    var t = BU_NUM[item.lkind] || 'arabicPeriod';
+    return item.lnum ? t.replace(/(Period|ParenR)$/, item.lnum) : t;
+  }
   function buXml(item, num) {
     var out = '';
     if (item.lcol) out += '<a:buClr><a:srgbClr val="' + hex(item.lcol,
@@ -542,11 +617,22 @@ window.JunoPptx = (function () {
     if (item.lsz && +item.lsz !== 1)
       out += '<a:buSzPct val="' + Math.round(+item.lsz * 100000) + '"/>';
     if (num)
-      return out + '<a:buAutoNum type="' + (BU_NUM[item.lkind]
-        || 'arabicPeriod') + '"' + (+item.lstart > 1
-        ? ' startAt="' + Math.round(+item.lstart) + '"' : '') + '/>';
-    return out + '<a:buChar char="' + (BU_CHAR[item.lkind] || '&#8226;')
-      + '"/>';
+      return out + '<a:buAutoNum type="' + buNum(item) + '"'
+        + (+item.lstart > 1 ? ' startAt="' + Math.round(+item.lstart) + '"'
+          : '') + '/>';
+    return out + '<a:buChar char="' + (item.lchar ? esc(item.lchar)
+      : BU_CHAR[item.lkind] || '&#8226;') + '"/>';
+  }
+  /* A point's own look as the deck has it, in our own extension of its
+     properties. `as` is where its words and marker are and what its marker
+     is, as written beside it: changed in PowerPoint since, the look is
+     PowerPoint's. */
+  function paraExt(pa, mar, ind) {
+    return pa.look ? '<a:extLst><a:ext uri="' + JV_EXT
+      + '"><jv:para xmlns:jv="https://junoview.com/ns/2026" as="' + mar + '|'
+      + ind + '|' + (pa.num ? buNum(pa) : pa.lchar ? esc(pa.lchar)
+        : BU_CHAR[pa.lkind] || '&#8226;') + '" d="'
+      + esc(JSON.stringify(pa.look)) + '"/></a:ext></a:extLst>' : '';
   }
   /* A paragraph's marker is its own: the kind it draws at its level, its
      colour and size, its run's start. Writing the box's marker on every
@@ -558,11 +644,12 @@ window.JunoPptx = (function () {
     ['lkind', 'lcol', 'lsz', 'lstart'].forEach(function (k) {
       o[k] = (pa[k] != null && pa[k] !== '') ? pa[k] : item[k];
     });
+    o.lchar = pa.lchar; o.lnum = pa.lnum;
     return o;
   }
   function paragraphs(item, page) {
-    var align = { left: 'l', center: 'ctr', right: 'r', justify: 'just' }[
-      item.align] || 'l';
+    var ALGN = { left: 'l', center: 'ctr', right: 'r', justify: 'just' };
+    var align = ALGN[item.align] || 'l';
     /* em of the box's words to EMU, at the size the runs are written at */
     var pt = Math.max(1, (item.sizePct || 2.6) / 100 * page.hPt);
     function emu(em) { return Math.round(em * pt * 12700); }
@@ -593,11 +680,13 @@ window.JunoPptx = (function () {
           : pa.marEm != null ? emu(pa.marEm + boxInd) : 228600 * (lvl + 1);
         var ind = pa.indPct != null ? Math.round(pa.indPct * page.hPt * 127)
           : -(pa.hangEm != null ? emu(pa.hangEm) : 228600);
-        var props = '<a:pPr algn="' + align + '"' + tab
+        var props = '<a:pPr algn="' + (ALGN[pa.align] || align) + '"' + tab
           + (listed ? ' indent="' + ind + '" marL="' + mar + '"'
             : (pa.marEm != null && mar > 0 ? ' marL="' + mar + '"' : ''))
           + (lvl ? ' lvl="' + lvl + '"' : '') + '>'
-          + lnXml
+          /* (its own line spacing is in single lines) */
+          + (pa.lnSp > 0 ? '<a:lnSpc><a:spcPct val="'
+            + Math.round(pa.lnSp * 100000) + '"/></a:lnSpc>' : lnXml)
           /* a display formula stands clear of the words, as the slide
              sets one */
           + (pa.aftPct != null ? spcPts('spcBef', 0)
@@ -609,13 +698,17 @@ window.JunoPptx = (function () {
           + aftXml)
           + (pa.bullet ? buXml(buOf(item, pa), false)
             : pa.num ? buXml(buOf(item, pa), true) : '<a:buNone/>')
+          + (listed ? paraExt(pa, mar, ind) : '')
           + '</a:pPr>';
         var runs = (pa.runs || []).filter(function (r) { return r.t || r.br; });
         if (!runs.some(function (r) { return r.t; }))
           return '<a:p>' + props + runProps(item, page, 'endParaRPr') + '</a:p>';
-        /* a line break inside the paragraph (Shift+Enter) is <a:br/> */
+        /* a line break inside the paragraph (Shift+Enter) is <a:br/>, and
+           so is where the slide broke the line (`soft`), marked as one */
         return '<a:p>' + props + runs.map(function (r) {
-          return r.br ? '<a:br>' + runProps(item, page, 'rPr') + '</a:br>'
+          return r.br ? '<a:br>' + runProps(r.soft == null ? item
+            : Object.assign({}, item, { _soft: r.soft }), page, 'rPr')
+            + '</a:br>'
             : runXml(item, page, r, pa.head)
               + (r.no && item._plain ? runXml(item, page, { t: '   ' + r.no })
                 : ''); }).join('') + '</a:p>';
@@ -676,35 +769,21 @@ window.JunoPptx = (function () {
     }
     if (item.geom) return wordsShape(item, id, page, geo);
     var fop = opTimes(item.op, item.bgop);
-    var fill = item.bgc ? solidFill(item.bgc, fop) : '<a:noFill/>';
+    var fill = item.grad ? gradFill(item.grad, fop)
+      : item.bgc ? solidFill(item.bgc, fop) : '<a:noFill/>';
     if (item.fp) fill = paintFill(item.fp, fop) || fill;
     /* the box's own edge colour (a text style's, or a diagram step's
        accent edge): a hairline, as the canvas draws it. A box with none
        says nothing and PowerPoint draws none. */
     var edge = item.bdc ? '<a:ln w="'
       + (item.bwPt > 0 ? Math.round(item.bwPt * 12700) : 9525) + '">'
-      + solidFill(item.bdc, item.op)
-      + '</a:ln>' : '';
-    /* Curved text is a real PowerPoint effect, so it arrives warped and
-       still editable rather than as a picture. prstTxWarp must come
-       first inside bodyPr, and it cannot share the box with autofit —
-       a warped run is sized by its path, not by the shape. */
-    var arc = +item.arc || 0;
-    /* Measured against real PowerPoint: textArchUp is a true symmetric
-       arch and matches the canvas exactly. Its downward twin wraps text
-       around the bottom of the circle, so it reads inverted the way a
-       badge does. textCurve* stays upright but is a ramp that grows the
-       letters, not a bow. textArch* is the closer shape, so it wins. The
-       one asymmetry (a downward arch reads round the bottom in
-       PowerPoint, upright on the poster and in the PDF) is stated in the
-       Curve menu. The sweep must be given: an empty avLst renders all but
-       flat. */
-    var sweep = Math.round(Math.min(180, Math.abs(arc) * 3.2) * 60000);
-    var warp = arc
-      ? '<a:prstTxWarp prst="' + (arc > 0 ? 'textArchUp' : 'textArchDown')
-        + '"><a:avLst><a:gd name="adj" fmla="val ' + sweep + '"/>'
-        + '</a:avLst></a:prstTxWarp>'
-      : '';
+      + solidFill(item.bdc, item.op) + dashXml(item.bds)
+      + '</a:ln>' : edgeXml(item, page);
+    /* Words in a shape are a real PowerPoint effect, so they arrive bent
+       and still editable rather than as a picture. prstTxWarp must come
+       first inside bodyPr, and it cannot share the box with autofit: the
+       words are sized by the shape, not the shape by them. */
+    var warp = warpXml(item, geo, page);
     /* middle or bottom of a box that keeps its height: anchored there,
        and not auto-fitted, or PowerPoint would shrink the shape round the
        words and there would be nowhere left to sit */
@@ -712,34 +791,35 @@ window.JunoPptx = (function () {
       : (item.centred ? 'ctr' : 't');
     /* text in columns: PowerPoint's own column count, and the gap
        (spcCol, EMU) from the gap in em of the words, at the size the runs
-       are written at. A curved box never has columns. */
+       are written at */
     var cols = '';
-    if (+item.ncol > 1 && !arc) {
+    if (+item.ncol > 1) {
       var colPt = Math.max(1, (item.sizePct || 2.6) / 100 * page.hPt);
       cols = ' numCol="' + Math.min(3, Math.round(+item.ncol)) + '"'
         + ' spcCol="' + Math.round((+item.colGapEm || 0) * colPt * 12700)
         + '"';
     }
     /* AutoFit. Shrink is normAutofit, with the scale the slide drew the
-       words at. A box that keeps its height any other way (Fixed, a
-       curve, words in its middle or foot) is noAutofit. A box that grows
-       with its words is spAutoFit. */
+       words at. A box that keeps its height any other way (Fixed, words
+       in its middle or foot) is noAutofit. A box that grows with its words
+       is spAutoFit. */
     var fs = +item.fontScale;
-    var autofit = arc ? '<a:noAutofit/>'
+    var autofit = warp ? '<a:noAutofit/>'
       : item.fit === 'shrink'
         ? '<a:normAutofit' + (fs > 0 && fs < 1
           ? ' fontScale="' + Math.round(fs * 100000) + '"' : '') + '/>'
       : (item.va || item.fit === 'fixed') ? '<a:noAutofit/>'
       : '<a:spAutoFit/>';
-    var bodyPr = '<a:bodyPr wrap="' + (item.nowrap ? 'none' : 'square') + '"'
+    var bodyPr = '<a:bodyPr' + (warp ? rotAttr(item.warp.rot) : '')
+      + ' wrap="' + (item.nowrap ? 'none' : 'square') + '"'
       + (item.ins ? insXml(item.ins, page) : '') + cols + ' anchor="' + anchor
       + '">' + warp + autofit + '</a:bodyPr>';
     return '<p:sp>'
       + nvSp(id, item.name || ('Text ' + id), ' txBox="1"', item._link,
         hasMath(item) ? item.descr : '')
       + '<p:spPr>' + xfrm(geo, page)
-      + '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>' + fill + edge
-      + shadowXml(item, page) + '</p:spPr>'
+      + boxGeom(geo, item.rad, page) + fill + edge
+      + effectsXml(item, page) + '</p:spPr>'
       + '<p:txBody>' + bodyPr
       + '<a:lstStyle/>' + paragraphs(item, page) + '</p:txBody></p:sp>';
   }
@@ -760,12 +840,8 @@ window.JunoPptx = (function () {
      turned back. */
   function wordsShape(item, id, page, geo) {
     geo.flipH = item.flipH; geo.flipV = item.flipV;
-    var ln = item.line
-      ? '<a:ln w="' + lineWidthEmu(item.line, page, 0.41667) + '">'
-        + solidFill(item.line.color, item.op, 'FF6B57')
-        + dashXml(item.line.dash) + joinXml(item) + '</a:ln>'
-      : '<a:ln><a:noFill/></a:ln>';
-    var ins = insXml(item.ins, page);
+    var ln = edgeXml(item, page) || '<a:ln><a:noFill/></a:ln>';
+    var ins = insXml(item.ins, page), warp = warpXml(item, geo, page);
     var fs = +item.fontScale;
     var fit = item.fit === 'grow' ? '<a:spAutoFit/>'
       : item.fit === 'shrink'
@@ -780,14 +856,17 @@ window.JunoPptx = (function () {
     }
     return '<p:sp>' + nvSp(id, item.name || ('Shape ' + id), '', item._link)
       + '<p:spPr>' + xfrm(geo, page)
-      + (item.rings ? ringsGeom(item.rings) : presetGeom(item.geom, item.adj))
+      + (item.rings ? ringsGeom(item.rings)
+        : item.rad > 0 ? boxGeom(geo, item.rad, page)
+          : presetGeom(item.geom, item.adj))
       + shapeFillXml({ grad: item.grad, fill: item.fill, op: item.op,
         bgop: item.bgop, fp: item.fp })
-      + ln + shadowXml(item, page) + '</p:spPr><p:txBody><a:bodyPr'
-      + (item.flipV ? ' rot="10800000"' : '') + ' wrap="'
+      + ln + effectsXml(item, page) + '</p:spPr><p:txBody><a:bodyPr'
+      + rotAttr((item.flipV ? 180 : 0) + (warp ? item.warp.rot : 0))
+      + ' wrap="'
       + (item.nowrap ? 'none' : 'square') + '"' + ins + cols + ' anchor="'
       + (item.va === 'm' ? 'ctr' : item.va === 'b' ? 'b' : 't') + '">'
-      + fit + '</a:bodyPr><a:lstStyle/>' + paragraphs(item, page)
+      + warp + fit + '</a:bodyPr><a:lstStyle/>' + paragraphs(item, page)
       + '</p:txBody></p:sp>';
   }
 
@@ -820,13 +899,29 @@ window.JunoPptx = (function () {
       (item.swPct != null ? item.swPct : 0.14) / 100 * page.hPt * 12700));
     /* a table with no rules says so, or PowerPoint draws its own table
        style's hairlines round every cell */
-    var border = ['L', 'R', 'T', 'B'].map(function (side) {
-      return item.grid
-        ? '<a:ln' + side + ' w="' + lnW + '">'
-          + solidFill(item.line || item.color, null, 'FFFFFF')
-          + '</a:ln' + side + '>'
-        : '<a:ln' + side + '><a:noFill/></a:ln' + side + '>';
-    }).join('');
+    function edges(own) {
+      return ['L', 'R', 'T', 'B'].map(function (side, i) {
+        /* `own` is a cell's lines, [top, right, bottom, left], as shares of
+           the weight; without it every side has the one */
+        var k = own ? own[[3, 1, 0, 2][i]] : item.grid ? 1 : 0;
+        return k
+          ? '<a:ln' + side + ' w="' + Math.round(lnW * k) + '">'
+            + solidFill(item.line || item.color, null, 'FFFFFF')
+            + '</a:ln' + side + '>'
+          : '<a:ln' + side + '><a:noFill/></a:ln' + side + '>';
+      }).join('');
+    }
+    var border = edges(null);
+    /* the room round a cell's words, which the slide keeps in percent of
+       the page's height (left, top, right, bottom), and where they sit */
+    var mar = item.ins
+      ? ['L', 'T', 'R', 'B'].map(function (side, i) {
+          return ' mar' + side + '="' + Math.max(0, Math.round(
+            (+item.ins[i] || 0) / 100 * page.hEmu)) + '"';
+        }).join('')
+      : ' marL="45720" marR="45720" marT="27432" marB="27432"';
+    var sit = item.va === 'm' ? ' anchor="ctr"'
+      : item.va === 'b' ? ' anchor="b"' : '';
     /* A merged header is a real merge. `spans` describes the group row a
        structured table puts above its header ("2020" over three months).
        OOXML spells a span as gridSpan on the first cell plus hMerge="1"
@@ -872,7 +967,7 @@ window.JunoPptx = (function () {
         var val = merged ? '' : (row[ci] == null ? '' : String(row[ci]));
         var lk = (looks && looks[ri] && looks[ri][ci]) || {};
         var run = { sizePct: item.sizePct, color: lk.ink || item.color,
-          font: item.font, b: head || groupRow || !!lk.b };
+          font: item.font, b: lk.b != null ? !!lk.b : head || groupRow };
         /* each column's alignment, as the slide draws it (a column of
            numbers to the right), the header's the table's own */
         var al = TBL_ALIGN[(head || groupRow) ? item.align
@@ -898,8 +993,9 @@ window.JunoPptx = (function () {
         if (cfp) fill = paintFill(cfp) || fill;
         cells.push('<a:tc' + attr + '><a:txBody><a:bodyPr/><a:lstStyle/>'
           + para
-          + '</a:txBody><a:tcPr marL="45720" marR="45720" marT="27432" '
-          + 'marB="27432">' + border + fill + '</a:tcPr></a:tc>');
+          + '</a:txBody><a:tcPr' + mar + sit + '>'
+          + (item.sides && item.sides[ri] ? edges(item.sides[ri][ci]) : border)
+          + fill + '</a:tcPr></a:tc>');
       }
       return '<a:tr h="' + rowH + '">' + cells.join('') + '</a:tr>';
     }).join('');
@@ -908,7 +1004,8 @@ window.JunoPptx = (function () {
        the style stripped */
     var tblPr = '<a:tblPr firstRow="' + ((item.thead || spans) ? 1 : 0)
       + '"' + (item.first ? ' firstCol="1"' : '')
-      + ' bandRow="' + (item.looks ? (item.band ? 1 : 0) : 1) + '"/>';
+      + ' bandRow="' + (item.looks ? (item.band ? 1 : 0) : 1) + '">'
+      + effectsXml(item, page) + '</a:tblPr>';
     /* a table's click action rides in its cNvPr as a chart's does: the
        slide's relationship was made for it, and a self-closed cNvPr would
        leave that relationship pointing from nothing */
@@ -1043,12 +1140,15 @@ window.JunoPptx = (function () {
     if (p.b || p.c)
       out += '<a:lum' + (p.b ? ' bright="' + Math.round(+p.b * 1000) + '"' : '')
         + (p.c ? ' contrast="' + Math.round(+p.c * 1000) + '"' : '') + '/>';
-    /* the colour that is see-through, and the two a recoloured picture is
-       drawn in, before the rest as the slide does */
+    /* the colour that is see-through, black and white either side of a
+       lightness, and the two a recoloured picture is drawn in, before the
+       rest as the slide does */
     if (p.duo && p.duo.length === 2)
       out = '<a:duotone>' + p.duo.map(function (c) {
         return '<a:srgbClr val="' + hex(c, '000000') + '"/>'; }).join('')
         + '</a:duotone>' + out;
+    if (+p.th > 0) out = '<a:biLevel thresh="'
+      + Math.round(Math.min(100, +p.th) * 1000) + '"/>' + out;
     if (p.tc) out = '<a:clrChange><a:clrFrom><a:srgbClr val="'
       + hex(p.tc, 'FFFFFF') + '"/></a:clrFrom><a:clrTo><a:srgbClr val="'
       + hex(p.tc, 'FFFFFF') + '"><a:alpha val="0"/></a:srgbClr></a:clrTo>'
@@ -1109,8 +1209,8 @@ window.JunoPptx = (function () {
         + '"/></a:ext></a:extLst>' : '')
       + '</a:blip>' + src + '<a:stretch><a:fillRect/></a:stretch>',
       sp: xfrm(geo, page)
-      + '<a:prstGeom prst="' + geom + '"><a:avLst/></a:prstGeom>'
-      + shadowXml(item, page) };
+      + (geom === 'rect' ? boxGeom(geo, item.rad, page) : presetGeom(geom))
+      + edgeXml(item, page) + effectsXml(item, page) };
   }
   function picShape(item, id, rid, page) {
     var p = picParts(item, rid, page);
@@ -1142,10 +1242,8 @@ window.JunoPptx = (function () {
       + '"/></p:ext></p:extLst></p:nvPr></p:nvPicPr>'
       + '<p:blipFill><a:blip r:embed="' + rids.poster + '"/>'
       + '<a:stretch><a:fillRect/></a:stretch></p:blipFill>'
-      + '<p:spPr>' + xfrm(item, page)
-      + '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
-      /* a clip's shadow leaves too */
-      + shadowXml(item, page) + '</p:spPr></p:pic>';
+      + '<p:spPr>' + xfrm(item, page) + boxGeom(item, item.rad, page)
+      + edgeXml(item, page) + effectsXml(item, page) + '</p:spPr></p:pic>';
   }
 
   /* declared below picShape, which reads it: `var` hoists and
@@ -1241,7 +1339,7 @@ window.JunoPptx = (function () {
     return '<p:sp>'
       + nvSp(id, item.name || ('Shape ' + id), '', item._link)
       + '<p:spPr>' + xfrm(item, page) + geom + fill
-      + stroke + shadowXml(item, page)
+      + stroke + effectsXml(item, page)
       + '</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p/>'
       + '</p:txBody></p:sp>';
   }
@@ -1316,24 +1414,17 @@ window.JunoPptx = (function () {
     var pts = item.pts || [];
     var many = (item.strokes || []).filter(function (p) {
       return p && p.length >= 2; });
-    if (many.length > 1) {
-      var ln2 = '<a:ln w="' + lineWidthEmu(item, page, 0.41667)
-        + '" cap="rnd">' + solidFill(item.color, item.op, '8AA0B0')
-        + dashXml(item.dash) + '<a:round/></a:ln>';
-      return '<p:sp>' + nvSp(id, item.name || ('Drawing ' + id), '',
-        item._link) + '<p:spPr>' + xfrm(item, page) + freeformGeomAll(many, item.smooth)
-        + '<a:noFill/>' + ln2 + '</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/>'
-        + '<a:p/></p:txBody></p:sp>';
-    }
-    if (pts.length < 2) return '';
+    if (many.length < 2 && pts.length < 2) return '';
     var stroke = '<a:ln w="' + lineWidthEmu(item, page, 0.41667)
       + '" cap="rnd">'
       + solidFill(item.color, item.op, '8AA0B0')
       + dashXml(item.dash) + '<a:round/></a:ln>';
     return '<p:sp>' + nvSp(id, item.name || ('Drawing ' + id), '',
       item._link) + '<p:spPr>' + xfrm(item, page)
-      + freeformGeom(pts, item.smooth) + '<a:noFill/>'
-      + stroke + '</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p/>'
+      + (many.length > 1 ? freeformGeomAll(many, item.smooth)
+        : freeformGeom(pts, item.smooth)) + '<a:noFill/>'
+      + stroke + effectsXml(item, page)
+      + '</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p/>'
       + '</p:txBody></p:sp>';
   }
 
@@ -1365,7 +1456,8 @@ window.JunoPptx = (function () {
       + dashXml(item.dash)
       /* headEnd is the START of the line in OOXML, tailEnd the finish */
       + endXml('headEnd', item.tail, item.hsz)
-      + endXml('tailEnd', item.head, item.hsz) + '</a:ln>';
+      + endXml('tailEnd', item.head, item.hsz) + '</a:ln>'
+      + effectsXml(item, page);
     /* PowerPoint has real curved and elbowed connectors, so a curve or a
        bend stays editable there rather than being flattened to a
        straight line */
@@ -1404,13 +1496,17 @@ window.JunoPptx = (function () {
   function shapeParts(item, page) {
     var make = { rect: rectShape, line: lineShape, draw: drawShape,
         text: textShape1 }[item.t],
-      m = make && /<p:spPr>(<a:xfrm[\s\S]*?<\/a:xfrm>)([\s\S]*?)<\/p:spPr>/
-        .exec(make(item, 1, page)),
+      xml = make ? make(item, 1, page) : '',
+      m = /<p:spPr>(<a:xfrm[\s\S]*?<\/a:xfrm>)([\s\S]*?)<\/p:spPr>/
+        .exec(xml),
       at = m && /<a:off x="(-?\d+)" y="(-?\d+)"\/><a:ext cx="(\d+)" cy="(\d+)"/
         .exec(m[1]);
     return at && { x: +at[1], y: +at[2], w: +at[3], h: +at[4],
       xfrm: m[1].replace(/<a:off [^>]*>/, '<a:off x="0" y="0"/>'),
-      look: m[2] };
+      look: m[2],
+      /* words bent to a shape: the rest of their bodyPr, and our note */
+      body: item._warp && /<a:bodyPr([\s\S]*?)<\/a:bodyPr>/.exec(xml)[1],
+      ext: item._warp && objExt({ _warp: item._warp, warp: item.warp }) };
   }
 
   /* --------------------------------------------------------------- parts */
@@ -1777,7 +1873,7 @@ window.JunoPptx = (function () {
      (chartIsEx). Returns null when it draws nothing. It counts visible
      series, not any series: an all-hidden chart would write a plotArea
      with no chart group in it. */
-  function chartParts(item, pt) {
+  function chartParts(item, pt, page) {
     if (!(item.series || []).some(function (se) { return se && !se.hide; })) {
       return null;
     }
@@ -1786,6 +1882,7 @@ window.JunoPptx = (function () {
       Object.keys(item.more).forEach(function (k) { item[k] = item.more[k]; });
     }
     item._pt = pt;
+    item._page = page;
     var newer = chartIsEx(item);
     var plain = newer || item.ct === 'hist' ? chartPlain(item) : item;
     var out = { xml: chartXml(plain), book: chartWorkbook(plain), ex: null };
@@ -1796,6 +1893,11 @@ window.JunoPptx = (function () {
         colors: chartExColors(item), style: chartExStyle(item) };
     }
     return out;
+  }
+  /* a chart's own border and effects, on a slide */
+  function chartLook(item) {
+    return item._page
+      ? edgeXml(item, item._page) + effectsXml(item, item._page) : '';
   }
   /* ---- The charts PowerPoint 2016 added ----
      A histogram, a box plot and a waterfall have no <c:chart> of their
@@ -1979,7 +2081,8 @@ window.JunoPptx = (function () {
         + (item.legpos === 'inside' ? 'min' : 'ctr') + '" overlay="'
         + (item.legpos === 'inside' ? 1 : 0) + '">' + cxTxPr(item, 10)
         + '</cx:legend>' : '')
-      + '</cx:chart><cx:spPr><a:noFill/>' + line('', 9525) + '</cx:spPr>'
+      + '</cx:chart><cx:spPr><a:noFill/>'
+      + (chartLook(item) || line('', 9525)) + '</cx:spPr>'
       + '</cx:chartSpace>';
   }
   /* the colours PowerPoint gives the parts of the chart, and its legend,
@@ -2352,11 +2455,15 @@ window.JunoPptx = (function () {
         + '</c:tx><c:overlay val="0"/></c:title><c:autoTitleDeleted '
         + 'val="0"/>'
       : '<c:autoTitleDeleted val="1"/>';
+    /* its border, and its effects. PowerPoint rounds a chart's corners by
+       as much as it likes. */
+    var look = chartLook(item);
     return XML_HEAD
       + '<c:chartSpace xmlns:c="' + CHART_NS + '" xmlns:a="'
       + 'http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="'
       + 'http://schemas.openxmlformats.org/officeDocument/2006/'
-      + 'relationships"><c:chart>' + title
+      + 'relationships">' + (look ? '<c:roundedCorners val="'
+        + (item.rad > 0 ? 1 : 0) + '"/>' : '') + '<c:chart>' + title
       + '<c:plotArea><c:layout/>' + body
       + (pieish ? '' : chartAxes(item, hasY2))
       + '</c:plotArea>'
@@ -2365,7 +2472,7 @@ window.JunoPptx = (function () {
       /* a box with fewer outliers than another has none, not some at 0;
          a blank in a line is a gap in it */
       + (/^(boxlines|line|scatter)$/.test(item.ct) ? '<c:dispBlanksAs val="gap"/>' : '')
-      + '</c:chart>'
+      + '</c:chart>' + (look ? '<c:spPr><a:noFill/>' + look + '</c:spPr>' : '')
       /* the deck's ink, or chart text vanishes on a dark slide */
       /* ...and its face, when the deck names one */
       + chartTxPr(item, 9)
@@ -3292,7 +3399,7 @@ window.JunoPptx = (function () {
           if (tbl) body += tbl; else skipped++;
         } else if (item.t === 'chart') {
           var parts = chartParts(item,
-            (item.h || 10) / 100 * page.hEmu / 12700);
+            (item.h || 10) / 100 * page.hEmu / 12700, page);
           if (!parts) { skipped++; return; }
           charts.push(parts);
           var crid = 'rIdC' + charts.length;
@@ -3319,8 +3426,9 @@ window.JunoPptx = (function () {
         } else {
           skipped++;
         }
-        /* hidden in handouts, or a code box's own */
-        if ((item.hoh || item.jvd || item.jvStep) && body.length > emitted)
+        /* hidden in handouts, a code box's own, or a text shape's */
+        if ((item.hoh || item.jvd || item.jvStep || item._warp)
+            && body.length > emitted)
           body = body.slice(0, emitted)
             + objOn(body.slice(emitted), objExt(item));
         if (body.length > emitted) landed.push({ grp: item.grp, id: id,

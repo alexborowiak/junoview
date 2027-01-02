@@ -602,6 +602,7 @@
     var inline=cs.display==='inline'&&el.tagName!=='svg'&&!vgLeaf(el);
     var rs=inline?[].slice.call(el.getClientRects()).map(function(q){
       return vgR(X,q,el);}):[vgRect(X,el)];
+    if(inline&&el.classList.contains('hl-fx')) return vgHigh(X,el,cs,rs);
     var out='',last=rs.length-1;
     rs.forEach(function(r,i){
       if(r.w<=0&&r.h<=0) return;
@@ -609,6 +610,17 @@
     });
     if(cs.display==='list-item') out+=vgMarker(X,el,cs);
     return out;
+  }
+  /* a highlight with a style (20d): each line's piece as it is drawn at
+     that size. Its box has the room a repeated tile is given in it. */
+  function vgHigh(X,el,cs,rs){
+    var z=vgZoom(X,el),em=vgPx(cs.fontSize)*z,
+      f=hlsOf(el.getAttribute('data-hs')),p=['Left','Top','Right','Bottom']
+        .map(function(k){return vgPx(cs['padding'+k])*z;});
+    if(!f||!f.c||!(em>0)) return '';
+    return rs.map(function(r){
+      var b={x:r.x+p[0],y:r.y+p[1],w:r.w-p[0]-p[2],h:r.h-p[1]-p[3]};
+      return b.w>0&&b.h>0?hlsAt(f,b,em,el.__hlsCut):'';}).join('');
   }
   function vgBoxAt(X,el,cs,r,piece){
     r=vgSnap(r);
@@ -886,9 +898,11 @@
     return id;
   }
   /* ---- borders ------------------------------------------------------------ */
-  function vgDash(style,w,len){
+  function vgDash(style,w,len,words){
     if(style!=='dashed'&&style!=='dotted') return '';
-    var dash=style==='dotted'?w:(w>=3?w*2:w*3),gap=style==='dotted'?w:dash;
+    var dash=style==='dotted'?w:(w>=3?w*2:w*3),
+      /* (under words the gaps are shorter than a border's) */
+      gap=style==='dotted'?w:words?dash-w:dash;
     /* the gap that fits a whole number of dashes, as the browser picks it */
     var lo=Math.max(1,Math.floor((len+gap)/(dash+gap))),hi=lo+1;
     var gl=lo>1?(len-lo*dash)/(lo-1):gap,gh=(len-hi*dash)/(hi-1);
@@ -1024,9 +1038,14 @@
   function vgRaster(X,el,whole,self){
     var r=vgRect(X,el);
     if(!(r.w>0&&r.h>0)) return '';
+    /* (drawn by itself, all of it is shown: what is hidden on the slide, as
+       the straight words of a bent box are, is told to stay so) */
+    var all=[el].concat($$('*',el)),hid=all.filter(function(n){
+      return vgCS(n).visibility==='hidden';});
+    if(hid.length===all.length) return '';
     var x=Math.floor(r.x)-1,y=Math.floor(r.y)-1;
     var q={x:x,y:y,w:Math.ceil(r.x+r.w)+1-x,h:Math.ceil(r.y+r.h)+1-y};
-    X.ras.push({el:el,r:q,whole:!!whole,self:!!self});
+    X.ras.push({el:el,r:q,whole:!!whole,self:!!self,hid:hid});
     return '\u0001'+(X.ras.length-1)+'\u0002';
   }
   function vgFillRasters(X,body){
@@ -1040,12 +1059,23 @@
       ups.forEach(function(u){u.setAttribute('data-jv-up','1');});
       if(!q.whole) q.el.setAttribute('data-jv-up','1');
       if(q.self) q.el.setAttribute('data-jv-self','1');
+      q.hid.forEach(function(u){u.setAttribute('data-jv-hid','1');});
+      /* what is turned inside it is turned again while it is drawn */
+      var turned=[];
+      X.tr.forEach(function(v,t){
+        if(t===q.el||!q.el.contains(t)) return;
+        turned.push(t);
+        t.style.setProperty('transform','matrix('+v.m.join(',')+')','important');
+      });
       return spDraw(X.page,X.css,{k:3,only:q.el,crop:q.r,clear:1}).then(function(d){
         made[n]='<image x="'+vgN(q.r.x)+'" y="'+vgN(q.r.y)+'" width="'+vgN(q.r.w)
           +'" height="'+vgN(q.r.h)+'" href="'+d.cv.toDataURL('image/png')+'"/>';
       }).then(function(){
         ups.concat([q.el]).forEach(function(u){
           u.removeAttribute('data-jv-up');u.removeAttribute('data-jv-self');});
+        q.hid.forEach(function(u){u.removeAttribute('data-jv-hid');});
+        turned.forEach(function(t){
+          t.style.setProperty('transform','none','important');});
       }).then(next);
     }
     return Promise.resolve().then(next);
@@ -1337,7 +1367,9 @@
     var at='';
     [].slice.call(n.attributes).forEach(function(a){
       if(VG_SKIP.test(a.name)) return;
-      var v=a.value;
+      var v=a.value,len=n[a.name]&&n[a.name].baseVal;
+      /* a share of the SVG it is in, which is not one of its own there */
+      if(!inDefs&&/%\s*$/.test(v)&&len&&len.value!=null) v=vgN(len.value);
       if(/^(xlink:)?href$/.test(a.name)){
         /* curved words say it both ways, and twice is no XML */
         if(/ (xlink:)?href="/.test(at)) return;
@@ -1592,7 +1624,7 @@
     var rtl=VG_RTL.test(n.nodeValue);
     var split=cs.textAlign==='justify'||vgPx(cs.wordSpacing)!==0;
     var ps=vgPieces(X,n,el,split&&!rtl,cs.hyphens==='auto'),out='';
-    var up=cs.textTransform,deco=vgDeco(el);
+    var up=cs.textTransform,deco=vgDeco(el,z);
     var m=vgAscent(cs,size);
     var sh=cs.textShadow&&cs.textShadow!=='none'?cs.textShadow:'';
     /* right-to-left words come back a letter at a time: a line of them is
@@ -1600,13 +1632,18 @@
        word in an English line leaves the line running left to right) */
     if(rtl) ps=vgRtlLines(ps);
     if(!math&&!rtl&&ps.length>1) out+=vgInitial(X,n,el,cs,ps,size,m,col);
-    ps.forEach(function(p){
-      /* a logbook's column goes on past its page, unseen (it is moved up by
-         the pages before it, so its place is where it is moved to). Without
-         this a second page would get the first one's words, clipped away,
-         and none of its own. */
+    /* a logbook's column goes on past its page, unseen (it is moved up by
+       the pages before it, so its place is where it is moved to). Without
+       this a second page would get the first one's words, clipped away,
+       and none of its own. */
+    ps=ps.filter(function(p){
       var py=p.y*(X.sk||1)+(X.sy||0);
-      if(!X.rot&&(py>X.h+60||py+p.h<-60||p.x>X.w+60||p.r<-60)) return;
+      return X.rot||!(py>X.h+60||py+p.h<-60||p.x>X.w+60||p.r<-60);
+    });
+    var rules=deco&&deco.own.length?vgRules(X,deco.own,ps,cs,size,m,z):null;
+    if(deco&&!deco.line) deco=null;
+    if(rules) out+=rules.under;
+    ps.forEach(function(p){
       var t=p.t;
       if(up==='uppercase') t=t.toUpperCase();
       else if(up==='lowercase') t=t.toLowerCase();
@@ -1629,14 +1666,15 @@
         +(cs.fontWeight!=='400'?' font-weight="'+cs.fontWeight+'"':'')
         +(cs.fontStyle!=='normal'?' font-style="'+cs.fontStyle+'"':'')
         +(cs.fontVariantCaps&&cs.fontVariantCaps!=='normal'
-          ?' font-variant="'+cs.fontVariantCaps+'"':'');
+          ?' font-variant="'+cs.fontVariantCaps+'"':'')
+        +(cs.fontVariantNumeric&&cs.fontVariantNumeric!=='normal'
+          ?' style="font-variant-numeric:'+cs.fontVariantNumeric+'"':'');
       var ls=vgPx(cs.letterSpacing)*z;
       if(ls) at+=' letter-spacing="'+vgN(ls)+'"';
       if(rtl&&cs.direction==='rtl') at=at.replace(' x="'+vgN(p.x)+'"',' x="'+vgN(p.r)+'" direction="rtl"');
       else if(!rtl&&!ls&&!math&&!tail&&!p.hy&&Array.from(t).length>1)
         at+=' textLength="'+vgN(w)+'"';
-      if(deco) at+=' text-decoration="'+deco.line+'"'
-        +(deco.col?' style="text-decoration-color:'+deco.col+'"':'');
+      if(deco) at+=' text-decoration="'+deco.line+'"';
       if(/^\s|\s$|\s\s/.test(t)) at+=' xml:space="preserve"';
       if(tail&&!rtl&&!deco) t=t.replace(/\s+$/,'');
       var ink=vgFill('fill',col)+(stroke?vgFill('stroke',stroke)+' stroke-width="'
@@ -1645,7 +1683,7 @@
       if(sh) out+=vgTextShadow(X,sh,at,t,p,z);
       out+='<text'+at+ink+'>'+vgEsc(t)+'</text>';
     });
-    return out;
+    return out+(rules?rules.over:'');
   }
   /* A drop CAP (CSS initial-letter) is drawn by the browser as tall as so
      many lines, standing on the last of them; what can be measured of it
@@ -1701,20 +1739,119 @@
         +'</text></g>';
     }).join('');
   }
-  /* underline and the rest: an ancestor's line runs under all its words */
-  function vgDeco(el){
-    var lines=[],col='';
+  /* underline and the rest: an ancestor's line runs under all its words.
+     `line`: the plain ones, which an SVG's words have as well; `own`: one
+     of another kind, colour or weight, which they have not (vgRules) */
+  function vgDeco(el,z){
+    var lines=[],own=[],ink=vgCol(vgCS(el).color);
     for(var e=el;e&&e.nodeType===1&&!e.classList.contains('print-page');e=e.parentElement){
       var cs=vgCS(e),l=cs.textDecorationLine;
       if(l&&l!=='none'){
-        l.split(' ').forEach(function(x){if(lines.indexOf(x)<0) lines.push(x);});
-        var c=vgCol(cs.textDecorationColor),own=vgCol(vgCS(el).color);
-        if(c&&own&&c.c!==own.c) col=c.c;
+        var c=vgCol(cs.textDecorationColor),st=cs.textDecorationStyle||'solid',
+          w=/px$/.test(cs.textDecorationThickness||'')
+            ?vgPx(cs.textDecorationThickness)*z:0,
+          off=/px$/.test(cs.textUnderlineOffset||'')
+            ?vgPx(cs.textUnderlineOffset)*z:null,
+          plain=st==='solid'&&!w&&!(c&&ink&&c.c!==ink.c);
+        l.split(' ').forEach(function(x){
+          if(!plain){if(c) own.push({line:x,st:st,c:c,w:w,off:off});}
+          else if(lines.indexOf(x)<0) lines.push(x);
+        });
       }
       if(/inline-block|inline-flex|inline-table/.test(cs.display)
          ||/absolute|fixed/.test(cs.position)||cs.float!=='none') break;
     }
-    return lines.length?{line:lines.join(' '),col:col}:null;
+    return lines.length||own.length?{line:lines.join(' '),own:own}:null;
+  }
+  /* Those lines as the browser draws them: under the words by half a line's
+     weight, one to each row of them, and clear of the letters that hang
+     into it. {under, over}: what is drawn before the words, and after. */
+  function vgRules(X,own,ps,cs,size,m,z){
+    var out={under:'',over:''},rows=[],a=Math.round(m.a),d=Math.round(m.d);
+    ps.forEach(function(p){
+      var q=rows[rows.length-1];
+      if(q&&Math.abs(q.y-p.y)<0.6&&Math.abs(q.h-p.h)<0.6){
+        q.x=Math.min(q.x,p.x);q.r=Math.max(q.r,p.r);q.ps.push(p);
+      } else rows.push({x:p.x,r:p.r,y:p.y,h:p.h,ps:[p]});
+    });
+    rows.forEach(function(q){
+      var on=q.y+(Math.abs(a+d-q.h)<1.01?a+(q.h-a-d)/2:q.h*m.a/(m.a+m.d)),
+        base=Math.round(on);
+      own.forEach(function(l){
+        var w=l.w?Math.max(1,Math.round(l.w)):Math.max(1,size/10),
+          thru=l.line==='line-through',
+          y=thru?-m.a/3-w/2:l.line==='overline'?-a
+            :l.off!=null?Math.round(l.off):Math.max(1,Math.ceil(w/2)),
+          k=vgRule(l.st,q.x,q.r,(/^d[ao]/.test(l.st)?on:base)+y,w,l.c),
+          gaps=l.line==='underline'?vgHang(q,cs,size,z,base,k.y-base,k.h,w):[];
+        if(gaps.length||l.st==='wavy'){
+          var id=vgId(X,'c'),x=Math.floor(q.x),cut='';
+          gaps.concat([[q.r,q.r]]).forEach(function(g){
+            if(g[0]>x) cut+='<rect x="'+vgN(x)+'" y="'+vgN(k.y-w)+'" width="'
+              +vgN(g[0]-x)+'" height="'+vgN(k.h+2*w)+'"/>';
+            x=Math.max(x,g[1]);
+          });
+          X.defs.push('<clipPath id="'+id+'">'+cut+'</clipPath>');
+          k.x='<g clip-path="url(#'+id+')">'+k.x+'</g>';
+        }
+        out[thru?'over':'under']+=k.x;
+      });
+    });
+    return out;
+  }
+  /* one line from x to r with its top at y: {x: drawn, y, h: its room} */
+  function vgRule(st,x,r,y,w,c){
+    var h=Math.max(1,Math.floor(w)),t=Math.round(y);
+    function bar(at){return '<rect x="'+vgN(x)+'" y="'+vgN(at)+'" width="'
+      +vgN(r-x)+'" height="'+vgN(h)+'"'+vgFill('fill',c)+'/>';}
+    if(st==='double')
+      return {x:bar(t)+bar(Math.round(y+w+1)),y:t,h:Math.round(y+w+1)+h-t};
+    /* (the wave goes on to a whole one, and is cut at the words' end) */
+    if(st==='wavy'){
+      var wide=1+2*Math.round(2*w+0.5),up=0.5+Math.round(3*w+0.5),
+        my=Math.round(y+w+1)+0.5,px=x,p='M'+vgN(px)+' '+vgN(my);
+      for(;px<r;px+=wide) p+='C'+vgN(px+wide/2)+' '+vgN(my+up)+' '
+        +vgN(px+wide/2)+' '+vgN(my-up)+' '+vgN(px+wide)+' '+vgN(my);
+      return {x:'<path d="'+p+'" fill="none"'+vgFill('stroke',c)
+        +' stroke-width="'+vgN(w)+'"/>',y:my-up*0.29-w/2,h:up*0.58+w};
+    }
+    if(st==='dotted'||st==='dashed'){
+      var W=Math.round(w),mid=Math.floor(y+Math.max(w/2,0.5))+(W%2)/2;
+      x=Math.floor(x);r=Math.floor(r);
+      return {x:'<line x1="'+x+'" y1="'+vgN(mid)+'" x2="'+r+'" y2="'+vgN(mid)
+        +'" fill="none"'+vgFill('stroke',c)+' stroke-width="'+vgN(w)+'"'
+        +vgDash(st,W,r-x,true)+'/>',y:mid-w/2,h:w};
+    }
+    return {x:bar(t),y:t,h:h};
+  }
+  /* where a row's letters hang into its line, and as far on either side as
+     the line is thick: [[from, to]], left to right. Drawn and looked at. */
+  function vgHang(q,cs,size,z,base,top,h,w){
+    if(cs.textDecorationSkipInk==='none') return [];
+    var S=2,x0=q.x-w,W=Math.ceil((q.r-q.x+2*w)*S),y0=Math.floor(top),
+      H=Math.ceil((h+1)*S);
+    if(!(W>0&&W<16000&&H>0)) return [];
+    var cv=document.createElement('canvas'),g,px,out=[];
+    cv.width=W;cv.height=H;
+    g=cv.getContext('2d',{willReadFrequently:true});
+    g.scale(S,S);
+    g.font=cs.fontStyle+' '+cs.fontWeight+' '+size+'px '+cs.fontFamily;
+    if('letterSpacing' in g) g.letterSpacing=vgPx(cs.letterSpacing)*z+'px';
+    if('fontVariantCaps' in g) g.fontVariantCaps=cs.fontVariantCaps||'normal';
+    q.ps.forEach(function(p){
+      g.fillText(cs.textTransform==='uppercase'?p.t.toUpperCase():p.t,
+        p.x-x0,-y0);});
+    px=g.getImageData(0,0,W,H).data;
+    for(var x=0;x<W;x++){
+      var ink=false;
+      for(var y=0;y<H&&!ink;y++) ink=px[(y*W+x)*4+3]>60;
+      if(!ink) continue;
+      var l=x0+x/S-Math.min(w,13),r=x0+(x+1)/S+Math.min(w,13),
+        b=out[out.length-1];
+      if(b&&l<=b[1]) b[1]=r;
+      else out.push([l,r]);
+    }
+    return out;
   }
   /* a list item's marker, where the browser puts it */
   function vgMarker(X,el,cs){
@@ -1732,7 +1869,12 @@
       var q=rg.getClientRects()[0];
       if(q) first={r:vgR(X,q,n.parentElement),el:n.parentElement};
     }
-    var box=vgContentBox(X,el,cs),base;
+    var box=vgContentBox(X,el,cs),base,
+      inside=cs.listStylePosition==='inside',
+      /* inside, it is in the line, before the first of its words; outside,
+         it ends at the item's own edge, and any room the item keeps before
+         its words is between the two */
+      end=inside?(first||{r:box}).r.x:vgRect(X,el).x;
     if(first){
       var fc=vgCS(first.el),fs=vgPx(fc.fontSize)*vgZoom(X,first.el);
       var fm=vgAscent(fc,fs);
@@ -1741,7 +1883,8 @@
     if(/^(disc|circle|square|disclosure.*)$/.test(type)){
       /* the browser's own sums for its three marks */
       var d=Math.floor((Math.floor(asc*2/3)+1)/2);
-      var x=box.x-Math.floor(asc*2/3)-8+1,y=base-asc+Math.floor(3*(asc-Math.floor(asc*2/3))/2);
+      var x=inside?end-size/2-d-1:end-Math.floor(asc*2/3)-8+1,
+        y=base-asc+Math.floor(3*(asc-Math.floor(asc*2/3))/2);
       var c=vgFill(type==='circle'?'stroke':'fill',col);
       if(type==='square') return '<rect x="'+vgN(x)+'" y="'+vgN(y)+'" width="'+d
         +'" height="'+d+'"'+c+'/>';
@@ -1751,15 +1894,30 @@
     }
     var t=vgMarkText(el,cs,type);
     if(!t) return '';
-    vgCtx.font=(ms.fontStyle||cs.fontStyle)+' '+(ms.fontWeight||cs.fontWeight)+' '
-      +size+'px '+(ms.fontFamily||cs.fontFamily);
-    var wide=vgCtx.measureText(t).width;
-    var inside=cs.listStylePosition==='inside';
-    return '<text x="'+vgN(inside?box.x:box.x-wide)+'" y="'+vgN(base)
+    var wide=vgMarkWide(X,t,ms.fontFamily?ms:cs,size),
+      words=t.replace(/\s+$/,'');
+    return '<text x="'+vgN(end-wide)+'" y="'+vgN(base)
       +'" font-family="'+vgEsc(vgFamily(ms.fontFamily?ms:cs))+'" font-size="'
       +vgN(size)+'"'+((ms.fontWeight||cs.fontWeight)!=='400'?' font-weight="'
-        +(ms.fontWeight||cs.fontWeight)+'"':'')+vgFill('fill',col)+'>'
-      +vgEsc(t.replace(/\s+$/,''))+'</text>';
+        +(ms.fontWeight||cs.fontWeight)+'"':'')
+      +(/\d/.test(words)&&words.length>1?' textLength="'
+        +vgN(vgMarkWide(X,words,ms.fontFamily?ms:cs,size))
+        +'" style="font-variant-numeric:tabular-nums"':'')
+      +vgFill('fill',col)+'>'+vgEsc(words)+'</text>';
+  }
+  /* A marker's figures are all one width, whatever the face's own are, so
+     its words are measured in the page with the style that says so */
+  function vgMarkWide(X,t,cs,size){
+    var s=document.createElement('span'),w;
+    s.style.cssText='position:absolute;left:0;top:0;white-space:pre;'
+      +'font-variant-numeric:tabular-nums;letter-spacing:normal;';
+    s.style.font=cs.fontStyle+' '+cs.fontWeight+' '+size+'px '+cs.fontFamily;
+    s.style.fontVariantNumeric='tabular-nums';
+    s.textContent=t;
+    X.page.parentNode.appendChild(s);
+    w=s.getBoundingClientRect().width;
+    s.remove();
+    return w;
   }
   function vgRoman(n){
     var v=[1000,'m',900,'cm',500,'d',400,'cd',100,'c',90,'xc',50,'l',40,'xl',

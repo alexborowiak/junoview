@@ -27,7 +27,7 @@ from junoview.notebook.presentations import as_presentations
 
 DECK = assets.deck_js()
 HTML = assets.deck_html()
-KEYS = ("chs", "tol", "tsh", "tgl")
+KEYS = ("chs", "tol", "tsh", "tgl", "tgr", "tul", "tcs")
 
 
 def _run(script: str):
@@ -129,9 +129,9 @@ def test_every_list_that_carries_a_look_carries_them():
         assert all(f"'{k}'" in got for k in KEYS), var
     for var in ("MATCH_FIELDS", "CMP_FIELDS", "CMP_FINE_FIELDS"):
         got = lift_var(DECK, var)
-        assert re.search(r"'chs','tol','tsh','tgl'", got), var
-    assert "textFx:['chs','tol','tsh','tgl']" in lift_var(DECK,
-                                                          "CMP_FINE_FIELDS")
+        assert "'chs','tol','tsh','tgl','tgr','tul','tcs'" in got, var
+    assert "textFx:['chs','tol','tsh','tgl','tgr','tul','tcs']" in lift_var(
+        DECK, "CMP_FINE_FIELDS")
     # the link that carries them, beside the other text ones
     for var in ("LNK_SLIDE_KEYS", "CMP_COPY_DEFAULT", "LNK_OVERLAPS",
                 "LNK_TYPE_GROUPS", "LNK_TYPES"):
@@ -201,29 +201,63 @@ def test_the_pptx_has_them_both_ways():
     assert "if(bfx[k]) a[k]=bfx[k];" in lift_fn(DECK, "pptTextAnnot")
 
 
+@pytest.mark.skipif(js_engine() is None, reason="no JS engine")
+def test_gradients_underlines_and_capitals_go_both_ways():
+    """What a box's words wear, as the deck hands it to the writer (pptxFx),
+    through the file and back; words with their own are their own."""
+    grad = {"a": 30, "s": [[0, "#e11d48"], [40, "#f59e0b"], [100, "#2563eb"]]}
+    kinds = ("single", "double", "thick", "dotted", "dashed", "wavy")
+    boxes = [{"tgr": grad}, {"tcs": "small"}, {"tcs": "all"}] + [
+        {"tul": {"k": k, "c": "#0a7d32"}} for k in kinds]
+    fx = _run(lift_var(DECK, "PPTX_UL") + lift_fn(DECK, "pptxFx") + """
+      var SW_REF_H=720,out=""" + json.dumps(boxes)
+              + ".map(function(f){return pptxFx(f);});")
+    run = {"b": False, "i": False, "u": False, "strike": False, "color": "",
+           "sup": False, "sub": False, "hl": "", "em": 1, "link": None,
+           "font": ""}
+    none = {"gr": 0, "ul": 0, "cap": 0}
+    items = [{"t": "text", "x": 5, "y": 5 + 10 * n, "w": 60, "h": 8,
+              "sizePct": 4, "color": "#16202b", "fx": f, "paras": [{"runs": [
+                  {**run, "t": "Worn ", "fx": None},
+                  {**run, "t": "not", "fx": none}]}]}
+             for n, f in enumerate(fx)]
+    data, _ = build_pptx({"title": "t", "widthMm": 338.67, "heightMm": 190.5,
+                          "slides": [{"bg": "#ffffff", "items": items}]})
+    x = zipfile.ZipFile(io.BytesIO(data)).read(
+        "ppt/slides/slide1.xml").decode()
+    assert re.search(r'<a:rPr[^>]*><a:gradFill[^>]*>.*?<a:lin ang="1800000"',
+                     x)
+    assert re.findall(r' u="(\w+)"', x) == [
+        "sng", "dbl", "heavy", "dotted", "dash", "wavy"]
+    assert x.count("<a:uFill>") == 6 and re.findall(
+        r' cap="(\w+)"', x) == ["small", "all"]
+    got = read_pptx(data, "x.pptx")["spec"]["slides"][0]["items"]
+    for box, it in zip(boxes, got, strict=True):
+        worn, bare = (r.get("fx", {}) for r in it["paras"][0]["runs"])
+        assert worn == box and bare == {}
+
+
 def test_the_file_format_says_what_they_are():
     for k in KEYS:
         assert k in ANNOT_COMMON, k
     box = {"k": "text", "x": 1, "y": 1, "w": 10, "text": "a", "chs": 0.1,
            "tol": RED, "tsh": {"ang": 90, "d": 2, "b": 4, "a": 0.5},
-           "tgl": {"b": 5, "a": 0.6, "c": "@accent"}}
+           "tgl": {"b": 5, "a": 0.6, "c": "@accent"},
+           "tgr": {"a": 30, "s": [[0, "@accent"], [100, "#2563eb"]]},
+           "tul": {"k": "wavy", "c": "#e11d48"}, "tcs": "small"}
 
     def said(b):
         deck = {"name": "d", "slides": [{"layout": "blank", "annots": [b]}]}
         return [p.path for p in validate_deck({"presentations": [deck]})
-                if re.search(r"chs|tol|tsh|tgl", p.path)]
+                if re.search("|".join(KEYS), p.path)]
     assert said(box) == []
+    assert said({**box, "tgr": {"a": 0, "s": [[0, "#fff"]]},
+                 "tul": {"k": "curly"}, "tcs": "tall"}) == [
+        "presentations[0].slides[0].annots[0]" + p
+        for p in (".tgr.s", ".tul.k", ".tcs")]
     assert said({**box, "chs": 9, "tol": {"w": "1", "c": 2},
                  "tsh": {"ang": 1, "d": 1, "b": 1, "a": 1, "c": "@"}}) != []
     # kept by the Python side as they are
     kept = as_presentations([{"name": "d", "slides": [
         {"layout": "blank", "annots": [box]}]}])[0]["slides"][0]["annots"][0]
     assert {k: kept[k] for k in KEYS} == {k: box[k] for k in KEYS}
-
-
-def test_curved_words_in_an_svg_are_xml():
-    """A curved box's textPath says its path as href and as xlink:href, and
-    the slide's SVG must not carry href twice, which no program opens."""
-    node = lift_fn(DECK, "vgNode")
-    assert 'if(/ (xlink:)?href="/.test(at)) return;' in node
-    assert "tfxArc(t,a,pageScale(" in lift_fn(DECK, "applyTextArc")

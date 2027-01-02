@@ -26,8 +26,12 @@ SRC = assets.deck_js()
 
 def _js(expr: str):
     cmd, env = js_engine()
-    script = (lift_var(SRC, "CASC_GAP") + "\n"
-              + lift_fn(SRC, "cascOf") + "\n" + lift_fn(SRC, "cascGap")
+    script = ("\n".join(lift_var(SRC, v) for v in (
+                  "CASC_GAP", "TWP_KINDS", "TWP_WAVES"))
+              + "\n" + "\n".join(lift_fn(SRC, f) for f in (
+                  "cascOf", "cascGap", "twpOn", "twpOf", "twpCan",
+                  "twpTurn", "tfxNum"))
+              + "\nfunction boxHasList(a){return !!a.list;}"
               + "\nconsole.log(JSON.stringify(" + expr + "));\n")
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "run.js"
@@ -48,6 +52,8 @@ def test_who_flows_and_how_far_apart():
       {k:'text',anim:{type:'fade',casc:'word',hl:2,gap:9}},
       {k:'image',anim:{type:'fade',casc:'word'}},
       {k:'text',arc:30,anim:{type:'fade',casc:'word'}},
+      {k:'text',warp:{k:'wave',v:40},anim:{type:'fade',casc:'word'}},
+      {k:'text',arc:30,list:'disc',anim:{type:'fade',casc:'word'}},
       {k:'text',anim:{type:'fade',casc:'sentence'}},
       {k:'text'}].map(a=>[cascOf(a),cascGap(a)])""")
     assert got == [
@@ -58,6 +64,8 @@ def test_who_flows_and_how_far_apart():
         ["word", 1],             # Appear + highlight flows; 9 s is 1
         ["", 0],                 # words, so a text box
         ["", 0],                 # an arc is drawn as one SVG line
+        ["", 0],                 # ...and so is any other text shape
+        ["word", 0.12],          # which a list never has
         ["", 0],                 # a hand-edited unknown is nothing
         ["", 0],
     ]

@@ -12,6 +12,7 @@ and picking upper roman turns the same list into an
 
 from __future__ import annotations
 
+from helpers_js import lift_fn
 from junoview import assets
 
 
@@ -41,7 +42,10 @@ def test_the_paragraph_carries_the_kind_and_the_css_draws_it(out):
         assert (kind + ":" in lst) or ("'" + kind + "':" in lst), kind
     assert "dash:'\"\\u2013\\u00a0\"'" in lst
     assert "'alpha-upper':'upper-alpha'" in lst
-    assert "css+='list-style-type:'+PARA_LST[m.k]+';';" in out
+    # a symbol of the point's own, or the kind's
+    css = lift_fn(out, "paraCss")
+    assert "css+='list-style-type:'+(mt?'\"'+mt+" in css
+    assert ":PARA_LST[m.k])+';';" in css
     # a closing bracket is the one shape the built-in styles cannot say: a
     # counter style of its own, which counts on as the paragraphs do (a
     # ::marker's counter() showed only a number the paragraph carried)

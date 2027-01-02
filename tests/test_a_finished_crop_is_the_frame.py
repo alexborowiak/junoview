@@ -43,7 +43,8 @@ def test_the_crop_menu_is_the_same_trim(out):
     assert ("      if(!cropMode&&typeof selAnnot==='number'&&!cropDrawn())\n"
             "        setCropMode(true);") in out
     # Reset clears the window too
-    assert "        if(a.k==='image') cropUnbake(a);" in out
+    none = out.split("  function cropNone(a){\n")[1].split("\n  }\n")[0]
+    assert none.startswith("    if(a.k==='image') cropUnbake(a);")
 
 
 def test_a_window_clips_inside_the_frame_not_the_frame(out):

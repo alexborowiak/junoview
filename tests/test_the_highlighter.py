@@ -2,10 +2,11 @@
 
 Five marker colours and No highlight, at the foot of the Text colour door
 and in the mini toolbar (which appears exactly when words are highlighted).
-The browser's hiliteColor paints the background; the runs it touched are
-marked data-hl, and the sanitizer keeps a background only on a marked run,
-so a background pasted in from a web page is not a highlight and is
-dropped. The .pptx carries it both ways as <a:highlight>.
+The words have one span round them, marked data-hl, with the colour behind
+it, and the sanitizer keeps a background only on a marked run, so a
+background pasted in from a web page is not a highlight and is dropped. Its
+style, when it has one (test_highlight_styles.py), is checked there too. The
+.pptx carries it both ways as <a:highlight>.
 
 Driven: "Southern" in the title highlighted yellow from the mini toolbar;
 it survived Escape and a slide change as
@@ -27,13 +28,13 @@ def test_only_a_marked_run_keeps_its_background(out):
     assert "var hlBg=(n.getAttribute('data-hl')==='1'&&n.style)" in san
     assert "if(hlBg){n.style.backgroundColor=hlBg;n.setAttribute('data-hl','1');}" \
         in san
+    assert "var hlSt=hlBg?hlsAttr(n.getAttribute('data-hs')):'';" in san
 
 
 def test_the_highlighter_and_its_doors(out):
     fn = out.split("  function highlightSelection(col){")[1].split("\n  }\n")[0]
-    assert ("document.execCommand('hiliteColor',false,\n"
-            "      col?(tokVal(col)||col):'transparent');") in fn
-    assert "else sp.setAttribute('data-hl','1');" in fn
+    # words that have a highlight keep its style, and none takes it off
+    assert "function(f){return col?hlsAgain(f,col):null;}" in fn
     assert "return [['text','Text'],['highlight','Highlight']];" in out
     assert "applyColourTarget(mode,rc.dataset.c);" in out
     # The selection toolbar opens the full highlight colour picker.

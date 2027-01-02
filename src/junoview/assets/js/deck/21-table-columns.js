@@ -839,6 +839,65 @@
     var g=tblGround(a);
     return L.id==='lines'?'':tblMix(g.ink,g.page,.12);
   }
+  /* ---- Which lines a table draws ----
+     None where a.grid is 0. Otherwise a.lines says which: absent for all of
+     them, 'h' those across, 'v' those down, 'box' only round the table, and
+     'ends' as a journal sets one: heavier at the top and the bottom, and one
+     under the header. */
+  var TBL_LINES=['h','v','box','ends'];
+  function tableLines(a){
+    return !a||a.grid===0?'none'
+      :TBL_LINES.indexOf(a.lines)>=0?a.lines:'all';
+  }
+  /* PURE. The lines round one cell, [top, right, bottom, left], as shares of
+     the table's line weight. `q` is the rows and columns it fills of those
+     drawn ({r, c, r2, c2}), and `t` the table: nr and nc drawn, hd the
+     header's row and ft the footer's (-1 for none), rule the weight of the
+     line under the header. Cells that share a line both have it. */
+  function tableSides(kind,q,t){
+    var out=kind==='all'?[1,1,1,1]:kind==='h'?[1,0,1,0]
+      :kind==='v'?[0,1,0,1]:[0,0,0,0];
+    if(kind==='box') out=[q.r===0?1:0,q.c2===t.nc-1?1:0,
+      q.r2===t.nr-1?1:0,q.c===0?1:0];
+    if(kind==='ends')
+      out=[q.r===0?1.6:q.r-1===t.hd||q.r===t.ft?1:0,0,
+        q.r2===t.nr-1?1.6:q.r2===t.hd||q.r2+1===t.ft?1:0,0];
+    if(t.rule>1&&t.hd>=0){
+      if(out[2]&&q.r2===t.hd) out[2]=t.rule;
+      if(out[0]&&q.r-1===t.hd) out[0]=t.rule;
+    }
+    return out;
+  }
+  /* those of every cell of a table as it is drawn, its group row and its
+     footer with it: fn(row drawn, column, its merged region or null) */
+  function tableSidesOf(a){
+    var kind=tableLines(a),up=tableGroups(a)?1:0,ft=tableHasCalc(a),
+      n=tableRows(a).length,t={nr:n+up+(ft?1:0),nc:tableCols(a).length,
+        hd:a.thead?up:-1,ft:ft?n+up:-1,rule:tableLook(a).rule};
+    return function(r,c,m){
+      return tableSides(kind,{r:r,c:c,r2:r+(m?m.rs:1)-1,c2:c+(m?m.cs:1)-1},t);
+    };
+  }
+  /* ...as rows, for the .pptx, or null for a table with the same line
+     round every cell. `up` is 1 with a group row. */
+  function tableSidesRows(a,up){
+    var kind=tableLines(a),of=tableSidesOf(a),nc=tableCols(a).length,
+      cover=tableCover(a);
+    if(kind==='none'||(kind==='all'&&!(a.thead&&tableLook(a).rule>1)))
+      return null;
+    return tableViewRows(a).map(function(row,r){
+      var out=[];
+      for(var c=0;c<nc;c++){
+        var m=(cover[r-up]||[])[c],q=m&&m.at;
+        /* (a covered cell has its region's: PowerPoint reads them all) */
+        out.push(q?of(q[0]+up,q[1],cover[q[0]][q[1]]):of(r,c,m));
+      }
+      return out;
+    });
+  }
+  /* a cell's lines as CSS, each a share of `w` */
+  function tableSidesCss(l,w){
+    return l.map(function(k){return k?'calc('+w+' * '+k+')':'0';}).join(' ');}
   /* every cell's resolved fill, words and weight, as rows: what the
      .pptx writes, so PowerPoint shows the table the slide does */
   function tableResolvedLook(a){
@@ -1149,7 +1208,7 @@
   }
   function tablePaneWrite(fn){
     var a=tablePaneItem(); if(!a) return;
-    tablePaneNext().soon();
+    tablePaneSoon();
     fn(a);
     markDirty();renderSlide();
   }
@@ -1159,6 +1218,11 @@
       function(){tablePaneSync(true);});
     return tablePaneAgain;
   }
+  /* the card is drawn again, here and in the Format panel (30n) */
+  function tablePaneSoon(){
+    tablePaneNext().soon();
+    if(fmpNext) fmpNext.soon();
+  }
   function tableSetCol(a,ci,key,val){
     a.ctype=a.ctype||[];
     while(a.ctype.length<=ci) a.ctype.push(null);
@@ -1166,6 +1230,13 @@
     if(val===''||val==null) delete m[key]; else m[key]=val;
     a.ctype[ci]=Object.keys(m).length?m:null;
     if(!a.ctype.some(function(x){return x;})) delete a.ctype;
+  }
+  /* each column lined up as `list` says ('' for what it says nothing of),
+     which is kept where the column would not be so by itself */
+  function tableAlignCols(a,list){
+    var m=tableColMeta(a);
+    list.forEach(function(v,i){
+      if(v&&m[i]&&v!==(m[i].align||'left')) tableSetCol(a,i,'align',v);});
   }
   /* the same busy rule the Chart pane uses: a write renders the slide, the
      slide syncs the panes, and a pane that rebuilt itself under the pointer
@@ -1185,12 +1256,23 @@
     tablePaneAt=a;
     var down=body.scrollTop;
     body.innerHTML='';
+    if(!a){
+      var no=document.createElement('div');no.className='np-lab';
+      no.textContent='Select a table on the slide';
+      body.appendChild(no);
+      return;
+    }
+    tableColCard(body,a);
+    body.scrollTop=down;
+  }
+  /* one column's card, into `body`, which has the class tablepane or is in
+     something that has */
+  function tableColCard(body,a){
     function lab(t,cls){
       var l=document.createElement('div');
       l.className='np-lab'+(cls?' '+cls:'');
       l.textContent=t;body.appendChild(l);return l;
     }
-    if(!a){lab('Select a table on the slide');return;}
     var rows=tableRows(a),metas=tableColMeta(a);
     var ncol=(rows[0]||[]).length;
     if(tablePaneCol>=ncol) tablePaneCol=0;
@@ -1226,7 +1308,7 @@
         var head=(a.thead&&rows[0]&&rows[0][k])?String(rows[0][k]):'';
         btn(cr,head?head.slice(0,12):('Column '+(k+1)),
           k===tablePaneCol,function(){
-            tablePaneCol=k;tablePaneNext().soon();},
+            tablePaneCol=k;tablePaneSoon();},
           'Set what column '+(k+1)+' holds');
       })(ci);
     }
@@ -1327,7 +1409,6 @@
       });
     },'Put one heading over several columns');
     gr.appendChild(gAt);
-    body.scrollTop=down;
   }
   function tablePaneBoot(){
     var b=$('#fmt-table'),p=$('#tablepane');

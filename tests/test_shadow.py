@@ -10,7 +10,7 @@ import zipfile
 
 import pytest
 
-from helpers_js import build_pptx, js_engine
+from helpers_js import build_pptx, js_engine, lift_fn
 from junoview import assets
 
 
@@ -24,17 +24,24 @@ def test_the_presets_scale_with_the_page():
 
 def test_each_kind_casts_it_where_it_looks_right():
     js = assets.load("js/deck/20-notes-and-tables.js")
-    body = js.split("function shadowPaint(layer,s){")[1].split("\n  }\n")[0]
-    # a preset's name or the shadow's own numbers, one lookup
-    assert "var p=shadowOf(a); if(!p) return;" in body
+    body = lift_fn(js, "shadowPaint")
+    # a preset's name or the shadow's own numbers, one lookup, and what
+    # goes on with it: a glow, or soft edges
+    assert ("var p=shadowOf(a); if(!p&&!olkGlow(a)&&!olkSoft(a)) return;"
+            in body)
+    assert "olkCast(el,a,p,k);" in body
+    cast = lift_fn(assets.load("js/deck/45f-object-looks.js"), "olkCast")
     # a drawn shape from its SVG, else the box
-    assert "if(sv) sv.style.filter=shadowCss(p,k,false);" in body
+    assert ("if(isShp(a)||a.k==='draw') "
+            "node=olkKid(el,'.an-shape-svg')||ink;") in cast
+    assert "if(node) cast(node,p); else box(p,g);" in cast
     # a picture from the picture, a cropped one from its box
-    assert "var pic=a.crop?null:(kid('.an-imgwin')||kid('.an-imgel'));" \
-        in body
+    assert ("node=ink||(a.crop?null:olkKid(el,'.an-imgwin')"
+            "||olkKid(el,'.an-imgel'));") in cast
+    assert "if(p) el.style.filter=shadowCss(p,k,false);" in cast
     # a text box with no fill shadows its words
-    assert "else if(a.k==='text'&&!(a.bg!==0&&a.bgc)){" in body
-    assert "el.style.boxShadow=shadowCss(p,k,true);" in body
+    assert "var own=a.bg!==0&&!!(a.bgc||olkGrad(a))," in cast
+    assert "el.querySelectorAll('.an-tx'),function(t){" in cast
 
 
 def test_the_door_sits_beside_opacity():

@@ -15,7 +15,8 @@ def test_the_vocabulary_lives_in_one_list(out):
             "    'head','bg','bdc','bw'].concat(STYLE_MORE);") in out
     # a saved style holds everything Apply style hands round
     assert ("  var STYLE_MORE=['u','strike','paft','ind','op','shadow',\n"
-            "    'chs','tol','tsh','tgl'];") in out
+            "    'bds','rad','glow','soft','refl',\n"
+            "    'chs','tol','tsh','tgl','tgr','tul','tcs'];") in out
     # every place that used to carry its own list now reads the one
     assert "      STYLE_FIELDS.forEach(function(k){\n" in out
     assert "    STYLE_FIELDS.forEach(function(k){\n" in out

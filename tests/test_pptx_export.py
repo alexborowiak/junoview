@@ -347,7 +347,7 @@ def test_a_list_box_leaves_as_bulleted_paragraphs(out):
     # their list as the slide did, each at its own level with its own
     # marker. A Markdown box's lists are still walked from its HTML
     assert ("          var paras=a.md?pptxParasFromHtml(html,false)\n"
-            "            :pptxParas(parasFrom(a,ti.text,html),a.pspace);") in out
+            "            :pptxParas(parasFrom(a,ti.text,html),a);") in out
     # a box with no markup goes as its lines with the maths flattened
     # first: a display formula over several lines is one match
     assert "var tp=mathsPlain(ti.text,!!a.maths);" in out

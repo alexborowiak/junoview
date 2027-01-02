@@ -286,6 +286,17 @@
       return ('0'+(+v).toString(16)).slice(-2);}).join('').toUpperCase();
     return '';
   }
+  /* a highlight as Word can show it: a colour behind the words, a line of
+     that colour under them, or one through them (20d) */
+  function dxHigh(el,g){
+    var p=hlsPlainOf(el);
+    g.hl=dxHex(p.hl||'');
+    g.ul=p.ul?({sng:'single',heavy:'thick',dbl:'double',wavy:'wave',
+      dottedHeavy:'dottedHeavy',dashHeavy:'dashedHeavy'})[p.ul]||p.ul:'';
+    g.lc=dxHex(p.lc||'');
+    if(p.st) g.s=1;
+    if(p.ink) g.color=dxHex(p.ink);
+  }
   /* the runs of one paragraph's markup. `cx` gathers what the runs point
      at: links, and the footnotes, comments and tracked changes a
      logbook's words carry; `f0` is the formatting the runs start with (a
@@ -300,13 +311,16 @@
         +dxEsc(f.font)+'"/>';
       if(f.b) x+='<w:b/><w:bCs/>';
       if(f.i) x+='<w:i/><w:iCs/>';
+      x+=dxFxCaps(f.tfx);
       if(f.s) x+='<w:strike/>';
-      if(f.color) x+='<w:color w:val="'+f.color+'"/>';
+      var ink=f.color||dxFxInk(f.tfx);
+      if(ink) x+='<w:color w:val="'+ink+'"/>';
       x+=dxFxSpacing(f.tfx,base*(cx.szk||1)*(f.em||1));
       if(f.em&&Math.abs(f.em-1)>0.01)
         x+='<w:sz w:val="'+Math.max(2,Math.round(base*(cx.szk||1)*f.em*2))+'"/>';
       if(f.hl) x+='<w:shd w:val="clear" w:color="auto" w:fill="'+f.hl+'"/>';
-      if(f.u) x+='<w:u w:val="single"/>';
+      if(f.ul) x+='<w:u w:val="'+f.ul+'" w:color="'+f.lc+'"/>';
+      else x+=dxFxLine(f.tfx,f.u);
       if(f.va) x+='<w:vertAlign w:val="'+f.va+'"/>';
       x+=dxFxRun(f.tfx);
       if(f.link) x='<w:rStyle w:val="Hyperlink"/>'+x;
@@ -336,8 +350,7 @@
         if(e.style&&e.style.color) o.color=dxHex(e.style.color)||o.color;
         if(e.style&&/em$/.test(e.style.fontSize||''))
           o.em=(o.em||1)*parseFloat(e.style.fontSize);
-        if(e.getAttribute('data-hl')==='1'&&e.style)
-          o.hl=dxHex(e.style.backgroundColor)||o.hl;
+        if(e.getAttribute('data-hl')==='1') dxHigh(e,o);
         if(e.getAttribute('data-font')) o.font=fontPpt(e.getAttribute('data-font'));
       });
       return o;
@@ -504,8 +517,7 @@
           g.color=dxHex(c.getAttribute('color'))||g.color;
         if(c.style&&/em$/.test(c.style.fontSize||''))
           g.em=(g.em||1)*parseFloat(c.style.fontSize);
-        if(c.getAttribute&&c.getAttribute('data-hl')==='1'&&c.style)
-          g.hl=dxHex(c.style.backgroundColor)||g.hl;
+        if(c.getAttribute&&c.getAttribute('data-hl')==='1') dxHigh(c,g);
         /* a word style's look, written out on the run */
         var csD=(tg==='span'&&c.getAttribute&&c.getAttribute('data-cs'))
           ?tstyleDef(c.getAttribute('data-cs')):null;
@@ -571,13 +583,16 @@
   /* An object as the PowerPoint file has it (pptxItems), or null for one
      that is several things there */
   function dxItem(o,s,orig){
-    var its=[],was=paintSlide;
+    var its=null,was=paintSlide,a=Object.assign({},o,{priv:0,fit:''});
+    function read(host){
+      return pptxItems(Object.assign({},s,{annots:[a]}),{skipped:0,cropped:0,
+        maths:0,exits:0,orig:orig||{}},slideLook(s),host||null);
+    }
     paintSlide=s;flipForce=null;
-    try{its=pptxItems(Object.assign({},s,{annots:[Object.assign({},o,
-      {priv:0,fit:''})]}),{skipped:0,cropped:0,maths:0,exits:0,
-      orig:orig||{}},slideLook(s),null);}catch(e){its=[];}
+    /* (words in a shape are read where they are drawn) */
+    try{its=twpOn(a)?lbDrawnIn(s,a,read):read();}catch(e){}
     paintSlide=was;
-    return its.length===1?its[0]:null;
+    return its&&its.length===1?its[0]:null;
   }
   /* A picture or a figure: its box in its own shape, its crop, turn,
      mirroring, corrections and shadow. null for a figure that is more than
@@ -587,14 +602,22 @@
     return it&&it.t==='image'&&it.src?it:null;
   }
   /* A shape, a line or a drawing: its box (EMU), turn and mirroring, and
-     its outline, fill, line and shadow, as pptx.js writes them for both.
-     rel(uri) takes in the picture one is filled with. */
+     its outline, fill, line and effects, as pptx.js writes them for both,
+     and how its words are bent (twpPptx), if they are. rel(uri) takes in
+     the picture one is filled with. */
   function dxShapeLook(o,s,orig,rel){
-    var it=dxItem(o,s,orig),mm=pageOf(s).mm;
+    var it=dxItem(o,s,orig),L;
     if(!it) return null;
     if(it.fp&&it.fp.k==='pic') it.fp._rid=rel(it.fp.src);
-    return JunoPptx._shape(it,{wEmu:mm[0]*DX_EMU_MM,hEmu:mm[1]*DX_EMU_MM,
-      hPt:mm[1]/25.4*72});
+    if(it.warp) it.warp.look.cuts=it.warp.cuts;
+    L=JunoPptx._shape(it,dxPageEmu(s));
+    if(L) L.warp=it.warp;
+    return L;
+  }
+  /* a page as pptx.js has one */
+  function dxPageEmu(s){
+    var mm=pageOf(s).mm;
+    return {wEmu:mm[0]*DX_EMU_MM,hEmu:mm[1]*DX_EMU_MM,hPt:mm[1]/25.4*72};
   }
   function dxPicture(o,orig){
     var src='';
@@ -718,32 +741,40 @@
           :look.light?'':look.ink)));
       var hp=Math.max(2,Math.round((glyph?sg.text.sizePct:(o.size||2.6))
         /100*pg.mm[1]/25.4*72*2));
-      var jc=glyph?'center':(o.align==='right'?'right':o.align==='center'
-        ?'center':o.align==='justify'?'both':'left');
+      /* words bent to a shape: no indents, the side their shape has, and a
+         break where each line of theirs ends */
+      var W=L.warp,al=W&&W.al||o.align,ind=W?0:+o.ind||0;
+      var jc=glyph?'center':(al==='right'?'right':al==='center'
+        ?'center':al==='justify'?'both':'left');
       /* each line with its own bold, colours, links and list marker; a
          picture's caption in Word's style for one */
       var ps=glyph?[paraNew({},esc(words))]:parasFrom(o,words,o.html||''),
-        mk=parasMarks(ps),listed=false,lists={},cap=!glyph&&!!o.capOf,
+        mk=parasMarks(ps),listed=false,cap=!glyph&&!!o.capOf,
         f0={em:hp/2/base/(cap?DX_ST_SZ.tcap:1),
           color:ink,b:glyph||o.b,i:o.i,u:o.u,s:o.strike,
           font:fontPpt((!glyph&&o.font)||look.font)
             ||(cx.font===DX_FACE?'':DX_FACE),
           tfx:!glyph&&tfxHas(o)?tfxOf(o):null};
       function tw(em){return Math.round(em*hp*10);}
-      /* the Word list a paragraph is in: one for each kind of plain marker,
-         and one from where each numbered run starts */
-      function list(p,m){
-        var L=p.lvl||0,k=listIsOrdered(p.list)?L:p.list;
-        if(k===L?m.n===m.first||!lists[L]:!lists[k])
-          lists[k]=k===L?cx.newNum(p.list,L,m.n)
-            :k==='bullet'?1:cx.newNum(k);
-        return '<w:numPr><w:ilvl w:val="'+L+'"/><w:numId w:val="'+lists[k]
-          +'"/></w:numPr>';
+      var left=0,lists=dxLists(cx.newNum,function(){return hp;}),
+        says=ps.map(function(p){return glyph?p.h:figSubst(p.h,o,null,true);});
+      if(W){
+        says=twpFold(says,W.cuts);
+        /* (bent words with no colour said are white in some programs) */
+        f0.color=ink||'000000';
+        if(W.sp){
+          f0.tfx=Object.assign({},f0.tfx,
+            {chs:(f0.tfx&&f0.tfx.chs||0)+W.sp});
+          says=says.map(function(h){return twpSpaced(h,W.sp);});
+        }
       }
-      var left=0;
       cx.szk=cap?DX_ST_SZ.tcap:1;
       txbx='<wps:txbx><w:txbxContent>'+ps.map(function(p,i){
-        var at=tw(mk[i].pos+(+o.ind||0)),h=glyph?p.h:figSubst(p.h,o,null,true);
+        var at=W?0:tw(mk[i].pos+ind),h=says[i],
+          hang=tw(paraHang(p.lvl||0,p.list)),pt=dxPoint(p,hp),
+          pw=dxPointWords(p),f=pw?Object.assign({},f0,{em:f0.em*pw.em,
+            color:pw.color||f0.color}):f0;
+        if(pt&&pt.at!=null){hang=pt.gap;at=pt.at+hang+tw(ind);}
         /* the gaps the page leaves (pptxParas), which adds the room under a
            paragraph to the room over the next: Word has the larger */
         var gap=Math.max(i?+o.pspace||0:0,p.list||(i&&listed)?0.18:0),
@@ -751,17 +782,18 @@
         listed=!!p.list;
         left=p.sa!=null?Math.round(p.sa*20):tw(+o.paft||0);
         return '<w:p><w:pPr>'+(cap?'<w:pStyle w:val="Caption"/>':'')
-          +(p.list?list(p,mk[i]):'')
+          +(p.list?'<w:numPr><w:ilvl w:val="'+(p.lvl||0)+'"/><w:numId w:val="'
+            +lists.of(p,mk[i])+'"/></w:numPr>':'')
           +'<w:spacing w:before="'+(over?over+was:0)+'" w:after="'+left+'"'
           +dxLine(p.lh?p.lh*1.2:+o.lh||1.35,f0.font||cx.font)+'/>'
-          +(at?'<w:ind w:left="'+at+'"'+(p.list?' w:hanging="'
-            +tw(paraHang(p.lvl||0,p.list))+'"':'')+'/>':'')
-          +'<w:jc w:val="'+(DX_JC[p.al]||jc)+'"/>'
-          /* its marker looks as the words do */
-          +(p.list?'<w:rPr>'+(f0.b?'<w:b/>':'')+((p.lc&&dxHex(p.lc))||ink
-            ?'<w:color w:val="'+((p.lc&&dxHex(p.lc))||ink)+'"/>':'')
-            +'<w:sz w:val="'+hp+'"/></w:rPr>':'')
-          +'</w:pPr>'+dxRuns(h,base,cx,f0)+'</w:p>';
+          +(at?'<w:ind w:left="'+at+'"'+(p.list?' w:hanging="'+hang+'"':'')
+            +'/>':'')
+          +'<w:jc w:val="'+(!(W&&W.al)&&DX_JC[p.al]||jc)+'"/>'
+          /* its marker looks as the words do, but for what its list says */
+          +(p.list?'<w:rPr>'+(f.b?'<w:b/>':'')+(f.color
+            ?'<w:color w:val="'+f.color+'"/>':'')
+            +'<w:sz w:val="'+Math.round(hp*(pw?pw.em:1))+'"/></w:rPr>':'')
+          +'</w:pPr>'+dxRuns(h,base,cx,f)+'</w:p>';
       }).join('')+'</w:txbxContent></wps:txbx>';
       cx.szk=1;
     }
@@ -771,12 +803,14 @@
       function(v,i){ins+=' '+['lIns','tIns','rIns','bIns'][i]+'="'
         +Math.round((+v||0)/100*pg.mm[1]*DX_EMU_MM)+'"';});
     return '<wp:docPr id="'+n+'" name="'+dxEsc(o.name||('Shape '+n))+'" descr="'
-      +dxDescr(o.alt||'')+'"/><wp:cNvGraphicFramePr/><a:graphic>'
+      +dxDescr(o.alt||'')+(L.ext?'">'+L.ext+'</wp:docPr>':'"/>')
+      +'<wp:cNvGraphicFramePr/><a:graphic>'
       +'<a:graphicData uri="'+DX_WPS+'"><wps:wsp><wps:cNvSpPr'
       +(o.box?' txBox="1"':'')+'/><wps:spPr>'+L.xfrm+L.look
-      +'</wps:spPr>'+txbx+'<wps:bodyPr rot="0" vert="horz" wrap="'
+      +'</wps:spPr>'+txbx+(txbx&&L.body?'<wps:bodyPr'+L.body
+      :'<wps:bodyPr rot="0" vert="horz" wrap="'
       +(o.nowrap?'none':'square')+'"'+ins+' anchor="'+anchor+'" anchorCtr="0">'
-      +(o.grows?'<a:spAutoFit/>':'<a:noAutofit/>')+'</wps:bodyPr></wps:wsp>'
+      +(o.grows?'<a:spAutoFit/>':'<a:noAutofit/>'))+'</wps:bodyPr></wps:wsp>'
       +'</a:graphicData></a:graphic>';
   }
   /* a header's or footer's size, in half points (2% of the page's height
@@ -959,38 +993,6 @@
       +'"Hyperlink"/><w:rPr><w:color w:val="0563C1"/><w:u w:val="single"/>'
       +'</w:rPr></w:style>'+lbTblDxStyles(base)+'</w:styles>';
   }
-  /* Word lists: dots and numbers, and any other kind of marker used
-     (`s.kind`), nine levels each; a numbered run that starts again gets
-     its own number with a start */
-  var DX_NF={number:'decimal',paren:'decimal',alpha:'lowerLetter',
-    'alpha-upper':'upperLetter',roman:'lowerRoman','roman-upper':'upperRoman'};
-  function dxNumbering(starts){
-    var kinds=['bullet','number'];
-    starts.forEach(function(s){
-      if(kinds.indexOf(s.kind||'number')<0) kinds.push(s.kind);});
-    function lv(k,kind){
-      var out='';
-      for(var l=0;l<9;l++){
-        var d=paraDrawKind(kind,l),nf=DX_NF[d];
-        out+='<w:lvl w:ilvl="'+l+'"><w:start w:val="1"/><w:numFmt w:val="'
-          +(nf||'bullet')+'"/><w:lvlText w:val="'
-          +(nf?'%'+(l+1)+(d==='paren'?')':'.'):PARA_CH[d]||PARA_CH.bullet)
-          +'"/><w:lvlJc w:val="left"/><w:pPr>'
-          +'<w:ind w:left="'+(360*(l+1)+360)+'" w:hanging="360"/></w:pPr></w:lvl>';
-      }
-      return '<w:abstractNum w:abstractNumId="'+k+'">'+out+'</w:abstractNum>';
-    }
-    var nums='<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>'
-      +'<w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>';
-    starts.forEach(function(s){
-      nums+='<w:num w:numId="'+s.id+'"><w:abstractNumId w:val="'
-        +kinds.indexOf(s.kind||'number')+'"/>'
-        +(s.n?'<w:lvlOverride w:ilvl="'+s.lvl+'"><w:startOverride w:val="'+s.n
-        +'"/></w:lvlOverride>':'')+'</w:num>';
-    });
-    return DX_XML+'<w:numbering xmlns:w="'+DX_W+'">'+kinds.map(function(k,i){return lv(i,k);}).join('')
-      +nums+'</w:numbering>';
-  }
   /* A caption's words as one line of markup, its figure's number in them */
   function dxCapHtml(c){
     return figSubst(parasFrom(c,c.text,c.html||'').map(function(p){
@@ -1027,14 +1029,18 @@
     }
     var words=paraPlain(dxCapHtml(o)).trim();
     if(!words) return null;
-    var w=o.w||lbDrawn(s,o)[0],look=slideLook(s),
-      soft=o.bg!==0&&!o.bgc&&!fpOf(o),own=Array.isArray(o.ins);
-    return Object.assign({},o,{shape:'rect',box:1,wrap:lbWrapOf(o),
-      bdc:o.bdc||(soft&&!own?look.edge:'none'),bw:o.bw>0?o.bw:0.65,grad:null,
+    var wh=lbDrawn(s,o),w=o.w||wh[0],h=wh[1],look=slideLook(s),pg=pageOf(s),
+      grad=olkGrad(o),soft=o.bg!==0&&!o.bgc&&!fpOf(o)&&!grad,
+      own=Array.isArray(o.ins),
+      /* how round its corners are, as a share of its shorter side */
+      rad=(olkRad(o)||0)*100/SW_REF_H/Math.min(w*pg.aw/pg.ah,h);
+    return Object.assign({},o,{shape:rad?'roundRect':'rect',box:1,
+      adj:rad?{adj:Math.min(50000,Math.round(rad*1e5))}:null,wrap:lbWrapOf(o),
+      bdc:o.bdc||(soft&&!own?look.edge:'none'),bw:o.bw>0?o.bw:0.65,grad:grad,
       fill:o.bg!==0?1:0,fillc:soft?look.box:o.bgc||'',
       bgop:o.bgop!=null?o.bgop:soft?0.85:1,
       ins:boxIns(o),
-      w:w,h:lbDrawn(s,o)[1],grows:!(o.fh>0)});
+      w:w,h:h,grows:!(o.fh>0)});
   }
   function lbDocxExport(){
     if(!isLogbook()){toast('Word files are for logbooks');return;}
@@ -1240,8 +1246,9 @@
       var anchors={},inl={};   /* paragraph index -> drawing runs; oid -> inline run */
       /* its lists beyond the plain dots (1) and numbers (2): dxNumbering */
       var starts=[],nextNum=3;
-      cx.newNum=function(kind,lvl,n){
-        starts.push({id:nextNum,kind:kind,lvl:lvl,n:n});return nextNum++;};
+      cx.newNum=function(kind,lvl,n,look){
+        starts.push({id:nextNum,kind:kind,lvl:lvl,n:n,look:look});
+        return nextNum++;};
       var book={c:[],x:[],keep:{}};   /* its charts */
       function picRel(g){
         var b=dxBytes(g.uri);
@@ -1365,13 +1372,8 @@
             return dxAnchor(put,nPic,rid,emu,x);})
           :dxAnchor(put,nPic,rid,emu));
       });
-      var marks=parasMarks(ps),runNum={},lnNum={};
-      /* the number of a list of plain markers: one for each kind */
-      var markNum={bullet:1};
-      function markId(kind){
-        if(!markNum[kind]) markNum[kind]=cx.newNum(kind);
-        return markNum[kind];
-      }
+      var marks=parasMarks(ps),lists=dxLists(cx.newNum,function(p){
+        return Math.round(base*dxStSize(p.st)*2);});
       var bodyXml='';
       /* the width a line of section `sec` has: its paper's less its
          margins, or a column's (57h7) */
@@ -1421,7 +1423,7 @@
       function table(rows){return lbTblDxOut(rows,{w:textW,base:base,cx:cx,
         /* a list in a cell counts from 1 */
         num:function(L,kind){
-          return listIsOrdered(kind)?cx.newNum(kind,L,1):markId(kind);}});}
+          return lists.of({list:kind,lvl:L},{n:1,first:1});}});}
       var dxHn=[0,0,0];   /* the headings' numbers, in order */
       for(var k=0;k<ps.length;k++){
         var p=ps[k];
@@ -1449,22 +1451,9 @@
         var colBrk=p.pb&&k>0&&colIn&&dp.inSec[k-1]===dp.inSec[k];
         if(p.pb&&k>0&&!colIn) ppr+='<w:pageBreakBefore/>';
         if(p.nw) ppr+='<w:widowControl w:val="0"/>';
-        if(p.list){
-          var mk=marks[k]||{},ord=listIsOrdered(p.list),id=ord?2:markId(p.list);
-          if(ord){
-            var L=p.lvl||0,lk=p.ln?L+'|'+p.ln:'';
-            /* a list taken up again is the list it goes on from */
-            if(lk&&lnNum[lk]&&mk.n>1) id=runNum[L]=lnNum[lk];
-            else if(mk.n===mk.first&&mk.first!==1){
-              id=runNum[L]=cx.newNum(p.list,L,mk.n);
-            } else if(mk.n===mk.first){
-              id=runNum[L]=cx.newNum(p.list,L,1);
-            } else id=runNum[L]||2;
-            if(lk) lnNum[lk]=id;
-          }
-          ppr+='<w:numPr><w:ilvl w:val="'+(p.lvl||0)+'"/><w:numId w:val="'+id
-            +'"/></w:numPr>';
-        }
+        if(p.list)
+          ppr+='<w:numPr><w:ilvl w:val="'+(p.lvl||0)+'"/><w:numId w:val="'
+            +lists.of(p,marks[k]||{})+'"/></w:numPr>';
         if(p.nl) ppr+='<w:suppressLineNumbers/>';
         if(/^(toc[123]|lof|lot)$/.test(p.st))
           ppr+='<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="'+textW+'"/></w:tabs>';
@@ -1478,9 +1467,11 @@
           capEnds=!!(sect&&p.obj&&capUnder[p.obj]);
         /* the paragraph after it put in, or joined to it, with changes
            tracked: Word keeps that on the mark that ends this one */
-        var nx=dp.secEnd[k]||p.obj?null:ps[k+1];
-        if(nx&&nx.rc&&!nx.tbl&&cx.rev) ppr+='<w:rPr>'+lbTblDxTc(nx.rc,
-          paraTc(nx.rc).charAt(0)==='d'?'del':'ins',cx)+'</w:rPr>';
+        var nx=dp.secEnd[k]||p.obj?null:ps[k+1],pw=dxPointWords(p),
+          mark=(nx&&nx.rc&&!nx.tbl&&cx.rev?lbTblDxTc(nx.rc,
+            paraTc(nx.rc).charAt(0)==='d'?'del':'ins',cx):'')
+            +dxPointMark(pw,base*dxStSize(p.st)*2);
+        if(mark) ppr+='<w:rPr>'+mark+'</w:rPr>';
         if(sect&&!capEnds) ppr+=sect;
         /* a change of the paragraph's look, Word's own (57q): its style,
            spacing, indent and alignment before, written last in its pPr */
@@ -1539,7 +1530,7 @@
           if(cap){bodyXml+=cap.xml;h=cap.h;}
         }
         cx.szk=dxStSize(p.st);   /* a heading's words' size */
-        var runs=p.obj?(inl[p.obj]||''):dxRuns(h,base,cx);
+        var runs=p.obj?(inl[p.obj]||''):dxRuns(h,base,cx,pw);
         cx.szk=1;
         refNames(p.lbl).forEach(function(n){
           if(!dxTo[n]) return;

@@ -60,8 +60,8 @@
   /* ...and back, when nothing was left in it: what only words have goes */
   var SHP_WORDKEYS=('text html pg size font b i u strike align color style list '
     +'lh pspace paft ind arc bg bgc bdc bw bds fh fit va ins ncol cgap nowrap '
-    +'tab mar tmar mind lcol lsz lstart md maths ph txop chs tol tsh tgl lbl '
-    +'capOf bib').split(' ');
+    +'tab mar tmar mind lcol lsz lstart md maths ph txop chs tol tsh tgl '
+    +'tgr tul tcs warp lbl capOf bib').split(' ');
   function shpBare(a){
     if(!isShapeText(a)) return false;
     var h=a.fh,c=a.bdc,sw=a.bw>0?a.bw:SW_DEFAULT,ls=a.bds,shape=a.shape;
@@ -285,11 +285,10 @@
     [].forEach.call(el.children,function(c){
       if(c.matches('.an-shape-svg')) old=c;});
     if(old&&shpHas(a.shape)){
-      var f=old.style.filter;
       var idx=el.getAttribute('data-idx');
       var nu=drawShapeSvg(a.shape,strokeCol(a,s),strokePx(a,layer),a,idx,layer);
-      nu.style.filter=f;
       el.replaceChild(nu,old);
+      olkAgain(el,old,nu,a,pageScale(layer));
     }
     if(isShapeText(a)) shpPad(layer,s,a,el);
     shpHandlesPlace(a,el);
@@ -702,11 +701,7 @@
     else if(ifp){a.fill=1;a.fp=ifp;}
     else if(it.fill){a.fill=1;a.fillc=it.fill;}
     if(it.bgop!=null&&it.bgop<1) a.bgop=it.bgop;
-    if(it.line){
-      a.bdc=it.line.color||'#000000';a.bw=pptSw(it.line.swPct);
-      var st=PPT_DASH[it.line.dash];
-      if(st&&st!=='solid') a.bds=st;
-    } else a.bdc='none';
+    if(it.line) pptEdge(a,it.line); else a.bdc='none';
     var adj=shpAdjNorm(a.shape,it.adj);
     if(adj) a.adj=adj;
     if(it.flipH) a.flipH=1;
@@ -717,19 +712,19 @@
      so whatever copies a look between them (Paint style, Match, a link, a
      set of clones) is handed the source as the target would keep it. What
      only one of the two has belongs to the target. */
-  var SHP_SAME=['fill','fillc','grad','fp','blend','bgop','op','shadow','rot','w','flipH',
-    'flipV'];
+  var SHP_SAME=['fill','fillc','grad','fp','blend','bgop','op','shadow',
+    'glow','soft','refl','rot','w','flipH','flipV'];
   function shpAs(from,to){
     if(!from||!to||from===to) return from;
     if(to.k==='text'&&!isShapeText(to)&&isShapeText(from)){
       /* ...and a plain box takes a shape's as its ground and its edge */
       var v=deep(from);
-      ['fill','fillc','grad','bds'].forEach(function(k){delete v[k];});
-      if(from.fill&&(from.fillc||from.fp)){
+      delete v.fill;delete v.fillc;
+      if(from.fill&&(from.fillc||from.fp||from.grad)){
         v.bg=1;
         if(from.fillc) v.bgc=from.fillc; else delete v.bgc;
       }
-      else {v.bg=0;delete v.bgc;delete v.fp;}
+      else {v.bg=0;delete v.bgc;delete v.fp;delete v.grad;}
       return v;
     }
     if(!isShp(to)) return from;
@@ -758,9 +753,10 @@
       /* a plain box's ground and edge are a shape's fill and outline */
       var q=deep(from);
       if(!isShapeText(from)){
-        delete q.fill;delete q.fillc;delete q.grad;
+        delete q.fill;delete q.fillc;
         if(from.bg!==0&&from.bgc){q.fill=1;q.fillc=from.bgc;}
-        if(from.bg!==0&&from.fp) q.fill=1; else delete q.fp;
+        ['fp','grad'].forEach(function(k){
+          if(from.bg!==0&&from[k]) q.fill=1; else delete q[k];});
         if(!from.bdc) q.bdc='none';
         q.bg=0;delete q.bgc;
         q.fh=from.fh||to.fh;

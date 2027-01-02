@@ -111,7 +111,9 @@ def test_words_look_as_their_styles_say(page):
     assert "<b>" in ps[2]["h"].split("light")[0]
     assert "<b>" not in ps[2]["h"].split("Key")[1].split("</b>", 1)[1]
     assert ps[2]["h"].count("rgb(192, 111, 47)") == 2 and "1.167em" in ps[2]["h"]
-    assert ps[3]["t"] == "SHOUT IT"
+    # words in capitals are as they were typed, and drawn as capitals
+    assert ps[3]["t"] == "shout it"
+    assert '"tcs":"all"' in ps[3]["h"].replace("&quot;", '"')
     assert ps[4]["h"] == "a link"          # a link's look is the logbook's
     assert not errors, errors
 
@@ -291,7 +293,9 @@ def test_shapes_and_text_boxes_keep_their_look(page):
         "rect", "#156082", "#ffffff")
     assert blue["bdc"] == "#042433" and blue["align"] == "center"
     assert blue["va"] == "m" and abs(blue["fh"] - 50 / 841.9 * 100) < 0.05
-    assert pale["fillc"] == "#f6c6ad" and "color:#000000" in pale["html"]
+    # what all of a shape's words have is the shape's own
+    assert (pale["fillc"], pale["color"]) == ("#f6c6ad", "#000000")
+    assert "html" not in pale
     assert (pale["bdc"], pale["bds"]) == ("#c00000", "dash")
     assert abs(pale["bw"] - 3 / 841.9 * 720) < 0.06
     assert (see["fillc"], see["bgop"], see["color"]) == ("#2f9e44", 0.5, "none")

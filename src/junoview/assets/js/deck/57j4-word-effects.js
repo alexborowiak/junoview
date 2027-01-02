@@ -3,14 +3,16 @@
    parse on its own. */
   /* ---- Text effects in a Word file ----
      Words' own effects (data-tfx, 20b) are written as Word's: the outline,
-     shadow and glow as its 2010 ones (w14:textOutline, w14:shadow,
-     w14:glow, which Text Effects in its Font group sets), and character
-     spacing as w:spacing, in twentieths of a point at the size of the
-     words. A program that has no such effects reads past them
-     (mc:Ignorable). Read back, a file's own effects are too: on the words,
-     or in the character style the words wear. A colour the theme has is
-     the theme's, and a text fill Word adds (w14:textFill) is the words'
-     colour where the run says none.
+     shadow, glow and gradient as its 2010 ones (w14:textOutline,
+     w14:shadow, w14:glow, w14:textFill, which Text Effects in its Font
+     group sets), character spacing as w:spacing, in twentieths of a point
+     at the size of the words, capitals as w:smallCaps and w:caps, and a
+     kind of underline as w:u. A program that has no such effects reads past
+     them (mc:Ignorable), and words with a gradient are its first colour
+     there. Read back, a file's own effects are too: on the words, or in the
+     character style the words wear. A colour the theme has is the theme's,
+     and a text fill of one colour is the words' colour where the run says
+     none.
      In w14 an alpha is how much shows through, the other way about from a
      drawing's. Sizes: a .docx has points, and the editor's are 1/720 of
      the page's height (`unit`, points each). */
@@ -26,6 +28,28 @@
   function dxFxSpacing(f,pt){
     return f&&f.chs?'<w:spacing w:val="'+Math.round(f.chs*pt*20)+'"/>':'';
   }
+  function dxFxCaps(f){
+    return f&&f.tcs?f.tcs==='small'?'<w:smallCaps/>':'<w:caps/>':'';
+  }
+  /* an underline's kinds as Word names them, and Word's as ours: its dots
+     and dashes of every sort are one of ours each */
+  var DX_UL={single:'single',double:'double',thick:'thick',dotted:'dotted',
+    dashed:'dash',wavy:'wave'};
+  var DXI_UL=[[/^(single|words)$/,'single'],[/^double$/,'double'],
+    [/^thick$/,'thick'],[/^dotted/,'dotted'],[/^dash|^dotD/,'dashed'],
+    [/^wav/,'wavy']];
+  function dxiUl(v){
+    var q=DXI_UL.filter(function(u){return u[0].test(v||'');})[0];
+    return q?q[1]:'';
+  }
+  /* the line under the words: a kind of its own, or the plain one (`u`) */
+  function dxFxLine(f,u){
+    var l=f&&f.tul,c=l&&l.c?dxHex(l.c):'';
+    return l?'<w:u w:val="'+DX_UL[l.k]+'"'+(c?' w:color="'+c+'"':'')+'/>'
+      :u?'<w:u w:val="single"/>':'';
+  }
+  /* the colour of words with a gradient where a program has none */
+  function dxFxInk(f){return f&&f.tgr?dxHex(f.tgr.s[0][1]):'';}
   function dxFxRun(f){
     if(!f) return '';
     var u=dxFxUnit()*12700,x='';
@@ -43,6 +67,11 @@
         +'" w14:cap="flat" w14:cmpd="sng" w14:algn="ctr"><w14:solidFill>'
         +dxFxCol(f.tol.c,1)+'</w14:solidFill><w14:prstDash w14:val="solid"/>'
         +'<w14:round/></w14:textOutline>';
+    if(f.tgr)
+      x+='<w14:textFill><w14:gradFill><w14:gsLst>'+f.tgr.s.map(function(q){
+        return '<w14:gs w14:pos="'+Math.round(q[0]*1000)+'">'
+          +dxFxCol(q[1],1)+'</w14:gs>';}).join('')+'</w14:gsLst><w14:lin w14:ang="'
+        +Math.round(f.tgr.a*60000)+'" w14:scaled="0"/></w14:gradFill></w14:textFill>';
     return x;
   }
   /* ---- in ------------------------------------------------------------------ */
@@ -85,8 +114,9 @@
     var al=num('alpha');
     return {c:c,a:al==null?1:Math.max(0,Math.min(1,1-al))};
   }
-  /* what a run's properties say: {chs, tol, tsh, tgl} and, of a fill, the
-     words' colour. `pt` the words' size, `unit` points to 1/720 of the page */
+  /* what a run's properties say: {chs, tol, tsh, tgl, tgr} and, of a fill of
+     one colour, the words' colour. `pt` the words' size, `unit` points to
+     1/720 of the page */
   function dxiFxOf(pr,theme,pt,unit){
     var o={},k,c,v;
     if(!pr) return o;
@@ -109,15 +139,24 @@
     k=dxiFxKid(pr,'glow');
     if(k&&(c=dxiFxCol(k,theme))&&(v=len(k,'rad'))>0)
       o.tgl={b:v,a:Math.round(c.a*100)/100,c:c.c};
-    o=tfxOf(o);
-    /* a fill of the words: the colour of one, the first of a gradient's */
+    /* a fill of the words: a gradient along a line, or the colour of one,
+       or the first of any other gradient's */
     k=dxiFxKid(pr,'textFill');
+    c='';
     if(k){
-      var g=dxiFxKid(dxiFxKid(k,'gradFill'),'gsLst');
-      c=dxiFxCol(dxiFxKid(k,'solidFill'),theme)
-        ||dxiFxCol(g&&dxiFxKid(g,'gs'),theme);
-      if(c) o.fill=c.c;
+      var gf=dxiFxKid(k,'gradFill'),lin=dxiFxKid(gf,'lin'),s=[],
+        g=dxiFxKid(gf,'gsLst'),q=g?g.firstElementChild:null;
+      for(;q;q=q.nextElementSibling){
+        v=q.localName==='gs'?dxiFxCol(q,theme):null;
+        if(v) s.push([(+dxiFxA(q,'pos')||0)/1000,v.c]);
+      }
+      if(lin&&s.length>1) o.tgr={a:(+dxiFxA(lin,'ang')||0)/60000,
+        s:tfxStops(s)};
+      else c=(dxiFxCol(dxiFxKid(k,'solidFill'),theme)||{}).c
+        ||(s.length?s[0][1]:'');
     }
+    o=tfxOf(o);
+    if(c) o.fill=c;
     return o;
   }
   /* a run's own, over its character style's */

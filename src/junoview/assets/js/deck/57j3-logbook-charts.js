@@ -20,17 +20,22 @@
   function dxChartItem(o,s){
     if(!window.JunoPptx||!JunoPptx._chart) return null;
     var it=chartSpecItem(chsStart(o),slideLook(s),{});
+    pptxLooksItem(o,it);it.page=dxPageEmu(s);
     return it.series.some(function(se){return se&&!se.hide;})?it:null;
   }
   /* its parts into `book` ({c, x, keep}), and its drawing: `draw` puts the
      graphic in line or in an anchor */
   function dxChartRun(book,it,o,n,emu,draw){
-    var p=JunoPptx._chart(it,emu.h/12700);
+    var p=JunoPptx._chart(it,emu.h/12700,it.page),
+      none='<a:ln><a:noFill/></a:ln>';
     if(!p) return '';
     /* Word gives a chart that does not say a border with round corners */
-    p.xml=p.xml.replace('<c:chart>','<c:roundedCorners val="0"/><c:chart>')
-      .replace('</c:chart>','</c:chart><c:spPr><a:noFill/><a:ln><a:noFill/>'
-        +'</a:ln></c:spPr>');
+    if(p.xml.indexOf('<c:roundedCorners')<0)
+      p.xml=p.xml.replace('<c:chart>','<c:roundedCorners val="0"/><c:chart>')
+        .replace('</c:chart>','</c:chart><c:spPr><a:noFill/>'+none
+          +'</c:spPr>');
+    else p.xml=p.xml.replace(/(<\/c:chart><c:spPr><a:noFill\/>)(?!<a:ln)/,
+      '$1'+none);
     book.c.push(p);
     var cid='rIdC'+book.c.length,xid='',a={};
     Object.keys(o).forEach(function(k){
@@ -160,6 +165,12 @@
       var doc=path&&dxiXml(cx.z,path);
       if(!doc) return null;
       a=ref.namespaceURI===DXC_CX?dxcEx(doc,cx):dxcPlain(doc,cx,path);
+      if(a){
+        var root=doc.documentElement,sp=dxcOne(root,'spPr'),edge=dxuEdge(sp,cx);
+        /* (a round one says nothing of how round) */
+        dxuLooks(a,sp,cx,{line:edge,rad:edge&&dxcOne(root,'roundedCorners')
+          &&!/^(0|false)$/.test(dxcVal(root,'roundedCorners')||'')?12:null});
+      }
     }
     if(!a) return null;
     a.w=Math.round(wmm/cx.pw*100*1000)/1000;

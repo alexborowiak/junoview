@@ -26,8 +26,8 @@ def test_the_bullet_marker_sits_inside_the_box(out):
         in out
     # a box may say where each level starts (--an-m<level>, a .pptx's
     # marL); the em ladder is the fallback, with its unit
-    assert ("if(m.pos) css+=p.list?'margin-left:var(--an-m'+pl+','+m.pos"
-            "+'em);'") in out
+    assert ("if(m.pos) css+=p.list?'margin-left:var(--an-m'+pl+','"
+            "+em(m.pos)+');'") in out
     assert ".an-p[data-list]{display:list-item;" in out
     # no calc() anywhere may fall back to a bare 0: that is this bug's shape
     import re

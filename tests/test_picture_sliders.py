@@ -56,9 +56,8 @@ def test_the_stored_form_is_whole_numbers_in_range_with_no_defaults():
 
 @NO_JS
 def test_old_decks_draw_as_before_and_400_is_four_times():
-    got = run_fn(_src(), "pfxCss", [
-        [{"pfx": {"s": 400}}], [{"pfx": {"b": 20}}],
-        [{"pfx": {"b": -100, "c": -100}}], [{}]])
+    got = run_fn(_src(), "pfxCssOf", [
+        [{"s": 400}], [{"b": 20}], [{"b": -100, "c": -100}], [{}]])
     assert got == ["saturate(4.00)", "brightness(1.20)",
                    "brightness(0.00) contrast(0.00)", ""]
 
@@ -210,7 +209,9 @@ def test_the_export_sends_the_stored_form():
     pic = pic[:pic.index("\n  }\n")]
     assert "it.pfx=pfxTidy(deep(a.pfx));" in pic
     # branch R: the toast for a saturation PowerPoint cannot show stays
-    assert ("if(a.pfx.s!=null&&a.pfx.s!==0&&a.pfx.s!==100) "
+    # (asked of what the writer is left with: one that goes as a picture
+    # has its saturation in it)
+    assert ("if(it.pfx.s!=null&&it.pfx.s!==0&&it.pfx.s!==100) "
             "note.sat=(note.sat|0)+1;") in pic
 
 

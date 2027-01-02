@@ -602,7 +602,7 @@
      paragraph with a display formula in it */
   function refEqWhole(a){
     if(!refIsEq(a)) return false;
-    if(a.maths||a.md||a.arc) return true;
+    if(a.maths||a.md) return true;
     var t=String(a.text||'').trim();
     return /^\$\$[\s\S]*\$\$$/.test(t)&&t.split('$$').length===3
       &&!(a.pg&&a.pg.length);

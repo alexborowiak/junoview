@@ -180,50 +180,6 @@
     }
     return '';
   }
-  /* numbering: numId -> {abstract, starts} ; abstract -> [fmt by level] */
-  function dxiNumbering(doc){
-    var abs={},nums={};
-    if(!doc) return {abs:abs,nums:nums};
-    Array.prototype.forEach.call(doc.getElementsByTagNameNS(DXI_W,'abstractNum'),function(a){
-      var id=dxiA(a,'abstractNumId'),lv=[];
-      dxiKids(a,'lvl').forEach(function(l){
-        var from=dxiA(dxiKid(l,'start'),'val');
-        lv[+dxiA(l,'ilvl')||0]={fmt:dxiA(dxiKid(l,'numFmt'),'val')||'bullet',
-          txt:dxiA(dxiKid(l,'lvlText'),'val')||'',
-          start:from==null?1:+from||0,
-          /* the paragraph style it is for */
-          ps:dxiA(dxiKid(l,'pStyle'),'val')||'',
-          legal:dxiYes(dxiKid(l,'isLgl'))};
-      });
-      abs[id]=lv;
-    });
-    Array.prototype.forEach.call(doc.getElementsByTagNameNS(DXI_W,'num'),function(n){
-      var id=dxiA(n,'numId'),o={abs:dxiA(dxiKid(n,'abstractNumId'),'val'),over:{}};
-      dxiKids(n,'lvlOverride').forEach(function(ov){
-        var so=dxiKid(ov,'startOverride');
-        if(so) o.over[+dxiA(ov,'ilvl')||0]=+dxiA(so,'val')||1;
-      });
-      nums[id]=o;
-    });
-    return {abs:abs,nums:nums};
-  }
-  /* a bullet as Word writes it: the character, or its place in Symbol or
-     Wingdings */
-  var DXI_MARK=[['circle',/^[o\u25e6\u25cb]$/],
-    ['square',new RegExp('^[\u25aa\u25a0\u25a1\u25fb\u25fc\u2751\u2752'
-      +'\uf06e\uf06f\uf071\uf072\uf0a7\uf0a8\u00a7]$')],
-    ['dash',/^[-\u2010-\u2014\u2212]$/],
-    ['arrow',new RegExp('^[\u25b8\u25b6\u25ba\u2192\u2794\u27a2'
-      +'\uf0d8\uf0e0\uf0e8\u00d8]$')],
-    ['check',/^[\u2713\u2714\u2611\uf0fc\uf0fe\u00fc]$/]];
-  function dxiListKind(lv){
-    var k=DXI_LIST[lv.fmt]||'bullet';
-    if(k==='number'&&/\)$/.test(lv.txt)) return 'paren';
-    if(k==='bullet') DXI_MARK.forEach(function(m){if(m[1].test(lv.txt)) k=m[0];});
-    return k;
-  }
-  var DXI_LIST={decimal:'number',lowerLetter:'alpha',upperLetter:'alpha-upper',
-    lowerRoman:'roman',upperRoman:'roman-upper',bullet:'bullet'};
   /* Word's page number formats, as ours */
   var DXI_PNF={lowerRoman:'i',upperRoman:'I',lowerLetter:'a',upperLetter:'A'};
   /* the plain words of an element (a footnote, a comment, a header) */
@@ -441,17 +397,22 @@
       var fxSz=(pr&&+dxiA(dxiKid(pr,'sz'),'val')/2)||st.pz||base,
         fxR=dxiFxRun(pr,sty,fxEnv,fxSz),fxFill=fxR.fill,fxAt;
       delete fxR.fill;
+      if(look.caps) fxR.tcs=look.caps;
+      if(look.u&&(look.uc||look.u!=='single'))
+        fxR.tul={k:look.u,c:look.uc?'#'+look.uc:''};
       fxAt=tfxAttr(fxR);
       if(fxAt) wrap('<span data-tfx="'+esc(fxAt).replace(/"/g,'&quot;')+'">',
         '</span>');
       if(look.b) wrap('<b>','</b>');
       if(look.i) wrap('<i>','</i>');
-      if(look.u) wrap('<u>','</u>');
+      if(look.u&&!fxR.tul) wrap('<u>','</u>');
       if(look.s) wrap('<s>','</s>');
       if(look.va) wrap('<'+look.va+'>','</'+look.va+'>');
       var css='';
       if(look.color&&(inkOf?look.color!==inkOf
-          :look.color!=='000000'&&look.color!==norm.color))
+          :look.color!=='000000'&&look.color!==norm.color)
+         /* (what a program with no gradients shows in place of one) */
+         &&!(fxR.tgr&&'#'+look.color===fxR.tgr.s[0][1]))
         css+='color:#'+look.color+';';
       else if(fxFill) css+='color:'+fxFill+';';
       /* (against the size its style has: words as big as their heading
@@ -513,7 +474,7 @@
         }
         if(ln==='t'||ln==='delText'){
           var ws=dxiSymWords(face,c.textContent);
-          h+=esc(look.caps?ws.toLocaleUpperCase():ws);
+          h+=esc(ws);
           st.hid=0;
           if(ws.trim()) st.said=1;
         }
@@ -729,6 +690,9 @@
       state.flds.forEach(function(f){if(f.a) html+='</a>';});
       if(bmPend){html=bmPend+html;bmPend='';}
       if(capped){html=esc(capped.t)+html;at.dc=capped.dc;capped=null;}
+      if(at.list) html=dxiPoint(at,la,html,{mk:dxiLook(dxiKid(ppr,'rPr'),
+        state.look,sty),pt:state.sz||base,ink:inkOf||norm.color,em:base,
+        theme:lfonts.theme});
       var out=[];
       if(state.lbl) at.lbl=state.lbl;
       if(state.eqn) at.eqn=1;
@@ -1077,6 +1041,14 @@
       ps.splice(i,1);i--;
     }
   }
+  /* a span with nothing left to say goes, and its words stay */
+  function dxiBare(x){
+    if(!x.getAttribute('style')&&x.attributes.length<2) dxiOut(x);
+  }
+  function dxiOut(x){
+    while(x.firstChild) x.parentNode.insertBefore(x.firstChild,x);
+    x.remove();
+  }
   /* The sizes of the words in `root`, `k` times what they say; one that
      comes to their paragraph's own says nothing. */
   function dxiEms(root,k){
@@ -1084,10 +1056,7 @@
       var v=Math.round(parseFloat(x.style.fontSize)*k*1000)/1000;
       if(!(v>0)) return;
       if(Math.abs(v-1)>0.035){x.style.fontSize=v+'em';return;}
-      x.style.fontSize='';
-      if(x.getAttribute('style')||x.attributes.length>1) return;
-      while(x.firstChild) x.parentNode.insertBefore(x.firstChild,x);
-      x.remove();
+      x.style.fontSize='';dxiBare(x);
     });
   }
   /* A text box `b` with nothing in it but a caption (__cpt) is the caption

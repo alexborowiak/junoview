@@ -8,6 +8,8 @@ top and bottom. Two linked pictures come up side by side on Alt+click.
 
 from __future__ import annotations
 
+from helpers_js import lift_fn
+from junoview import assets
 from junoview.notebook.deck_schema import ANNOT_COMMON, validate_deck
 
 
@@ -50,10 +52,11 @@ def test_the_frame_has_a_shape_row(out):
     assert "ar.className='crop-inset crop-aspect';" in out
     assert "    [['16:9',16/9],['4:3',4/3],['1:1',1],['3:2',1.5],['2:3',2/3]]" in out
     # trims two opposite edges, centred, in the page's own millimetres
-    assert ("            var R=((a.w||30)/100*page.mm[0])"
-            "/((a.h||24)/100*page.mm[1]);") in out
-    assert "            if(R>pr[1]){c.l=c.r=Math.round((1-pr[1]/R)/2*1000)/10;}" in out
-    assert "            else {c.t=c.b=Math.round((1-R/pr[1])/2*1000)/10;}" in out
+    to = lift_fn(assets.deck_js(), "cropToRatio")
+    assert ("var R=((a.w||30)/100*page.mm[0])"
+            "/((a.h||24)/100*page.mm[1]);") in to
+    assert "if(R>r){c.l=c.r=Math.round((1-r/R)/2*1000)/10;}" in to
+    assert "else {c.t=c.b=Math.round((1-R/r)/2*1000)/10;}" in to
 
 
 def test_linked_pictures_come_up_together(out):

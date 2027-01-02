@@ -4570,12 +4570,19 @@
     if(a.i) t.style.fontStyle='italic';
     if(a.align) t.style.textAlign=a.align;
     if(a.font) t.style.fontFamily=fontCss(a.font);
-    if(tfxHas(a)) tfxCss(t,tfxOf(a),miniHNow/SW_REF_H);
+    /* Words in a shape or a gradient have an element of their own: the
+       gradient is cut to what it is on, and the shape is made from them.
+       Both are measured where they stand, once the page has a moment. So
+       do the words of a panel with soft edges or a reflection (45f). */
+    var w=t,shaped=!cls&&twpOn(a),
+      box=a.k==='text'&&!cls&&!centred&&!isShapeText(a);
+    if(a.tgr||shaped||(box&&(olkSoft(a)||olkRefl(a)))){
+      w=document.createElement('span');w.className='mini-wd';t.appendChild(w);}
+    if(tfxHas(a)) tfxCss(w,tfxOf(a),miniHNow/SW_REF_H);
     /* A text box as the canvas draws it (.an-text, renderAnnots in 20):
        its panel's fill and edge, its inset, its width limit and its line
        spacing, at the thumbnail's scale, so its words break where the
        slide's do */
-    var box=a.k==='text'&&!cls&&!centred&&!isShapeText(a);
     if(box){
       var edge=!!a.bdc&&a.bdc!=='none';
       t.classList.add(a.bg===0?'is-bare':'is-box');
@@ -4611,6 +4618,10 @@
       }
     } else if(a.bg!==0&&a.bgc) t.style.background=tokVal(a.bgc);
     if(fpOf(a)&&!isShapeText(a)) fpPut(t,fpOf(a),miniHNow/SW_REF_H,a.bgop);
+    else if(box&&olkGrad(a)){
+      t.style.background=cssFill(a,defaultLine(a,paintSlide));
+      if(!a.bdc) t.style.setProperty('--mini-edge','transparent');
+    }
     if(blendOf(a)) t.style.mixBlendMode=blendOf(a);
     /* a title is anchored on its centre, the way the canvas anchors it */
     var tr=centred?'translate(-50%,-50%)':'';
@@ -4639,29 +4650,37 @@
        placeholder's hint are their words. */
     var mk=a.k==='text'&&!a.md&&!a.ph&&!a.bib
       &&(listOf(a)||/data-l(?:ist|vl)|<li\b/i.test(a.html||''));
-    /* some of its words have effects of their own (a logbook's page is
-       handed its share of the paragraphs) */
+    /* some of its words have effects of their own, or a highlight (a
+       logbook's page is handed its share of the paragraphs) */
     var fxed=share?share.some(function(p){
-        return String(p.h||'').indexOf('data-tfx')>=0;})
-      :a.k==='text'&&!a.md&&!a.ph&&!a.bib&&/data-tfx/.test(a.html||'');
+        return /data-(tfx|hl)/.test(p.h||'');})
+      :a.k==='text'&&!a.md&&!a.ph&&!a.bib&&/data-(tfx|hl)/.test(a.html||'');
+    if(fxed||w!==t){w._tfx=tfxOf(a);w._tfxK=miniHNow/SW_REF_H;}
     if(fxed){
-      t._tfx=tfxOf(a);t._tfxK=miniHNow/SW_REF_H;
-      parasLinesFx(t,share||parasFrom(a,figSubst(a.text,a),
+      parasLinesFx(w,share||parasFrom(a,figSubst(a.text,a),
         figSubst(a.html,a,null,true)));
     } else if(mk){
       var tt=figSubst(a.text,a),hh=a.html?figSubst(a.html,a,null,true):'';
-      var ps=parasKnown(a,tt,hh);
-      if(ps) t.textContent=parasLines(ps);
-      else {t.textContent=String(txt);miniLater(t,a,tt,hh);}
-    } else t.textContent=String(txt);
+      var ps=parasKnown(a,tt,hh)||(w!==t&&parasFrom(a,tt,hh));
+      if(ps) w.textContent=parasLines(ps);
+      else {w.textContent=String(txt);miniLater(w,a,tt,hh);}
+    } else w.textContent=String(txt);
     d.appendChild(t);
+    if(box) olkMini(t,a,paintSlide);
+    if(a.tgr||shaped) miniLater(w,a,null,null,function(){
+      if(!shaped){tfxFit(w);return;}
+      twpDraw(t,w,a,w._tfxK);
+      if(box&&olkRefl(a)) olkMirror(t,a,olkRefl(a),w._tfxK);
+    });
   }
   /* the thumbnails' markers, drawn when the page has a moment: a few
      boxes an idle slice (a thumbnail may be waiting off the page, in the
      strip's kept rows, and is drawn all the same) */
   var miniQ=[],miniQOn=false;
-  function miniLater(t,a,tt,hh){
-    miniQ.push([t,a,tt,hh]);
+  /* (`draw`: what to do with them in place of that, if they are on the
+     page) */
+  function miniLater(t,a,tt,hh,draw){
+    miniQ.push([t,a,tt,hh,draw]);
     if(miniQOn) return;
     miniQOn=true;
     var ric=window.requestIdleCallback||function(f){
@@ -4669,7 +4688,8 @@
     ric(function run(dl){
       while(miniQ.length&&dl.timeRemaining()>2){
         var q=miniQ.shift();
-        q[0].textContent=parasLines(parasFrom(q[1],q[2],q[3]));
+        if(!q[4]) q[0].textContent=parasLines(parasFrom(q[1],q[2],q[3]));
+        else if(q[0].isConnected) q[4]();
       }
       if(miniQ.length) ric(run); else miniQOn=false;
     });
@@ -4847,6 +4867,7 @@
     var pfc=pfxCss(a);
     if(pfc) $$('img',box).forEach(function(m){m.style.filter=pfc;});
     if(pfxHeavy(a.pfx)) $$('img',box).forEach(function(m){pfxMini(m,a);});
+    olkMini(box,a,paintSlide);
     return true;
   }
   /* a box-shaped item (shape, image, cell frame) at its page rect */
@@ -4885,6 +4906,7 @@
       bs.appendChild(drawShapeSvg(a.shape||'rect',strokeCol(a,s),
         miniSw(a),a,'m'+(miniSeq++),null));
       miniStroke(bs,a);
+      olkMini(bs,a,s);
       if(!tall||a.ph||!String(a.text||'').trim()) return;
       var r=shpRect(a),w=document.createElement('span');
       w.className='mini-it mini-shw'+(a.va==='m'?' is-mid':a.va==='b'?' is-end':'');
@@ -7353,10 +7375,8 @@
             /* the trim and the shape, cut with the canvas's own clip */
             applyCrop(im,a);bx.appendChild(im);
           }
-          /* its shadow, cast from the picture as the canvas casts it */
-          var msh=shadowOf(a);
-          if(msh) bx.style.filter=(bx.style.filter?bx.style.filter+' ':'')
-            +shadowCss(msh,miniHNow/SW_REF_H,false);
+          /* its looks and its shadow, as the canvas casts it */
+          olkMini(bx,a,s);
         }
         return;
       }
@@ -7384,6 +7404,7 @@
             bf.appendChild(fc);
           }
         }
+        olkMini(bf,a,s);
         return;
       }
       if(a.k==='rect'){
@@ -7394,6 +7415,7 @@
         var bd=miniBox(d,a,'is-shape');
         bd.appendChild(drawFreeSvg(a,null,s));
         miniStroke(bd,a);
+        olkMini(bd,a,s);
         return;
       }
       if(a.k==='video'||a.k==='web'||a.k==='camera'){
@@ -7402,13 +7424,16 @@
         var bm=miniBox(d,a,'is-media');
         bm.innerHTML=bic(a.k==='web'?'link':a.k==='camera'?'camera'
           :a.audio?'sound':'film');
+        olkMini(bm,a,s);
         return;
       }
       if(a.k==='chart'){
         /* A chart is drawn with the slide's own drawing, sized by its
            viewBox. Without a branch here a slide of one is an empty page in
            the strip, the sorter and a project's pictures. */
-        miniBox(d,a,'is-chart').appendChild(chartSvg(chsStart(a),s));
+        var bc=miniBox(d,a,'is-chart');
+        bc.appendChild(chartSvg(chsStart(a),s));
+        olkMini(bc,a,s);
         return;
       }
       if(a.k==='table'){
@@ -7426,6 +7451,10 @@
         if(a.bg!==0&&a.bgc) bt.style.background=tokVal(a.bgc);
         mt.style.fontSize=Math.max(1.5,
           miniHNow*(a.size||2.2)/100).toFixed(2)+'px';
+        if(a.font) mt.style.fontFamily=fontCss(a.font);
+        if(a.va) mt.style.setProperty('--tbl-va',TBL_VA[a.va]||'top');
+        var tsd=/^(all|none)$/.test(tableLines(a))?null:tableSidesOf(a),
+          tup=tableGroups(a)?1:0;
         /* merged regions and the cells' colours, as the slide draws them,
            so a styled table is recognisable in the strip */
         var tcov=tableCover(a),tlk=tableResolvedLook(a);
@@ -7436,6 +7465,7 @@
             if(cv&&cv.at) return;
             var td=document.createElement((a.thead&&ri===0)?'th':'td');
             if(cv){td.rowSpan=cv.rs;td.colSpan=cv.cs;}
+            if(tsd) td.style.borderWidth=tableSidesCss(tsd(ri+tup,ci,cv),'.5px');
             td.style.width=tcols[ci]+'%';
             var lk=(tlk[ri]||[])[ci]||{};
             if(lk.bg) td.style.background=lk.bg;
@@ -7446,6 +7476,7 @@
             tr.appendChild(td);});
           mt.appendChild(tr);});
         bt.appendChild(mt);
+        olkMini(bt,a,s);
         return;
       }
       if(a.k==='cell'){
@@ -7467,6 +7498,7 @@
            the canvas draws a figure (an-figonly), not a white box */
         else if(w2.querySelector('img')) w2.classList.add('is-figpic');
         d.appendChild(w2);
+        olkMini(w2,a,s);
       }
     });
     if(arrows.length){

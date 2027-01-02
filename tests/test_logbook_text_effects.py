@@ -28,8 +28,11 @@ def _run(script):
     if eng is None:
         pytest.skip("no JS engine")
     cmd, env = eng
-    lifted = "\n".join(lift_fn(DECK, f) for f in (
-        "dxFxUnit", "dxFxCol", "dxFxSpacing", "dxFxRun", "dxHex"))
+    lifted = "\n".join([lift_var(DECK, "DX_UL"), lift_var(DECK, "DXI_UL")]
+                       + [lift_fn(DECK, f) for f in (
+                           "dxFxUnit", "dxFxCol", "dxFxSpacing", "dxFxRun",
+                           "dxFxCaps", "dxFxLine", "dxFxInk", "dxiUl",
+                           "dxHex")])
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "run.js"
         p.write_text("""
@@ -66,6 +69,40 @@ def test_words_own_markup():
     assert out[1:3] == ["", ""]
     assert out[3:] == ['<w:spacing w:val="22"/>', '<w:spacing w:val="-22"/>',
                        "", ""]
+
+
+def test_words_with_a_gradient_in_word():
+    grad, ink, none = _run("""
+      var f={tgr:{a:45,s:[[0,'#d62828'],[50,'@accent'],[100,'#264653']]}};
+      var out=[dxFxRun(f),dxFxInk(f),dxFxInk({tol:{w:1,c:'#000000'}})];""")
+    assert re.findall(r'<w14:gs w14:pos="(\d+)"><w14:srgbClr w14:val="(\w+)"',
+                      grad) == [("0", "D62828"), ("50000", "39A9C0"),
+                                ("100000", "264653")]
+    assert '<w14:lin w14:ang="2700000" w14:scaled="0"/>' in grad
+    # a program with no gradients has the first colour
+    assert ink == "D62828" and none == ""
+
+
+def test_kinds_of_underline_and_capitals_are_words_own():
+    out = _run("""
+      var kinds=Object.keys(DX_UL);
+      var out=[kinds.map(function(k){return dxFxLine({tul:{k:k}},0);}),
+        dxFxLine({tul:{k:'wavy',c:'#d62828'}},1),
+        dxFxLine(null,1),dxFxLine(null,0),
+        dxFxCaps({tcs:'small'}),dxFxCaps({tcs:'all'}),dxFxCaps(null),
+        kinds.map(function(k){return dxiUl(DX_UL[k])===k;}),
+        ['words','dottedHeavy','dashLong','dashDotHeavy','dotDash','wavyDouble',
+         'none',''].map(dxiUl)];""")
+    assert re.findall(r'w:val="(\w+)"', "".join(out[0])) == [
+        "single", "double", "thick", "dotted", "dash", "wave"]
+    # a kind of its own takes the plain line's place, and its own colour
+    assert out[1] == '<w:u w:val="wave" w:color="D62828"/>'
+    assert out[2:4] == ['<w:u w:val="single"/>', ""]
+    assert out[4:7] == ["<w:smallCaps/>", "<w:caps/>", ""]
+    # each comes back as itself, and Word's other kinds as the nearest
+    assert all(out[7])
+    assert out[8] == ["single", "dotted", "dashed", "dashed", "dashed", "wavy",
+                      "", ""]
 
 
 def test_where_word_has_them_in_a_run():
@@ -130,7 +167,7 @@ def test_the_column_stays_open_while_the_panel_is_up():
 
 def test_a_thumbnail_draws_them():
     mini = lift_fn(DECK, "miniText")
-    assert "parasLinesFx(t,share||parasFrom(" in mini
+    assert "parasLinesFx(w,share||parasFrom(" in mini
     assert ("miniText(b,Object.assign({},a,{x:0,y:0,w:100}),lbShareText(s),\n"
             "      'is-flow',false,lbShareParas(s));") in DECK
 

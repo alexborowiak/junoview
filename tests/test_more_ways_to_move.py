@@ -651,7 +651,7 @@ def test_undo_after_the_third_pass(out):
     assert ("      if(histSlideSig(was[si])!==histSlideSig(pres.slides[si]))"
             " jump=si;") in out
     # [18] the selection survives by oid, so the tab and the nudge keys do
-    assert "    if(back.length){selSet=back;selAnnot=back[back.length-1];}" in out
+    assert "    if(back.length){selSet=back;selAnnot=back[back.length-1];" in out
     assert "    if(typeof renderSelPane==='function') renderSelPane();" in out
 
 

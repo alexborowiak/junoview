@@ -34,6 +34,7 @@ function annotByIdx(s,i){return (s.annots||[])[i];}
 function lockedAll(a){return a.lock===1;}
 function markDirty(){steps++;}
 function histSettle(){} function renderAnnots(){} function renderSlide(){}
+function chartPaneSoon(){}
 function selectMany(l,is){selSet=is.slice();
   selAnnot=is.length?is[is.length-1]:null;}
 function toast(t){said.push(t);}
@@ -346,6 +347,7 @@ def test_highlight_marks_every_selected_box_in_one_step():
 function activeTextEditable(){return null;} function tokVal(c){return c;}
 function parasEdit(a,fn){a.ps.forEach(fn);}
 function hlWords(h,bg){return bg?'['+bg+']'+h:h;}
+function hlsGround(){return null;}
 var s=slide([{k:'text',ps:[{h:'a'},{h:'b'}]},{k:'text',maths:1,ps:[{h:'m'}]},
   {k:'text',ps:[{h:'c'}]},{k:'rect'}],[0,1,2,3]);
 highlightBox('yellow');

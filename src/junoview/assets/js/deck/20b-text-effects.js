@@ -1,8 +1,9 @@
-/* 20b-text-effects.js: character spacing, shadow, glow and outline on text.
-   Part of the deck editor's single IIFE (see 00-page.js); it does not
-   parse on its own. */
+/* 20b-text-effects.js: what words can wear beside their typeface, size and
+   colour: spacing, outline, shadow, glow, a gradient, a kind of underline
+   and capitals. Part of the deck editor's single IIFE (see 00-page.js); it
+   does not parse on its own. */
   /* ---- Text effects ----
-     Four things words can wear, on the whole box or on some of its words:
+     Things words can wear, on the whole box or on some of its words:
 
        chs  character spacing, in em of the words (so it is the same
             spacing at every size and zoom); 0 is none
@@ -12,14 +13,21 @@
             units (shadowNums), the words' alone
        tgl  a glow {b, a, c}: how far in px of a page 720 tall, how solid,
             and its colour
+       tgr  a gradient {a, s}: its angle (0 runs to the right, 90 down) and
+            2 to 6 colours with their places, [[0, c], [100, c]]; across
+            the whole box's words, or the run's
+       tul  an underline of its own kind {k, c}: k one of TFX_UL, c a
+            colour when it is not the words'. A box's a.u is set with it,
+            which is the plain line an older build draws
+       tcs  capitals: 'small' or 'all'
 
      A box keeps them as keys of its own. Words keep theirs on a span's
      data-tfx, as JSON of the same keys, where 0 is "not here", so words can
-     leave off what the box wears. All of it is CSS on the words
-     (letter-spacing, the text stroke, text-shadow), so the editor, the
-     show, a PDF, the standalone page, a slide's picture and its SVG draw the
-     one thing. A token is resolved as it is painted, never stored. */
-  var TFX_KEYS=['chs','tol','tsh','tgl'];
+     leave off what the box wears. All of it is CSS on the words, so the
+     editor, the show, a PDF, the standalone page, a slide's picture and its
+     SVG draw the one thing. A token is resolved as it is painted, never
+     stored. */
+  var TFX_KEYS=['chs','tol','tsh','tgl','tgr','tul','tcs'];
   var TFX_SPACE=[['vtight','Very tight',-0.1],['tight','Tight',-0.05],
     ['normal','Normal',0],['loose','Loose',0.1],['vloose','Very loose',0.2]];
   var TFX_LINE=[['none','None',0],['thin','Thin',0.75],['medium','Medium',1.5],
@@ -30,6 +38,11 @@
     ['lift','Lifted',{ang:90,d:6,b:10,a:0.45}]];
   var TFX_GLOW=[['none','None',0],['small','Small',5],['medium','Medium',10],
     ['large','Large',18]];
+  /* an underline's kind: [its name, CSS's word for it, its weight where it
+     is not the plain one] */
+  var TFX_UL={single:['Single','solid',''],double:['Double','double',''],
+    thick:['Thick','solid','.15em'],dotted:['Dotted','dotted',''],
+    dashed:['Dashed','dashed',''],wavy:['Wavy','wavy','']};
   /* a logbook's words are a page's, 11 points and not a slide's 18 and more,
      so the presets' lengths are scaled down by these */
   var TFX_LB={tol:0.3,tsh:0.5,tgl:0.5};
@@ -52,6 +65,7 @@
   function tfxClean(k,v){
     if(v===0||v===false) return 0;
     if(k==='chs') return tfxNum(v,-0.5,2,4);
+    if(k==='tcs') return v==='small'||v==='all'?v:null;
     if(!v||typeof v!=='object') return null;
     var c=(typeof v.c==='string'&&TFX_COL.test(v.c.trim()))?v.c.trim():'';
     var o={};
@@ -74,7 +88,28 @@
       if(b===null||a===null||!c) return null;
       return b>0?{b:b,a:a,c:c}:0;
     }
+    if(k==='tul'){
+      if(!TFX_UL.hasOwnProperty(v.k)) return null;
+      o.k=v.k;
+      if(c) o.c=c;
+      return o;
+    }
+    if(k==='tgr'){
+      var at=tfxNum(v.a,-3600,3600,1),s=Array.isArray(v.s)?v.s.slice(0,6):[];
+      s=s.map(function(q){
+        var n=Array.isArray(q)?tfxNum(q[0],0,100,1):null,
+          h=n!==null&&typeof q[1]==='string'?q[1].trim():'';
+        return TFX_COL.test(h)?[n,h]:null;
+      }).filter(Boolean).sort(function(p,q){return p[0]-q[0];});
+      if(s.length<2) return null;
+      return {a:Math.round((((at||0)%360+360)%360)*10)/10,s:s};
+    }
     return null;
+  }
+  /* a longer row of stops as the six a gradient has */
+  function tfxStops(s){
+    return s.length>6?[0,1,2,3,4,5].map(function(i){
+      return s[Math.round(i*(s.length-1)/5)];}):s;
   }
   /* what an object (a box, or a span's JSON) says, checked */
   function tfxOf(o){
@@ -126,14 +161,124 @@
       el.style.webkitTextStrokeWidth=f.tol?(f.tol.w*k).toFixed(2)+'px':'0px';
       el.style.webkitTextStrokeColor=f.tol?tokVal(f.tol.c):'';
     }
-    if(say.tsh!==undefined||say.tgl!==undefined)
-      el.style.textShadow=tfxShadowCss(f,k);
+    if(say.tsh!==undefined||say.tgl!==undefined||say.tgr!==undefined){
+      /* cut out of a gradient, the words are see-through, and a text shadow
+         would show in front of the colours: a filter casts it behind them */
+      el.style.textShadow=f.tgr?'none':tfxShadowCss(f,k);
+      if(say.tgr!==undefined) tfxInk(el,f,k);
+    }
+    if(say.tul!==undefined){
+      var u=f.tul&&TFX_UL[f.tul.k];
+      el.style.textDecorationLine=u?'underline':'';
+      el.style.textDecorationStyle=u?u[1]:'';
+      el.style.textDecorationThickness=u?u[2]:'';
+      el.style.textDecorationColor=u&&f.tul.c?tokVal(f.tul.c):'';
+    }
+    if(say.tcs!==undefined){
+      el.style.fontVariantCaps=f.tcs==='small'?'small-caps':'normal';
+      el.style.textTransform=f.tcs==='all'?'uppercase':'none';
+    }
+  }
+  /* ---- Gradient words ----
+     The gradient is painted behind the words and cut to their shape, with
+     the words themselves see-through: -webkit-text-fill-color, so that
+     `color` is still the words' own, for the caret, for a highlighted word
+     and for a word with a colour of its own (deck.css, .tfx-grad). Words
+     with a marker behind them stay one colour, which the marker would
+     otherwise hide. */
+  function tfxInk(el,f,k){
+    var g=f.tgr,st=el.style,
+      on=!!g&&!(el.hasAttribute&&el.hasAttribute('data-hl'));
+    st.backgroundImage=on?tfxGradCss(g):'';
+    st.webkitBackgroundClip=on?'text':'';
+    st.backgroundClip=on?'text':'';
+    st.webkitTextFillColor=on?'transparent':f.tgr===0?'currentcolor':'';
+    st.filter=on?tfxDrop(f,k):'';
+  }
+  /* the plain underline and strike of a box whose words are a gradient are
+     on the words' own element, where they are cut out of it too */
+  function tfxDeco(box,tx,a){
+    var u=a.u&&!a.tul,d=((u?'underline ':'')+(a.strike?'line-through':''))
+      .trim(),on=a.tgr&&!a.tul;
+    (on?tx:box).style.textDecorationLine=d;
+  }
+  /* `at`: where a stop, 0 to 100, comes on the element; unsaid, as it is */
+  function tfxGradCss(g,at){
+    return 'linear-gradient('+Math.round((g.a+90)*10)/10+'deg, '
+      +g.s.map(function(q){
+        return tokVal(q[1])+' '+(at?+at(q[0]).toFixed(2):q[0])+'%';
+      }).join(', ')+')';
+  }
+  /* A box's gradient goes from its first letter to its last, not from one
+     side of the box to the other. So the words are measured where they
+     stand and the stops moved to them, as shares of the box's own gradient,
+     which hold at any size the page is shown. What is outside the words (a
+     bullet, a letter typed since) has the colour of the nearer end. */
+  function tfxFit(tx){
+    var f=tx&&tx._tfx,g=f&&f.tgr;
+    if(!g||!tx.isConnected) return;
+    var box=tx.parentElement,tr=box?box.style.transform:'',n,e=null,
+      w=document.createTreeWalker(tx,NodeFilter.SHOW_TEXT,null),
+      r=document.createRange();
+    if(tr) box.style.transform='none';
+    var b=tx.getBoundingClientRect();
+    while((n=w.nextNode())){
+      if(!/\S/.test(n.nodeValue)) continue;
+      r.selectNodeContents(n);
+      var q=r.getBoundingClientRect();
+      if(!(q.width>0)) continue;
+      e=e?[Math.min(e[0],q.left),Math.min(e[1],q.top),
+        Math.max(e[2],q.right),Math.max(e[3],q.bottom)]
+        :[q.left,q.top,q.right,q.bottom];
+    }
+    if(tr) box.style.transform=tr;
+    if(!e||!(b.width>0)) return;
+    var a=g.a*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+    function half(W,H){return (Math.abs(c)*W+Math.abs(s)*H)/2;}
+    var long=half(b.width,b.height)||1,own=half(e[2]-e[0],e[3]-e[1]),
+      off=c*((e[0]+e[2])-(b.left+b.right))/2
+        +s*((e[1]+e[3])-(b.top+b.bottom))/2;
+    tx.style.backgroundImage=tfxGradCss(g,function(p){
+      return ((off+(p/50-1)*own)/long+1)*50;});
+  }
+  /* On paper. Words cut out of a gradient are a mask in a PDF, and readers
+     show a hair of the gradient along a mask's edges at some sizes. So on a
+     page to be printed those edges are far off it, with the gradient and
+     the words where they were. */
+  function tfxOnPaper(root){
+    var far=6000;
+    $$('.tfx-grad,[data-tfx*="tgr"]',root).forEach(function(el){
+      var cs=getComputedStyle(el),box=el.closest('.an-text')||el.parentNode,
+        st=el.style,turn=box.style.transform;
+      /* (with a shadow it is a picture there, and has no mask) */
+      if(cs.visibility==='hidden'||cs.filter!=='none'
+         ||(cs.webkitBackgroundClip||cs.backgroundClip)!=='text') return;
+      box.style.transform='none';
+      var z=box.getBoundingClientRect().width/box.offsetWidth||1,w=0,h=0;
+      [].forEach.call(el.getClientRects(),function(r){w+=r.width/z;h=r.height/z;});
+      box.style.transform=turn;
+      var was=['Top','Right','Bottom','Left'].map(function(s){
+        return [s,parseFloat(cs['padding'+s])||0,parseFloat(cs['margin'+s])||0];});
+      was.forEach(function(x){
+        st['padding'+x[0]]=x[1]+far+'px';
+        st['margin'+x[0]]=x[2]-far+'px';});
+      st.backgroundOrigin='border-box';
+      st.backgroundRepeat='no-repeat';
+      st.backgroundPosition=far+'px '+far+'px';
+      st.backgroundSize=w.toFixed(2)+'px '+h.toFixed(2)+'px';
+    });
   }
   /* a box's words: `tx` their element, `a` the box */
   function tfxPaint(tx,a,k){
     var f=tfxOf(a);
     tx._tfx=f;tx._tfxK=k;
     if(Object.keys(f).length) tfxCss(tx,f,k);
+    tx.classList.toggle('tfx-grad',!!f.tgr);
+    if(f.tgr){
+      /* lines set close reach past the element's foot and top */
+      tx.style.setProperty('--tg-v',
+        (0.15+Math.max(0,(1.35-(+a.lh||1.35))/2)).toFixed(2)+'em');
+    }
     tfxRuns(tx);
   }
   /* ...and the words in it with effects of their own (parasDraw asks,
@@ -156,17 +301,11 @@
       tfxCss(el,f,k,own);
     });
   }
-  /* a curved box's words are SVG, which takes no text shadow or stroke of
-     its own kind: the same things said as SVG says them */
-  function tfxArc(t,a,k){
-    var f=tfxOf(a);
-    if(f.chs) t.style.letterSpacing=f.chs+'em';
-    if(f.tol){
-      t.setAttribute('stroke',tokVal(f.tol.c));
-      t.setAttribute('stroke-width',(f.tol.w*k).toFixed(2));
-    }
+  /* the same shadow and glow as a filter, for words that are SVG (in a
+     shape) or are cut out of a gradient: '' for none */
+  function tfxDrop(f,k){
     var sh=tfxShadowCss(f,k);
-    if(sh!=='none') t.style.filter=sh.split(/,(?![^(]*\))/).map(function(s){
+    return sh==='none'?'':sh.split(/,(?![^(]*\))/).map(function(s){
       var m=/^(\S+) (\S+) (\S+) (.*)$/.exec(s.trim());
       return 'drop-shadow('+m[1]+' '+m[2]+' '
         +(parseFloat(m[3])/2).toFixed(2)+'px '+m[4]+')';
@@ -195,6 +334,7 @@
   /* the paragraphs' words, the characters s to e of them given `fn` (the
      effect as it is there -> as it should be). `base` is the box's own. */
   function tfxRunApply(a,n,o,k,fn){
+    if(k==='tul') boxLineDown(a,'u');
     var ps=parasOf(a,n),pos=0,base=tfxOf(a);
     ps.forEach(function(p){
       var t=document.createElement('template');t.innerHTML=p.h||'';
@@ -233,7 +373,7 @@
         Object.keys(q.f).forEach(function(x){own[x]=q.f[x];});
         if(on){
           var has=own[k]!==undefined?own[k]:base[k];
-          var v=tfxClean(k,fn(has===undefined?0:has));
+          var v=tfxClean(k,fn(has===undefined?0:has,own[k]));
           if(v!==null) own[k]=v;
         }
         out.push([t,own]);
@@ -264,6 +404,100 @@
     });
     tfxJoin(root);
   }
+  /* ---- A box's line, and words without it ----
+     An underline or a strike of the whole box is drawn under every word in
+     it, and none of them can be without. So before some of them are given
+     another, or none, the box's goes to the words themselves and the box has
+     it no longer. `key`: 'u', in its style and colour (tul), or 'strike'. */
+  function boxLineOf(a,key){
+    var st=key==='u'&&a&&a.tul?tfxClean('tul',a.tul):0;
+    return st?{tul:st}:a&&!a.md&&a[key]?{}:null;
+  }
+  /* onto the words of one paragraph; `base`: what else the box wears */
+  function boxLineOn(root,key,had,base){
+    var n=(root.textContent||'').length,tag=key==='u'?'u':'s',w;
+    if(!n) return;
+    if(had.tul) tfxWrap(root,0,n,'tul',function(h,own){
+      return own===undefined?had.tul:own;},base);
+    else if(root.querySelector(WORD_MARK[key])) wordsTag(root,0,n,tag,true);
+    else {
+      /* (in the page first, or the undo of it has an empty one to put back) */
+      w=root.insertBefore(document.createElement(tag),root.firstChild);
+      while(w.nextSibling) w.appendChild(w.nextSibling);
+    }
+  }
+  /* `el`: the box being typed in, at its page `n`; what it hands back is for
+     the undo of that (edAlso). A box that is closed is written as it is
+     stored. */
+  function boxLineDown(a,key,el,n){
+    var had=boxLineOf(a,key),was=a&&[a[key],a.tul],other=[],base,sel,r,ps;
+    if(!had) return null;
+    function put(u,tul){
+      if(u===undefined) delete a[key]; else a[key]=u;
+      if(key!=='u') return;
+      if(tul) a.tul=tul; else delete a.tul;
+    }
+    function show(){
+      var k=el._tfxK||pageScale(el.closest('.annot-layer'));
+      el._tfx=tfxOf(a);
+      tfxCss(el,el._tfx,k,{tul:0});
+      if(el.parentElement) tfxDeco(el.parentElement,el,a);
+      tfxRuns(el);
+    }
+    put(0);base=tfxOf(a);
+    for(var i=0,m=Math.max(1,textPages(a).length);i<m;i++){
+      if(el&&i===(n||0)) continue;
+      var pg=textPage(a,i);
+      ps=parasOf(a,i);
+      ps.forEach(function(p){
+        var t=document.createElement('template');t.innerHTML=p.h||'';
+        boxLineOn(t.content,key,had,base);p.h=t.innerHTML;});
+      parasStore(a,i,ps);
+      other.push([i,pg,textPage(a,i)]);
+    }
+    if(!el) return null;
+    sel=window.getSelection();
+    r=sel&&sel.rangeCount?sel.getRangeAt(0):null;
+    r=r&&el.contains(r.startContainer)&&el.contains(r.endContainer)
+      ?runOffsets(el,r):null;
+    ps=paraEls(el);
+    (ps.length?ps:[el]).forEach(function(p){boxLineOn(p,key,had,base);});
+    if(r) runRestore(el,r);
+    show();
+    return function(back){
+      if(back) put(was[0],was[1]); else put(0);
+      other.forEach(function(q){
+        var p=q[back?1:2];textPageSet(a,q[0],p.t,p.h);});
+      show();
+    };
+  }
+  /* characters s to e in a tag of their own, or out of it */
+  function wordsTag(root,s,e,tag,on){
+    hohUnits(root).forEach(function(u){
+      var a=Math.max(s,u.s)-u.s,b=Math.min(e,u.e)-u.s,t=u.n,n,up;
+      if(!(b>a)) return;
+      if(u.t){
+        if(b<t.nodeValue.length) t.splitText(b);
+        if(a>0) t=t.splitText(a);
+      }
+      for(n=t.parentNode;n&&n!==root&&n.nodeType===1;n=up){
+        up=n.parentNode;
+        if(n.tagName!==tag.toUpperCase()) continue;
+        if(on) return;
+        /* (the words beside these keep it) */
+        [].slice.call(n.childNodes).forEach(function(k){
+          if(!k.contains(t)&&k.textContent){
+            var w=document.createElement(tag);
+            n.insertBefore(w,k);w.appendChild(k);}
+        });
+        while(n.firstChild) up.insertBefore(n.firstChild,n);
+        up.removeChild(n);
+      }
+      if(!on) return;
+      n=document.createElement(tag);
+      t.parentNode.insertBefore(n,t);n.appendChild(t);
+    });
+  }
   /* (a span's style is drawn, never kept: one with nothing else to say is
      just its words) */
   function tfxSpanPut(sp,own){
@@ -271,7 +505,10 @@
     if(at){sp.setAttribute('data-tfx',at);return;}
     sp.removeAttribute('data-tfx');
     ['letterSpacing','webkitTextStrokeWidth','webkitTextStrokeColor',
-      'textShadow'].forEach(function(p){sp.style[p]='';});
+      'textShadow','filter','backgroundImage','backgroundClip',
+      'webkitBackgroundClip','webkitTextFillColor','textDecorationLine',
+      'textDecorationStyle','textDecorationThickness','textDecorationColor',
+      'fontVariantCaps','textTransform'].forEach(function(p){sp.style[p]='';});
     sp._tfx=null;
     if(!sp.getAttribute('style')) sp.removeAttribute('style');
     if(sp.attributes.length) return;
@@ -406,12 +643,16 @@
         tfxRunApply(a,tfxKeep.n,tfxKeep.o,k,fn);
         return;
       }
-      var has=tfxClean(k,a[k]===undefined?0:a[k]);
-      var v=tfxClean(k,fn(has||0));
-      if(v===null) return;
-      if(v) a[k]=v; else delete a[k];
-      tfxStrip(a,k);
+      tfxBoxPut(a,k,fn);
     };
+  }
+  /* one effect of a whole box: fn(as it is) is as it should be */
+  function tfxBoxPut(a,k,fn){
+    var has=tfxClean(k,a[k]===undefined?0:a[k]);
+    var v=tfxClean(k,fn(has||0));
+    if(v===null) return;
+    if(v) a[k]=v; else delete a[k];
+    tfxStrip(a,k);
   }
   function tfxSet(k,fn,commit){
     if(tfxKeep&&tfxKeep.lb){tfxLbSet(k,fn,commit);return;}
@@ -432,12 +673,16 @@
   /* the words of the box being typed in: nothing is drawn again, so the
      caret, the highlight and the box's undo are what they were */
   function tfxSetLive(el,o,keys,fn){
-    var a=annotByIdx(pres.slides[cur],selAnnot),base=tfxOf(a);
+    var a=annotByIdx(pres.slides[cur],selAnnot),down=null;
     histSettle();
     edOp(el,function(){
+      if(keys.indexOf('tul')>=0)
+        down=boxLineDown(a,'u',el,Math.max(0,textAt(pres.slides[cur],a)));
+      var base=tfxOf(a);
       keys.forEach(function(k){tfxWrap(el,o.s,o.e,k,fn,base);});
       tfxRuns(el);
     });
+    if(down) edAlso(el,down);
     runRestore(el,o);
     if(el.__jvFlush) el.__jvFlush();
     markDirty();
@@ -455,25 +700,43 @@
       var a=annotByIdx(pres.slides[cur],i),q=back?was:now; if(!a) return;
       if(el.blur) el.blur();
       textPageSet(a,n,q.t,q.h);
-      markDirty();
+      markDirty(true);histTyped(back?-1:1);
       var l=stage.querySelector('.annot-layer');
       if(l){renderAnnots(l,pres.slides[cur]);selectAnnot(l,selAnnot);}
       fontRunPut(k);
     });
   }
+  /* the words `o` of an open box given these effects and no others */
+  function tfxAs(el,o,f){
+    var base=el.classList.contains('lb-tx')?{}:tfxOf(txBoxOf(el));
+    edOp(el,function(){
+      TFX_KEYS.forEach(function(q){
+        tfxWrap(el,o.s,o.e,q,function(){return f[q]||0;},base);});
+      tfxRuns(el);
+    });
+    runRestore(el,o);
+    if(el.classList.contains('lb-tx')&&el.__jvFlush) el.__jvFlush();
+  }
   /* Clear formatting (Ctrl+Space) of the highlighted words: what the box
      wears is what is left */
   function tfxClearRun(el){
     var k=fontRunKeep();
-    if(!k||!el.querySelector('[data-tfx]')) return;
+    if(k&&el.querySelector('[data-tfx]'))
+      tfxAs(el,k.o,tfxOf(annotByIdx(pres.slides[cur],selAnnot)));
+  }
+  /* the highlighted words given a plain colour: no gradient on them */
+  function tfxPlain(el,run){
     var base=tfxOf(annotByIdx(pres.slides[cur],selAnnot));
-    edOp(el,function(){
-      TFX_KEYS.forEach(function(q){
-        tfxWrap(el,k.o.s,k.o.e,q,function(){return base[q]||0;},base);});
-      tfxRuns(el);
+    if(el.classList.contains('lb-tx')) base={};
+    if(!base.tgr&&!el.querySelector('[data-tfx*=\'"tgr"\']')) return run();
+    edOneStep(el,function(){
+      run();
+      var k=fontRunKeep(); if(!k) return;
+      edOp(el,function(){
+        tfxWrap(el,k.o.s,k.o.e,'tgr',function(){return 0;},base);
+        tfxRuns(el);});
+      runRestore(el,k.o);
     });
-    runRestore(el,k.o);
-    if(el.classList.contains('lb-tx')&&el.__jvFlush) el.__jvFlush();
   }
   /* ---- read --------------------------------------------------------------- */
   function tfxFirst(){

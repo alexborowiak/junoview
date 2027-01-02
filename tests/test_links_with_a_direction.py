@@ -608,14 +608,16 @@ def test_link_options_only_show_when_the_objects_can_use_them():
                "mixedText:lnkTypeRelevant('font',[{k:'text'},{k:'image'}])});")
     assert got == {"imageText": False, "imagePic": True, "textPic": False,
                    "textBg": True, "mixedText": False}
-    # a flip book's pages take corrections; a shadow is offered
-    # only to what can cast one
+    # a flip book's pages take corrections, and every kind on a slide
+    # can cast a shadow
     got = _run("out({flipPic:lnkTypeRelevant('picture',[{k:'flip'}]),"
                "flipCrop:lnkTypeRelevant('crop',[{k:'flip'}]),"
                "arrowShd:lnkTypeRelevant('shadow',[{k:'arrow'}]),"
-               "rectShd:lnkTypeRelevant('shadow',[{k:'rect'}])});")
-    assert got == {"flipPic": True, "flipCrop": False, "arrowShd": False,
-                   "rectShd": True}
+               "rectShd:lnkTypeRelevant('shadow',[{k:'rect'}]),"
+               "tableShd:lnkTypeRelevant('shadow',[{k:'table'}]),"
+               "webShd:lnkTypeRelevant('shadow',[{k:'web'}])});")
+    assert got == {"flipPic": True, "flipCrop": False, "arrowShd": True,
+                   "rectShd": True, "tableShd": True, "webShd": True}
 
 
 def test_text_and_background_opacity_are_real_independent_fields(out):

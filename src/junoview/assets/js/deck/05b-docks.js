@@ -26,6 +26,7 @@
     film:{name:'Thumbnails',side:'left'},
     filespane:{name:'File control',side:'left'},
     jnpane:{name:'Quick note',side:'left'},
+    fmtpane:{name:'Format',side:'right'},
     selpane:{name:'Layers',side:'right'},
     notespane:{name:'Speaker notes',side:'right'},
     animpane:{name:'Animation',side:'right'},
@@ -143,7 +144,7 @@
     if(id==='jnpane') return k!=='notes';
     if(id==='filespane'||id==='openpane') return true;
     if(k==='notes') return false;
-    if(k==='logbook') return id==='citepane';
+    if(k==='logbook') return id==='citepane'||id==='fmtpane';
     return !(k==='starboard'&&id==='animpane');
   }
   function dockHas(id){return dockCan(id)&&!dockS().off[id];}
@@ -185,6 +186,7 @@
   /* drawn as it comes into sight; the ones not here draw themselves */
   function dockDraw(id){
     if(id==='selpane') renderSelPane();
+    else if(id==='fmtpane'){if(typeof fmpBuild==='function') fmpBuild();}
     else if(id==='notespane'){if(typeof renderNotesPane==='function') renderNotesPane();}
     else if(id==='linkpane'){if(typeof renderLinkPane==='function') renderLinkPane();}
     else if(id==='citepane'){if(typeof rpDraw==='function') rpDraw();}
@@ -209,6 +211,11 @@
     ['left','right'].forEach(function(side){
       var busy=$$('.selpane',deckEl).some(function(p){
         return !DOCK_STAND[p.id]&&dockLies(p,side);});
+      if(!busy&&dockUnder&&dockSide('fmtpane')===side){
+        dockUnder=false;
+        if(!s.auto[side]&&dockCan('fmtpane')){
+          busy=true;dockEl('fmtpane').hidden=false;dockDraw('fmtpane');}
+      }
       var want=(busy||s.auto[side])?'':dockStanding(side);
       DOCK_IDS.forEach(function(id){
         if(!DOCK_STAND[id]||dockSide(id)!==side) return;
@@ -367,11 +374,20 @@
     PANE_IDS.concat(DOCK_IDS).forEach(function(p){
       var el=p===but||p==='film'?null:$('#'+p);
       if(!el||el.hidden||dockLoose(el)) return;
-      if((el.classList.contains('dock-left')?'left':'right')===side)
+      if((el.classList.contains('dock-left')?'left':'right')===side){
+        if(p==='fmtpane') dockUnder=!!but&&!DOCK_PANELS[but]
+          &&!el.classList.contains('dock-fly');
         el.hidden=true;
+      }
     });
   }
+  /* The Format panel follows what is selected. A pane opened in its place (a
+     chart's steps, a flip book's pages) is about one thing, so when that
+     closes the side is the panel's again. Not after a press on another tab,
+     or on the panel's own. */
+  var dockUnder=false;
   function paneShow(id){
+    if(DOCK_PANELS[id]&&dockSide(id)===dockSide('fmtpane')) dockUnder=false;
     /* a folded group's pop-up that opened the pane would lie over it */
     $$('.rbn-foldmenu',deckEl).forEach(function(m){
       if(!m.hidden) overlayHide(m);});
@@ -393,6 +409,7 @@
   }
   function paneHide(id){
     var el=id==='film'?null:$('#'+id),s=dockS(),side=dockSide(id);
+    if(id==='fmtpane') dockUnder=false;
     if(dockIsOut(id)){dockTuck(side);return;}
     if(DOCK_STAND[id]){
       if(side==='bottom') s.shut[id]=true;
@@ -435,6 +452,7 @@
       paneHide(id);return;}
     /* (a document's pages, on the left for the row along the bottom) */
     if(id==='film'&&dockS().side.film==='bottom') dockS().shut.film=true;
+    if(side===dockSide('fmtpane')) dockUnder=false;
     dockS().open[side]='';dockKeep();
     if(el) el.hidden=true;
     paneSyncBtns();syncPaneDock();
@@ -604,11 +622,12 @@
      back puts the side tabs' panes back. Called on every arrival
      (openDeck). */
   var panesFile='',panesOfFile={};
-  var PANES_BACK=['selpane','notespane','linkpane','citepane','animpane'];
+  var PANES_BACK=['fmtpane','selpane','notespane','linkpane','citepane',
+    'animpane'];
   function panesOpen(){
     return PANE_IDS.filter(function(p){
       var el=$('#'+p);
-      return !!el&&!el.hidden&&!DOCK_STAND[p]
+      return !!el&&(!el.hidden||(p==='fmtpane'&&dockUnder))&&!DOCK_STAND[p]
         &&!el.classList.contains('dock-fly');});
   }
   function panesArriving(nm){
@@ -990,7 +1009,8 @@
         dockTuck(dockSide('film'));
     });
     [['#vw-files','filespane'],['#vw-versions','film'],['#sht-film','film'],
-     ['#vw-linked-pane','linkpane']].forEach(function(x){
+     ['#vw-linked-pane','linkpane'],['#vw-format','fmtpane']]
+      .forEach(function(x){
       var b=$(x[0]);
       if(b) b.addEventListener('click',function(){dockToggle(x[1]);});
     });

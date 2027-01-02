@@ -908,7 +908,7 @@ def test_a_logbooks_ribbon_is_words_ribbon(page):
     # and its side panels are the ones a logbook has
     assert seen == {"bold": True, "size": True, "list": True, "h1": True,
                     "present": False, "boxstyle": False,
-                    "panels": ["film", "filespane", "jnpane"]}, seen
+                    "panels": ["film", "filespane", "jnpane", "fmtpane"]}, seen
     # Bold from Home works on the running text
     pg.keyboard.press("Shift+Home")
     pg.evaluate("document.getElementById('fmt-bold').click()")

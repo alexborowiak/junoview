@@ -134,7 +134,8 @@ def _arrange(pg, key):
 def test_a_side_shows_one_panel_at_a_time(page):
     s = _state(page)
     assert s["left"] == ["film", "filespane", "jnpane"]
-    assert s["right"] == ["selpane", "notespane", "animpane", "linkpane"]
+    assert s["right"] == ["fmtpane", "selpane", "notespane", "animpane",
+                          "linkpane"]
     assert set(s["panels"]) == {"film"} and s["lit"] == ["film"]
     # the tabs stand between the panel and the slide
     rail = page.evaluate("Math.round(document.getElementById('pane-tabs-left')"

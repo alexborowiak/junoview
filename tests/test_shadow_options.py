@@ -24,7 +24,9 @@ from helpers_js import (
     js_engine,
     lift_fn,
     lift_var,
+    looks_js,
     shapes_js,
+    warps_js,
 )
 from junoview import assets
 
@@ -131,7 +133,10 @@ def test_the_export_writes_the_direction_the_page_draws():
     assert tok["blur"] == 2 / 720 and tok["alpha"] == 0.5
     assert clip == {"dx": 0, "dy": 3 / 720, "blur": 10 / 720, "alpha": 0.45,
                     "color": "#000000"}       # a clip's shadow leaves too
-    assert tbl is None and arrow is None and zero is None and none is None
+    assert arrow == {"dx": 0, "dy": 3 / 720, "blur": 10 / 720,
+                     "alpha": 0.45, "color": "#000000"}   # and a line's
+    assert tbl == clip                        # and a table's
+    assert zero is None and none is None
 
 
 def _import(items: list[dict]) -> list[dict]:
@@ -143,7 +148,8 @@ def _import(items: list[dict]) -> list[dict]:
         pytest.skip("no JS engine")
     cmd, env = eng
     src = assets.deck_js()
-    pre = (_STUBS + shapes_js() + "\n".join(lift_var(src, v) for v in _VARS
+    pre = (_STUBS + shapes_js() + looks_js() + warps_js()
+           + "\n".join(lift_var(src, v) for v in _VARS
                               + ("SHADOWS", "SHADOWABLE", "SHADOW_TOL"))
            + "\n" + "\n".join(lift_fn(src, f) for f in _FNS + (
                "shadowNorm", "shadowNums", "shadowMatch")) + "\n")
@@ -173,7 +179,7 @@ def test_the_import_keeps_a_preset_and_a_shadow_s_own_numbers():
     assert got[1]["shadow"] == own
     assert "shadow" not in got[2]
     assert got[3]["shadow"] == "hard"            # numbers of a preset
-    assert "shadow" not in got[4]                # an arrow casts none
+    assert got[4]["shadow"] == "soft"            # a line casts one too
 
 
 # -- the .pptx both ways ----------------------------------------------------
@@ -547,11 +553,11 @@ def test_the_pptx_writer_and_reader_carry_the_slide_s_frame():
     assert "color:shp.c?(tokVal(shp.c)||'#000000'):'#000000'" in sh
     px = assets.load("js/pptx.js")
     # a text run's shadow is written by the same functions
-    sx = lift_fn(px, "shadowXml") + lift_fn(px, "outerShdw")
+    sx = lift_fn(px, "outerShdw")
     assert "hex(s.color, '000000')" in sx
     assert "Math.round(s.alpha * alphaOf(s.color) * 100000)" in sx
     assert "' rotWithShape=\"0\">" in sx
-    assert "shadowXml(item, page)" in lift_fn(px, "mediaShape")
+    assert "effectsXml(item, page)" in lift_fn(px, "mediaShape")
     imp = assets.load("js/deck/62-pptx-import.js")
     assert "if(it.shadow&&SHADOWABLE[a.k]){var sv=shadowNorm(it.shadow);" \
         "if(sv) a.shadow=sv;}" in imp

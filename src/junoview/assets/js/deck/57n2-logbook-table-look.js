@@ -580,7 +580,9 @@
     var tx=K.tx,sv=edSel(tx);
     edOp(tx,function(){fn();lbTblNorm(tx);});
     if(land&&land.isConnected) lbTblCaretIn(land);
-    else if(sv&&sv.sc.isConnected&&sv.ec.isConnected) edSelPut(sv);
+    /* (put back, it would take the focus from a slider being dragged) */
+    else if(!lbHeld(tx)&&sv&&sv.sc.isConnected&&sv.ec.isConnected)
+      edSelPut(sv);
     lbTblDone(tx);
   }
   function lbTblClear(K){
@@ -681,8 +683,8 @@
       src.parentNode.insertBefore(np,src.nextSibling);
     },q.el);
   }
-  function lbTblAlign(v){
-    var K=lbTblPick();
+  function lbTblAlign(v,K){
+    K=K||lbTblPick();
     if(!K) return false;
     lbTblDo(K,function(){
       lbTblIn(K).forEach(function(q){
@@ -695,8 +697,8 @@
     });
     return true;
   }
-  function lbTblVAlign(v){
-    var K=lbTblPick();
+  function lbTblVAlign(v,K){
+    K=K||lbTblPick();
     if(!K) return;
     lbTblDo(K,function(){
       lbTblIn(K).forEach(function(q){
@@ -705,8 +707,8 @@
     });
   }
   /* Header row, Repeat header, Banded rows, First column, Tight rows */
-  function lbTblSwitch(op){
-    var K=lbTblPick();
+  function lbTblSwitch(op,K){
+    K=K||lbTblPick();
     if(!K) return;
     var ts=lbTblTs(K.rows[0]),heads=lbTblHeads(K.rows);
     lbTblDo(K,function(){
@@ -753,15 +755,9 @@
     top:'t',bot:'b',left:'l',right:'r',across:'hu',down:'v'};
   function lbTblBorders(K,op,wt,col,whole){
     var e=[op==='none'?0:wt,op==='none'?'':(col||'')],ks=LB_TBL_EDGES[op]||'';
-    var G=K.G;
+    var G=K.G,set=lbTblBdPut;
     lbTblDo(K,function(){
       var R=whole?lbTblRect(K.tx,G,0,0,G.nr-1,G.n-1):K,heads=lbTblHeads(K.rows);
-      function set(q,k,v){
-        var o=lbTblBd(q.el.getAttribute('data-bd'));
-        if(v) o[k]=v; else delete o[k];
-        var s=lbTblBdStr(o);
-        if(s) q.el.setAttribute('data-bd',s); else q.el.removeAttribute('data-bd');
-      }
       if(whole){
         /* what cells said of these edges gives way to the table */
         lbTblIn(R).forEach(function(q){
@@ -790,6 +786,32 @@
               c2=d[5]<0?q.c-1:d[5]>0?q.c+q.cs:q.c,nb=G.at[r2]&&G.at[r2][c2];
             if(nb&&nb.el) set(nb,d[6],e);
           });
+      });
+    });
+  }
+  /* an edge of a cell's own, or none said (null) */
+  function lbTblBdPut(q,k,v){
+    var o=lbTblBd(q.el.getAttribute('data-bd'));
+    if(v) o[k]=v; else delete o[k];
+    var s=lbTblBdStr(o);
+    if(s) q.el.setAttribute('data-bd',s); else q.el.removeAttribute('data-bd');
+  }
+  /* the lines drawn round and between some cells, each made what to([its
+     weight, its colour]) says; those not drawn stay so */
+  function lbTblBordersAs(K,to){
+    var G=K.G,L=lbTblLookOf(K.rows[0]),heads=lbTblHeads(K.rows),
+      cells=lbTblIn(K).map(function(q){
+        return {q:q,E:lbTblEdges(G,L,heads,q,lbTblBdOf)};});
+    lbTblDo(K,function(){
+      cells.forEach(function(x){
+        var q=x.q;
+        [['t',q.r-1,q.c,'b'],['b',q.r+q.rs,q.c,'t'],['l',q.r,q.c-1,'r'],
+          ['r',q.r,q.c+q.cs,'l']].forEach(function(d){
+          var e=x.E[d[0]],nb=G.at[d[1]]&&G.at[d[1]][d[2]];
+          if(!e[0]) return;
+          lbTblBdPut(q,d[0],to(e));
+          if(nb&&nb.el) lbTblBdPut(nb,d[3],to(e));
+        });
       });
     });
   }
@@ -1126,8 +1148,10 @@
     var K=isLogbook()&&!deckEl.hidden?lbTblPick():null,at=K?null:lbTblAt(),
       on=!!(K||(isLogbook()&&at));
     /* (a ribbon menu that has the focus -- a colour typed -- is still the
-       table's, and so is the search box, which runs the tab's commands) */
+       table's, and so is the search box, which runs the tab's commands, and
+       the Format panel, with the cells kept for it) */
     if(!on&&lbTblIn1&&(document.activeElement===$('#rbn-search-in')
+       ||(fmpHeld&&fmpHeld.tbl&&fmpHeld.el.__tfxHold)
        ||overlayStack.some(function(o){
          return o.menu.classList.contains('tbl-menu');}))) return;
     if(on!==lbTblIn1){

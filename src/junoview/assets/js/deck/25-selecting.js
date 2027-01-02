@@ -267,6 +267,7 @@
     if(typeof fpnSync==='function') fpnSync();
     if(typeof cwPaneSync==='function') cwPaneSync();
     if(typeof tablePaneSync==='function') tablePaneSync();
+    if(typeof fmtPaneSync==='function') fmtPaneSync();
     var hp=$('#objhist');
     var pp=$('#provpane');
     var histOpen=!!hp&&!hp.hidden,provOpen=!!pp&&!pp.hidden;
@@ -1481,6 +1482,16 @@
      is opened again with its caret (30 keepTyping): only the slide, Escape
      and another box close it. */
   function fmtPut(s,fn,quiet){
+    /* The words of a box being typed in are the file's by now, and fn may
+       change them there (bold for the whole box takes the words' own off).
+       The editor that is drawn over writes nothing more. */
+    var ed=activeTextEditable();
+    if(ed&&edIsPage(ed)) ed=null;
+    if(ed){if(quiet) flushTextEdits();ed.__jvGone=1;}
+    try{fmtPutOn(s,fn,quiet);}
+    finally{if(ed&&ed.isConnected) delete ed.__jvGone;}
+  }
+  function fmtPutOn(s,fn,quiet){
     /* apply to every selected item (a group or shift-multi-select), not just
        the primary — otherwise formatting a multi-selection silently changes
        only one item and collapses the selection */
@@ -3464,7 +3475,7 @@
     /* (a table's cell takes the caret itself: 20 cellPress) */
     if(a&&a.k==='table') return !!ev0.target.closest('[data-r]');
     if(typeof idx==='number'){
-      if(!a||a.k!=='text'||a.bib||a.arc) return false;
+      if(!a||a.k!=='text'||a.bib||twpOn(a)) return false;
       if(a.note) return false;   /* a double-click opens the note */
       if(typeof isMaths==='function'&&isMaths(a)) return false;
     }
@@ -4561,6 +4572,11 @@
            &&/\ban-(resize|rotate|rotz)\b/.test(ev.target.getAttribute('class')))){
           ev.preventDefault();ev.stopPropagation();
           chartDataDlg(+on.getAttribute('data-idx'));return;}
+        /* words in a shape are typed flat: the ones under the drawing,
+           which no click reaches */
+        if(on&&on.classList.contains('an-arced')&&ev.target===on){
+          ev.preventDefault();ev.stopPropagation();
+          focusText(layer,+on.getAttribute('data-idx'));return;}
         /* a double-click on a shape types in it */
         if(on&&on.classList.contains('an-rect')&&!(ev.target.classList
            &&/\ban-(adj|resize|rotate|rotz)\b/.test(ev.target.className))){

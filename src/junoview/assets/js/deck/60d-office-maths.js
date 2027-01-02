@@ -794,9 +794,9 @@
      be told. */
   function omPptxBox(ti,a,s,raw,html,note,items,key){
     var at=(note.orig&&note.orig[key])||null;
-    if(a.arc||a.bib) return false;
+    if(a.bib) return false;
     var paras=a.md?pptxParasFromHtml(html,false)
-      :pptxParas(parasFrom(a,raw,html),a.pspace);
+      :pptxParas(parasFrom(a,raw,html),a);
     if(!paras||!paras.length) return false;
     var was=note.maths,whole=refEqWhole(a)&&!a.md;
     var g=omParas(paras,!!a.maths,note,!!(a.anim&&a.anim.by==='para'));

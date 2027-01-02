@@ -729,6 +729,7 @@ function hbPage(W){return {bg:'background-color:peach!important;',own:true};}
 function hbXhtml(a,s,pg){return a.html+'#'+(pg?pg.bg+(pg.own?'own':''):'?');}
 function hbSvgOf(x){return x;}
 function hbPicOk(){return true;}
+function olkMini(){}
 function hbPng(url){return Promise.resolve(url);}
 var snapped=null;
 function hbSnap(){return Promise.resolve(snapped);}

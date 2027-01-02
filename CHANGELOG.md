@@ -2,6 +2,95 @@
 
 ## Unreleased
 
+### Everything about a thing in one panel
+
+- **Format** opens a panel down the right with every setting of what you
+  selected. It is on the **View** tab, among the tabs at the side, in an
+  object's right-click menu and on the small bar that comes up over words.
+- The panel follows what you select: text, lists, highlights, shapes, lines,
+  pictures, tables, charts, code, clips, web pages and HTML boxes. Select a
+  list and its dot points come first.
+- Its parts open and close, and it remembers which you left open. It stays at
+  the part you are at when you select something else.
+- **Arrange panels** is in **Window** now, on the same tab, which leaves the
+  panels' own buttons their room.
+- A logbook has it as well, for its words, its points, its pictures and its
+  tables, down to one cell's borders and size.
+- The page changes as you drag a slider, and one **Undo** takes the whole drag
+  back.
+- Highlight some words first and it changes only those. With several things
+  selected it changes each of them.
+
+### Dot points and numbers of your own
+
+- Any symbol, emoji or short word can be the marker, in a colour and size of
+  its own. Numbers can be written `Step 1:` or `(1)`, or in words of yours.
+- You set how far in the marker sits, how far from it the words start, the
+  space above each point, and the size and colour of a level's words.
+- **Ticks**, **Steps**, **Accent** and other ready looks set all of it at once,
+  for one level or the whole list, and **Use on every list** repeats a look
+  through the presentation.
+- The marker stays beside the words of a line that is centred or at the right.
+  Numbers used to stay behind at the left edge of the box.
+
+### Words in a shape, a gradient or a look
+
+- Words can follow an arch, a valley, a circle, a wave, a flag, stairs and
+  other shapes. You say how much they bend. Letters can also grow along the
+  line, in the direction you choose.
+- Words can have a gradient of up to six colours at any angle, across a whole
+  box or a few words of it.
+- **Neon**, **Gold**, **Sunset**, **Hollow** and other ready looks are one
+  press.
+- An underline can be double, thick, dotted, dashed or wavy, in a colour of its
+  own. Capitals can be small or full without typing the words again.
+- Double-click curved words and they lie flat while you type.
+- **Paint style** takes a highlight, an outline, a shadow, a glow and a gradient
+  along with the font and the colour.
+
+### Highlights with a style
+
+- A highlight can be a pen's or a brush's stroke, a fade, a box round the
+  words, hatching, or a double, wavy, dashed or dotted line under them.
+- You set its thickness, its height on the line, how far it goes past the
+  words, its corners, its lean and its strength.
+- **Highlight styles**, under the highlight colours, goes straight there. The
+  colour menus beside the small bar over words are as tall as the window has
+  room for.
+- Words on a dark highlight turn light by themselves.
+
+### More for shapes, pictures and boxes
+
+- Corners, a glow, soft edges, a reflection, and a shadow with its own angle,
+  distance, blur and colour, for whatever they make sense on.
+- A border can be dashed or dotted on a text box, a picture, a table, a chart,
+  a clip and a code box.
+- A picture's colours are in one place, with ready looks, a colour laid over
+  it, two colours in place of its own, and pure black and white.
+- A table says which of its lines are drawn, how much room its cells have, and
+  where the words sit in them.
+- A table from a PowerPoint file keeps its typeface, its bold cells and the
+  side each column lines up on.
+- All of this is kept in PowerPoint files, both ways, in PDFs, and in pictures
+  of slides. Lists, highlights and the looks of words and pictures are kept in
+  Word files too.
+
+### Undo in a text box
+
+- **Undo** goes back one change at a time when you change some words of a box,
+  then the whole box, then some words again. It could bring back something you
+  had already undone, or need two presses for one change.
+- **Redo** brings back every letter of words that were bold or coloured in
+  part. It could lose some of them.
+
+### PDFs and handouts
+
+- What hangs over the foot of a page is printed whole. It could be broken in
+  two there, or, on a page with crop marks, take a sheet of its own.
+- The sheet of comments of a dark talk has dark words on white paper. It had
+  them on a dark page.
+- An answer left blank in a handout stays blank when its words are curved.
+
 ### Smoother all through
 
 - Zooming a slide, a board, a logbook or the Scroll view is smooth. The page

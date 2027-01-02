@@ -37,7 +37,7 @@ def test_the_figure_branch_is_a_function_of_its_own():
     # what rides on every item is handed the item
     post = body[body.index("for(var pq=pushedAt"):]
     assert "pptxPicItem(a,items[pq],note);" in post
-    assert "pptxShadowItem(a,items[pq]);" in post
+    assert "pptxLooksItem(a,items[pq]);" in post
     assert "SHADOWS[a.shadow]" not in post
 
 

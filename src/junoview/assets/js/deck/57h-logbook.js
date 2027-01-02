@@ -257,7 +257,7 @@
       if(Math.abs((+a.fh||0)-g.h)>0.01){a.fh=g.h;changed=true;}
       if(a.lock!=='pos'){a.lock='pos';changed=true;}
       if(a.text||a.html){delete a.html;a.text='';changed=true;}
-      ['rot','anim','motion','fit','ncol','arc','hide','priv','anch']
+      ['rot','anim','motion','fit','ncol','arc','warp','hide','priv','anch']
         .forEach(function(k){if(a[k]!=null){delete a[k];changed=true;}});
       if(src&&src!==a) LB_STYLE.forEach(function(k){
         if(src[k]!==a[k]){
@@ -362,15 +362,22 @@
     return had.wh;
   }
   function lbDrawnNow(s,a){
+    var pg=pageOf(s);
+    return lbDrawnIn(s,a,function(host){
+      var e=host.querySelector('.an-item');
+      return e&&e.offsetHeight?[e.offsetWidth/pg.mm[0]*25.4/96*100,
+        e.offsetHeight/pg.mm[1]*25.4/96*100]:null;
+    });
+  }
+  /* an object drawn by itself on a page of slide `s` out of sight: what
+     `read` makes of that page, or null */
+  function lbDrawnIn(s,a,read){
     if(!deckEl) return null;
-    var pg=pageOf(s),host=lbHost(pg),was=[mode,selAnnot,selSet,paintSlide],
-      out=null;
+    var host=lbHost(pageOf(s)),was=[mode,selAnnot,selSet,paintSlide],out=null;
     mode='view';selAnnot=null;selSet=[];paintSlide=s;
     try{
       renderAnnots(host,Object.assign({},s,{annots:[a]}));
-      var e=host.querySelector('.an-item');
-      if(e&&e.offsetHeight) out=[e.offsetWidth/pg.mm[0]*25.4/96*100,
-        e.offsetHeight/pg.mm[1]*25.4/96*100];
+      out=read(host);
     }catch(e2){
       if(window.console&&console.error) console.error('Junoview: a box',e2);
     }finally{
@@ -699,8 +706,10 @@
        beyond the pages that exist. Their layout remains measurable. */
     wrap.style.height=Math.max(c.bh,(multi?c.rows:c.n)*c.pitch-c.by).toFixed(2)+'px';
     /* a letter in the margin is outside the column, and so is half of the
-       line down each side of a table */
-    var marg=!!wrap.querySelector('p[data-dc^="m"],p[data-tbl]')||!!lbLnOn();
+       line down each side of a table, and a highlight that reaches past
+       the first word of a line (20d) */
+    var marg=!!wrap.querySelector('p[data-dc^="m"],p[data-tbl],[data-hs]')
+      ||!!lbLnOn();
     wrap.style.overflow=marg?'visible clip':'clip';
     if(d2.classList.contains('lb-dcm')!==marg) d2.classList.toggle('lb-dcm',marg);
     wrap.style.transform='scale('+c.k.toFixed(5)+') translateY('
@@ -1519,6 +1528,9 @@
       if(i>=0) fontRunPut({idx:String(i),o:o});
     };
   }
+  /* whether the column is open with no caret in it: the Format panel holds
+     it while one of its fields has the focus (30b fmpHold) */
+  function lbHeld(t){return !!(t&&t.__tfxHold&&document.activeElement!==t);}
   function lbRerender(reveal){
     var c=lbCaretGet(),t=lbTx(),j=t&&t.__jvJ,box=c?null:lbBoxCaret();
     /* Called again from inside a redraw (the settle after it moved a
@@ -1526,9 +1538,9 @@
        caret lifted out of it for the moment. It is kept again, or the
        inner redraw would build a new one and the words' undo would be
        left on the old. The outer redraw puts the caret back. */
-    var inner=!!(t&&t.__lbMoving);
+    var inner=!!(t&&t.__lbMoving),held=lbHeld(t);
     flushTextEdits();
-    if((c||inner)&&t&&!t.__lbDead){lbKeepTx=t;t.__lbMoving=1;}
+    if((c||inner||held)&&t&&!t.__lbDead){lbKeepTx=t;t.__lbMoving=1;}
     var keep=svFromScroll;svFromScroll=true;
     try{renderSlide();}finally{svFromScroll=keep;lbKeepTx=null;}
     if(t&&!inner) delete t.__lbMoving;
@@ -1541,10 +1553,11 @@
      keeps them. With no caret in the text the redraw is run as it is. */
   function lbKeeping(fn){
     var c=lbCaretGet(),t=lbTx(),j=t&&t.__jvJ;
-    if(!c||!t||t.__lbDead){fn();return;}
+    if(!(c||lbHeld(t))||!t||t.__lbDead){fn();return;}
     flushTextEdits();
     lbKeepTx=t;t.__lbMoving=1;
     try{fn();}finally{lbKeepTx=null;delete t.__lbMoving;}
+    if(!c) return;
     lbCaretPut(c);
     lbJournalBack(lbTx(),j);
   }
@@ -1585,7 +1598,7 @@
     if(k<0||k===cur||k>=pres.slides.length) return;
     var c=lbCaretGet(),t=lbTx(),j=t&&t.__jvJ;
     flushTextEdits();
-    if(c&&t&&!t.__lbDead){lbKeepTx=t;t.__lbMoving=1;}
+    if((c||lbHeld(t))&&t&&!t.__lbDead){lbKeepTx=t;t.__lbMoving=1;}
     var keep=svFromScroll;svFromScroll=true;
     try{go(k);}finally{svFromScroll=keep;lbKeepTx=null;}
     if(t) delete t.__lbMoving;

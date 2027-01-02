@@ -620,6 +620,14 @@ class _Ctx:
     def sw(self, emu: int) -> float:
         return round(emu / EMU_PER_PT / self.hpt * 100, 4)
 
+    def unit(self, emu: float, most: float = 100.0) -> float:
+        """A length in 1/720 of the page's height, as a look's are kept,
+        from 0 to ``most``. The deck's own are mostly quarters, and a page a
+        hair over 540 pt tall (_SHADOW_SNAP) is no reason to lose one."""
+        x = max(0.0, min(most, emu / EMU_PER_PT / self.hpt * 720))
+        q = round(x * 4) / 4
+        return q if abs(x - q) <= x * _SHADOW_SNAP + 1e-9 else round(x, 2)
+
 
 # ---------------------------------------------------------------------------
 # geometry
@@ -746,6 +754,51 @@ def _shadow_of(ctx: _Ctx, sh: ET.Element, item: dict) -> str | dict:
     if not black:
         out["c"] = col
     return out
+
+
+def _glow_of(ctx: _Ctx, eff: ET.Element) -> dict | None:
+    """The glow in a list of effects, {b: how far, a: how solid, c}."""
+    gl = eff.find("a:glow", NS)
+    if gl is None:
+        return None
+    col, alpha, _ = ctx.color(gl)
+    b = ctx.unit(_int(gl.get("rad")))
+    return {"b": b, "c": col, "a": round(max(0.0, min(1.0, alpha)), 2)} if (
+        col and b > 0) else None
+
+
+def _effects_of(ctx: _Ctx, eff: ET.Element | None, item: dict) -> dict:
+    """An object's effects as the deck keeps them (45f-object-looks.js):
+    its shadow, a glow, a reflection {s, a, d, b} and how soft its edges
+    are. The item's turn, flips, crop and shape are on it by now."""
+    out: dict[str, Any] = {}
+    if eff is None:
+        return out
+    sh = eff.find("a:outerShdw", NS)
+    if sh is not None:
+        out["shadow"] = _shadow_of(ctx, sh, item)
+    gl = _glow_of(ctx, eff)
+    if gl:
+        out["glow"] = gl
+    rf = eff.find("a:reflection", NS)
+    if rf is not None:
+        out["refl"] = {
+            "s": round(_int(rf.get("endPos"), 100000) / 100000, 2),
+            "a": round(_int(rf.get("stA"), 100000) / 100000, 2),
+            "d": ctx.unit(_int(rf.get("dist")), 200),
+            "b": ctx.unit(_int(rf.get("blurRad")), 40)}
+    so = eff.find("a:softEdge", NS)
+    if so is not None:
+        out["soft"] = ctx.unit(_int(so.get("rad")))
+    return out
+
+
+def _corner_of(ctx: _Ctx, box: dict, geom: ET.Element | None) -> float:
+    """How round a rounded rectangle's corners are, in 1/720 of the page's
+    height. PowerPoint keeps a share of its shorter side."""
+    adj = max(0, min(50000, _adjusts(geom).get("adj", 16667)))
+    side = min(box["w"] / 100 * ctx.w, box["h"] / 100 * ctx.h)
+    return ctx.unit(adj / 100000 * side, 400)
 
 
 def _placer(g: dict, xf: _Xf, ctx: _Ctx) -> Any:
@@ -1100,6 +1153,28 @@ def _face(props: list[ET.Element], tag: str) -> str:
     return (el.get("typeface") or "") if el is not None else ""
 
 
+def _soft_breaks(paras: list[dict], ours: bool) -> None:
+    """The line breaks our own writer gave words in a shape (``soft``, the
+    spaces there were): while the shape is the deck's own again (``ours``)
+    its words break there by themselves, so the spaces are put back. In one
+    that PowerPoint has changed since, they stay breaks."""
+    for p in paras:
+        out: list[dict] = []
+        joins = False
+        for r in p["runs"]:
+            soft = r.pop("soft", None)
+            if soft is not None and ours and out:
+                out[-1]["t"] += " " * soft
+                joins = True
+            elif joins and {**r, "t": ""} == {**out[-1], "t": ""}:
+                out[-1]["t"] += r["t"]
+                joins = False
+            else:
+                out.append(r)
+                joins = False
+        p["runs"] = out
+
+
 class _TextReader:
     """One shape's words, with the formatting each run resolves to."""
 
@@ -1169,6 +1244,39 @@ class _TextReader:
         out = {"paras": paras, "anchor": _anchor(bp, ph_shape_chain),
                "ncol": ncol, "colGapPt": col_gap_pt, "fit": fit}
         out.update(self._body_box(bp, ph_shape_chain))
+        warp = self._warp(sp, bp)
+        if warp:
+            out["warp"] = warp
+        _soft_breaks(paras, bool(warp and "look" in warp))
+        return out
+
+    def _warp(self, sp: ET.Element, bp: ET.Element | None) -> dict | None:
+        """The preset its words are bent by, with its numbers. Of our own
+        writer's (pptx.js ``warpXml``), the settings the deck had too, while
+        the preset and the frame are still those it was written as. The
+        editor makes a shape of it (``twpFromPptx``)."""
+        el = bp.find("a:prstTxWarp", NS) if bp is not None else None
+        prst = el.get("prst", "") if el is not None else ""
+        if el is None or prst in ("", "textNoShape"):
+            return None
+        adj = {gd.get("name", ""): _int((gd.get("fmla") or "")[4:])
+               for gd in el.findall("a:avLst/a:gd", NS)
+               if (gd.get("fmla") or "").startswith("val ")}
+        out: dict = {"prst": prst, "adj": adj,
+                     "ar": round(self.ctx.w / self.ctx.h, 4)}
+        ext = sp.find("./p:spPr/a:xfrm/a:ext", NS)
+        now = [prst, ",".join(str(v) for v in adj.values())] + (
+            [ext.get("cx", ""), ext.get("cy", "")] if ext is not None else [])
+        for kid in _jv_kids(sp.find("./p:nvSpPr/p:cNvPr", NS), "warp"):
+            raw = kid.get("d") or ""
+            if len(raw) > 2000 or kid.get("as") != "|".join(now):
+                continue
+            try:
+                look = json.loads(raw)
+            except ValueError:
+                continue
+            if isinstance(look, dict):
+                out["look"] = look
         return out
 
     def _body_box(self, bp: ET.Element | None, chain_shapes: list) -> dict:
@@ -1209,10 +1317,12 @@ class _TextReader:
         own_n = (1 if ppr is not None else 0) + (
             1 if _lvl_props(sp.find("./p:txBody/a:lstStyle", NS), lvl)
             is not None else 0)
-        align = {"l": "left", "ctr": "center", "r": "right",
-                 "just": "justify"}.get(_first_attr(chain, "", "algn"), "")
+        align = _ALIGNED.get(_first_attr(chain, "", "algn"), "")
         bullet, num = self._bullet(chain, kind)
         style = self._bullet_style(chain) if bullet else {}
+        own = _jv_look(ppr) if bullet else None
+        if own is not None:
+            style["look"] = own
         runs = []
         for ch in p:
             t = _local(ch.tag)
@@ -1225,6 +1335,8 @@ class _TextReader:
             elif t == "br":
                 runs.append(self._run(ch.find("a:rPr", NS), "\n", chain,
                                       scale, own_n, fref_col))
+                for kid in _jv_kids(ch.find("a:rPr", NS), "soft"):
+                    runs[-1]["soft"] = max(0, min(9, _int(kid.get("n"))))
             elif t == "m" or (t in ("oMath", "oMathPara")
                               and ch.tag.startswith(f"{{{_M}}}")):
                 runs += self._maths(ch, chain, scale, own_n, fref_col)
@@ -1280,11 +1392,12 @@ class _TextReader:
             out.append(r)
         return out
 
-    # the marker's kind, colour, size and starting number
-    _NUM_KIND = {"arabicPeriod": "number", "arabicParenR": "paren",
-                 "arabicParenBoth": "paren", "alphaLcPeriod": "alpha",
-                 "alphaUcPeriod": "alpha-upper",
-                 "romanLcPeriod": "roman", "romanUcPeriod": "roman-upper"}
+    # the marker's kind, colour, size and starting number, and what is
+    # round a number that its kind does not say
+    _NUM_KIND = {"arabic": "number", "alphaLc": "alpha",
+                 "alphaUc": "alpha-upper", "romanLc": "roman",
+                 "romanUc": "roman-upper"}
+    _NUM_ROUND = {"ParenR": "#)", "ParenBoth": "(#)", "Plain": "#"}
     _CHAR_KIND = {
         **dict.fromkeys("\u25e6\u25cbo", "circle"),
         **dict.fromkeys("\u25aa\u25a0\u25a1\u25fb\u25fc\u2751\u2752\u00a7", "square"),
@@ -1307,8 +1420,14 @@ class _TextReader:
                     if abs(v - 1) > 0.01:
                         out["lsz"] = round(v, 2)
                 elif t == "buAutoNum" and "lkind" not in out:
-                    out["lkind"] = self._NUM_KIND.get(ch.get("type", ""),
-                                                      "number")
+                    m = re.match(r"([a-z]+(?:[LU]c)?)(\w*)$",
+                                 ch.get("type", ""))
+                    kind, end = m.groups() if m else ("", "")
+                    out["lkind"] = self._NUM_KIND.get(kind, "number")
+                    if kind + end == "arabicParenR":
+                        out["lkind"] = "paren"
+                    elif kind in self._NUM_KIND and end in self._NUM_ROUND:
+                        out["look"] = {"lf": self._NUM_ROUND[end]}
                     start = _int(ch.get("startAt"), 1)
                     if start > 1:
                         out["lstart"] = start
@@ -1317,6 +1436,11 @@ class _TextReader:
                     if len(mark) == 1 and is_symbol_font(face):
                         mark = symbol(face, ord(mark)) or mark
                     out["lkind"] = self._CHAR_KIND.get(mark, "bullet")
+                    # a marker that is none of the deck's six, as itself
+                    if mark not in self._CHAR_KIND and mark.isprintable() and (
+                            mark not in ("", "\u2022", "\u00b7")
+                            and not "\ue000" <= mark[0] <= "\uf8ff"):
+                        out["look"] = {"lm": mark}
             if "lkind" in out:
                 break
         return out
@@ -1351,6 +1475,7 @@ class _TextReader:
         strike = _first_attr(srcs, "", "strike")
         baseline = _int(_first_attr(srcs, "", "baseline"), 0)
         color, alpha, ink = "", 1.0, False
+        grad = None
         for k, s in enumerate(srcs):
             if k == n_own and fref_col is not None:
                 color, alpha, ink = fref_col
@@ -1359,9 +1484,11 @@ class _TextReader:
             if fill is not None:
                 color, alpha, ink = self.ctx.color(fill)
                 break
-            if s.find("a:gradFill", NS) is not None or (
-                    s.find("a:pattFill", NS) is not None):
-                self.ctx.tally.add("gradtext")
+            gf = s.find("a:gradFill", NS)
+            if gf is not None or s.find("a:pattFill", NS) is not None:
+                grad, color = self._ink_grad(gf)
+                if grad is None:
+                    self.ctx.tally.add("gradtext")
                 break
         else:
             if fref_col is not None:
@@ -1390,8 +1517,19 @@ class _TextReader:
                 hl_c, _a, _i = self.ctx.color(hl_el)
                 if hl_c:
                     out["hl"] = hl_c
-        # character spacing, outline, shadow and glow
+            self._mark(rpr, out)
+        # character spacing, outline, shadow and glow; a gradient, an
+        # underline of its own kind and capitals
         fx = self._run_fx(srcs, _int(sz, 1800))
+        if grad:
+            fx["tgr"] = grad
+        if out["u"]:
+            line = self._underline(srcs, u, str(out["color"]))
+            if line:
+                fx["tul"] = line
+        cap = _first_attr(srcs, "", "cap")
+        if cap in ("small", "all"):
+            fx["tcs"] = cap
         if fx:
             out["fx"] = fx
         if _handout(rpr):                   # blank in handouts
@@ -1409,6 +1547,60 @@ class _TextReader:
             out["jump"] = jump          # text that jumps to a slide
         return out
 
+    def _mark(self, rpr: ET.Element, out: dict) -> None:
+        """The style of a highlight our own writer kept (pptx.js's
+        ``wordsExt``), as ``hs``, if PowerPoint still shows the colour it was
+        written in. What stood in for it there goes: a line under or through
+        the words, and the colour they were given to be read on it."""
+        raw, shown, ink = _jv_mark(rpr)
+        if not raw:
+            return
+        now = out.get("hl", "")
+        line = rpr.find("a:uFill/a:solidFill", NS)
+        if line is not None:
+            now = self.ctx.color(line)[0]
+        if shown and now.lstrip("#").lower() != shown.lower():
+            return
+        out["hs"] = raw
+        out.pop("hl", None)
+        if line is not None:
+            out["u"] = False
+        elif not now:
+            out["strike"] = False
+        if ink and out["color"].lower() == ink.lower():
+            out["color"] = ""
+
+    def _ink_grad(self, gf: ET.Element | None) -> tuple[dict | None, str]:
+        """A gradient on words as the deck's ``tgr``, {a, s}: its angle and
+        two to six colours with their places. One that goes out from a point
+        has no angle, so that is None and the first of its colours."""
+        g = _grad_of(self.ctx, gf, kept=False) if gf is not None else None
+        if g is None:
+            return None, ""
+        if g["type"] != "linear":
+            return None, g["a"][:7]
+        st = g["stops"]
+        if len(st) > 6:
+            st = [st[round(i * (len(st) - 1) / 5)] for i in range(6)]
+        return {"a": g["ang"],
+                "s": [[round(q["o"] * 100, 1), q["c"]] for q in st]}, ""
+
+    def _underline(self, srcs: list[ET.Element], u: str,
+                   color: str) -> dict | None:
+        """A line under words as the deck's ``tul``, {k, c}, or None for the
+        plain one in the words' own colour."""
+        out = {"k": _ul_kind(u)}
+        for s in srcs:
+            if s.find("a:uFillTx", NS) is not None:
+                break
+            fill = s.find("a:uFill/a:solidFill", NS)
+            if fill is not None:
+                c = _alpha_col(*self.ctx.color(fill)[:2])
+                if c and c.lower() != color.lower():
+                    out["c"] = c
+                break
+        return out if out["k"] != "single" or "c" in out else None
+
     def _run_fx(self, srcs: list[ET.Element], sz: int) -> dict:
         """A run's effects in the deck's terms: ``chs``, character spacing
         in em of its size; ``tol`` {w, c}, ``tsh`` {ang, d, b, a, c} and
@@ -1416,14 +1608,7 @@ class _TextReader:
         and effects are read from the first source that says any (an empty
         effect list says none)."""
         out: dict[str, Any] = {}
-        per = self.ctx.hpt / 720 * EMU_PER_PT         # EMU per model unit
-
-        def unit(v: str | None, most: float = 100.0) -> float:
-            x = max(0.0, min(most, _int(v, 0) / per))
-            # the deck's own sizes are quarters, and a page a hair over
-            # 540 pt tall (_SHADOW_SNAP) is no reason to lose one
-            q = round(x * 4) / 4
-            return q if abs(x - q) <= x * _SHADOW_SNAP + 1e-9 else round(x, 2)
+        unit = self.ctx.unit
         spc = _int(_first_attr(srcs, "", "spc"), 0)
         if spc and sz > 0:
             em = round(max(-0.5, min(2.0, spc / sz)), 3)
@@ -1434,7 +1619,7 @@ class _TextReader:
             fill = ln.find("a:solidFill", NS)
             if fill is not None:
                 col = _alpha_col(*self.ctx.color(fill)[:2])
-                w = unit(ln.get("w") or "9525", 40.0)
+                w = unit(_int(ln.get("w"), 9525), 40.0)
                 if col and w > 0:
                     out["tol"] = {"w": w, "c": col}
         eff = _first(srcs, "a:effectLst")
@@ -1444,18 +1629,15 @@ class _TextReader:
                 col, alpha, _ink = self.ctx.color(sh)
                 got: dict[str, Any] = {
                     "ang": round(_int(sh.get("dir"), 0) / 60000, 1) % 360,
-                    "d": unit(sh.get("dist")), "b": unit(sh.get("blurRad")),
+                    "d": unit(_int(sh.get("dist"))),
+                    "b": unit(_int(sh.get("blurRad"))),
                     "a": round(max(0.0, min(1.0, alpha)), 2)}
                 if col and col.lower() not in ("#000", "#000000"):
                     got["c"] = col
                 out["tsh"] = got
-            gl = eff.find("a:glow", NS)
-            if gl is not None:
-                col, alpha, _ink = self.ctx.color(gl)
-                rad = unit(gl.get("rad"))
-                if col and rad > 0:
-                    out["tgl"] = {"b": rad, "c": col,
-                                  "a": round(max(0.0, min(1.0, alpha)), 2)}
+            gl = _glow_of(self.ctx, eff)
+            if gl:
+                out["tgl"] = gl
         return out
 
     def _href(self, hl: ET.Element) -> tuple[str, int]:
@@ -1476,6 +1658,63 @@ class _TextReader:
         url = got[1]
         ok = re.match(r"^(https?://|mailto:)", url, re.I)
         return (url if ok else ""), -1
+
+
+#: how a paragraph lines up, as the deck says it
+_ALIGNED = {"l": "left", "ctr": "center", "r": "right", "just": "justify"}
+
+
+def _tbl_lines(sides: dict[tuple[int, int], str], merges: list[list[int]],
+               nr: int, nc: int) -> str:
+    """Which lines a table draws, as the editor's sets of them (tableLines,
+    21-table-columns.js): "h" those across, "v" those down, "box" only round
+    it, "ends" the top, the bottom and some between; "" for all of them.
+    `sides` is the lines of each cell, some of the letters "lrtb"."""
+    span = {(r, c): (rs, cs) for r, c, rs, cs in merges}
+    across: set[int] = set()
+    down: set[int] = set()
+    for (r, c), s in sides.items():
+        rs, cs = span.get((r, c), (1, 1))
+        across.update([r] if "t" in s else [], [r + rs] if "b" in s else [])
+        down.update([c] if "l" in s else [], [c + cs] if "r" in s else [])
+    in_h = len([r for r in across if 0 < r < nr])
+    if any(0 < c < nc for c in down):
+        return "" if in_h else "v"
+    if in_h and in_h == nr - 1:
+        return "h" if nc > 1 or not down else ""
+    if in_h or not down:
+        return "ends"
+    return "box" if across else "v"
+
+
+def _box_grad(runs: list[dict]) -> dict | None:
+    """The gradient a box's words have, where more than half of them wear it
+    and the rest have a colour or a highlight of their own instead, as the
+    deck draws a box with one."""
+    tally: dict[str, int] = {}
+    found: dict[str, dict] = {}
+    for r in runs:
+        g = r.get("fx", {}).get("tgr")
+        if not g and not (r["color"] or r.get("hl") or r.get("hs")):
+            return None
+        key = json.dumps(g) if g else ""
+        tally[key] = tally.get(key, 0) + len(r["t"])
+        if g:
+            found[key] = g
+    if len(found) != 1:
+        return None
+    key = next(iter(found))
+    return found[key] if 2 * tally[key] > sum(tally.values()) else None
+
+
+def _ul_kind(u: str) -> str:
+    """One of PowerPoint's underlines as the nearest the deck draws (TFX_UL,
+    20b-text-effects.js)."""
+    if u.startswith(("wavy", "dotted")):
+        return "wavy" if u[0] == "w" else "dotted"
+    if "ash" in u:                      # dash, dashLong, dotDash, dotDotDash
+        return "dashed"
+    return {"dbl": "double", "heavy": "thick"}.get(u, "single")
 
 
 def _alpha_col(col: str, alpha: float) -> str:
@@ -1502,45 +1741,81 @@ def _anchor(bp: ET.Element | None, chain_shapes: list) -> str:
 _JV_EXT = "{7B1C2E54-9D2A-4E0B-8C57-4A6F0C1142A1}"
 
 
+def _jv_kids(el: ET.Element | None, tag: str) -> list[ET.Element]:
+    """What our own writer keeps in an extension of ``el``, by its name."""
+    return [kid for ext in (el.findall("a:extLst/a:ext", NS) if (
+                el is not None) else ()) if ext.get("uri") == _JV_EXT
+            for kid in ext if _local(kid.tag) == tag]
+
+
 def _handout(el: ET.Element | None) -> str:
     """What a handout shows of an object (its ``p:cNvPr``) or of words (their
     ``a:rPr``): "box", "out" or "words", and "" for all of it."""
-    if el is None:
-        return ""
-    for ext in el.findall("a:extLst/a:ext", NS):
-        if ext.get("uri") != _JV_EXT:
-            continue
-        for kid in ext:
-            how = kid.get("hide")
-            if _local(kid.tag) == "handout" and how in ("box", "out", "words"):
-                return str(how)
+    for kid in _jv_kids(el, "handout"):
+        how = kid.get("hide")
+        if how in ("box", "out", "words"):
+            return str(how)
     return ""
+
+
+def _jv_mark(rpr: ET.Element) -> tuple[str, str, str]:
+    """The style of a highlight our own writer kept with a run (the JSON
+    of the deck's ``data-hs``), the colour it gave PowerPoint to show, and
+    the colour the words have on it."""
+    for kid in _jv_kids(rpr, "mark"):
+        raw = kid.get("d") or ""
+        if not 0 < len(raw) <= 400:
+            continue
+        try:
+            ink = json.loads(raw).get("i")
+        except (ValueError, AttributeError):
+            continue
+        return raw, kid.get("as") or "", str(ink or "")
+    return "", "", ""
+
+
+def _jv_look(ppr: ET.Element | None) -> dict | None:
+    """A point's own look as our own writer kept it (pptx.js ``paraExt``),
+    while its marker and margins are still those it was written with. The
+    editor checks each part (PARA_LOOK)."""
+    for kid in _jv_kids(ppr, "para"):
+        assert ppr is not None
+        num, mark = ppr.find("a:buAutoNum", NS), ppr.find("a:buChar", NS)
+        now = num.get("type") if num is not None else (
+            mark.get("char") if mark is not None else "")
+        raw = kid.get("d") or ""
+        if len(raw) > 400 or kid.get("as") != (
+                f"{ppr.get('marL')}|{ppr.get('indent')}|{now}"):
+            continue
+        try:
+            look = json.loads(raw)
+        except ValueError:
+            continue
+        if isinstance(look, dict):
+            wz = look.get("wz")
+            if not isinstance(wz, (int, float)) or not 0.3 <= wz <= 3:
+                look.pop("wz", None)
+            return look
+    return None
 
 
 def _jv_code(el: ET.Element | None) -> dict:
     """A code box of ours (``{"jvcode": {...}}``, what pptx.js's
     ``objExt`` kept of it) or a walkthrough step box (``{"jvstep": 1}``),
     from an object's ``p:cNvPr``; else ``{}``."""
-    if el is None:
-        return {}
-    for ext in el.findall("a:extLst/a:ext", NS):
-        if ext.get("uri") != _JV_EXT:
-            continue
-        for kid in ext:
-            if _local(kid.tag) != "code":
-                continue
-            if kid.get("step"):
-                return {"jvstep": 1}
-            raw = kid.get("d") or ""
-            if len(raw) > 400_000:
-                return {}
-            try:
-                d = json.loads(raw)
-            except ValueError:
-                return {}
-            if (isinstance(d, dict) and d.get("k") == "code"
-                    and isinstance(d.get("text"), str)):
-                return {"jvcode": d}
+    for kid in _jv_kids(el, "code"):
+        if kid.get("step"):
+            return {"jvstep": 1}
+        raw = kid.get("d") or ""
+        if len(raw) > 400_000:
+            return {}
+        try:
+            d = json.loads(raw)
+        except ValueError:
+            return {}
+        if (isinstance(d, dict) and d.get("k") == "code"
+                and isinstance(d.get("text"), str)):
+            return {"jvcode": d}
     return {}
 
 
@@ -1992,7 +2267,10 @@ class _SlideReader:
         for it in self.items[at:]:
             it["grp"] = n
 
-    def _push(self, el: ET.Element, item: dict) -> None:
+    def _push(self, el: ET.Element, item: dict,
+              eff: ET.Element | None = None) -> None:
+        """An object onto the slide, with what it says of itself. ``eff`` is
+        its effects where they are not in a ``p:spPr``."""
         cnv = el.find("./*/p:cNvPr", NS)
         spid = _int(cnv.get("id")) if cnv is not None else 0
         if cnv is not None and cnv.get("name") and "name" not in item:
@@ -2010,12 +2288,9 @@ class _SlideReader:
             item.update(_jv_code(cnv))      # a code box of ours
             if item.get("name") in _EDGE_NAMES:
                 item["edge"] = _EDGE_NAMES[item["name"]]
-        # an outer shadow: its own numbers and colour, or a preset's name
-        # when they are a preset's; the item's rot, flips, crop and shape
-        # are on it by now (_box and callers)
-        sh = el.find("./p:spPr/a:effectLst/a:outerShdw", NS)
-        if sh is not None and item.get("t") != "line":
-            item["shadow"] = _shadow_of(self.ctx, sh, item)
+        if eff is None:
+            eff = el.find("./p:spPr/a:effectLst", NS)
+        item.update(_effects_of(self.ctx, eff, item))
         self.spids.setdefault(spid, []).append(len(self.items))
         self.items.append(item)
         self.pkg.items += 1
@@ -2104,15 +2379,17 @@ class _SlideReader:
         # band across a template's top was dropped as if it were empty
         visible = bool(line) or bool(grad) or (
             bool(fill) and (shape != "rect" or line or not text))
+        # a text box is one here too, with its border, corners and gradient
+        boxy = txbox and prst in ("rect", "roundRect")
         # text in a shape is the shape's own text, one object
-        if text and ph is None and (shape != "rect" or line or grad or (
-                paint and not txbox)):
+        if text and ph is None and not boxy and (
+                shape != "rect" or line or grad or (paint and not txbox)):
             self._text_item(el, box, text, kind, ph, "", "ctr", True, {
                 "shape": shape, "adj": adj, "fill": fill, "grad": grad,
                 "line": line, "bgop": round(falpha, 3), "fp": paint,
                 "rings": rings})
             return
-        if visible:
+        if visible and not (text and boxy):
             item: dict[str, Any] = dict(box)
             # a gradient shape with no outline is edged in its
             # first stop's colour, as a solid one is in its fill -- it
@@ -2142,13 +2419,23 @@ class _SlideReader:
             return
         if text:
             painted = bool(fill) and not txbox
+            more: dict[str, Any] = {}
+            if paint:
+                more["fp"] = paint
+            if (fill or paint) and falpha < 1:
+                more["bgop"] = round(falpha, 3)
+            if boxy:
+                if line:
+                    more["line"] = line
+                if grad:
+                    more["grad"] = grad
+                if prst == "roundRect":
+                    more["rad"] = _corner_of(self.ctx, box, geom)
+                if (line or grad or fill or paint) and not text.get("fit"):
+                    more["keep"] = 1
             self._text_item(el, box, text, kind, ph, fill,
                             "ctr" if painted else ("t" if txbox else ""),
-                            painted)
-            if paint and self.items:
-                self.items[-1]["fp"] = paint
-            if (fill or paint) and falpha < 1 and self.items:
-                self.items[-1]["bgop"] = round(falpha, 3)
+                            painted, more=more)
 
     def _edge_words(self, el: ET.Element, xf: _Xf, ph: tuple[str, str]) -> None:
         """A slide's footer, date or number. The words are read as a text
@@ -2170,22 +2457,33 @@ class _SlideReader:
 
     def _text_item(self, el: ET.Element, box: dict, text: dict, kind: str,
                    ph: tuple[str, str] | None, bgc: str, anchor_default: str,
-                   in_shape: bool, shape: dict | None = None) -> None:
+                   in_shape: bool, shape: dict | None = None,
+                   more: dict | None = None) -> None:
         paras = text["paras"]
         runs = [r for p in paras for r in p["runs"] if r["t"].strip()]
         first = runs[0] if runs else {"sizePct": 0, "b": False, "i": False,
                                       "color": "", "font": ""}
         # a run's own size rides beside the box's (sized text), so a
         # mixed-size box loses nothing; a paragraph's level arrives with it
-        size = first["sizePct"] or (
+        # (and a point's own look can say how big its words are)
+        look: dict = next((p.get("look", {}) for p in paras
+                           if any(r is first for r in p["runs"])), {})
+        size = first["sizePct"] / look.get("wz", 1) or (
             self.ctx.sz(4400) if kind == "title" else self.ctx.sz(1800))
         item: dict[str, Any] = dict(box)
         lines = []
         for p in paras:
             lines.append("".join(r["t"] for r in p["runs"]))
         # the box's colour is the one every run wears, or none, so a red
-        # heading's black sub-points are not drawn red
-        cols = {r["color"] for r in runs}
+        # heading's black sub-points are not drawn red. (A gradient that
+        # most of the words wear is the box's; on fewer it is their own.)
+        grad = _box_grad(runs)
+        # (...nor a point's whose own look says its colour)
+        inks = [(r, p.get("look", {}).get("wc")) for p in paras
+                for r in p["runs"] if r["t"].strip()]
+        cols = {r["color"] for r, wc in inks
+                if (grad or "tgr" not in r.get("fx", {}))
+                and not (wc and r["color"] == wc)}
         fonts = [r["font"] for r in runs if r["font"]]
         item.update({
             "t": "text", "text": "\n".join(lines), "sizePct": size,
@@ -2193,7 +2491,8 @@ class _SlideReader:
             "font": first["font"] or (fonts[0] if fonts else ""),
             "b": bool(runs) and all(r["b"] for r in runs),
             "i": bool(runs) and all(r["i"] for r in runs),
-            "u": bool(runs) and all(r["u"] for r in runs),
+            "u": bool(runs) and all(r["u"] for r in runs) and len({
+                str(r.get("fx", {}).get("tul")) for r in runs}) == 1,
             "strike": bool(runs) and all(r["strike"] for r in runs),
             "align": _box_align(paras, in_shape),
             "bullets": bool(paras) and all(p["bullet"] for p in paras
@@ -2210,6 +2509,8 @@ class _SlideReader:
         if fxs:
             same = {k: v for k, v in fxs[0].items()
                     if all(f.get(k) == v for f in fxs)}
+            if grad:
+                same["tgr"] = grad
             if same:
                 item["fx"] = same
         # the box's paragraph spacing, in em of its text as the editor keeps
@@ -2244,6 +2545,8 @@ class _SlideReader:
                 item["bgop"] = shape["bgop"]
             if text.get("fit") == "grow":
                 item["fit"] = "grow"
+        if text.get("warp"):
+            item["warp"] = text["warp"]
         # the insets, whether the text wraps, and the tab stops
         if text.get("ins"):
             item["ins"] = text["ins"]
@@ -2260,7 +2563,10 @@ class _SlideReader:
         inds: dict[str, float] = {}
         for pa in paras:
             lv = str(pa.get("lvl", 0))
-            if not any(r["t"].strip() for r in pa["runs"]):
+            # (a point that says where it is itself does not speak for its
+            # level)
+            if not any(r["t"].strip() for r in pa["runs"]) or (
+                    {"li", "lg"} & set(pa.get("look", {}))):
                 continue
             if "marPct" in pa:
                 (mars if pa["bullet"] else tmars).setdefault(lv, pa["marPct"])
@@ -2279,6 +2585,7 @@ class _SlideReader:
             size_pt = size_f / 100 * self.ctx.hpt
             item["colGapEm"] = round(text.get("colGapPt", 0.0)
                                      / max(size_pt, 0.01), 2)
+        item.update(more or {})
         self._push(el, item)
 
     def _line_item(self, el: ET.Element, box: dict, xf: _Xf,
@@ -2412,15 +2719,22 @@ class _SlideReader:
             tall, wide = w * item["h"] * self.ctx.h, h * item["w"] * self.ctx.w
             if "crop" not in item and w and abs(tall - wide) > 0.015 * wide:
                 item["stretch"] = 1             # drawn in another shape
-        # Crop to Shape
-        geom = el.find("./p:spPr/a:prstGeom", NS)
+        # Crop to Shape. A rounded rectangle that says how round has corners
+        # of its own.
+        sppr = el.find("p:spPr", NS)
+        geom = sppr.find("a:prstGeom", NS) if sppr is not None else None
         prst = (geom.get("prst") or "rect") if geom is not None else "rect"
-        if prst != "rect" and item["t"] == "image":
+        if prst == "roundRect" and (_adjusts(geom) or clip):
+            item["rad"] = _corner_of(self.ctx, box, geom)
+        elif prst != "rect" and item["t"] == "image":
             shape = _CROP_SHAPE.get(prst)
             if shape:
                 item.setdefault("crop", {})["shape"] = shape
             else:
                 self.lost.add("picshape", prst)
+        # its border, where its colour is said (a weight alone draws none)
+        if sppr is not None and sppr.find("a:ln/a:solidFill", NS) is not None:
+            item["line"] = _line_of(self.ctx, sppr, None)
         am = blip.find("a:alphaModFix", NS)
         if am is not None:
             item["op"] = round(_int(am.get("amt"), 100000) / 100000, 3)
@@ -2796,10 +3110,19 @@ class _SlideReader:
         # weight), and the cell margins
         own_ink: dict[tuple[int, int], str] = {}
         own_b: dict[tuple[int, int], bool] = {}
+        faces: list[str] = []
+        # how the words of each column's cells, and of the header's, line up
+        aligned: dict[int, set[str]] = {}
         mar: list[int] = []
         # each cell's own rules ("none" for a rule of no colour), for a table
         # with no PowerPoint style (one of ours)
         cell_rules: list = []
+        # which sides of each cell have one, {(row, col): "lrtb"}, for a
+        # table that draws only some, and where the words sit in a cell
+        cell_sides: dict[tuple[int, int], str] = {}
+        # how heavy the line over each row is (and the one under the last)
+        over: dict[int, int] = {}
+        anchors: list[str] = []
         for ri, tr in enumerate(tbl.findall("a:tr", NS)):
             row: list[str] = []
             frow: list[str] = []
@@ -2827,6 +3150,11 @@ class _SlideReader:
                     mar = [_int(tcpr.get(k) if tcpr is not None else None, d)
                            for k, d in (("marL", 91440), ("marT", 45720),
                                         ("marR", 91440), ("marB", 45720))]
+                anchors.append((tcpr.get("anchor") or "t") if (
+                    tcpr is not None) else "t")
+                sides = cell_sides.setdefault((len(rows), len(row)), "")
+                gs = max(1, _int(tc.get("gridSpan"), 1))
+                rs = max(1, _int(tc.get("rowSpan"), 1))
                 for side in ("lnL", "lnR", "lnT", "lnB"):
                     ln = tcpr.find(f"a:{side}", NS) if (
                         tcpr is not None) else None
@@ -2837,7 +3165,13 @@ class _SlideReader:
                     if ln.find("a:noFill", NS) is not None or not lcol:
                         cell_rules.append("none")
                     else:
-                        cell_rules.append((lcol, _int(ln.get("w"), 12700)))
+                        wide = _int(ln.get("w"), 12700)
+                        cell_rules.append((lcol, wide))
+                        sides += side[2].lower()
+                        if side in ("lnT", "lnB"):
+                            at = len(rows) + (rs if side == "lnB" else 0)
+                            over[at] = max(over.get(at, 0), wide)
+                cell_sides[(len(rows), len(row))] = sides
                 rf = tc.find("./a:txBody/a:p/a:r/a:rPr/a:solidFill", NS)
                 if rf is not None:
                     own_ink[(len(rows), len(row))] = self.ctx.color(rf)[0]
@@ -2850,6 +3184,13 @@ class _SlideReader:
                                      for p in text["paras"])
                     runs = [r for p in text["paras"] for r in p["runs"]
                             if r["t"].strip()]
+                    faces.extend(r["font"] for r in runs)
+                    if runs:
+                        ppr = tc.find("./a:txBody/a:p/a:pPr", NS)
+                        aligned.setdefault(
+                            -1 if head and ri == 0 else len(row), set()).add(
+                            _ALIGNED.get((ppr.get("algn") if ppr is not None
+                                          else None) or "l", "left"))
                     plain = (sf is None and not (head and ri == 0)
                              and not (first_col and not row))
                     if runs and plain:
@@ -2862,8 +3203,6 @@ class _SlideReader:
                             fb_size = runs[0]["sizePct"]
                         if not fb_color:
                             fb_color = runs[0]["color"]
-                gs = max(1, _int(tc.get("gridSpan"), 1))
-                rs = max(1, _int(tc.get("rowSpan"), 1))
                 if gs > 1 or rs > 1:
                     merges.append([len(rows), len(row), rs, gs])
                 if cell_fp:
@@ -2894,6 +3233,7 @@ class _SlideReader:
         inks = [["" for _ in range(n)] for _ in rows]
         bolds = [[0 for _ in range(n)] for _ in rows]
         styled = any(c["fill"] or c["ink"] for r in looks for c in r)
+        odd = False
         # a table with no PowerPoint style (one of ours) keeps each cell's
         # own text colour too, not the first cell's for all
         mine = not styled and bool(own_ink)
@@ -2903,8 +3243,11 @@ class _SlideReader:
                 if not fills[ri][ci] and lk["fill"]:
                     fills[ri][ci] = lk["fill"]
                 inks[ri][ci] = own_ink.get((ri, ci)) or lk["ink"]
-                if own_b.get((ri, ci), lk["b"]):
-                    bolds[ri][ci] = 1
+                # (a header and a first column are bold as they come)
+                due = (head and ri == 0) or (first_col and ci == 0)
+                b = own_b.get((ri, ci), lk["b"]) if rows[ri][ci] else due
+                bolds[ri][ci] = int(b)
+                odd = odd or b != due
         if styled or mine:
             # the table's colour is its body's words; a cell that differs
             # carries its own (the commonest, the first of a tie by name)
@@ -2918,6 +3261,10 @@ class _SlideReader:
                      else False,
                      "grid": 1, "sizePct": size or self.ctx.sz(1400),
                      "color": color})
+        # its typeface, where that is not the one of the whole deck
+        face = max(sorted(set(faces)), key=faces.count) if faces else ""
+        if face and face != self.ctx.theme.minor:
+            item["font"] = face
         if merges:
             item["merge"] = merges
         if any(c for f in fills for c in f):
@@ -2929,6 +3276,7 @@ class _SlideReader:
                 for ri in range(len(rows)) for ci in range(n)):
             item["inks"] = [[c if c != color else "" for c in r]
                             for r in inks]
+        heavy = False
         if not styled and cell_rules:
             # the cells' own rules: none, or the commonest colour (the
             # table's own text colour is not a colour of its own)
@@ -2940,15 +3288,31 @@ class _SlideReader:
                          key=lambda c: sum(r[0] == c for r in drawn))
                 if lc != color:
                     item["line"] = lc
-                item["swPct"] = self.ctx.sw(
-                    next(r[1] for r in drawn if r[0] == lc))
+                wides = [r[1] for r in drawn if r[0] == lc]
+                own = max(sorted(set(wides)), key=wides.count)
+                lines = _tbl_lines(cell_sides, merges, len(rows), n)
+                if lines:
+                    item["lines"] = lines
+                    ends = max(over.get(0, 0), over.get(len(rows), 0))
+                    if lines == "ends" and ends:   # they are heavier
+                        own = round(ends / 1.6)
+                item["swPct"] = self.ctx.sw(own)
+                heavy = len(rows) > 1 and over.get(1, 0) >= 2 * own
         elif not styled and (pr is None
                              or pr.find("a:tableStyleId", NS) is None):
             # no style and no rules: PowerPoint draws none
             item["grid"] = 0
+        if odd or (styled and any(b for r in bolds for b in r)):
+            item["bolds"] = bolds
+        if aligned:
+            every = set().union(*aligned.values())
+            if len(every) == 1 and every != {"left"}:
+                item["align"] = every.pop()
+            else:
+                item["aligns"] = [
+                    min(aligned[ci]) if len(aligned.get(ci, ())) == 1 else ""
+                    for ci in range(n)]
         if styled:
-            if any(b for r in bolds for b in r):
-                item["bolds"] = bolds
             if rule.get("none"):
                 item["grid"] = 0
             elif rule.get("color"):
@@ -2956,9 +3320,17 @@ class _SlideReader:
                 item["swPct"] = rule["swPct"]
         if mar:
             item["ins"] = [round(v / self.ctx.h * 100, 3) for v in mar]
+        sit = max(sorted(set(anchors)), key=anchors.count) if anchors else ""
+        if sit in ("ctr", "b"):
+            item["va"] = "m" if sit == "ctr" else "b"
+        # no fill in the header, and a heavier line under it or no line at
+        # all: the style that says so (tableLook, 21-table-columns.js)
+        if head and not any(fills[0]) and (heavy or not item["grid"]):
+            item["tstyle"] = "lines"
         if pr is not None and pr.get("firstCol") == "1":
             item["first"] = 1
-        self._push(el, item)
+        self._push(el, item, pr.find("a:effectLst", NS) if (
+            pr is not None) else None)
 
     def _chart(self, el: ET.Element, box: dict, part: str) -> None:
         root = self.pkg.xml(part)
@@ -3150,7 +3522,20 @@ class _SlideReader:
             item["rev"] = True
         if ct == "doughnut" and hole:
             item["hole"] = hole
-        self._push(el, item)
+        rc = root.find("c:roundedCorners", NS)
+        self._chart_look(el, item, root.find("c:spPr", NS), rc is not None
+                         and rc.get("val") not in ("0", "false"))
+
+    def _chart_look(self, el: ET.Element, item: dict,
+                    sppr: ET.Element | None, rounded: bool = False) -> None:
+        """A chart onto the slide with its border and effects. PowerPoint's
+        rounded chart says nothing of how round."""
+        if sppr is not None and sppr.find("a:ln/a:solidFill", NS) is not None:
+            item["line"] = _line_of(self.ctx, sppr, None)
+            if rounded:
+                item["rad"] = 12
+        self._push(el, item, sppr.find("a:effectLst", NS) if (
+            sppr is not None) else None)
 
     def _chart_points(self, ser: ET.Element, n: int, own: str) -> list[str]:
         """What colour each bar, point or slice of a series says it is,
@@ -3327,7 +3712,7 @@ class _SlideReader:
                 item["leg"] = False
                 item.pop("legpos")
         item.update(extra)
-        self._push(el, item)
+        self._chart_look(el, item, root.find("cx:spPr", NS))
         return True
 
     def _cx_parts(self, s: ET.Element, ys: list[float | None],
@@ -4096,9 +4481,11 @@ def _iterate(ctn: ET.Element) -> tuple[str, float]:
 
 
 def _box_align(paras: list[dict], in_shape: bool) -> str:
+    """How the box's words line up. Paragraphs that differ from it say so
+    themselves, but for one to the left: with one of those it is the box's."""
     aligns = [p["align"] for p in paras if p["runs"] and p["align"]]
     if aligns:
-        return aligns[0]
+        return "left" if "left" in aligns else aligns[0]
     return "center" if in_shape else ""
 
 

@@ -1305,6 +1305,10 @@
                 aria-pressed="false" aria-controls="filespane"
                 title="Show or hide the list of your files"
                 ><i data-ic="folder"></i> File control</button>
+              <button class="fx-tile view-tile rbn-tall" id="vw-format"
+                aria-pressed="false" aria-controls="fmtpane"
+                title="Everything you can change about what is selected"
+                ><i data-ic="format"></i> Format</button>
               <button class="fx-tile view-tile rbn-tall" id="objects-btn"
                 aria-pressed="false"
                 title="List everything on this page"><i data-ic="objects"></i> Layers</button>
@@ -1319,11 +1323,6 @@
                 aria-pressed="false"
                 title="Show the comments (Ctrl+Alt+M adds a comment)"
                 ><i data-ic="comment"></i> Comments</button>
-              <button class="fx-tile view-tile rbn-tall" id="vw-arrange"
-                aria-haspopup="dialog"
-                title="Choose where each panel goes"
-                ><i data-ic="panels"></i><span>Arrange panels
-                  &#9662;</span></button>
             </span>
             <span class="rbn-lab">Panels</span>
           </span>
@@ -1351,8 +1350,14 @@
                 aria-pressed="false"
                 title="Make the ribbon shorter"
                 ><i data-ic="collapse"></i> Compact</button>
-              <!-- the panels' tabs, put away; set once, so it is in
-                   Window -->
+              <!-- where each panel goes, and the panels' tabs put away:
+                   set once, so they are in Window, and the panels
+                   themselves keep the row on a laptop -->
+              <button class="fx-tile view-tile rbn-tall" id="vw-arrange"
+                aria-haspopup="dialog"
+                title="Choose where each panel goes"
+                ><i data-ic="panels"></i><span>Arrange panels
+                  &#9662;</span></button>
               <button class="fx-tile view-tile rbn-tall" id="vw-panetabs"
                 aria-pressed="true"
                 title="Show the panels' tabs at the sides"
@@ -5565,6 +5570,13 @@
       <div class="pane-tabs" id="pane-tabs" role="group"
         aria-label="Panels on the right">
         <span class="pane-tab-wrap" hidden><button class="pane-tab"
+          type="button" data-pane="fmtpane" aria-pressed="false"
+          title="Everything you can change about what is selected"><i data-ic="format"></i>
+          <span class="pane-tab-t">Format</span></button><button
+          class="pane-tab-close" type="button" data-tab-off="fmtpane"
+          aria-label="Hide the Format tab" title="Hide this tab"
+          >&times;</button></span>
+        <span class="pane-tab-wrap" hidden><button class="pane-tab"
           type="button" data-pane="selpane" aria-pressed="false"><i data-ic="objects"></i>
           <span class="pane-tab-t">Layers</span></button><button
           class="pane-tab-close" type="button" data-tab-off="selpane"
@@ -5759,6 +5771,25 @@ With the keyboard: the arrows go along the list, Enter opens, F2 renames and Del
             role="tab" aria-selected="false">Clones</button>
         </div>
         <div class="selpane-list linkpane-body" id="linkpane-body"></div>
+      </aside>
+      <!-- Every setting of what is selected, in one place
+           (30b-format-panel.js) -->
+      <aside class="selpane fmtpane" id="fmtpane" hidden>
+        <div class="selpane-h"><span>Format</span>
+          <span class="pane-head-actions">
+          <button class="dbtn dock-auto" type="button"
+            data-dock-auto="fmtpane" aria-pressed="false"
+            title="Hide this side until you point at its tabs"
+            >Auto-hide</button>
+          <button class="dbtn pane-pop" type="button"
+            data-pane-pop="fmtpane">Pop out</button>
+          <button class="dbtn dc-icon dock-shut" type="button"
+            id="fmtpane-close" data-dock-shut="fmtpane"
+            aria-label="Collapse" title="Collapse this side to its tabs"
+            ><i data-ic="chevs"></i></button>
+          </span></div>
+        <div class="fmp-who" id="fmtpane-who"></div>
+        <div class="selpane-list" id="fmtpane-body"></div>
       </aside>
       <aside class="selpane" id="selpane" hidden>
         <div class="selpane-h"><span>Layers</span>

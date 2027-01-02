@@ -92,6 +92,7 @@
   },function(){
     transRibbonBoot();          /* how a slide arrives */
     tfxBoot();                  /* text effects */
+    twpBoot();                  /* words in a shape */
     advBoot();                  /* its times, and Run by itself */
     flipFxBoot();               /* how a flip book's page turns */
     motionBoot();               /* wobble / float / pulse */
@@ -110,6 +111,7 @@
     chartBoot();                /* the Chart pane's button */
     penBoot();                  /* Freehand's colour and thickness */
     tablePaneBoot();            /* the Table pane's button */
+    fmtPaneBoot();              /* the Format panel */
     citeBoot();                 /* the Citations pane's button */
     spActionsBoot();            /* the Layers pane's Actions popover */
     docksBoot();                /* the panels round the slide, their tabs */

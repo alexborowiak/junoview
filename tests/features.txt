@@ -2792,3 +2792,12 @@ id figmax-prev
 id mi-dup
 id sb-lost
 id sht-film
+door format: Format
+door format: Highlight styles
+id fmtpane
+id fmtpane-body
+id fmtpane-close
+id fmtpane-who
+id jv-soft-
+id twp
+id vw-format

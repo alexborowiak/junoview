@@ -20,7 +20,7 @@
     +'grad fp color sw style shadow blend text html md maths size font b i u '
     +'strike align list lh pspace paft ind arc bg bgc bgop bdc bw bds fh fit '
     +'va ins ncol cgap nowrap tab mar tmar mind lcol lsz lstart txop chs tol '
-    +'tsh tgl').split(' ');
+    +'tsh tgl tgr tul tcs warp rad glow soft refl').split(' ');
   var STP_IS={};
   STP_KEYS.forEach(function(k){STP_IS[k]=1;});
   /* Can it have steps? Words that run on from page to page, a list of

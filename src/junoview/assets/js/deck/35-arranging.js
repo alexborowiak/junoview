@@ -1008,12 +1008,16 @@
      are measured from it, and goes before them. */
   var MATCH_PROPS=['anch','x','y','w','h','rot','size','b','i','u','strike',
     'align','font','color','bg','bgc','bgop','txop','op','blend','style','sw','fill','fillc','fp',
-    'grad','ts','txcol','bgcol','arc','list','thead','grid','cols',
+    'grad','ts','txcol','bgcol','arc','warp','list','thead','grid','cols',
+    /* how a table looks: its style, bands, first column, and its lines
+       and their colour */
+    'tstyle','band','first','lines','line',
     'lh','pspace','paft','ind',
-    /* a text box's border, a shadow, a picture's corrections */
-    'bdc','bw','bds','shadow','pfx',
+    /* a border, a shadow, corrections to a picture, and the rest of what
+       an object looks like (45f) */
+    'bdc','bw','bds','shadow','pfx','rad','glow','soft','refl',
     /* text effects */
-    'chs','tol','tsh','tgl',
+    'chs','tol','tsh','tgl','tgr','tul','tcs',
     /* lines and arrows */
     'x1','y1','x2','y2','mid','curve','bend','head','tail','nohead',
     'hsz','dash'];
@@ -1040,18 +1044,21 @@
     }
     /* Bullets and numbering belong to the paragraphs. A box is a list when
        every paragraph with words carries a marker (boxListKind). The
-       target's paragraphs take the source's kind, each keeping its own
-       level, or lose theirs. a.list is only an older deck's form, read by
-       parasFrom. */
+       target's paragraphs take the source's kind and the look its points
+       have at their level, each keeping its own level, or lose theirs.
+       a.list is only an older deck's form, read by parasFrom. */
     if(p==='list'&&from&&to&&from.k==='text'&&to.k==='text'&&!to.md){
-      var base='';
-      if(boxListKind(from)) parasOf(from,0).some(function(q){
-        if(q.list){base=q.list;return true;}
-        return false;});
+      var base='',by={};
+      if(boxListKind(from)) parasOf(from,0).forEach(function(q){
+        if(!q.list) return;
+        base=base||q.list;
+        by[q.lvl||0]=by[q.lvl||0]||q;});
       parasEdit(to,function(q){
-        if(!base) paraListSet(q,'');
-        else if(q.list!==base){q.list=base;
-          if(!listIsOrdered(base)) q.start=0;}
+        if(!base){paraListSet(q,'');return;}
+        var m=by[q.lvl||0];
+        if(m&&(paraLooks(m)||paraLooks(q))) paraLookCopy(q,m);
+        else q.list=m?m.list:base;
+        if(!listIsOrdered(q.list)) q.start=0;
       });
       return;
     }
@@ -1080,13 +1087,13 @@
     ['font',   'Typeface',                  'Type',      'text',                            ['font']],
     ['emph',   'Bold, italic, underline',   'Type',      'text',                            ['b','i','u','strike']],
     ['style',  'Named style',               'Type',      'text',                            ['style']],
-    ['tbl',    'Table rules and header row','Type',      'table',                           ['thead','grid','cols']],
+    ['tbl',    'Table lines, bands and header','Type',   'table',                           ['thead','grid','cols','tstyle','band','first','lines','line']],
     ['lh',     'Line spacing',              'Spacing',   'text table',                      ['lh']],
     ['pspace', 'Space between paragraphs',  'Spacing',   'text table',                      ['pspace','paft']],
     ['ind',    'Indentation',               'Spacing',   'text',                            ['ind']],
     ['align',  'Alignment',                 'Spacing',   'text',                            ['align']],
     ['list',   'Bullets and numbering',     'Spacing',   'text',                            ['list']],
-    ['arc',    'Curve',                     'Spacing',   'text',                            ['arc']],
+    ['arc',    'Text shape',                'Spacing',   'text',                            ['arc','warp']],
     ['w',      'Width',                     'Size',      'text cell rect image table draw', ['w']],
     /* Height is not a text property. A text box auto-heights: the renderer
        reads a.w and never a.h for one, and sameSize excludes text from
@@ -1102,11 +1109,13 @@
     ['ends',   'Where the line runs',       'Position',  'arrow',                           ['x1','y1','x2','y2','mid','curve','bend']],
     ['color',  'Text colour',               'Colour',    'text arrow rect',                 ['color']],
     ['txcol',  'Note text colour',          'Colour',    'cell',                            ['txcol']],
-    ['tfx',    'Text effects',              'Type',      'text',                            ['chs','tol','tsh','tgl']],
+    ['tfx',    'Text effects',              'Type',      'text',                            ['chs','tol','tsh','tgl','tgr','tul','tcs']],
     ['stroke', 'Line style and thickness',  'Colour',    'arrow rect draw table',           ['sw','style','dash','head','tail','nohead','hsz']],
     ['fill',   'Shape fill',                'Background','rect',                            ['fill','fillc','grad','fp']],
     ['bg',     'Box background',            'Background','text table',                      ['bg','bgc','fp']],
-    ['bdc',    'Box border',                'Background','text',                            ['bdc','bw','bds']],
+    ['bdc',    'Border',                    'Background','text image cell video flip chart code html web camera', ['bdc','bw','bds']],
+    ['rad',    'Rounded corners',           'Background','text image cell table video flip chart code html web camera', ['rad']],
+    ['fx',     'Shadow, glow, soft edges and reflection','Background','*',                  ['shadow','glow','soft','refl']],
     ['bgcol',  'Note background',           'Background','cell',                            ['bgcol']],
     ['op',     'Opacity',                   'Background','*',                               ['op']]
   ];
@@ -2186,10 +2195,12 @@
     ['turn',  'Rotation',        'rotr',   '']];
   var MATCH_FIELDS={
     text:['size','font','b','i','u','strike','align','lh','pspace','paft',
-      'ind','list','arc','color','txcol','thead','grid','cols','ts',
-      'chs','tol','tsh','tgl'],
+      'ind','list','arc','warp','color','txcol','thead','grid','cols',
+      'tstyle','band','first','lines','line','ts',
+      'chs','tol','tsh','tgl','tgr','tul','tcs'],
     fill:['bg','bgc','bgcol','fill','fillc','grad','fp','op','blend','sw','dash','head',
-      'tail','nohead','hsz','bdc','bw','bds','shadow','pfx'],
+      'tail','nohead','hsz','bdc','bw','bds','shadow','pfx','rad','glow',
+      'soft','refl'],
     size:['w','h'],
     place:['anch','x','y','x1','y1','x2','y2','mid','curve','bend'],
     turn:['rot']};
@@ -4484,6 +4495,37 @@
     if(fine) return Math.round((v+dir*0.1)*10)/10;
     return dir>0?Math.floor(v+1e-9)+1:Math.ceil(v-1e-9)-1;
   }
+  /* Everything selected turned to an angle, and a line given a length, drawn
+     as it is typed. geoCommit makes the undo step. */
+  function rotWrite(v){
+    if(!isFinite(v)) return;
+    var any=false,s=pres.slides[cur];
+    var layer=stage.querySelector('.annot-layer');
+    var caps=capsHeld(layer,s,selIdxs());
+    fmtApply(function(a){
+      if(lockedAll(a)) return;
+      if(a.k==='arrow'){
+        if(pinned(a)||bothHeld(s,a)) return;
+        lineSettle(s,a);
+        setLineAngle(a,v,lineHold(s,a));any=true;
+        return;
+      }
+      var w=((v%360)+360)%360;
+      if(w) a.rot=w; else delete a.rot;
+      any=true;
+    },true);
+    if(any&&caps.length){capsFollow(layer,s,caps);paintSel(layer);}
+    if(any){geoWrote=true;markDirty(true);}
+  }
+  function lenWrite(v){
+    var a=lineSubject(),s=pres.slides[cur];
+    var layer=stage.querySelector('.annot-layer');
+    if(!a||pinned(a)||!(v>0)||bothHeld(s,a)) return;
+    lineSettle(s,a);
+    if(!setLineLength(a,v,(lineHold(s,a)||{}).n)) return;
+    geoWrote=true;markDirty(true);
+    if(layer&&s){renderAnnots(layer,s);paintSel(layer);}
+  }
   function geoKeys(el){
     el.addEventListener('keydown',function(e){
       keysHeld(e);
@@ -4508,40 +4550,14 @@
         rot.dispatchEvent(new Event('input',{bubbles:true}));
       });
       rot.addEventListener('input',function(){
-        var v=parseFloat(rot.value); if(!isFinite(v)) return;
-        var any=false,s0=pres.slides[cur];
-        var l0=stage.querySelector('.annot-layer');
-        var caps=capsHeld(l0,s0,selIdxs());
-        fmtApply(function(a){
-          if(lockedAll(a)) return;
-          if(a.k==='arrow'){
-            var s=pres.slides[cur];
-            if(pinned(a)||bothHeld(s,a)) return;
-            lineSettle(s,a);
-            setLineAngle(a,v,lineHold(s,a));any=true;
-            return;
-          }
-          var w=((v%360)+360)%360;
-          if(w) a.rot=w; else delete a.rot;
-          any=true;
-        },true);
-        if(any&&caps.length){capsFollow(l0,s0,caps);paintSel(l0);}
-        if(any){geoWrote=true;markDirty(true);}
-      });
+        rotWrite(parseFloat(rot.value));});
     }
     /* a line's length, end to end: its start stays where it is */
     var len=$('#rb-len');
     if(len){
       geoKeys(len);
       len.addEventListener('input',function(){
-        var a=lineSubject(),v=parseFloat(len.value);
-        var layer=stage.querySelector('.annot-layer'),s=pres.slides[cur];
-        if(!a||pinned(a)||!(v>0)||bothHeld(s,a)) return;
-        lineSettle(s,a);
-        if(!setLineLength(a,v,(lineHold(s,a)||{}).n)) return;
-        geoWrote=true;markDirty(true);
-        if(layer&&s){renderAnnots(layer,s);paintSel(layer);}
-      });
+        lenWrite(parseFloat(len.value));});
     }
     ['w','h','x','y'].forEach(function(k){
       geoEach(k,function(el){

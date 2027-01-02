@@ -1994,7 +1994,7 @@
   function chartPaneWrite(fn,key,fits){
     var a=chartPaneItem(); if(!a) return;
     a=chsView(a);
-    chartPaneNext().soon(key);
+    chartPaneSoon(key);
     fn(a);
     chsWrite(a);
     if(fits) chartPaneOthers().filter(fits).forEach(function(x){
@@ -2006,6 +2006,11 @@
     if(!chartPaneAgain) chartPaneAgain=paneRebuild($('#chartpane-body'),
       function(){chartPaneSync(true);});
     return chartPaneAgain;
+  }
+  /* its rows are drawn again, here and in the Format panel (30o) */
+  function chartPaneSoon(key){
+    chartPaneNext().soon(key);
+    if(fmpNext) fmpNext.soon(key);
   }
   /* ---- One bar in a colour of its own ----
      The one a slide is about, picked out of the rest: in the pane, and by a
@@ -2225,6 +2230,29 @@
     $('#chartpane-tabs').hidden=!chsOk();
     $('#chartpane-tab-look').setAttribute('aria-selected',String(!steps));
     $('#chartpane-tab-steps').setAttribute('aria-selected',String(steps));
+    if(steps){
+      var many=chartPaneOthers().length;
+      if(many) chartManySay(cpKit(body,chartPaneWrite),many,true);
+      if(box&&many) body.appendChild(box);
+      chsBox(box||body.appendChild(mmdEl('div','chs-box')),own);
+      return;
+    }
+    chartLookRows(body,a,own);
+    body.scrollTop=down;
+    at=at&&body.querySelector('[data-ck="'+at+'"]');
+    if(at) at.focus({preventScroll:true});
+  }
+  /* with several charts selected, which of them each row is for */
+  function chartManySay(ui,more,steps){
+    ui.lab((more+1)+' charts selected. '+(steps?'These are the steps of '
+      +'the object selected last.':'Title, numbers and series are for the '
+      +'last chart selected. The rest is for all '+(more+1)+' charts.'))
+      .className='np-lab cp-hint';
+  }
+  /* All that a chart's look can be asked, into `body`, which has the class
+     chartpane or is in something that has. `a` is the chart as the slide
+     shows it and `own` what is stored: the two differ on a step (47c). */
+  function chartLookRows(body,a,own){
     var kit=cpKit(body,chartPaneWrite),lab=kit.lab,row=kit.row,btn=kit.btn,
       numIn=kit.num;
     function text(host,val,ph,fn){
@@ -2278,7 +2306,7 @@
       [[lk,'Least'],[hk,'Most']].forEach(function(o){
         var l=document.createElement('label');l.className='cp-lim';
         l.appendChild(document.createTextNode(o[1]));
-        numIn(l,a[o[0]],'automatic',o[1]+', '+words.toLowerCase(),
+        numIn(l,a[o[0]],'auto',o[1]+', '+words.toLowerCase(),
           function(a2,v,i){put(o[0],v,i)(a2);},fits);
         r.appendChild(l);
       });
@@ -2293,15 +2321,7 @@
     function kindIs(k){return function(x){return chartKind(x)===k;};}
     function every(){return true;}
     var more=chartPaneOthers().length;
-    if(more) lab((more+1)+' charts selected. '+(steps?'These are the steps of '
-      +'the object selected last.':'Title, numbers and series are for the '
-      +'last chart selected. The rest is for all '+(more+1)+' charts.'))
-      .className='np-lab cp-hint';
-    if(steps){
-      if(box&&more) body.appendChild(box);
-      chsBox(box||body.appendChild(mmdEl('div','chs-box')),own);
-      return;
-    }
+    if(more) chartManySay(kit,more);
     if(chsOk()) chsBar(body,own);
     lab('Title');
     text(row(),a.title,'none',function(a2,v){
@@ -2478,9 +2498,6 @@
     if(chartY2Ok(ct)||isH)
       lab('Error bars: add a column called “Name ±”. Band: “Name lo” and '
         +'“Name hi”.').className='np-lab cp-hint';
-    body.scrollTop=down;
-    at=at&&body.querySelector('[data-ck="'+at+'"]');
-    if(at) at.focus({preventScroll:true});
   }
   /* ---- A chart from the ribbon ----
      Objects > Chart, beside Diagram. Command search reads the ribbon, so

@@ -424,7 +424,8 @@ def test_the_pptx_is_a_coloured_text_box(out):
     assert "cbPptxFigs(a,cbi,note).forEach(function(it){" in out
     # the Code tab's background and border, and the kept output
     assert "      color:T.fg,align:'left',bgc:cbBoxBg(a,T)," in out
-    assert "      bdc:edge==='transparent'?'':edge,font:fontPpt('mono')," in out
+    assert "      bdc:edge==='transparent'?'':edge," in out
+    assert "bwPt:a.bw>0?a.bw*pagePt()/720:0," in out
     assert "    var outT=cbOutText(a)+cbTabsText(a,!!cbOutText(a));" in out
 
 

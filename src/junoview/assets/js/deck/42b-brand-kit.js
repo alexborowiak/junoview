@@ -65,12 +65,12 @@
       var s=raw[id],o={};
       if(!/^[A-Za-z0-9_-]{1,40}$/.test(id)||!s||typeof s!=='object') return;
       ['size','b','i','u','strike','lh','pspace','paft','ind','op','head','bw',
-        'chs'].forEach(function(k){
+        'chs','rad','soft'].forEach(function(k){
         if(typeof s[k]==='number'&&isFinite(s[k])) o[k]=s[k];
         else if(s[k]===true) o[k]=1;});
-      ['color','bg','bdc','align','font'].forEach(function(k){
+      ['color','bg','bdc','bds','align','font'].forEach(function(k){
         if(typeof s[k]==='string'&&s[k]&&s[k].length<80) o[k]=s[k];});
-      ['shadow','tol','tsh','tgl'].forEach(function(k){
+      ['shadow','glow','refl','tol','tsh','tgl','tgr','tul','tcs'].forEach(function(k){
         if(s[k]&&(typeof s[k]==='object'||typeof s[k]==='string'))
           o[k]=JSON.parse(JSON.stringify(s[k]));});
       if(typeof s.label==='string'&&s.label) o.label=kitStr(s.label,60);

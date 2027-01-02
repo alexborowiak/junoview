@@ -870,9 +870,27 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                   "value the shape starts with is absent, and so is the "
                   "whole of it when every value is. A .pptx carries them "
                   "both ways."),
-    "bds": (str, "A shape with words in it: its outline's dash -- dash, dot, "
-                 "dashdot or lgdash -- as `style` is a shape's. "
-                 "Absent is solid."),
+    "bds": (str, "The dash of a border (`bdc`, `bw`), and of the outline of "
+                 "a shape with words in it: dash, dot, dashdot or lgdash, "
+                 "as `style` is a shape's. Absent is solid."),
+    "rad": ((int, float), "How round the corners are, in 1/720 of the "
+                  "page's height, from 0 to 400: of a text box, a picture, "
+                  "a figure, a table, a clip, a flip book, a code box, a "
+                  "chart with a border, an HTML box, a web page or a "
+                  "camera. Absent is as its kind comes. (A shape's are its "
+                  "`adj`.)"),
+    "glow": (dict, "A halo round the object, {b, a, c}: `b` how far it "
+                  "reaches in 1/720 of the page's height, `a` its opacity "
+                  "from 0 to 1 (absent is 0.6) and `c` its colour or a "
+                  "token reference (absent is @accent)."),
+    "soft": ((int, float), "How far the object's edges fade into the page, "
+                  "in 1/720 of the page's height, from 0 to 100: of a "
+                  "picture, a figure, a clip, a flip book, and a shape or "
+                  "a text box with a fill."),
+    "refl": (dict, "The object upside down under itself, {s, a, d, b}: "
+                  "`s` how much of it shows, from 0 to 1, `a` how solid it "
+                  "starts (absent is 0.5), and `d` the gap and `b` the "
+                  "blur in 1/720 of the page's height (absent is 0)."),
     "fill": (int, "Shapes: 1 when it has a fill: `grad`, else `fillc`, else a "
                   "tint of its outline."),
     "grad": (dict, "Shapes only: a gradient fill, drawn in place of "
@@ -900,9 +918,9 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                   "words: less than 0 is tighter, from -0.5 to 2. Absent is "
                   "the face's own. Words can have their own: a span's "
                   "`data-tfx` in the box's `html` is JSON of `chs`, `tol`, "
-                  "`tsh` and `tgl`, where 0 is none here. A .pptx carries "
-                  "all four, on the box's words and on words of their own, "
-                  "both ways."),
+                  "`tsh`, `tgl`, `tgr`, `tul` and `tcs`, where 0 is none "
+                  "here. A .pptx carries them all, on the box's words and "
+                  "on words of their own, both ways."),
     "tol": (dict, "Text boxes: an outline round the letters, {w, "
                   "c}: `w` in 1/720 of the page's height, as a border's "
                   "weight is, and `c` any colour or a token reference."),
@@ -913,6 +931,38 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
                   "`b` how far in 1/720 of the page's height, `a` its "
                   "opacity from 0 to 1 and `c` its colour or a token "
                   "reference."),
+    "tgr": (dict, "Text boxes: words in a gradient, {a, s}: `a` which way it "
+                  "runs, in degrees (0 is left to right, 90 top to bottom), "
+                  "and `s` two to six [place, colour], the place from 0 to "
+                  "100 and the colour any colour or a token reference. It "
+                  "goes across all the words of the box, or of the span that "
+                  "has it."),
+    "tul": (dict, "Text boxes: an underline of its own kind, {k, c}: `k` "
+                  "`single`, `double`, `thick`, `dotted`, `dashed` or "
+                  "`wavy`, and `c` its colour or a token reference (absent "
+                  "is the words'). `u` is 1 beside it, which is the plain "
+                  "line of a reader that does not know it."),
+    "tcs": (str, "Text boxes: capitals, `small` or `all`. The words are "
+                  "kept as they were typed."),
+    "arc": ((int, float), "Text boxes: a plain curve, from -100 to 100: over 0 "
+                  "the words are an arch, under 0 a valley. Absent is "
+                  "straight. Any other shape is `warp`, and a box has one "
+                  "or the other. A .pptx carries it as PowerPoint's own "
+                  "arch, both ways."),
+    "warp": (dict, "Text boxes: the shape its words are in, {k, v, n, p, up, "
+                  "gr, ga, sp}: `k` `arch`, `circle`, `wave`, `flag`, "
+                  "`rise`, `peak`, `stairs`, `bulge`, `fan` or `persp`, or "
+                  "empty when the letters only grow; `v` how much of it, "
+                  "from -100 to 100 (under 0 it goes the other way); `n` how "
+                  "many waves (absent is 1) and `p` where a wave or a circle "
+                  "starts, in degrees; `up` 1 when each letter stays "
+                  "upright; `gr` how much bigger the letters are at the far "
+                  "end, in percent from -80 to 300, and `ga` which way they "
+                  "grow, in degrees (absent is 0, to the right; 90 is down); "
+                  "`sp` space added between the letters, in em. A list, a "
+                  "formula and words in columns have no shape. A .pptx "
+                  "carries the nearest of PowerPoint's own text shapes, both "
+                  "ways."),
     "txop": ((int, float), "Text boxes: opacity of the words alone, from "
                             "0 (clear) to 1 (solid)."),
     "bgop": ((int, float), "Text boxes: opacity of the background alone, "
@@ -1193,8 +1243,9 @@ ANNOT_COMMON: dict[str, tuple[type | tuple[type, ...], str]] = {
 #: its width, y and h of its height — so a deck scales to any page size.
 ANNOT_KINDS: dict[str, tuple[tuple[str, ...], str]] = {
     "text": (("x", "y"), "A text box. Auto-heights from its words, so it "
-                         "has no required h. `bdc` and `bw` are its border "
-                         "and border weight, as a code box's. With "
+                         "has no required h. `bdc`, `bw` and `bds` are its "
+                         "border, its weight and its dash, as every kind "
+                         "with a border has them. With "
                          "`shape` it is that shape with words in it "
                          ": `fh` is its height, `fill`, `fillc`, "
                          "`grad` and `bgop` its fill, `bdc`, `bw` and `bds` "
@@ -1324,8 +1375,18 @@ ANNOT_KINDS: dict[str, tuple[tuple[str, ...], str]] = {
                           "(soft, accent, ink, warm or lines; absent is "
                           "plain), drawn from the deck's colours where "
                           "`band` (banded rows) and `first` (the first "
-                          "column) say. Merges and fills travel in a "
-                          ".pptx both ways."),
+                          "column) say. `grid` 0 draws no lines, and "
+                          "`lines` says which are drawn: h those across, "
+                          "v those down, box only round it, or ends the "
+                          "top, the bottom and under the header (absent "
+                          "is all); `line` is their colour. `font` is its "
+                          "typeface, `va` m or b sits the words in the "
+                          "middle or at the bottom of a cell (absent is "
+                          "the top), and `ins` [left, top, right, bottom] "
+                          "is the room round them in percent of the "
+                          "page's height. Merges, fills, lines, room, "
+                          "place, typeface, bold cells and how a column "
+                          "lines up travel in a .pptx both ways."),
     "chart": (("x", "y"), "A native chart: `ct` is its type (bar, hbar, "
                           "line, area, scatter, pie, doughnut, hist, box "
                           "or waterfall), "
@@ -1545,11 +1606,13 @@ STEP_COMES = frozenset(("dur", "after", "on", "first", "at"))
 ITEM_STEP_KEYS = STEP_COMES | frozenset((
     "k", "shape", "adj", "rings", "x", "y", "w", "h", "rot", "flipH",
     "flipV", "op", "fill", "fillc", "grad", "fp", "color", "sw", "style",
-    "shadow", "blend", "text", "html", "md", "maths", "size", "font", "b",
-    "i", "u", "strike", "align", "list", "lh", "pspace", "paft", "ind",
+    "shadow", "glow", "soft", "refl", "rad", "blend", "text", "html", "md",
+    "maths", "size", "font", "b", "i", "u", "strike", "align", "list", "lh",
+    "pspace", "paft", "ind",
     "arc", "bg", "bgc", "bgop", "bdc", "bw", "bds", "fh", "fit", "va", "ins",
     "ncol", "cgap", "nowrap", "tab", "mar", "tmar", "mind", "lcol", "lsz",
-    "lstart", "txop", "chs", "tol", "tsh", "tgl"))
+    "lstart", "txop", "chs", "tol", "tsh", "tgl", "tgr", "tul", "tcs",
+    "warp"))
 #: the types 47b-chart-types.js draws, and where a legend can stand
 CHART_TYPES = ("bar", "hbar", "line", "area", "scatter", "pie", "doughnut",
                "hist", "box", "waterfall")
@@ -1697,6 +1760,52 @@ EFFECTS: dict[str, tuple[str, ...]] = {
 _SHADOW_NAMES = ("soft", "hard", "lift")
 
 
+#: the shapes 20c-text-shapes.js draws, the underlines and the capitals
+TEXT_SHAPES = ("arch", "circle", "wave", "flag", "rise", "peak", "stairs",
+               "bulge", "fan", "persp")
+UNDERLINES = ("single", "double", "thick", "dotted", "dashed", "wavy")
+CAPITALS = ("small", "all")
+
+
+def _check_words(a: dict, path: str, out: list[Problem]) -> None:
+    """A text box's gradient, underline, capitals and shape."""
+    g = a.get("tgr")
+    if isinstance(g, dict):
+        if not _num(g.get("a")):
+            out.append(Problem(f"{path}.tgr.a", "error",
+                               "should be a number of degrees"))
+        s = g.get("s")
+        if not (isinstance(s, list) and 2 <= len(s) <= 6 and all(
+                isinstance(q, list) and len(q) == 2 and _num(q[0])
+                and isinstance(q[1], str) and q[1] != "@" for q in s)):
+            out.append(Problem(f"{path}.tgr.s", "error",
+                               "should be 2 to 6 of [place, colour]"))
+    u = a.get("tul")
+    if isinstance(u, dict):
+        if u.get("k") not in UNDERLINES:
+            out.append(Problem(f"{path}.tul.k", "warn",
+                               f"{_said(u.get('k'))} is not an underline "
+                               "this version has; it is drawn plain"))
+        if u.get("c", "") == "@" or not isinstance(u.get("c", ""), str):
+            out.append(Problem(f"{path}.tul.c", "error",
+                               "should be a colour or a token reference"))
+    c = a.get("tcs")
+    if isinstance(c, str) and c not in CAPITALS:
+        out.append(Problem(f"{path}.tcs", "warn",
+                           f"{_said(c)} is not a kind of capitals"))
+    w = a.get("warp")
+    if not isinstance(w, dict):
+        return
+    if w.get("k") and w["k"] not in TEXT_SHAPES:
+        out.append(Problem(f"{path}.warp.k", "warn",
+                           f"{_said(w['k'])} is not a shape this version "
+                           "draws; the words are straight"))
+    for k in ("v", "n", "p", "gr", "ga", "sp"):
+        if k in w and not _num(w[k]):
+            out.append(Problem(f"{path}.warp.{k}", "error",
+                               "should be a number"))
+
+
 def _check_effects(a: dict, path: str, out: list[Problem]) -> None:
     """A picture's corrections (`pfx`), a shadow and a gradient
     (`grad`). Reports only: it never changes the item and never raises."""
@@ -1817,6 +1926,19 @@ def _check_effects(a: dict, path: str, out: list[Problem]) -> None:
         if got.get("c") == "@":
             out.append(Problem(f"{path}.{fx}.c", "error",
                                "a token reference needs a name after @"))
+    # its glow and its reflection, whose other numbers have a default
+    for fx, need in (("glow", "b"), ("refl", "s")):
+        got = a.get(fx)
+        if not isinstance(got, dict):
+            continue
+        for k in "basd":
+            if (k == need or k in got) and not _num(got.get(k)):
+                out.append(Problem(f"{path}.{fx}.{k}", "error",
+                                   "should be a number"))
+        if got.get("c") == "@":
+            out.append(Problem(f"{path}.{fx}.c", "error",
+                               "a token reference needs a name after @"))
+    _check_words(a, path, out)
     # a code walkthrough's steps
     walk = a.get("walk")
     if isinstance(walk, dict):
