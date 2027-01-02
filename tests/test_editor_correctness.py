@@ -1370,10 +1370,10 @@ def test_undo_can_see_the_whole_presentation_not_just_its_slides(out):
     either leaves the slides identical. They must be in the snapshot, or
     histPush's "nothing changed" guard skips the undo entry.
     """
-    assert "function histState(){" in out
+    assert "function histState(keys){" in out
     # the three that were missing
     assert "page:pres.page||null," in out
-    assert "cropMarks:pres.cropMarks||0});" in out
+    assert "cropMarks:pres.cropMarks||0};" in out
     assert "?pres.styles:null," in out
     # restored as well as recorded: 'layouts' is in the snapshot, so making
     # or deleting a custom slide layout can be undone

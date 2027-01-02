@@ -1223,7 +1223,8 @@
   function gdBeforeTake(sid){
     gdBefore={name:pres.name,sid:sid,deck:JSON.stringify(pres),
       u:undoStack.slice(),r:redoStack.slice(),h:histSnap,
-      m:histHeadMarks.slice()};
+      m:histHeadMarks.slice(),
+      on:histOthN};   /* what others did since comes too (histOthersOn) */
     try{localStorage.setItem(GD_BEFORE_KEY,pres.name);}catch(e){}
     if(typeof idbPut==='function')
       idbPut(GD_BEFORE_KEY,{name:gdBefore.name,sid:sid,deck:gdBefore.deck})
@@ -1243,6 +1244,7 @@
     gdBeforeForget();   /* first: the file may be saved again (gdPracticeOn) */
     if(pres&&pres.name===b.name){
       pres=JSON.parse(b.deck);
+      if(b.on!=null) histOthersOn(pres,b.on);
       if(b.u){undoStack=b.u;redoStack=b.r;histSnap=b.h;histHeadMarks=b.m;}
       /* on the slide gone to since, or the one the practice slide follows */
       if(p&&cur>=p.at) cur=cur<p.at+p.n?p.at-1:cur-p.n;
@@ -1535,7 +1537,10 @@
     gdLayerEl=null;
     gdPutBack(run.was);
     if(run.practice&&!run.keep) gdPracticeDrop(run);
-    else if(run.before){gdBeforeForget();scheduleAutosave();}
+    else if(run.before){
+      gdBeforeForget();scheduleAutosave();
+      if(typeof liveEdited==='function') liveEdited();
+    }
     if(run.proj) gdProjNote(null);
     if(run.proj&&!run.keep) gdProjAway(run);
     if(gdScratch[run.name]==='guide'){

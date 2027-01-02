@@ -731,7 +731,6 @@ def test_a_finding_says_its_slide_once():
     """In the panel and in the export alike: some of the findings have the
     number in their own words."""
     from helpers_js import lift_fn, run_json
-
     from junoview import assets
     js = assets.deck_js()
     got = run_json(lift_fn(js, "reviewSay") + lift_fn(js, "reviewMarkdown")

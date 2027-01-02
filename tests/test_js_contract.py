@@ -607,6 +607,40 @@ def test_a_deck_part_says_what_it_is():
                 "it does not parse on its own") in flat, name
 
 
+def _declared(src, i):
+    """The names one ``var`` statement declares, read from just after the
+    word: what stands outside every bracket, string, comment and regular
+    expression, up to its semicolon."""
+    bare, depth, last = "", 0, ""
+    while i < len(src):
+        c = src[i]
+        if c in "'\"":
+            i += 1
+            while src[i] != c:
+                i += 2 if src[i] == "\\" else 1
+        elif src.startswith("/*", i):
+            i = src.index("*/", i) + 1
+        elif c == "/" and last in "=([,:;!&|?{}":
+            i, among = i + 1, False
+            while src[i] != "/" or among:
+                if src[i] == "\\":
+                    i += 1
+                elif src[i] in "[]":
+                    among = src[i] == "["
+                i += 1
+        elif c in "([{":
+            depth += 1
+        elif c in ")]}":
+            depth -= 1
+        elif depth == 0:
+            if c == ";":
+                break
+            bare += c
+        last = c if not c.isspace() else last
+        i += 1
+    return [d.split("=", 1)[0].strip() for d in bare.split(",")]
+
+
 def test_no_name_is_declared_twice_at_the_top_of_the_one_iife():
     """deck/ is one scope across its files, so a name declared in two of
     them is not two functions: it is the later one, and every call written
@@ -620,6 +654,10 @@ def test_no_name_is_declared_twice_at_the_top_of_the_one_iife():
     front, and neither would toast, because the surviving body returns
     nothing.
 
+    Nor can a function and a variable: `var histWords=true` is assigned as
+    the parts load, over a `function histWords` in any of them, and the
+    first call of it throws.
+
     Nothing else catches it. The language does not complain, and a
     substring test finds both spellings present in the page and is
     satisfied.
@@ -627,14 +665,18 @@ def test_no_name_is_declared_twice_at_the_top_of_the_one_iife():
     import collections
     import re
 
-    top = re.compile(r"^  function ([A-Za-z_$][\w$]*)\s*\(")
+    top = re.compile(r"^  function ([A-Za-z_$][\w$]*)\s*\(", re.M)
+    var = re.compile(r"^  var ", re.M)
     seen = collections.defaultdict(list)
     for path in sorted((ASSETS / "js" / "deck").glob("*.js")):
-        for i, line in enumerate(
-                path.read_text(encoding="utf-8").splitlines(), 1):
-            m = top.match(line)
-            if m:
-                seen[m.group(1)].append(f"{path.name}:{i}")
+        src = path.read_text(encoding="utf-8")
+        found = [(m.start(), [m.group(1)]) for m in top.finditer(src)]
+        found += [(m.start(), _declared(src, m.end()))
+                  for m in var.finditer(src)]
+        for k, names in found:
+            line = src.count("\n", 0, k) + 1
+            for name in names:
+                seen[name].append(f"{path.name}:{line}")
 
     assert len(seen) > 400, (
         f"only {len(seen)} top-level functions found — the fragments no "

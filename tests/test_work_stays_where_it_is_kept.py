@@ -146,6 +146,8 @@ def test_a_step_back_is_an_edit():
       function roSay(){said++;}
       function toastAway(){} function updateUndoBtns(){}
       function presentRowsSync(){} function histHeadTo(){}
+      function histCatch(){} function histWithOthers(s){return s;}
+      function histNoStep(){return false;}
       function histRestore(s){put.push(s);}
       """, """
       undoStack=['before'];ro=true;undo();redo();

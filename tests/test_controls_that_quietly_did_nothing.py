@@ -45,7 +45,7 @@ def test_the_eye_still_works_on_a_pinned_cell():
 
 def test_undo_reaches_a_custom_slide_layout():
     deck = assets.deck_js()
-    state = deck.split("  function histState(){")[1].split("\n  function ")[0]
+    state = deck.split("  function histState(keys){")[1].split("\n  function ")[0]
     assert "layouts:pres.layouts||[]" in state
     restore = deck.split("  function histRestore(")[1].split("\n  function ")[0]
     assert "'layouts'" in restore, "histRestore must read back what it saves"

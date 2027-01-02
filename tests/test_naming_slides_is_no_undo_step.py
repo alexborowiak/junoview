@@ -40,12 +40,13 @@ from helpers_js import js_engine, lift_fn, lift_var
 
 FNS = ("histState", "histJson", "histHasBig", "histBigRep", "histParse",
        "histPush", "histMarksShift", "histBigPrune", "undo", "redo",
+       "histLv", "histCatch", "histWithOthers", "histNoStep",
        "markDirty", "deckChanged", "deckEdited", "ensureSids", "sidLooked",
        "chcHash", "histAdoptSids",
        "histAdoptIds", "histNoIds", "histLinkBare", "ensureOids", "mintOid",
        "titleProps",
        "histAdoptBox")
-VARS = ("HIST_BIG", "histBigLast", "oidSeq", "sidsOwed")
+VARS = ("HIST_BIG", "histBigLast", "oidSeq", "sidsOwed", "histOth")
 
 PRELUDE = """
 var undoStack=[],redoStack=[],histSnap=null,histHeadMarks=[];

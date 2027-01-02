@@ -284,9 +284,18 @@
     out.slides=list(base.slides,mine.slides,theirs.slides,bySid,slide);
     Object.keys(mine).forEach(function(f){
       if(f==='slides'||f==='name') return;
-      if(js(mine[f])!==js(base[f])) out[f]=deep(mine[f]);
+      if(!liveAlike('d',mine[f],base[f])) out[f]=deep(mine[f]);
     });
     return out;
+  }
+  /* the words changed between `b` and `x`: what stands from `a` to `z` in
+     `b` is `mid` in `x` */
+  function liveSpan(b,x){
+    var p=0,n=Math.min(b.length,x.length);
+    while(p<n&&b[p]===x[p]) p++;
+    var s=0;
+    while(s<n-p&&b[b.length-1-s]===x[x.length-1-s]) s++;
+    return {a:p,z:b.length-s,mid:x.slice(p,x.length-s)};
   }
   /* Two edits inside one box's words, from the same words `b`: `m` mine
      and `t` theirs. Each side's change is the span between what it kept
@@ -298,14 +307,7 @@
   function liveSplice(b,m,t){
     if(m===b) return t;
     if(t===b||t===m) return m;
-    function span(x){
-      var p=0,n=Math.min(b.length,x.length);
-      while(p<n&&b[p]===x[p]) p++;
-      var s=0;
-      while(s<n-p&&b[b.length-1-s]===x[x.length-1-s]) s++;
-      return {a:p,z:b.length-s,mid:x.slice(p,x.length-s)};
-    }
-    var e1=span(m),e2=span(t);
+    var e1=liveSpan(b,m),e2=liveSpan(b,t);
     if(!(e1.z<e2.a||e2.z<e1.a)) return m;   /* the same place: mine */
     var lo=e1.a<e2.a?e1:e2,hi=e1.a<e2.a?e2:e1;
     return b.slice(0,lo.a)+lo.mid+b.slice(lo.z,hi.a)+hi.mid
@@ -325,6 +327,15 @@
      once. An older server, or a deck whose objects are not all named, is
      sent the whole deck. */
   var LIVE_OPS_WORDS={text:1,html:1,notes:1};
+  /* Two values alike. For the deck's own settings, none and empty are too:
+     looking at the styles makes an empty list of them, which is no change
+     to send and no reason to keep out someone else's. */
+  function liveAlike(kind,a,b){
+    function none(v){
+      return v==null||(typeof v==='object'&&!Object.keys(v).length);}
+    return JSON.stringify(a)===JSON.stringify(b)
+      ||(kind==='d'&&none(a)&&none(b));
+  }
   /* the changes that turn `base` into `mine`, or null when they cannot
      be said by ids (a slide or object with none: send it whole) */
   function liveOps(base,mine){
@@ -336,7 +347,7 @@
       Object.keys(b).concat(Object.keys(m)).forEach(function(f){
         if(seen[f]||skip[f]) return;
         seen[f]=1;
-        if(js(b[f])===js(m[f])) return;
+        if(liveAlike(kind,b[f],m[f])) return;
         var op={o:kind};
         Object.keys(where).forEach(function(k){op[k]=where[k];});
         op.f=f;
@@ -501,6 +512,11 @@
     return k>=0?s.annots[k]:null;
   }
   function liveIsField(op){return op.o==='d'||op.o==='s'||op.o==='a';}
+  /* what a field change finds on deck `d`: undefined where it was not set */
+  function liveWas(d,op){
+    var h=liveIsField(op)?liveHost(d,op):null,v=h?h[op.f]:undefined;
+    return v===undefined?v:deep(v);
+  }
   /* where a change lands, so a change held back can keep mine from
      undoing it: a field, an object, a slide, an order, a comment */
   function liveOpKey(op){
@@ -514,6 +530,14 @@
     if(o==='a') return 'a|'+op.s+'|'+op.i+'|'+op.f;
     if(o==='C') return 'C|'+op.s+'|'+op.c;
     return o;
+  }
+  /* A change waits while one before it to the same slide does, or to the
+     list of slides: put on the page out of turn, the older one would land
+     on top of it, and go back to everyone as an edit made here. */
+  function liveBehind(L,op){
+    function list(o){return /^S[+=-]$/.test(o.o);}
+    return L.held.some(function(h){
+      return h.op.s===op.s||(list(h.op)&&list(op));});
   }
   function liveHeldBlocks(L,op){
     var k=liveOpKey(op),obj=op.o==='a'?'A|'+op.s+'|'+op.i:'';
@@ -599,7 +623,8 @@
       return liveFat(L.srv,L.room,L.token,JSON.stringify(ev.ops))
         .then(function(t){
           if(LIVE!==L||ev.rev<=L.rev) return;
-          L.queue[ev.rev]={ops:JSON.parse(t),from:ev.from,seq:ev.seq};
+          L.queue[ev.rev]={ops:JSON.parse(t),from:ev.from,seq:ev.seq,
+            by:ev.by};
           liveDrain(L);
         });
     }).catch(function(){
@@ -629,9 +654,11 @@
     var shown=!!(pres&&pres.name===L.name);
     var at=shown&&pres.slides[cur]?pres.slides[cur].sid:'';
     var typing=shown&&liveTyping(),drawn=false,here=false,moved=false;
+    /* the box left or the drag over: what waited for it goes first */
+    if(shown&&!typing&&!livePress) liveHeldFlush(L,true);
+    var was=shown?livePlace():null;
     q.ops.forEach(function(op){
-      var h=liveIsField(op)?liveHost(L.base,op):null;
-      var pre=h?deep(h[op.f]):undefined;
+      var pre=liveWas(L.base,op);
       liveApply(L.base,op);
       if(op.o==='E'){liveAbsorb(L,op);drawn=true;return;}
       if((!shown&&!L.away)||(own&&!op.m)) return;
@@ -640,18 +667,22 @@
         if(liveOpKey(x)===liveOpKey(op)) mineV=x.v;});
       if(!shown){liveScreen(op,pre,mineV,L.away);return;}
       var onCur=op.o==='d'||op.o==='S='||(!!op.s&&op.s===at);
-      if(typing&&onCur){
-        L.held.push({op:op,pre:pre,mine:mineV});
+      if(livePress||(typing&&onCur)||liveBehind(L,op)){
+        L.held.push({op:op,pre:pre,mine:mineV,own:own});
         return;
       }
-      liveScreen(op,pre,mineV);
+      liveScreen(op,pre,mineV,null,own);
       drawn=true;
       if(onCur) here=true;
       if(op.s===at&&/^A[+=-]$/.test(op.o)) moved=true;
     });
+    if(was&&drawn&&livePlaceBack(was)){
+      here=true;
+      toast((q.by||'Someone')+' deleted the slide you were on',5000);
+    }
     if(L.held.length&&!L.heldT) L.heldT=setInterval(function(){
       if(LIVE!==L){return;}
-      if(pres&&pres.name===L.name&&liveTyping()) return;
+      if(livePress||(pres&&pres.name===L.name&&liveTyping())) return;
       clearInterval(L.heldT);L.heldT=0;
       if(!pres||pres.name!==L.name) return;   /* liveLeaving has them */
       liveHeldFlush(L,true);
@@ -666,14 +697,18 @@
      yet sent keeps mine (words: both edits, spliced) -- it goes up next
      and lands on theirs. `mine`: what I sent, when this is my own change
      back spliced with someone else's. `d`: the live deck, when it is
-     not the one on screen. */
-  function liveScreen(op,pre,mine,d){
-    stpBareFor(function(){livePutOn(op,pre,mine,d||pres);});}
+     not the one on screen. Someone else's change to the one on screen is
+     written down for undo (histOther). */
+  function liveScreen(op,pre,mine,d,own){
+    stpBareFor(function(){livePutOn(op,pre,mine,d||pres);});
+    if(!d&&!own) histOther(op,pre);
+  }
   function livePutOn(op,pre,mine,d){
     if(!liveIsField(op)){liveApply(d,op);return;}
     var h=liveHost(d,op);
     if(!h) return;
     var now=h[op.f],js=JSON.stringify;
+    if(js(now)===js(op.x?undefined:op.v)) return;
     function strs(){
       for(var i=0;i<arguments.length;i++)
         if(typeof arguments[i]!=='string') return false;
@@ -684,15 +719,44 @@
       else if(strs(mine,now,op.v)) h[op.f]=liveSplice(mine,now,op.v);
       return;
     }
-    if(js(now)===js(pre)) liveSetF(h,op);
+    if(liveAlike(op.o,now,pre)) liveSetF(h,op);
     else if(LIVE_OPS_WORDS[op.f]&&strs(pre,now,op.v))
       h[op.f]=liveSplice(pre,now,op.v);
   }
+  /* ---- Your place, kept ----
+     The slide on screen and what is selected on it are numbers. A slide or
+     an object someone else adds, deletes or moves changes the numbers, so
+     both are followed by the things themselves as the change lands, before
+     anything is drawn: a key pressed in between must not act on another
+     slide. The slides picked in the strip are held as slides already
+     (filmPick). */
+  function livePlace(){
+    var s=pres.slides[cur],an=(s&&s.annots)||[];
+    function it(i){return typeof i==='number'?an[i]:i;}
+    return {s:s,at:cur,set:selSet.map(it),on:it(selAnnot)};
+  }
+  /* ...true when the slide itself is gone: the one now in its place shows */
+  function livePlaceBack(p){
+    var i=pres.slides.indexOf(p.s),an=(p.s&&p.s.annots)||[];
+    function to(x){return x&&typeof x==='object'?an.indexOf(x):x;}
+    function there(x){return x!=null&&x!==-1;}
+    cur=Math.max(0,Math.min(i<0?p.at:i,pres.slides.length-1));
+    if(i<0){
+      activePane=-1;selAnnot=null;selSet=[];
+      if(mode==='view') revealCount=0;
+      return !!p.s;
+    }
+    selSet=p.set.map(to).filter(there);
+    selAnnot=to(p.on);
+    if(!there(selAnnot)) selAnnot=selSet.length?selSet[selSet.length-1]:null;
+    return false;
+  }
   function liveHeldFlush(L,draw){
     if(!L.held.length) return;
-    var held=L.held;
+    var held=L.held,was=livePlace();
     L.held=[];
-    held.forEach(function(x){liveScreen(x.op,x.pre,x.mine);});
+    held.forEach(function(x){liveScreen(x.op,x.pre,x.mine,null,x.own);});
+    livePlaceBack(was);
     if(draw) liveRedraw(true,true);
   }
   /* the deck on screen drawn again after changes arrived -- once a
@@ -712,9 +776,6 @@
         filmGen++;deckChanged();
         if(typeof scheduleDraftWrite==='function') scheduleDraftWrite();
         cur=Math.max(0,Math.min(cur,pres.slides.length-1));
-        /* objects added, removed or moved under a selection: it named
-           them by place, so it goes */
-        if(m){selAnnot=null;selSet=[];}
         if(h||m) refresh(); else if(typeof renderCreate==='function'
           &&mode!=='view') renderCreate();
         status();
@@ -861,6 +922,7 @@
       where:LIVE.where,invite:LIVE.invite,role:LIVE.role,at:LIVE.at,
       copies:LIVE.copies});
     LIVE.restream=stream;
+    livePressWatch(true);
     stream();
     /* the stream, opened again when the browser gave up on it */
     function stream(){
@@ -1148,7 +1210,8 @@
     clearTimeout(livePushTimer);livePushTimer=0;
     liveApi(LIVE.srv,'POST','/rooms/'+LIVE.room+'/here',
       {me:LIVE.me,leaving:true},LIVE.token).catch(function(){});
-    LIVE=null;livePill();liveCopiesGate();livePanelClose();
+    LIVE=null;livePressWatch(false);
+    livePill();liveCopiesGate();livePanelClose();
     liveFollowStop();
     if(!quiet) toast('You left live share. The presentation stays on the server');
   }
@@ -1200,13 +1263,18 @@
     if(d===pres&&typeof ensureSids==='function') ensureSids();
     (d&&d.slides||[]).forEach(function(s){ensureOids(s);});
   }
+  /* a guide's practice slide is nobody else's: what is done while it is in
+     the file waits for the guide's end (gdStop) */
+  function livePractice(){
+    return typeof gdPracticeOn==='function'&&gdPracticeOn();
+  }
   /* The changes since the server's copy, sent. One save is in flight at a
      time, and the next is worked out only once the last has come back
      (waitRev), so nothing is sent twice or against a stale copy. */
   function livePush(tries){
     livePushTimer=0;
     var L=LIVE,here=!!L&&pres.name===L.name,P=here?pres:L&&L.away;
-    if(!P) return;
+    if(!P||(here&&livePractice())) return;
     if(!L.opsOk) return livePushWhole(tries);
     if(L.busy){L.again=true;return;}
     if(L.rev<L.waitRev){livePushTimer=setTimeout(livePush,60);return;}
@@ -1270,7 +1338,7 @@
      objects are not all named, and the first save after a merge */
   function livePushWhole(tries){
     livePushTimer=0;
-    if(!LIVE||pres.name!==LIVE.name) return;
+    if(!LIVE||pres.name!==LIVE.name||livePractice()) return;
     liveNameObjects(pres);
     var txt=deckFileText(null,pres);
     if(txt===LIVE.sent) return;
@@ -1337,12 +1405,30 @@
   function liveTyping(){
     var a=document.activeElement;
     return !!(a&&deckEl.contains(a)&&(a.isContentEditable
-      ||/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)));
+      ||/^(TEXTAREA|SELECT)$/.test(a.tagName)
+      ||(a.tagName==='INPUT'
+        &&!/^(checkbox|radio|range|color|button|file)$/.test(a.type))));
+  }
+  /* A button of the mouse, a pen or a finger is down: a drag, a stroke, a
+     selection box, a thumbnail on its way. It measures the page it began
+     on, and a page drawn again under it gives it nonsense, so everything
+     waits until it ends. Listened for while a deck is live. */
+  var livePress=false;
+  function livePressed(e){
+    livePress=e.type==='dragstart'
+      ||(/^pointer(down|move)$/.test(e.type)&&e.buttons>0);
+  }
+  function livePressWatch(on){
+    livePress=false;
+    ['pointerdown','pointermove','pointerup','pointercancel','dragstart',
+      'dragend','drop'].forEach(function(ev){
+      window[on?'addEventListener':'removeEventListener'](ev,livePressed,
+        true);});
   }
   function liveApplyPending(){
     var L=LIVE;
     if(!L||!L.pending) return;
-    if(pres.name===L.name&&liveTyping()){
+    if(pres.name===L.name&&(livePress||liveTyping())){
       if(!L.waitT) L.waitT=setTimeout(function(){
         L.waitT=0;if(LIVE===L) liveApplyPending();},1000);
       return;
@@ -1365,13 +1451,27 @@
       clearTimeout(livePushTimer);livePushTimer=0;livePush();
     }
   }
-  /* the deck on screen becomes `np` */
+  /* The deck on screen becomes `np`, by the changes between the two where
+     they can be said (liveOps): your place, what is selected and the undo
+     steps stay, and a line that dropped for a moment changes nothing on
+     screen. */
   function liveInstall(np,by){
     var L=LIVE;
     if(!L) return;
     np.name=L.name;
     draftSet(L.name,JSON.stringify(np),true);
     if(pres.name!==L.name) return;   /* it is waiting in its draft */
+    var ops=stpBareFor(function(){return liveOps(pres,np);});
+    if(ops){
+      var was=livePlace();
+      ops.forEach(function(op){
+        liveScreen(op,liveWas(pres,op));
+      });
+      livePlaceBack(was);
+      if(ops.length) liveRedraw(true);
+      if(by&&ops.length) toast(by+' changed the presentation',2200);
+      return;
+    }
     var at=cur;
     L.applying=true;
     try{
@@ -2740,11 +2840,12 @@
         .then(function(t){
           if(LIVE!==L) return;
           var got=JSON.parse(t),on=!!(pres&&pres.name===L.name);
+          var was=on?livePlace():null;
           got.forEach(function(op){
             liveApply(L.base,op);
             if(on) stpBareFor(function(){liveApply(pres,op);});
           });
-          if(on) liveRedraw(true,true);
+          if(on){livePlaceBack(was);liveRedraw(true,true);}
           liveFollowApply();
         });
     }).catch(function(){if(LIVE===L) livePull('',false,true);});

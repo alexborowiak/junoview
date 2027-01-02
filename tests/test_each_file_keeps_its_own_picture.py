@@ -380,6 +380,10 @@ def test_undoing_an_update_puts_the_figure_back_before_the_slide_is_drawn():
       function roHere(){return false;}
       function toastAway(){} function updateUndoBtns(){}
       function presentRowsSync(){} function histHeadTo(){}
+      /* (nobody else is in the file: 10-decks.js, "Other people's
+         changes are in no step") */
+      function histCatch(){} function histWithOthers(s){return s;}
+      function histNoStep(){return false;}
       function histState(){return JSON.stringify(pres);}
       function histRestore(s){pres=JSON.parse(s);log.push(['drawn',now()]);}
       function refresh(){log.push(['again',now()]);}

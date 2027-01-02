@@ -138,8 +138,10 @@ def test_a_deck_of_words_is_written_plain_and_says_the_same():
 
 def test_histstate_and_every_reader_go_through_the_names():
     js = assets.deck_js()
-    assert "    return histJson({slides:pres.slides||[]," in js
-    assert "      cropMarks:pres.cropMarks||0});" in js
+    state = js.split("  function histState(keys){", 1)[1].split("\n  }", 1)[0]
+    assert "return keys?Object.keys(st):histJson(st);" in state
+    assert "slides:pres.slides||[]," in state
+    assert "      cropMarks:pres.cropMarks||0};" in state
     assert "    return JSON.stringify(o,histBigRep);" in js
     assert "var d;try{d=histParse(snap);}catch(e){return;}" in js     # undo
     assert "var d;try{d=histParse(js);}catch(e){return;}" in js       # history
@@ -414,7 +416,7 @@ def test_a_picture_new_in_the_last_snapshot_keeps_its_name():
       var histHeadMarks=[],deck={src:'p0'+'x'.repeat(9000)};
       function histMarksShift(){}
       function updateUndoBtns(){}
-      function histState(){return JSON.stringify(deck,histBigRep);}
+      function histState(keys){return JSON.stringify(deck,histBigRep);}
     """, _HIST_FNS + ("histPush",), r"""
       histSnap=histState();
       for(var i=1;i<80;i++){

@@ -3357,8 +3357,8 @@
   /* the section names alone, or null when there are none — the same
      empty-is-null trick pres.styles uses, so a deck with no sections
      serialises into the snapshot exactly as it did before they existed */
-  function secNames(){
-    var m=pres&&pres.sections,out=null;
+  function secNames(of){
+    var m=arguments.length?of:pres&&pres.sections,out=null;
     if(m) Object.keys(m).forEach(function(k){
       if(!m[k]) return;
       out=out||{};
@@ -3510,7 +3510,7 @@
       histBigBack.delete(id);histBig.delete(v);
     });
   }
-  function histState(){
+  function histState(keys){
     /* every object is named before it is snapshotted. A render names what
        it draws (ensureOids), and a slide just made (New slide, a layout's
        slots) is first drawn after the markDirty that took its snapshot, so
@@ -3524,7 +3524,11 @@
       ensureOids(s);
       if(s&&s.layout==='title'){titleProps(s,'t');titleProps(s,'s');}
     });
-    return histJson({slides:pres.slides||[],
+    var st={
+      /* how many of the changes others made in a live share it holds
+         (histWithOthers). First, as histLv reads it there. */
+      lv:(typeof histOthN==='number'&&histOthN)||undefined,
+      slides:pres.slides||[],
       layouts:pres.layouts||[],
       talkMins:pres.talkMins||0,auto:pres.auto||null,
       showNums:pres.showNums||0,tapzoom:pres.tapzoom||0,
@@ -3679,7 +3683,8 @@
       col:pres.col||null,
       /* the name of the talk's own slides: a rename is a step */
       ownName:pres.ownName||null,
-      cropMarks:pres.cropMarks||0});
+      cropMarks:pres.cropMarks||0};
+    return keys?Object.keys(st):histJson(st);
   }
   /* the same slide, with the identity renderAnnots mints left out: a box
      drawn since the last snapshot carries an oid the snapshot does not,
@@ -3734,9 +3739,89 @@
        snapshot: following them is not an edit */
     if(typeof jnLinksOnLoad==='function') jnLinksOnLoad();
     if(typeof mastKeep==='function') mastKeep();
+    histOth=[];histOthN=0;
     histSnap=histState();undoStack=[];redoStack=[];histHeadMarks=[];
     histOf=pres;
     updateUndoBtns();
+  }
+  /* ---- Other people's changes are in no step ----
+     In a live share (66-live.js) a colleague's change reaches the deck
+     between this page's own steps. A step kept from before it does not hold
+     it, and put back as it is would take their work away. So each change is
+     written down as it lands, with what was there before it (histOther). A
+     snapshot says how many of them it holds (`lv`), and the ones it lacks
+     are put on it before it is compared or put back (histWithOthers). */
+  var histOth=[],histOthN=0,histKeys=null;
+  function histLv(snap){
+    snap=String(snap||'');
+    return snap.slice(1,6)==='"lv":'?parseInt(snap.slice(6,20),10):0;
+  }
+  function histOther(op,pre){
+    if(op.o==='E') return;     /* a picture's copy is in the stores */
+    /* a setting no step holds: only a guide's copy of the file wants it */
+    var no=op.o==='d'
+      &&(histKeys=histKeys||histState(true)).indexOf(op.f)<0;
+    /* a snapshot holds the sections' names and links, not their folds */
+    if(op.o==='d'&&op.f==='sections'){
+      pre=secNames(pre);
+      op=op.x?op:{o:'d',f:op.f,v:secNames(op.v)};
+    }
+    var k=liveOpKey(op),e=histOth[histOth.length-1];
+    /* their typing is a run of changes to one thing: one, while no step
+       holds the start of it */
+    if(e&&e.k===k&&liveIsField(op)
+       &&Math.max(histLv(histSnap),histLv(undoStack[undoStack.length-1]),
+         histLv(redoStack[redoStack.length-1]))<e.n){
+      e.op=op;return;}
+    histOth.push({n:++histOthN,k:k,op:op,pre:pre,no:no});
+    /* the ones every step holds are needed no more (a guide keeps steps of
+       its own: gdBeforeTake) */
+    if(histOth.length>400&&!(typeof gdBefore!=='undefined'&&gdBefore)){
+      var held=histLv(undoStack[0]||redoStack[0]||histSnap);
+      histOth=histOth.filter(function(x){return x.n>held;});
+    }
+  }
+  /* The changes after the nth, put on the deck `d`, or on a step. What they
+     set is as they set it, over whatever this page had there before. */
+  function histOthersOn(d,n,step){
+    histOth.forEach(function(x){
+      if(x.n<=n||(step&&x.no)) return;
+      var op=x.op,h=liveIsField(op)&&LIVE_OPS_WORDS[op.f]?liveHost(d,op):null;
+      if(h&&typeof h[op.f]==='string'&&typeof x.pre==='string'
+        &&typeof op.v==='string') h[op.f]=histSplice(x.pre,op.v,h[op.f]);
+      else liveApply(d,op);
+    });
+    return d;
+  }
+  /* Words they changed from `pre` to `theirs`, in a step that has `was`.
+     Both changes go in when they are apart or side by side. A change they
+     made inside words the step does not have (this page wrote them later)
+     goes with those words, and where they wrote over this page's words,
+     theirs stay. */
+  function histSplice(pre,theirs,was){
+    if(pre===was||theirs===was) return theirs;
+    if(pre===theirs) return was;
+    var e=liveSpan(pre,theirs),o=liveSpan(pre,was);
+    var after=e.a>=o.z;      /* (at one place, this page's own stand first) */
+    if(after||o.a>=e.z){
+      var x=after?o:e,y=after?e:o;
+      return pre.slice(0,x.a)+x.mid+pre.slice(x.z,y.a)+y.mid+pre.slice(y.z);
+    }
+    return e.a>=o.a&&e.z<=o.z&&(e.a>o.a||e.z<o.z)?was:theirs;
+  }
+  function histWithOthers(snap){
+    var n=histLv(snap);
+    if(typeof snap!=='string'||n>=histOthN) return snap;
+    var d=histOthersOn(histParse(snap),n,true),o={lv:histOthN};
+    Object.keys(d).forEach(function(k){if(k!=='lv') o[k]=d[k];});
+    return histJson(o);
+  }
+  /* the step the deck is at, with what others have done since it was taken:
+     with nothing of this page's own, it is the deck as it is */
+  function histCatch(){
+    if(histSnap==null||histLv(histSnap)===histOthN) return;
+    var st=histState(),up=histWithOthers(histSnap);
+    histSnap=histSame(st,up)?st:up;
   }
   /* ---- Undo history stays with its file ----
      A file that is left keeps its undo steps in memory for the rest of the
@@ -3757,7 +3842,8 @@
     undoStack.concat(redoStack,[histSnap]).forEach(function(s){n+=s.length;});
     histBigBack.forEach(function(v){n+=v.length;});
     undoKept.push({name:nm,undo:undoStack,redo:redoStack,snap:histSnap,
-      marks:histHeadMarks,big:histBig,back:histBigBack,n:n});
+      marks:histHeadMarks,big:histBig,back:histBigBack,n:n,
+      oth:histOth,othN:histOthN});
     for(n=0,i=undoKept.length-1;i>=0;i--){
       n+=undoKept[i].n;
       if(n>UNDO_KEEP) break;
@@ -3772,8 +3858,10 @@
     if(!k) return;
     /* the pictures by the names its steps call them */
     histBig=k.big;histBigBack=k.back;
+    histOth=k.oth||[];histOthN=k.othN||0;
     st=histState();
-    if(!histSame(st,k.snap)){histBig=big;histBigBack=back;return;}
+    if(!histSame(st,k.snap)){
+      histBig=big;histBigBack=back;histOth=[];histOthN=0;return;}
     histSnap=st;undoStack=k.undo;redoStack=k.redo;histHeadMarks=k.marks;
     updateUndoBtns();
   }
@@ -3821,6 +3909,7 @@
     /* what a master draws is kept with the step that changed it, never
        after it: a change of its own would be a step, and end the redo */
     if(typeof mastKeep==='function') mastKeep();
+    if(typeof histCatch==='function') histCatch();
     var st=histState();
     if(st===histSnap) return;         /* nothing actually changed */
     /* nor when only names were minted (an oid, a figure's id) or a link
@@ -3861,6 +3950,7 @@
      was just undone. `walk`: that Ctrl+Z (-1) or its redo (1) is what
      changed the words (histWalk). */
   function histTyped(walk){
+    if(typeof histCatch==='function') histCatch();
     var st=histState();
     if(st===histSnap) return;
     /* (a logbook's layout can differ by a hair for the same words, 57h
@@ -3923,6 +4013,7 @@
   }
   function histAdoptIds(){
     if(!pres||histSnap==null) return;
+    if(typeof histCatch==='function') histCatch();
     var st=histState();
     if(st===histSnap) return;
     try{if(histNoIds(st)===histNoIds(histSnap)) histSnap=st;}catch(e){}
@@ -4249,6 +4340,7 @@
     deckMetaSet(pres.name||'untitled',{edited:Date.now(),
       slides:(pres.slides||[]).length});
     status();scheduleAutosave();
+    if(typeof liveEdited==='function') liveEdited();   /* a live share's too */
     if(pageChanged) applyPage();
     if(typeof applyPageBg==='function') applyPageBg();
     if(typeof cropAfterUndo==='function') cropAfterUndo();
@@ -4339,7 +4431,9 @@
       return;
     }
     toastAway();
-    redoStack.push(histSnap);histSnap=undoStack.pop();
+    histCatch();
+    var was=histSnap;
+    redoStack.push(histSnap);histSnap=histWithOthers(undoStack.pop());
     /* stepping back over a whole-deck restore moves the head back; over
        an Update, the figures' old copies come back */
     var put=[];
@@ -4350,6 +4444,15 @@
     updateUndoBtns();histRestore(histSnap);
     put.forEach(histEmbCut);
     presentRowsSync();
+    if(histNoStep(was)&&undoStack.length) undo();
+  }
+  /* After a step in a live share: the deck as it is now is the step. True
+     when it changed nothing (someone else has since changed or deleted what
+     it held), and the next one is wanted. */
+  function histNoStep(was){
+    if(!histOthN) return false;
+    histSnap=histState();
+    return histSame(histSnap,was);
   }
   function redo(){
     if(histOnFiles()){if(folderUndoNext(folderRedos)>=0) fdpRedo();return;}
@@ -4359,11 +4462,14 @@
     if(typeof jnSettle==='function') jnSettle();
     if(!redoStack.length) return;
     toastAway();
-    undoStack.push(histSnap);histSnap=redoStack.pop();
+    histCatch();
+    var was=histSnap;
+    undoStack.push(histSnap);histSnap=histWithOthers(redoStack.pop());
     histHeadMarks.forEach(function(m){
       if(m.depth!==undoStack.length) return;
       if(m.emb) histEmbPut(m.emb.now); else histHeadTo(m.to);});
     updateUndoBtns();histRestore(histSnap);presentRowsSync();
+    if(histNoStep(was)&&redoStack.length) redo();
   }
   function updateUndoBtns(){
     var u=$('#dc-undo'),r=$('#dc-redo');
