@@ -434,11 +434,15 @@
     return i;
   }
   /* the files as the step leaves them, read once it is done (a delete is
-     kept before it is made) */
+     kept before it is made), and the versions of each one it deleted
+     (`vers`: histDrop, 45-images.js) */
   function folderUndoDid(u){
     if(u.snaps) Promise.resolve().then(function(){
-      u.did={};
-      Object.keys(u.snaps).forEach(function(n){u.did[n]=folderSnap(n);});});
+      var gone=typeof histGone==='undefined'?{}:histGone;
+      u.did={};u.vers={};
+      Object.keys(u.snaps).forEach(function(n){
+        u.did[n]=folderSnap(n);
+        if(!u.did[n]&&gone[n]) u.vers[n]=gone[n];});});
   }
   /* the files a project's record names, renamed: `to` gives a name's new
      one */
@@ -471,6 +475,11 @@
           if(d){if(d.name) d.name=to(d.name);folderRecNames(d,to);}
           u[k][to(n)]=d?JSON.stringify(d):o[n];});
       });
+      var vers=u.vers;
+      if(vers){
+        u.vers={};
+        Object.keys(vers).forEach(function(n){u.vers[to(n)]=vers[n];});
+      }
       if(u.names) u.names=u.names.map(to);
     });
   }
@@ -526,11 +535,12 @@
   }
   /* What undoing step `u` writes, by file (`now`: the files as they are).
      A file gone since stays gone. A deleted file whose name a newer one
-     has comes back under a free name, a deleted picture at a free path.
-     A slide moved goes back as it now is, and one the step added and that
-     was worked on since stays. */
-  function folderUndoPuts(u,now){
-    var was={},did={},cur={},ren={},left={},came={},puts={};
+     has comes back under a free name (noted in `ren`), a deleted picture at
+     a free path. A slide moved goes back as it now is, and one the step
+     added and that was worked on since stays. */
+  function folderUndoPuts(u,now,ren){
+    var was={},did={},cur={},left={},came={},puts={};
+    ren=ren||{};
     function read(t){
       try{return JSON.parse(t)||null;}catch(e){return null;}}
     function to(n){return ren[n]||n;}
@@ -611,7 +621,7 @@
     var now={},names=Object.keys(u.snaps);
     /* (a slide made since may have no name of its own yet) */
     names.forEach(function(n){folderSids(n);now[n]=folderSnap(n);});
-    var puts=folderUndoPuts(u,now),
+    var ren={},puts=folderUndoPuts(u,now,ren),
       all=names.every(function(n){return puts[n];}),
       came=u.again||u.then?[]:Object.keys(puts).filter(function(n){
         return !now[n];});   /* deleted by the step */
@@ -622,6 +632,11 @@
       other({label:u.label,names:u.names.slice(),run:u.redo});
     else if(all&&!u.then&&!came.length) other({label:u.label,snaps:now});
     else if(!came.length&&!u.again){folderRedos=[];updateUndoBtns();}
+    /* the versions of a file it deleted, before its file is written again:
+       they go in it */
+    Object.keys(u.vers||{}).forEach(function(n){
+      var to=ren[n]||n;
+      if(puts[to]) histPutBack(to,u.vers[n]);});
     Object.keys(puts).forEach(function(n){
       var d=puts[n];
       if(pres&&pres.name===n){

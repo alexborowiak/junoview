@@ -236,9 +236,25 @@ out.rename={from:(await vsIndex(K)).ix.length,
 for(i=0;i<ixr.length;i++)
   if((await vsText(K2,ixr[i].id))!==texts[ixr[i].id]) out.rename.same=false;
 out.count=await vsCount('moved');
-out.dropped=await histDrop('moved');
+var had=[names(VDB.versions).length,names(VDB.pictures).length],
+  at=(await vsIndex(K2)).ptr,going=histDrop('moved'),gone=histGone.moved;
+out.dropped=await going;
 out.empty=[names(VDB.index).length,names(VDB.versions).length,
   names(VDB.pictures).length];
+/* ---- ...which an undo of the delete puts back, every one as it was,
+   and only where the name has no versions of its own ---- */
+out.back=[await histPutBack('there',gone),await histPutBack('there',gone)];
+var K3=vsKey('there'),ixb=(await vsIndex(K3)).ix;
+out.undone={n:ixb.length===ixr.length&&names(VDB.versions).length===had[0]
+    &&names(VDB.pictures).length===had[1]&&had[1]>0,
+  at:JSON.stringify((await vsIndex(K3)).ptr)===JSON.stringify(at)&&!!at,
+  same:true};
+for(i=0;i<ixb.length;i++)
+  if((await vsText(K3,ixb[i].id))!==texts[ixb[i].id]) out.undone.same=false;
+await new Promise(function(ok){setTimeout(ok,5);});
+out.held=Object.keys(histGone).length;
+await histDrop('never');
+out.none=await histPutBack('there too',Promise.resolve(null));
 done(out);
 """
 
@@ -281,6 +297,12 @@ def test_a_save_reads_nothing_back_and_eviction_clears_what_nobody_names():
     assert 3 * 20000 < c["mine"]["bytes"] == c["all"]["bytes"] < 3 * 20000 + 3000
     assert c["old"] == {"decks": 0, "n": 0, "chars": 0}
     assert got["dropped"] is True and got["empty"] == [0, 0, 0]
+    # the undo of the delete brings them all back, where it was in them
+    # too; a name that has versions by now keeps its own, and what no undo
+    # asked for is let go
+    assert got["back"] == [True, False]
+    assert got["undone"] == {"n": True, "at": True, "same": True}
+    assert got["held"] == 0 and got["none"] is False
 
 
 OLDER = r"""

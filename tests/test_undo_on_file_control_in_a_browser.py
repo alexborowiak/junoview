@@ -511,6 +511,50 @@ def test_a_file_worked_on_since_is_not_deleted_again(page):
     assert _said(pg) == "“Results” was changed since, so it stays"
 
 
+def test_a_file_brought_back_has_its_versions(page):
+    """A file deleted takes its versions with it, checkpoints too, and the
+    Undo that brings the file back brings them: from the message, by the
+    key, and again after Redo."""
+    pg = page
+
+    def versions():
+        """what History lists for the file, the newest first"""
+        _show(pg, "d:Climate - Results")
+        pg.wait_for_function("SemApp.deckState().name==='Climate - Results'",
+                             timeout=8000)
+        pg.evaluate("document.getElementById('hm-history').click()")
+        pg.wait_for_selector("#deck-history .dh-snap", timeout=8000)
+        time.sleep(0.5)
+        rows = pg.evaluate("""[...document.querySelectorAll(
+          '#deck-history .dh-snap')].map(r=>r.innerText.trim())""")
+        pg.keyboard.press("Escape")
+        _on_file_control(pg)
+        return rows
+
+    def delete():
+        click(pg, "#deck-folder [data-key='d:Climate - Results']")
+        pg.keyboard.press("Delete")
+        _ask_yes(pg)
+        assert "Climate - Results" not in _decks(pg)
+
+    _on_file_control(pg)
+    _show(pg, "d:Climate - Results")
+    pg.evaluate("document.getElementById('hm-check').click()")
+    _ask(pg, "Sent to the journal")
+    had = versions()
+    assert sum("Sent to the journal" in r for r in had) == 1
+    delete()
+    click(pg, "#deck-toast .toast-act")
+    time.sleep(0.8)
+    assert versions() == had
+    delete()
+    _keys(pg, "Control+z")
+    _keys(pg, "Control+y")
+    assert "Climate - Results" not in _decks(pg)
+    _keys(pg, "Control+z")
+    assert versions() == had
+
+
 def test_the_copy_open_made_goes_and_its_original_stays(page):
     pg = page
     _on_file_control(pg)

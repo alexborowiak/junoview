@@ -5838,14 +5838,27 @@
      (New picks the first free "presentation-N"), whose History would list
      the deleted deck's versions and could put them back. Queued like a
      rename, so it cannot cut across a snapshot still being written. What
-     an older Junoview left under the name goes too. */
+     an older Junoview left under the name goes too.
+     What goes is read first, and is in histGone until the page's next
+     turn: the step of File control's Undo that deleted the file takes it
+     from there (folderUndoDid), to bring it back with the file. */
+  var histGone={};     /* name -> a promise of its versions (vsHold) */
   function histDrop(name){
     if(!name) return Promise.resolve(false);
+    var K=vsKey(name);
+    histGone[name]=histRun(function(){return vsHold(K);});
+    setTimeout(function(){delete histGone[name];},0);
     return histRun(function(){
-      var K=vsKey(name);
       return vsOldDrop(K).then(function(){return vsDropAll(K);})
         .then(function(){
           delete hfFiles[name];delete vsMoveSt[K];return true;});
+    });
+  }
+  /* ...and back, under the name its file came back by */
+  function histPutBack(name,gone){
+    return histRun(function(){
+      return gone.then(function(had){
+        return had?vsPutBack(vsKey(name),had):false;});
     });
   }
   /* Move every version with the deck: the pictures move with the
