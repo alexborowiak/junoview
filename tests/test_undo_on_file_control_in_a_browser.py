@@ -25,6 +25,7 @@ from decks_browser_helpers import (
     click,
     dblclick,
     kept_versions,
+    until,
 )
 from test_a_projects_file_opened_again_in_a_browser import _answer, _open
 from test_picture_notes_and_albums_in_a_browser import (
@@ -619,7 +620,7 @@ def test_a_file_that_was_on_disk_already_is_not_taken_off_it(page):
     assert pg.evaluate("__jvUp('undo-disk.junoview/images/own.png','images')")
     assert "images/own.png" in _files(pg)
     _add(pg, "sun.png", "square")
-    pg.wait_for_function("""async()=>{try{
+    until(pg, """async()=>{try{
       await __jvAt('undo-disk.junoview/sun.png');return true;}
       catch(e){return false;}}""", timeout=15000)
     _on_file_control(pg)
@@ -627,13 +628,13 @@ def test_a_file_that_was_on_disk_already_is_not_taken_off_it(page):
         _keys(pg, "Control+z")
     assert "images/own.png" in _files(pg) and "sun.png" not in _files(pg)
     # what Undo took away goes from the disk, and nothing else does
-    pg.wait_for_function("""async()=>{try{
+    until(pg, """async()=>{try{
       await __jvAt('undo-disk.junoview/sun.png');return false;}
       catch(e){return true;}}""", timeout=15000)
     for path in ("images/own.png", "images/map.png", "references.bib"):
         assert _on_disk(pg, "undo-disk.junoview/" + path), path
     _keys(pg, "Control+y")
-    pg.wait_for_function("""async()=>{try{
+    until(pg, """async()=>{try{
       await __jvAt('undo-disk.junoview/sun.png');return true;}
       catch(e){return false;}}""", timeout=15000)
 
@@ -658,7 +659,7 @@ def test_a_project_replaced_and_put_back_is_so_on_disk_too(page):
 
     def on_disk(first):
         """the two files there, once the .bib begins with `first`"""
-        pg.wait_for_function("""async([p,w])=>
+        until(pg, """async([p,w])=>
           atob(await __jvRead(p)).startsWith(w)""",
                              arg=[f"{name}.junoview/references.bib", first],
                              timeout=15000)

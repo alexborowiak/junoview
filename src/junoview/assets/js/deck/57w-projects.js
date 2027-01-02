@@ -4495,31 +4495,98 @@
     projAddDir=dir||'';
     binderAddDialog(bn,'open');
   }
-  /* Move into the project: the copy is made as Copy into project makes
-     it, then every other project that linked the original links the copy,
-     its versions go to the copy, and the original is deleted (its tab
-     closed, its draft gone). A file of it on this computer is left where it
-     is, since nothing here deletes a file on disk. */
-  function projMoveIn(bn,src,copy){
-    savedNameList().concat(draftNames()).forEach(function(other){
-      if(other===bn) return;
-      var f=presFacts(other);
-      if(!f||f.kind!=='binder') return;
-      if((f.members||[]).indexOf(src)<0) return;
-      binderEdit(other,function(r){
-        var hit=false;
-        r.members.forEach(function(m){
-          if(m.deck===src&&!m.own){m.deck=copy;hit=true;}});
-        return hit?undefined:false;
+  /* ---- A file of no project into one ----
+     It becomes the project's own, named for it, with its versions; a
+     project that links it links it still (renamePresByName). A file of it
+     on this computer is let go of and stays there. Gives its name in the
+     project, '' when it could not go. `loc`: the folder it goes into. */
+  function projMoveIn(bn,src,loc){
+    if(!projRec(bn)||fileOwnProject(src)) return '';
+    flushTextEdits();
+    if(rawOpenNames().indexOf(src)>=0&&!(pres&&pres.name===src))
+      closeOpenPresentation(src);
+    fileForget(src);
+    var as=binderFreeName(bn+' - '+src);
+    if(renamePresByName(src,as,true)!==true) return '';
+    binderEdit(bn,function(r){
+      var m=r.members.filter(function(x){return x.deck===as;})[0];
+      /* (one it only linked is its own now) */
+      if(!m) r.members.push(m={deck:as});
+      m.own=1;delete m.ro;
+      if(loc) m.loc=loc;
+    });
+    return as;
+  }
+  /* several, as one step of File control's Undo: null when none went */
+  function projMoveAll(bn,srcs,loc){
+    var files=srcs.map(function(s){return fileHandles[s];}),as=[],held=[];
+    srcs.forEach(function(s,i){
+      var n=projMoveIn(bn,s,loc);
+      if(n){as.push(n);held.push(files[i]);}});
+    return as.length?{names:[bn].concat(as),run:projMoveOut,held:held,
+      label:'Move of '+projKeysSay(bn,as.map(function(n){return 'd:'+n;}))
+        +' into “'+bn+'”'}:null;
+  }
+  /* ...undone: files of no project again, each with its file on this
+     computer. Gives the step that moves them in over again. */
+  function projMoveOut(u){
+    var bn=u.names[0],out=[];
+    u.names.slice(1).forEach(function(n,i){
+      var m=(projRec(bn)||{members:[]}).members.filter(function(x){
+        return x.deck===n&&x.own;})[0];
+      if(!m||!folderSnap(n)) return;
+      projFilesGo(bn,[n],function(){
+        binderRemove(bn,n,true);
+        var now=fdpFreed(bn,n);
+        if(u.held[i]) bindFileOf(now,u.held[i]);
+        out.push(now);
       });
     });
-    if(rawOpenNames().indexOf(src)>=0) closeOpenPresentation(src);
-    histRename(src,copy);
-    deletePresByName(src,src);
+    projAfterDup();
+    return out.length?{label:u.label,names:[bn].concat(out),
+      run:function(v){return projMoveAll(v.names[0],v.names.slice(1));}}:null;
+  }
+  /* The projects a file can go into, as a menu; `then` once it is in.
+     From Home (app.js homeRowMenu) the list is Home's own. */
+  function fileToProject(nm,bn,then){
+    var on=!deckEl.hidden&&pres&&pres.name===nm,u=projMoveAll(bn,[nm]);
+    if(!u) return;
+    folderUndoKeep(u);
+    if(on) projOpenOn(bn,u.names[1]);
+    else {renderPresTabs();renderPresentationHub();}
+    var back=fdpUndoThis();
+    toastUndo('“'+nm+'” is in the project “'+bn+'”','Undo',function(){
+      back();
+      var was=(folderRedos[folderRedos.length-1]||{names:[]}).names[1];
+      if(on&&was) choosePresentation(was);
+      if(then) then();});
+    if(then) then();
+  }
+  function fileToProjectMenu(nm,ev){
+    var m=document.createElement('div');
+    m.className='sh-menu sht-menu pj-menu';
+    menuHead(m,'Move to');
+    projOthers('').forEach(function(bn){
+      pjtMenuRow(m,bic('folder'),bn,function(){fileToProject(nm,bn);});});
+    pjtMenuAt(m,ev);
+  }
+  /* (a collection or a custom view is not a project's) */
+  function fileCanMoveIn(nm){
+    var f=presFacts(nm);
+    return !!f&&!/^(binder|collection|view)$/.test(f.kind)
+      &&!fileOwnProject(nm)&&!!projOthers('').length;
   }
 
   /* ---- Boot --------------------------------------------------------------- */
   function projectsBoot(){
+    menuAction('#mi-toproj',function(){
+      var r=$('#dc-file').getBoundingClientRect();
+      /* (once the press that closed File is over, or it closes this too) */
+      setTimeout(function(){fileToProjectMenu(pres.name,
+        {clientX:r.left,clientY:r.bottom+4});},0);});
+    window.SemApp.deckToProject=fileToProject;
+    window.SemApp.deckProjectsFor=function(nm){
+      return fileCanMoveIn(nm)?projOthers(''):[];};
     var host=$('#pjt-list');
     if(host){
       host.addEventListener('click',function(e){

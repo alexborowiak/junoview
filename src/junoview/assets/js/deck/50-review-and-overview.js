@@ -3075,7 +3075,7 @@
         renderDeckPresentationDrawer();
       });
     });
-    hubRowAct(b,'minus','Delete \u201c'+said+'\u201d for good',function(){
+    hubRowAct(b,'minus','Delete \u201c'+said+'\u201d',function(){
       if(fdpDeleteOwned(p.name,renderPresentationHub)) return;
       askDeleteDeck(p.name,function(){
         if(typeof deletePresByName==='function') deletePresByName(p.name);
@@ -3692,7 +3692,7 @@
             closeOpenPresentation(nm);
             renderPresTabs();renderDeckPresentationDrawer();
           }],
-          [bic('minus'),'Delete “'+nm+'” for good',function(){
+          [bic('minus'),'Delete “'+nm+'”',function(){
             if(fdpDeleteOwned(nm,renderDeckPresentationDrawer)) return;
             askDeleteDeck(nm,function(){
               if(typeof deletePresByName==='function') deletePresByName(nm);

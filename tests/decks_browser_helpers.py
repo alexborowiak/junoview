@@ -327,6 +327,27 @@ def peek_files(page) -> None:
         files_pop(page)
 
 
+def until(page, js: str, arg=None, timeout: float = 15000):
+    """Wait until the async function ``js`` gives something true, and give
+    that.
+
+    ``wait_for_function`` takes the promise itself for something true, so
+    what has to be waited for inside the page (a file on disk, a stored
+    picture) is asked for here, again and again."""
+    from playwright.sync_api import Error
+    end = time.monotonic() + timeout / 1000
+    while True:
+        why = ""
+        try:
+            got = page.evaluate(js, arg)
+            if got:
+                return got
+        except Error as e:   # not there yet, say
+            why = str(e)
+        assert time.monotonic() < end, f"never came true: {js[:400]} {why}"
+        page.wait_for_timeout(60)
+
+
 def kept_versions(page, name: str) -> list[str]:
     """The ids of the versions this browser keeps of a file, the oldest
     first."""

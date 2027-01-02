@@ -450,6 +450,8 @@ HOOKS: dict[str, list[tuple[str, str]]] = {k: v if isinstance(v, list)
     "deckPinToggle": ("door", "#welcome-pres"),
     "deckRecentDrop": ("door", "#welcome-pres"),
     "deckDelete": ("door", "#welcome-pres"),
+    "deckToProject": ("absent", "Home's rows, as deckPreview"),
+    "deckProjectsFor": ("absent", "Home's rows, as deckPreview"),
     # the Open pop-up leads with the open project's files; no project is
     # open before the editor is
     "projOn": ("absent", "no project is open before the editor is"),

@@ -45,6 +45,7 @@ from pathlib import Path
 
 import pytest
 
+from decks_browser_helpers import until
 from junoview.notebook.presentations import as_presentations
 from junoview.server.routes import _make_handler
 from junoview.server.state import _PROJECT_FILE, _AppState
@@ -946,8 +947,8 @@ def test_a_pictures_body_background_fills_the_whole_box(browser, tmp_path,
         # ---- the strip's thumbnail: peach to its bottom corner
         thumb = ("document.querySelector('#film-list .mini-it.is-html img')"
                  ".getAttribute('src')")
-        pg.wait_for_function(
-            "async()=>{const i=document.querySelector("
+        until(
+            pg, "async()=>{const i=document.querySelector("
             "'#film-list .mini-it.is-html img');if(!i) return false;"
             "const s=await (" + SAMPLE + ")(i.getAttribute('src'));"
             "return s.low[3]>240&&s.corner[3]>240}", timeout=8000)
@@ -1023,8 +1024,8 @@ def test_sixty_two_html_boxes_keep_every_pictures_background(browser,
         ctx, pg, errs = _page(app)
         # ---- the strip: every thumbnail, drawn again once its page's
         # background is known, keeps it
-        pg.wait_for_function(
-            "async()=>{const ims=[...document.querySelectorAll("
+        until(
+            pg, "async()=>{const ims=[...document.querySelectorAll("
             "'#film-list .mini-it.is-html img')];if(ims.length<62) "
             "return false;for(const i of ims){const s=await (" + SAMPLE
             + ")(i.getAttribute('src'));if(!(s.corner[3]>240)) return false;}"
@@ -1136,8 +1137,8 @@ def test_a_page_with_its_own_background_is_drawn_as_a_browser_draws_it(
         assert _dark(onload), ("window.onload's page is not black", onload)
         assert _dark(later), ("a page painted later is not black", later)
         # ---- the thumbnail: the same ink, once the page is known
-        pg.wait_for_function(
-            "async()=>{const i=document.querySelector("
+        until(
+            pg, "async()=>{const i=document.querySelector("
             "'#film-list .mini-it.is-html img');if(!i) return false;"
             "const s=await (" + SAMPLE + ")(i.getAttribute('src'));"
             "return s.top[3]>240&&s.top[0]<70}", timeout=8000)

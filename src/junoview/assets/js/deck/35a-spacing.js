@@ -271,9 +271,12 @@
         words.forEach(function(i){got[i]=lay(i,null);});
     }
     /* Where nothing is as tall as the row (boxes going down like stairs)
-       the row keeps its height, and each its place on it. */
+       the row keeps its height, and each its place on it. It is never
+       taller than the room it is given (`h`). */
     var tall=kids.reduce(function(t,q){return Math.max(t,spcH(q));},0)||1;
-    var H=high()*(H0-tall<Math.max(near,0.08*H0)?1:H0/tall),x=0;
+    var H=high(),x=0;
+    if(H0-tall>=Math.max(near,0.08*H0))
+      H=Math.max(H,Math.min(H*H0/tall,h==null?Infinity:h));
     return spcJoin(got.map(function(q,i){
       var r=kids[i].r,u=kids[i].u,h0=spcH(kids[i]);
       /* what was as tall as its row still is */

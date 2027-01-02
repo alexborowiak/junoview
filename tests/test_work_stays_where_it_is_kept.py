@@ -427,7 +427,10 @@ def test_a_project_kept_in_a_folder_or_downloaded_is_the_whole_project():
 
 
 def test_deleting_a_project_says_what_goes_with_it():
-    r = _run(("askDeleteDeck", "binderAskDelete"), (), PROJ + """
+    r = _run(("askDeleteDeck", "binderAskDelete"), ("DEL_UNDO_SAY",),
+             PROJ + """
+      function deckWhere(n){return n==='P - Plan'
+        ?{kind:'file',text:'Plan.junoview.html'}:{kind:'browser'};}
       var asked=null,binderCtx=null,own=[],deckEl={hidden:true},APP={};
       function presFacts(n){return n==='P'?{kind:'binder',own:own}
         :{kind:'logbook'};}
@@ -451,6 +454,11 @@ def test_deleting_a_project_says_what_goes_with_it():
                                   "either way.")
     assert r["own"][2:] == ["Delete with its file", "Delete only the project"]
     assert r["one"][0] == "Delete “Plan”?"
+    # a file on the computer is not deleted, and the rest comes back
+    assert r["one"][1] == (
+        "Its file Plan.junoview.html stays on your computer. "
+        "Undo, in the message that follows, brings it back.")
+    assert r["files"][1].endswith("brings it back.")
 
 
 def test_nothing_is_written_to_a_file_while_it_is_being_renamed():

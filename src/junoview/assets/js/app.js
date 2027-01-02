@@ -3641,6 +3641,12 @@
     if(file&&row.dataset.dup&&APP.deckDuplicate)
       rows.push(['copy','Duplicate',function(){
         APP.deckDuplicate(file,renderWelcomePres);}]);
+    var into=file&&APP.deckProjectsFor?APP.deckProjectsFor(file):[];
+    if(into.length) rows.push(['folder','Move to project',function(){
+      tmRows(row,into.map(function(bn){
+        return ['folder',bn,function(){
+          APP.deckToProject(file,bn,renderWelcomePres);}];}),x,y,
+        'Move to');}]);
     if(pin) rows.push(['pin',row.classList.contains('pinned')?'Unpin':'Pin',
       pin]);
     if(off||bin) rows.push(null);
@@ -23972,6 +23978,17 @@
       return t&&!t.hidden&&t.querySelector('button')
         ?Math.min(y,t.getBoundingClientRect().top||y):y;},window.innerHeight);
   }
+  /* A row that comes up under a pointer at rest (Home, shown by a button
+     pressed there) is not pointed at, so its card waits until the pointer
+     moves. The browser sends the row a mouseover all the same, at the place
+     the pointer already was. */
+  var pvAt='',pvRest=false;
+  ['mouseover','mousemove','mouseup'].forEach(function(t){
+    window.addEventListener(t,function(e){
+      var at=e.screenX+','+e.screenY;
+      if(at!==pvAt) pvRest=false; else if(t==='mouseover') pvRest=true;
+      pvAt=at;
+    },{capture:true,passive:true});});
   /* `key` says what the card shows, so the same one is not drawn twice
      over; `fill(card)` draws it, or answers false when there is nothing to
      show */
@@ -23984,7 +24001,8 @@
       if(!row.isConnected||!pvRowSeen(row)) return;
       /* on one of the row's buttons the pointer is there to press it, and
          perhaps the next row's after it: the card waits until it is off */
-      if(pvRowEnd(row).some(function(b){return b.matches(':hover');})){
+      if(pvRowEnd(row).some(function(b){return b.matches(':hover');})
+         ||(pvRest&&row.matches(':hover')&&document.activeElement!==row)){
         pvShowT=setTimeout(show,280);return;}
       var c=pvCardEl();
       if(pvFor!==key){
@@ -24509,7 +24527,8 @@
   /* ---- Home's rows by key ----
      Up, Down, Home and End go from row to row of the list on screen, F2
      renames the one they are on and Delete asks to delete it: what its menu
-     has (homeRowMenu).
+     has (homeRowMenu). Ctrl+Z is the Undo of the message that is up: a file
+     deleted, or taken off a list.
      A list is made again on every change, so what the keyboard is on is
      looked for in the new one (homeFocusAt before it, homeFocusBack after):
      the same button of the same row or, when that file has gone, the row now
@@ -24569,6 +24588,17 @@
       } else if(e.key==='F2'&&(b.dataset.file||b.dataset.project)){
         e.preventDefault();homeRowRename(b);
       }
+    });
+    document.addEventListener('keydown',function(e){
+      if(e.defaultPrevented||e.altKey||e.shiftKey||!(e.ctrlKey||e.metaKey)
+         ||String(e.key).toLowerCase()!=='z'
+         ||!document.body.classList.contains('welcoming')
+         ||(e.target.closest&&e.target.closest('input,textarea,select')))
+        return;
+      var u=$$('#deck-toast .toast-act,#doc-toast .toast-act').filter(
+        function(b){return b.textContent==='Undo'&&b.getClientRects().length;
+        })[0];
+      if(u){e.preventDefault();u.click();}
     });
   })();
   /* ---- All: one list of every file ----

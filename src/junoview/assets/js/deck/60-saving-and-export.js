@@ -91,15 +91,21 @@
     var t=$('#deck-toast'); if(!t){toast(msg);return;}
     toastLift(t);
     docToastAway();
-    t.textContent=toastSays(t,msg)+' ';
+    t.textContent=toastSays(t,msg);
+    t.hidden=false;
+    toastAdd(label,fn,ms);
+  }
+  /* a reply added to the message that is up, said by what was called */
+  function toastAdd(label,fn,ms){
+    var t=$('#deck-toast'); if(!t||t.hidden) return;
+    t.appendChild(document.createTextNode(' '));
     var b=document.createElement('button');
     b.type='button';b.className='toast-act';b.textContent=label;
     b.addEventListener('click',function(){t.hidden=true;fn();});
     t.appendChild(b);
-    t.hidden=false;
     clearTimeout(toastTimer);
     toastTimer=setTimeout(function(){t.hidden=true;},
-      toastReadMs(msg+' '+label,ms||9000));
+      toastReadMs(t.textContent,ms||9000));
   }
   /* the same, with more than one reply ([label, fn] pairs) */
   /* why a file did not open, in a reader's words (app.js openFailSays;
@@ -10458,10 +10464,97 @@
     var kw=!bf?'presentation':bf.kind==='collection'?'collection'
       :bf.kind==='view'?'custom view'
       :(kindWord(bf.kind)||'presentation');
+    var at=deckWhere(nm);
     askYes({title:'Delete \u201c'+deckShownName(nm)+'\u201d?',
-      what:'This cannot be undone.',
+      what:(at.kind==='file'?'Its file '+at.text
+        +' stays on your computer. ':'')+DEL_UNDO_SAY,
       ok:'Delete '+kw,cancel:'Keep '+kw,danger:true},function(y){
-      if(y===true) go();});
+      if(y!==true) return;
+      var back=deckHold([nm]);
+      go();
+      toastAdd('Undo',back,15000);});
+  }
+  /* ---- Undo for a deletion ----
+     What a deleted file needs to come back: itself and its versions (a
+     step of File control's Undo, folderUndoPush, 57v), and what goes with
+     it that is kept in other places: its pin, its place among the recent
+     files, its tab and the slide it was on, its file on disk, its place in
+     the project file or in a notebook, and the presentations linked to it
+     when it is a collection. A project comes back with its files, its
+     pictures and the file it was on. */
+  var DEL_UNDO_SAY='Undo, in the message that follows, brings it back.';
+  /* `names`: what is about to go, the file or the project first. Gives the
+     Undo. `files`: the ids of a project's pictures and other files.
+     `freed`: its own files are about to become files of no project. */
+  function deckHold(names,files,freed){
+    flushTextEdits();
+    function kept(k){
+      var l=null;
+      try{l=JSON.parse(lsGet(k)||'[]');}catch(e){}
+      return Array.isArray(l)?l:[];}
+    var nm=names[0],f=presFacts(nm)||{},proj=f.kind==='binder',
+      up=!deckEl.hidden&&(pres.name===nm||(proj&&binderOn()===nm)),
+      recent=kept(PRESENT_RECENT_KEY),pins=pinnedPresentationNames(),
+      open=rawOpenNames(),at=openSlideMap(),on=proj?binderAt(nm):'';
+    var was=names.map(function(n){
+      return {n:n,meta:Object.assign({},deckMeta(n)),at:at[n],
+        h:fileHandles[n],owed:!!fileOwed[n],draft:!!draftGet(n),
+        kept:!!savedDeck(projectPres,n),
+        nb:nbPres.filter(function(p){
+          return p===savedRawByName(n)||p.name===n;})};});
+    var made=f.kind!=='collection'?[]:cpsDecksOf(nm).map(function(n){
+      var d=(pres&&pres.name===n)?pres:loadDraft(n)||savedByName(n);
+      return {n:n,col:d&&d.col?deep(d.col):null};});
+    folderUndoPush('Delete of \u201c'+deckShownName(nm)+'\u201d',
+      names.concat(made.map(function(l){return l.n;})),files);
+    var u=folderUndos[folderUndos.length-1];
+    u.then=function(x,ren){
+      function to(n){return ren[n]||n;}
+      /* in the place it had, among what has come since */
+      function again(had,now){
+        had.forEach(function(n,i){
+          if(names.indexOf(n)>=0&&now.indexOf(to(n))<0)
+            now.splice(Math.min(i,now.length),0,to(n));});
+        return JSON.stringify(now);}
+      var own=proj?(binderRec(to(nm))||{members:[]}).members
+        .filter(function(m){return m.own;}):[];
+      if(freed) own.forEach(function(m){
+        /* named for the project again, and not on Home by itself */
+        var pre=to(nm)+' - ';
+        if(recent.indexOf(m.deck)<0) dropRecentPresentation(m.deck);
+        if(m.deck.indexOf(pre)!==0)
+          renamePresByName(m.deck,binderFreeName(pre+m.deck),true);});
+      lsSet(PRESENT_RECENT_KEY,again(recent,kept(PRESENT_RECENT_KEY)));
+      lsSet(PRESENT_PIN_KEY,again(pins,pinnedPresentationNames()));
+      ssSet(OPEN_PRES_KEY,again(open,rawOpenNames()));
+      was.forEach(function(w){
+        var n=to(w.n);
+        if(w.h) bindFileOf(n,w.h);
+        deckMetaSet(n,w.meta);
+        if(w.at!=null) noteOpenSlide(n,w.at);
+        if(w.owed) fileOwe(n);
+        if(w.kept) projectKeepNew(loadDraft(n));
+        if(w.nb.length){
+          nbPres=nbPres.concat(w.nb);
+          if(!w.draft&&n===w.n) draftDel(n);
+        }
+      });
+      made.forEach(function(l){
+        function link(d){
+          if(d.col||!l.col) return false;
+          d.col=Object.assign(deep(l.col),{name:to(nm)});return true;}
+        if(pres&&pres.name===l.n){if(link(pres)) markDirty(true);}
+        else closedDeckEdit(l.n,link);});
+      if(f.kind==='collection'){
+        delete cpsGoneCols[to(nm)];cpsColKept(to(nm));
+        cpsToolsSyncFor(to(nm));cpsChipSync();}
+      if(on) binderAtSet(to(nm),on);
+      if(up) choosePresentation(to(nm));
+      renderPresTabs();renderDeckPresentationDrawer();renderPresentationHub();
+      if(APP.homeLists) APP.homeLists();
+      toast('\u201c'+deckShownName(to(nm))+'\u201d is back');
+    };
+    return function(){folderUndo(false,u);};
   }
 
   /* ---- Find and replace ----

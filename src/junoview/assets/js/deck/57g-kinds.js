@@ -398,6 +398,8 @@
     if(bh&&bn) say('mi-binder-head','the project \u201c'+bn+'\u201d');
     var pn=document.getElementById('mi-projname');
     if(pn) pn.hidden=!bn;
+    var tp=document.getElementById('mi-toproj');
+    if(tp) tp.hidden=!!bn||!fileCanMoveIn(pres.name);
     /* File control is the binder's page: under the binder's heading */
     var mp=document.getElementById('mi-parts');
     var at=bn?bh:document.getElementById('mi-rename');

@@ -27,7 +27,7 @@ function rnd(v){return Math.round(v*10)/10;}
 function tall(u,w){return u.lines?10*Math.ceil(u.lines/w):10;}
 function page(list,g,o){
   o=o||{};
-  var tree=spcCut(list,10);
+  var tree=list.kids?list:spcCut(list,10);
   var got=spcPage(tree,o.frame||{l:20,t:list[0].r.t,r:320,b:170},
     o.w||spcW(tree),{g:g,tall:tall,least:40,links:o.links,run:10},
     o.fw!==false,!!o.fh);
@@ -160,6 +160,18 @@ def test_boxes_going_down_like_stairs_still_do():
       u('c',220,90,280,120,'set')],8,{fw:false})""")
     assert [got[k][1] for k in "abc"] == [0, 40, 80] and got["h"] == 110
     assert [got[k][0] for k in "abc"] == [0, 68, 136]
+
+
+def test_stairs_stop_at_the_foot_of_the_page():
+    """Words at the top left, a picture at the bottom right: the picture
+    grows to fill the width, and the row it ends does not."""
+    got = _run("""page({r:{l:20,t:10,r:331,b:184},dir:'down',kids:[
+      u('h',20,10,222,34,'text',{head:1,top:1}),
+      spcCut([u('t',20,57,138,69,'text'),u('p',230,118,331,184,'pic')],10)]},
+      6,{w:311,fh:1,frame:{l:20,t:10,r:331,b:184}})""")
+    assert got["p"][2] == 126.3              # a quarter larger, no more
+    assert abs(got["p"][1] + got["p"][3] - 174) < 0.2
+    assert got["t"][1] == 16                 # the words stay at the top
 
 
 def test_a_name_up_the_side_of_a_figure_stays_as_near_it():

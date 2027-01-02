@@ -148,15 +148,16 @@ def _design(pg):
 
 
 def test_layout_ideas_leave_a_locked_object_and_place_a_pinned_one(pg):
-    was = _place(pg, 3)
+    was, pin = _place(pg, 3), _place(pg, 1)
     _design(pg)
     _press(pg, "#hm-lay-ideas")
     _press(pg, "#lay-ideas .li-card", "Normal")
     assert _place(pg, 3) == pytest.approx(was, abs=.5)
+    end, foot = sum(pin[::2]), sum(pin[1::2])
     x, y, w, h = _place(pg, 1)
-    # clear of the words beside it, and inside the page's edge
+    # clear of the words beside it, in the corner it was pinned in
     assert x > sum(_place(pg, 2)[::2]) - .5
-    assert x + w == pytest.approx(100 - _place(pg, 0)[0], abs=1.5)
+    assert (x + w, y + h) == pytest.approx((end, foot), abs=.5)
     assert _annots(pg)[1]["anch"] == "br"
 
 
@@ -253,7 +254,9 @@ def test_all_text_shows_the_place_of_a_pinned_box(pg):
         "[r.querySelector('.atx-w').isContentEditable,"
         "[...r.querySelectorAll('input[type=number]')].map(i=>+i.value)])")
     assert [r[0] for r in rows] == [True, False]
-    assert rows[0][1][1:3] == pytest.approx(was[:2], abs=.6)
+    # in millimetres of a page 338.7 by 190.5
+    assert rows[0][1][1:3] == pytest.approx(
+        [was[0] * 3.387, was[1] * 1.905], abs=2)
     xy = pg.evaluate(
         "(()=>{const r=[...document.querySelectorAll('.atx-row')].find(r=>"
         "/Pinned words/.test(r.textContent));"
@@ -262,6 +265,6 @@ def test_all_text_shows_the_place_of_a_pinned_box(pg):
         "const b=i.getBoundingClientRect();"
         "return [b.x+b.width/2,b.y+b.height/2]})()")
     pg.mouse.click(*xy, click_count=3)
-    pg.keyboard.type("20")
+    pg.keyboard.type("68")
     _keys(pg, "Enter", "Escape")
-    assert _place(pg, 0)[:2] == pytest.approx([20, was[1]], abs=.5)
+    assert _place(pg, 0)[:2] == pytest.approx([68 / 3.387, was[1]], abs=.5)

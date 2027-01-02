@@ -30,7 +30,10 @@ def _words(value: object) -> str:
 
 
 def _number(value: object) -> float:
-    return value if isinstance(value, (int, float)) else 0
+    try:
+        return float(value) if isinstance(value, (int, float)) else 0
+    except OverflowError:
+        return 0
 
 
 def _bar(state: dict) -> str:
@@ -65,7 +68,8 @@ def _shown(ref: object, states: dict, seen: set[str]) -> list[str | dict]:
     key = as_text(ref).removeprefix("IPY_MODEL_")
     model = as_dict(states.get(key))
     name, state = as_text(model.get("model_name")), as_dict(model.get("state"))
-    if not name or key in seen:
+    # (boxes stand in boxes, and never this many deep)
+    if not name or key in seen or len(seen) > 300:
         return []
     seen.add(key)
     if name == "OutputModel":
@@ -129,7 +133,8 @@ def without_widgets(nb: dict) -> dict:
     states = as_dict(as_dict(meta.get(_STATE)).get("state"))
     cells: list[Any] = []
     had = False
-    for cell in nb.get("cells") or ():
+    held = nb.get("cells")
+    for cell in held if isinstance(held, list) else ():
         outs = as_dicts(as_dict(cell).get("outputs"))
         if any(as_dict(o.get("data")).keys() in (
                 {_VIEW}, {_VIEW, "text/plain"}) for o in outs):

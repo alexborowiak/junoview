@@ -839,29 +839,29 @@
     /* in the list's order, as they were shown */
     var order=$$('#bp-list .bp-row').map(function(r){return r.dataset.name;});
     picked.sort(function(a,b){return order.indexOf(a)-order.indexOf(b);});
-    var moved=[];
-    picked.forEach(function(src){
+    var step=move?projMoveAll(nm,picked,loc):null;
+    if(!move) picked.forEach(function(src){
       if(!copy){added.push(loc?{deck:src,loc:loc}:{deck:src});return;}
       var c=binderCopyOf(nm,src);
       if(!c) return;
-      /* src is what the copy was copied from, used by Linked; a file
-         moved in has no original left to go back to */
-      var mo=move?{deck:c,own:1}:{deck:c,own:1,src:src};
+      /* src is what the copy was copied from, used by Linked */
+      var mo={deck:c,own:1,src:src};
       if(ro) mo.ro=1;
       if(loc) mo.loc=loc;
       added.push(mo);
-      if(move) moved.push([src,c]);
     });
+    else if(step) added=step.names.slice(1).map(function(n){
+      return {deck:n};});
     binderPickClose();
     if(!added.length){
-      toast('Not copied: this browser is full',8000);
+      toast('Not '+(move?'moved':'copied')+': this browser is full',8000);
       return;
     }
-    binderEdit(nm,function(b){b.members=b.members.concat(added);});
-    /* the originals of the files moved in are removed (57w-projects.js) */
-    if(moved.length&&typeof projMoveIn==='function')
-      moved.forEach(function(x){projMoveIn(nm,x[0],x[1]);});
-    else if(!move) projMadeDecks(nm,added);
+    if(step) folderUndoKeep(step);
+    else {
+      binderEdit(nm,function(b){b.members=b.members.concat(added);});
+      projMadeDecks(nm,added);
+    }
     toast(added.length+' file'+(added.length===1?'':'s')
       +(move?' moved into “':copy?' copied into “':' linked into “')+nm+'”'
       +(ro?', read only':''),5000);
@@ -1287,11 +1287,14 @@
         +(((binderRec(nm)||{}).members||[]).length>n
           ?'Files it only links to are not touched. ':'')
         +(disk?'Its folder '+disk+' on your computer is not touched. ':'')
-        +'This cannot be undone.',
+        +DEL_UNDO_SAY,
       ok:n?'Delete with its '+files:'Delete project',
       alt:n?'Delete only the project':null,cancel:'Keep project',danger:true},
       function(y){
         if(y!==true&&y!=='alt') return;
+        var back=deckHold(y===true?[nm].concat(own):[nm],
+          ((binderRec(nm)||{}).files||[]).map(function(f){return f.id;}),
+          y==='alt');
         go();
         if(binderCtx&&binderCtx.name===nm) binderCtx=null;
         if(y===true) own.forEach(function(d){
@@ -1306,6 +1309,7 @@
           :y===true?('Deleted “'+nm+'” and its '+files)
           :('Deleted the project “'+nm+'”. Its '+files
             +(n===1?' is':' are')+' on Home'),7000);
+        toastAdd('Undo',back,15000);
         if(APP.homeLists) APP.homeLists();
       });
   }

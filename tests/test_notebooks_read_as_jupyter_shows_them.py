@@ -313,6 +313,28 @@ OLD = {"nbformat": 3, "nbformat_minor": 0, "metadata": {}, "worksheets": [
             {"output_type": "pyerr", "ename": "E", "evalue": "why",
              "traceback": ["one"]}]},
         {"cell_type": "markdown", "metadata": {}, "source": "Last words"}]}]}
+SLIDER = {"nbformat": 4, "nbformat_minor": 5, "metadata": {"widgets": {
+    "application/vnd.jupyter.widget-state+json": {"state": {
+        "box": {"model_name": "VBoxModel", "state": {
+            "children": ["IPY_MODEL_k", "IPY_MODEL_sel", "IPY_MODEL_bar",
+                         "IPY_MODEL_out"]}},
+        "k": {"model_name": "IntSliderModel", "state": {
+            "description": "k", "value": 3}},
+        "sel": {"model_name": "DropdownModel", "state": {
+            "index": 1, "_options_labels": ["lin", "log"]}},
+        "bar": {"model_name": "FloatProgressModel", "state": {
+            "min": 0, "max": 10, "value": 5}},
+        "out": {"model_name": "OutputModel", "state": {"outputs": [
+            {"output_type": "stream", "name": "stdout",
+             "text": ["drawn\n"]}]}}}}}}, "cells": [
+    {"cell_type": "markdown", "metadata": {}, "source": "# Head"},
+    {"cell_type": "code", "metadata": {}, "execution_count": 1,
+     "source": "interact(draw)", "outputs": [
+        {"output_type": "display_data", "metadata": {}, "data": {
+            "application/vnd.jupyter.widget-view+json": {"model_id": "box"},
+            "text/plain": ["interactive(children=())"]}}]},
+    {"cell_type": "markdown", "metadata": {}, "source": "One more: one"},
+    {"cell_type": "markdown", "metadata": {}, "source": "Last words"}]}
 
 
 def _parts(value, path=()):
@@ -324,7 +346,8 @@ def _parts(value, path=()):
         yield from _parts(v, (*path, k))
 
 
-@pytest.mark.parametrize("nb", [NEW, OLD], ids=["now", "old"])
+@pytest.mark.parametrize("nb", [NEW, OLD, SLIDER],
+                         ids=["now", "old", "widgets"])
 def test_a_damaged_part_is_left_out_and_the_rest_is_read(nb):
     """A part that is missing, or of another kind than the format says,
     does not keep the notebook from opening: each part in turn."""
