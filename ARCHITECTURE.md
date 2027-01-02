@@ -60,6 +60,8 @@ src/junoview/
 │   ├── model.py           Document / Section / Item / CodeStep  ← start here
 │   ├── directives.py      the `#| key: value` lines an author writes
 │   ├── classify.py        inference for everything they didn't write
+│   ├── languages.py       R, Julia and the other languages a cell may be
+│   │                      in: their pieces, the names a cell makes
 │   ├── outputs.py         what a stored output actually is (figure? repr? text?)
 │   ├── parser.py          the single pass that ties the above together
 │   ├── chains.py          provenance: which cell feeds which
@@ -86,7 +88,8 @@ src/junoview/
 │   ├── items.py           one card, the nav rail, the raw view
 │   ├── page.py            assembling the finished page from templates
 │   ├── static.py          the CSS/JS as content-hashed files (app, web)
-│   ├── highlight.py       Python syntax highlighting
+│   ├── highlight.py       syntax highlighting: Python by its tokenizer,
+│   │                      the rest by notebook/languages.py's
 │   ├── markdown.py        just enough Markdown for notebook prose
 │   ├── maths.py           which fragments hold maths (data-math), so the
 │   │                      page typesets as it is read

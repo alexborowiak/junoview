@@ -18447,7 +18447,8 @@
     var rt=document.createElement('h1');rt.className='railtitle';
     rt.textContent=title||'Plot trace';
     var rmeta=document.createElement('div');rmeta.className='railmeta';
-    rmeta.textContent=lineage.length+' steps, from '+stem;
+    rmeta.textContent=lineage.length+(lineage.length===1?' step':' steps')
+      +', from '+stem;
     rh.appendChild(rt);rh.appendChild(rmeta);rail.appendChild(rh);
     var nav=document.createElement('nav');nav.className='nav';
     nav.setAttribute('aria-label','Plot trace');
@@ -19191,7 +19192,8 @@
       nav.textContent='';
       aug.forEach(function(it){nav.appendChild(traceNavItem(it));});
     }
-    if(meta) meta.textContent=aug.length+' steps, from '+sh.source
+    if(meta) meta.textContent=aug.length
+      +(aug.length===1?' step':' steps')+', from '+sh.source
       +(files.length?', '+files.length+' file'
         +(files.length===1?'':'s')+' from the repository':'');
     /* the Tree is drawn when first shown: one already drawn is drawn

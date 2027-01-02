@@ -19,11 +19,12 @@ import urllib.parse
 # source of the artwork (see the icon-set comment there)
 from ..branding import icon_svg as _ic
 from ..notebook.deck_pack import escape_surrogates, script_safe
+from ..notebook.languages import notebook_language
 from ..notebook.model import Document, Item, Section
 from ..notebook.outputs import as_dict, as_dicts, as_text, render_outputs
 from ..notebook.repo_trace import card_imports
 from .graph import build_graph_svg
-from .highlight import highlight_python
+from .highlight import highlight_code
 from .markdown import _MD_HTMLBLOCK_RE, first_words, md_to_html
 from .maths import math_attr
 from .sanitize import _url_ok
@@ -156,7 +157,8 @@ def render_item(item: Item, sec_id: str = "", sec_title: str = "") -> str:
                              + "".join(o.payload for o in s.outputs) + "</div>")
             chunks.append(
                 f'<div class="codestep">{label_html}'
-                f'<pre class="code"><code>{highlight_python(s.code)}</code></pre>'
+                f'<pre class="code"><code>{highlight_code(s.code, s.lang)}'
+                f'</code></pre>'
                 f"{extra_out}</div>")
         steps_count = (f'<span class="ct-steps">({len(steps)} steps)</span>'
                        if multi else "")
@@ -673,6 +675,7 @@ def render_raw(nb: dict, outputs_by_idx: dict[int, list] | None = None,
     point is showing them.
     """
     parts: list[str] = []
+    lang = notebook_language(nb)
     for idx, cell in enumerate(as_dicts(nb.get("cells"))):
         ctype = cell.get("cell_type")
         source = as_text(cell.get("source"))
@@ -709,7 +712,8 @@ def render_raw(nb: dict, outputs_by_idx: dict[int, list] | None = None,
                 f'<div class="rawcell code"{_cell_attr(anchor)}{attr}>'
                 f'<span class="rawtag">{label}'
                 '</span><pre class="code"><code>'
-                f'{highlight_python(source)}</code></pre>{out_html}</div>')
+                f'{highlight_code(source, lang)}</code></pre>{out_html}'
+                '</div>')
     return "".join(parts) or '<p class="rawempty">Empty notebook.</p>'
 
 

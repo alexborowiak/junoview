@@ -14,6 +14,7 @@ import re
 from collections.abc import Iterable
 
 from .classify import _UNPARSED, _parse_or_none, _strip_magics, _Unparsed
+from .languages import code_names
 from .model import Document, Item
 
 #: ``except*`` (Python 3.11) parses to a node of its own
@@ -449,8 +450,12 @@ def _build_chains(doc: Document) -> None:
     last: dict[str, Item] = {}
     for _, it in cards:
         for m in sorted(it.members, key=lambda m: m["idx"]):
-            defs, uses, changed = _cell_effects(
-                m["code"], m.get("tree_nomagic", _UNPARSED))
+            if m.get("lang"):
+                made, uses, changed = code_names(m["code"], m["lang"])
+                defs = {n for n, _ in made}
+            else:
+                defs, uses, changed = _cell_effects(
+                    m["code"], m.get("tree_nomagic", _UNPARSED))
             # stashed for collect_variables, which runs right after this
             # and needs the same per-cell uses — no third parse
             m["names"] = (defs, uses)

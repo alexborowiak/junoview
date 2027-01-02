@@ -20,6 +20,7 @@ class CodeStep:
     code: str
     outputs: list[RenderedOutput] = field(default_factory=list)
     is_primary: bool = False
+    lang: str = ""                 # what it is written in; "" is Python
 
 
 @dataclass

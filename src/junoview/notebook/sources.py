@@ -66,6 +66,7 @@ from .directives import (
     cell_words,
     split_directives,
 )
+from .languages import language_id
 from .model import CodeStep, Document, Item, Section
 from .outputs import RenderedOutput, as_dict, as_dicts, as_text
 from .parser import parse_notebook, upgrade_notebook
@@ -437,13 +438,13 @@ def parse_markdown(text: str, title: str | None = None,
     return doc
 
 
-def _md_code_title(code: str) -> tuple[str, bool]:
+def _md_code_title(code: str, lang: str) -> tuple[str, bool]:
     """What the card of some code is called, and whether that is only its
     first line. `#include` is no comment: one has a space after its #."""
     first = code.strip().split("\n")[0].strip()
-    if re.match(r"#+[^\s#!%]", first):
+    if re.match(r"#+[^\s#!%=']", first):
         return ((first[:60] + "...") if len(first) > 60 else first), True
-    return _title_from_code(code, None)
+    return _title_from_code(code, None, lang)
 
 
 def _md_cards(doc: Document, st: dict, lines: list[str],
@@ -520,8 +521,10 @@ def _md_cards(doc: Document, st: dict, lines: list[str],
                     src = _MD_CELL_OPTIONS.sub("", src, count=1) or src
                 own, code = split_directives(src)
                 name, echo = own.get("title", ""), False
+                # (with no name to go by it is as it may be: output, shell)
+                said = language_id(lang) if lang else "text"
                 if not name:
-                    name, echo = _md_code_title(code or src)
+                    name, echo = _md_code_title(code or src, said)
                 _add(doc, st, Item(
                     kind="code", title=name, title_echo=echo,
                     caption=own.get("caption", ""),
@@ -529,7 +532,7 @@ def _md_cards(doc: Document, st: dict, lines: list[str],
                     code_visible=own.get("code", "").lower() != "hidden",
                     code_kind=lang or "code", code_kinds=[lang or "code"],
                     steps=[CodeStep(label=lang or "code", code=code or src,
-                                    is_primary=True)],
+                                    is_primary=True, lang=said)],
                     item_id=cid, anchor=cid))
             last_fig = None
             continue
@@ -989,7 +992,7 @@ def parse_latex(text: str, title: str | None = None,
                 kind="code", title=cap or "Listing", code_visible=True,
                 code_kind="latex", code_kinds=["latex"],
                 steps=[CodeStep(label=kind, code=body.strip(),
-                                is_primary=True)],
+                                is_primary=True, lang="text")],
                 caption=cap, item_id=cid, anchor=cid))
 
     flush()

@@ -14,6 +14,7 @@ import re
 import warnings
 
 from .directives import is_directive_line
+from .languages import as_hash_comment, code_names
 from .outputs import RenderedOutput
 
 
@@ -178,8 +179,11 @@ _COMMENT_CODE_RE = re.compile(
 
 def _lead_comment(lines: list[str]) -> str:
     """The words of the comment a cell opens with, or "". A line that is
-    only a rule, over them or under them, is not its words."""
-    for line in lines:
+    only a rule, over them or under them, is not its words, and a cell
+    magic (%%time) may stand over it."""
+    for i, line in enumerate(lines):
+        if i == 0 and line.startswith("%%"):
+            continue
         if not line.startswith("#"):
             break
         words = _COMMENT_RULE_RE.sub("", line)
@@ -189,24 +193,37 @@ def _lead_comment(lines: list[str]) -> str:
     return ""
 
 
+def _only_makes(lines: list[str], funcs: list[tuple[str, bool]]) -> bool:
+    """Whether code that is not Python is the making of ``funcs`` and
+    nothing after: its last line closes the last of them."""
+    return bool(funcs) and (len(lines) == len(funcs)
+                            or lines[-1] in ("}", "end"))
+
+
 def _title_from_code(code: str,
                      tree: ast.Module | None | _Unparsed = _UNPARSED,
-                     ) -> tuple[str, bool]:
+                     lang: str = "") -> tuple[str, bool]:
     """Best-effort title. Returns (title, echo): echo=True when the title
     merely repeats a line of the cell's code — such titles still label the
     item in the nav but are not repeated as a heading on the card.
 
     ``tree`` is the cell's pre-parsed RAW ast (or None if that parse
-    failed); omit it and the code is parsed here."""
-    lines = [ln.strip() for ln in code.splitlines() if ln.strip()]
+    failed); omit it and the code is parsed here. ``lang`` is what the code
+    is written in when that is not Python (languages.py)."""
+    lines = [as_hash_comment(ln.strip(), lang)
+             for ln in code.splitlines() if ln.strip()]
     lines = [ln for ln in lines if not is_directive_line(ln)]
     lead = _lead_comment(lines)
     if lead:
         return lead, False
     if tree is _UNPARSED:
-        tree = _parse_or_none(code)
+        tree = None if lang else _parse_or_none(code)
     funcs: list[tuple[str, bool]] = []      # (name, is_function)
     other = False
+    if lang:
+        made = code_names(code, lang).made
+        funcs = [(n, True) for n, word in made if word == "function"]
+        other = len(funcs) < len(made) or not _only_makes(lines, funcs)
     if tree is not None:
         for node in tree.body:
             if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):

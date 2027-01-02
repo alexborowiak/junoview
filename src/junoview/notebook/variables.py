@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 
 from .chains import _TRY, _cell_names, _code_cards
 from .classify import _UNPARSED, _parse_or_none, _strip_magics
+from .languages import code_names
 from .model import Document
 
 
@@ -340,6 +341,11 @@ def collect_variables(doc: Document) -> list[NotebookVariable]:
         card_defs: list[tuple[str, str]] = []
         card_uses: set[str] = set()
         for m in sorted(it.members, key=lambda m: m["idx"]):
+            if m.get("lang"):
+                names = code_names(m["code"], m["lang"])
+                card_defs.extend(names.made)
+                card_uses |= names.read
+                continue
             # the magic-stripped ast, parsed once in parse_notebook's main
             # pass; parse here only when called on a hand-built doc
             tree = m.get("tree_nomagic", _UNPARSED)

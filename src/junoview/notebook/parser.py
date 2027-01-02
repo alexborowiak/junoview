@@ -35,6 +35,13 @@ from .directives import (
     is_directive_line,
     split_directives,
 )
+from .languages import (
+    as_hash_comment,
+    cell_language,
+    code_kinds,
+    notebook_language,
+    plot_title,
+)
 from .model import CodeStep, Document, Item, Section
 from .outputs import as_dict, as_dicts, as_text, render_outputs
 from .presentations import plain_presentations
@@ -152,7 +159,8 @@ def _finalize_item(item: Item, used_slugs: set[str],
         label = (d.get("step") or d.get("label")
                  or (d.get("subsection", "") if multi else "")).strip()
         own_steps.append(CodeStep(label=label, code=m["code"],
-                                 outputs=m["outputs"], is_primary=(m is primary)))
+                                 outputs=m["outputs"], is_primary=(m is primary),
+                                 lang=m["lang"]))
 
     # cells pulled in by `stack:` (referenced by id), folded in front
     stack_ids: list[str] = []
@@ -169,7 +177,8 @@ def _finalize_item(item: Item, used_slugs: set[str],
         label = (cm["d"].get("step") or cm["d"].get("label")
                  or cm["d"].get("title") or sid)
         stacked_steps.append(CodeStep(label=label.strip(), code=cm["code"],
-                                      outputs=cm["outputs"], is_primary=False))
+                                      outputs=cm["outputs"], is_primary=False,
+                                      lang=cm["lang"]))
 
     item.steps = stacked_steps + own_steps
     item.outputs = primary["outputs"]
@@ -196,26 +205,31 @@ def _finalize_item(item: Item, used_slugs: set[str],
 
     explicit = next(
         (m["d"]["title"] for m in members if m["d"].get("title")), "")
-    lead = [ln.strip() for ln in primary["code"].splitlines()
+    lang = primary["lang"]
+    lead = [as_hash_comment(ln.strip(), lang)
+            for ln in primary["code"].splitlines()
             if ln.strip() and not is_directive_line(ln)]
     commented = bool(_lead_comment(lead))
     # a figure that titles itself in code — fig.suptitle("…"),
     # ax.set_title("…"), title= — names its card when the author gave
     # neither a `#| title:` nor a leading `#` comment heading: the plot's
     # own name beats a function name or an echoed code line
-    plot_title = ""
+    named = ""
     ptree = primary.get("tree", _UNPARSED)   # raw ast, cached at parse time
     if item.kind == "figure" or any(
             o.has_image or o.has_interactive
             for m in members for o in m["outputs"]):
-        plot_title = _plot_title_from_code(primary["code"], ptree)
+        named = (plot_title(primary["code"], lang) if lang
+                 else _plot_title_from_code(primary["code"], ptree))
     if explicit:
         item.title = explicit
-    elif plot_title and not commented:
-        item.title = plot_title
+    elif named and not commented:
+        item.title = named
     else:
-        item.title, item.title_echo = _title_from_code(primary["code"], ptree)
-    item.code_kinds = _classify_code(primary["code"], ptree)
+        item.title, item.title_echo = _title_from_code(
+            primary["code"], ptree, lang)
+    item.code_kinds = (code_kinds(primary["code"], lang) if lang
+                       else _classify_code(primary["code"], ptree))
     item.code_kind = item.code_kinds[0]
     item.caption = (primary["d"].get("caption")
                     or next((m["d"]["caption"] for m in members
@@ -224,8 +238,7 @@ def _finalize_item(item: Item, used_slugs: set[str],
     # `#` comment heading, or a title written into the plot call itself.
     # A title derived from function names or code lines is bookkeeping,
     # not labelling — the labelled/unlabelled filters key on this.
-    item.labelled = bool(explicit or item.caption or commented
-                         or plot_title)
+    item.labelled = bool(explicit or item.caption or commented or named)
     item.node_id = next(
         (m["d"]["id"].strip() for m in members if m["d"].get("id", "").strip()), "")
 
@@ -265,6 +278,7 @@ def parse_notebook(nb: dict, title: str | None = None,
     used_slugs: set[str] = set()
     nb = _whole_text(upgrade_notebook(nb))
     meta = as_dict(nb.get("metadata"))
+    nb_lang = notebook_language(nb)
     nb_title = title or as_text(meta.get("title")) or None
     # an explicit --title or a notebook metadata title wins over an H1
     title_locked = nb_title is not None
@@ -420,11 +434,14 @@ def parse_notebook(nb: dict, title: str | None = None,
         except ValueError:
             order_val = float(idx)
         member = {"d": directives, "code": code, "outputs": outputs,
-                  "order": order_val, "idx": idx, "cell_id": nb_id}
+                  "order": order_val, "idx": idx, "cell_id": nb_id,
+                  "lang": cell_language(code, nb_lang)[0]}
         # parse the cell's code once, here; classify (title / plot title /
         # code kinds), chains and the variables index all reuse these two
-        # trees instead of each running ast.parse again
-        member["tree"], member["tree_nomagic"] = _parse_cell(code)
+        # trees instead of each running ast.parse again. Code that is not
+        # Python has none: languages.py reads it for each of them
+        member["tree"], member["tree_nomagic"] = (
+            (None, None) if member["lang"] else _parse_cell(code))
         all_members.append(member)
         cell_id = directives.get("id", "").strip()
         if cell_id:

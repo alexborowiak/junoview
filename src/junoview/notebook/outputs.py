@@ -225,9 +225,13 @@ _XR_CLASS_RE = re.compile(r"""class\s*=\s*["']?[^"'<>]*\bxr-""", re.I)
 _XR_REPR_RE = re.compile(r"(?:&lt;|<)xarray\.\w+", re.I)
 
 
+_DF_RE = re.compile(
+    r"""class="dataframe"|class='dataframe'|<table class = "data-frame""")
+
+
 def _looks_like_dataframe(htmltext: str) -> bool:
-    # pandas styles its HTML table with class="dataframe"
-    return 'class="dataframe"' in htmltext or "class='dataframe'" in htmltext
+    """By the class pandas and R give their tables, or Julia's."""
+    return bool(_DF_RE.search(htmltext))
 
 
 def _looks_like_xarray(htmltext: str) -> bool:
