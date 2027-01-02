@@ -2099,15 +2099,16 @@
     document.addEventListener('keydown',function(e){
       if(e.key!=='Escape'||!overlayStack.length) return;
       e.preventDefault();e.stopPropagation();
-      var b=overlayNow&&overlayNow.btn;
+      var b=overlayNow&&overlayNow.btn,handed=showHand;
       overlayClose();
       /* except while text is being edited: focus leaving the box closes
          the menu and takes the highlighted text with it */
       if(cpRunBack()||activeTextEditable()) return;
       /* in a logbook the words had the caret, and have it back (57o) */
       if(typeof lbCaretBack==='function'&&lbCaretBack()) return;
-      /* keyboard dismissal returns focus to the trigger */
-      if(b&&b.focus) b.focus();
+      /* keyboard dismissal returns focus to the trigger; in the show, one
+         pressed with the mouse leaves the keys to the talk (showKeysKeep) */
+      if(b&&b.focus&&!(mode==='view'&&handed)) b.focus();
     },true);
     document.addEventListener('keydown',overlayArrowKey,true);
   }
@@ -3774,8 +3775,10 @@
      because objects on the canvas must stay clickable while the numbers
      show. The number badges are CSS-gated on this panel being open, as
      the build bubbles are. */
+  var rdDraw=null;       /* the open panel's rows, drawn anew */
   function rdClose(){
     var p=$('#rd-order'); if(p) p.remove();
+    rdDraw=null;
     /* the badges' gate (deck.css), beside the panel it stands for */
     document.body.classList.remove('rd-order-on');
     document.removeEventListener('keydown',rdKey,true);
@@ -3785,16 +3788,56 @@
     if(!$('#rd-order')) return;
     e.preventDefault();e.stopPropagation();rdClose();
   }
+  /* The panel is of the slide on the stage: another slide, an undo or a new
+     object is another list (renderSlide asks this). It goes with the
+     editor. */
+  function rdSync(){
+    if(!rdDraw) return;
+    if(mode==='edit') rdDraw(); else rdClose();
+  }
   /* The reveal follows the reading order too. Quick animate writes both,
-     so the arrows must as well: the slide's build steps (the numbers in
+     so the arrows must as well: the clicks things arrive on (the ones in
      use, including ones shared by "with previous") are dealt back out to
-     its animated objects in the new reading order. */
+     the slide's animated objects in the new reading order. */
   function rdAnimFollow(s2,ord){
-    var anim=ord.map(function(i){return s2.annots[i];}).filter(function(a){
-      return a&&a.anim&&a.anim.order>0;});
-    var steps=anim.map(function(a){return a.anim.order;})
-      .sort(function(x,y){return x-y;});
-    anim.forEach(function(a,k){a.anim.order=steps[k];});
+    timelineWrite(s2,rdDeal(timelineOf(s2),ord));
+  }
+  /* PURE. `tl` is timelineOf's list of clicks. What has clicks of its own
+     straight after it arrives, its next bullets or what it turns into,
+     takes those along, and a bullet further on is not left before the
+     first. An exit, a focus or a move stays on its click. */
+  function rdDeal(tl,ord){
+    var at={},run={},put=[],out=[];
+    var keep=tl.map(function(c,k){return c.filter(function(q){
+      if(!(q.k==='in'||q.k==='p')||q.i in at) return true;
+      at[q.i]=k;run[q.i]=[[q]];
+      return false;});});
+    tl.forEach(function(c,k){
+      function own(q){return at[q.i]===k&&(q.k==='p'||q.k==='step');}
+      for(var n=k+1;tl[n]&&tl[n].length&&tl[n].every(own);n++){
+        tl[n].forEach(function(q){
+          (run[q.i][n-k]||(run[q.i][n-k]=[])).push(q);});
+        keep[n]=[];
+      }
+    });
+    var who=ord.filter(function(i){return i in at;});
+    who=who.concat(Object.keys(at).map(Number).filter(function(i){
+      return who.indexOf(i)<0;}));
+    who.map(function(i){return at[i];}).sort(function(x,y){return x-y;})
+      .forEach(function(k,j){
+        var i=who[j];
+        for(var n=at[i]+1;n<=k;n++) keep[n]=keep[n].filter(function(q){
+          if(q.i!==i||q.k!=='p') return true;
+          run[i].push([q]);
+          return false;});
+        (put[k]||(put[k]=[])).push(run[i]);
+      });
+    keep.forEach(function(c,k){
+      var b=out.push(c)-1;
+      (put[k]||[]).forEach(function(r){r.forEach(function(l,n){
+        out[b+n]=(out[b+n]||[]).concat(l);});});
+    });
+    return out.filter(function(c){return c.length;});
   }
   function openReadingOrder(){
     rdClose();
@@ -3806,7 +3849,9 @@
     ensureOids(s);
     var p=document.createElement('div');
     p.className='sh-menu rd-order';p.id='rd-order';
-    var head=menuHead(p,'order on this slide');
+    /* (a board is no slide, and nothing on it is animated) */
+    var board=typeof isStarboard==='function'&&isStarboard();
+    var head=menuHead(p,board?'order on the board':'order on this slide');
     var x=document.createElement('button');
     x.className='dbtn dc-icon rd-close';x.type='button';
     x.setAttribute('aria-label','Close');x.title='Close';
@@ -3817,8 +3862,8 @@
     var note=document.createElement('div');note.className='rd-note';
     /* Plain words: say what the order is for, then how to set it, leading
        with the way that needs no arrows. */
-    note.textContent='Things are numbered, animated and read out in this '
-      +'order.';
+    note.textContent='Things are numbered'+(board?'':', animated')
+      +' and read out in this order.';
     p.appendChild(note);
     var state=document.createElement('div');state.className='rd-state';
     var list=document.createElement('div');list.className='rd-list';
@@ -3830,7 +3875,8 @@
     reset.addEventListener('click',function(e){e.stopPropagation();
       var s2=pres.slides[cur]; if(!s2) return;
       delete s2.rord;
-      markDirty();rdRepaint();render2();
+      rdAnimFollow(s2,orderedIdx(s2));
+      changed();
       toast('The reading order is automatic again');
     });
     p.appendChild(reset);
@@ -3849,11 +3895,19 @@
          see in the panel is exactly what is stored */
       s2.rord=ord.map(function(i){return s2.annots[i].oid;});
       rdAnimFollow(s2,ord);
+      changed();
+    }
+    /* the clicks went along, so the thumbnail, the Animation pane and the
+       Story are drawn again with the panel */
+    function changed(){
       markDirty();rdRepaint();render2();
+      repaintAnimation();animPaneSync();
     }
     function render2(){
       var s2=pres.slides[cur];
-      state.textContent=(s2&&Array.isArray(s2.rord)&&s2.rord.length)
+      state.textContent=!(s2&&(s2.annots||[]).length)
+        ?'Nothing here yet'
+        :(Array.isArray(s2.rord)&&s2.rord.length)
         ?'Set by you. Anything added later comes last'
         :'Automatic: top to bottom, left to right';
       reset.hidden=!(s2&&Array.isArray(s2.rord)&&s2.rord.length);
@@ -3880,7 +3934,15 @@
       });
     }
     render2();
+    rdDraw=render2;
     document.body.appendChild(p);
+    /* in the corner of the slide's own room: clear of the ribbon, and of
+       the tabs and the panel at the side */
+    var rm=($('#deck-stagewrap')||stage).getBoundingClientRect();
+    p.style.top=Math.max(8,rm.top+8)+'px';
+    p.style.right=window.innerWidth-rm.right+6+Math.max(
+      deckEl.classList.contains('rail-right')?42:2,
+      parseFloat(getComputedStyle(stage).paddingRight)||0)+'px';
     /* the number badges show while this class is on; a body:has(#rd-order)
        selector re-checked the whole document on every DOM change */
     document.body.classList.add('rd-order-on');
@@ -3984,6 +4046,11 @@
       if(typeof talkBlack==='function') talkBlack();
     }
     else if(msg.do==='white') talkBlack(null,true);
+    else if(msg.do==='slide') talkBlack(false);
+    else if(msg.do==='anims'){
+      if(mode==='view') talkBuilds(!talkNoBuilds);
+    }
+    else if(msg.do==='times') advStopToggle();
     else if(msg.do==='end'){
       var xb=$('#deck-exit');
       if(xb) xb.click();
@@ -4084,6 +4151,13 @@
     var inShow=(mode==='view');
     /* past the last slide the room has the end screen, and so has this */
     var over=inShow&&showEndIs();
+    /* ...unless the show goes on: into the project's next file, or round to
+       its start */
+    var file='';
+    if(inShow&&next<0&&folderPlay){
+      var run=folderRunNext(folderPlay.i,1)||advLoops()&&folderRunNext(-1,1);
+      if(run) file=deckShownName(run.r.deck);
+    } else if(inShow&&next<0&&advLoops()) next=nextShown(-1,1);
     var stops=inShow?slideStops(sl):0;
     var rvNow=inShow?revealCount:null;
     var nextClick=inShow&&revealCount<stops;
@@ -4097,7 +4171,7 @@
        the main thread the audience's screen runs on. */
     var nb=doc.getElementById('jvp-now'),xb=doc.getElementById('jvp-next');
     var pairKey=[cur,next,n,filmGen,deckGen,deckViewGen,rvNow,nextClick,
-      inkSig,over,
+      inkSig,over,file,
       nb?nb.clientWidth+'x'+nb.clientHeight:'',
       xb?xb.clientWidth+'x'+xb.clientHeight:''].join('|');
     var samePair=(doc._jvPair===pairKey&&doc._jvPres===pres);
@@ -4105,7 +4179,8 @@
     /* the two slide previews */
     var nlab=doc.getElementById('jvp-nextlab');
     if(nlab) nlab.textContent=over?'next leaves the show':nextClick
-      ?('next click, '+(revealCount+1)+' of '+stops):'next slide';
+      ?('next click, '+(revealCount+1)+' of '+stops)
+      :file?'next file':'next slide';
     if(!samePair) [['jvp-now',cur,rvNow],
       ['jvp-next',nextClick?cur:next,nextClick?revealCount+1:(inShow?0:null)]]
       .forEach(function(pr){
@@ -4148,8 +4223,11 @@
           (im.querySelector('.slide')||im).appendChild(sv);
         }
       }
-      else if(!over||pr[0]==='jvp-now')
-        box.innerHTML='<div class="jvp-end">End of the show</div>';
+      else if(!over||pr[0]==='jvp-now'){
+        var say=doc.createElement('div');say.className='jvp-end';
+        say.textContent=pr[0]==='jvp-next'&&file||'End of the show';
+        box.appendChild(say);
+      }
     });
     var nt=doc.getElementById('jvp-notes');
     /* Markdown, through the same notesHtml the editor previews. It
@@ -4237,15 +4315,17 @@
       +'<title>Presenter view</title><style>'+css
       +'\nhtml,body.jvp-win{margin:0;padding:0;height:100%;'
       +'background:#070d13;color:#dce6ee;'
-      +'font-family:var(--sans,system-ui);overflow:hidden;}'
+      +'font-family:var(--sans,system-ui);overflow:hidden;'
+      +'scrollbar-gutter:auto;}'
       +'.jvp{display:grid;'
       +'grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);'
       +'grid-template-rows:auto 1fr auto;gap:12px;height:100%;'
       +'box-sizing:border-box;padding:12px;}'
       /* what does not fit on one row goes on to a second: in a small
-         window End show would be past its edge */
+         window End show would be past its edge. The rows end at that
+         edge, so End show is always in the corner. */
       +'.jvp-bar{grid-column:1/-1;display:flex;flex-wrap:wrap;'
-      +'align-items:center;gap:8px 10px;}'
+      +'justify-content:flex-end;align-items:center;gap:8px 10px;}'
       +'.jvp-bar>*{flex:none;white-space:nowrap;}'
       +'.jvp-b[aria-pressed="true"]{background:#c9573e;border-color:#c9573e;'
       +'color:#fff;}'
@@ -4613,8 +4693,7 @@
           gb.appendChild(gn);
           gb.appendChild(d.createTextNode('Go to slide '+q+': '
             +(filmText(pres.slides[at])||'')));
-          gb.onclick=function(){
-            send({jv:'cmd',do:'goto',n:at});fi.value='';drawHits();};
+          gb.onclick=function(){send({jv:'cmd',do:'goto',n:at});findDone();};
           hits.appendChild(gb);
         }
       }
@@ -4636,17 +4715,17 @@
           b.appendChild(wh);
         }
         b.appendChild(d.createTextNode(h.snip));
-        b.onclick=function(){
-          send({jv:'cmd',do:'goto',n:h.i});
-          fi.value='';drawHits();
-        };
+        b.onclick=function(){send({jv:'cmd',do:'goto',n:h.i});findDone();};
         hits.appendChild(b);
       });
     }
+    /* found, or looked for no more: the keys, and the clicker's, are the
+       show's again */
+    function findDone(){fi.value='';drawHits();fi.blur();}
     fi.addEventListener('input',drawHits);
     fi.addEventListener('keydown',function(e){
       e.stopPropagation();      /* the arrow keys below drive the TALK */
-      if(e.key==='Escape'){fi.value='';drawHits();}
+      if(e.key==='Escape') findDone();
       else if(e.key==='Enter'){
         var first=hits.querySelector('.jvp-hit');
         if(first) first.click();
@@ -4664,6 +4743,7 @@
     /* the arrow keys work in the presenter window too - you will have the
        clicker pointed at whichever window has focus */
     var pvNum='',pvNumT=0;
+    showKeysKeep(d,function(){return mode==='view';});
     d.addEventListener('keydown',function(e){
       /* a slider that was reached with Tab has the keys until Escape */
       if(e.target.closest&&e.target.closest('.an-kn')){
@@ -4695,16 +4775,31 @@
           send({jv:'cmd',do:'goto',n:e.key==='Home'?sh0[0]:sh0[sh0.length-1]});}
         return;
       }
-      /* the show's own letters for the laser and the magnifier, and G for
-         the grid; Escape puts them down */
+      /* the show's own letters, and G for the grid. Escape puts away what
+         is up, and then ends the show */
       if(!e.ctrlKey&&!e.metaKey&&!e.altKey){
         if(e.key==='p'||e.key==='P'){e.preventDefault();setPtool('laser');return;}
         if(e.key==='m'||e.key==='M'){e.preventDefault();setPtool('lens');return;}
         if(e.key==='g'||e.key==='G'){e.preventDefault();
           gridShow(!gridBox.classList.contains('on'));return;}
-        if(e.key==='Escape'&&(ptool||gridBox.classList.contains('on'))){
-          e.preventDefault();gridShow(false);if(ptool) setPtool(ptool);return;}
+        if(e.key==='l'||e.key==='L'){e.preventDefault();
+          if(lateCan()) send({jv:'cmd',do:'late'});
+          return;}
+        if(e.key==='a'||e.key==='A'){
+          e.preventDefault();send({jv:'cmd',do:'anims'});return;}
+        if(e.key==='s'||e.key==='S'){
+          e.preventDefault();send({jv:'cmd',do:'times'});return;}
+        if(e.key==='/'){e.preventDefault();fi.focus();return;}
+        if(e.key==='Escape'){
+          e.preventDefault();
+          if(ptool||gridBox.classList.contains('on')){
+            gridShow(false);if(ptool) setPtool(ptool);}
+          else if(mode==='view')
+            send({jv:'cmd',do:talkBlackEl?'slide':'end'});
+          return;}
       }
+      else if((e.ctrlKey||e.metaKey)&&(e.key==='f'||e.key==='F')){
+        e.preventDefault();fi.focus();return;}
       /* the part-jump keys, as in the show (Left and Right, or Shift with
          them) */
       var pj=(typeof partKeyDir==='function')?partKeyDir(e,false):0;
@@ -4729,15 +4824,22 @@
     });
     window.addEventListener('pagehide',presenterClose);
     /* The window may be dragged to another screen and made full size
-       after the slides were scaled for its opening size. presenterPush
+       after the slides were scaled for its opening size, and the bar over
+       them takes a second row when it has more to say. presenterPush
        redraws the pair when its boxes change size; waiting until the
        dragging stops is soon enough. */
     var presRzT=0;
-    w.addEventListener('resize',function(){
+    function presRz(){
       w.clearTimeout(presRzT);presRzT=w.setTimeout(function(){
         cells.querySelectorAll('.jvp-thumb').forEach(gridFit);
         presenterPush();
-      },150);});
+      },150);
+    }
+    w.addEventListener('resize',presRz);
+    if(w.ResizeObserver){
+      var presRo=new w.ResizeObserver(presRz);
+      presRo.observe(nowBox);presRo.observe(d.getElementById('jvp-next'));
+    }
     /* the clock ticks in the presenter window, off state the main window
        owns - so pausing on either side agrees */
     w.setInterval(function(){

@@ -46,8 +46,10 @@ def test_while_presenting_it_is_out_of_the_grid_and_above_the_edge():
 def test_the_top_edge_peeks_and_the_tab_pins(out):
     assert "  function presBarBoot(){" in out
     assert "      if(!peek){if(e.clientY<=6) presBarPeek(true);return;}" in out
-    # leaving lets it go a beat later, never while the drawer is out
-    assert "      if((r&&e.clientY<=r.bottom+14)||(dr&&!dr.hidden)){" in out
+    # leaving lets it go a beat later, never while the drawer is out,
+    # unless that is docked and the pointer is elsewhere
+    assert "      if((r&&e.clientY<=r.bottom+14)||(dc&&" in out
+    assert "dc=dr&&!dr.hidden&&dr.classList;" in out
     assert "      e.stopPropagation();presBarPin(true);});" in out
     assert "    lsSet(PRESBAR_KEY+SCOPE,presBarPinned?'1':'0',true);" in out
     assert "  presBarBoot();              /* the presenting bar folds away */" \

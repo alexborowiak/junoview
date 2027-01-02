@@ -83,9 +83,10 @@ def test_the_order_you_point_is_the_order_of_the_slide(out):
     # the ribbon door for the panel is gone; the pane and the
     # right-click keep theirs, under a name that says what it is
     assert 'id="anim-order"' not in out
-    assert "menuHead(p,'order on this slide');" in out
-    assert ("note.textContent='Things are numbered, animated and read out in "
-            "this '") in out
+    assert ("menuHead(p,board?'order on the board':'order on this slide');"
+            ) in out
+    assert ("note.textContent='Things are numbered'+(board?'':', animated')\n"
+            "      +' and read out in this order.';") in out
     assert "?'Set by you. Anything added later comes last'" in out
 
 
@@ -137,7 +138,8 @@ def test_the_order_panel_opens_on_the_right(out):
     """.sh-menu's left:0 must not win the over-constrained box, which would
     open the panel on the left over the slide. Pop-ups belong on the right,
     over nothing."""
-    assert ".rd-order{position:fixed;left:auto;right:16px;top:110px;" in out
+    assert (".sh-menu.rd-order{display:block;position:fixed;left:auto;"
+            "right:16px;top:110px;") in out
 
 
 def _click_in_order(body):

@@ -5663,12 +5663,15 @@
     var many={},done={},order=0,films=typeof flmMark==='function';
     if(films) flmOut=[];
     ents.forEach(function(e){many[e.i]=(many[e.i]||0)+1;});
-    /* how long each frame stays when the next one comes by itself, and
-       that a press does not move its slide on */
+    /* its slide's number, how long each frame stays when the next one comes
+       by itself, that the next one is part of the same click (After
+       previous), and that a press does not move its slide on */
     var loops=!!(pres.auto&&pres.auto.on);
     function timeIt(page,s,k,n){
+      page.setAttribute('data-jv-n',slideNo(pres.slides.indexOf(s)));
       var w=advWait(s,k,loops);
       if(w) page.setAttribute('data-jv-w',w);
+      if(k<n&&autoAfter(s,k)>0) page.setAttribute('data-jv-a','1');
       if(s.advc&&k>=n) page.setAttribute('data-jv-nc','1');
     }
     /* how its slide arrives, and for how long, and, where a slide comes by
@@ -5842,10 +5845,12 @@
       .sort(function(a,b){
         return (+a.getAttribute('data-jv-f'))-(+b.getAttribute('data-jv-f'));});
     if(!frames.length) return;
-    var slides=[],at=0,ov=null,stage=null,num=null;
+    var slides=[],numbers={},at=0,ov=null,stage=null,num=null;
     frames.forEach(function(f){
       var sl=f.getAttribute('data-jv-s');
-      if(slides.indexOf(sl)<0) slides.push(sl);
+      if(slides.indexOf(sl)>=0) return;
+      slides.push(sl);
+      numbers[sl]=+f.getAttribute('data-jv-n');
     });
     var btn=d.createElement('button');
     btn.type='button';btn.id='jv-present';
@@ -6260,7 +6265,14 @@
       if(n>0&&at===frames.length-1){
         if(LOOP) round(); else if(!auto) covers('end');
       }
-      else show(at+n);
+      else show(n>0?at+1:before());
+    }
+    /* the frame Back goes to: before the last click, and with it what came
+       by itself after it (stopBack, 15) */
+    function before(){
+      var j=at-1;
+      while(j>=0&&frames[j].getAttribute('data-jv-a')) j--;
+      return j>=0?j:at;
     }
     /* By touch (or with a pen). The buttons come up once the finger has
        been off the screen for a moment, and go by themselves: so none
@@ -6470,7 +6482,10 @@
       }
       var want=k==='Enter'?digits:'';
       digits='';
-      if(want){if(slides[+want-1]!=null) show(frameAt(slides[+want-1],0));}
+      if(want){
+        var to=slides.filter(function(sl){return numbers[sl]===+want;})[0];
+        if(to!=null) show(frameAt(to,0));
+      }
       else if(k==='b'||k==='B'||k==='.') covers('black');
       else if(k==='w'||k==='W'||k===',') covers('white');
       else if(next[k]) step(1);
@@ -6481,7 +6496,7 @@
         else{hands=false;W.clearTimeout(handsT);timeRun();}
       }
       else if(k==='Home') show(0);
-      else if(k==='End') show(frames.length-1);
+      else if(k==='End') show(frameAt(slides[slides.length-1],0));
       else if(k==='Escape'){if(cover&&!covered('end')) covers(''); else stop();}
       else if(k==='f'||k==='F') full(!d.fullscreenElement);
       else return;

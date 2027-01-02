@@ -201,6 +201,14 @@ def test_one_never_comes_before_what_it_is_on():
     # one in its place is left there
     fine = [[into], [focus(0), other], [out]]
     assert marks(fine, {"0/0": [[0, 0]]}) == fine
+    # what moves as one does before the first of it leaves, or as it does
+    def move(i):
+        return {"i": i, "k": "path", "j": 0}
+    one = {"0/path/0": [[0, 0], [1, 0]], "1/path/0": [[0, 0], [1, 0]]}
+    assert marks([[into, other], [out], [move(0), move(1)]], one) == [
+        [into, other], [move(0), move(1)], [out]]
+    fine = [[into, other], [out, move(0), move(1)]]
+    assert marks(fine, one) == fine
 
 
 # ---- How the page moves in ---------------------------------------------------

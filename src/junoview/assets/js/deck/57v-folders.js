@@ -201,14 +201,23 @@
   /* the project's custom show says which slides of this file are shown, so
      the custom show the file was last played as does not (slideSkipped) */
   function folderPicks(){return !!(folderPlay&&folderPlay.show&&folderRunNow());}
-  function folderPlayOn(dir){
-    if(!folderPlay||mode!=='view') return false;
-    for(var j=folderPlay.i+dir;j>=0&&j<folderPlay.runs.length;j+=dir){
+  /* the run after (1) or before (-1) the one at `i` that shows anything:
+     {j, r, shown}; null where there is none. The presenter window asks
+     too, for the file that comes next. */
+  function folderRunNext(i,dir){
+    for(var j=i+dir;j>=0&&j<folderPlay.runs.length;j+=dir){
       var r=folderPlay.runs[j],d=folderDeck(r.deck),
         shown=d?folderRunShown(d,r):[];
-      if(!shown.length) continue;
-      folderPlay.i=j;
-      var at=shown[dir>0?0:shown.length-1];
+      if(shown.length) return {j:j,r:r,shown:shown};
+    }
+    return null;
+  }
+  function folderPlayOn(dir){
+    if(!folderPlay||mode!=='view') return false;
+    var to=folderRunNext(folderPlay.i,dir);
+    if(to){
+      var r=to.r,at=to.shown[dir>0?0:to.shown.length-1];
+      folderPlay.i=to.j;
       if(binderCtx&&binderHas(binderCtx.name,r.deck))
         binderShow(r.deck,at,dir<0);
       else goFile(function(){

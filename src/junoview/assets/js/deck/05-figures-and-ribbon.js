@@ -4876,7 +4876,7 @@
         rowIn('On a click',function(){
           var a3=live();
           if(!a3.anim)
-            a3.anim={type:'fade',order:nextAnimOrder(pres.slides[cur])};
+            a3.anim={type:'fade',order:arriveOrder(pres.slides[cur],[a3])};
           commit();
         },'Appear on a separate click',bic('locate'),!!a2.anim);
         if(a2.anim) how(false,fxNow(a2).t);

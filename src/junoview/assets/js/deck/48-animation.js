@@ -30,9 +30,9 @@
      count that names Ctrl+Z, so there is one way to run a picking mode.
 
      The whole session is one undo step. markDirty() is called once, at
-     Finish, so Ctrl+Z takes back the sequence rather than the last click.
-     The running count in the bar shows where you are while it is open,
-     and "Undo the last one" is the fine-grained escape. */
+     Finish, so Ctrl+Z after it takes back the sequence rather than the
+     last click. While the mode is on Ctrl+Z is its own (seqHist), and the
+     effects in the ribbon are for what is pressed next. */
   var seqArm=null;
   function seqOn(){return !!seqArm;}
   /* Which digit is down. A modifier that is a key rather than a
@@ -284,6 +284,12 @@
       seqDigit=+e.key;e.preventDefault();e.stopImmediatePropagation();
       seqSync();return;
     }
+    if(e.key==='Enter'){
+      /* (not on a button of the panel that the keys are on) */
+      if(e.target&&e.target.closest&&e.target.closest('button,a')) return;
+      e.preventDefault();e.stopImmediatePropagation();
+      seqEnd(true);return;
+    }
     /* (an effect without a letter is picked in the panel) */
     var k=String(e.key||'').toUpperCase();
     for(var q=0;q<SEQ_FX.length;q++) if(k&&SEQ_FX[q][2]===k){
@@ -308,6 +314,9 @@
   }
   function seqArmStart(){
     var s=pres.slides[cur]; if(!s) return;
+    /* the canvas shows no selection while the mode is on, so there is none:
+       the ribbon and Delete would go on working on it unseen */
+    selectAnnot(stage.querySelector('.annot-layer'),null);
     /* the numbering starts after whatever the slide already has, so
        arming does not silently re-order builds you made earlier */
     seqArm={slide:cur,n:0,base:nextAnimOrder(s),hits:[],
@@ -324,8 +333,9 @@
   }
   function seqEnd(commitIt){
     if(!seqArm) return;
-    var n=seqArm.n,hits=seqArm.hits.length,s=pres.slides[seqArm.slide];
+    var hits=seqArm.hits.length,s=pres.slides[seqArm.slide];
     var hitList=seqArm.hits.slice();
+    var was=seqArm.before;
     if(!commitIt&&s){
       /* Cancel puts the slide back exactly as it was: a mode that left
          half a sequence behind would be worse than no mode. */
@@ -336,8 +346,6 @@
     document.removeEventListener('keyup',seqKeyUp,true);
     deckEl.classList.remove('seqing');
     seqSync();
-    renderSlide();renderFilm();
-    if(typeof animPaneSync==='function') animPaneSync();
     if(commitIt&&hits){
       /* The order you pointed is the order of the slide. The sequence you
          clicked is also `rord`, so figure numbers, One by one and the
@@ -347,20 +355,34 @@
          orderedIdx says. */
       if(s){
         ensureOids(s);
-        var seen={},ro=[];
+        /* (pressed twice, it is where it was pressed last) */
+        hitList=hitList.filter(function(h,k){
+          return !hitList.slice(k+1).some(function(g){return g.i===h.i;});});
+        var ro=[];
         hitList.forEach(function(h){
           var x=(s.annots||[])[h.i];
-          if(x&&x.oid!=null&&!seen[x.oid]){seen[x.oid]=1;ro.push(x.oid);}
+          if(x&&x.oid!=null) ro.push(x.oid);
         });
         if(ro.length) s.rord=ro;
+        leaveAfter(s,timelineOf({annots:JSON.parse(was)}));
+        mopLate(s);
       }
       markDirty();
-      /* Both numbers, because they part company on shift-click: `hits` is
-         what you pointed at, `n` is how many clicks it takes. Saying only
-         one reads as a miscount (three objects in two clicks reported as
-         "2 things"). */
-      toast(hits+' object'+(hits===1?'':'s')+' animated'
-        +(hits===n?'':', in '+n+' click'+(n===1?'':'s')));
+    }
+    renderSlide();renderFilm();
+    if(typeof animPaneSync==='function') animPaneSync();
+    if(commitIt&&hits){
+      /* Both numbers, because they part company on shift-click: what you
+         pointed at, and how many clicks it takes. Saying only one reads as
+         a miscount (three objects in two clicks reported as "2 things"). */
+      var at={},come=hitList.filter(function(h){
+        var x=s&&s.annots[h.i];
+        if(x&&x.anim) at[x.anim.order]=1;
+        return x&&x.anim;}).length,n=Object.keys(at).length;
+      hits=come||hitList.length;
+      toast(hits+' object'+(hits===1?'':'s')
+        +(!come?(hits===1?' is':' are')+' there from the start'
+          :' animated'+(hits===n?'':', in '+n+' click'+(n===1?'':'s'))));
     } else if(!commitIt&&hits){
       toast('Nothing changed');
     }
@@ -417,6 +439,22 @@
     if(!still&&seqArm.n) seqArm.n--;
     repaintAnimation();seqSync();
   }
+  /* Undo and Redo are the mode's while it is on: Undo takes back the last
+     press, and with none left ends the mode. True when that was all. */
+  function seqHist(back){
+    if(!seqArm) return false;
+    if(seqArm.hits.length){if(back) seqUndoOne();return true;}
+    seqEnd(false);
+    return back;
+  }
+  /* the click that what is pressed next comes on: one more than the slide
+     has, before the pages of a flip book that waits for no click */
+  function seqNext(){
+    var s=pres.slides[seqArm.slide],p=flipPlan(s);
+    return p.tail.reduce(function(n,t){return n-stopsFor(s,t.a);},p.count)+1;
+  }
+  /* the effect of what is pressed next */
+  function seqPick(t){seqType=t;seqSync();}
   function seqSync(){
     /* The mode's own controls are the Animation panel's. Arming the mode
        opens the panel on its Order tab; cfgSeq (48b-motion.js) draws the
@@ -425,6 +463,7 @@
     var on=!!seqArm;
     var sqb=$('#anim-seq');   /* the button lights while the mode is armed */
     if(sqb) sqb.setAttribute('aria-pressed',on.toString());
+    updateUndoBtns();
     if(on&&typeof animPaneOpen==='function') animPaneOpen();
     if(on&&typeof animTabSet==='function') animTabSet('ord');
     if(typeof animCfgSync==='function') animCfgSync();
@@ -509,8 +548,9 @@
   }
   function galSync(){
     var strip=$('#anim-strip'); if(!strip) return;
-    var sel=typeof selAnnot==='number'?fxpSel():[],on=sel.length>0;
-    var now=on?(fxpNow(false)||'mixed'):null;
+    /* in Quick animate they are for what is pressed next */
+    var q=seqOn(),sel=!q&&typeof selAnnot==='number'?fxpSel():[],
+      on=q||sel.length>0,now=q?seqType:on?(fxpNow(false)||'mixed'):null;
     var grp=strip.closest('.strip-frame');
     var label=now==='mixed'?'Mixed':now?fxName(now):'';
     if(grp.getAttribute('data-say')!==label) grp.setAttribute('data-say',label);
@@ -522,13 +562,14 @@
       b.className='fx-tile'+(on&&now===f[0]?' on':'');
       b.type='button';
       b.disabled=!on;
-      b.hidden=on&&!fxpCan(sel,f[0]);
+      b.hidden=on&&!q&&!fxpCan(sel,f[0]);
       b.setAttribute('aria-pressed',on&&now===f[0]?'true':'false');
       if(fresh) b.innerHTML=fxIcon(f[0])+'<span>'+f[1]+'</span>';
       b.title=on?f[3]:'Select something on the slide first';
       if(fresh) b.addEventListener('click',function(e){
         e.stopPropagation();fxTryStop();
-        if(!b.disabled) animSetType(f[0]);});
+        if(b.disabled) return;
+        if(seqOn()) seqPick(f[0]); else animSetType(f[0]);});
       if(fresh) strip.appendChild(b);
     });
     var more=$('#anim-strip-more');
@@ -931,6 +972,10 @@
        visible. The pieces and the stops are exactly Bullet-by-bullet's;
        only what a stop does changes: nothing is held back, the piece whose
        stop this is lights up and the rest sit quiet. */
+    function selTexts(s){
+      return selIdxs().map(function(i){return s.annots[i];})
+        .filter(function(a){return a&&a.k==='text';});
+    }
     /* A box with no entrance gets one when a piece-wise build is asked of
        it: Appear, on a fresh stop, exactly what setType gives a first
        click on the Effect strip. Asking a plain box to arrive bullet by
@@ -959,7 +1004,7 @@
        that was all there from the start */
     function setTextMode(how){
       var s=pres.slides[cur]; if(!s) return;
-      var n=0,no=nextAnimOrder(s),highlight=!!how;
+      var n=0,highlight=!!how,no=arriveOrder(s,selTexts(s));
       selIdxs().forEach(function(i){
         var a=s.annots[i];
         if(!a||a.k!=='text') return;
@@ -998,7 +1043,7 @@
        stops on this slide just changed under the cursor. */
     function setBy(by){
       var s=pres.slides[cur]; if(!s) return;
-      var n=0,no=nextAnimOrder(s);
+      var n=0,no=by?arriveOrder(s,selTexts(s)):0;
       selIdxs().forEach(function(i){
         var a=s.annots[i];
         if(!a||a.k!=='text') return;
@@ -1023,7 +1068,7 @@
        (all there from the start) becomes Reveal. */
     function setCasc(c){
       var s=pres.slides[cur]; if(!s) return;
-      var n=0,no=nextAnimOrder(s);
+      var n=0,no=c?arriveOrder(s,selTexts(s)):0;
       selIdxs().forEach(function(i){
         var a=s.annots[i];
         if(!a||a.k!=='text') return;
@@ -1071,7 +1116,9 @@
     function setType(type){
       var s=pres.slides[cur]; if(!s) return;
       var idxs=selIdxs();
-      var no=nextAnimOrder(s);            /* new anims share one build step */
+      /* new anims share one build step */
+      var no=type==='none'?0:arriveOrder(s,idxs.map(function(i){
+        return s.annots[i];}));
       idxs.forEach(function(i){var a=s.annots[i]; if(!a) return;
         if(type==='none') animGoes(a);
         else if(a.anim) fxChange(a.anim,type);
@@ -1602,26 +1649,22 @@
       var s2=pres.slides[cur]; if(!s2) return;
       var order=orderedIdx(s2);
       if(!order.length){toast('Nothing on this slide yet');return;}
-      order.forEach(function(i,n){
-        var a=s2.annots[i];
-        a.anim={type:(a.anim&&a.anim.type)||'fade',order:n};
-        tlJoin(a);
-      });
-      mopLate(s2);
+      /* (how each comes in is its own, bullet by bullet too) */
+      var n=animDeal(s2,false,function(m){delete m.after;return m;});
       revealCount=0;commit(s2);
-      toast(order.length===1?'1 object, 1 click'
-        :order.length+' objects, one per click');
+      var c=slideStops(s2);
+      toast(c===n&&n>1?n+' objects, one per click'
+        :n+' object'+(n===1?'':'s')+', '+c+' click'+(c===1?'':'s'));
     });
     var tog=$('#anim-together');
     if(tog) tog.addEventListener('click',function(){
       var s2=pres.slides[cur]; if(!s2) return;
       var order=orderedIdx(s2);
       if(!order.length){toast('Nothing on this slide yet');return;}
-      order.forEach(function(i){
-        var a=s2.annots[i];
-        a.anim={type:(a.anim&&a.anim.type)||'fade',order:0};
-        tlJoin(a);
-      });
+      animDeal(s2,true,function(m){
+        ['after','by','hl','hlfx','hlrest','sync'].forEach(function(k){
+          delete m[k];});
+        return m;});
       revealCount=0;commit(s2);
       toast('Everything appears on one click');
     });

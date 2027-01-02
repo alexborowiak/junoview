@@ -120,6 +120,13 @@ body.deck-open{overflow:hidden;}
 .deck.openbar-top>.edit-tools{grid-row:4;}
 .deck.openbar-top>.deck-main{grid-row:5;}
 .deck.openbar-top>.deck-sheets{grid-row:6;}
+/* Over a docked bar the presenting bar would hide the rail's head, or the
+   whole strip. Kept out it has the row above them; brought by the pointer
+   it takes no room, and the strip goes down with it until it folds. */
+.deck.top-pinned:is(.openbar-left,.openbar-top) .deck-top{position:relative;
+  box-shadow:none;}
+.deck.top-peek.openbar-top>.deck-pres-drawer{position:relative;z-index:39;
+  left:0;top:var(--presbar-h,51px);}
 /* across the top it is a ROW of rows, not a column: the head, the items
    and the doors flow left to right so the strip stays one band deep */
 .deck-pres-drawer.dock-top{flex-direction:row;align-items:center;
@@ -130,6 +137,10 @@ body.deck-open{overflow:hidden;}
   align-items:center;gap:6px;flex:1;min-width:0;}
 .deck-pres-drawer.dock-top .deck-pres-row{width:auto;max-width:260px;
   padding:5px 8px;}
+/* its verbs have a place of their own after the name: over a row as short
+   as this they would cover it, and the one beside it */
+.deck-pres-drawer.dock-top .deck-pres-row:has(>.deck-pres-acts){
+  padding-right:128px;max-width:360px;}
 .deck-pres-drawer.dock-top .deck-pres-sec{margin:0;}
 .deck-pres-drawer.dock-top .deck-pres-doors{flex:none;}
 /* a section heading inside the bar, so three lists read as three */
@@ -145,10 +156,11 @@ body.deck-open{overflow:hidden;}
   position:absolute;right:5px;top:50%;transform:translateY(-50%);
   padding-left:14px;border-radius:5px;
   background:linear-gradient(90deg,transparent,var(--chrome-2) 14px);
-  transition:opacity .12s;}
+  /* unseen, they take no press: in a strip they reach past a short row */
+  pointer-events:none;transition:opacity .12s;}
 .deck-pres-row:hover .deck-pres-acts,
 .deck-pres-row:focus-within .deck-pres-acts,
-.deck-pres-acts:has(>.deck-pres-act.on){opacity:1;}
+.deck-pres-acts:has(>.deck-pres-act.on){opacity:1;pointer-events:auto;}
 .deck-pres-act{display:inline-flex;align-items:center;justify-content:center;
   width:21px;height:21px;padding:0;border:1px solid transparent;
   border-radius:5px;background:none;color:var(--chrome-ink-2);
@@ -3676,6 +3688,8 @@ body.light .dbtn.opt-chip[aria-pressed="true"]{color:var(--ink);}
 /* In the Animation pane they are two columns of plain rows, the chosen
    one filled, as a menu's are: twenty boxes are a wall */
 .anim-cfg .cfg-chips{display:grid;gap:1px 6px;grid-template-columns:1fr 1fr;}
+/* (with a key after its name, one is as wide as both are) */
+.anim-quick .cfg-chips{grid-template-columns:minmax(max-content,1fr) 1fr;}
 .anim-cfg .cfg-chip{min-height:26px;padding:3px 7px;font-size:12px;
   gap:7px;text-align:left;}
 .anim-cfg .cfg-chip:not(.on){border-color:transparent;background:none;}
@@ -9688,8 +9702,10 @@ body.light .np-ftitle,body.light .np-ntitle{color:var(--ink);}
    things on it arrive */
 .story-play>.story-slide{position:absolute;left:0;top:0;
   animation:none!important;}
-/* (the end of the row can be scrolled clear of the side tabs) */
-.deck.editing.rail-right .story-row{padding-right:30px;}
+/* (the end of the row can be scrolled clear of the side tabs, and a card
+   that is lit is) */
+.deck.editing.rail-right .story-row{padding-right:30px;
+  scroll-padding-right:30px;}
 .deck.editing.rail-left .story-head{margin-left:34px;}
 .story-row{flex:1;min-width:0;display:flex;gap:8px;overflow-x:auto;
   padding-bottom:4px;scrollbar-width:thin;}
@@ -10498,9 +10514,10 @@ body.light .cd-grid th,body.light .cd-grid td:not(.cd-rowx){
 .cd-adds .dbtn{height:24px;font-size:12px;}
 /* the reading-order panel and its on-slide numbers */
 /* left:auto, or .sh-menu's left:0 wins the over-constrained box and the
-   panel opens on the left over the slide */
-.rd-order{position:fixed;left:auto;right:16px;top:110px;z-index:420;
-  width:252px;
+   panel opens on the left over the slide; a block, where .sh-menu is a
+   grid of three. Where it opens is openReadingOrder's. */
+.sh-menu.rd-order{display:block;position:fixed;left:auto;right:16px;top:110px;
+  z-index:420;width:252px;
   max-height:64vh;overflow-y:auto;padding:8px 10px 12px;}
 .rd-order .hd-lab{position:relative;padding-right:26px;}
 .rd-close{position:absolute;right:0;top:-4px;}

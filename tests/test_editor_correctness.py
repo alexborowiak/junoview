@@ -393,7 +393,7 @@ def test_the_animation_pane_does_not_need_a_selection(out):
     # moments
     assert "animPaneSync();animRibbonSync();" in out       # selection
     i = out.index("function seqEnd(commitIt){")
-    assert "animPaneSync();" in out[i:i + 900]             # mode closing
+    assert "animPaneSync();" in out[i:out.index("function seqHit(", i)]
     # the tiles act on the selection through setType, whose commit() calls
     # the pane's own render, and the whole-slide builds go through the same
     # commit

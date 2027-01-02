@@ -1593,6 +1593,7 @@
      an earlier slide or the one already there. */
   function goFresh(n){
     if(mode!=='view'){go(n);return;}
+    talkUncover();
     if(n===cur){
       showEndSet(false);
       if(!revealCount) return;
@@ -1714,11 +1715,16 @@
         syncLateButton();
       },1000);
   }
+  var talkBuildsAt=null;
   function talkBuilds(on){
+    var s=pres.slides[cur],was=talkBuildsAt,at=revealCount,plan=flipPlan(s);
     talkNoBuilds=on?1:0;
     /* a slide part-way through its builds must not be left showing
-       fewer things than it now claims to have */
-    if(talkNoBuilds) revealCount=0;
+       fewer things than it now claims to have, nor its book or its chart
+       go back. Played again, it is where it was. */
+    talkBuildsAt=talkNoBuilds?{s:s,k:at}:null;
+    if(talkNoBuilds) revealCount=stopsKept(s,plan,at);
+    else if(was&&was.s===s) revealCount=Math.min(was.k,slideStops(s));
     /* no toast: the button beside it says Skipped or Playing */
     syncTalk();renderSlide();presenterSync();
     advStepped();
@@ -1812,6 +1818,7 @@
     },secs*1000);
   }
   function advance(){
+    if(talkUncover()) return;
     autoStop();
     var s=pres.slides[cur];
     /* A flip book's frames are stops in this same sequence, so the space
@@ -1861,9 +1868,11 @@
     if(was!==!!on) setTimeout(presenterSync,0);
   }
   function backStep(){
+    if(talkUncover()) return;
     autoStop();
     if(showEndIs()){showEndSet(false);return;}
-    if(mode==='view'&&revealCount>0){revealCount--;renderSlide(true);
+    var to=mode==='view'?stopBack(pres.slides[cur],revealCount):-1;
+    if(to>=0){revealCount=to;renderSlide(true);
       presenterSync();
       advStepped();
       if(typeof narrStepped==='function') narrStepped();}
@@ -3449,6 +3458,9 @@
     if(d){
       if(typeof overlayHide==='function') overlayHide(d);
       d.hidden=true;
+      /* a docked one gives its room back */
+      if(barDocked()&&mode==='view'){
+        deckEl.classList.remove('openbar-left','openbar-top');applyZoom();}
     }
     drawerDoors().forEach(function(b){b.setAttribute('aria-expanded','false');});
   }
@@ -3508,6 +3520,10 @@
       drawerDoors().forEach(function(b){b.setAttribute('aria-expanded','false');});
       return;
     }
+    /* docked from the pop-up, it is no longer one: a press outside it and
+       Escape leave it where it is */
+    if(c.dock!=='pop'&&overlayStack.some(function(o){return o.menu===d;}))
+      overlayHide(d);
     if(c.dock!=='pop'&&d.hidden){d.hidden=false;renderDeckPresentationDrawer();}
     drawerDoors().forEach(function(b){
       b.setAttribute('aria-expanded',(!d.hidden).toString());});
@@ -3564,6 +3580,25 @@
     host.appendChild(w);
     return w;
   }
+  /* A file pressed in the drawer is shown, and the show goes on in it:
+     where this show left it, else its start, as with the Talk panel's
+     File. A project's file, and what has no slides of its own to show,
+     opens as it does from Home. */
+  function drawerShow(nm){
+    var f=presFacts(nm);
+    if(!f||(f.kind&&f.kind!=='logbook'&&f.kind!=='starboard')
+       ||f.group.length||binderOn()||binderHomeOf(nm)){
+      choosePresentation(nm);return;}
+    partShowAt['m:'+pres.name]=cur;
+    var at=partShowAt['m:'+nm];
+    goFile(function(){
+      noteOpenSlide(pres.name,cur);
+      lsSet(PFX+'last',nm);
+      loadPresentation(nm);activePane=-1;
+      cur=typeof at==='number'?at:0;
+    });
+    renderPresTabs();renderDeckPresentationDrawer();
+  }
   /* A closed drawer is not drawn. Redrawing it on every deck opened and
      talk started (each open deck's summary, and the version list read from
      IndexedDB and formatted) is wasted work. A hidden drawer is drawn when
@@ -3616,7 +3651,7 @@
           mine?'You are in this file':'Switch to “'+nm+'”',
           mine?null:function(){
             if(!barDocked()) closeDeckPresentationDrawer();
-            choosePresentation(nm);
+            drawerShow(nm);
           });
         var pinned=(typeof isPinnedPresentation==='function')
           &&isPinnedPresentation(nm);
@@ -3777,7 +3812,7 @@
        docked bar is part of the frame, not an overlay. */
     if(!barDocked()&&typeof overlayShow==='function')
       overlayShow($('#deck-pres-open')||null,d);
-    else d.hidden=false;
+    else {d.hidden=false;barApply();}
     /* drawn as it opens: a closed drawer is never kept up to date */
     renderDeckPresentationDrawer();
     drawerDoors().forEach(function(b){b.setAttribute('aria-expanded','true');});

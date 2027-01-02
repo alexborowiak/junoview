@@ -25,7 +25,8 @@ REAL_CLICKS = VARS + "var stepAsRun=null;\n" + "\n".join(
         "tlJoin", "animOut", "animOutPut", "animFocuses", "focusAdd",
         "textBy", "panelsOf", "pieceCount",
         "ensureOids", "mkDef", "mkOf", "mkIds", "mkHosts", "mkOn", "mkTies",
-        "stopAfterSet", "storyPut"))
+        "stopAfterSet", "storyPut", "orderedIdx", "arriveOrder",
+        "leaveAfter", "tlAnew", "animDeal"))
 
 
 # what else they ask: a show that plays its animations, no film, no code, and

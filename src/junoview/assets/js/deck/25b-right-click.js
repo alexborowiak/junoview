@@ -719,7 +719,7 @@
       cmOn(c.row('Reveal series one at a time','',function(){
         if(by){if(a.anim) delete a.anim.by;}
         else {
-          if(!a.anim) a.anim={type:'fade',order:nextAnimOrder(pres.slides[cur])};
+          if(!a.anim) a.anim={type:'fade',order:arriveOrder(pres.slides[cur],[a])};
           a.anim.by='series';
         }
         markDirty();renderSlide();renderFilm();
@@ -794,11 +794,12 @@
         return '\u201c'+labelCut(String(annotLabel(a))
           .replace(/^(Text|Shape|Equation|Image|Video): /,''),18)+'\u201d';}
       c.row('Replace '+nm(gone)+' with '+nm(comes),'',function(){
-        var s=pres.slides[cur];
-        if(!comes.anim) comes.anim={type:'fade',order:nextAnimOrder(s)};
+        var s=pres.slides[cur],was=timelineOf(s);
+        if(!comes.anim) comes.anim={type:'fade',order:arriveOrder(s,[comes])};
         if(gone.anim&&(gone.anim.order||0)>=(comes.anim.order||0)){
           comes.anim.order=nextAnimOrder(s);
           delete comes.anim.parts;
+          leaveAfter(s,was);
         }
         animOutPut(gone,comes.anim.order||0);
         markDirty();renderSlide();renderFilm();

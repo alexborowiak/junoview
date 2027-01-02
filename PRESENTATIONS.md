@@ -694,8 +694,8 @@ project's name.
 through builds and slides. On a slide containing notebook material, the down
 arrow opens the vertical code trail: one producing cell per screen in execution
 order. Up returns toward the slide, and left or right continues the talk. `B`
-makes the screen black and `W` white, a number and `Enter` goes to that slide,
-and `?` lists every key.
+makes the screen black and `W` white until the same key or the next step, a
+number and `Enter` goes to that slide, and `?` lists every key.
 
 **In a window**, on the Present tab and in the menu beside Present, plays the
 talk in the Junoview window and leaves the rest of the screen alone. A video

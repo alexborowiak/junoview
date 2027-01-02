@@ -207,18 +207,10 @@
       said='Movement added';
     } else {
       /* the three arrival treatments: reading order, one click each */
-      var order=(typeof orderedIdx==='function')
-        ?orderedIdx(s):(s.annots||[]).map(function(a,i){return i;});
-      var n=0;
-      order.forEach(function(i){
-        var a=(s.annots||[])[i];
-        if(!a||a.hide) return;
-        a.anim={type:(id==='cascade')?'rise':'fade',order:n};
-        if(id==='auto'&&n>0) a.anim.after=1;
-        n++;
-      });
-      if(!n){toast('Nothing on this slide yet');return;}
-      mopLate(s);
+      var n=animDeal(s,false,function(){
+        return {type:(id==='cascade')?'rise':'fade'};});
+      if(id==='auto') timelineOf(s).forEach(function(c,k){
+        if(k) stopAfterSet(s,k,1);});
       revealCount=0;
       said=(n===1)?(id==='auto'?'1 object plays by itself':'1 object, 1 click')
         :(id==='auto')
@@ -365,7 +357,8 @@
     cfgHead(host,'quick animate');
     var st=document.createElement('div');st.className='cfg-seqwhat';
     var done=seqArm.hits.length;
-    st.innerHTML='Press what appears on click <b>'+(seqArm.n+1)+'</b>';
+    st.innerHTML=seqType==='none'?'Press what is there from the start'
+      :'Press what appears on click <b>'+seqNext()+'</b>';
     host.appendChild(st);
     cfgNote(host,'Shift-click puts one on the same click as the last. '
       +'Hold 1\u20139 while clicking for a pause instead of a click.');
@@ -376,12 +369,10 @@
       if(!f[2]&&seqType!==f[0]) return;
       cfgChip(row,fxIcon(f[0]),f[1]+(f[2]?' ('+f[2]+')':''),seqType===f[0],
         f[3],
-        function(){seqType=f[0];seqSync();});
+        function(){seqPick(f[0]);});
     });
     var all=cfgChip(row,bic('grid'),'All effects\u2026',false,
-      '',function(){
-        fxpOpen(all,false,{now:function(){return seqType;},
-          pick:function(t){seqType=t;seqSync();}});});
+      '',function(){fxpOpen(all,false,true);});
     all.id='cfg-fx-quick';
     /* how much of a text box each click gives */
     cfgHead(host,'a text box arrives');
@@ -401,7 +392,7 @@
     acts.appendChild(u);
     var d=document.createElement('button');
     d.type='button';d.className='anim-mini primary';
-    d.textContent=done?('Finish ('+done+')'):'Finish';
+    d.textContent='Finish (Enter)';
     d.addEventListener('click',function(){seqEnd(true);});
     acts.appendChild(d);
     var c=document.createElement('button');

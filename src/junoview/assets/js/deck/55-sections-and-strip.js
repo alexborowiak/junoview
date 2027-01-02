@@ -3042,7 +3042,7 @@
       fn();
     });});
   }
-  var talkPanesKept=[];
+  var talkPanesKept=[],talkStoryKept=null;
   function setUIMode(m){
     /* a page of the project's own is up: the file under it is out of
        sight, so the show is the project's */
@@ -3163,7 +3163,10 @@
     if(m!=='edit'&&typeof seqOn==='function'&&seqOn()) seqEnd(true);
     /* the Story strip is the editor's; the show's stage is not its to
        watch (it would re-render the strip on every click of the show, and
-       its zoom would leak into the show) */
+       its zoom would leak into the show). It is back when the show ends,
+       as the panes are. */
+    if(startingTalk) talkStoryKept=
+      typeof storyKept==='function'?storyKept():null;
     if(m!=='edit'&&typeof storyOpen==='function'&&storyOpen()
        &&typeof storyShow==='function') storyShow(false);
     if(m!=='view'&&typeof closeDeckPresentationDrawer==='function')
@@ -3394,6 +3397,8 @@
       talkPanesKept.forEach(function(p){paneShow(p);});
       if(talkPanesKept.indexOf('notespane')>=0) renderNotesPane();
       talkPanesKept=[];
+      if(talkStoryKept) storyAgain(talkStoryKept);
+      talkStoryKept=null;
     }
   }
   function refresh(){
@@ -4306,6 +4311,14 @@
     var l=stage.querySelector('.annot-layer');
     if(l) selectAnnot(l,null);
   });
+  /* While presenting the room beside the slide is the show's too, and a
+     click there goes on as one on the slide does (15). Under a slide with
+     its code the stage is a page to scroll, and a board has no beside. */
+  if(stage) stage.addEventListener('click',function(ev){
+    if(mode==='view'&&ev.target===stage&&!overlayNow&&!inkTool
+       &&!isStarboard()&&!stage.querySelector('.vtrace')
+       &&!advNoClick()) advance();
+  });
   /* a press anywhere on the slide is not a slide chosen */
   if(stage) stage.addEventListener('mousedown',function(){
     slidePicked=false;},true);
@@ -4750,7 +4763,7 @@
       more.addEventListener('click',function(e){
         e.stopPropagation();
         /* the effects have a window of their own, that plays them */
-        if(strip.id==='anim-strip'){fxpOpen(more,false);return;}
+        if(strip.id==='anim-strip'){fxpOpen(more,false,seqOn());return;}
         if(!panel) build();
         if(!panel.hidden){overlayHide(panel);return;}
         /* the frame keeps the strip's width while the strip is in the
@@ -5974,11 +5987,11 @@
         e.preventDefault();backStep();}
       else if(e.key==='Enter'&&!/^(button|a|summary)$/.test(tag)){
         e.preventDefault();advance();}
-      /* Down and Up read the code under the slide. With none there and
-         nothing to scroll they step, as in PowerPoint's show */
+      /* Down and Up read the code under the slide. With none there they
+         step, as in PowerPoint's show. (A slide zoomed to one thing is
+         bigger than the screen too, and is not scrolled.) */
       else if((e.key==='ArrowDown'||e.key==='ArrowUp')
-         &&!stage.querySelector('.vtrace')
-         &&stage.scrollHeight<=stage.clientHeight+4){
+         &&!stage.querySelector('.vtrace')){
         e.preventDefault();
         if(e.key==='ArrowDown') advance(); else backStep();
       }

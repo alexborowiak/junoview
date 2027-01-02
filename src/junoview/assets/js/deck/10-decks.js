@@ -4159,6 +4159,7 @@
     } else delete pres.sections;
     if(cur>=pres.slides.length) cur=Math.max(0,pres.slides.length-1);
     activePane=-1;selAnnot=null;selSet=[];
+    if(typeof storyFollow==='function') storyFollow(sWas);
     /* Select by oid on the slide we land on. Set before refresh() so
        renderAnnots' paintSel draws it and showFmt at the end sees the same
        signature: a surviving selection must not read as a fresh one and
@@ -4304,6 +4305,7 @@
   }
   function undo(){
     if(histOnFiles()){if(folderUndoNext(folderUndos)>=0) fdpUndo();return;}
+    if(typeof seqHist==='function'&&seqHist(true)) return;
     /* read only here: a step back is an edit too */
     if(typeof roHere==='function'&&roHere()){roSay();return;}
     if(typeof nudgeSettle==='function') nudgeSettle();
@@ -4328,6 +4330,7 @@
   }
   function redo(){
     if(histOnFiles()){if(folderUndoNext(folderRedos)>=0) fdpRedo();return;}
+    if(typeof seqHist==='function'&&seqHist(false)) return;
     if(typeof roHere==='function'&&roHere()){roSay();return;}
     if(typeof nudgeSettle==='function') nudgeSettle();
     if(typeof jnSettle==='function') jnSettle();
@@ -4356,6 +4359,7 @@
       return;
     }
     if(u) u.disabled=!undoStack.length&&!can(true)
+      &&!(typeof seqOn==='function'&&seqOn())
       &&!(typeof cpsCanUnmake==='function'&&cpsCanUnmake());
     if(r) r.disabled=!redoStack.length&&!can(false);
   }
