@@ -640,7 +640,6 @@ body.th-contrast .rbn-tabs .rbn-tab.rbn-ctx[aria-selected="true"]{color:#fff;}
    (.cmt-link, later in the file, would set the pane's font and accent) */
 .cmt-row .cmt-name{margin-right:auto;font:11.5px var(--sans);
   color:var(--chrome-ink-2);}
-.cmt-reedit{font-size:11px;margin-left:6px;}
 /* a custom show's length beside its name */
 .pl-cutlen{color:var(--chrome-ink-3);font-size:11px;margin-left:4px;
   flex:none;white-space:nowrap;}
@@ -11732,6 +11731,8 @@ body.jv-inking .deck-toast{bottom:64px;}
   color:var(--warning,#f0a848);}
 .film-mark.cmt .bic{width:10px;height:10px;}
 .compane .selpane-list{display:flex;flex-direction:column;gap:8px;}
+/* (the list scrolls; what is in it keeps its height) */
+.compane .selpane-list>*{flex:none;}
 .cmt-tabs{margin:-2px -10px 2px;}
 .cmt-compose{display:flex;flex-direction:column;gap:5px;}
 .cmt-on{font:11.5px var(--sans);color:var(--chrome-ink-2);}
@@ -11757,11 +11758,15 @@ body.jv-inking .deck-toast{bottom:64px;}
   white-space:pre-wrap;overflow-wrap:anywhere;}
 .cmt-re{margin-left:10px;padding-left:8px;border-left:1px solid
   var(--chrome-line);display:flex;flex-direction:column;gap:2px;}
+/* who replied and when, and the way to change it */
+.cmt-refoot{display:flex;align-items:baseline;gap:10px;}
+.cmt-refoot .cmt-link{font:11px var(--sans);}
 .cmt-acts{display:flex;gap:4px;flex-wrap:wrap;}
 .cmt-act{padding:3px 8px;font-size:10.5px;}
 .cmt-done>summary{cursor:pointer;font:600 11px var(--sans);
   color:var(--chrome-ink-2);padding:4px 0;}
 .cmt-done>.cmt-card{margin-top:6px;}
+.cmt-done>.cmt-slide{display:block;max-width:100%;}
 
 /* ---- Proofread: the pane, and the tints in the text ----
    The tints are the browser's highlight ranges (lbProofPaint): a colour for

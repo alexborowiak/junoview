@@ -83,3 +83,43 @@ def test_the_review_export_and_the_pdf_carry_them(open_deck):
       .forEach(n=>n.remove());const r=window.SemDeckPrint('slides');
       return !!(r&&r.querySelector('.print-comments'));})()""")
     assert root2 is False
+
+
+SETTLED = [
+    {"layout": "blank", "sid": "s0", "annots": [
+        {"k": "image", "x": 70, "y": 60, "w": 10, "h": 17, "src": SQUARE}],
+     "comments": [
+        {"id": "a1", "text": "Still to do", "t": 1},
+        {"id": "a2", "text": "Sorted on one", "t": 2, "done": 1}]},
+    {"layout": "blank", "sid": "s1", "annots": [], "comments": [
+        {"id": "b1", "text": "Sorted on two", "t": 3, "done": 1}]}]
+
+
+def test_the_resolved_list_stays_open_while_one_is_changed(open_deck):
+    pg = open_deck(SETTLED)
+    open_pane(pg)
+    pg.click("#compane [role=tab]:has-text('All slides')")
+    pg.click("#compane .cmt-done summary")
+    # each is under its slide, as the open ones are, and no heading is
+    # squeezed by a list longer than the pane
+    assert pg.evaluate(
+        "[...document.querySelectorAll('#compane .cmt-slide')]"
+        ".map(h=>[h.textContent.split(':')[0],"
+        "h.scrollHeight<=h.clientHeight+1])") == [
+            ["Slide 1", True], ["Slide 1", True], ["Slide 2", True]]
+    pg.click("#compane [data-cm=b1] button:has-text('Edit')")
+    pg.wait_for_timeout(200)
+    assert pg.evaluate("document.activeElement.classList"
+                       ".contains('cmt-edit')")
+    # the box being typed in and its buttons are in view
+    assert pg.evaluate(
+        "()=>{const b=document.querySelector('#compane-body')"
+        ".getBoundingClientRect(),s=[...document.querySelectorAll("
+        "'#compane [data-cm=b1] button')].find(x=>x.textContent==='Save')"
+        ".getBoundingClientRect();return s.height>0&&s.bottom<=b.bottom+1;}")
+    pg.keyboard.type("!")
+    pg.keyboard.press("Control+Enter")
+    pg.wait_for_timeout(200)
+    assert pg.evaluate("document.querySelector('#compane .cmt-done').open")
+    assert pg.evaluate("document.querySelector('#compane [data-cm=b1] "
+                       ".cmt-text').textContent").endswith("!")
