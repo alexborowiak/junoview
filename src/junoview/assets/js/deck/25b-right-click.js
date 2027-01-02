@@ -903,7 +903,7 @@
         'Everything this object is linked to','tree');
       cmOn(c.row('Link lines','',function(){lnkLinesSet(!lnkLinesOn);},
         'An arrow for each link of what is selected','route'),lnkLinesOn);
-      cmOn(c.row('Every link on the slide','',function(){
+      cmOn(c.row('Every link on the '+pageWord(),'',function(){
         lnkAllSet(!lnkAllOn);},null,'route'),lnkAllOn);
     }
     if(linked&&!inst) c.row('Unlink','',function(){cmpUnlinkSel();},
@@ -1017,7 +1017,7 @@
       guide=!!line||gbPickedHere()>=0;
     cmGuideRows(b.sec,row,at,kind,line);
     b.sec('panels');
-    lit('Layers','','#hm-layers','Everything on this slide','objects');
+    lit('Layers','','#hm-layers','Everything on this '+pageWord(),'objects');
     lit('Speaker notes','','#hm-notes',null,'doc');
     lit('Comments','','#comments-btn',null,'comment');
     row('History','',door('#hm-history'),'Go back to an earlier version',
@@ -1026,7 +1026,7 @@
     b.sec('marks');
     lit('Grid','G','#vw-grid',null,'grid');
     lit('Rulers','R','#vw-rulers',null,'rulers');
-    if(lnkAnyInDeck()) cmOn(row('Every link on the slide','',function(){
+    if(lnkAnyInDeck()) cmOn(row('Every link on the '+pageWord(),'',function(){
       lnkAllSet(!lnkAllOn);},null,'route'),lnkAllOn);
     b.sec('find');
     row('Find and replace','Ctrl+F',function(){

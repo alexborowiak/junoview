@@ -319,6 +319,30 @@ def test_a_pptx_hands_its_formulas_back():
     assert items[0]["i"] is False
 
 
+@pytest.mark.parametrize("jc, side", [
+    (None, "center"), ("left", "left"), ("right", "right")])
+def test_an_equation_is_at_the_side_of_its_box_that_it_says(jc, side):
+    """PowerPoint goes by the formula's own justification, never by the
+    paragraph's: the box's words are left unless they say otherwise."""
+    spec = _spec(**({"jc": jc} if jc else {}))
+    spec["slides"][0]["items"][0]["align"] = "left"
+    data, xml = _slide(spec)
+    assert f'<m:jc m:val="{side}"/>' in xml
+    it = read_pptx(data, "x.pptx")["spec"]["slides"][0]["items"][0]
+    assert it["align"] == side
+
+
+def test_a_formula_over_words_does_not_say_where_the_words_go():
+    spec = _spec()
+    it = spec["slides"][0]["items"][0]
+    it["align"] = "right"
+    it["paras"].append({"runs": [{"t": "Words"}], "lvl": 0})
+    data, _ = _slide(spec)
+    got = read_pptx(data, "x.pptx")["spec"]["slides"][0]["items"][0]
+    assert [p["align"] for p in got["paras"]] == ["center", "right"]
+    assert got["align"] == "right"
+
+
 def test_a_box_beside_other_alternate_content_is_read_as_before():
     """only a Choice that holds maths is read instead of its Fallback"""
     src = (Path(assets.__file__).parents[1] / "notebook"

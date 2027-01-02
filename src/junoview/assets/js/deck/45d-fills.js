@@ -675,7 +675,7 @@
   function blendMenu(m){
     m.innerHTML='';
     var s=pres.slides[cur],a=s&&annotByIdx(s,selAnnot),now=blendOf(a);
-    menuHead(m,'how the object mixes with what is under it');
+    menuHead(m,'how it mixes with what is under it');
     BLENDS.forEach(function(p){
       var b=document.createElement('button');
       b.type='button';b.className='dc-mi blend-mi';

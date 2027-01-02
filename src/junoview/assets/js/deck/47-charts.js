@@ -2439,27 +2439,27 @@
         });
       });
       r.appendChild(nm);
-      if(chartY2Ok(ct)){
-        btn(r,se.axis==='y2'?'Right':'Left',se.axis==='y2',function(){
-          chartPaneWrite(function(a2){var s2=ser(a2,si); if(!s2) return;
-            if(s2.axis==='y2') delete s2.axis; else s2.axis='y2';},
-            'ax-'+si);},
-          'Use the left or the right axis','ax-'+si);
-        if(isBar) btn(r,'Line',se.ct==='line',function(){
-          chartPaneWrite(function(a2){var s2=ser(a2,si); if(!s2) return;
-            if(s2.ct==='line') delete s2.ct; else s2.ct='line';},'ln-'+si);},
-          'Draw this series as a line','ln-'+si);
-        btn(r,'Trend',!!se.trend,function(){
-          chartPaneWrite(function(a2){var s2=ser(a2,si); if(!s2) return;
-            if(s2.trend) delete s2.trend; else s2.trend='linear';},
-            'tr-'+si);},
-          'Add a trend line','tr-'+si);
-      }
       btn(r,se.hide?'Hidden':'Shown',!se.hide,function(){
         chartPaneWrite(function(a2){var s2=ser(a2,si); if(!s2) return;
           if(s2.hide) delete s2.hide; else s2.hide=1;},'sh-'+si);},
         'Show or hide this series',
         'sh-'+si);
+      if(chartY2Ok(ct)){
+        btn(r,se.axis==='y2'?'Right axis':'Left axis',se.axis==='y2',function(){
+          chartPaneWrite(function(a2){var s2=ser(a2,si); if(!s2) return;
+            if(s2.axis==='y2') delete s2.axis; else s2.axis='y2';},
+            'ax-'+si);},
+          'Measure it on the left or the right axis','ax-'+si);
+        if(isBar) btn(r,'As a line',se.ct==='line',function(){
+          chartPaneWrite(function(a2){var s2=ser(a2,si); if(!s2) return;
+            if(s2.ct==='line') delete s2.ct; else s2.ct='line';},'ln-'+si);},
+          'Draw this series as a line','ln-'+si);
+        btn(r,'Trend line',!!se.trend,function(){
+          chartPaneWrite(function(a2){var s2=ser(a2,si); if(!s2) return;
+            if(s2.trend) delete s2.trend; else s2.trend='linear';},
+            'tr-'+si);},
+          'Draw a straight line through its points','tr-'+si);
+      }
       var tags=[],helpers=chartY2Ok(ct)||isH;
       if(se.err&&helpers) tags.push('\u00b1 error bars');
       if(se.band&&helpers&&!isH&&ct!=='area') tags.push('band');

@@ -297,7 +297,7 @@ def test_only_the_version_chosen_last_is_drawn():
     come. The first, arriving last, is not drawn under the name of the
     second: "Go back to this version" would bring back the wrong one."""
     got = run_json("""
-var histSel='',histAgainst='',pres={},wait={};
+var histSel='',histAgainst='',histHead='',pres={},wait={};
 function normPres(p){return p;}
 function snapRead(id){return new Promise(function(f){wait[id]=f;});}
 var body={innerHTML:''},ov={querySelector:function(){return body;}};

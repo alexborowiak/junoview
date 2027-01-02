@@ -7758,6 +7758,10 @@
         var deco=(a.u?'underline ':'')+(a.strike?'line-through':'');
         if(deco.trim()) d2.style.textDecoration=deco.trim();
         if(a.align) d2.style.textAlign=a.align;
+        /* the maths library centres a display formula whatever its box
+           says, so a box that is one equation puts it there by class */
+        if((a.align==='left'||a.align==='right')&&refEqWhole(a))
+          d2.classList.add('an-eq-'+a.align);
       /* Markers travel with the words. `list-style-position` defaults to
          `outside`, which pins every bullet to the fixed 1.15em gutter, so a
          centred or right-aligned list would have its words in the middle

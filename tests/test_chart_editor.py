@@ -490,7 +490,8 @@ def test_the_pane_and_its_doors(out):
     pane = out.split("function chartPaneSync(now){")[1].split(
         "\n  function chartBoot(){")[0]
     for word in ("A stacked chart", "Logarithmic value axis", "Data labels",
-                 "Axis titles", "'Series'", "'Trend'", "'Line'", "'Right'",
+                 "Axis titles", "'Series'", "'Trend line'", "'As a line'",
+                 "'Right axis'",
                  "Edit numbers", "Refresh from table"):
         assert word in pane, word
     # a rename moves the ties that name the series

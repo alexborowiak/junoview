@@ -630,7 +630,7 @@
     show('#tx-list-levels',isText&&isNum);
     /* the three alignments, in the row and showing which is on */
     var alg=isText?selWord('align',function(x){
-      return x.align||'left';}):'';
+      return x.align||(refEqWhole(x)?'center':'left');}):'';
     show('#fmt-al-left',isText&&isNum,alg==='left');
     show('#fmt-al-center',isText&&isNum,alg==='center');
     show('#fmt-al-right',isText&&isNum,alg==='right');

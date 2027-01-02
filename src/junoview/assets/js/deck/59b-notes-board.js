@@ -2808,7 +2808,11 @@
         return n.id===x.id;});});
       var host=selHost(),onRbn=host!==selbar;
       selbar.hidden=onRbn||!B.sel.length;
-      bar.hidden=!onRbn&&!!B.sel.length;
+      /* the pane's search gives way to the selection's bar; search and
+         Graph are there while there are notes to find or draw */
+      var bare=!onPage&&!B.st.q&&shownPages().every(jnNoNotes);
+      bar.hidden=!onRbn&&(!!B.sel.length||bare);
+      if(!onPage&&B.graphB) B.graphB.hidden=bare&&!jnGraphOnFor(B);
       host.innerHTML='';selFolds=[];
       if(onRbn){
         var lab=document.getElementById('jn-sel-lab');
@@ -3388,8 +3392,10 @@
       var ic=jnEl('span','jn-empty-ic');
       var v=B.st.view;
       /* an empty notes page shows nothing but its imports: the Take a
-         note box above it is the way in */
-      var bare=!searching&&!B.st.ntype&&v==='notes';
+         note box above it is the way in. The pane's Add note is at its
+         foot, so the pane says what it is for. */
+      var none=!searching&&!B.st.ntype&&v==='notes',
+        bare=none&&o.kind!=='pane';
       ic.innerHTML=v==='bin'?bic('trash'):v==='arch'?bic('archive')
         :v==='due'?bic('clock'):v==='days'?bic('calendar')
         :v==='tpl'?bic('template'):bic('notes');
@@ -3399,9 +3405,11 @@
         :v==='arch'?'No archived notes':v==='due'?'No reminders'
         :v==='days'?'No daily notes yet'
         :v==='tpl'?'No templates yet'
-        :''));
+        :'No notes yet'));
       /* (design pass 5: how to begin, where the page is empty) */
-      var how=!ps.length||searching?'':v==='bin'?''
+      var how=none&&!bare?'Add note writes one here, to paste or link into '
+          +'this '+(kindWord(presKind(pres))||'presentation')
+        :!ps.length||searching?'':v==='bin'?''
         :v==='arch'?'Archive puts a note away without deleting it'
         :v==='due'?'Reminder, on a note, adds one'
         /* what a template is, where there is none */

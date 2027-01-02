@@ -1331,9 +1331,9 @@
       'Also draw the links of the objects at the other end',function(){
         lnkGroupSet(!lnkGroupOn);again();});
     var all=lnkCheckRow(box,lnkAllOn,LNK_LINE,
-      withSel?(isStarboard()?'Entire board':'Entire slide')
+      withSel?'Entire '+pageWord()
         :'Show every link line',
-      'Draw every link on this '+(isStarboard()?'board':'slide'),
+      'Draw every link on this '+pageWord(),
       function(){lnkAllSet(!lnkAllOn);again();});
     all.id='lnk-show-all';
     if(withSel){

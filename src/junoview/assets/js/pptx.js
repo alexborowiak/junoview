@@ -460,7 +460,8 @@ window.JunoPptx = (function () {
      this file's own go in: Cambria Math at the words' size (`omk` times
      it, what the slide draws its maths at), in the words' colour unless
      the formula names one. A display formula is an m:oMathPara alone in
-     its paragraph; its number is the equation's own, at the right
+     its paragraph, in the middle of its box or at the side `run.jc`
+     names; its number is the equation's own, at the right
      margin, as PowerPoint and Word set one typed after a #. */
   var M_NS = 'http://schemas.openxmlformats.org/officeDocument/2006/math';
   function mathRun(item, page, run) {
@@ -492,7 +493,8 @@ window.JunoPptx = (function () {
         + rp({}) + '<m:t>' + esc(run.no) + '</m:t></m:r></m:e></m:eqArr>';
     x = '<m:oMath xmlns:m="' + M_NS + '">' + x + '</m:oMath>';
     if (run.d) x = '<m:oMathPara xmlns:m="' + M_NS + '"><m:oMathParaPr>'
-      + '<m:jc m:val="center"/></m:oMathParaPr>' + x + '</m:oMathPara>';
+      + '<m:jc m:val="' + (/^(left|right)$/.test(run.jc) ? run.jc : 'center')
+      + '"/></m:oMathParaPr>' + x + '</m:oMathPara>';
     return '<a14:m xmlns:a14="' + A14_NS + '">' + x + '</a14:m>';
   }
   var A14_NS = 'http://schemas.microsoft.com/office/drawing/2010/main';

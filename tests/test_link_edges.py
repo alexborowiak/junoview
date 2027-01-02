@@ -42,10 +42,10 @@ def test_all_links_needs_no_selection_and_has_doors_that_do_not(out):
     html = assets.deck_html()
     assert 'id="vw-links"' in html and 'id="vw-links-menu"' in html
     assert "if(lnkGroupOn&&sel.length&&!lnkAllOn){" in out
-    assert "'Connected group'" in out and "'Entire slide'" in out
+    assert "'Connected group'" in out and "'Entire '+pageWord()" in out
     assert "function lnkConsolidatePlan(sc){" in out
     # a row that is on or off, on the page's menu where there is a link
-    assert ("if(lnkAnyInDeck()) cmOn(row('Every link on the slide','',"
+    assert ("if(lnkAnyInDeck()) cmOn(row('Every link on the '+pageWord(),'',"
             "function(){\n      lnkAllSet(!lnkAllOn);},null,'route'),"
             "lnkAllOn);") in out
     assert "'vw-links':'show all links" in out

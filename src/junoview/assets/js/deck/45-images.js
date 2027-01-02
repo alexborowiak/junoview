@@ -605,7 +605,7 @@
     imgPaneSig=imgPaneSigOf(rows);
     if(!rows.length){
       list.innerHTML='<div class="selpane-empty">None on this '
-        +(isStarboard()?'board':'slide')+'.</div>';
+        +pageWord()+'.</div>';
       return;
     }
     rows.forEach(function(r){list.appendChild(imgRow(r));});

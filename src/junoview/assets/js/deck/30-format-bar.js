@@ -285,6 +285,26 @@
       JSON.stringify(arr.slice(0,12)));}catch(e){}
     quickSwatchSync(true);
   }
+  /* a colour as it is drawn, however it was written */
+  function colDrawn(v){
+    return String(tokVal(v)||'').replace(/\s/g,'').toLowerCase();}
+  /* Each colour once: one of this file's colours, picked as itself and as
+     its number, is one swatch, the one that follows the file. What draws
+     nothing here (the section's colour, on a slide in no section) is left
+     out. */
+  function colsOnce(list){
+    var own={},seen={};
+    Object.keys(tokens().c).forEach(function(k){
+      var d=colDrawn('@'+k);
+      if(d&&!own[d]) own[d]='@'+k;});
+    return list.map(function(v){
+      return tokRef(v)?v:own[colDrawn(v)]||v;
+    }).filter(function(v){
+      var d=colDrawn(v),had=seen[d];
+      seen[d]=1;
+      return !!d&&!had;
+    });
+  }
   /* what a chip for a stored colour is called */
   function colorLabel(str){
     var k=tokRef(str),sh=tokShadeOf(str);
@@ -836,7 +856,7 @@
   function renderSwRecents(menu){
     var box=menu.querySelector('.sw-recrow');
     if(!box) return;
-    var rec=recentColors().slice(0,7);
+    var rec=colsOnce(recentColors()).slice(0,7);
     box.innerHTML='';
     box.hidden=!rec.length;
     if(!rec.length) return;
@@ -2358,15 +2378,8 @@
      circles would outshout the page. */
   var quickSwatchSync=function(){};
   function quickRow(){
-    var out=[],seen={};
-    recentColors().forEach(function(s){
-      if(out.length>=6||seen[s]) return;
-      seen[s]=1;out.push(s);});
-    Object.keys(tokens().c).forEach(function(k){
-      var ref='@'+k;
-      if(out.length>=6||seen[ref]) return;
-      seen[ref]=1;out.push(ref);});
-    return out;
+    return colsOnce(recentColors().concat(
+      Object.keys(tokens().c).map(function(k){return '@'+k;}))).slice(0,6);
   }
   function quickSwatchBoot(){
     var hosts=[['#fmt-txquick','text'],['#fmt-bgquick','fill'],
@@ -2428,9 +2441,9 @@
     }
     function mark(){
       hosts.forEach(function(h){
-        var now=curColor(h.target);
+        var now=colDrawn(curColor(h.target));
         $$('.qk-sw',h.el).forEach(function(b){
-          var on=(now===b.dataset.c);
+          var on=!!now&&now===colDrawn(b.dataset.c);
           b.classList.toggle('on',on);
           b.setAttribute('aria-pressed',on.toString());
           name(b,h);
@@ -5140,7 +5153,8 @@
   function hasContext(a){
     if(!a) return false;
     if(a.k==='cell') return !!(a.ref||a.part||a.lockver);
-    if(a.k==='flip') return !!(a.frames&&a.frames.length);
+    if(a.k==='flip') return (a.frames||[]).some(function(f){
+      return !!(f&&f.ref);});
     return false;
   }
   function stripContext(cp){
@@ -5151,9 +5165,16 @@
     /* a picture's link back to the file it came from -- what Refresh
        follows, and the only thing fkey is for */
     delete cp.fkey;delete cp.fname;
-    /* a flip book is a LIST of refs; emptied, it is exactly the newborn
-       flip book the Insert button makes */
-    if(cp.k==='flip'){cp.frames=[];cp.at=0;}
+    /* a flip book keeps its pictures. Its notebook pages become blank
+       leaves, so the other pages keep their numbers and what is tied to
+       them; with no picture in it, it is the empty book the Insert button
+       makes */
+    if(cp.k==='flip'&&hasContext(cp)){
+      cp.frames=cp.frames.some(function(f){return f&&!f.ref;})
+        ?cp.frames.map(function(f){
+          return f&&f.ref?(f.label?{own:1,label:f.label}:{own:1}):f;}):[];
+      if(!cp.frames.length) cp.at=0;
+    }
     return cp;
   }
   function cloneAnnots(idxs,dx,dy,bare){

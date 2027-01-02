@@ -71,7 +71,7 @@ def test_the_gaps_change_and_the_sizes_do_not():
     got = _run("""[4,8,14].map(function(g){return page([
       u('h',20,10,320,30,'text',{head:1,top:1}),
       u('p',80,50,260,130,'pic')],g);})""")
-    for g, q in zip((4, 8, 14), got):
+    for g, q in zip((4, 8, 14), got, strict=True):
         assert q["h"] == [0, 0, 300, 10] or q["h"][2] == 300
         assert q["p"] == [60, 10 + g, 180, 80]
 

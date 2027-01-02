@@ -32,6 +32,11 @@
     return k==='logbook'?'logbook':k==='starboard'?'starboard'
       :k==='notes'?'notes page':'';
   }
+  /* what one of its pages is called, in a message */
+  function pageWord(p){
+    var k=presKind(arguments.length?p:pres);
+    return k==='logbook'?'page':k==='starboard'?'board':'slide';
+  }
   /* What goes away. Tagged once at boot onto the groups and every control
      in them, so a control a ribbon layout (07) moves into a group of its
      own keeps the tag and still goes. kindHides answers for one element;

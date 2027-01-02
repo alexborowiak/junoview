@@ -10,6 +10,9 @@ colour appears at the head of both quick rows.
 
 from __future__ import annotations
 
+import json
+
+from helpers_js import lift_fn, lift_var, run_json
 from junoview import assets
 
 
@@ -74,11 +77,37 @@ def test_every_colour_you_pick_is_a_colour_you_used(out):
     assert "function cpRecent()" not in out
 
 
+def _quick(recent):
+    """quickRow, with these as the colours last used."""
+    bar = assets.load("js/deck/30-format-bar.js")
+    ann = assets.load("js/deck/15-annotations.js")
+    return run_json("\n".join(
+        [lift_var(ann, "TOKENS_DEFAULT")]
+        + [lift_fn(ann, f) for f in ("tokRef", "tokShadeOf", "tokVal")]
+        + [lift_fn(bar, f) for f in ("colDrawn", "colsOnce", "quickRow")]
+    ) + """
+var pres={slides:[]},cur=0,paintSlide=null;
+function tokens(){return TOKENS_DEFAULT;}
+function sectionColorFor(){return '';}
+function recentColors(){return """ + json.dumps(recent) + """;}
+console.log(JSON.stringify(quickRow()));""")
+
+
+def test_a_colour_is_offered_once_however_it_was_written():
+    """A highlight keeps its colour as a number, so the deck's own green
+    was there twice: as that number and as itself."""
+    assert _quick(["#46a892", "@calm", "#F0A848"]) == [
+        "@calm", "@lift", "@accent", "@warm", "@ink", "@quiet"]
+    # the section's colour, on a slide in no section, would be a blank chip
+    assert "@section" not in _quick(["@section"])
+
+
 def test_the_quick_row_is_the_colours_you_last_used(out):
-    assert "  function quickRow(){" in out
-    assert "    recentColors().forEach(function(s){" in out
-    # ...padded with the deck's own, so a fresh deck still leads with its six
-    assert "      if(out.length>=6||seen[ref]) return;" in out
+    # padded with the deck's own, so a fresh deck still leads with its six
+    assert _quick([]) == ["@accent", "@warm", "@lift", "@calm", "@ink",
+                          "@quiet"]
+    assert _quick(["#123456", "@lift"]) == [
+        "#123456", "@lift", "@accent", "@warm", "@calm", "@ink"]
     assert "      var row=quickRow();" in out
     assert "          b.style.background=tokVal(ref);" in out
     # ...each named by what it colours, as the button over it is
@@ -100,7 +129,7 @@ def test_the_menu_reads_recent_then_deck_then_standard(out):
     # the deck row is built in between, not at the very top as before
     assert "        menu.insertBefore(row,menu.querySelector('.sw-stdlab'));" in out
     assert "    lab.className='fmt-lab';lab.textContent='Recently used';" in out
-    assert "    var rec=recentColors().slice(0,7);" in out
+    assert "    var rec=colsOnce(recentColors()).slice(0,7);" in out
 
 
 def test_opening_the_door_keeps_the_caret(out):

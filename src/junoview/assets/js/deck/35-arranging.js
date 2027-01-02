@@ -23,8 +23,8 @@
       :idxs[idxs.length-1]===idxs.length-1;
     /* say the words promised above, not a bare return */
     if(atEnd){
-      toast(front?'Already in front of everything on this page'
-        :'Already behind everything on this page');
+      toast((front?'Already in front of everything on this '
+        :'Already behind everything on this ')+pageWord());
       return;
     }
     var before=s.annots;
@@ -4835,7 +4835,7 @@
     else if(pinned(a)) row('Locked','Position');
     if(a.grp!=null) row('Group','In a group');
     if(layFolder(a)) row('Folder',layFolder(a));
-    if(a.hide) row('Hidden','Hidden on the '+(isLogbook()?'page':'slide'));
+    if(a.hide) row('Hidden','Hidden on the '+pageWord());
     if(hohOf(a)) row('In '+hohWhere(),hohSay(hohOf(a)));   /* handouts */
     if(a.op!=null&&+a.op<1) row('Opacity',Math.round(+a.op*100)+'%');
     var an=[];

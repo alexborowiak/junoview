@@ -758,7 +758,7 @@ body.th-contrast .rbn-tabs .rbn-tab.rbn-ctx[aria-selected="true"]{color:#fff;}
 body.light .tok-nm{color:var(--ink-2);}
 /* AutoCorrect's list (22): the person's own rows, then every built-in one
    in two columns of ticks */
-.sh-menu.ac-pop{width:min(380px,94vw);}
+.sh-menu.ac-pop{width:min(460px,94vw);}
 .ac-pop .find-ck{padding:2px 4px;border-radius:5px;color:var(--chrome-ink);
   min-width:0;}
 .ac-pop .find-ck:hover{background:var(--surface-hover);}
@@ -769,7 +769,10 @@ body.light .tok-nm{color:var(--ink-2);}
 .tok-pop .ac-f .ff-in{width:100%;box-sizing:border-box;}
 .ac-pop :is(.ac-new,.ac-row) .dbtn{flex:none;}
 .ac-row{display:flex;align-items:center;gap:8px;padding:2px 4px;}
-.ac-pair{display:flex;flex:1;gap:8px;font-size:11.5px;min-width:0;}
+/* (what is typed is shown as typed: the interface's typeface draws -> as an
+   arrow) */
+.ac-pair{display:flex;flex:1;gap:8px;font-size:11.5px;min-width:0;
+  font-variant-ligatures:none;}
 .ac-pair>span{flex:1;overflow:hidden;text-overflow:ellipsis;
   white-space:nowrap;}
 .ac-all .ac-pair>span:first-child{flex:none;width:86px;}
@@ -3478,7 +3481,8 @@ body.light #dc-play.primary:not(:hover){
 /* Settings with a name each: the names down one column, each control
    beside its own, and the window as wide as they need */
 .sh-menu.opt-panel.opt-names:not([hidden]){display:grid;width:max-content;
-  min-width:0;grid-template-columns:max-content max-content;
+  min-width:0;max-width:min(94vw,600px);
+  grid-template-columns:max-content minmax(0,max-content);
   align-items:center;gap:7px 14px;}
 .opt-names>.hd-lab{grid-column:1;padding:0;font-size:12px;font-weight:400;}
 .opt-names>.opt-row{grid-column:2;}
@@ -4646,14 +4650,16 @@ button.an-code-more:focus-visible{opacity:1;outline:none;
 .mediapane .md-btns{gap:6px;flex-wrap:wrap;}
 .mediapane .md-info{opacity:.75;font-size:11px;}
 .mediapane .empty > *:not(#md-name){display:none;}
-/* The Chart pane. Rows wrap; a series row is a colour well, its name and
-   the switches; the pressed switch wears the accent. */
+/* The Chart pane. Rows wrap; a series is its colour, its name and Shown on
+   one line, and how it is drawn on the next; the pressed switch wears the
+   accent. */
 .chartpane .cp-row{flex-wrap:wrap;gap:4px;align-items:center;}
 .chartpane .cp-series{padding:4px 0;border-top:1px solid #ffffff12;}
 .chartpane .cp-col{width:26px;height:22px;padding:0;flex:none;
   border:1px solid #ffffff26;border-radius:4px;background:none;
   cursor:pointer;}
 .chartpane .cp-name,.chartpane .cp-text{flex:1 1 90px;min-width:70px;}
+.chartpane .cp-series .cp-name{flex-basis:150px;}
 .chartpane .cp-btn{font-size:11px;padding:2px 7px;}
 .chartpane .cp-btn.on{background:color-mix(in srgb,var(--accent) 22%,
   transparent);border-color:color-mix(in srgb,var(--accent) 55%,
@@ -4700,8 +4706,9 @@ button.an-code-more:focus-visible{opacity:1;outline:none;
 .chart-gallery .ck-pic{width:68px;height:45px;}
 /* a number box of the pane, its word beside it */
 .chartpane .cp-num,.chart-data .cp-num{width:76px;flex:none;}
-.chartpane .cp-lim{display:flex;align-items:center;gap:5px;
+.chartpane .cp-lim{display:flex;align-items:center;gap:5px;flex:1 1 0;
   font-family:var(--sans);font-size:11px;color:var(--chrome-ink-2);}
+.chartpane .cp-lim .cp-num{flex:1 1 76px;min-width:0;}
 /* an axis's name and its Automatic, over its least and most */
 .chartpane .cp-limhead{display:flex;align-items:center;
   justify-content:space-between;}
@@ -10640,12 +10647,13 @@ body.light .strip-nav{border-left-color:var(--line);
 .sh-menu.strip-all .fx-strip>.hd-lab,.sh-menu.strip-all .fx-strip>.lay-sec{
   display:none;}
 /* every row ends at the window's edge: tiles of one size in columns, the
-   text boxes, as wide as their names, sharing what is left */
-:is(#layout-strip-all,#anim-strip-all) .fx-strip{display:grid;
+   text boxes' wide enough for their names */
+:is(#layout-strip-all,#anim-strip-all,#tx-strip-all) .fx-strip{display:grid;
   grid-template-columns:repeat(auto-fill,minmax(64px,1fr));}
-:is(#layout-strip-all,#anim-strip-all) .fx-strip>*{width:auto;min-width:0;}
-#tx-strip-all{width:640px;}
-#tx-strip-all .fx-strip>*{flex:1 0 auto;}
+:is(#layout-strip-all,#anim-strip-all,#tx-strip-all) .fx-strip>*{width:auto;
+  min-width:0;}
+#tx-strip-all .fx-strip{
+  grid-template-columns:repeat(auto-fill,minmax(108px,1fr));}
 body.light .sh-menu.strip-all{background:var(--chrome-2);
   border-color:var(--line);}
 /* the direction and the duration beside the effects, one over the other */
@@ -13382,6 +13390,13 @@ body.cp-dropping .an-tx::selection{background:transparent;}
 .an-eqno{position:absolute;right:.2em;top:50%;transform:translateY(-50%);
   white-space:nowrap;pointer-events:none;}
 .an-eqno.is-l{right:auto;left:.2em;}
+/* an equation at a side of its box, clear of a number on that side */
+.an-item.an-eq-left mjx-container[display="true"]{text-align:left;}
+.an-item.an-eq-right mjx-container[display="true"]{text-align:right;}
+.an-item.an-eq-left:has(>.an-eqno.is-l) mjx-container[display="true"]{
+  padding-left:2.6em;}
+.an-item.an-eq-right:has(>.an-eqno:not(.is-l)) mjx-container[display="true"]{
+  padding-right:2.6em;}
 .eq-lblw{display:inline-flex;align-items:center;gap:6px;font-size:12px;}
 .eq-lblw[hidden],.eq-linesck[hidden]{display:none!important;}
 .eq-lbl{width:128px;font:12px/1.3 var(--mono);}
