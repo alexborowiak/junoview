@@ -13064,6 +13064,11 @@ body.light .sw,body.light .sw.sw-tok,body.light .sw-rc{border-color:#0000002e;}
 ::highlight(jv-find){background-color:var(--cyan);color:var(--on-accent);}
 /* every other match on the page: see-through, the words keep their ink */
 ::highlight(jv-found){background-color:rgba(64,170,220,.32);}
+/* the line of the speaker notes Find is at, which scrolls with the words */
+textarea.np-notes.np-hit{background-repeat:no-repeat;
+  background-attachment:local;background-position:0 var(--hit-y);
+  background-size:100% var(--hit-h);background-image:
+  linear-gradient(rgba(64,170,220,.32),rgba(64,170,220,.32));}
 ::highlight(jv-pv-c){color:var(--pv);}
 ::highlight(jv-pv-b){background-color:var(--pv);}
 .an-tx.pv-box{color:var(--pv)!important;}

@@ -4269,17 +4269,17 @@
   var playBtn=$('#dc-play');
   if(playBtn) playBtn.addEventListener('click',function(){
     setUIMode('view');});
-  /* A press leaves the keyboard where it was. In a logbook, and in a note
-     being written, the caret stays in the words, whose own undo answers;
-     anywhere else the button lets go of the focus, or the next space typed
-     would press it again. */
+  /* A press leaves the keyboard where it was. In a box being typed in, a
+     logbook and a note being written, the caret stays in the words, whose
+     own undo answers as it does the keys; anywhere else the button lets go
+     of the focus, or the next space typed would press it again. */
   function histBtnWire(b,back){
     if(!b) return;
     b.addEventListener('mousedown',function(e){
       var r=typeof jnEdNow==='function'&&jnEdNow();
-      if(lbEditor()||(r&&r.contains(document.activeElement))) e.preventDefault();});
+      if(edTyped()||(r&&r.contains(document.activeElement))) e.preventDefault();});
     b.addEventListener('click',function(e){
-      var ed=histOnFiles()?null:lbEditor();
+      var ed=histOnFiles()?null:edTyped();
       if(ed) edHistory(ed,back);
       else if(!histOnFiles()&&typeof jnUndoHere==='function'&&jnUndoHere(back)){}
       else if(back) undo(); else redo();

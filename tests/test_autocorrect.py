@@ -2,8 +2,8 @@
 
 Straight quotes curl, -- is an en dash (a third hyphen an em dash), (c) (r)
 (tm) are the signs, ... an ellipsis, -> <- => <=> arrows. Each happens as its
-last character is typed, through the browser's own insertText, so Ctrl+Z
-straight after puts back what was typed. Never in a Markdown box, a mono
+last character is typed, as a step of its own, so Ctrl+Z straight after puts
+back what was typed. Never in a Markdown box, a mono
 (code) box or an equation, nor inside $maths$ or `code` on the line being
 typed. Text > AutoCorrect lists every correction, each with a tick, takes
 replacements of the person's own and holds the one switch, all kept in this
@@ -103,8 +103,42 @@ def test_it_is_a_part_and_it_boots(out):
     assert "if(!e||e.inputType!=='insertText'||e.isComposing) return false;" \
         in fn
     assert "if(a&&(a.md||a.maths||a.font==='mono')) return false;" in fn
-    # the browser's own edit, so Ctrl+Z straight after puts it back
-    assert "document.execCommand('insertText',false,hit[1]);" in fn
+    # a step of the box's own undo, or of the browser's where there is none,
+    # so Ctrl+Z straight after puts it back
+    assert "if(!acPut(el,node,off-len,off,hit[1])) return false;" in fn
+    fn = out.split("  function acPut(el,node,a,b,txt,end){")[1]
+    assert "if(el.__jvOp){" in fn.split("\n  }\n")[0]
+    assert "document.execCommand('insertText',false,txt+(end||''));" \
+        in fn.split("\n  }\n")[0]
+
+
+def test_the_first_correction_is_said_in_words():
+    """Once, naming what else is changed: a quote mark in quotes, or a link
+    called a change of words, reads as a slip."""
+    from helpers_js import js_engine, lift_fn
+    eng = js_engine()
+    if eng is None:
+        pytest.skip("no JS engine")
+    cmd, env = eng
+    script = (
+        "const said=[],localStorage={getItem:()=>null,setItem(){}},"
+        "AC_TOLD='k';function toastUndo(t){said.push(t);}\n"
+        + lift_fn(assets.deck_js(), "acTell")
+        + "\nacTell('\"','\u201c');acTell('www.a.org',null);"
+        "acTell('teh','the');\nconsole.log(JSON.stringify(said));\n")
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "run.js"
+        p.write_text(script, encoding="utf-8")
+        r = subprocess.run(cmd + [str(p)], capture_output=True,
+                           encoding="utf-8", env=env, timeout=60)
+    assert r.returncode == 0, r.stderr[:2000]
+    quote, link, slip = json.loads(r.stdout.strip().splitlines()[-1])
+    assert quote.startswith("AutoCorrect made a straight quote curly. It")
+    assert "curls quotes" not in quote       # said already
+    assert link.startswith("AutoCorrect made “www.a.org” a link. It")
+    assert slip.startswith("AutoCorrect changed “teh” to “the”. It")
+    for t in (quote, link, slip):
+        assert t.endswith("Ctrl+Z undoes a change")
 
 
 def test_every_box_and_cell_is_corrected(out):

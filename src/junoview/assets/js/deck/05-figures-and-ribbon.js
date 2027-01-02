@@ -2059,6 +2059,11 @@
   }
   function fitEditRibbon(){
     if(ribbonFitHold){ribbonFitOwed=true;return;}
+    /* A choice only pointed at never moves the ribbon. The Style button
+       would wear its name, and a group folded for want of room would be
+       taken apart to measure the row, which shuts the menu being pointed
+       at. Leaving the choice, or taking it, fits the row. */
+    if(pvOn) return;
     var bar=$('#edit-tools');
     if(!bar||bar.hidden||mode!=='edit') return;
     /* a folded bar has no width to measure: scrollWidth would read 0 and

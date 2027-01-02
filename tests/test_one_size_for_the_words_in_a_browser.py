@@ -103,3 +103,45 @@ def test_a_caret_in_a_box_brings_up_the_pop_up(open_deck):
       b=document.getElementById('mini-bubble');
       return !!((m&&!m.hidden)||(b&&!b.hidden));}""")
     assert up
+
+
+WATER = [{"layout": "blank", "sid": "s0", "annots": [
+    {"k": "image", "x": 70, "y": 60, "w": 10, "h": 17, "src": SQUARE},
+    {"k": "text", "x": 10, "y": 10, "w": 60, "size": 3.9, "style": "body",
+     "text": "alpha H2O here", "html": "<p>alpha H<sub>2</sub>O here</p>"}]}]
+
+# how tall the lowered 2 is drawn against the H before it
+LOWERED = """()=>{const q=e=>parseFloat(getComputedStyle(e).fontSize),
+  t=document.querySelector('.annot-layer .an-tx sub');
+  return q(t)/q(t.parentNode)}"""
+
+
+def test_a_raised_or_lowered_letter_is_the_size_of_its_word(open_deck):
+    """It is drawn smaller than the word, and its size is the word's: the size
+    boxes say one size, and a step keeps the two in proportion."""
+    pg = open_deck(WATER)
+    select_text(pg)
+    pg.wait_for_timeout(400)
+    box = pg.evaluate(SIZES)
+    assert not box[0].endswith("+") and box[0] == box[1], box
+    was = pg.evaluate(LOWERED)
+    assert was < .9
+    for what in ("alpha H2O here", "H2O"):
+        for btn in ("fmt-bigger", "fmt-bigger", "fmt-smaller"):
+            assert pg.evaluate("""w=>{const tx=[...document.querySelectorAll(
+              '.annot-layer .an-tx')].pop(),all=tx.textContent,i=all.indexOf(w),
+              at=n=>{const t=document.createTreeWalker(tx,4);let m,k=n;
+                while((m=t.nextNode())){if(k<=m.length) return [m,k];
+                  k-=m.length;}};
+              if(!tx.isContentEditable) tx._beginEdit();
+              getSelection().setBaseAndExtent(...at(i),...at(i+w.length));
+              document.dispatchEvent(new Event('selectionchange'));
+              return String(getSelection())}""", what) == what
+            pg.wait_for_timeout(250)
+            pg.click("#" + btn)
+            pg.wait_for_timeout(250)
+            assert abs(pg.evaluate(LOWERED) - was) < .02, (what, btn)
+            got = pg.evaluate(SIZES)
+            assert not got[0].endswith("+") and got[0] == got[1], got
+    # a step bigger than it was, and a step more for the word on its own
+    assert float(got[0]) > float(box[0])

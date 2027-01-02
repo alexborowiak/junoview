@@ -10429,11 +10429,11 @@
 
   /* ---- Find and replace ----
      Searches the model, not the rendered page: every text box, list item,
-     slide title and subtitle on every slide, whether or not that slide is
-     the one on screen. A browser find only sees the one slide that is
-     rendered. A placed notebook card is deliberately not searchable: its
-     words belong to the notebook, and rewriting them here would put the
-     slide and its source out of step. */
+     table, slide title and subtitle on every slide, and its speaker notes,
+     whether or not that slide is the one on screen. A browser find only sees
+     the one slide that is rendered. A placed notebook card is deliberately
+     not searchable: its words belong to the notebook, and rewriting them
+     here would put the slide and its source out of step. */
   (function(){
     var pop=$('#find-pop');
     if(!pop) return;
@@ -10546,6 +10546,7 @@
           var shut=lockedAll(a),held=shut?function(){return true;}:null;
           if(a.k==='code'){
             out.push({si:si,idx:i,label:itemLabel(s,i),shut:shut,held:held,
+              of:'.an-code-pre',
               get:function(){return String(a.text||'');},
               set:function(v){a.text=v;}});
             return;
@@ -10559,6 +10560,7 @@
               row.forEach(function(_,c){
                 out.push({si:si,idx:i,label:itemLabel(s,i)+', row '
                   +(r+1)+', column '+(c+1),shut:shut,held:held,
+                  of:'td[data-r="'+r+'"][data-c="'+c+'"]',
                   get:function(){
                     var v=a.rows[r][c];
                     return v==null?'':String(v);
@@ -10586,14 +10588,20 @@
           /* every page of the box, and a replacement keeps the look of the
              words it lands in (paraReplaceRange). The one place it falls
              back to plain text is a match across paragraphs. */
-          textPages(a).forEach(function(_,n){
+          textPages(a).forEach(function(_,n,all){
             out.push({si:si,idx:i,
-              label:itemLabel(s,i)+(n?', page '+(n+1):''),box:true,a:a,
+              label:itemLabel(s,i)+(n?', page '+(n+1):''),a:a,
+              box:true,paged:all.length>1,
               get:function(){return textPage(a,n).t;},shut:shut,
               held:linked?function(){return true;}:held,
               rep:function(st,ln,v){paraReplaceRange(a,n,st,ln,v);}});
           });
         });
+        /* what is said over it: the Speaker notes pane (20) */
+        if(s.notes&&!isLogbook())
+          out.push({si:si,idx:'n',label:'Notes',said:true,
+            get:function(){return String(s.notes||'');},
+            set:function(v){if(v.trim()) s.notes=v; else delete s.notes;}});
       });
       return out;
     }
@@ -10755,13 +10763,48 @@
         if(h.f.step!=null&&chsOk()&&chsCur(h.f.a)!==h.f.step){
           ensureOids(pres.slides[cur]);chsGoTo(h.f.a,h.f.step);}
         var l=stage.querySelector('.annot-layer');
-        if(l) selectAnnot(l,h.f.idx);
+        if(l) selectAnnot(l,h.f.said?null:h.f.idx);
+        if(h.f.said) saidOpen();
         r=paint();
+        if(r&&r===saidAt) r.scrollTop=r._hitY-r.clientHeight/2;
       }
       if(r) clearOf(r);
       render();
       if(keys&&keys.isConnected&&document.activeElement!==keys)
         keys.focus({preventScroll:true});
+    }
+    /* ---- A match in the speaker notes ----
+       The pane is opened at the slide's own and the line of the match is
+       marked. A text area has no ranges and draws its selection only while
+       it has the keys, which stay in Find, so the line is a stripe of its
+       background. The words as far as the match say how far down that is. */
+    var saidAt=$('#np-notes');
+    function saidOff(){if(saidAt) saidAt.classList.remove('np-hit');}
+    if(saidAt) saidAt.addEventListener('input',saidOff);
+    function saidOpen(){
+      var tb=$('#np-tabs .np-tab[data-np="slide"]'),pane=$('#notespane');
+      if(pane&&pane.hidden) paneShow('notespane');
+      if(tb&&tb.getAttribute('aria-selected')!=='true') tb.click();
+      renderNotesPane();
+    }
+    function saidMark(h){
+      var ta=saidAt,t=h.f.get();
+      /* (words being typed there are left alone) */
+      if(!ta||!ta.offsetWidth||document.activeElement===ta) return null;
+      var was=ta.style.cssText,top=ta.scrollTop,cs=getComputedStyle(ta),
+        lh=parseFloat(cs.lineHeight)||19,foot=parseFloat(cs.paddingBottom),y;
+      ta.value=t.slice(0,h.start+h.len);
+      ta.style.cssText=was+';height:0;min-height:0';
+      y=ta.scrollHeight-foot-lh;
+      ta.style.cssText=was;
+      ta.value=t;
+      ta.scrollTop=top;
+      ta.setSelectionRange(h.start,h.start+h.len);
+      ta.style.setProperty('--hit-y',y+'px');
+      ta.style.setProperty('--hit-h',lh+'px');
+      ta.classList.add('np-hit');
+      ta._hitY=y;
+      return ta;
     }
     /* The words found are lit where they stand, the match Find is at and,
        more lightly, every other on the page. Highlights, not a selection:
@@ -10769,7 +10812,7 @@
        for. Returns the range of the match Find is at. */
     var litIn=null;
     function unlight(){
-      litIn=null;
+      litIn=null;saidOff();
       if(window.CSS&&CSS.highlights){
         CSS.highlights.delete('jv-find');CSS.highlights.delete('jv-found');}
     }
@@ -10782,24 +10825,51 @@
       litIn=lb?lbTx():l;
       hits.slice(0,LIT_MOST).forEach(function(h,i){
         var r=h.f.flow?(pl&&pl.key===h.f.key?pl.range(h.start,h.len):null)
-          :h.f.box&&h.f.si===cur&&l?boxRange(h,l):null;
+          :h.f.si===cur&&l&&!h.f.said?boxRange(h,l):null;
         if(!r) return;
         if(i===at) now=r; else all.add(r);
       });
       if(all.size) CSS.highlights.set('jv-found',all);
       if(now) CSS.highlights.set('jv-find',new window.Highlight(now));
-      return now;
+      var h=hits[at];
+      return h&&h.f.said&&h.f.si===cur?saidMark(h):now;
     }
     var LIT_MOST=3000;
     /* A box's words are its paragraphs with no line break between them, and
        what is lit is checked against what was found, so a page of the box
        that is not the one drawn lights nothing. */
     function boxRange(h,l){
-      var tx=l.querySelector('.an-item[data-idx="'+h.f.idx+'"] .an-tx');
+      var tx=l.querySelector('.an-item[data-idx="'+h.f.idx+'"] '
+        +(h.f.of||'.an-tx'));
       if(!tx) return null;
-      var t=h.f.get(),s0=h.start-t.slice(0,h.start).split('\n').length+1;
+      var t=h.f.get(),w=t.substr(h.start,h.len);
+      var s0=h.start-t.slice(0,h.start).split('\n').length+1;
       var r=runRange(tx,{s:s0,e:s0+h.len});
-      return r&&r.toString()===t.substr(h.start,h.len)?r:null;
+      return r&&r.toString()===w?r:h.f.paged?null:drawnRange(tx,t,h.start,w);
+    }
+    /* `w`, found at `st` of the words `t`, where `tx` draws them another way
+       (code with its buttons, Markdown, an equation among them): the same
+       one of the same words, when as many are drawn as are written. */
+    function drawnRange(tx,t,st,w){
+      var tw=document.createTreeWalker(tx,NodeFilter.SHOW_TEXT,null),n,p,
+        ns=[],s='',in0=null,k=t.slice(0,st).split(w).length-1;
+      while((n=tw.nextNode())){
+        if(n.parentNode.closest('mjx-container')) continue;
+        p=n.parentNode.closest('p,li,td,h1,h2,h3,h4,pre')||tx;
+        if(p!==in0&&in0) s+='\n';
+        in0=p;
+        ns.push([n,s.length]);s+=n.nodeValue;
+      }
+      var at=-1,all=s.split(w).length;
+      if(!w||all!==t.split(w).length) return null;
+      do at=s.indexOf(w,at<0?0:at+w.length); while(k--);
+      function put(x){
+        var q=ns.filter(function(y){return y[1]<=x;}).pop();
+        return [q[0],Math.min(x-q[1],q[0].length)];
+      }
+      var a=put(at),b=put(at+w.length-1),r=document.createRange();
+      r.setStart(a[0],a[1]);r.setEnd(b[0],b[1]+1);
+      return r;
     }
     /* words of a logbook brought into view, clear of Find's own panel,
        which stands over the right of the page */
@@ -10865,14 +10935,17 @@
       if(f.rep) f.rep(st,ln,v);
       else{var t=f.get();f.set(t.slice(0,st)+v+t.slice(st+ln));}
     }
-    /* what the found words become: the words typed, or with a pattern
-       the words typed with $1, $2 filled in from what was found */
-    function repOf(found){
-      if(!rxOn()) return ri.value;
-      var re=rx();
+    /* what the `ln` found words at `st` of `t` become: the words typed, or
+       with a pattern the words typed with $1, $2 filled in from what was
+       found. It is matched where it stands, for a pattern that looks at the
+       words beside it. */
+    function repOf(t,st,ln){
+      var re=rxOn()?rx():null;
       if(!re) return ri.value;
-      var one=new RegExp(re.source,re.flags.replace('g',''));
-      return one.test(found)?found.replace(one,ri.value):ri.value;
+      var one=new RegExp(re.source,re.flags.replace('g','y'));
+      one.lastIndex=st;
+      var r=t.replace(one,ri.value);
+      return r.slice(st,r.length-(t.length-st-ln));
     }
     function replaceOne(){
       fresh();
@@ -10887,7 +10960,7 @@
         toast('These words come from a linked note. Edit or unlink the note',6000);
         return;
       }
-      var v=repOf(h.f.get().substr(h.start,h.len)),to=h.start+v.length;
+      var v=repOf(h.f.get(),h.start,h.len),to=h.start+v.length;
       putRun(h.f,h.start,h.len,v);
       markDirty();refresh();scan();
       /* on to the next match after the new words, which may hold the words
@@ -10897,8 +10970,9 @@
         if(x.f.ord<h.f.ord||(x.f.ord===h.f.ord&&x.start<to)) return false;
         at=i;return true;});
       caretAfter(h.f,to);
-      /* (Enter in Replace with goes on replacing: the keys stay there) */
-      if((h.f.flow||h.f.fn)&&hits.length) goHit();
+      /* the next one is shown before it is replaced, wherever it is (Enter in
+         Replace with goes on replacing: the keys stay there) */
+      if(hits.length) goHit();
       else{paint();render();}
       toast('Replaced 1');
     }
@@ -10927,12 +11001,13 @@
           else if(f.shut) shut++;
           else if(f.held&&f.held(m.index)) left++;
           else if(runsOver(f,m)) continue;
-          else runs.push([m.index,m[0].length,m[0]]);
+          else runs.push([m.index,m[0].length]);
         }
         /* last first, so each run's place is still where it was found */
         runs.reverse().forEach(function(r){
-          putRun(f,r[0],r[1],repOf(r[2]));n++;
-          caretAfter(f,r[0]+repOf(r[2]).length);});
+          var v=repOf(t,r[0],r[1]);
+          putRun(f,r[0],r[1],v);n++;
+          caretAfter(f,r[0]+v.length);});
       });}
       /* (all of them are one step of Undo) */
       histHeld++;

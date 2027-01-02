@@ -3004,10 +3004,11 @@
       at={x:at.x+2,y:at.y+4};
     return at;
   }
-  /* that guess: lines of words in a box w wide */
-  function wordsTall(t,w){
-    return Math.min(70,4+4.5*String(t||'').split('\n').reduce(function(n,ln){
-      return n+Math.max(1,Math.ceil(ln.length/(w*1.1)));},0));
+  /* that guess: lines of words in a box w wide, of the size said */
+  function wordsTall(t,w,size){
+    var k=(size||3.3)/3.3;
+    return Math.min(70,4+4.5*k*String(t||'').split('\n').reduce(function(n,ln){
+      return n+Math.max(1,Math.ceil(ln.length*k/(w*1.1)));},0));
   }
   function startDraw(layer,s,kind,p0,ev0){
     /* the eraser rubs out; it draws nothing */

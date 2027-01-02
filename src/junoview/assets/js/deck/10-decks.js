@@ -3830,9 +3830,10 @@
      everything since the caret went in. So a pause in typing is a step, as
      in Word, and Ctrl+Z from outside the text takes back the last run of
      words.
-     The text's own Ctrl+Z (its journal, while the caret is in it) is kept
-     in step with this stack rather than pushed onto it: words that go back
-     a step are an undo here too, and words that come forward again a redo.
+     The text's own Ctrl+Z (its journal, while the caret is in it; a slide's
+     box has one too) is kept in step with this stack rather than pushed
+     onto it: words that go back a step are an undo here too, and words that
+     come forward again a redo.
      Otherwise leaving the text and pressing Ctrl+Z would bring back what
      was just undone. `walk`: that Ctrl+Z (-1) or its redo (1) is what
      changed the words (histWalk). */
@@ -4345,9 +4346,15 @@
       if(r) r.disabled=folderUndoNext(folderRedos)<0;
       return;
     }
-    /* (a note being written has steps of its own: 59b) */
+    /* (a note being written has steps of its own: 59b; so has a box being
+       typed in: edHas) */
     var nt=typeof jnEdNow==='function'?jnEdNow():null,
       can=nt&&nt.__jnCan||function(){return false;};
+    if(!nt&&typeof edHas==='function'&&edHas(true)!==null){
+      if(u) u.disabled=!edHas(true);
+      if(r) r.disabled=!edHas(false);
+      return;
+    }
     if(u) u.disabled=!undoStack.length&&!can(true)
       &&!(typeof cpsCanUnmake==='function'&&cpsCanUnmake());
     if(r) r.disabled=!redoStack.length&&!can(false);

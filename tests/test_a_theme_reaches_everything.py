@@ -480,7 +480,9 @@ def test_a_styled_box_takes_the_destination_s_style():
     assert got["own"] == ["color", "i"]
     cp = got["cp"]
     assert cp["size"] == 6 and cp["b"] == 1          # the destination's
-    assert "font" not in cp and "bg" not in cp and "bdc" not in cp
+    # no fill and no edge there, so none here (bg 0, never the page's tile)
+    assert "font" not in cp and cp["bg"] == 0 and "bgc" not in cp
+    assert "bdc" not in cp
     assert cp["i"] == 1 and cp["color"] == "#ff0000"  # the box's own
 
 

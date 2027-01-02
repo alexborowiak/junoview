@@ -5144,6 +5144,10 @@
      wrong. a.style is kept so "apply to all headings" can find them. */
   function applyStyleTo(a,id){
     var d=styleDef(id); if(!a||!d) return;
+    var was=(a.style&&a.style!==id&&styleDef(a.style))||{};
+    /* a shape with words: its fill, its edge, its shadow and where its words
+       sit are the shape's own, and a style changes one only by naming it */
+    var shp=!!a.shape;
     a.style=id;
     a.size=d.size;
     /* (lifted alone into Node by the style tests, without the page) */
@@ -5153,24 +5157,33 @@
     if(d.font) a.font=d.font; else delete a.font;
     if(d.color) a.color=d.color; else delete a.color;
     if(d.align) a.align=d.align;
+    /* a side the style before this one put the words on goes with it (a
+       Title is centred, a Body is not); one chosen by hand stays */
+    else if(was.align&&a.align===was.align&&!shp) delete a.align;
     if(d.lh) a.lh=d.lh; else delete a.lh;
     if(d.pspace) a.pspace=d.pspace; else delete a.pspace;
     /* the colour behind the words. 'none' is transparent, which is a.bg=0,
        the same shape the format bar's swatch writes */
     if(d.bg==='none'){a.bg=0;delete a.bgc;}
     else if(d.bg){a.bg=1;a.bgc=d.bg;}
-    else {delete a.bg;delete a.bgc;}
+    /* a style that says nothing about a fill means none. A box with nothing
+       said itself keeps the page's tile, as it was drawn with */
+    else if(!shp){
+      if((a.bg!==undefined||a.bgc)&&!a.fp) a.bg=0; else delete a.bg;
+      delete a.bgc;
+    }
     /* ...and the colour of its edge */
     if(d.bdc&&d.bdc!=='none') a.bdc=d.bdc;
     else if(d.bdc==='none') a.bdc='none';
-    else delete a.bdc;
+    else if(!shp) delete a.bdc;
     /* ...and its weight */
-    if(d.bw>0&&a.bdc&&a.bdc!=='none') a.bw=d.bw; else delete a.bw;
+    if(d.bw>0&&a.bdc&&a.bdc!=='none') a.bw=d.bw;
+    else if(!shp) delete a.bw;
     /* ...and underline, strike, spacing after, indent, opacity and shadow,
        the rest of what Apply style hands round */
     STYLE_MORE.forEach(function(k){
       if(d[k]) a[k]=(typeof d[k]==='object')?deep(d[k]):d[k];
-      else delete a[k];});
+      else if(!shp||(k!=='op'&&k!=='shadow')) delete a[k];});
   }
   /* words given a size of their own inside a box lose it, so the box's
      size is the size of all its words */
