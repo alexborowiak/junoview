@@ -664,7 +664,7 @@
     });
     if(typeof pvForget==='function') pvForget();
     if(u.bytes) u.bytes.then(projFilesBack);
-    if(u.then) u.then(u);
+    if(u.then) u.then(u,ren);
     if(came.length){
       var bn=names.filter(function(n){
         return now[n]&&isBinderPres(puts[n]);})[0];

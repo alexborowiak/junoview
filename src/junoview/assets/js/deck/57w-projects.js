@@ -2271,10 +2271,11 @@
   /* what Undo puts back after a move: both projects and the file as they
      were, and the copy made gone. `names`: the files the step names, kept
      up with renames; `before` reads what was done to the copy since into
-     the step; `redo` moves it over again. */
+     the step; `after` is given the names that had to change too (`ren`,
+     folderUndoPuts); `redo` moves it over again. */
   function projSendUndo(label,snaps,names,before,after,redo){
     folderUndoKeep({label:label,snaps:snaps,names:names,before:before,
-      then:function(u){after(u);projAfterDup();},redo:redo});
+      then:function(u,ren){after(u,ren);projAfterDup();},redo:redo});
   }
   /* (`true`, or a promise from the next one, when there is such a file) */
   function projSendDeck(bn,deck,to,move){
@@ -2295,6 +2296,9 @@
     projectKeepNew(copy);
     binderEdit(to,function(r){r.members.push({deck:nm,own:1});});
     if(move){
+      /* its versions go with it, before the original is deleted with
+         what versions it has */
+      histRename(deck,nm);
       projFilesGo(bn,[deck],function(){
         binderRemove(bn,deck,true);
         deletePresByName(deck,sn);
@@ -2306,7 +2310,10 @@
           c=JSON.parse(c);w=JSON.parse(w);
           c.name=u.names[1];if(w.origin) c.origin=w.origin;
           u.snaps[c.name]=JSON.stringify(c);
-        },function(u){deletePresByName(u.names[0],u.names[0]);},
+        },function(u,ren){
+          histRename(u.names[0],ren[u.names[1]]||u.names[1]);
+          deletePresByName(u.names[0],u.names[0]);
+        },
         function(u){
           return projSendDeck(u.names[2],u.names[1],u.names[3],true);});
       toastUndo('Moved “'+sn+'” to the project “'+to+'”'+as,'Undo',
@@ -4490,9 +4497,9 @@
   }
   /* Move into the project: the copy is made as Copy into project makes
      it, then every other project that linked the original links the copy,
-     and the original is deleted (its tab closed, its draft gone). A file
-     of it on this computer is left where it is, since nothing here deletes
-     a file on disk. */
+     its versions go to the copy, and the original is deleted (its tab
+     closed, its draft gone). A file of it on this computer is left where it
+     is, since nothing here deletes a file on disk. */
   function projMoveIn(bn,src,copy){
     savedNameList().concat(draftNames()).forEach(function(other){
       if(other===bn) return;
@@ -4507,6 +4514,7 @@
       });
     });
     if(rawOpenNames().indexOf(src)>=0) closeOpenPresentation(src);
+    histRename(src,copy);
     deletePresByName(src,src);
   }
 

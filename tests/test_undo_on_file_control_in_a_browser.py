@@ -20,7 +20,12 @@ import time
 
 import pytest
 
-from decks_browser_helpers import center, click, dblclick
+from decks_browser_helpers import (
+    center,
+    click,
+    dblclick,
+    kept_versions,
+)
 from test_a_projects_file_opened_again_in_a_browser import _answer, _open
 from test_picture_notes_and_albums_in_a_browser import (
     _ask,
@@ -553,6 +558,34 @@ def test_a_file_brought_back_has_its_versions(page):
     assert "Climate - Results" not in _decks(pg)
     _keys(pg, "Control+z")
     assert versions() == had
+
+
+def test_a_file_moved_to_another_project_keeps_its_versions(page):
+    """A move takes the file's versions and checkpoints with it. Undo brings
+    them back with the file, and Redo takes them over again."""
+    pg, was, now = page, "Climate - Results", "Course - Results"
+    _project(pg, "Course")
+    _project(pg, "Climate")
+    _show(pg, "d:" + was)
+    pg.wait_for_function("n=>SemApp.deckState().name===n", arg=was,
+                         timeout=8000)
+    pg.evaluate("document.getElementById('hm-check').click()")
+    _ask(pg, "Sent to the journal")
+    _on_file_control(pg)
+    had = kept_versions(pg, was)
+    assert had, "the file has no version to move"
+
+    def at(name, other):
+        assert name in _decks(pg, name.split(" - ")[0])
+        assert kept_versions(pg, name) == had
+        assert kept_versions(pg, other) == []
+
+    _copy_to(pg, "d:" + was, "Course", "Move to project")
+    at(now, was)
+    _keys(pg, "Control+z")
+    at(was, now)
+    _keys(pg, "Control+y")
+    at(now, was)
 
 
 def test_the_copy_open_made_goes_and_its_original_stays(page):

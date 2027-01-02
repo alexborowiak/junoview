@@ -327,6 +327,21 @@ def peek_files(page) -> None:
         files_pop(page)
 
 
+def kept_versions(page, name: str) -> list[str]:
+    """The ids of the versions this browser keeps of a file, the oldest
+    first."""
+    return page.evaluate("""(name)=>new Promise((ok,no)=>{
+      const q=indexedDB.open('junoview-versions');
+      q.onerror=()=>no(q.error);
+      q.onsuccess=()=>{
+        const s=q.result.transaction('index').objectStore('index'),
+          ks=s.getAllKeys(),vs=s.getAll();
+        vs.onsuccess=()=>{q.result.close();
+          const i=ks.result.findIndex(k=>String(k).endsWith(':'+name));
+          ok(i<0?[]:vs.result[i].ix.map(e=>e.id));};};})""",
+                         name)
+
+
 def project_files(page) -> list[str]:
     """The project's files by name, as File control lists them: on its own
     page, or beside the file on screen, which gets its thumbnails back."""
