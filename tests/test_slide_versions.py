@@ -151,7 +151,7 @@ def test_the_strip_collapses_versions_under_their_main(out):
     assert "prm.className='film-mark alt-pill alt-promote';" in film
     # fold state is session-only: never on pres, never in the undo stack
     assert "  var altSeq=0,altOpen={};" in out
-    assert "altOpen" not in out.split("function histState(){")[1].split("\n  }")[0]
+    assert "altOpen" not in out.split("function histState(keys){")[1].split("\n  }")[0]
 
 
 def test_starring_moves_the_slide_to_the_head(out):

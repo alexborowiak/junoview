@@ -297,14 +297,13 @@ _MD_TAG_RE = re.compile(r"<[^>]*>")
 
 
 #: Where one line of a paragraph ends and the next begins, while they are
-#: read: a new line in a cell, and a space in a file, whose lines end where
-#: they were wrapped (md_to_html's ``wrapped``)
+#: read. The words read on from one into the next, as they do in Jupyter.
 _MD_EOL = "\x02"
 
 
 def _break_after(line: str) -> str:
     """What stands between a line of words and the next one of its
-    paragraph. Two spaces at its end make that a new line in a file too."""
+    paragraph. Two spaces at its end make that a new line."""
     return "<br>" if line.endswith("  ") else _MD_EOL
 
 
@@ -620,7 +619,7 @@ _MD_DISPLAY_RE = re.compile(
     r"\$\$.*?\$\$|\\\[.*?\\\]|\\begin\{(\w+\*?)\}.*?\\end\{\1\}", re.S)
 
 
-def first_words(text: str, wrapped: bool = False, most: int = 90) -> str:
+def first_words(text: str, most: int = 90) -> str:
     """The words some Markdown opens with, as one plain line of up to
     ``most`` letters, for a list of such pieces. What has no words opens
     with a picture, by its alt, an equation or a line across the page; ""
@@ -637,7 +636,7 @@ def first_words(text: str, wrapped: bool = False, most: int = 90) -> str:
             len(lines))
         markup = re.sub(
             r'(<p class="alert-h"><strong>.*?)</strong></p>', r"\1: ",
-            md_to_html("\n".join(lines[i:end])[:4000], wrapped))
+            md_to_html("\n".join(lines[i:end])[:4000]))
         markup = re.sub(r"(<pre[^>]*><code[^>]*>[^\n]*)\n", r"\1<br>", markup)
         if 'class="language-mermaid"' in markup:
             return other or "Diagram"
@@ -1050,9 +1049,9 @@ def _raw_run(lines: list[str], i: int) -> int:
                  if end in lines[k].lower()), 0)
 
 
-def md_to_html(text: str, wrapped: bool = False) -> str:
-    """Markdown as HTML. ``wrapped`` is for the words of a file, where a
-    line ends because it was long enough: it reads on into the next."""
+def md_to_html(text: str) -> str:
+    """Markdown as HTML. A line that ends inside a paragraph reads on into
+    the next, unless two spaces or a backslash end it."""
     # NUL, \x01 and \x02 are ours while a line is read; one in the text is
     # not text (CommonMark's own replacement for it)
     text = re.sub("[\x00-\x02]", "\ufffd", text)
@@ -1066,7 +1065,7 @@ def md_to_html(text: str, wrapped: bool = False) -> str:
     if notes:
         out = _MD_FOOT_MARK_RE.sub(lambda m: notes[int(m.group(1))], out)
         out += notes[-1]
-    return out.replace(_MD_EOL, "\n" if wrapped else "<br>")
+    return out.replace(_MD_EOL, "\n")
 
 
 def _md_html(text: str) -> str:

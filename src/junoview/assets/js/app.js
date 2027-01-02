@@ -8395,7 +8395,9 @@
   if(rawBtn) rawBtn.addEventListener('click',function(){
     var sh=APP.active&&APP.shells[APP.active];
     if(!sh) return;
-    /* it opens, and shuts, at the cell being read */
+    /* it opens, and shuts, at the cell being read, or the one that was
+       when the tree took its place */
+    var was=sh.el.classList.contains('tree')?sh.docAt:null;
     viewHeld(function(){
       var on=sh.el.classList.toggle('raw');
       if(on) sh.el.classList.remove('tree');   /* raw + tree are exclusive */
@@ -8406,6 +8408,7 @@
          stepped past them while the view was shut */
       if(on) jvMath.kick();
     });
+    if(was) readingBack(sh.el,was,0);
     renderRawBtn();renderViewBtns();
     findAgain();   /* an open Find follows what is on screen */
     scheduleSaveLayout();
@@ -8603,14 +8606,16 @@
     var sh=APP.active&&APP.shells[APP.active];
     if(!sh||sh.repo) return;   /* it is a tree and nothing else */
     /* the tree starts at the top of the page, and the document is given
-       back where it was left (read before the page gets shorter) */
-    var y0=window.scrollY;
+       back at the cell that was being read (Raw may have been, whose
+       cells are of other heights), found before the page gets shorter */
+    var y0=window.scrollY,at0=y0?readingMost(sh.el):null;
     var on=sh.el.classList.toggle('tree');
     if(on){
-      sh.docY=y0;
+      sh.docY=y0;sh.docAt=at0;
       sh.el.classList.remove('raw'); buildTree(sh);
     }
     window.scrollTo({top:on?0:(sh.docY||0),left:0,behavior:'instant'});
+    if(!on&&sh.docAt) readingBack(sh.el,sh.docAt,0);
     renderRawBtn();renderViewBtns();
     if(on) relayoutActiveTree();
     findFollow();   /* Raw left for the Tree */
@@ -16667,7 +16672,7 @@
   function autoItemMetrics(card,kind){
     var out={words:0,text:'',lines:0,sourceWidth:0,sourceHeight:0,
       sourceFontSize:0,sourceLineHeight:0,aspect:0,
-      part:kind==='note'?'output':'figure'};
+      part:kind==='note'?'output':kind==='code'?'code':'figure'};
     if(!card) return out;
     if(kind==='note'){
       var note=card.querySelector('.note');
@@ -18229,6 +18234,23 @@
     var a=card.dataset.anchor;
     return {anchor:a,top:top,n:cellsOn(el).filter(function(c){
       return c.dataset.anchor===a;}).indexOf(card)};
+  }
+  /* the cell being read, for a page that is about to be another: one whose
+     head is in view before one that only ends there, then the one with the
+     most to see. Its end stays in view where it is shorter there. */
+  function readingMost(el){
+    var top=findBandTop(true),best=null,at;
+    cellsOn(el).some(function(c){
+      var r=c.getBoundingClientRect(),
+        px=Math.min(r.bottom,window.innerHeight)-Math.max(r.top,top);
+      if(r.height&&px>0&&(!best||(r.top>=top?1e6:0)+px>best.px))
+        best={c:c,top:r.top,px:(r.top>=top?1e6:0)+px};
+      return r.top>=window.innerHeight;
+    });
+    if(!best) return null;
+    at=readingOf(el,best.c,best.top);
+    at.foot=top+120;
+    return at;
   }
   /* ...and put back: that card where it sat, every frame for a second
      -- the cards around it are laid out for the first time as they come

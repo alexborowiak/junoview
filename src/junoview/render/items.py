@@ -212,7 +212,7 @@ def render_item(item: Item, sec_id: str = "", sec_title: str = "") -> str:
     htmlsrc = ""
     if item.is_note:
         body = ('<div class="note">'
-                + with_attachments(md_to_html(item.caption, item.wrapped),
+                + with_attachments(md_to_html(item.caption),
                                    item.attachments)
                 + '</div>')
         # a note with no real heading gets no title row
@@ -396,7 +396,7 @@ def render_navitem(it: Item, sec_title: str = "") -> str:
     """
     words = it.title
     if it.is_note and words == "Note":   # no heading: what it opens with
-        words = first_words(it.caption, it.wrapped) or words
+        words = first_words(it.caption) or words
     dot = _kind_class(it.kind)
     if (it.kind not in ("figure", "diagnostic")
             and it.code_kinds != ["code"]):

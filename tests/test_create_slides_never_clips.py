@@ -111,7 +111,7 @@ def test_the_import_measures_off_screen_and_cleans_up(out):
     # (64b-collection-slides.js) take as well; the import calls it
     imp = out.split("  function autoDeckMake(plan){")[1] \
         .split("\n  }\n")[0]
-    assert "if(plan){plan.measure=measure;plan.measureWide=measure.wide;}" \
+    assert "if(plan){plan.measure=measure;plan.measureWide=measure.wide;" \
         in imp
     assert "} finally {\n      measure.done();" in imp
     assert "    var pr=autoDeckMake(plan);\n" in out.split(

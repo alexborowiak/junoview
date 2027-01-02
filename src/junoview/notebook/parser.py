@@ -46,6 +46,7 @@ from .model import CodeStep, Document, Item, Section
 from .outputs import as_dict, as_dicts, as_text, render_outputs
 from .presentations import plain_presentations
 from .variables import collect_variables
+from .widgets import without_widgets
 
 # An nbformat 3 output names each kind of data by a short key; version 4
 # by its MIME type.
@@ -276,7 +277,7 @@ def parse_notebook(nb: dict, title: str | None = None,
     the raw view is rendered again by the real parse moments later.
     """
     used_slugs: set[str] = set()
-    nb = _whole_text(upgrade_notebook(nb))
+    nb = without_widgets(_whole_text(upgrade_notebook(nb)))
     meta = as_dict(nb.get("metadata"))
     nb_lang = notebook_language(nb)
     nb_title = title or as_text(meta.get("title")) or None

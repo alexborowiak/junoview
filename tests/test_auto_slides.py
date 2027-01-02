@@ -294,3 +294,94 @@ def test_tables_and_code_cells_become_frames_when_the_plan_carries_them():
     refs = [a.get("ref") for s in pr["slides"] for a in s["annots"]
             if a.get("k") == "cell"]
     assert refs == ["nb::tbl", "nb::code"], refs
+
+
+def _outputs(items: list[dict], sizes: dict) -> list[list[dict]]:
+    """The frames of each slide made of ``items``. ``sizes``: for an item,
+    the width and height (% of the page) it takes at the notebook's 13px
+    with no line wrapped; in a narrower frame its lines wrap."""
+    from helpers_js import lift_fn, run_json
+    plan = {"name": "t", "sections": [{"title": "Data", "items": items}]}
+    pr = run_json(
+        "var AUTO_KINDS={note:1,figure:1,diagnostic:1,md:1,dataset:1,"
+        "code:1,text:1};\n" + lift_fn(assets.deck_js(), "autoDeckBuild")
+        + "\nvar plan=" + json.dumps(plan) + ",S=" + json.dumps(sizes) + ";"
+        + """
+        plan.natural=function(it,w){
+          var n=S[it.ref],k=w&&w<n[0]?n[0]/w:1;
+          return {w:w||n[0],h:n[1]*k,font:13};};
+        console.log(JSON.stringify(autoDeckBuild(plan)));""")
+    return [[a for a in s["annots"] if a["k"] == "cell"]
+            for s in pr["slides"]]
+
+
+def _inside(a: dict) -> bool:
+    return (a["x"] >= 0 and a["y"] >= 18 and a["x"] + a["w"] <= 100.01
+            and a["y"] + a["h"] <= 94.6)
+
+
+def test_a_table_or_code_is_as_large_as_its_slide_lets_it_be():
+    """A notebook sets them at 13px, which nobody reads across a room."""
+    small, big = _outputs(
+        [{"ref": "nb::small", "kind": "dataset"},
+         {"ref": "nb::big", "kind": "code"}],
+        {"nb::small": [20, 10], "nb::big": [60, 50]})
+    # a small table stops at the size of the slide's own words, 28px...
+    (a,) = small
+    assert a["ts"] == 2.15 and _inside(a)
+    # ...its frame is its own size, in the middle of the page
+    assert (a["w"], a["h"]) == (43, 21.5)
+    assert abs(a["x"] + a["w"] / 2 - 50) < 0.1
+    # a longer one takes the room there is
+    (b,) = big
+    assert b["ts"] == 1.5 and (b["w"], b["h"]) == (90, 75) and _inside(b)
+
+
+def test_an_output_wider_than_the_slide_wraps_and_is_never_tiny():
+    ((a,), (b,)) = _outputs(
+        [{"ref": "nb::wide", "kind": "text"},
+         {"ref": "nb::endless", "kind": "code"}],
+        {"nb::wide": [180, 30], "nb::endless": [70, 900]})
+    # its lines are wrapped at the notebook's own size, which fits
+    assert "ts" not in a and (a["w"], a["h"]) == (90, 60) and _inside(a)
+    # what is longer than a slide is cut at its foot, at 60%
+    assert b["ts"] == 0.6 and b["h"] == 76
+
+
+def test_an_output_goes_under_its_words_from_their_edge():
+    """Beside them, half the slide would be too narrow for lines of code."""
+    ((md, code),) = _outputs(
+        [{"ref": "nb::words", "kind": "note", "lines": 1, "words": 5},
+         {"ref": "nb::code", "kind": "code"}], {"nb::code": [30, 10]})
+    assert md["ref"] == "nb::words" and code["ref"] == "nb::code"
+    assert code["x"] == md["x"] == 8
+    assert code["y"] == md["y"] + md["h"] + 3 and code["ts"] == 2.15
+
+
+def test_words_that_fill_a_slide_leave_their_output_the_next():
+    first, second = _outputs(
+        [{"ref": "nb::words", "kind": "note", "lines": 14, "words": 200},
+         {"ref": "nb::code", "kind": "code"}], {"nb::code": [30, 10]})
+    assert [a["ref"] for a in first] == ["nb::words"]
+    assert [a["ref"] for a in second] == ["nb::code"]
+    assert _inside(second[0])
+
+
+def test_a_figure_of_unknown_shape_stands_beside_its_words():
+    """The size of a picture that has not loaded is 0, which is not tall."""
+    pr = _build({"name": "t", "sections": [{"title": "T", "items": [
+        {"ref": "nb::words", "kind": "note", "lines": 1, "words": 5},
+        {"ref": "nb::fig", "kind": "figure", "aspect": 0}]}]})
+    (_title, md, fig), = [s["annots"] for s in pr["slides"]]
+    assert fig["x"] > md["x"] + md["w"] - 1 and fig["y"] == md["y"]
+
+
+def test_a_code_cell_is_placed_as_its_code():
+    """Ticked for its code, a cell that also warned showed the warning."""
+    from helpers_js import lift_fn, run_json
+    parts = run_json(
+        lift_fn(assets.app_js(), "autoItemMetrics")
+        + "\nconsole.log(JSON.stringify(['code','text','dataset','note',"
+          "'figure'].map(function(k){return autoItemMetrics(null,k).part;})"
+          "));")
+    assert parts == ["code", "figure", "figure", "output", "figure"]

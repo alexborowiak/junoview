@@ -342,9 +342,9 @@ def collect_variables(doc: Document) -> list[NotebookVariable]:
         card_uses: set[str] = set()
         for m in sorted(it.members, key=lambda m: m["idx"]):
             if m.get("lang"):
-                names = code_names(m["code"], m["lang"])
-                card_defs.extend(names.made)
-                card_uses |= names.read
+                found = code_names(m["code"], m["lang"])
+                card_defs.extend(found.made)
+                card_uses |= found.read
                 continue
             # the magic-stripped ast, parsed once in parse_notebook's main
             # pass; parse here only when called on a hand-built doc

@@ -1623,7 +1623,7 @@ def test_a_readme_is_cut_into_whole_cards():
 
 
 def test_a_readme_reads_as_it_is_meant_to():
-    body = "".join(md_to_html(it.caption, it.wrapped)
+    body = "".join(md_to_html(it.caption)
                    for it in _items(parse_markdown(README)) if it.is_note)
     for shown in (
             "<p>Finds the days on which the flow\nis <em>blocked</em>.</p>",
@@ -1686,7 +1686,7 @@ Equation~\ref{eq:i} say, over 10\,km:\\and more.
 def test_a_papers_lists_lines_and_references():
     doc = parse_latex(PAPER)
     words, equation, sources = doc.sections[0].items
-    html = md_to_html(words.caption, words.wrapped)
+    html = md_to_html(words.caption)
     assert html == (
         '<p>We do three things, as Section\u00a0<a href="#method">Method</a> '
         f'and\n<a href="#{equation.anchor}">the equation</a> say, over '
@@ -1694,5 +1694,5 @@ def test_a_papers_lists_lines_and_references():
         "<ol><li>Read it,\nwhich is long.</li><li>Compute:"
         "<ul><li>each day</li><li>each month</li></ul></li>"
         "<li>Plot it.</li></ol>")
-    assert md_to_html(sources.caption, True) == (
+    assert md_to_html(sources.caption) == (
         "<ul><li>[tibaldi1990] Tibaldi and Molteni, 1990.</li></ul>")

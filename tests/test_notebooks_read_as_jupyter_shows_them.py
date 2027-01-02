@@ -20,7 +20,11 @@ from junoview.render.page import render_html, render_shell
 
 
 @pytest.mark.parametrize("text, html", [
-    ("> one\n> two", "<blockquote><p>one<br>two</p></blockquote>"),
+    ("> one\n> two", "<blockquote><p>one\ntwo</p></blockquote>"),
+    # a line that ends because it was long enough reads on...
+    ("A long line\nof words", "<p>A long line\nof words</p>"),
+    # ...and two spaces or a backslash end it
+    ("One  \ntwo\\\nthree", "<p>One<br>two<br>three</p>"),
     ("a\n\n---\n\nb", "<p>a</p><hr><p>b</p>"),
     ("a\n\n## B *c*", "<p>a</p><h3>B <em>c</em></h3>"),
     ("_it_ __bold__ snake_case_name",
@@ -378,7 +382,7 @@ def test_a_notebook_git_has_left_unfinished_says_what_to_do():
 
 def test_quotes_in_quotes_may_be_hundreds_deep():
     assert md_to_html(">> a\n>> b") == (
-        "<blockquote><blockquote><p>a<br>b</p></blockquote></blockquote>")
+        "<blockquote><blockquote><p>a\nb</p></blockquote></blockquote>")
     out = md_to_html(">" * 3000 + " words")
     assert out.count("<blockquote>") == out.count("</blockquote>") == 3000
     assert "<p>words</p>" in out

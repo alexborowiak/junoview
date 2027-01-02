@@ -121,7 +121,7 @@ def _note(doc: Document, st: dict, text: str,
         return None
     nid = nid or _slug("note", st["used"])
     return _add(doc, st, Item(kind="note", title=title, caption=text,
-                       is_note=True, wrapped=True, item_id=nid, anchor=nid))
+                       is_note=True, item_id=nid, anchor=nid))
 
 
 def _html_out(payload: str, ot: str = "print") -> RenderedOutput:
@@ -522,9 +522,9 @@ def _md_cards(doc: Document, st: dict, lines: list[str],
                 own, code = split_directives(src)
                 name, echo = own.get("title", ""), False
                 # (with no name to go by it is as it may be: output, shell)
-                said = language_id(lang) if lang else "text"
+                tongue = language_id(lang) if lang else "text"
                 if not name:
-                    name, echo = _md_code_title(code or src, said)
+                    name, echo = _md_code_title(code or src, tongue)
                 _add(doc, st, Item(
                     kind="code", title=name, title_echo=echo,
                     caption=own.get("caption", ""),
@@ -532,7 +532,7 @@ def _md_cards(doc: Document, st: dict, lines: list[str],
                     code_visible=own.get("code", "").lower() != "hidden",
                     code_kind=lang or "code", code_kinds=[lang or "code"],
                     steps=[CodeStep(label=lang or "code", code=code or src,
-                                    is_primary=True, lang=said)],
+                                    is_primary=True, lang=tongue)],
                     item_id=cid, anchor=cid))
             last_fig = None
             continue

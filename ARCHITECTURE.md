@@ -37,7 +37,9 @@ shows anything), so a standalone `.md` file and a notebook's note are read
 alike, and `notebook/outputs.py` takes `md_to_html` for an
 output that is Markdown; `server/vcs.py` uses the parser's card identities and the public
 `render/sanitize.py` allowlist for safe, selected Git-history previews;
-`render/` reaches back for `_as_text` and `_HEADING_RE`; and
+`render/` reaches back for `_as_text` and `_HEADING_RE`, and asks
+`notebook/languages.py` what the pieces of a cell's code are in the language
+it is written in; and
 `render/page.py` and `render/items.py` take `deck_pack.script_safe` -- the
 one escape for JSON written into a script block -- for the page's own data
 (the app's presentations, a notebook's cards and decks), so a page and a
@@ -63,6 +65,7 @@ src/junoview/
 │   ├── languages.py       R, Julia and the other languages a cell may be
 │   │                      in: their pieces, the names a cell makes
 │   ├── outputs.py         what a stored output actually is (figure? repr? text?)
+│   ├── widgets.py         a saved widget as the outputs it stood for
 │   ├── parser.py          the single pass that ties the above together
 │   ├── chains.py          provenance: which cell feeds which
 │   ├── repo_trace.py      provenance across a repository: the definitions

@@ -7,11 +7,9 @@ from __future__ import annotations
 
 import pytest
 
-from app_browser_helpers import app, chromium, need_browser
+from app_browser_helpers import app, chromium
 from decks_browser_helpers import ribbon_click
 from objects_browser_helpers import talk, words
-
-need_browser()
 
 SHOWN = """q=>[...document.querySelectorAll(q)].some(
   e=>e.checkVisibility({visibilityProperty:true}))"""

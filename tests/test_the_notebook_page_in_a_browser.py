@@ -95,3 +95,30 @@ def test_a_file_is_not_told_to_be_run(page):
         assert "has not been run" not in said, name
         assert (says or "") in said, name
         assert says or "is empty" not in said, name
+
+
+#: where a cell of the page, a card or one of Raw's, has its head
+AT = """a=>{const c=[...document.querySelectorAll(
+  '.content .card[data-anchor],.rawview .rawcell[data-anchor]')].find(c=>
+    c.dataset.anchor===a&&c.getClientRects().length);
+  return c&&Math.round(c.getBoundingClientRect().top);}"""
+
+
+def test_raw_and_tree_give_back_the_cell_being_read(page):
+    """Raw's cells are of other heights than the cards, so a place on the
+    one page is another cell's on the other."""
+    pg = page(_nb(*[_code("\n".join(f"v{i}_{k} = {k}" for k in range(1 + i))
+                          + f"\nprint({i})", f"c{i}", _printed(f"{i}\n" * 9))
+                    for i in range(14)]))
+    pg.evaluate("""()=>{document.querySelector(
+      '.card[data-anchor="cell:c9"]').scrollIntoView({block:'start',
+      behavior:'instant'});scrollBy({top:-200,behavior:'instant'});}""")
+    pg.wait_for_timeout(300)
+    was = pg.evaluate(AT, "cell:c9")
+    assert was > 150
+    for ids in (["view-raw"], ["view-tree", "view-tree"],
+                ["view-tree", "view-raw"], ["view-raw"]):
+        for i in ids:
+            pg.evaluate("i=>document.getElementById(i).click()", i)
+            pg.wait_for_timeout(1100)
+        assert abs(pg.evaluate(AT, "cell:c9") - was) < 3, ids

@@ -165,7 +165,7 @@ def test_the_fold_flag_is_saved_but_never_undone(out):
     histRestore merges names while preserving the current fold flags --
     Ctrl+Z must never open or close a section.
     """
-    assert "function secNames(){" in out
+    assert "function secNames(of){" in out
     assert "sections:secNames()," in out
     assert "markDirty(true);renderFilm();" in out          # foldSection
     assert "if(secWas[k]&&secWas[k].fold) pres.sections[k].fold=1;" in out

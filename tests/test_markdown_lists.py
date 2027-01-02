@@ -37,7 +37,7 @@ def test_a_list_may_start_under_its_sentence():
     assert md_to_html("Intro:\n- a\n- b") \
         == "<p>Intro:</p><ul><li>a</li><li>b</li></ul>"
     assert md_to_html("The year was\n1984. A good year") \
-        == "<p>The year was<br>1984. A good year</p>"
+        == "<p>The year was\n1984. A good year</p>"
 
 
 def test_lists_nest_by_indentation():
@@ -56,7 +56,7 @@ def test_lists_nest_by_indentation():
 
 def test_a_line_that_is_no_item_continues_the_item_above():
     assert md_to_html("- a\ncontinued\n- b") \
-        == "<ul><li>a<br>continued</li><li>b</li></ul>"
+        == "<ul><li>a\ncontinued</li><li>b</li></ul>"
 
 
 def test_items_get_inline_markdown_and_escaping():
